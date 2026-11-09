@@ -68,29 +68,76 @@ def render_markdown(text: str | None) -> Markup:
 
 
 # Public site content (pages, news) is written by trusted editors in the
-# QuestMaster admin: it may also hold images (from the media library) and
-# tables. Plain CommonMark line breaks, unlike the chat-like game texts.
+# QuestMaster admin, and imported from WordPress: Markdown mixed with HTML.
+# Raw HTML is therefore parsed, then sanitized like the rest: formatting tags
+# only, no script/iframe/event handler, and inline styles reduced to a safe
+# text alignment (the site's stylesheet owns colours, fonts and spacing).
 _content_md = (
-    MarkdownIt("commonmark", {"html": False, "linkify": True}).enable("linkify").enable("table")
+    MarkdownIt("commonmark", {"html": True, "linkify": True}).enable("linkify").enable("table")
 )
-_CONTENT_TAGS = _ALLOWED_TAGS | {"img", "table", "thead", "tbody", "tr", "th", "td"}
+_CONTENT_TAGS = _ALLOWED_TAGS | {
+    "img",
+    "table",
+    "thead",
+    "tbody",
+    "tr",
+    "th",
+    "td",
+    "caption",
+    "div",
+    "span",
+    "b",
+    "i",
+    "u",
+    "s",
+    "sub",
+    "sup",
+    "small",
+    "mark",
+    "figure",
+    "figcaption",
+}
+_STYLED_TAGS = ("p", "div", "span", "th", "td", "h2", "h3", "h4", "h5", "h6", "figure")
 _CONTENT_ATTRIBUTES = {
     "a": {"href", "title"},
-    "img": {"src", "alt", "title"},
-    "th": {"style"},
-    "td": {"style"},
+    "img": {"src", "alt", "title", "width", "height"},
+    **{tag: {"style"} for tag in _STYLED_TAGS},
 }
 _CONTENT_LINK_REL = "noopener noreferrer"
+# `justify` is left out on purpose: uneven word spacing hinders reading
+# (WCAG 1.4.8); WordPress content uses it a lot.
+_ALLOWED_TEXT_ALIGN = frozenset({"left", "center", "right"})
+
+
+def _filter_content_attribute(_tag: str, attribute: str, value: str) -> str | None:
+    """Keep only a safe ``text-align`` declaration from inline styles.
+
+    Args:
+        _tag: Element name (unused).
+        attribute: Attribute name.
+        value: Attribute value.
+
+    Returns:
+        The value to keep, or None to drop the attribute.
+    """
+    if attribute != "style":
+        return value
+    for declaration in value.split(";"):
+        name, _, raw = declaration.partition(":")
+        if name.strip().lower() == "text-align" and raw.strip().lower() in _ALLOWED_TEXT_ALIGN:
+            return f"text-align: {raw.strip().lower()}"
+    return None
 
 
 def render_content_markdown(text: str | None) -> Markup:
-    """Render public site content (Markdown) to sanitized HTML.
+    """Render public site content (Markdown and HTML) to sanitized HTML.
 
-    Like :func:`render_markdown`, with images (lazy-loaded) and tables
-    allowed, and without the single-newline line breaks.
+    Like :func:`render_markdown`, but raw HTML is accepted (and sanitized),
+    images (lazy-loaded) and tables are allowed, and single newlines do not
+    become line breaks.
 
     Args:
-        text: Markdown source text, or None/empty.
+        text: Markdown source text, possibly mixed with HTML, or None/empty.
 
     Returns:
         A ``Markup`` instance, safe to render unescaped in Jinja.
@@ -105,5 +152,6 @@ def render_content_markdown(text: str | None) -> Markup:
         url_schemes=_ALLOWED_URL_SCHEMES,
         link_rel=_CONTENT_LINK_REL,
         set_tag_attribute_values={"img": {"loading": "lazy"}},
+        attribute_filter=_filter_content_attribute,
     )
     return Markup(clean)

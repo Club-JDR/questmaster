@@ -2,7 +2,7 @@
 
 from markupsafe import Markup
 
-from core.web.markdown import render_markdown
+from core.web.markdown import render_content_markdown, render_markdown
 
 
 class TestRenderMarkdownFormatting:
@@ -93,3 +93,60 @@ class TestRenderMarkdownXSS:
     def test_style_attribute_is_stripped_from_links(self):
         html = render_markdown('[link](https://example.com "title")')
         assert "style=" not in html
+
+
+# -- Public site content (render_content_markdown) ---------------------------
+
+
+def test_content_markdown_renders_wordpress_html_mixed_with_markdown():
+    source = (
+        "## La Vie du Club\r\n\r\n"
+        '<div style="text-align: justify;">\r\n'
+        '  <p style="margin-bottom: 0.8em;">Avec <strong>Axel</strong> et '
+        '<a href="https://www.youtube.com/watch?v=x">la vidéo</a>.</p>\r\n'
+        "</div>\r\n"
+    )
+
+    html = str(render_content_markdown(source))
+
+    assert "&lt;" not in html
+    assert "<h2>La Vie du Club</h2>" in html
+    assert "<div>" in html  # justify dropped (WCAG 1.4.8)
+    assert "<p>Avec <strong>Axel</strong>" in html  # margin dropped
+    assert '<a href="https://www.youtube.com/watch?v=x" rel="noopener noreferrer">' in html
+
+
+def test_content_markdown_keeps_only_safe_text_alignment():
+    html = str(
+        render_content_markdown(
+            '<p style="color: red; text-align: CENTER">a</p><span style="color:green">b</span>'
+        )
+    )
+
+    assert '<p style="text-align: center">a</p>' in html
+    assert "<span>b</span>" in html
+
+
+def test_content_markdown_strips_dangerous_html():
+    html = str(
+        render_content_markdown(
+            "<script>alert(1)</script><iframe src='https://evil.example'></iframe>"
+            '<a href="javascript:alert(1)" onclick="x">lien</a>'
+            '<img src="https://club-jdr.fr/media/a.webp" onerror="alert(1)" alt="Logo">'
+        )
+    )
+
+    assert "script" not in html
+    assert "iframe" not in html
+    assert "javascript" not in html
+    assert "onclick" not in html and "onerror" not in html
+    assert '<img src="https://club-jdr.fr/media/a.webp" alt="Logo" loading="lazy">' in html
+
+
+def test_content_markdown_renders_tables_and_images():
+    html = str(
+        render_content_markdown("![Table](https://x/a.webp)\n\n| a | b |\n|---|---|\n| 1 | 2 |")
+    )
+
+    assert '<img src="https://x/a.webp" alt="Table" loading="lazy">' in html
+    assert "<table>" in html

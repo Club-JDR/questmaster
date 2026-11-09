@@ -58,10 +58,38 @@ export function syllables(word) {
   return Math.max(1, count);
 }
 
-// Split Markdown into what the analysis needs: headings, paragraphs, links,
-// images and plain text (code blocks are ignored).
+const ENTITIES = { "&nbsp;": " ", "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
+
+// Value of an attribute in a raw HTML tag, or null when absent.
+function attribute(tag, name) {
+  const match = tag.match(new RegExp(`\\b${name}\\s*=\\s*("([^"]*)"|'([^']*)')`, "i"));
+  return match ? (match[2] ?? match[3] ?? "") : null;
+}
+
+const stripTags = (html) => html.replace(/<[^>]+>/g, "");
+
+// Turn the raw HTML found in content (e.g. imported from WordPress) into the
+// Markdown equivalents the analysis understands, so <h2>, <a>, <img> and
+// <p>/<div> count like ##, [](), ![]() and blank-line paragraphs.
+export function htmlToMarkdown(source) {
+  return source
+    .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi, (_, level, text) => {
+      const heading = stripTags(text).replace(/\s+/g, " ").trim();
+      return `\n\n${"#".repeat(Number(level))} ${heading}\n\n`;
+    })
+    .replace(/<img\b[^>]*>/gi, (tag) => `![${attribute(tag, "alt") ?? ""}](${attribute(tag, "src") || "image"})`)
+    .replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, (tag, text) => `[${stripTags(text)}](${attribute(tag, "href") || "#"})`)
+    .replace(/<\/(p|div|li|blockquote|figure|table)>|<br\s*\/?>/gi, "\n\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&(nbsp|amp|lt|gt|quot|#39);/g, (entity) => ENTITIES[entity]);
+}
+
+// Split Markdown (possibly mixed with HTML) into what the analysis needs:
+// headings, paragraphs, links, images and plain text (code blocks ignored).
 export function parseMarkdown(markdown) {
-  const source = (markdown || "").replace(/```[\s\S]*?```/g, "");
+  const withoutCode = (markdown || "").replace(/```[\s\S]*?```/g, "").replace(/\r\n/g, "\n");
+  const source = htmlToMarkdown(withoutCode);
   const headings = [];
   const paragraphs = [];
   const links = [];

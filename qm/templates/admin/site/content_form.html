@@ -75,7 +75,7 @@
       {% endif %}
 
       <div class="flex flex-col gap-1">
-        <label for="body_md" class="{{ lbl }}">Contenu <span class="{{ hint }}">(Markdown ; le titre ci-dessus est déjà le titre principal, commencez les sous-titres à ##)</span></label>
+        <label for="body_md" class="{{ lbl }}">Contenu <span class="{{ hint }}">(Markdown, HTML simple accepté ; le titre ci-dessus est déjà le titre principal, commencez les sous-titres à ##)</span></label>
         <textarea id="body_md" name="body_md" rows="18" data-markdown-editor data-min-height="360px"
                   class="textarea textarea-bordered w-full">{{ values.get('body_md', '') }}</textarea>
       </div>
