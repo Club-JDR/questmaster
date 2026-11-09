@@ -5,6 +5,7 @@ import "@phosphor-icons/web/bold";
 // @ts-ignore
 import "@phosphor-icons/web/fill";
 import { themeChange } from "theme-change";
+import "./easter-egg.js";
 
 themeChange();
 
