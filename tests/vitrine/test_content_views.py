@@ -135,6 +135,60 @@ def test_parent_page_lists_its_sub_pages(content, site_client):
     assert "Le classique." in html
 
 
+def _subpage(**overrides):
+    data = {
+        "title": "Donjons & Dragons",
+        "path": "/jeux/dnd/",
+        "meta_description": None,
+        "body_md": "",
+        "og_image": None,
+    }
+    data.update(overrides)
+    return SimpleNamespace(**data)
+
+
+def test_empty_parent_page_shows_sub_page_cards_instead_of_body(content, site_client):
+    content.get_published_page.return_value = _page(
+        slug="jeux", title="Jeux", path="/jeux/", body_md="  \n"
+    )
+    content.list_published_subpages.return_value = [_subpage(meta_description="Le classique.")]
+
+    html = site_client.get("/jeux/").get_data(as_text=True)
+
+    assert 'class="article prose"' not in html
+    assert "Dans cette rubrique" not in html
+    assert 'aria-label="Pages de la rubrique Jeux"' in html
+    assert '<a class="rubrique" href="/jeux/dnd/">' in html
+    assert "Le classique." in html
+
+
+def test_sub_page_card_falls_back_to_text_excerpt_and_shows_image(content, site_client):
+    image = _media()
+    content.get_published_page.return_value = _page(
+        slug="jeux", title="Jeux", path="/jeux/", body_md=""
+    )
+    content.list_published_subpages.return_value = [
+        _subpage(body_md="## Intro\n\nLe **jeu** de rôle " + "très " * 60, og_image=image)
+    ]
+
+    html = site_client.get("/jeux/").get_data(as_text=True)
+
+    assert f'src="{media_url(image, 640)}"' in html
+    assert "<span>Intro Le jeu de rôle très" in html
+    assert "<strong>" not in html.split('class="rubrique-corps"')[1]
+    assert "..." in html
+
+
+def test_empty_parent_page_without_sub_pages_says_so(content, site_client):
+    content.get_published_page.return_value = _page(
+        slug="jeux", title="Jeux", path="/jeux/", body_md=""
+    )
+
+    html = site_client.get("/jeux/").get_data(as_text=True)
+
+    assert "Cette rubrique sera bientôt complétée." in html
+
+
 def test_page_sharing_image_uses_media(content, site_client):
     image = _media()
     content.get_published_page.return_value = _page(og_image=image)

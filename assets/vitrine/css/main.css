@@ -327,12 +327,69 @@ svg.ico {
   box-shadow: none;
 }
 
+/* Sub-page preview cards (listed on a parent page) */
+
 .sous-pages {
   display: grid;
-  gap: 12px;
-  margin: 16px 0 0;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 20px;
+  margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.rubrique {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--trait);
+  border-radius: 10px;
+  background: var(--nuit-2);
+  color: var(--ivoire);
+  text-decoration: none;
+  transition: border-color 0.15s, transform 0.15s;
+}
+
+.rubrique:hover {
+  border-color: var(--or);
+  transform: translateY(-2px);
+}
+
+.rubrique img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.rubrique-corps {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 20px 20px;
+}
+
+.rubrique-corps b {
+  font: 400 30px/1 var(--titre);
+}
+
+.rubrique:hover b {
+  color: var(--or);
+}
+
+.rubrique-corps span {
+  color: var(--doux);
+  font-size: 15px;
+}
+
+.rubrique-corps .rubrique-lien {
+  margin-top: auto;
+  padding-top: 8px;
+  color: var(--or);
+  font-weight: 700;
 }
 
 .entete-actions {
@@ -1086,5 +1143,9 @@ svg.ico {
 
   * {
     transition: none;
+  }
+
+  .rubrique:hover {
+    transform: none;
   }
 }
