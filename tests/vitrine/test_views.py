@@ -9,7 +9,7 @@ import pytest
 from core.exceptions import NotFoundError
 from vitrine import create_app
 
-FIGURES = {"members": 120, "open_games": 4, "games_total": 57, "systems": 18}
+FIGURES = {"players": 120, "gms": 15, "open_games": 4, "games_total": 57, "systems": 18}
 
 
 @pytest.fixture(scope="module")
@@ -92,7 +92,8 @@ def test_home_renders_games_posts_and_figures(showcase, content, site_app, site_
 
     assert response.status_code == 200
     assert "Des histoires à vivre" in html
-    assert ">120<" in html
+    assert "<dt>joueur·euses</dt><dd>120</dd>" in html
+    assert "<dt>meneur·euses de jeu</dt><dd>15</dd>" in html
     assert "<dt>parties organisées</dt><dd>57</dd>" in html
     assert "Les Ombres de Port-Sable" in html
     assert "3 places sur 5" in html
@@ -116,6 +117,20 @@ def test_home_empty_states(showcase, content, site_client):
     assert "Aucune partie ouverte" in html
     assert "Les premières actualités" in html
     assert 'href="https://www.mascaride.com/">Melchior Ascaride</a>' in html
+
+
+@patch("vitrine.views.content_service")
+@patch("vitrine.views.showcase_service")
+def test_home_hides_role_figures_when_discord_unavailable(showcase, content, site_client):
+    showcase.get_key_figures.return_value = {**FIGURES, "players": None, "gms": None}
+    showcase.list_upcoming_games.return_value = []
+    content.list_recent_posts.return_value = []
+
+    html = site_client.get("/").get_data(as_text=True)
+
+    assert "<dt>joueur·euses</dt>" not in html
+    assert "<dt>meneur·euses de jeu</dt>" not in html
+    assert "<dt>parties organisées</dt><dd>57</dd>" in html
 
 
 @patch("vitrine.views.content_service")

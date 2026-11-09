@@ -16,7 +16,8 @@
       </div>
     </div>
     <dl class="chiffres" aria-label="Le club en chiffres">
-      <div class="chiffre"><dt>membres</dt><dd>{{ figures.members }}</dd></div>
+      {% if figures.players is not none %}<div class="chiffre"><dt>joueur·euses</dt><dd>{{ figures.players }}</dd></div>{% endif %}
+      {% if figures.gms is not none %}<div class="chiffre"><dt>meneur·euses de jeu</dt><dd>{{ figures.gms }}</dd></div>{% endif %}
       <div class="chiffre"><dt>parties ouvertes</dt><dd>{{ figures.open_games }}</dd></div>
       <div class="chiffre"><dt>parties organisées</dt><dd>{{ figures.games_total }}</dd></div>
       <div class="chiffre"><dt>systèmes de jeu</dt><dd>{{ figures.systems }}</dd></div>

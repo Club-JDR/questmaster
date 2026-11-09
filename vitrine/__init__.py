@@ -2,8 +2,8 @@
 
 A second Flask app next to QuestMaster (``qm``), sharing the ``core`` domain
 package, the database and Redis. It is read-only on QuestMaster data, has no
-admin, API, Discord bot or scheduler, and never runs migrations: QuestMaster
-owns the schema.
+admin, API, slash commands or scheduler, and never runs migrations: QuestMaster
+owns the schema. Its Discord REST client only reads role member counts.
 """
 
 import os
@@ -14,6 +14,8 @@ from flask import Flask, g
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config.settings import check_required_env_vars
+from core.bot import set_bot
+from core.client.discord import Discord
 from core.extensions import cache, csrf, db
 from core.logging_config import configure_logging
 from core.utils.media import media_srcset, media_url
@@ -64,6 +66,10 @@ def create_app() -> Flask:
     db.init_app(app)
     cache.init_app(app)
     csrf.init_app(app)
+
+    # Read-only use: player/GM counts on the home page (degrades if unset).
+    if app.config["DISCORD_BOT_TOKEN"] and app.config["DISCORD_GUILD_ID"]:
+        set_bot(Discord(app.config["DISCORD_GUILD_ID"], app.config["DISCORD_BOT_TOKEN"]))
 
     app.register_blueprint(site_bp)
 

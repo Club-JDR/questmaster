@@ -589,6 +589,14 @@ class Discord:
         """
         return self._request(endpoint=f"/guilds/{self.guild_id}/roles", method="GET")
 
+    def get_role_member_counts(self) -> dict[str, int]:
+        """Fetch how many members hold each guild role.
+
+        Returns:
+            Dict mapping role ID to its member count.
+        """
+        return self._request(endpoint=f"/guilds/{self.guild_id}/roles/member-counts", method="GET")
+
     def get_role(self, role_id: str) -> dict:
         """Fetch a guild role by ID.
 

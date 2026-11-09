@@ -167,6 +167,18 @@ class DiscordService:
         """
         return self.bot.list_roles()
 
+    def get_role_member_counts(self) -> dict[str, int]:
+        """Return how many guild members hold each role.
+
+        Returns:
+            Dict mapping role ID to its member count (roles nobody holds may
+            be missing).
+
+        Raises:
+            DiscordAPIError: If the API request fails.
+        """
+        return self.bot.get_role_member_counts()
+
     def count_roles(self) -> int:
         """Count the roles currently defined in the guild.
 

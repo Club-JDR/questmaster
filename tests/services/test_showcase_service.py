@@ -1,10 +1,39 @@
 """Tests for ShowcaseService (QuestMaster data shown on the public site)."""
 
 from datetime import datetime, timedelta
+from unittest.mock import MagicMock
 
+import pytest
+
+from core.exceptions import DiscordAPIError
 from core.extensions import cache
-from core.services.showcase import KEY_FIGURES_CACHE_KEY, ShowcaseService
+from core.services.showcase import (
+    KEY_FIGURES_CACHE_KEY,
+    ROLE_COUNTS_CACHE_KEY,
+    ShowcaseService,
+)
 from tests.factories import GameFactory
+
+ROLE_IDS = {"DISCORD_PLAYER_ROLE_ID": "111", "DISCORD_GM_ROLE_ID": "222"}
+
+
+def _service(counts=None, error=None, role_ids=ROLE_IDS):
+    """Showcase service with Discord and settings mocked."""
+    discord = MagicMock()
+    if error:
+        discord.get_role_member_counts.side_effect = error
+    else:
+        discord.get_role_member_counts.return_value = counts or {"111": 80, "222": 12}
+    settings = MagicMock()
+    settings.get.side_effect = role_ids.get
+    return ShowcaseService(discord_service=discord, settings_service=settings)
+
+
+@pytest.fixture
+def no_cached_figures():
+    cache.delete_many(KEY_FIGURES_CACHE_KEY, ROLE_COUNTS_CACHE_KEY)
+    yield
+    cache.delete_many(KEY_FIGURES_CACHE_KEY, ROLE_COUNTS_CACHE_KEY)
 
 
 def test_list_upcoming_games_only_returns_open_games(db_session):
@@ -28,33 +57,59 @@ def test_list_upcoming_games_respects_limit(db_session):
     assert len(ShowcaseService().list_upcoming_games(limit=2)) == 2
 
 
-def test_get_key_figures_counts_and_caches(db_session):
-    cache.delete(KEY_FIGURES_CACHE_KEY)
+def test_get_key_figures_counts_and_caches(db_session, no_cached_figures):
     GameFactory(db_session, status="open", date=datetime.now() + timedelta(days=1))
 
-    figures = ShowcaseService().get_key_figures()
+    figures = _service().get_key_figures()
 
-    assert set(figures) == {"members", "open_games", "games_total", "systems"}
-    assert figures["members"] >= 1
+    assert set(figures) == {"players", "gms", "open_games", "games_total", "systems"}
+    assert figures["players"] == 80
+    assert figures["gms"] == 12
     assert figures["open_games"] >= 1
     assert figures["games_total"] >= figures["open_games"]
     assert figures["systems"] >= 1
     assert cache.get(KEY_FIGURES_CACHE_KEY) == figures
-    cache.delete(KEY_FIGURES_CACHE_KEY)
+
+
+def test_get_key_figures_role_nobody_holds_counts_zero(db_session, no_cached_figures):
+    figures = _service(counts={"111": 5}).get_key_figures()
+
+    assert figures["players"] == 5
+    assert figures["gms"] == 0
+
+
+def test_get_key_figures_unconfigured_role_is_none(db_session, no_cached_figures):
+    figures = _service(role_ids={"DISCORD_PLAYER_ROLE_ID": "111"}).get_key_figures()
+
+    assert figures["players"] == 80
+    assert figures["gms"] is None
+
+
+@pytest.mark.parametrize(
+    "error", [DiscordAPIError("down", status_code=503), RuntimeError("no bot")]
+)
+def test_get_key_figures_degrades_when_discord_fails(db_session, no_cached_figures, error):
+    figures = _service(error=error).get_key_figures()
+
+    assert figures["players"] is None
+    assert figures["gms"] is None
+    assert figures["systems"] >= 1
 
 
 def test_get_key_figures_served_from_cache(db_session):
-    cached = {"members": 7, "open_games": 3, "games_total": 42, "systems": 5}
+    cached = {"players": 7, "gms": 2, "open_games": 3, "games_total": 42, "systems": 5}
     cache.set(KEY_FIGURES_CACHE_KEY, cached)
+    service = _service()
     try:
-        assert ShowcaseService().get_key_figures() == cached
+        assert service.get_key_figures() == cached
+        service.discord.get_role_member_counts.assert_not_called()
     finally:
         cache.delete(KEY_FIGURES_CACHE_KEY)
 
 
-def test_games_total_counts_every_status_but_draft(db_session):
+def test_games_total_counts_every_status_but_draft(db_session, no_cached_figures):
     cache.delete(KEY_FIGURES_CACHE_KEY)
-    service = ShowcaseService()
+    service = _service()
     before = service.get_key_figures()["games_total"]
     cache.delete(KEY_FIGURES_CACHE_KEY)
     for status in ("draft", "open", "closed", "archived"):
@@ -64,3 +119,14 @@ def test_games_total_counts_every_status_but_draft(db_session):
         assert service.get_key_figures()["games_total"] == before + 3
     finally:
         cache.delete(KEY_FIGURES_CACHE_KEY)
+
+
+def test_role_counts_outlive_the_figures_cache(db_session, no_cached_figures):
+    service = _service()
+    service.get_key_figures()
+    cache.delete(KEY_FIGURES_CACHE_KEY)  # figures expire, role counts do not
+
+    figures = service.get_key_figures()
+
+    assert figures["players"] == 80
+    service.discord.get_role_member_counts.assert_called_once()
