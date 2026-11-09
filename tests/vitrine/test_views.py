@@ -100,6 +100,7 @@ def test_home_empty_states(showcase, content, site_client):
 
     assert "Aucune partie ouverte" in html
     assert "Les premières actualités" in html
+    assert 'href="https://www.mascaride.com/">Melchior Ascaride</a>' in html
 
 
 @patch("vitrine.views.content_service")
