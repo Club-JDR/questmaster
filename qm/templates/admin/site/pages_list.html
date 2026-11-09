@@ -4,7 +4,7 @@
 
 {% block admin_content %}
 {% set can_publish = payload.is_admin or 'site.publish' in payload.permissions %}
-{{ ui.header('Pages du site', 'ph-file-text', url_for('admin.create_page'), 'Nouvelle page') }}
+{% call ui.header('Pages du site', 'ph-file-text', url_for('admin.create_page'), 'Nouvelle page') %}{{ ui.redirects_link() }}{% endcall %}
 
 {{ ui.search_bar(search, 'Rechercher par titre ou slug…') }}
 

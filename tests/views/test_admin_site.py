@@ -77,6 +77,21 @@ def test_sidebar_lists_site_sections_for_editor(editor, db_session):
     assert "/admin/media/" not in body
 
 
+def test_redirects_reached_from_content_lists_not_menu(editor, db_session):
+    """Redirections are linked from the pages/posts lists, not from the menu."""
+    assert "/admin/site/redirects/" not in editor.get("/admin/").data.decode()
+    for path in ("/admin/site/pages/", "/admin/site/posts/"):
+        assert 'href="/admin/site/redirects/"' in editor.get(path).data.decode()
+
+
+def test_redirects_page_highlights_pages_section(editor, db_session):
+    """The sidebar marks « Pages » as current on the redirections page."""
+    body = editor.get("/admin/site/redirects/").data.decode()
+    assert (
+        'href="/admin/site/pages/"\n             class="menu-active" aria-current="page"' in body
+    )
+
+
 # -- Pages -------------------------------------------------------------------
 
 

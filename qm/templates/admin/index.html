@@ -8,15 +8,24 @@
   Panneau d'administration. Choisissez une section ci-dessous ou dans le menu latéral.
 </p>
 
-<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-  {% for section in admin_sections %}
-  <a href="{{ url_for(section.endpoint) }}"
-     class="card bg-base-100 shadow-md hover:shadow-lg transition-shadow">
-    <div class="card-body flex-row items-center gap-3 p-4">
-      <i class="ph {{ section.icon }} text-3xl text-primary" aria-hidden="true"></i>
-      <span class="font-semibold">{{ section.label }}</span>
+<div class="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4 items-start">
+  {% for group in admin_groups %}
+  <section class="card bg-base-100 shadow-md" aria-labelledby="admin-group-{{ loop.index }}">
+    <div class="card-body p-4 gap-2">
+      <h2 id="admin-group-{{ loop.index }}" class="card-title text-lg">
+        <i class="ph {{ group.icon }} text-primary" aria-hidden="true"></i> {{ group.label }}
+      </h2>
+      <ul class="menu w-full p-0">
+        {% for section in group.sections %}
+        <li>
+          <a href="{{ url_for(section.endpoint) }}">
+            <i class="ph {{ section.icon }} text-xl" aria-hidden="true"></i> {{ section.label }}
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
     </div>
-  </a>
+  </section>
   {% endfor %}
 </div>
 {% endblock %}

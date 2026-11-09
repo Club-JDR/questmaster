@@ -1514,6 +1514,32 @@ def test_delegated_sidebar_lists_only_granted_sections(test_app, db_session):
     assert "/admin/settings/" not in body
 
 
+def test_delegated_menu_shows_only_groups_with_sections(test_app, db_session):
+    """Groups without any granted section are hidden from a delegated user."""
+    client = _delegated_client(test_app, ["vtt.manage"])
+    body = client.get("/admin/").data.decode()
+    assert '<li class="menu-title">Parties</li>' in body
+    assert '<li class="menu-title">Communauté</li>' not in body
+    assert '<li class="menu-title">Système</li>' not in body
+
+
+def test_admin_dashboard_groups_sections(admin_client, db_session):
+    """The admin dashboard renders one titled card per group."""
+    body = admin_client.get("/admin/").data.decode()
+    for label in ("Parties", "Communauté", "Discord", "Site", "Système"):
+        assert f"</i> {label}\n      </h2>" in body
+
+
+def test_visible_admin_groups_filters_sections():
+    """Sections are filtered per permission and empty groups dropped."""
+    from qm.views.admin import ADMIN_GROUPS, visible_admin_groups
+
+    assert visible_admin_groups(True, []) == ADMIN_GROUPS
+    groups = visible_admin_groups(False, ["app_log.view"])
+    assert [g["label"] for g in groups] == ["Système"]
+    assert [s["endpoint"] for s in groups[0]["sections"]] == ["admin.list_app_logs"]
+
+
 def test_admin_sees_permissions_section(admin_client, db_session):
     """An admin reaches the new permissions management section."""
     assert admin_client.get("/admin/permissions/").status_code == 200

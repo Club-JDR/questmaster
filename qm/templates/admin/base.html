@@ -17,13 +17,20 @@
             <i class="ph ph-gauge" aria-hidden="true"></i> Tableau de bord
           </a>
         </li>
-        {% for section in admin_sections %}
+        {% for group in admin_groups %}
+        <li class="menu-title flex-row items-center gap-2 mt-2">
+          <i class="ph {{ group.icon }}" aria-hidden="true"></i> {{ group.label }}
+        </li>
+        {% for section in group.sections %}
+        {% set active = request.endpoint == section.endpoint
+                        or request.endpoint in section.get('active_on', ()) %}
         <li>
           <a href="{{ url_for(section.endpoint) }}"
-             class="{% if request.endpoint == section.endpoint %}menu-active{% endif %}">
+             class="{% if active %}menu-active{% endif %}"{% if active %} aria-current="page"{% endif %}>
             <i class="ph {{ section.icon }}" aria-hidden="true"></i> {{ section.label }}
           </a>
         </li>
+        {% endfor %}
         {% endfor %}
       </ul>
     </div>
