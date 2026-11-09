@@ -49,6 +49,28 @@ MEDIA_KIND_IMAGE = "image"
 MEDIA_KIND_DOCUMENT = "document"
 MEDIA_KINDS = (MEDIA_KIND_IMAGE, MEDIA_KIND_DOCUMENT)
 REDIRECT_STATUS_CODES = (301, 302)
+CONTENT_KIND_PAGE = "page"
+CONTENT_KIND_POST = "post"
+CONTENT_SLUG_MAX_LENGTH = 80
+# First path segments the public site already routes: a page slug must not
+# shadow them (pages are served at /<slug>/).
+SITE_RESERVED_SLUGS = frozenset(
+    {
+        "actualites",
+        "apercu",
+        "media",
+        "static",
+        "healthz",
+        "sitemap.xml",
+        "robots.txt",
+        "adherer",
+        "connexion",
+    }
+)
+# Image widths generated for every uploaded image (WebP), largest is the main file.
+MEDIA_IMAGE_WIDTHS = (320, 640, 1280, 1920)
+MEDIA_IMAGE_MIMES = ("image/jpeg", "image/png", "image/webp", "image/gif", "image/avif")
+MEDIA_DOCUMENT_MIMES = ("application/pdf",)
 
 # Game Frequencies
 GAME_FREQ_WEEKLY = "weekly"

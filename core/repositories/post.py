@@ -72,3 +72,14 @@ class PostRepository(BaseRepository[Post]):
             .limit(limit)
             .all()
         )
+
+    def get_by_slug(self, slug: str) -> Post | None:
+        """Find a post by slug, whatever its status.
+
+        Args:
+            slug: URL slug of the post.
+
+        Returns:
+            The post, or None.
+        """
+        return self.session.query(Post).filter(Post.slug == slug).first()

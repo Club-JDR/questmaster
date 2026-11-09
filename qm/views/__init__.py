@@ -1,5 +1,6 @@
 from datetime import datetime
 
+from core.utils.media import media_srcset, media_url
 from core.web.assets import asset, asset_css
 from core.web.markdown import render_markdown
 from qm.api import create_api_blueprint
@@ -42,5 +43,7 @@ def register_filters(app):
         text_color=text_color,
         asset=asset,
         asset_css=asset_css,
+        media_url=media_url,
+        media_srcset=media_srcset,
         now=lambda: datetime.now().isoformat(),
     )

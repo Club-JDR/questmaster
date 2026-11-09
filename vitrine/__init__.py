@@ -16,8 +16,9 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from config.settings import check_required_env_vars
 from core.extensions import cache, csrf, db
 from core.logging_config import configure_logging
+from core.utils.media import media_srcset, media_url
 from core.web.assets import asset, asset_css
-from core.web.markdown import render_markdown
+from core.web.markdown import render_content_markdown, render_markdown
 from vitrine.filters import date_fr, jour_court, mois_court, numero_jour
 from vitrine.views import site_bp
 
@@ -67,11 +68,14 @@ def create_app() -> Flask:
     app.register_blueprint(site_bp)
 
     app.add_template_filter(render_markdown, name="markdown")
+    app.add_template_filter(render_content_markdown, name="content_markdown")
     app.add_template_filter(date_fr, name="date_fr")
     app.add_template_filter(jour_court, name="jour_court")
     app.add_template_filter(mois_court, name="mois_court")
     app.add_template_filter(numero_jour, name="numero_jour")
-    app.jinja_env.globals.update(asset=asset, asset_css=asset_css)
+    app.jinja_env.globals.update(
+        asset=asset, asset_css=asset_css, media_url=media_url, media_srcset=media_srcset
+    )
 
     app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
     return app

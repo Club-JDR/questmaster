@@ -1,0 +1,83 @@
+{% extends 'admin/base.html' %}
+{% import 'admin/_macros.html' as ui %}
+{% set lbl = "text-sm font-semibold text-base-content/60 mb-0.5 block" %}
+
+{% block admin_content %}
+{{ ui.header(media.original_name, 'ph-image' if media.kind == 'image' else 'ph-file-pdf') }}
+
+<a href="{{ url_for('admin.list_media') }}" class="btn btn-ghost btn-sm gap-1 mb-4">
+  <i class="ph ph-arrow-left" aria-hidden="true"></i> Médiathèque
+</a>
+
+<div class="grid gap-4 lg:grid-cols-2">
+  <div class="card bg-base-100 shadow-md">
+    <div class="card-body">
+      {% if media.kind == 'image' %}
+      <img src="{{ media_url(media, 1280) }}" alt="{{ media.alt_text or '' }}"
+           width="{{ media.width }}" height="{{ media.height }}" class="w-full h-auto rounded">
+      {% else %}
+      <a href="{{ media_url(media) }}" class="btn gap-1" target="_blank" rel="noopener">
+        <i class="ph ph-file-pdf" aria-hidden="true"></i> Ouvrir le PDF <span class="sr-only">(nouvel onglet)</span>
+      </a>
+      {% endif %}
+      <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm mt-3">
+        <dt class="font-semibold">Adresse</dt>
+        <dd class="break-all"><code>{{ media_url(media) }}</code></dd>
+        {% if media.kind == 'image' %}
+        <dt class="font-semibold">Markdown</dt>
+        <dd class="break-all"><code>![{{ media.alt_text or '' }}]({{ media_url(media) }})</code></dd>
+        <dt class="font-semibold">Dimensions</dt>
+        <dd>{{ media.width }} × {{ media.height }} px (WebP)</dd>
+        {% endif %}
+        <dt class="font-semibold">Poids</dt>
+        <dd>{{ (media.size / 1024) | round(1) }} Ko</dd>
+        <dt class="font-semibold">Ajouté</dt>
+        <dd>{{ media.created_at | format_datetime('%d/%m/%Y %Hh%M') }}{% if media.uploaded_by %} par {{ media.uploaded_by.name }}{% endif %}</dd>
+        <dt class="font-semibold">Utilisations</dt>
+        <dd>{{ references }} (pages, actualités, systèmes, VTT)</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="flex flex-col gap-4">
+    <div class="card bg-base-100 shadow-md">
+      <form method="post" action="{{ url_for('admin.edit_media', media_id=media.id) }}" class="card-body space-y-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <h2 class="card-title text-lg">Description</h2>
+        <div class="flex flex-col gap-1">
+          <label for="alt_text" class="{{ lbl }}">{{ 'Texte alternatif' if media.kind == 'image' else 'Description' }}</label>
+          <input type="text" id="alt_text" name="alt_text" class="input input-bordered w-full"
+                 value="{{ media.alt_text or '' }}" autocomplete="off">
+        </div>
+        {% if media.kind == 'image' %}
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" name="is_decorative" class="checkbox checkbox-sm" {% if media.is_decorative %}checked{% endif %}>
+          <span class="text-sm">Image décorative (n'apporte aucune information)</span>
+        </label>
+        {% endif %}
+        <div class="flex justify-end">
+          <button type="submit" class="btn btn-primary">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card bg-base-100 shadow-md">
+      <div class="card-body">
+        <h2 class="card-title text-lg">Supprimer</h2>
+        {% if references %}
+        <p class="text-sm">Ce média est utilisé {{ references }} fois : retirez-le des contenus concernés avant de le supprimer.</p>
+        {% else %}
+        <p class="text-sm">Les images insérées dans le texte d'une page ne sont pas comptées : vérifiez qu'aucun contenu ne l'affiche encore.</p>
+        <form method="post" action="{{ url_for('admin.delete_media', media_id=media.id) }}"
+              onsubmit="return confirm('Supprimer définitivement ce fichier ?');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-error btn-outline btn-sm gap-1 mt-2">
+            <i class="ph ph-trash" aria-hidden="true"></i> Supprimer le fichier
+          </button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -14,6 +14,7 @@ export default defineConfig({
         introManager: "assets/js/intro-manager.js",
         calendar: "assets/js/calendar.js",
         markdownEditor: "assets/js/markdown-editor.js",
+        siteEditor: "assets/js/site-editor.js",
       },
     },
     emptyOutDir: true,

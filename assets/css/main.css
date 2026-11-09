@@ -76,6 +76,14 @@
   color: var(--color-info-accent);
 }
 
+@utility text-success-accent {
+  color: var(--color-success-accent);
+}
+
+@utility text-warning-accent {
+  color: var(--color-warning-accent);
+}
+
 /* ── Markdown rendering (game description/complement) ────────────────────────
    Minimal, theme-aware override of @tailwindcss/typography's `prose` colors so
    rendered Markdown follows the active DaisyUI theme instead of its own
@@ -263,6 +271,8 @@ html {
   --color-campaign-accent: oklch(52% 0.16 261.294);
   --color-error-accent: oklch(53% 0.16 27);
   --color-info-accent: oklch(50% 0.13 231.6);
+  --color-success-accent: oklch(50% 0.12 160);
+  --color-warning-accent: oklch(52% 0.12 70);
 }
 
 @plugin "daisyui/theme" {
@@ -293,6 +303,8 @@ html {
   --color-campaign-accent: oklch(69% 0.16 261.294);
   --color-error-accent: oklch(70% 0.16 27);
   --color-info-accent: oklch(68% 0.13 231.6);
+  --color-success-accent: oklch(67% 0.12 160);
+  --color-warning-accent: oklch(80% 0.14 83);
 }
 
 /* ── FullCalendar (calendar.j2) ───────────────────────────────────────────────

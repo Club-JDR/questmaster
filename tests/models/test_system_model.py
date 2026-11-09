@@ -21,6 +21,7 @@ def test_to_dict(sample_system):
         "id": 1,
         "name": "Call of Cthulhu",
         "icon": "/img/cthulhu.png",
+        "icon_media_id": None,
         "description": "Une enquête lovecraftienne.",
         "reference_url": "https://legrog.org/jeux/call-of-cthulhu",
     }

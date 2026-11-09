@@ -4,7 +4,7 @@ import os
 import sys
 import uuid
 
-from flask import Flask, g
+from flask import Flask, g, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config.settings import check_required_env_vars
@@ -16,6 +16,12 @@ from core.utils import get_app_version
 from qm.cli import clear_cache, sync_discord_commands
 from qm.scheduler import start_scheduler
 from qm.views import register_blueprints, register_filters
+
+# Admin routes receiving media files: the only ones allowed bodies above
+# MAX_CONTENT_LENGTH (see ``raise_upload_limit``). The overhead covers the
+# multipart framing and the other form fields.
+UPLOAD_ENDPOINTS = frozenset({"admin.upload_media"})
+UPLOAD_FORM_OVERHEAD_BYTES = 64 * 1024
 
 
 def _is_one_off_cli_command() -> bool:
@@ -62,6 +68,18 @@ def create_app():
     def assign_trace_id():
         """Assign a unique trace ID to each request."""
         g.trace_id = str(uuid.uuid4())
+
+    @app.before_request
+    def raise_upload_limit():
+        """Accept large bodies on the admin media upload route only.
+
+        Registered before CSRFProtect (which parses the form), so the global
+        ``MAX_CONTENT_LENGTH`` keeps capping every other route.
+        """
+        if request.endpoint in UPLOAD_ENDPOINTS:
+            request.max_content_length = (
+                app.config["MEDIA_MAX_UPLOAD_BYTES"] + UPLOAD_FORM_OVERHEAD_BYTES
+            )
 
     @app.after_request
     def add_trace_id_to_response(response):

@@ -1,20 +1,123 @@
-"""Content service: public site pages and news articles (read side)."""
+"""Content service: public site pages, news articles and redirections.
 
-from core.exceptions import NotFoundError
-from core.models import Post
+The QuestMaster admin writes content through this service; the public site
+reads it. Both apps share Redis, so the admin invalidates the site's cached
+navigation, sitemap and redirections on every write (no HTTP call between the
+apps).
+"""
+
+import logging
+from datetime import datetime
+
+from slugify import slugify
+
+from config.constants import (
+    CONTENT_KIND_PAGE,
+    CONTENT_KIND_POST,
+    CONTENT_SLUG_MAX_LENGTH,
+    CONTENT_STATUS_DRAFT,
+    CONTENT_STATUS_PUBLISHED,
+    CONTENT_STATUSES,
+    MEDIA_KIND_IMAGE,
+    REDIRECT_STATUS_CODES,
+    SITE_RESERVED_SLUGS,
+)
+from core.exceptions import NotFoundError, ValidationError
+from core.extensions import cache, db
+from core.models import Page, Post, Redirect
+from core.repositories.base import Pagination
+from core.repositories.media import MediaRepository
+from core.repositories.page import PageRepository
 from core.repositories.post import PostRepository
+from core.repositories.redirect import RedirectRepository
+from core.utils.logger import sanitize_log_value
 from core.utils.timezone import now_utc
+
+logger = logging.getLogger(__name__)
+
+MENU_CACHE_KEY = "content:menu"
+SITEMAP_CACHE_KEY = "content:sitemap"
+REDIRECTS_CACHE_KEY = "content:redirects"
+CONTENT_CACHE_KEYS = (MENU_CACHE_KEY, SITEMAP_CACHE_KEY, REDIRECTS_CACHE_KEY)
+CONTENT_CACHE_TIMEOUT = 3600  # 1 hour; writes invalidate it immediately
+
+SEO_SCORE_RANGE = (0, 100)
+
+
+def page_path(slug: str) -> str:
+    """Public path of a page.
+
+    Args:
+        slug: Page slug.
+
+    Returns:
+        Site-relative path (``/<slug>/``).
+    """
+    return f"/{slug}/"
+
+
+def post_path(slug: str) -> str:
+    """Public path of a news article.
+
+    Args:
+        slug: Post slug.
+
+    Returns:
+        Site-relative path (``/actualites/<slug>/``).
+    """
+    return f"/actualites/{slug}/"
+
+
+def _text(data: dict, key: str) -> str | None:
+    """Return a stripped text field, or None when empty."""
+    value = data.get(key)
+    if value is None:
+        return None
+    value = str(value).strip()
+    return value or None
 
 
 class ContentService:
-    """Business logic for the public site's editorial content.
+    """Business logic for the public site's editorial content."""
 
-    Only the public read side exists so far; the admin write side (create,
-    publish, SEO analysis) comes with the QuestMaster admin sections.
-    """
-
-    def __init__(self, post_repository: PostRepository | None = None):
+    def __init__(
+        self,
+        post_repository: PostRepository | None = None,
+        page_repository: PageRepository | None = None,
+        redirect_repository: RedirectRepository | None = None,
+        media_repository: MediaRepository | None = None,
+    ):
         self.posts = post_repository or PostRepository()
+        self.pages = page_repository or PageRepository()
+        self.redirects = redirect_repository or RedirectRepository()
+        self.media = media_repository or MediaRepository()
+
+    # ------------------------------------------------------------------
+    # Cache
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _cached(key: str, compute):
+        """Return a cached value, computing and storing it on a miss."""
+        value = cache.get(key)
+        if value is None:
+            value = compute()
+            cache.set(key, value, timeout=CONTENT_CACHE_TIMEOUT)
+        return value
+
+    @staticmethod
+    def clear_cache() -> None:
+        """Drop the public site's cached navigation, sitemap and redirections."""
+        cache.delete_many(*CONTENT_CACHE_KEYS)
+
+    def _commit(self) -> None:
+        """Commit the transaction and invalidate the public site's cache."""
+        db.session.commit()
+        self.clear_cache()
+
+    # ------------------------------------------------------------------
+    # Public read side (vitrine)
+    # ------------------------------------------------------------------
 
     def list_recent_posts(self, limit: int = 3) -> list[Post]:
         """Return the latest publicly visible posts.
@@ -64,3 +167,511 @@ class ContentService:
             Other published posts, newest first.
         """
         return self.posts.list_published_except(post.id, now_utc(), limit)
+
+    def get_published_page(self, slug: str) -> Page:
+        """Return a published page by slug.
+
+        Args:
+            slug: URL slug of the page.
+
+        Returns:
+            The published page.
+
+        Raises:
+            NotFoundError: If no published page has this slug.
+        """
+        page = self.pages.get_published_by_slug(slug)
+        if page is None:
+            raise NotFoundError(f"Page '{slug}' not found", resource_type="page", resource_id=slug)
+        return page
+
+    def get_menu(self) -> list[dict]:
+        """Return the pages listed in the site navigation (cached).
+
+        Returns:
+            ``{"slug", "label"}`` dicts, in menu order.
+        """
+        return self._cached(
+            MENU_CACHE_KEY,
+            lambda: [
+                {"slug": page.slug, "label": page.menu_label or page.title}
+                for page in self.pages.list_menu()
+            ],
+        )
+
+    def get_sitemap_entries(self) -> list[dict]:
+        """Return the indexable public content for ``sitemap.xml`` (cached).
+
+        Content flagged ``noindex`` is left out.
+
+        Returns:
+            ``{"path", "lastmod"}`` dicts (``lastmod`` as ``YYYY-MM-DD``).
+        """
+        return self._cached(SITEMAP_CACHE_KEY, self._build_sitemap_entries)
+
+    def _build_sitemap_entries(self) -> list[dict]:
+        """List indexable published pages and posts with their last change."""
+        entries = [
+            {"path": page_path(page.slug), "lastmod": page.updated_at.date().isoformat()}
+            for page in self.pages.list_published()
+            if not page.noindex
+        ]
+        entries += [
+            {"path": post_path(post.slug), "lastmod": post.updated_at.date().isoformat()}
+            for post in self.posts.list_published(now_utc())
+            if not post.noindex
+        ]
+        return entries
+
+    def _get_redirect_map(self) -> dict[str, list]:
+        """Return every redirection keyed by source path (cached)."""
+        return self._cached(
+            REDIRECTS_CACHE_KEY,
+            lambda: {
+                r.source_path: [r.target_url, r.status_code] for r in self.redirects.get_all()
+            },
+        )
+
+    def find_redirect(self, path: str) -> tuple[str, int] | None:
+        """Find where an unknown public path should redirect to.
+
+        The path is tried as is, then with its trailing slash toggled, so
+        ``/old`` and ``/old/`` both match.
+
+        Args:
+            path: Requested path (``request.path``).
+
+        Returns:
+            ``(target_url, status_code)``, or None if no redirection matches.
+        """
+        redirects = self._get_redirect_map()
+        alternative = path[:-1] if path.endswith("/") and len(path) > 1 else f"{path}/"
+        for candidate in (path, alternative):
+            if candidate in redirects:
+                target, status_code = redirects[candidate]
+                return target, status_code
+        return None
+
+    def get_preview(self, kind: str, content_id: int) -> Page | Post:
+        """Return a page or post whatever its status, for a signed preview.
+
+        Args:
+            kind: ``page`` or ``post``.
+            content_id: ID of the content.
+
+        Returns:
+            The page or post.
+
+        Raises:
+            NotFoundError: If the kind is unknown or the content does not exist.
+        """
+        if kind == CONTENT_KIND_PAGE:
+            return self.get_page(content_id)
+        if kind == CONTENT_KIND_POST:
+            return self.get_post(content_id)
+        raise NotFoundError(f"Unknown content kind '{kind}'", resource_type=kind)
+
+    # ------------------------------------------------------------------
+    # Validation helpers
+    # ------------------------------------------------------------------
+
+    def _make_slug(self, raw: str | None, title: str) -> str:
+        """Build a URL slug from the given slug, or from the title."""
+        slug = slugify(raw or title, max_length=CONTENT_SLUG_MAX_LENGTH, word_boundary=True)
+        if not slug:
+            raise ValidationError("Slug cannot be empty.", field="slug")
+        return slug
+
+    def _check_media(self, media_id, field: str) -> int | None:
+        """Validate an optional reference to an image of the media library."""
+        if media_id in (None, ""):
+            return None
+        try:
+            media_id = int(media_id)
+        except (TypeError, ValueError) as e:
+            raise ValidationError("Invalid media.", field=field) from e
+        media = self.media.get_by_id(media_id)
+        if media is None or media.kind != MEDIA_KIND_IMAGE:
+            raise ValidationError("Media must be an existing image.", field=field)
+        return media_id
+
+    def _clean_common(self, data: dict) -> dict:
+        """Validate the fields shared by pages and posts (content + SEO).
+
+        Args:
+            data: Raw field values.
+
+        Returns:
+            Cleaned values, ready to set on the model.
+
+        Raises:
+            ValidationError: If the title is missing, the status unknown, the
+                SEO score out of range or the sharing image invalid.
+        """
+        title = _text(data, "title")
+        if not title:
+            raise ValidationError("Title is required.", field="title")
+        status = data.get("status") or CONTENT_STATUS_DRAFT
+        if status not in CONTENT_STATUSES:
+            raise ValidationError("Unknown status.", field="status", details={"value": status})
+        seo_score = data.get("seo_score")
+        if seo_score in (None, ""):
+            seo_score = None
+        else:
+            try:
+                seo_score = int(seo_score)
+            except (TypeError, ValueError) as e:
+                raise ValidationError("Invalid SEO score.", field="seo_score") from e
+            low, high = SEO_SCORE_RANGE
+            seo_score = max(low, min(high, seo_score))
+        return {
+            "title": title,
+            "body_md": (data.get("body_md") or "").strip(),
+            "status": status,
+            "seo_title": _text(data, "seo_title"),
+            "meta_description": _text(data, "meta_description"),
+            "focus_keyphrase": _text(data, "focus_keyphrase"),
+            "noindex": bool(data.get("noindex")),
+            "seo_score": seo_score,
+            "og_image_media_id": self._check_media(
+                data.get("og_image_media_id"), "og_image_media_id"
+            ),
+        }
+
+    def _redirect_moved_content(self, old_path: str, new_path: str) -> None:
+        """Keep the old URL of a renamed, published content working (301).
+
+        Existing redirections to the old path are re-pointed to the new one
+        (no chains), and a redirection *from* the new path is dropped, since it
+        would otherwise shadow the content.
+
+        Args:
+            old_path: Previous public path.
+            new_path: New public path.
+        """
+        if old_path == new_path:
+            return
+        shadowing = self.redirects.get_by_source(new_path)
+        if shadowing is not None:
+            self.redirects.delete(shadowing)
+        for redirect in self.redirects.list_targeting(old_path):
+            redirect.target_url = new_path
+        existing = self.redirects.get_by_source(old_path)
+        if existing is not None:
+            existing.target_url = new_path
+            existing.status_code = 301
+        else:
+            self.redirects.add(
+                Redirect(source_path=old_path, target_url=new_path, status_code=301)
+            )
+        logger.info(f"Redirect added: {old_path} -> {new_path}")
+
+    # ------------------------------------------------------------------
+    # Pages (admin)
+    # ------------------------------------------------------------------
+
+    def list_pages_paginated(
+        self, page: int = 1, per_page: int = 25, search: str | None = None
+    ) -> Pagination:
+        """Get a paginated, optionally searched, list of pages.
+
+        Args:
+            page: Page number (1-based).
+            per_page: Items per page.
+            search: Optional term matched against title and slug.
+
+        Returns:
+            Pagination result of Page instances.
+        """
+        return self.pages.paginate(page=page, per_page=per_page, search=search)
+
+    def get_page(self, page_id: int) -> Page:
+        """Get a page by ID, whatever its status.
+
+        Args:
+            page_id: Page ID.
+
+        Returns:
+            The page.
+
+        Raises:
+            NotFoundError: If the page does not exist.
+        """
+        page = self.pages.get_by_id(page_id)
+        if page is None:
+            raise NotFoundError(
+                f"Page with id {page_id} not found", resource_type="page", resource_id=page_id
+            )
+        return page
+
+    def _clean_page(self, data: dict, page_id: int | None) -> dict:
+        """Validate page fields (common fields, slug, menu)."""
+        values = self._clean_common(data)
+        slug = self._make_slug(_text(data, "slug"), values["title"])
+        if slug in SITE_RESERVED_SLUGS:
+            raise ValidationError("Slug is reserved.", field="slug", code="SLUG_RESERVED")
+        other = self.pages.get_by_slug(slug)
+        if other is not None and other.id != page_id:
+            raise ValidationError("Slug already used.", field="slug", code="SLUG_TAKEN")
+        try:
+            position = int(data.get("position") or 0)
+        except (TypeError, ValueError) as e:
+            raise ValidationError("Invalid position.", field="position") from e
+        values.update(
+            slug=slug,
+            position=position,
+            show_in_menu=bool(data.get("show_in_menu")),
+            menu_label=_text(data, "menu_label"),
+        )
+        return values
+
+    def create_page(self, data: dict, editor_id: str | None) -> Page:
+        """Create a page.
+
+        Args:
+            data: Field values (title, slug, body_md, status, menu and SEO fields).
+            editor_id: Discord ID of the editor.
+
+        Returns:
+            The created page.
+
+        Raises:
+            ValidationError: If a field is invalid or the slug is taken/reserved.
+        """
+        values = self._clean_page(data, None)
+        page = Page(**values, updated_by_id=editor_id)
+        self.pages.add(page)
+        self._commit()
+        logger.info(f"Page {page.id} created: {sanitize_log_value(page.slug)}")
+        return page
+
+    def update_page(self, page_id: int, data: dict, editor_id: str | None) -> Page:
+        """Update a page; renaming a published page redirects its old URL.
+
+        Args:
+            page_id: Page ID.
+            data: Field values (see :meth:`create_page`).
+            editor_id: Discord ID of the editor.
+
+        Returns:
+            The updated page.
+
+        Raises:
+            ValidationError: If a field is invalid or the slug is taken/reserved.
+        """
+        page = self.get_page(page_id)
+        values = self._clean_page(data, page_id)
+        if page.status == CONTENT_STATUS_PUBLISHED:
+            self._redirect_moved_content(page_path(page.slug), page_path(values["slug"]))
+        for key, value in values.items():
+            setattr(page, key, value)
+        page.updated_by_id = editor_id
+        self._commit()
+        logger.info(f"Page {page_id} updated")
+        return page
+
+    def delete_page(self, page_id: int) -> None:
+        """Delete a page.
+
+        Args:
+            page_id: Page ID.
+        """
+        page = self.get_page(page_id)
+        self.pages.delete(page)
+        self._commit()
+        logger.info(f"Page {page_id} deleted")
+
+    # ------------------------------------------------------------------
+    # Posts (admin)
+    # ------------------------------------------------------------------
+
+    def list_posts_paginated(
+        self, page: int = 1, per_page: int = 25, search: str | None = None
+    ) -> Pagination:
+        """Get a paginated, optionally searched, list of posts (all statuses).
+
+        Args:
+            page: Page number (1-based).
+            per_page: Items per page.
+            search: Optional term matched against title and slug.
+
+        Returns:
+            Pagination result of Post instances.
+        """
+        return self.posts.paginate(page=page, per_page=per_page, search=search)
+
+    def get_post(self, post_id: int) -> Post:
+        """Get a post by ID, whatever its status.
+
+        Args:
+            post_id: Post ID.
+
+        Returns:
+            The post.
+
+        Raises:
+            NotFoundError: If the post does not exist.
+        """
+        post = self.posts.get_by_id(post_id)
+        if post is None:
+            raise NotFoundError(
+                f"Post with id {post_id} not found", resource_type="post", resource_id=post_id
+            )
+        return post
+
+    def _clean_post(self, data: dict, post_id: int | None) -> dict:
+        """Validate post fields (common fields, slug, excerpt, date, cover)."""
+        values = self._clean_common(data)
+        slug = self._make_slug(_text(data, "slug"), values["title"])
+        other = self.posts.get_by_slug(slug)
+        if other is not None and other.id != post_id:
+            raise ValidationError("Slug already used.", field="slug", code="SLUG_TAKEN")
+        published_at = data.get("published_at")
+        if published_at is not None and not isinstance(published_at, datetime):
+            raise ValidationError("Invalid publication date.", field="published_at")
+        if values["status"] == CONTENT_STATUS_PUBLISHED and published_at is None:
+            published_at = now_utc()
+        values.update(
+            slug=slug,
+            excerpt=_text(data, "excerpt"),
+            published_at=published_at,
+            cover_media_id=self._check_media(data.get("cover_media_id"), "cover_media_id"),
+        )
+        return values
+
+    def create_post(self, data: dict, author_id: str | None) -> Post:
+        """Create a news article.
+
+        A published post without a date is dated now; a future date schedules it.
+
+        Args:
+            data: Field values (title, slug, excerpt, body_md, status,
+                published_at as an aware datetime, cover and SEO fields).
+            author_id: Discord ID of the author.
+
+        Returns:
+            The created post.
+
+        Raises:
+            ValidationError: If a field is invalid or the slug is taken.
+        """
+        values = self._clean_post(data, None)
+        post = Post(**values, author_id=author_id, updated_by_id=author_id)
+        self.posts.add(post)
+        self._commit()
+        logger.info(f"Post {post.id} created: {sanitize_log_value(post.slug)}")
+        return post
+
+    def update_post(self, post_id: int, data: dict, editor_id: str | None) -> Post:
+        """Update a news article; renaming a published post redirects its old URL.
+
+        Args:
+            post_id: Post ID.
+            data: Field values (see :meth:`create_post`).
+            editor_id: Discord ID of the editor.
+
+        Returns:
+            The updated post.
+
+        Raises:
+            ValidationError: If a field is invalid or the slug is taken.
+        """
+        post = self.get_post(post_id)
+        values = self._clean_post(data, post_id)
+        if post.status == CONTENT_STATUS_PUBLISHED:
+            self._redirect_moved_content(post_path(post.slug), post_path(values["slug"]))
+        for key, value in values.items():
+            setattr(post, key, value)
+        post.updated_by_id = editor_id
+        self._commit()
+        logger.info(f"Post {post_id} updated")
+        return post
+
+    def delete_post(self, post_id: int) -> None:
+        """Delete a news article.
+
+        Args:
+            post_id: Post ID.
+        """
+        post = self.get_post(post_id)
+        self.posts.delete(post)
+        self._commit()
+        logger.info(f"Post {post_id} deleted")
+
+    # ------------------------------------------------------------------
+    # Redirections (admin)
+    # ------------------------------------------------------------------
+
+    def list_redirects_paginated(
+        self, page: int = 1, per_page: int = 25, search: str | None = None
+    ) -> Pagination:
+        """Get a paginated, optionally searched, list of redirections.
+
+        Args:
+            page: Page number (1-based).
+            per_page: Items per page.
+            search: Optional term matched against source and target.
+
+        Returns:
+            Pagination result of Redirect instances.
+        """
+        return self.redirects.paginate(page=page, per_page=per_page, search=search)
+
+    def create_redirect(
+        self, source_path: str, target_url: str, status_code: int = 301
+    ) -> Redirect:
+        """Create a redirection from an old public path.
+
+        Args:
+            source_path: Old path, starting with ``/`` (``https://club-jdr.fr``
+                prefixes are stripped).
+            target_url: Destination, site-relative path or absolute http(s) URL.
+            status_code: 301 (permanent) or 302 (temporary).
+
+        Returns:
+            The created redirection.
+
+        Raises:
+            ValidationError: If a path is malformed, the source already
+                redirects, the status code is unsupported or the redirection
+                loops onto itself.
+        """
+        source = (source_path or "").strip()
+        if "://" in source:
+            source = "/" + source.split("://", 1)[1].partition("/")[2]
+        target = (target_url or "").strip()
+        if not source.startswith("/") or source.startswith("//"):
+            raise ValidationError("Source must be a site path.", field="source_path")
+        if not (target.startswith(("/", "https://", "http://")) and not target.startswith("//")):
+            raise ValidationError("Target must be a path or an http(s) URL.", field="target_url")
+        if source == target:
+            raise ValidationError("Redirect loops onto itself.", field="target_url")
+        if status_code not in REDIRECT_STATUS_CODES:
+            raise ValidationError("Unsupported status code.", field="status_code")
+        if self.redirects.get_by_source(source) is not None:
+            raise ValidationError("Source already redirects.", field="source_path", code="TAKEN")
+        redirect = Redirect(source_path=source, target_url=target, status_code=status_code)
+        self.redirects.add(redirect)
+        self._commit()
+        logger.info(f"Redirect {redirect.id} created: {sanitize_log_value(source)}")
+        return redirect
+
+    def delete_redirect(self, redirect_id: int) -> None:
+        """Delete a redirection.
+
+        Args:
+            redirect_id: Redirect ID.
+
+        Raises:
+            NotFoundError: If the redirection does not exist.
+        """
+        redirect = self.redirects.get_by_id(redirect_id)
+        if redirect is None:
+            raise NotFoundError(
+                f"Redirect with id {redirect_id} not found",
+                resource_type="redirect",
+                resource_id=redirect_id,
+            )
+        self.redirects.delete(redirect)
+        self._commit()
+        logger.info(f"Redirect {redirect_id} deleted")

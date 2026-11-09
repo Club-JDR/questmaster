@@ -102,5 +102,11 @@ document.addEventListener("DOMContentLoaded", function () {
       placeholder: el.getAttribute("placeholder") || "",
     });
     guardRequiredEditor(el, editor);
+    // Keep the <textarea> in sync while typing (EasyMDE only copies the value
+    // on submit) and notify listeners such as the live SEO analysis.
+    editor.codemirror.on("change", function () {
+      el.value = editor.value();
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
   });
 });

@@ -41,7 +41,7 @@ RUN apk add --no-cache \
   musl-locales-lang \
   tzdata \
   zlib \
-  && adduser -D -g '' questmaster
+  && adduser -D -g '' questmaster \n  && install -d -o questmaster -g questmaster /srv/media
 ENV PYTHONDONTWRITEBYTECODE=1 \
   PYTHONUNBUFFERED=1 \
   TZ=Europe/Paris \

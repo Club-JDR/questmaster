@@ -1,0 +1,46 @@
+{% extends 'admin/base.html' %}
+{% import 'admin/_macros.html' as ui %}
+{% import 'admin/site/_status.html' as badges %}
+
+{% block admin_content %}
+{% set can_publish = payload.is_admin or 'site.publish' in payload.permissions %}
+{{ ui.header('Pages du site', 'ph-file-text', url_for('admin.create_page'), 'Nouvelle page') }}
+
+{{ ui.search_bar(search, 'Rechercher par titre ou slug…') }}
+
+<div class="card bg-base-100 shadow-md overflow-x-auto">
+  <table class="table table-zebra">
+    <thead>
+      <tr>
+        <th>Titre</th>
+        <th>Adresse</th>
+        <th>Statut</th>
+        <th>Menu</th>
+        <th>SEO</th>
+        <th>Modifiée</th>
+        <th class="text-right">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for page in pagination.items %}
+      <tr>
+        <td><a class="link link-hover font-semibold" href="{{ url_for('admin.edit_page', page_id=page.id) }}">{{ page.title }}</a></td>
+        <td class="text-xs">/{{ page.slug }}/</td>
+        <td>{{ badges.status_badge(page.status, statuses) }}</td>
+        <td class="text-xs">{% if page.show_in_menu %}{{ page.position }} · {{ page.menu_label or page.title }}{% else %}—{% endif %}</td>
+        <td>{{ badges.seo_badge(page.seo_score) }}</td>
+        <td class="text-xs whitespace-nowrap">{{ page.updated_at | format_datetime('%d/%m/%Y %Hh%M') }}{% if page.updated_by %}<br>{{ page.updated_by.name }}{% endif %}</td>
+        <td class="text-right whitespace-nowrap">
+          {{ ui.edit_link(url_for('admin.edit_page', page_id=page.id)) }}
+          {% if can_publish %}{{ ui.delete_button(url_for('admin.delete_page', page_id=page.id)) }}{% endif %}
+        </td>
+      </tr>
+      {% else %}
+      {{ ui.empty_row(7, 'Aucune page.') }}
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{{ ui.pager(pagination, search) }}
+{% endblock %}

@@ -74,9 +74,11 @@ class Settings:
     CACHE_KEY_PREFIX = "QuestMaster:"
     PERMANENT_SESSION_LIFETIME = timedelta(days=7)
 
-    # No endpoint accepts file uploads (the game form's "img" field is a URL, not
-    # a file), so this only needs to be generous enough for the largest legitimate
-    # form/JSON body (a long markdown description) while capping abuse.
+    # Members never upload files (the game form's "img" field is a URL, not a
+    # file), so this only needs to be generous enough for the largest legitimate
+    # form/JSON body (a long markdown description) while capping abuse. The
+    # admin media upload route alone is raised to MEDIA_MAX_UPLOAD_BYTES (see
+    # ``raise_upload_limit`` in qm/__init__.py).
     MAX_CONTENT_LENGTH = int(os.environ.get("QM_MAX_CONTENT_LENGTH", 1 * 1024 * 1024))  # 1 MB
 
     # Session cookie hardening. The app sits behind a TLS-terminating proxy
@@ -100,6 +102,21 @@ class Settings:
     ).rstrip("/")
     SITE_BASE_URL = os.environ.get("SITE_BASE_URL", "https://club-jdr.fr").rstrip("/")
     DISCORD_INVITE_URL = os.environ.get("DISCORD_INVITE_URL", "https://discord.gg/")
+
+    # Media library (see core/services/media.py). Files are written by the
+    # QuestMaster admin and served by the public site from the same directory
+    # (Docker volume `media_data`); URLs are absolute so QuestMaster pages and
+    # Discord embeds can use them too.
+    MEDIA_ROOT = os.environ.get("MEDIA_ROOT", "/srv/media")
+    MEDIA_BASE_URL = os.environ.get("MEDIA_BASE_URL", f"{SITE_BASE_URL}/media").rstrip("/")
+    MEDIA_MAX_UPLOAD_BYTES = int(os.environ.get("MEDIA_MAX_UPLOAD_BYTES", 10 * 1024 * 1024))
+
+    # Secret signing the draft preview links the admin opens on the public
+    # site. Shared by both apps; falls back to FLASK_AUTH_SECRET so a single
+    # .env keeps working.
+    SITE_PREVIEW_SECRET = os.environ.get(
+        "SITE_PREVIEW_SECRET", os.environ.get("FLASK_AUTH_SECRET")
+    )
 
     # Scheduler (see qm/scheduler.py). Only one process should run
     # background jobs; opt in per-process rather than defaulting on, so the web

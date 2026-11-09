@@ -24,6 +24,10 @@
              value="{{ system.icon if system and system.icon else '' }}">
     </div>
 
+    {{ ui.media_picker('icon_media_id', 'Icône depuis la médiathèque', images,
+                        system.icon_media_id if system else none,
+                        'remplace le chemin ci-dessus') }}
+
     <div class="flex flex-col gap-1">
       <label for="description" class="{{ lbl }}">Description
         <span class="font-normal text-xs text-base-content/40">(Markdown, optionnel — affichée sur la page publique du système)</span></label>
@@ -45,4 +49,8 @@
     </div>
   </form>
 </div>
+{% endblock %}
+
+{% block scripts %}{{ super() }}
+<script type="module" src="{{ asset('assets/js/site-editor.js') }}"></script>
 {% endblock %}

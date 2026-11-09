@@ -1,0 +1,192 @@
+{% extends 'admin/base.html' %}
+{% import 'admin/_macros.html' as ui %}
+{% set lbl = "text-sm font-semibold text-base-content/60 mb-0.5 block" %}
+{% set hint = "font-normal text-xs text-base-content/60" %}
+{% set is_post = kind == 'post' %}
+{% set list_url = url_for('admin.list_posts') if is_post else url_for('admin.list_pages') %}
+{% if content %}
+  {% set action = url_for('admin.edit_post', post_id=content.id) if is_post else url_for('admin.edit_page', page_id=content.id) %}
+  {% set heading = content.title %}
+{% else %}
+  {% set action = url_for('admin.create_post') if is_post else url_for('admin.create_page') %}
+  {% set heading = 'Nouvelle actualité' if is_post else 'Nouvelle page' %}
+{% endif %}
+{% set path_prefix = '/actualites/' if is_post else '/' %}
+
+{% block head %}
+{{ super() }}
+{% for url in asset_css('assets/js/markdown-editor.js') %}
+<link rel="stylesheet" href="{{ url }}">
+{% endfor %}
+{% endblock %}
+
+{% block admin_content %}
+{{ ui.header(heading, 'ph-newspaper' if is_post else 'ph-file-text') }}
+
+<div class="flex flex-wrap gap-2 mb-4">
+  <a href="{{ list_url }}" class="btn btn-ghost btn-sm gap-1">
+    <i class="ph ph-arrow-left" aria-hidden="true"></i> {{ 'Toutes les actualités' if is_post else 'Toutes les pages' }}
+  </a>
+  {% if preview_url %}
+  <a href="{{ preview_url }}" target="_blank" rel="noopener" class="btn btn-sm gap-1">
+    <i class="ph ph-eye" aria-hidden="true"></i> Aperçu sur le site
+    <span class="sr-only">(nouvel onglet, lien valable une heure)</span>
+  </a>
+  {% endif %}
+  {% if public_url %}
+  <a href="{{ public_url }}" target="_blank" rel="noopener" class="btn btn-sm gap-1">
+    <i class="ph ph-arrow-square-out" aria-hidden="true"></i> Voir en ligne
+    <span class="sr-only">(nouvel onglet)</span>
+  </a>
+  {% endif %}
+</div>
+
+<form method="post" action="{{ action }}" data-seo-form data-kind="{{ kind }}"
+      data-site-url="{{ site_url }}" data-path-prefix="{{ path_prefix }}"
+      class="grid gap-4 xl:grid-cols-3">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" id="seo_score" name="seo_score" value="{{ values.get('seo_score', '') }}">
+
+  {# ── Content ── #}
+  <div class="card bg-base-100 shadow-md xl:col-span-2">
+    <div class="card-body space-y-3">
+      <div class="flex flex-col gap-1">
+        <label for="title" class="{{ lbl }}">Titre <span class="{{ hint }}">(titre affiché en haut de la {{ 'actualité' if is_post else 'page' }})</span></label>
+        <input type="text" id="title" name="title" class="input input-bordered w-full"
+               value="{{ values.get('title', '') }}" required autocomplete="off">
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <label for="slug" class="{{ lbl }}">Slug <span class="{{ hint }}">(fin de l'adresse ; généré depuis le titre si vide)</span></label>
+        <label class="input input-bordered w-full flex items-center gap-1">
+          <span class="text-base-content/60 text-sm whitespace-nowrap" aria-hidden="true">{{ site_url | replace('https://', '') }}{{ path_prefix }}</span>
+          <input type="text" id="slug" name="slug" class="grow min-w-0"
+                 value="{{ values.get('slug', '') }}" autocomplete="off" pattern="[a-z0-9\-]*"
+                 aria-describedby="slug-help">
+        </label>
+        <p id="slug-help" class="text-xs text-base-content/60">Minuscules, chiffres et tirets. Renommer un contenu publié crée une redirection depuis l'ancienne adresse.</p>
+      </div>
+
+      {% if is_post %}
+      <div class="flex flex-col gap-1">
+        <label for="excerpt" class="{{ lbl }}">Chapeau <span class="{{ hint }}">(résumé affiché dans les listes, et description par défaut)</span></label>
+        <textarea id="excerpt" name="excerpt" rows="2" class="textarea textarea-bordered w-full">{{ values.get('excerpt', '') }}</textarea>
+      </div>
+      {% endif %}
+
+      <div class="flex flex-col gap-1">
+        <label for="body_md" class="{{ lbl }}">Contenu <span class="{{ hint }}">(Markdown ; le titre ci-dessus est déjà le titre principal, commencez les sous-titres à ##)</span></label>
+        <textarea id="body_md" name="body_md" rows="18" data-markdown-editor data-min-height="360px"
+                  class="textarea textarea-bordered w-full">{{ values.get('body_md', '') }}</textarea>
+      </div>
+    </div>
+  </div>
+
+  {# ── Sidebar: publication + SEO ── #}
+  <div class="flex flex-col gap-4">
+    <div class="card bg-base-100 shadow-md">
+      <div class="card-body space-y-3">
+        <h2 class="card-title text-lg">Publication</h2>
+        <div class="flex flex-col gap-1">
+          <label for="status" class="{{ lbl }}">Statut</label>
+          <select id="status" name="status" class="select select-bordered w-full"
+                  {% if not can_publish %}disabled aria-describedby="status-help"{% endif %}>
+            {% for value, label in statuses.items() %}
+            <option value="{{ value }}" {% if values.get('status') == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          {% if not can_publish %}
+          <input type="hidden" name="status" value="{{ values.get('status', 'draft') }}">
+          <p id="status-help" class="text-xs text-base-content/60">La publication est réservée aux personnes ayant le droit « Publier le contenu du site ».</p>
+          {% endif %}
+        </div>
+
+        {% if is_post %}
+        <div class="flex flex-col gap-1">
+          <label for="published_at" class="{{ lbl }}">Date de publication <span class="{{ hint }}">(heure de Paris ; une date future programme la publication)</span></label>
+          <input type="datetime-local" id="published_at" name="published_at" class="input input-bordered w-full"
+                 value="{{ values.get('published_at', '') }}">
+        </div>
+        {{ ui.media_picker('cover_media_id', 'Image de couverture', images, values.get('cover_media_id')) }}
+        {% else %}
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" name="show_in_menu" class="checkbox checkbox-sm" {% if values.get('show_in_menu') == 'on' %}checked{% endif %}>
+          <span class="text-sm">Afficher dans le menu du site</span>
+        </label>
+        <div class="grid grid-cols-3 gap-2">
+          <div class="flex flex-col gap-1 col-span-2">
+            <label for="menu_label" class="{{ lbl }}">Libellé du menu <span class="{{ hint }}">(optionnel)</span></label>
+            <input type="text" id="menu_label" name="menu_label" class="input input-bordered w-full"
+                   value="{{ values.get('menu_label', '') }}" autocomplete="off">
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="position" class="{{ lbl }}">Position</label>
+            <input type="number" id="position" name="position" class="input input-bordered w-full"
+                   value="{{ values.get('position', '0') or '0' }}" step="1">
+          </div>
+        </div>
+        {% endif %}
+
+        <div class="flex justify-end gap-2 pt-2">
+          <a href="{{ list_url }}" class="btn btn-ghost">Annuler</a>
+          <button type="submit" class="btn btn-primary">Enregistrer</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card bg-base-100 shadow-md">
+      <div class="card-body space-y-3">
+        <h2 class="card-title text-lg">Référencement</h2>
+
+        <div class="flex flex-col gap-1">
+          <label for="focus_keyphrase" class="{{ lbl }}">Expression clé principale</label>
+          <input type="text" id="focus_keyphrase" name="focus_keyphrase" class="input input-bordered w-full"
+                 value="{{ values.get('focus_keyphrase', '') }}" autocomplete="off"
+                 placeholder="ex. jeu de rôle Paris">
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label for="seo_title" class="{{ lbl }}">Titre SEO <span class="{{ hint }}">(par défaut : le titre)</span></label>
+          <input type="text" id="seo_title" name="seo_title" class="input input-bordered w-full"
+                 value="{{ values.get('seo_title', '') }}" autocomplete="off" aria-describedby="seo_title_count">
+          <p id="seo_title_count" class="text-xs text-base-content/60" data-counter-for="seo_title" data-max="60">60 caractères maximum conseillés.</p>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label for="meta_description" class="{{ lbl }}">Méta-description <span class="{{ hint }}">(par défaut : {{ 'le chapeau' if is_post else 'aucune' }})</span></label>
+          <textarea id="meta_description" name="meta_description" rows="3" class="textarea textarea-bordered w-full"
+                    aria-describedby="meta_description_count">{{ values.get('meta_description', '') }}</textarea>
+          <p id="meta_description_count" class="text-xs text-base-content/60" data-counter-for="meta_description" data-max="160">Entre 120 et 160 caractères conseillés.</p>
+        </div>
+
+        {{ ui.media_picker('og_image_media_id', 'Image de partage', images, values.get('og_image_media_id'),
+                           'réseaux sociaux ; par défaut : la couverture' if is_post else 'réseaux sociaux') }}
+
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" name="noindex" class="checkbox checkbox-sm" {% if values.get('noindex') == 'on' %}checked{% endif %}>
+          <span class="text-sm">Demander aux moteurs de recherche de ne pas indexer</span>
+        </label>
+
+        <section aria-labelledby="serp-heading" class="rounded-box border border-base-300 p-3 bg-white text-[#202124]">
+          <h3 id="serp-heading" class="text-xs font-semibold text-[#4d5156] mb-1">Aperçu dans Google</h3>
+          <p id="serp-url" class="text-xs text-[#4d5156] truncate"></p>
+          <p id="serp-title" class="text-lg leading-snug text-[#1a0dab] line-clamp-1"></p>
+          <p id="serp-description" class="text-sm text-[#4d5156] line-clamp-2"></p>
+        </section>
+
+        <section aria-labelledby="seo-analysis-heading">
+          <h3 id="seo-analysis-heading" class="font-semibold mb-1">Analyse SEO en direct</h3>
+          <p id="seo-badge" aria-live="polite" class="badge badge-ghost gap-1">Analyse en cours…</p>
+          <ul id="seo-checks" class="mt-2 space-y-1 text-sm"></ul>
+          <p class="text-xs text-base-content/60 mt-2">Indicatif : calculé dans votre navigateur, sans service externe.</p>
+        </section>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}{{ super() }}
+<script type="module" src="{{ asset('assets/js/markdown-editor.js') }}"></script>
+<script type="module" src="{{ asset('assets/js/site-editor.js') }}"></script>
+{% endblock %}

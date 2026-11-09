@@ -3,6 +3,23 @@
 {% set description_page = post.meta_description or post.excerpt or post.title %}
 {% set og_type = "article" %}
 {% set noindex = post.noindex %}
+{% set partage = post.og_image or post.cover %}
+{% if partage %}{% set og_image_url = media_url(partage, 1280) %}{% endif %}
+
+{% block head %}
+<script type="application/ld+json">{{ {
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": post.title,
+  "description": description_page,
+  "datePublished": post.published_at.isoformat() if post.published_at else none,
+  "dateModified": post.updated_at.isoformat() if post.updated_at else none,
+  "author": {"@type": "Person", "name": post.author.name} if post.author else {"@type": "Organization", "name": "Club JDR"},
+  "publisher": {"@type": "Organization", "name": "Club JDR", "url": site_url ~ "/"},
+  "image": media_url(partage, 1280) if partage else none,
+  "mainEntityOfPage": site_url ~ request.path,
+} | tojson }}</script>
+{% endblock %}
 
 {% block content %}
 <article>
@@ -27,10 +44,19 @@
       <div class="article">
         <p class="article-meta">
           {% if post.author %}<span>Par {{ post.author.name }}</span>{% endif %}
+          {% if post.published_at %}
           <time datetime="{{ post.published_at.date().isoformat() }}">{{ post.published_at | date_fr }}</time>
+          {% else %}
+          <span>Non publiée</span>
+          {% endif %}
         </p>
+        {% if post.cover %}
+        <img class="couverture" src="{{ media_url(post.cover, 1280) }}" srcset="{{ media_srcset(post.cover) }}"
+             sizes="(max-width: 900px) 100vw, 860px" alt="{{ post.cover.alt_text or '' }}"
+             width="{{ post.cover.width }}" height="{{ post.cover.height }}">
+        {% endif %}
         <div class="prose">
-          {{ post.body_md | markdown }}
+          {{ post.body_md | content_markdown }}
         </div>
       </div>
     </div>

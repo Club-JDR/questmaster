@@ -12,6 +12,7 @@ class System(db.Model, SerializableMixin):
         id: Primary key.
         name: Unique system name.
         icon: Path or URL to the system icon.
+        icon_media_id: Optional icon from the media library (FK to ``media``).
         description: Optional local blurb (Markdown source), rendered on the
             system's public page. Independent of ``reference_url`` — either,
             both, or neither may be set.
@@ -27,6 +28,12 @@ class System(db.Model, SerializableMixin):
     id = db.Column(db.BigInteger, primary_key=True)
     name = db.Column(db.String(), nullable=False, unique=True)
     icon = db.Column(db.String(), nullable=True)
+    # Icon picked from the admin media library; when set, ``icon`` holds its
+    # public URL so every existing consumer (templates, Discord embeds) keeps
+    # working unchanged.
+    icon_media_id = db.Column(
+        db.Integer, db.ForeignKey("media.id", ondelete="SET NULL"), nullable=True
+    )
     description = db.Column(db.Text(), nullable=True)
     reference_url = db.Column(db.String(), nullable=True)
 

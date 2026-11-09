@@ -1,0 +1,45 @@
+{% extends 'admin/base.html' %}
+{% import 'admin/_macros.html' as ui %}
+{% import 'admin/site/_status.html' as badges %}
+
+{% block admin_content %}
+{% set can_publish = payload.is_admin or 'site.publish' in payload.permissions %}
+{{ ui.header('Actualités du site', 'ph-newspaper', url_for('admin.create_post'), 'Nouvelle actualité') }}
+
+{{ ui.search_bar(search, 'Rechercher par titre ou slug…') }}
+
+<div class="card bg-base-100 shadow-md overflow-x-auto">
+  <table class="table table-zebra">
+    <thead>
+      <tr>
+        <th>Titre</th>
+        <th>Statut</th>
+        <th>Publication</th>
+        <th>Auteur·rice</th>
+        <th>SEO</th>
+        <th class="text-right">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for post in pagination.items %}
+      <tr>
+        <td><a class="link link-hover font-semibold" href="{{ url_for('admin.edit_post', post_id=post.id) }}">{{ post.title }}</a>
+          <div class="text-xs text-base-content/60">/actualites/{{ post.slug }}/</div></td>
+        <td>{{ badges.status_badge(post.status, statuses) }}</td>
+        <td class="text-xs whitespace-nowrap">{% if post.published_at %}{{ post.published_at | format_datetime('%d/%m/%Y %Hh%M') }}{% else %}—{% endif %}</td>
+        <td class="text-xs">{{ post.author.name if post.author else '—' }}</td>
+        <td>{{ badges.seo_badge(post.seo_score) }}</td>
+        <td class="text-right whitespace-nowrap">
+          {{ ui.edit_link(url_for('admin.edit_post', post_id=post.id)) }}
+          {% if can_publish %}{{ ui.delete_button(url_for('admin.delete_post', post_id=post.id)) }}{% endif %}
+        </td>
+      </tr>
+      {% else %}
+      {{ ui.empty_row(6, 'Aucune actualité.') }}
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{{ ui.pager(pagination, search) }}
+{% endblock %}

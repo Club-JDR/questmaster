@@ -57,6 +57,30 @@ secrets.token_urlsafe(64)
 
 If `JWT_SECRET_KEY` is not set, it falls back to `FLASK_AUTH_SECRET`. Using a dedicated key is recommended in production.
 
+### Public site and media library (optional)
+
+The public site (`vitrine/`, served on port 8002 by Docker Compose) and the admin media
+library read these variables; the defaults suit production:
+
+```ini
+SITE_BASE_URL="https://club-jdr.fr"               # public site origin (links, sitemap, previews)
+QUESTMASTER_BASE_URL="https://questmaster.club-jdr.fr"
+MEDIA_ROOT="/srv/media"                           # where uploads are stored (Docker volume media_data)
+MEDIA_BASE_URL="https://club-jdr.fr/media"        # defaults to SITE_BASE_URL + /media
+MEDIA_MAX_UPLOAD_BYTES="10485760"                 # 10 MB
+SITE_PREVIEW_SECRET=""                            # signs draft preview links; defaults to FLASK_AUTH_SECRET
+```
+
+For local development, point them to the local apps:
+
+```ini
+SITE_BASE_URL="http://localhost:8002"
+QUESTMASTER_BASE_URL="http://localhost:8000"
+MEDIA_BASE_URL="http://localhost:8002/media"
+```
+
+Outside Docker, also set `MEDIA_ROOT` to a writable folder (e.g. `./media`), shared by both apps.
+
 ### Logging (optional)
 
 Logging works out of the box; these variables tune it:

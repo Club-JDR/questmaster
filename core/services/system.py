@@ -14,6 +14,7 @@ from core.models import System, User, UserSystemInterest
 from core.repositories.base import Pagination
 from core.repositories.system import SystemRepository
 from core.repositories.user_system_interest import UserSystemInterestRepository
+from core.services.media import MediaService
 from core.utils.logger import sanitize_log_value
 
 logger = logging.getLogger(__name__)
@@ -58,6 +59,23 @@ class SystemService:
             List of System instances.
         """
         return self.repo.get_all_ordered()
+
+    @staticmethod
+    def _resolve_icon_media(data: dict) -> None:
+        """Turn an ``icon_media_id`` choice into the stored icon URL (in place).
+
+        When an image of the media library is picked, ``icon`` is set to its
+        public URL so templates and Discord embeds keep reading ``icon``.
+
+        Args:
+            data: Field values, possibly holding ``icon_media_id``.
+        """
+        if "icon_media_id" not in data:
+            return
+        media_id, url = MediaService().resolve_image(data["icon_media_id"])
+        data["icon_media_id"] = media_id
+        if url:
+            data["icon"] = url
 
     @classmethod
     def clear_cache(cls) -> None:
@@ -113,6 +131,7 @@ class SystemService:
         icon: str = None,
         description: str = None,
         reference_url: str = None,
+        icon_media_id: int | None = None,
     ) -> System:
         """Create a new game system.
 
@@ -121,17 +140,24 @@ class SystemService:
             icon: Optional icon path.
             description: Optional Markdown blurb rendered on the system's public page.
             reference_url: Optional canonical external page for the system.
+            icon_media_id: Optional icon picked from the media library
+                (overrides ``icon`` with its public URL).
 
         Returns:
             Created System instance.
 
         Raises:
-            ValidationError: If name already exists, or reference_url is malformed.
+            ValidationError: If name already exists, reference_url is malformed
+                or the icon media is not an image.
         """
         if self.repo.get_by_name(name):
             raise ValidationError("System name already exists.", field="name")
         self._validate_reference_url(reference_url)
-        system = System(name=name, icon=icon, description=description, reference_url=reference_url)
+        icon_data = {"icon": icon, "icon_media_id": icon_media_id}
+        self._resolve_icon_media(icon_data)
+        system = System(
+            name=name, description=description, reference_url=reference_url, **icon_data
+        )
         self.repo.add(system)
         db.session.commit()
         self.clear_cache()
@@ -149,11 +175,13 @@ class SystemService:
             Updated System instance.
 
         Raises:
-            ValidationError: If reference_url is set and malformed.
+            ValidationError: If reference_url is set and malformed, or the
+                icon media is not an image.
         """
         system = self.repo.get_by_id_or_404(id)
         if "reference_url" in data:
             self._validate_reference_url(data["reference_url"])
+        self._resolve_icon_media(data)
         system.update_from_dict(data)
         db.session.commit()
         self.clear_cache()

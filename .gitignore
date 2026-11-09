@@ -49,4 +49,4 @@ qm/static/dist/
 vitrine/static/dist/
 
 # uv virtual environment
-.venv/
+.venv/media/

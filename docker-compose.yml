@@ -20,6 +20,9 @@ services:
       # (a local .env usually points at localhost for `flask run`).
       - POSTGRES_HOST=db
       - REDIS_HOST=redis
+    # Media library: written by the QuestMaster admin, read by the public site.
+    volumes:
+      - media_data:/srv/media
     depends_on:
       db:
         condition: service_healthy
@@ -64,6 +67,8 @@ services:
     image: ghcr.io/club-jdr/club-jdr-site:${TAG:-latest}
     ports:
       - "8002:8000"
+    volumes:
+      - media_data:/srv/media:ro
     env_file:
       - .env
     environment:
@@ -146,4 +151,5 @@ services:
 
 volumes:
   db_data:
+  media_data:
   pgadmin_data:

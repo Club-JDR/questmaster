@@ -25,6 +25,20 @@ def site_client(site_app):
     return site_app.test_client()
 
 
+@pytest.fixture(autouse=True)
+def default_content():
+    """Content service without database: empty menu, no page, no redirect.
+
+    Tests needing specific content patch ``vitrine.views.content_service``
+    again (decorator patches apply on top of this one).
+    """
+    with patch("vitrine.views.content_service") as content:
+        content.get_menu.return_value = []
+        content.find_redirect.return_value = None
+        content.get_published_page.side_effect = NotFoundError("nope")
+        yield content
+
+
 def _game(**overrides):
     data = {
         "name": "Les Ombres de Port-Sable",
@@ -133,6 +147,7 @@ def test_noindex_post_sets_robots_meta(content, site_client):
 @patch("vitrine.views.content_service")
 def test_unknown_post_returns_french_404(content, site_client):
     content.get_published_post.side_effect = NotFoundError("nope")
+    content.find_redirect.return_value = None
 
     response = site_client.get("/actualites/inconnu/")
 

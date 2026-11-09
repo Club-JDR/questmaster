@@ -849,6 +849,46 @@ svg.ico {
   margin-bottom: 0;
 }
 
+.prose img {
+  max-width: 100%;
+}
+
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+}
+
+.prose th,
+.prose td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--trait);
+  text-align: left;
+  vertical-align: top;
+}
+
+.prose th {
+  color: var(--or);
+}
+
+.prose ul,
+.prose ol {
+  padding-left: 1.4em;
+}
+
+/* Signed preview of unpublished content (admin link). */
+.bandeau-apercu {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  margin: 0;
+  padding: 10px 16px;
+  background: var(--or);
+  color: var(--nuit);
+  font-weight: 700;
+  text-align: center;
+}
+
 .couverture {
   width: 100%;
   aspect-ratio: 16 / 8;

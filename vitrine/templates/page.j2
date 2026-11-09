@@ -1,0 +1,33 @@
+{% extends "base.j2" %}
+{% set titre_page = page.seo_title or page.title %}
+{% if page.meta_description %}{% set description_page = page.meta_description %}{% endif %}
+{% set noindex = page.noindex %}
+{% if page.og_image %}{% set og_image_url = media_url(page.og_image, 1280) %}{% endif %}
+
+{% block content %}
+<article>
+  <section class="fen-titre" aria-labelledby="titre">
+    <div class="conteneur">
+      <nav class="fil" aria-label="Fil d'Ariane">
+        <ol>
+          <li><a href="{{ url_for('site.home') }}">Accueil</a></li>
+          <li aria-current="page">{{ page.title }}</li>
+        </ol>
+      </nav>
+      <h1 id="titre">{{ page.title }}</h1>
+    </div>
+  </section>
+
+  <div class="fenetre" aria-hidden="true"></div>
+
+  <div class="conteneur">
+    <div class="panneau">
+      <div class="article prose">
+        {{ page.body_md | content_markdown }}
+      </div>
+    </div>
+  </div>
+</article>
+
+<div class="fenetre" aria-hidden="true"></div>
+{% endblock %}
