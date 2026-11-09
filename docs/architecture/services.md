@@ -36,7 +36,7 @@ Services:
 A GM whose campaign is paused (one player unavailable) can create a quick
 replacement table for the rest of the group instead of retyping a new
 announcement and the roster by hand. This is a GM-facing workflow on the
-game detail page (`website/views/games.py`), not a new service method — it
+game detail page (`qm/views/games.py`), not a new service method — it
 composes existing `GameService` calls:
 
 1. **Entry point**: the game detail page's "Cloner" action is replaced by

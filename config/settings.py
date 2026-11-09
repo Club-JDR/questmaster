@@ -80,7 +80,7 @@ class Settings:
     MAX_CONTENT_LENGTH = int(os.environ.get("QM_MAX_CONTENT_LENGTH", 1 * 1024 * 1024))  # 1 MB
 
     # Session cookie hardening. The app sits behind a TLS-terminating proxy
-    # (see ProxyFix in website/__init__.py), so SECURE defaults on; only
+    # (see ProxyFix in qm/__init__.py), so SECURE defaults on; only
     # local `flask run`/docker dev over plain HTTP needs to opt out via
     # QM_SESSION_COOKIE_SECURE=0.
     SESSION_COOKIE_SECURE = os.environ.get("QM_SESSION_COOKIE_SECURE", "1") == "1"
@@ -93,7 +93,7 @@ class Settings:
     LOG_RETENTION_DAYS = int(os.environ.get("QM_LOG_RETENTION_DAYS", "30"))
     DISCORD_ERROR_WEBHOOK_URL = os.environ.get("DISCORD_ERROR_WEBHOOK_URL")
 
-    # Scheduler (see website/scheduler.py). Only one process should run
+    # Scheduler (see qm/scheduler.py). Only one process should run
     # background jobs; opt in per-process rather than defaulting on, so the web
     # workers never do (see the dedicated `scheduler` docker-compose service).
     RUN_SCHEDULER = os.environ.get("QM_RUN_SCHEDULER", "0") == "1"

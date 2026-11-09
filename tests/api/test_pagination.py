@@ -1,7 +1,7 @@
 """Tests for pagination utilities."""
 
 from config.constants import API_DEFAULT_PAGE, API_DEFAULT_PER_PAGE, API_MAX_PER_PAGE
-from website.api.pagination import paginated_response, parse_pagination_args
+from qm.api.pagination import paginated_response, parse_pagination_args
 
 
 class TestParsePaginationArgs:

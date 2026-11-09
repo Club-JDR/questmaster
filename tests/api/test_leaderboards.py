@@ -11,7 +11,7 @@ class TestGetLeaderboards:
         response = api_client.get("/api/v1/leaderboards/")
         assert response.status_code == 403
 
-    @patch("website.api.leaderboards.trophy_service")
+    @patch("qm.api.leaderboards.trophy_service")
     def test_returns_all_categories(self, mock_service, api_client, auth_headers_user):
         """Returns all four leaderboard categories."""
         user = MagicMock()
@@ -37,7 +37,7 @@ class TestGetLeaderboards:
             assert data[category][0]["user"]["name"] == "Top Player"
             assert data[category][0]["count"] == 42
 
-    @patch("website.api.leaderboards.trophy_service")
+    @patch("qm.api.leaderboards.trophy_service")
     def test_empty_leaderboards(self, mock_service, api_client, auth_headers_user):
         """Returns empty lists when no trophies awarded."""
         mock_service.get_leaderboard.return_value = []

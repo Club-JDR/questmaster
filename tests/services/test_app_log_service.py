@@ -52,7 +52,7 @@ def test_list_paginated_filters_by_date_range(db_session):
 def test_list_paginated_filters_by_logger(db_session):
     token = uuid4().hex[:10]
     AppLogFactory(db_session, message=f"from services {token}", logger="core.services.game")
-    AppLogFactory(db_session, message=f"from views {token}", logger="website.views.games")
+    AppLogFactory(db_session, message=f"from views {token}", logger="qm.views.games")
 
     result = AppLogService().list_paginated(logger="services", search=token)
 
@@ -61,9 +61,9 @@ def test_list_paginated_filters_by_logger(db_session):
 
 def test_list_paginated_search_matches_logger_and_trace_id(db_session):
     token = uuid4().hex[:10]
-    AppLogFactory(db_session, message="by logger", logger=f"website.{token}")
+    AppLogFactory(db_session, message="by logger", logger=f"qm.{token}")
     AppLogFactory(db_session, message="by trace", trace_id=token)
-    AppLogFactory(db_session, message="unrelated row", logger="website.other")
+    AppLogFactory(db_session, message="unrelated row", logger="qm.other")
 
     result = AppLogService().list_paginated(search=token)
 

@@ -45,7 +45,7 @@ DISCORD_PLAYER_ROLE_ID=""
 POSTS_CHANNEL_ID=""
 ADMIN_CHANNEL_ID=""
 UNITTEST_CHANNEL_ID=""
-FLASK_APP="website"
+FLASK_APP="qm"
 ```
 
 Generate values for `FLASK_AUTH_SECRET` and `JWT_SECRET_KEY` using Python:
@@ -161,7 +161,7 @@ flask run -p 8000
 To run in debug mode (auto-reload on code changes):
 
 ```sh
-flask --app website --debug run -p 8000
+flask --app qm --debug run -p 8000
 ```
 
 Run the tests:

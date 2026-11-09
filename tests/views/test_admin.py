@@ -169,7 +169,7 @@ def test_delete_vtt(admin_client, db_session, mock_csrf):
 def test_create_channel(admin_client, db_session, mock_csrf, monkeypatch):
     from unittest.mock import MagicMock
 
-    import website.views.admin.channels as ch
+    import qm.views.admin.channels as ch
 
     new_id = "999888777666555444"
     # The local test DB is not wiped between runs; ensure a clean slate.
@@ -198,7 +198,7 @@ def test_create_channel(admin_client, db_session, mock_csrf, monkeypatch):
 def test_create_channel_discord_failure_flashes(admin_client, db_session, mock_csrf, monkeypatch):
     from unittest.mock import MagicMock
 
-    import website.views.admin.channels as ch
+    import qm.views.admin.channels as ch
     from core.exceptions import DiscordAPIError
 
     mock_discord = MagicMock()
@@ -217,7 +217,7 @@ def test_create_channel_discord_failure_flashes(admin_client, db_session, mock_c
 def test_reconcile_channels(admin_client, db_session, mock_csrf, monkeypatch):
     from unittest.mock import MagicMock
 
-    import website.views.admin.channels as ch
+    import qm.views.admin.channels as ch
 
     mock_discord = MagicMock()
     mock_discord.list_guild_channels.return_value = []
@@ -620,21 +620,21 @@ def test_settings_page_shows_cache_panel(admin_client, db_session):
 
 
 def test_clear_cache_all(admin_client, db_session, mock_csrf):
-    with patch("website.views.admin.settings.clear_cache_target") as mock_clear:
+    with patch("qm.views.admin.settings.clear_cache_target") as mock_clear:
         response = admin_client.post("/admin/settings/cache/", data={"target": "all"})
     assert response.status_code == 302
     mock_clear.assert_called_once_with("all")
 
 
 def test_clear_cache_named_target(admin_client, db_session, mock_csrf):
-    with patch("website.views.admin.settings.clear_cache_target") as mock_clear:
+    with patch("qm.views.admin.settings.clear_cache_target") as mock_clear:
         response = admin_client.post("/admin/settings/cache/", data={"target": "systems"})
     assert response.status_code == 302
     mock_clear.assert_called_once_with("systems")
 
 
 def test_clear_cache_defaults_to_all_without_target(admin_client, db_session, mock_csrf):
-    with patch("website.views.admin.settings.clear_cache_target") as mock_clear:
+    with patch("qm.views.admin.settings.clear_cache_target") as mock_clear:
         admin_client.post("/admin/settings/cache/")
     mock_clear.assert_called_once_with("all")
 
@@ -813,7 +813,7 @@ def test_admin_add_game_player(
     game = GameFactory(db_session, system_id=default_system.id, status="open")
     target = UserFactory(db_session)
 
-    with patch("website.views.admin.games.game_service.discord", MagicMock()):
+    with patch("qm.views.admin.games.game_service.discord", MagicMock()):
         response = admin_client.post(
             f"/admin/games/{game.id}/players/add",
             data={"discord_id": target.id},
@@ -934,7 +934,7 @@ def test_award_game_trophies_failure_flashes_and_does_not_persist(
     mock_trophy_service = MagicMock()
     mock_trophy_service.award.side_effect = Exception("Trophy DB error")
 
-    with patch("website.views.admin.games.game_service.trophy_service", mock_trophy_service):
+    with patch("qm.views.admin.games.game_service.trophy_service", mock_trophy_service):
         response = admin_client.post(
             f"/admin/games/{game.id}/award-trophies", follow_redirects=True
         )
@@ -1114,7 +1114,7 @@ def test_app_logs_filter_by_date_range(admin_client, db_session):
 def test_app_logs_filter_by_logger(admin_client, db_session):
     token = uuid4().hex[:10]
     AppLogFactory(db_session, message=f"svc row {token}", logger="core.services.game")
-    AppLogFactory(db_session, message=f"view row {token}", logger="website.views.games")
+    AppLogFactory(db_session, message=f"view row {token}", logger="qm.views.games")
 
     body = admin_client.get(f"/admin/app-logs/?logger=services&q={token}").data.decode()
 
@@ -1180,7 +1180,7 @@ def mock_discord_msg_api(monkeypatch):
     """Patch the Discord API behind the admin message service."""
     from unittest.mock import MagicMock
 
-    import website.views.admin.discord_messages as dm
+    import qm.views.admin.discord_messages as dm
 
     mock = MagicMock()
     mock.create_message.return_value = {"id": "msg-new-1"}

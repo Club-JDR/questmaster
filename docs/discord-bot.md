@@ -39,7 +39,7 @@ paths, exactly as the web buttons do. A user-facing help page is available in th
 The bot uses Discord's **HTTP Interactions** model — no long-lived gateway process:
 
 1. Discord signs each interaction with the application's Ed25519 key and POSTs it to
-   `/discord/interactions` (`website/views/discord_interactions.py`).
+   `/discord/interactions` (`qm/views/discord_interactions.py`).
 2. The blueprint verifies the signature over the raw request body against
    `DISCORD_PUBLIC_KEY`. Invalid or missing signatures get a `401`. **The signature is the
    authentication** — no OAuth, JWT, or session is involved; the verified payload already
@@ -65,7 +65,7 @@ DISCORD_APP_ID=""      # Application ID; defaults to DISCORD_CLIENT_ID when unse
 
 ### 2. Register the slash commands
 
-Command definitions live in `website/cli.py` (`SLASH_COMMANDS`). Register (or update) them
+Command definitions live in `qm/cli.py` (`SLASH_COMMANDS`). Register (or update) them
 with the Flask CLI after each deploy that changes them:
 
 ```bash

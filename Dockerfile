@@ -4,7 +4,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY assets/ ./assets/
 COPY vite.config.js ./
-COPY website/templates/ ./website/templates/
+COPY qm/templates/ ./qm/templates/
 RUN npm run build
 
 
@@ -52,10 +52,10 @@ COPY --from=builder --chmod=555 /install /usr/local
 COPY --chmod=555 config ./config
 COPY --chmod=555 migrations/ ./migrations
 COPY --chmod=555 core/ ./core
-COPY --chmod=555 website/ ./website
-COPY --chmod=555 questmaster.py ./
+COPY --chmod=555 qm/ ./qm
+COPY --chmod=555 wsgi_qm.py ./
 COPY --chmod=555 scheduler_entrypoint.py ./
-COPY --from=frontend-builder --chmod=555 /app/website/static/dist/ ./website/static/dist/
+COPY --from=frontend-builder --chmod=555 /app/qm/static/dist/ ./qm/static/dist/
 
 FROM base AS app-test
 COPY --from=ghcr.io/astral-sh/uv:0.12.7 /uv /bin/uv

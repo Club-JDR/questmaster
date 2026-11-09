@@ -14,7 +14,7 @@ class TestGetCurrentUser:
         response = api_client.get("/api/v1/users/me/")
         assert response.status_code == 403
 
-    @patch("website.api.users.user_service")
+    @patch("qm.api.users.user_service")
     def test_returns_current_user(self, mock_service, api_client, auth_headers_user):
         """Returns the authenticated user's profile."""
         user = MagicMock()
@@ -41,7 +41,7 @@ class TestGetCurrentUser:
 class TestGetUser:
     """Tests for GET /api/v1/users/<user_id>/."""
 
-    @patch("website.api.users.user_service")
+    @patch("qm.api.users.user_service")
     def test_returns_user(self, mock_service, api_client, auth_headers_user):
         """Returns a user by ID."""
         user = MagicMock()
@@ -57,7 +57,7 @@ class TestGetUser:
         assert response.get_json()["name"] == "Some User"
         mock_service.get_by_id.assert_called_once_with("123456789012345678")
 
-    @patch("website.api.users.user_service")
+    @patch("qm.api.users.user_service")
     def test_not_found(self, mock_service, api_client, auth_headers_user):
         """Returns 404 for non-existent user."""
         mock_service.get_by_id.side_effect = NotFoundError(
@@ -75,7 +75,7 @@ class TestSearchUsers:
         response = api_client.get("/api/v1/users/search/?q=foo")
         assert response.status_code == 403
 
-    @patch("website.api.users.user_service")
+    @patch("qm.api.users.user_service")
     def test_returns_matches(self, mock_service, api_client, auth_headers_user):
         """Returns minimal user objects matching the query."""
         user = MagicMock()
@@ -102,8 +102,8 @@ class TestSearchUsers:
 class TestGetUserBadges:
     """Tests for GET /api/v1/users/<user_id>/badges/."""
 
-    @patch("website.api.users.trophy_service")
-    @patch("website.api.users.user_service")
+    @patch("qm.api.users.trophy_service")
+    @patch("qm.api.users.user_service")
     def test_returns_badges(
         self, mock_user_service, mock_trophy_service, api_client, auth_headers_user
     ):
@@ -123,7 +123,7 @@ class TestGetUserBadges:
         assert data[0]["name"] == "One-shot Player"
         assert data[0]["quantity"] == 5
 
-    @patch("website.api.users.user_service")
+    @patch("qm.api.users.user_service")
     def test_user_not_found(self, mock_service, api_client, auth_headers_user):
         """Returns 404 when user does not exist."""
         mock_service.get_by_id.side_effect = NotFoundError(

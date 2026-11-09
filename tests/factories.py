@@ -260,7 +260,7 @@ def AppLogFactory(session, **overrides):
         "timestamp": datetime.now(timezone.utc),
         "level": "INFO",
         "level_no": 20,
-        "logger": "website.test",
+        "logger": "qm.test",
         "message": f"Test log {_unique_id()}",
     }
     defaults.update(overrides)

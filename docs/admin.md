@@ -2,7 +2,7 @@
 
 QuestMaster ships a custom administration panel mounted at **`/admin/`**, built with the
 same DaisyUI + Tailwind layout as the rest of the app (it replaced the legacy Flask-Admin
-panel). Each section is a thin Flask view in `website/views/admin/` that delegates to the
+panel). Each section is a thin Flask view in `qm/views/admin/` that delegates to the
 existing [service layer](architecture/services.md) — no business logic lives in the admin
 views.
 
@@ -108,7 +108,7 @@ The **Journaux applicatifs** page (`/admin/app-logs/`) surfaces this: a row logg
 impersonation shows a "via *{admin}*" badge next to the acting user.
 
 Implemented in `UserService.validate_impersonation_target` (validation only — target exists,
-no self-impersonation) and `website.views.view_as` (the session swap itself, which is a
+no self-impersonation) and `qm.views.view_as` (the session swap itself, which is a
 Flask-session concern the service layer never touches).
 
 ## Channel Categories

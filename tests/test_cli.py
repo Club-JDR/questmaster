@@ -5,14 +5,14 @@ from unittest.mock import patch
 import pytest
 
 from core.exceptions import ValidationError
-from website.cli import CACHE_TARGETS, clear_cache_target
+from qm.cli import CACHE_TARGETS, clear_cache_target
 
 
 class TestClearCacheTarget:
     """`clear_cache_target` is shared by the CLI command and the admin cache panel."""
 
     def test_all_clears_the_whole_cache_backend(self):
-        with patch("website.cli.cache") as mock_cache:
+        with patch("qm.cli.cache") as mock_cache:
             clear_cache_target("all")
         mock_cache.clear.assert_called_once_with()
 
@@ -22,7 +22,7 @@ class TestClearCacheTarget:
             ("systems", "core.services.system.SystemService.clear_cache"),
             ("vtts", "core.services.vtt.VttService.clear_cache"),
             ("calendar", "core.services.game_session.GameSessionService.clear_cache"),
-            ("badges", "website.views.misc.clear_leaderboard_cache"),
+            ("badges", "qm.views.misc.clear_leaderboard_cache"),
             ("stats", "core.services.stats.StatsService.invalidate_all"),
             ("discord", "core.services.discord.DiscordService.clear_cache"),
         ],
@@ -43,7 +43,7 @@ class TestClearCacheCommand:
     """Tests for the `flask clear-cache` CLI command."""
 
     def test_defaults_to_all(self, test_app):
-        with patch("website.cli.clear_cache_target") as mock_clear:
+        with patch("qm.cli.clear_cache_target") as mock_clear:
             result = test_app.test_cli_runner().invoke(args=["clear-cache"])
 
         assert result.exit_code == 0
@@ -52,7 +52,7 @@ class TestClearCacheCommand:
 
     @pytest.mark.parametrize("target", CACHE_TARGETS)
     def test_named_target(self, test_app, target):
-        with patch("website.cli.clear_cache_target") as mock_clear:
+        with patch("qm.cli.clear_cache_target") as mock_clear:
             result = test_app.test_cli_runner().invoke(args=["clear-cache", target])
 
         assert result.exit_code == 0

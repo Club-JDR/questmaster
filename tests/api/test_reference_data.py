@@ -13,7 +13,7 @@ class TestListSystems:
         response = api_client.get("/api/v1/systems/")
         assert response.status_code == 403
 
-    @patch("website.api.reference_data.system_service")
+    @patch("qm.api.reference_data.system_service")
     def test_returns_list(self, mock_service, api_client, auth_headers_user):
         """Returns JSON list of systems."""
         mock_service.get_all.return_value = []
@@ -22,7 +22,7 @@ class TestListSystems:
         assert response.get_json() == []
         mock_service.get_all.assert_called_once()
 
-    @patch("website.api.reference_data.system_service")
+    @patch("qm.api.reference_data.system_service")
     def test_returns_system_data(self, mock_service, api_client, auth_headers_user):
         """Returns serialised system objects."""
         from unittest.mock import MagicMock
@@ -46,7 +46,7 @@ class TestGetSystem:
         response = api_client.get("/api/v1/systems/1/")
         assert response.status_code == 403
 
-    @patch("website.api.reference_data.system_service")
+    @patch("qm.api.reference_data.system_service")
     def test_returns_system(self, mock_service, api_client, auth_headers_user):
         """Returns a single system by ID."""
         from unittest.mock import MagicMock
@@ -61,7 +61,7 @@ class TestGetSystem:
         assert data["id"] == 1
         mock_service.get_by_id.assert_called_once_with(1)
 
-    @patch("website.api.reference_data.system_service")
+    @patch("qm.api.reference_data.system_service")
     def test_not_found(self, mock_service, api_client, auth_headers_user):
         """Returns 404 for non-existent system."""
         mock_service.get_by_id.side_effect = NotFoundError(
@@ -79,7 +79,7 @@ class TestGetSystemRunHistory:
         response = api_client.get("/api/v1/systems/1/run-history/")
         assert response.status_code == 403
 
-    @patch("website.api.reference_data.system_service")
+    @patch("qm.api.reference_data.system_service")
     def test_returns_gm_history(self, mock_service, api_client, auth_headers_user):
         """Returns serialised users who have GMed this system."""
         from unittest.mock import MagicMock
@@ -94,7 +94,7 @@ class TestGetSystemRunHistory:
         assert data[0]["name"] == "Historic GM"
         mock_service.get_run_history.assert_called_once_with(1)
 
-    @patch("website.api.reference_data.system_service")
+    @patch("qm.api.reference_data.system_service")
     def test_not_found(self, mock_service, api_client, auth_headers_user):
         """Returns 404 for non-existent system."""
         mock_service.get_run_history.side_effect = NotFoundError(
@@ -112,7 +112,7 @@ class TestListSystemInterests:
         response = api_client.get("/api/v1/systems/1/interests/?role=player")
         assert response.status_code == 403
 
-    @patch("website.api.reference_data.system_service")
+    @patch("qm.api.reference_data.system_service")
     def test_returns_interested_users(self, mock_service, api_client, auth_headers_user):
         """Returns serialised users interested in the given role."""
         from unittest.mock import MagicMock
@@ -129,7 +129,7 @@ class TestListSystemInterests:
         assert data[0]["name"] == "Interested Player"
         mock_service.get_interested.assert_called_once_with(1, "player")
 
-    @patch("website.api.reference_data.system_service")
+    @patch("qm.api.reference_data.system_service")
     def test_invalid_role(self, mock_service, api_client, auth_headers_user):
         """An unrecognised role is rejected by the service and surfaces as 400."""
         from core.exceptions import ValidationError
@@ -151,7 +151,7 @@ class TestToggleSystemInterest:
         response = api_client.post("/api/v1/systems/1/interests/", json={"role": "player"})
         assert response.status_code == 403
 
-    @patch("website.api.reference_data.system_service")
+    @patch("qm.api.reference_data.system_service")
     def test_player_can_toggle_player_interest(self, mock_service, api_client, auth_headers_user):
         """A regular user can toggle their own player interest."""
         mock_service.toggle_interest.return_value = True
@@ -162,7 +162,7 @@ class TestToggleSystemInterest:
         assert response.status_code == 200
         assert response.get_json() == {"added": True}
 
-    @patch("website.api.reference_data.system_service")
+    @patch("qm.api.reference_data.system_service")
     def test_non_gm_cannot_toggle_gm_interest(self, mock_service, api_client, auth_headers_user):
         """A non-GM user is rejected when declaring GM interest."""
         response = api_client.post(
@@ -171,7 +171,7 @@ class TestToggleSystemInterest:
         assert response.status_code == 403
         mock_service.toggle_interest.assert_not_called()
 
-    @patch("website.api.reference_data.system_service")
+    @patch("qm.api.reference_data.system_service")
     def test_gm_can_toggle_gm_interest(self, mock_service, api_client, auth_headers_gm):
         """A GM-flagged user can declare GM interest."""
         mock_service.toggle_interest.return_value = False
@@ -191,7 +191,7 @@ class TestListVtts:
         response = api_client.get("/api/v1/vtts/")
         assert response.status_code == 403
 
-    @patch("website.api.reference_data.vtt_service")
+    @patch("qm.api.reference_data.vtt_service")
     def test_returns_list(self, mock_service, api_client, auth_headers_user):
         """Returns JSON list of VTTs."""
         mock_service.get_all.return_value = []
@@ -203,7 +203,7 @@ class TestListVtts:
 class TestGetVtt:
     """Tests for GET /api/v1/vtts/<id>/."""
 
-    @patch("website.api.reference_data.vtt_service")
+    @patch("qm.api.reference_data.vtt_service")
     def test_returns_vtt(self, mock_service, api_client, auth_headers_user):
         """Returns a single VTT by ID."""
         from unittest.mock import MagicMock
@@ -216,7 +216,7 @@ class TestGetVtt:
         assert response.status_code == 200
         assert response.get_json()["name"] == "Foundry VTT"
 
-    @patch("website.api.reference_data.vtt_service")
+    @patch("qm.api.reference_data.vtt_service")
     def test_not_found(self, mock_service, api_client, auth_headers_user):
         """Returns 404 for non-existent VTT."""
         mock_service.get_by_id.side_effect = NotFoundError(
@@ -234,7 +234,7 @@ class TestListSpecialEvents:
         response = api_client.get("/api/v1/special-events/")
         assert response.status_code == 403
 
-    @patch("website.api.reference_data.special_event_service")
+    @patch("qm.api.reference_data.special_event_service")
     def test_returns_all(self, mock_service, api_client, auth_headers_user):
         """Returns all special events by default."""
         mock_service.get_all.return_value = []
@@ -242,7 +242,7 @@ class TestListSpecialEvents:
         assert response.status_code == 200
         mock_service.get_all.assert_called_once_with(active_only=False)
 
-    @patch("website.api.reference_data.special_event_service")
+    @patch("qm.api.reference_data.special_event_service")
     def test_active_only_filter(self, mock_service, api_client, auth_headers_user):
         """Passing active=true filters to active events only."""
         mock_service.get_all.return_value = []
@@ -254,7 +254,7 @@ class TestListSpecialEvents:
 class TestGetSpecialEvent:
     """Tests for GET /api/v1/special-events/<id>/."""
 
-    @patch("website.api.reference_data.special_event_service")
+    @patch("qm.api.reference_data.special_event_service")
     def test_returns_event(self, mock_service, api_client, auth_headers_user):
         """Returns a single special event by ID."""
         from unittest.mock import MagicMock
@@ -273,7 +273,7 @@ class TestGetSpecialEvent:
         assert response.status_code == 200
         assert response.get_json()["name"] == "Halloween"
 
-    @patch("website.api.reference_data.special_event_service")
+    @patch("qm.api.reference_data.special_event_service")
     def test_not_found(self, mock_service, api_client, auth_headers_user):
         """Returns 404 for non-existent special event."""
         mock_service.get_by_id.side_effect = NotFoundError(

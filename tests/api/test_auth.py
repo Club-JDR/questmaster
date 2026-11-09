@@ -24,7 +24,7 @@ class TestExchangeToken:
         data = response.get_json()
         assert "discord_access_token" in data.get("error", "")
 
-    @patch("website.api.auth._fetch_discord_user")
+    @patch("qm.api.auth._fetch_discord_user")
     def test_successful_exchange(self, mock_fetch, api_client, db_session):
         """Valid Discord token exchange returns JWT."""
         mock_fetch.return_value = {
@@ -55,7 +55,7 @@ class TestExchangeToken:
         assert "expires_in" in data
         assert data["expires_in"] == 3600
 
-    @patch("website.api.auth._fetch_discord_user")
+    @patch("qm.api.auth._fetch_discord_user")
     def test_invalid_discord_token_returns_400(self, mock_fetch, api_client):
         """Invalid Discord token returns 400."""
         from core.exceptions import ValidationError
@@ -132,7 +132,7 @@ class TestApiLoginRequired:
         # The decorator is tested indirectly via the auth/refresh endpoint tests.
         # This test verifies the token decode behaviour directly.
         from core.exceptions import UnauthorizedError
-        from website.api.auth import decode_token
+        from qm.api.auth import decode_token
 
         with test_app.app_context():
             with pytest.raises(UnauthorizedError):

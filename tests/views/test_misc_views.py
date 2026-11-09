@@ -46,7 +46,7 @@ class TestDemo:
     """GET /demo/* — static demo pages with fake game data.
 
     These pages showcase the UI to unauthenticated visitors using
-    hard-coded fake games (defined in website/views/demo.py).
+    hard-coded fake games (defined in qm/views/demo.py).
 
     Bodies are unescaped before asserting: templates are autoescaped, so an
     apostrophe reaches the browser as ``&#39;``.

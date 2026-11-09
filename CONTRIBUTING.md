@@ -23,7 +23,7 @@ All commits must follow the [Conventional Commits](https://www.conventionalcommi
 
 - Format with [Ruff](https://docs.astral.sh/ruff/): `ruff format .`
 - Lint and sort imports with [Ruff](https://docs.astral.sh/ruff/): `ruff check .`
-- Lint docstrings (google-style) with [pydoclint](https://github.com/jsh9/pydoclint): `pydoclint core/ website/`
+- Lint docstrings (google-style) with [pydoclint](https://github.com/jsh9/pydoclint): `pydoclint core/ qm/`
 
 A [pre-commit](https://pre-commit.com/) configuration is provided. Install the hooks to run these checks automatically before each commit:
 
@@ -34,7 +34,7 @@ pre-commit install
 
 ### Frontend
 
-Templates use [DaisyUI v5](https://daisyui.com/) + [Tailwind v4](https://tailwindcss.com/), built with [Vite](https://vitejs.dev/). Source lives in `assets/`; built output goes to `website/static/dist/` (gitignored).
+Templates use [DaisyUI v5](https://daisyui.com/) + [Tailwind v4](https://tailwindcss.com/), built with [Vite](https://vitejs.dev/). Source lives in `assets/`; built output goes to `qm/static/dist/` (gitignored).
 
 ```sh
 npm install
@@ -53,7 +53,7 @@ The codebase follows a layered architecture. When adding or modifying code, resp
 | **Models** | `core/models/` | SQLAlchemy models, relationships, constraints | No business logic, no Flask imports |
 | **Repositories** | `core/repositories/` | Data access (queries, CRUD) | No validation, no business rules, no Flask context |
 | **Services** | `core/services/` | Business logic, validation, transactions | No direct Flask request/session access |
-| **Views** | `website/views/` | HTTP handling (parse input, call services, return response) | No business logic |
+| **Views** | `qm/views/` | HTTP handling (parse input, call services, return response) | No business logic |
 
 New logic should go in the **service layer**. Views should stay thin.
 

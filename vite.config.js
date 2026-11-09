@@ -5,7 +5,7 @@ export default defineConfig({
   plugins: [tailwindcss()],
   base: "/static/dist/",
   build: {
-    outDir: "website/static/dist",
+    outDir: "qm/static/dist",
     manifest: true,
     rollupOptions: {
       input: {

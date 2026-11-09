@@ -3,7 +3,7 @@
 from unittest.mock import patch
 
 from config.constants import DEFAULT_AVATAR
-from website.scheduler import (
+from qm.scheduler import (
     check_inactive_users,
     monitor_category_capacity,
     monitor_role_count,
@@ -36,7 +36,7 @@ def _not_found_profile():
 
 
 class TestRefreshUserProfiles:
-    @patch("website.scheduler.UserService")
+    @patch("qm.scheduler.UserService")
     def test_force_refreshes_each_active_user(self, mock_service_cls, test_app):
         """Each sampled active user is fetched with force_refresh=True."""
         mock_service = mock_service_cls.return_value
@@ -48,7 +48,7 @@ class TestRefreshUserProfiles:
         mock_service.get_active_user_ids.assert_called_once()
         mock_service.get_user_profile.assert_called_once_with(USER_ID, force_refresh=True)
 
-    @patch("website.scheduler.UserService")
+    @patch("qm.scheduler.UserService")
     def test_marks_user_inactive_on_404(self, mock_service_cls, test_app):
         """When get_user_profile returns not_found, the user is marked inactive."""
         mock_service = mock_service_cls.return_value
@@ -60,7 +60,7 @@ class TestRefreshUserProfiles:
         mock_service.mark_inactive.assert_called_once_with(USER_ID)
         mock_service.persist_profile.assert_not_called()
 
-    @patch("website.scheduler.UserService")
+    @patch("qm.scheduler.UserService")
     def test_persists_profile_on_success(self, mock_service_cls, test_app):
         """A successful fetch persists the name via the service (not a no-op)."""
         profile = {"name": "NewName", "avatar": "/new/avatar.png", "username": "newname"}
@@ -73,7 +73,7 @@ class TestRefreshUserProfiles:
         mock_service.persist_profile.assert_called_once_with(USER_ID, profile)
         mock_service.mark_inactive.assert_not_called()
 
-    @patch("website.scheduler.UserService")
+    @patch("qm.scheduler.UserService")
     def test_transient_error_does_not_write(self, mock_service_cls, test_app):
         """A non-404 fetch error neither persists nor marks the user inactive."""
         mock_service = mock_service_cls.return_value
@@ -86,7 +86,7 @@ class TestRefreshUserProfiles:
         mock_service.mark_inactive.assert_not_called()
 
     @patch("core.services.setting.SettingsService")
-    @patch("website.scheduler.UserService")
+    @patch("qm.scheduler.UserService")
     def test_uses_configured_batch_size_by_default(
         self, mock_service_cls, mock_settings_cls, test_app
     ):
@@ -100,7 +100,7 @@ class TestRefreshUserProfiles:
 
         mock_settings_cls.return_value.get_profile_refresh_batch_size.assert_called_once()
 
-    @patch("website.scheduler.UserService")
+    @patch("qm.scheduler.UserService")
     def test_no_op_when_no_active_users(self, mock_service_cls, test_app):
         """Should not call get_user_profile when there are no active users."""
         mock_service = mock_service_cls.return_value
@@ -112,7 +112,7 @@ class TestRefreshUserProfiles:
 
 
 class TestCheckInactiveUsers:
-    @patch("website.scheduler.UserService")
+    @patch("qm.scheduler.UserService")
     def test_reactivates_when_user_rejoined(self, mock_service_cls, test_app):
         """If an inactive user's profile resolves, persist it and reactivate."""
         profile = {"name": "ReturnedUser", "avatar": "/avatar.png"}
@@ -124,7 +124,7 @@ class TestCheckInactiveUsers:
 
         mock_service.persist_profile.assert_called_once_with(USER_ID, profile, reactivate=True)
 
-    @patch("website.scheduler.UserService")
+    @patch("qm.scheduler.UserService")
     def test_keeps_flag_when_still_404(self, mock_service_cls, test_app):
         """If an inactive user still 404s, do not reactivate."""
         mock_service = mock_service_cls.return_value
@@ -135,7 +135,7 @@ class TestCheckInactiveUsers:
 
         mock_service.persist_profile.assert_not_called()
 
-    @patch("website.scheduler.UserService")
+    @patch("qm.scheduler.UserService")
     def test_transient_error_does_not_reactivate(self, mock_service_cls, test_app):
         """A non-404 fetch error must not reactivate the user."""
         mock_service = mock_service_cls.return_value
@@ -146,7 +146,7 @@ class TestCheckInactiveUsers:
 
         mock_service.persist_profile.assert_not_called()
 
-    @patch("website.scheduler.UserService")
+    @patch("qm.scheduler.UserService")
     def test_no_op_when_no_inactive_users(self, mock_service_cls, test_app):
         """Should not call get_user_profile when there are no inactive users."""
         mock_service = mock_service_cls.return_value

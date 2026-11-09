@@ -93,9 +93,7 @@ class TestCommandDispatch:
             "data": {"name": "signaler", "options": [{"name": "message", "value": "x"}]},
         }
 
-        with patch(
-            "website.views.discord_interactions.command_service.dispatch_async"
-        ) as dispatch:
+        with patch("qm.views.discord_interactions.command_service.dispatch_async") as dispatch:
             response = _post_signed(client, signing_key, payload)
 
         assert response.status_code == 200

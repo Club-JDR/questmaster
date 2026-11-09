@@ -1,6 +1,6 @@
 # CLI Commands
 
-QuestMaster exposes Flask CLI commands for common setup tasks. They are registered in `core/extensions.py` and `website/cli.py`, and available via `flask <command>`.
+QuestMaster exposes Flask CLI commands for common setup tasks. They are registered in `core/extensions.py` and `qm/cli.py`, and available via `flask <command>`.
 
 ## Available Commands
 
@@ -49,7 +49,7 @@ one of:
 | `discord` | `DiscordService`'s cached guild role count |
 
 Each target dispatches to the owning service's own `clear_cache()`/
-`invalidate_all()` method (`website.cli.clear_cache_target()`), so
-`website/cli.py` stays a thin caller rather than duplicating invalidation
+`invalidate_all()` method (`qm.cli.clear_cache_target()`), so
+`qm/cli.py` stays a thin caller rather than duplicating invalidation
 logic. The same dispatch backs the "Cache" panel on the admin settings page
 (`/admin/settings/`), for admins who'd rather not use the CLI.

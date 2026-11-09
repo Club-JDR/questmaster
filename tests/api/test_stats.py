@@ -12,7 +12,7 @@ class TestGetStats:
         response = api_client.get("/api/v1/stats/")
         assert response.status_code == 403
 
-    @patch("website.api.stats.session_service")
+    @patch("qm.api.stats.session_service")
     def test_returns_stats_current_month(self, mock_service, api_client, auth_headers_user):
         """Returns stats for current month when no params given."""
         mock_service.get_stats_for_period.return_value = {
@@ -35,7 +35,7 @@ class TestGetStats:
         assert data["period"]["start"] == "2026-02-01T00:00:00"
         mock_service.get_stats_for_period.assert_called_once_with(None, None)
 
-    @patch("website.api.stats.session_service")
+    @patch("qm.api.stats.session_service")
     def test_returns_stats_specific_month(self, mock_service, api_client, auth_headers_user):
         """Returns stats for a specific year/month."""
         mock_service.get_stats_for_period.return_value = {
@@ -52,7 +52,7 @@ class TestGetStats:
         assert response.status_code == 200
         mock_service.get_stats_for_period.assert_called_once_with(2025, 6)
 
-    @patch("website.api.stats.session_service")
+    @patch("qm.api.stats.session_service")
     def test_gm_leaderboard_sorted(self, mock_service, api_client, auth_headers_user):
         """GM leaderboard is sorted by count descending."""
         mock_service.get_stats_for_period.return_value = {
@@ -77,14 +77,14 @@ class TestGetStats:
 class TestGetCalendarEvents:
     """Tests for GET /api/v1/calendar/events/."""
 
-    @patch("website.api.stats.session_service")
+    @patch("qm.api.stats.session_service")
     def test_accessible_without_auth(self, mock_service, api_client):
         """Endpoint is publicly accessible without authentication."""
         mock_service.find_in_range.return_value = []
         response = api_client.get("/api/v1/calendar/events/?start=2026-01-01&end=2026-02-01")
         assert response.status_code == 200
 
-    @patch("website.api.stats.session_service")
+    @patch("qm.api.stats.session_service")
     def test_returns_events(self, mock_service, api_client, auth_headers_user):
         """Returns calendar events for the given range."""
         game = MagicMock()
@@ -133,7 +133,7 @@ class TestGetCalendarEvents:
         )
         assert response.status_code == 400
 
-    @patch("website.api.stats.session_service")
+    @patch("qm.api.stats.session_service")
     def test_midnight_crossing_capped(self, mock_service, api_client, auth_headers_user):
         """Sessions crossing midnight have end capped to same day."""
         game = MagicMock()

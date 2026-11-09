@@ -26,19 +26,19 @@ core/                 # Shared domain, reusable by every Flask app
   extensions.py       #   Flask extensions (db, migrate, csrf, cache, oauth)
   permissions.py      #   Delegable capability catalog
   bot.py              #   Discord bot instance
-website/              # QuestMaster Flask application
+qm/              # QuestMaster Flask application
   views/              #   Flask blueprints (thin controllers)
   api/                #   REST API blueprints
   templates/          #   Jinja2 templates
   static/             #   Images and legacy JS; built assets output to static/dist/
   scheduler.py        #   APScheduler background jobs
   cli.py              #   Flask CLI commands
-tests/                # Pytest test suite (mirrors core/ and website/)
+tests/                # Pytest test suite (mirrors core/ and qm/)
 migrations/           # Alembic database migrations
 config/               # App configuration
   settings.py         #   Flask settings (from environment variables)
   constants.py        #   Enums, Discord settings, pagination, routes
-questmaster.py        # Entry point
+wsgi_qm.py        # Entry point
 ```
 
 ## Documentation

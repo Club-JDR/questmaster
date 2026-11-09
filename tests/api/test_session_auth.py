@@ -15,7 +15,7 @@ from tests.constants import TEST_GM_USER_ID
 class TestSessionFallbackAuth:
     """Session-cookie fallback on @api_login_required endpoints."""
 
-    @patch("website.api.stats.session_service")
+    @patch("qm.api.stats.session_service")
     def test_session_cookie_accepted(self, mock_service, session_client_user):
         """A session-authenticated client can call a login-required endpoint."""
         mock_service.get_stats_for_period.return_value = {
@@ -31,7 +31,7 @@ class TestSessionFallbackAuth:
         response = session_client_user.get("/api/v1/stats/")
         assert response.status_code == 200
 
-    @patch("website.api.stats.session_service")
+    @patch("qm.api.stats.session_service")
     def test_jwt_takes_priority_over_session(self, mock_service, test_app, session_client_user):
         """When both JWT and session are present, JWT wins."""
         mock_service.get_stats_for_period.return_value = {
@@ -64,7 +64,7 @@ class TestSessionWithRoleDecorators:
     # require_gm and require_admin load the user from DB and call
     # refresh_roles(), so we need to mock that.
 
-    @patch("website.api.auth._load_and_refresh_user")
+    @patch("qm.api.auth._load_and_refresh_user")
     def test_require_gm_with_session(self, mock_load, test_app, session_client_gm, gm_user):
         """Session-authenticated GM can access GM-only endpoints."""
         mock_load.return_value = gm_user
@@ -73,7 +73,7 @@ class TestSessionWithRoleDecorators:
         # so we test a mock endpoint indirectly.  The important thing
         # is that g.current_user is populated from the session.
         # We verify this by checking the stats endpoint works with session.
-        with patch("website.api.stats.session_service") as mock_service:
+        with patch("qm.api.stats.session_service") as mock_service:
             mock_service.get_stats_for_period.return_value = {
                 "base_day": datetime(2026, 2, 1),
                 "last_day": datetime(2026, 2, 28, 23, 59, 59),
@@ -90,7 +90,7 @@ class TestSessionWithRoleDecorators:
 class TestApiLoginOptional:
     """Tests for @api_login_optional on the calendar endpoint."""
 
-    @patch("website.api.stats.session_service")
+    @patch("qm.api.stats.session_service")
     def test_anonymous_access_allowed(self, mock_service, api_client):
         """Unauthenticated client can call the calendar endpoint."""
         mock_service.find_in_range.return_value = []
@@ -99,7 +99,7 @@ class TestApiLoginOptional:
         assert response.status_code == 200
         assert response.get_json() == []
 
-    @patch("website.api.stats.session_service")
+    @patch("qm.api.stats.session_service")
     def test_session_auth_works(self, mock_service, session_client_user):
         """Session-authenticated client can call the calendar endpoint."""
         mock_service.find_in_range.return_value = []
@@ -109,7 +109,7 @@ class TestApiLoginOptional:
         )
         assert response.status_code == 200
 
-    @patch("website.api.stats.session_service")
+    @patch("qm.api.stats.session_service")
     def test_jwt_auth_works(self, mock_service, api_client, auth_headers_user):
         """JWT-authenticated client can call the calendar endpoint."""
         mock_service.find_in_range.return_value = []
@@ -120,7 +120,7 @@ class TestApiLoginOptional:
         )
         assert response.status_code == 200
 
-    @patch("website.api.stats.session_service")
+    @patch("qm.api.stats.session_service")
     def test_anonymous_returns_data(self, mock_service, api_client):
         """Anonymous client receives actual calendar data."""
         game = MagicMock()

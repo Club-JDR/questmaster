@@ -41,8 +41,8 @@ jobs:
           predicate-quantifier: 'every'
           filters: |
             safe:
-              - 'website/templates/**'
-              - 'website/static/**'
+              - 'qm/templates/**'
+              - 'qm/static/**'
               - 'docs/**'
               - 'mkdocs.yml'
               - '**/*.md'
@@ -69,13 +69,13 @@ jobs:
         run: uv sync --frozen --no-build --no-install-project --extra lint
 
       - name: Lint with Ruff
-        run: uv run --no-sync --no-build ruff check core/ website/ config/ tests/
+        run: uv run --no-sync --no-build ruff check core/ qm/ config/ tests/
 
       - name: Check formatting with Ruff
-        run: uv run --no-sync --no-build ruff format --check core/ website/ config/ tests/
+        run: uv run --no-sync --no-build ruff format --check core/ qm/ config/ tests/
 
       - name: Lint with docstrings with pydoclint
-        run: uv run --no-sync --no-build pydoclint core/ website/
+        run: uv run --no-sync --no-build pydoclint core/ qm/
 
   tests:
     name: Run Tests
@@ -111,7 +111,7 @@ jobs:
           DISCORD_GM_ROLE_ID: ${{ secrets.DISCORD_GM_ROLE_ID }}
           DISCORD_ADMIN_ROLE_ID: ${{ secrets.DISCORD_ADMIN_ROLE_ID }}
           DISCORD_PLAYER_ROLE_ID: ${{ secrets.DISCORD_PLAYER_ROLE_ID }}
-          FLASK_APP: "website"
+          FLASK_APP: "qm"
 
       - name: Start required services
         run: docker compose up -d db redis
@@ -147,11 +147,11 @@ jobs:
 
       - name: Extract built frontend assets from Docker image
         run: |
-          rm -rf website/static/dist/
+          rm -rf qm/static/dist/
           id=$(docker create $IMAGE_NAME)
-          docker cp "$id:/questmaster/website/static/dist" - > /tmp/dist.tar
+          docker cp "$id:/questmaster/qm/static/dist" - > /tmp/dist.tar
           docker rm "$id"
-          tar --no-same-permissions -xf /tmp/dist.tar -C website/static/
+          tar --no-same-permissions -xf /tmp/dist.tar -C qm/static/
 
       - name: Run tests with coverage
         run: |
@@ -162,14 +162,14 @@ jobs:
             app-test \
             python -m pytest tests/ \
               --drop-db \
-              --cov core --cov website \
+              --cov core --cov qm \
               --cov-report xml:test-results/coverage.xml \
               --junitxml=test-results/junit.xml
 
       - name: Fix coverage paths for SonarCloud
         run: |
           sudo chmod -R 777 test-results/
-          sed -i -e 's|<source>/github/workspace/website|<source>website|' -e 's|<source>/github/workspace/core|<source>core|' test-results/coverage.xml
+          sed -i -e 's|<source>/github/workspace/qm|<source>qm|' -e 's|<source>/github/workspace/core|<source>core|' test-results/coverage.xml
 
       - name: SonarCloud Scan
         uses: SonarSource/sonarqube-scan-action@e805d875275f728fac1885b413934be6d7c63f65 # v8

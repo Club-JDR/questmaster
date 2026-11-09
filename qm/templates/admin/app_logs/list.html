@@ -1,0 +1,205 @@
+{% extends 'admin/base.html' %}
+{% import 'admin/_macros.html' as ui %}
+
+{% block admin_content %}
+{{ ui.header('Journaux applicatifs', 'ph-terminal-window') }}
+
+<form method="get" class="flex items-end gap-3 mb-4 flex-wrap">
+  <div class="form-control">
+    <label class="label py-1" for="filter-start">
+      <span class="label-text text-xs">Du (UTC)</span>
+    </label>
+    <input type="datetime-local" id="filter-start" name="start" value="{{ start or '' }}"
+           class="input input-bordered input-sm">
+  </div>
+  <div class="form-control">
+    <label class="label py-1" for="filter-end">
+      <span class="label-text text-xs">Au (UTC)</span>
+    </label>
+    <input type="datetime-local" id="filter-end" name="end" value="{{ end or '' }}"
+           class="input input-bordered input-sm">
+  </div>
+  <div class="form-control">
+    <label class="label py-1" for="filter-level">
+      <span class="label-text text-xs">Niveau minimum</span>
+    </label>
+    <select id="filter-level" name="level" class="select select-bordered select-sm">
+      <option value="">Tous</option>
+      {% for lvl in levels %}
+      <option value="{{ lvl }}" {{ 'selected' if lvl == level }}>{{ lvl }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-control">
+    <label class="label py-1" for="filter-logger">
+      <span class="label-text text-xs">Logger</span>
+    </label>
+    <input type="text" id="filter-logger" name="logger" value="{{ logger_filter or '' }}"
+           placeholder="ex. core.services" class="input input-bordered input-sm font-mono">
+  </div>
+  <div class="form-control grow max-w-xs">
+    <label class="label py-1" for="filter-q">
+      <span class="label-text text-xs">Recherche</span>
+    </label>
+    <div class="input input-bordered input-sm flex items-center gap-2">
+      <i class="ph ph-magnifying-glass opacity-60" aria-hidden="true"></i>
+      <input type="search" id="filter-q" name="q" value="{{ search or '' }}"
+             placeholder="Message, logger, trace ID…" class="grow">
+    </div>
+  </div>
+  <button type="submit" class="btn btn-sm btn-primary">Filtrer</button>
+  {% if filter_args %}
+  <a href="{{ url_for(request.endpoint) }}" class="btn btn-sm btn-ghost">Réinitialiser</a>
+  {% endif %}
+</form>
+
+{% set level_badges = {
+  'DEBUG': 'badge-ghost',
+  'INFO': 'badge-info',
+  'WARNING': 'badge-warning',
+  'ERROR': 'badge-error',
+  'CRITICAL': 'badge-error'
+} %}
+
+<div class="card bg-base-100 shadow-md overflow-x-auto">
+  <table class="table table-zebra table-sm">
+    <thead>
+      <tr>
+        <th>Timestamp (UTC)</th>
+        <th>Niveau</th>
+        <th>Utilisateur</th>
+        <th>Logger</th>
+        <th>Message</th>
+        <th>Trace ID</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for log in pagination.items %}
+      {% set first_line = (log.message or '').split('\n', 1)[0] %}
+      {% set has_details = '\n' in (log.message or '') %}
+      <tr>
+        <td class="whitespace-nowrap font-mono text-xs">{{ log.timestamp|format_datetime('%Y-%m-%d %H:%M:%S') }}</td>
+        <td>
+          <span class="badge badge-sm {{ level_badges.get(log.level, 'badge-outline') }}{{ ' font-bold' if log.level == 'CRITICAL' }}">
+            {{ log.level }}
+          </span>
+        </td>
+        <td class="text-xs whitespace-nowrap">
+          {% if log.user_id %}
+          {{ log.username or '?' }}
+          <span class="font-mono text-base-content/60">({{ log.user_id }})</span>
+          {% if log.impersonator_id %}
+          <span class="badge badge-warning badge-xs gap-1 block w-fit mt-1"
+                title="Usurpé par {{ log.impersonator_username or '?' }} ({{ log.impersonator_id }})">
+            <i class="ph ph-eye" aria-hidden="true"></i> via {{ log.impersonator_username or '?' }}
+          </span>
+          {% endif %}
+          {% else %}
+          —
+          {% endif %}
+        </td>
+        <td class="font-mono text-xs">{{ log.logger }}</td>
+        <td class="text-sm break-all max-w-xl">
+          <div class="flex items-start gap-2">
+            <span class="{{ 'line-clamp-2' if has_details }} grow">{{ first_line }}</span>
+            {% if has_details %}
+            <button type="button"
+                    class="btn btn-ghost btn-xs shrink-0 gap-1"
+                    aria-label="Voir les détails du journal {{ log.id }}"
+                    onclick="document.getElementById('log-modal-{{ log.id }}').showModal()">
+              <i class="ph ph-arrows-out-simple" aria-hidden="true"></i>
+              Détails
+            </button>
+            {% endif %}
+          </div>
+        </td>
+        <td class="font-mono text-xs">{{ log.trace_id or '—' }}</td>
+      </tr>
+      {% else %}
+      {{ ui.empty_row(6, 'Aucun journal.') }}
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{# Detail modals: one per row carrying a multi-line message (i.e. a stacktrace).
+   Rendered outside the table so the ``<dialog>`` markup stays valid. #}
+{% for log in pagination.items %}
+{% if '\n' in (log.message or '') %}
+<dialog id="log-modal-{{ log.id }}" class="modal">
+  <div class="modal-box max-w-4xl">
+    <form method="dialog">
+      <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2" aria-label="Fermer">✕</button>
+    </form>
+    <h3 class="text-lg font-bold flex items-center gap-2">
+      <span class="badge badge-sm {{ level_badges.get(log.level, 'badge-outline') }}{{ ' font-bold' if log.level == 'CRITICAL' }}">
+        {{ log.level }}
+      </span>
+      Journal #{{ log.id }}
+    </h3>
+    <dl class="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-xs mt-3 mb-3">
+      <dt class="font-semibold text-base-content/60">Timestamp (UTC)</dt>
+      <dd class="font-mono">{{ log.timestamp|format_datetime('%Y-%m-%d %H:%M:%S') }}</dd>
+      <dt class="font-semibold text-base-content/60">Logger</dt>
+      <dd class="font-mono break-all">{{ log.logger or '—' }}</dd>
+      <dt class="font-semibold text-base-content/60">Source</dt>
+      <dd class="font-mono break-all">{{ log.module or '?' }}.{{ log.func or '?' }}:{{ log.line or '?' }}</dd>
+      <dt class="font-semibold text-base-content/60">Utilisateur</dt>
+      <dd class="font-mono break-all">
+        {% if log.user_id %}{{ log.username or '?' }} ({{ log.user_id }}){% else %}—{% endif %}
+      </dd>
+      {% if log.impersonator_id %}
+      <dt class="font-semibold text-base-content/60">Usurpé par</dt>
+      <dd class="font-mono break-all">{{ log.impersonator_username or '?' }} ({{ log.impersonator_id }})</dd>
+      {% endif %}
+      <dt class="font-semibold text-base-content/60">Trace ID</dt>
+      <dd class="font-mono break-all">{{ log.trace_id or '—' }}</dd>
+    </dl>
+    <pre class="bg-base-200 rounded-box p-3 text-xs whitespace-pre-wrap break-all overflow-x-auto max-h-[60vh]">{{ log.message }}</pre>
+  </div>
+  <form method="dialog" class="modal-backdrop">
+    <button aria-label="Fermer">Fermer</button>
+  </form>
+</dialog>
+{% endif %}
+{% endfor %}
+
+{# Custom pager: the shared ui.pager macro only preserves ``q``; this one
+   carries every active filter (level, start, end, q) across pages. #}
+{% if pagination.pages > 1 %}
+<div class="flex items-center justify-between gap-2 mt-4 flex-wrap">
+  <span class="text-sm text-base-content/60">
+    {{ pagination.total }} résultat{{ 's' if pagination.total > 1 else '' }} —
+    page {{ pagination.page }}/{{ pagination.pages }}
+  </span>
+  <div class="join">
+    {% if pagination.has_prev %}
+    <a class="join-item btn btn-sm"
+       href="{{ url_for(request.endpoint, page=pagination.prev_num, **filter_args) }}"
+       aria-label="Page précédente">«</a>
+    {% else %}
+    <button class="join-item btn btn-sm btn-disabled" aria-label="Page précédente">«</button>
+    {% endif %}
+    {% for p in pagination.iter_pages() %}
+      {% if p %}
+        {% if p == pagination.page %}
+        <button class="join-item btn btn-sm btn-active">{{ p }}</button>
+        {% else %}
+        <a class="join-item btn btn-sm"
+           href="{{ url_for(request.endpoint, page=p, **filter_args) }}">{{ p }}</a>
+        {% endif %}
+      {% else %}
+      <button class="join-item btn btn-sm btn-disabled">…</button>
+      {% endif %}
+    {% endfor %}
+    {% if pagination.has_next %}
+    <a class="join-item btn btn-sm"
+       href="{{ url_for(request.endpoint, page=pagination.next_num, **filter_args) }}"
+       aria-label="Page suivante">»</a>
+    {% else %}
+    <button class="join-item btn btn-sm btn-disabled" aria-label="Page suivante">»</button>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

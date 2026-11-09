@@ -7,7 +7,7 @@ on:
       - "docs/**"
       - "mkdocs.yml"
       - "core/**"
-      - "website/**"
+      - "qm/**"
 
   workflow_dispatch:
 

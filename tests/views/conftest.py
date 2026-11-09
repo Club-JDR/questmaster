@@ -82,8 +82,8 @@ def mock_discord_service():
     mock.send_game_embed.return_value = "mock_msg_id"
 
     with (
-        patch("website.views.games.game_service.discord", mock),
-        patch("website.views.games.discord_service", mock),
+        patch("qm.views.games.game_service.discord", mock),
+        patch("qm.views.games.discord_service", mock),
     ):
         yield mock
 

@@ -64,7 +64,7 @@ class TestListGames:
         response = api_client.get("/api/v1/games/")
         assert response.status_code == 403
 
-    @patch("website.api.games.game_service")
+    @patch("qm.api.games.game_service")
     def test_returns_paginated_list(self, mock_service, api_client, auth_headers_user):
         """Returns paginated list of games."""
         game = MagicMock()
@@ -84,7 +84,7 @@ class TestListGames:
         assert len(data["items"]) == 1
         assert data["items"][0]["name"] == "Test Game"
 
-    @patch("website.api.games.game_service")
+    @patch("qm.api.games.game_service")
     def test_passes_filters_to_service(self, mock_service, api_client, auth_headers_user):
         """Query parameters are passed as filters to the service."""
         mock_service.search.return_value = Pagination(items=[], total=0, page=1, per_page=20)
@@ -101,7 +101,7 @@ class TestListGames:
         assert filters["name"] == "dragon"
         assert filters["system_id"] == 1
 
-    @patch("website.api.games.game_service")
+    @patch("qm.api.games.game_service")
     def test_default_pagination(self, mock_service, api_client, auth_headers_user):
         """Default pagination is page=1, per_page=20."""
         mock_service.search.return_value = Pagination(items=[], total=0, page=1, per_page=20)
@@ -112,7 +112,7 @@ class TestListGames:
         assert call_args[0][1] == 1  # page
         assert call_args[0][2] == 20  # per_page
 
-    @patch("website.api.games.game_service")
+    @patch("qm.api.games.game_service")
     def test_custom_pagination(self, mock_service, api_client, auth_headers_user):
         """Custom page and per_page are forwarded."""
         mock_service.search.return_value = Pagination(items=[], total=0, page=1, per_page=20)
@@ -123,7 +123,7 @@ class TestListGames:
         assert call_args[0][1] == 3  # page
         assert call_args[0][2] == 50  # per_page
 
-    @patch("website.api.games.game_service")
+    @patch("qm.api.games.game_service")
     def test_user_payload_from_jwt(self, mock_service, api_client, auth_headers_user):
         """User payload is derived from JWT claims."""
         mock_service.search.return_value = Pagination(items=[], total=0, page=1, per_page=20)
@@ -144,7 +144,7 @@ class TestGetGame:
         response = api_client.get("/api/v1/games/some-slug/")
         assert response.status_code == 403
 
-    @patch("website.api.games.game_service")
+    @patch("qm.api.games.game_service")
     def test_returns_game_with_relationships(self, mock_service, api_client, auth_headers_user):
         """Returns full game detail with relationships."""
         game = MagicMock()
@@ -166,7 +166,7 @@ class TestGetGame:
         assert "gm" in data
         game.to_dict.assert_called_once_with(include_relationships=True)
 
-    @patch("website.api.games.game_service")
+    @patch("qm.api.games.game_service")
     def test_not_found(self, mock_service, api_client, auth_headers_user):
         """Returns 404 for non-existent game."""
         mock_service.get_by_slug.side_effect = NotFoundError(
@@ -179,7 +179,7 @@ class TestGetGame:
 class TestListGameSessions:
     """Tests for GET /api/v1/games/<slug>/sessions/."""
 
-    @patch("website.api.games.game_service")
+    @patch("qm.api.games.game_service")
     def test_returns_sessions(self, mock_service, api_client, auth_headers_user):
         """Returns list of sessions for a game."""
         session = MagicMock()
@@ -198,7 +198,7 @@ class TestListGameSessions:
         assert len(data) == 1
         assert data[0]["id"] == 1
 
-    @patch("website.api.games.game_service")
+    @patch("qm.api.games.game_service")
     def test_not_found(self, mock_service, api_client, auth_headers_user):
         """Returns 404 for non-existent game."""
         mock_service.get_by_slug.side_effect = NotFoundError(
@@ -211,7 +211,7 @@ class TestListGameSessions:
 class TestListGameEvents:
     """Tests for GET /api/v1/games/<slug>/events/."""
 
-    @patch("website.api.games.game_service")
+    @patch("qm.api.games.game_service")
     def test_returns_events(self, mock_service, api_client, auth_headers_user):
         """Returns audit trail for a game."""
         event = MagicMock()
@@ -239,8 +239,8 @@ class TestCreateGame:
         response = api_client.post("/api/v1/games/", json=VALID_GAME_PAYLOAD)
         assert response.status_code == 403
 
-    @patch("website.api.games.load_current_user")
-    @patch("website.api.games.game_service")
+    @patch("qm.api.games.load_current_user")
+    @patch("qm.api.games.game_service")
     def test_requires_gm_or_admin(
         self, mock_service, mock_load_user, api_client, auth_headers_user
     ):
@@ -253,8 +253,8 @@ class TestCreateGame:
         assert response.status_code == 403
         mock_service.create.assert_not_called()
 
-    @patch("website.api.games.load_current_user")
-    @patch("website.api.games.game_service")
+    @patch("qm.api.games.load_current_user")
+    @patch("qm.api.games.game_service")
     def test_creates_game_as_draft(
         self, mock_service, mock_load_user, api_client, auth_headers_gm
     ):
@@ -277,8 +277,8 @@ class TestCreateGame:
         assert service_data["system"] == 1
         created.to_dict.assert_called_once_with(include_relationships=True)
 
-    @patch("website.api.games.load_current_user")
-    @patch("website.api.games.game_service")
+    @patch("qm.api.games.load_current_user")
+    @patch("qm.api.games.game_service")
     def test_blocked_gm_returns_403(
         self, mock_service, mock_load_user, api_client, auth_headers_gm
     ):
@@ -292,8 +292,8 @@ class TestCreateGame:
         assert response.status_code == 403
         assert response.get_json()["code"] == "GAME_POSTING_BLOCKED"
 
-    @patch("website.api.games.load_current_user")
-    @patch("website.api.games.game_service")
+    @patch("qm.api.games.load_current_user")
+    @patch("qm.api.games.game_service")
     def test_special_event_type_mapping(
         self, mock_service, mock_load_user, api_client, auth_headers_gm
     ):
@@ -308,8 +308,8 @@ class TestCreateGame:
         service_data = mock_service.create.call_args[0][0]
         assert service_data["type"] == "specialevent-7"
 
-    @patch("website.api.games.load_current_user")
-    @patch("website.api.games.game_service")
+    @patch("qm.api.games.load_current_user")
+    @patch("qm.api.games.game_service")
     def test_classification_and_ambience_mapping(
         self, mock_service, mock_load_user, api_client, auth_headers_gm
     ):
@@ -333,8 +333,8 @@ class TestCreateGame:
         assert service_data["epic"] is True
         assert service_data["party_selection"] is True
 
-    @patch("website.api.games.load_current_user")
-    @patch("website.api.games.game_service")
+    @patch("qm.api.games.load_current_user")
+    @patch("qm.api.games.game_service")
     def test_open_to_viewers_mapping(
         self, mock_service, mock_load_user, api_client, auth_headers_gm
     ):
@@ -349,8 +349,8 @@ class TestCreateGame:
         service_data = mock_service.create.call_args[0][0]
         assert service_data["open_to_viewers"] is True
 
-    @patch("website.api.games.load_current_user")
-    @patch("website.api.games.game_service")
+    @patch("qm.api.games.load_current_user")
+    @patch("qm.api.games.game_service")
     def test_open_to_viewers_omitted_when_falsy(
         self, mock_service, mock_load_user, api_client, auth_headers_gm
     ):
@@ -365,8 +365,8 @@ class TestCreateGame:
         service_data = mock_service.create.call_args[0][0]
         assert "open_to_viewers" not in service_data
 
-    @patch("website.api.games.load_current_user")
-    @patch("website.api.games.game_service")
+    @patch("qm.api.games.load_current_user")
+    @patch("qm.api.games.game_service")
     def test_missing_required_field(
         self, mock_service, mock_load_user, api_client, auth_headers_gm
     ):
@@ -378,8 +378,8 @@ class TestCreateGame:
         assert response.status_code == 400
         mock_service.create.assert_not_called()
 
-    @patch("website.api.games.load_current_user")
-    @patch("website.api.games.game_service")
+    @patch("qm.api.games.load_current_user")
+    @patch("qm.api.games.game_service")
     def test_invalid_enum_value(self, mock_service, mock_load_user, api_client, auth_headers_gm):
         """An out-of-range enum value yields a 400 validation error."""
         mock_load_user.return_value = _mock_user(is_gm=True)
@@ -398,8 +398,8 @@ class TestUpdateGame:
         response = api_client.patch("/api/v1/games/test-game/", json={"name": "X"})
         assert response.status_code == 403
 
-    @patch("website.api.games.load_current_user")
-    @patch("website.api.games.game_service")
+    @patch("qm.api.games.load_current_user")
+    @patch("qm.api.games.game_service")
     def test_owner_can_update(self, mock_service, mock_load_user, api_client, auth_headers_gm):
         """The game's GM can update it; omitted fields are merged from current."""
         mock_load_user.return_value = _mock_user(user_id="gm-123", is_gm=True)
@@ -423,8 +423,8 @@ class TestUpdateGame:
         # merged from existing
         assert service_data["description"] == "desc"
 
-    @patch("website.api.games.load_current_user")
-    @patch("website.api.games.game_service")
+    @patch("qm.api.games.load_current_user")
+    @patch("qm.api.games.game_service")
     def test_non_owner_forbidden(
         self, mock_service, mock_load_user, api_client, auth_headers_user
     ):
@@ -440,8 +440,8 @@ class TestUpdateGame:
         assert response.status_code == 403
         mock_service.update.assert_not_called()
 
-    @patch("website.api.games.load_current_user")
-    @patch("website.api.games.game_service")
+    @patch("qm.api.games.load_current_user")
+    @patch("qm.api.games.game_service")
     def test_admin_can_update_any(
         self, mock_service, mock_load_user, api_client, auth_headers_admin
     ):
@@ -459,8 +459,8 @@ class TestUpdateGame:
         assert response.status_code == 200
         assert mock_service.update.call_args[0][1]["party_size"] == 6
 
-    @patch("website.api.games.load_current_user")
-    @patch("website.api.games.game_service")
+    @patch("qm.api.games.load_current_user")
+    @patch("qm.api.games.game_service")
     def test_not_found(self, mock_service, mock_load_user, api_client, auth_headers_gm):
         """Returns 404 when the game does not exist."""
         mock_load_user.return_value = _mock_user(is_gm=True)
@@ -482,8 +482,8 @@ class TestDeleteGame:
         response = api_client.delete("/api/v1/games/test-game/")
         assert response.status_code == 403
 
-    @patch("website.api.games.load_current_user")
-    @patch("website.api.games.game_service")
+    @patch("qm.api.games.load_current_user")
+    @patch("qm.api.games.game_service")
     def test_owner_can_delete(self, mock_service, mock_load_user, api_client, auth_headers_gm):
         """The game's GM can delete it; 204 with no body."""
         mock_load_user.return_value = _mock_user(user_id="gm-123", is_gm=True)
@@ -496,8 +496,8 @@ class TestDeleteGame:
         assert response.data == b""
         mock_service.delete.assert_called_once_with("existing-game")
 
-    @patch("website.api.games.load_current_user")
-    @patch("website.api.games.game_service")
+    @patch("qm.api.games.load_current_user")
+    @patch("qm.api.games.game_service")
     def test_non_owner_forbidden(
         self, mock_service, mock_load_user, api_client, auth_headers_user
     ):

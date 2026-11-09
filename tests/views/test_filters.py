@@ -1,7 +1,7 @@
 import datetime
 import locale
 
-from website.views.filters import format_datetime, hex_color, text_color
+from qm.views.filters import format_datetime, hex_color, text_color
 
 
 def test_format_datetime():

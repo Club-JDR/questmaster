@@ -247,7 +247,7 @@ CACHE_USER_PROFILE_TIMEOUT = 60 * 60 * 24  # 24 hours
 CACHE_USER_PROFILE_404_TIMEOUT = 60 * 60 * 24 * 7  # 7 days
 
 # Cache-clearing targets (admin settings page + `flask clear-cache`); keys
-# match website.cli.CACHE_TARGETS.
+# match qm.cli.CACHE_TARGETS.
 CACHE_TARGET_LABELS = {
     "systems": "Systèmes",
     "vtts": "VTT",
