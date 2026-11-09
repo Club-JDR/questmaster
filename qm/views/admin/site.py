@@ -19,7 +19,7 @@ from config.constants import (
     REDIRECT_STATUS_CODES,
 )
 from core.exceptions import NotFoundError, ValidationError
-from core.services.content import ContentService, page_path, post_path
+from core.services.content import ContentService, post_path
 from core.services.media import MediaService
 from core.utils.preview import make_preview_token
 from core.utils.timezone import parse_wall_clock_datetime, to_local
@@ -41,11 +41,14 @@ _FIELD_MESSAGES = {
     "source_path": "L'ancienne adresse doit être un chemin du site (commençant par /).",
     "target_url": "La destination doit être un chemin (/…) ou une URL http(s), différente de la source.",
     "status_code": "Code de redirection non pris en charge.",
+    "parent_id": "La page parente choisie n'existe pas.",
 }
 _CODE_MESSAGES = {
     "SLUG_TAKEN": "Ce slug est déjà utilisé par un autre contenu.",
     "SLUG_RESERVED": "Ce slug est réservé par le site (actualites, media, apercu…).",
     "TAKEN": "Une redirection existe déjà pour cette adresse.",
+    "PARENT_NESTED": "Une sous-page ne peut pas être page parente : un seul niveau est possible.",
+    "HAS_CHILDREN": "Cette page a des sous-pages : déplacez-les ou supprimez-les d'abord.",
 }
 
 
@@ -122,6 +125,7 @@ _CONTENT_FIELDS = (
     "og_image_media_id",
     "position",
     "menu_label",
+    "parent_id",
     "excerpt",
     "cover_media_id",
 )
@@ -163,9 +167,7 @@ def _form_context(kind: str, content) -> dict:
     if content is not None:
         context["preview_url"] = _preview_url(kind, content.id)
         if content.status == CONTENT_STATUS_PUBLISHED:
-            path = (
-                page_path(content.slug) if kind == CONTENT_KIND_PAGE else post_path(content.slug)
-            )
+            path = content.path if kind == CONTENT_KIND_PAGE else post_path(content.slug)
             context["public_url"] = _site_url(path)
     return context
 
@@ -182,6 +184,7 @@ def _page_form() -> dict:
         position=request.form.get("position", "0"),
         show_in_menu=request.form.get("show_in_menu") == "on",
         menu_label=request.form.get("menu_label", ""),
+        parent_id=request.form.get("parent_id", ""),
     )
     return data
 
@@ -216,7 +219,10 @@ def create_page():
         except ValidationError as e:
             _flash_validation_error(e)
     return render_template(
-        "admin/site/content_form.html", content=None, **_form_context(CONTENT_KIND_PAGE, None)
+        "admin/site/content_form.html",
+        content=None,
+        parents=content_service.list_parent_choices(None),
+        **_form_context(CONTENT_KIND_PAGE, None),
     )
 
 
@@ -244,7 +250,10 @@ def edit_page(page_id: int):
         except ValidationError as e:
             _flash_validation_error(e)
     return render_template(
-        "admin/site/content_form.html", content=page, **_form_context(CONTENT_KIND_PAGE, page)
+        "admin/site/content_form.html",
+        content=page,
+        parents=content_service.list_parent_choices(page),
+        **_form_context(CONTENT_KIND_PAGE, page),
     )
 
 
@@ -261,6 +270,8 @@ def delete_page(page_id: int):
         flash("Page supprimée.", "success")
     except NotFoundError:
         flash("Page introuvable.", "danger")
+    except ValidationError as e:
+        _flash_validation_error(e)
     return redirect(url_for("admin.list_pages"))
 
 

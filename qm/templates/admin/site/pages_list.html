@@ -24,15 +24,15 @@
     <tbody>
       {% for page in pagination.items %}
       <tr>
-        <td><a class="link link-hover font-semibold" href="{{ url_for('admin.edit_page', page_id=page.id) }}">{{ page.title }}</a></td>
-        <td class="text-xs">/{{ page.slug }}/</td>
+        <td>{% if page.parent_id %}<span class="text-base-content/60 ml-4" aria-hidden="true">└ </span><span class="sr-only">Sous-page : </span>{% endif %}<a class="link link-hover font-semibold" href="{{ url_for('admin.edit_page', page_id=page.id) }}">{{ page.title }}</a></td>
+        <td class="text-xs">{{ page.path }}</td>
         <td>{{ badges.status_badge(page.status, statuses) }}</td>
         <td class="text-xs">{% if page.show_in_menu %}{{ page.position }} · {{ page.menu_label or page.title }}{% else %}—{% endif %}</td>
         <td>{{ badges.seo_badge(page.seo_score) }}</td>
         <td class="text-xs whitespace-nowrap">{{ page.updated_at | format_datetime('%d/%m/%Y %Hh%M') }}{% if page.updated_by %}<br>{{ page.updated_by.name }}{% endif %}</td>
         <td class="text-right whitespace-nowrap">
           {{ ui.edit_link(url_for('admin.edit_page', page_id=page.id)) }}
-          {% if can_publish %}{{ ui.delete_button(url_for('admin.delete_page', page_id=page.id)) }}{% endif %}
+          {% if can_publish and not page.children %}{{ ui.delete_button(url_for('admin.delete_page', page_id=page.id)) }}{% endif %}
         </td>
       </tr>
       {% else %}

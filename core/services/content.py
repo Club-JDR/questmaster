@@ -44,16 +44,17 @@ CONTENT_CACHE_TIMEOUT = 3600  # 1 hour; writes invalidate it immediately
 SEO_SCORE_RANGE = (0, 100)
 
 
-def page_path(slug: str) -> str:
+def page_path(slug: str, parent_slug: str | None = None) -> str:
     """Public path of a page.
 
     Args:
         slug: Page slug.
+        parent_slug: Slug of the parent page, if any.
 
     Returns:
-        Site-relative path (``/<slug>/``).
+        Site-relative path (``/<slug>/`` or ``/<parent_slug>/<slug>/``).
     """
-    return f"/{slug}/"
+    return f"/{parent_slug}/{slug}/" if parent_slug else f"/{slug}/"
 
 
 def post_path(slug: str) -> str:
@@ -168,36 +169,62 @@ class ContentService:
         """
         return self.posts.list_published_except(post.id, now_utc(), limit)
 
-    def get_published_page(self, slug: str) -> Page:
-        """Return a published page by slug.
+    def get_published_page(self, slug: str, parent_slug: str | None = None) -> Page:
+        """Return a published page by its URL segments.
 
         Args:
             slug: URL slug of the page.
+            parent_slug: Slug of its parent page, or None for a top-level page.
 
         Returns:
             The published page.
 
         Raises:
-            NotFoundError: If no published page has this slug.
+            NotFoundError: If no published page matches this path.
         """
-        page = self.pages.get_published_by_slug(slug)
+        page = self.pages.get_published_by_path(slug, parent_slug)
         if page is None:
-            raise NotFoundError(f"Page '{slug}' not found", resource_type="page", resource_id=slug)
+            path = page_path(slug, parent_slug)
+            raise NotFoundError(f"Page '{path}' not found", resource_type="page", resource_id=path)
         return page
+
+    def list_published_subpages(self, page: Page) -> list[Page]:
+        """Return the published sub-pages of a page (listed on the parent page).
+
+        Args:
+            page: The parent page.
+
+        Returns:
+            Published children, in menu order.
+        """
+        return self.pages.list_published_children(page.id)
 
     def get_menu(self) -> list[dict]:
         """Return the pages listed in the site navigation (cached).
 
+        Top-level pages flagged for the menu, each with its published
+        sub-pages flagged for the menu (shown as a sub-menu).
+
         Returns:
-            ``{"slug", "label"}`` dicts, in menu order.
+            ``{"path", "label", "children": [{"path", "label"}]}`` dicts, in
+            menu order.
         """
-        return self._cached(
-            MENU_CACHE_KEY,
-            lambda: [
-                {"slug": page.slug, "label": page.menu_label or page.title}
-                for page in self.pages.list_menu()
-            ],
-        )
+        return self._cached(MENU_CACHE_KEY, self._build_menu)
+
+    def _build_menu(self) -> list[dict]:
+        """Build the navigation tree from the database."""
+        return [
+            {
+                "path": page.path,
+                "label": page.menu_label or page.title,
+                "children": [
+                    {"path": child.path, "label": child.menu_label or child.title}
+                    for child in self.pages.list_published_children(page.id)
+                    if child.show_in_menu
+                ],
+            }
+            for page in self.pages.list_menu()
+        ]
 
     def get_sitemap_entries(self) -> list[dict]:
         """Return the indexable public content for ``sitemap.xml`` (cached).
@@ -212,7 +239,7 @@ class ContentService:
     def _build_sitemap_entries(self) -> list[dict]:
         """List indexable published pages and posts with their last change."""
         entries = [
-            {"path": page_path(page.slug), "lastmod": page.updated_at.date().isoformat()}
+            {"path": page.path, "lastmod": page.updated_at.date().isoformat()}
             for page in self.pages.list_published()
             if not page.noindex
         ]
@@ -385,6 +412,20 @@ class ContentService:
         """
         return self.pages.paginate(page=page, per_page=per_page, search=search)
 
+    def list_parent_choices(self, page: Page | None = None) -> list[Page]:
+        """Return the pages that can be chosen as a parent.
+
+        Args:
+            page: The edited page (excluded), None when creating.
+
+        Returns:
+            Top-level pages, in menu order; empty if ``page`` has sub-pages
+            (it must then stay top-level).
+        """
+        if page is not None and page.children:
+            return []
+        return self.pages.list_top_level(exclude_id=page.id if page else None)
+
     def get_page(self, page_id: int) -> Page:
         """Get a page by ID, whatever its status.
 
@@ -404,14 +445,49 @@ class ContentService:
             )
         return page
 
-    def _clean_page(self, data: dict, page_id: int | None) -> dict:
-        """Validate page fields (common fields, slug, menu)."""
+    def _clean_parent(self, raw, page: Page | None) -> Page | None:
+        """Validate the optional parent of a page (one level of nesting only).
+
+        Args:
+            raw: Parent page ID (int or numeric string), or None/empty.
+            page: The edited page, None when creating.
+
+        Returns:
+            The parent page, or None for a top-level page.
+
+        Raises:
+            ValidationError: If the parent does not exist, is the page itself,
+                is already a sub-page, or the page has sub-pages of its own.
+        """
+        if raw in (None, ""):
+            return None
+        try:
+            parent = self.pages.get_by_id(int(raw))
+        except (TypeError, ValueError) as e:
+            raise ValidationError("Invalid parent page.", field="parent_id") from e
+        if parent is None or (page is not None and parent.id == page.id):
+            raise ValidationError("Invalid parent page.", field="parent_id")
+        if parent.parent_id is not None:
+            raise ValidationError(
+                "A sub-page cannot be a parent.", field="parent_id", code="PARENT_NESTED"
+            )
+        if page is not None and page.children:
+            raise ValidationError(
+                "A page with sub-pages cannot have a parent.",
+                field="parent_id",
+                code="HAS_CHILDREN",
+            )
+        return parent
+
+    def _clean_page(self, data: dict, page: Page | None) -> dict:
+        """Validate page fields (common fields, parent, slug, menu)."""
         values = self._clean_common(data)
+        parent = self._clean_parent(data.get("parent_id"), page)
         slug = self._make_slug(_text(data, "slug"), values["title"])
-        if slug in SITE_RESERVED_SLUGS:
+        if parent is None and slug in SITE_RESERVED_SLUGS:
             raise ValidationError("Slug is reserved.", field="slug", code="SLUG_RESERVED")
-        other = self.pages.get_by_slug(slug)
-        if other is not None and other.id != page_id:
+        other = self.pages.get_by_slug(slug, parent.id if parent else None)
+        if other is not None and (page is None or other.id != page.id):
             raise ValidationError("Slug already used.", field="slug", code="SLUG_TAKEN")
         try:
             position = int(data.get("position") or 0)
@@ -419,6 +495,7 @@ class ContentService:
             raise ValidationError("Invalid position.", field="position") from e
         values.update(
             slug=slug,
+            parent_id=parent.id if parent else None,
             position=position,
             show_in_menu=bool(data.get("show_in_menu")),
             menu_label=_text(data, "menu_label"),
@@ -446,7 +523,10 @@ class ContentService:
         return page
 
     def update_page(self, page_id: int, data: dict, editor_id: str | None) -> Page:
-        """Update a page; renaming a published page redirects its old URL.
+        """Update a page; moving a published page redirects its old URL.
+
+        A page moves when its slug or its parent changes; renaming a parent
+        also moves its published sub-pages, which get their own redirections.
 
         Args:
             page_id: Page ID.
@@ -457,12 +537,18 @@ class ContentService:
             The updated page.
 
         Raises:
-            ValidationError: If a field is invalid or the slug is taken/reserved.
+            ValidationError: If a field is invalid, the slug is taken/reserved
+                or the parent is not allowed.
         """
         page = self.get_page(page_id)
-        values = self._clean_page(data, page_id)
+        values = self._clean_page(data, page)
+        new_parent = self.pages.get_by_id(values["parent_id"]) if values["parent_id"] else None
+        new_path = page_path(values["slug"], new_parent.slug if new_parent else None)
         if page.status == CONTENT_STATUS_PUBLISHED:
-            self._redirect_moved_content(page_path(page.slug), page_path(values["slug"]))
+            self._redirect_moved_content(page.path, new_path)
+        for child in page.children:
+            if child.status == CONTENT_STATUS_PUBLISHED:
+                self._redirect_moved_content(child.path, page_path(child.slug, values["slug"]))
         for key, value in values.items():
             setattr(page, key, value)
         page.updated_by_id = editor_id
@@ -471,12 +557,17 @@ class ContentService:
         return page
 
     def delete_page(self, page_id: int) -> None:
-        """Delete a page.
+        """Delete a page without sub-pages.
 
         Args:
             page_id: Page ID.
+
+        Raises:
+            ValidationError: If the page still has sub-pages.
         """
         page = self.get_page(page_id)
+        if page.children:
+            raise ValidationError("Page has sub-pages.", field="page", code="HAS_CHILDREN")
         self.pages.delete(page)
         self._commit()
         logger.info(f"Page {page_id} deleted")

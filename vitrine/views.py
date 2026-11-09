@@ -73,13 +73,18 @@ def show_post(slug: str):
 
 
 @site_bp.route("/<slug>/", methods=["GET"])
-def show_page(slug: str):
-    """Render a published editable page (``/le-club/``, ``/faq/``…).
+@site_bp.route("/<parent_slug>/<slug>/", methods=["GET"])
+def show_page(slug: str, parent_slug: str | None = None):
+    """Render a published editable page (``/faq/``, or ``/jeux/dnd/`` for a sub-page).
 
     Args:
         slug: URL slug of the page.
+        parent_slug: Slug of its parent page, for a sub-page.
     """
-    return render_template("page.j2", page=content_service.get_published_page(slug))
+    page = content_service.get_published_page(slug, parent_slug)
+    return render_template(
+        "page.j2", page=page, subpages=content_service.list_published_subpages(page)
+    )
 
 
 @site_bp.route("/apercu/<token>/", methods=["GET"])
@@ -95,7 +100,12 @@ def preview(token: str):
     kind, content_id = granted
     content = content_service.get_preview(kind, content_id)
     if kind == CONTENT_KIND_PAGE:
-        html = render_template("page.j2", page=content, apercu=True)
+        html = render_template(
+            "page.j2",
+            page=content,
+            subpages=content_service.list_published_subpages(content),
+            apercu=True,
+        )
     else:
         html = render_template(
             "post.j2",

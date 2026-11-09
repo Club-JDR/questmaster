@@ -27,7 +27,15 @@ def site_client(site_app):
 @pytest.fixture
 def content():
     with patch("vitrine.views.content_service") as service:
-        service.get_menu.return_value = [{"slug": "faq", "label": "FAQ"}]
+        service.get_menu.return_value = [
+            {"path": "/faq/", "label": "FAQ", "children": []},
+            {
+                "path": "/jeux/",
+                "label": "Jeux",
+                "children": [{"path": "/jeux/dnd/", "label": "D&D 5e"}],
+            },
+        ]
+        service.list_published_subpages.return_value = []
         service.find_redirect.return_value = None
         yield service
 
@@ -92,6 +100,39 @@ def test_page_renders_content_markdown_and_menu(content, site_client):
     assert "<table>" in html
     assert 'href="/faq/" aria-current="page">FAQ</a>' in html
     assert '"@type": "Organization"' in html
+
+
+def test_sub_page_has_parent_in_url_breadcrumb_and_menu(content, site_client):
+    parent = SimpleNamespace(title="Jeux", path="/jeux/")
+    content.get_published_page.return_value = _page(
+        slug="dnd", title="Donjons & Dragons", parent=parent, path="/jeux/dnd/"
+    )
+
+    response = site_client.get("/jeux/dnd/")
+    html = response.get_data(as_text=True)
+
+    assert response.status_code == 200
+    content.get_published_page.assert_called_once_with("dnd", "jeux")
+    assert '<li><a href="/jeux/">Jeux</a></li>' in html
+    assert '<summary class="actif">Jeux</summary>' in html
+    assert 'href="/jeux/dnd/" aria-current="page">D&amp;D 5e</a>' in html
+    assert 'href="/jeux/" >Jeux : présentation</a>' in html
+
+
+def test_parent_page_lists_its_sub_pages(content, site_client):
+    content.get_published_page.return_value = _page(slug="jeux", title="Jeux", path="/jeux/")
+    content.list_published_subpages.return_value = [
+        SimpleNamespace(
+            title="Donjons & Dragons", path="/jeux/dnd/", meta_description="Le classique."
+        )
+    ]
+
+    html = site_client.get("/jeux/").get_data(as_text=True)
+
+    content.get_published_page.assert_called_once_with("jeux", None)
+    assert "Dans cette rubrique" in html
+    assert 'href="/jeux/dnd/"' in html
+    assert "Le classique." in html
 
 
 def test_page_sharing_image_uses_media(content, site_client):

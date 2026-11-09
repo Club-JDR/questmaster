@@ -63,6 +63,13 @@ function renderAnalysis(form) {
   const meta = value(form, "meta_description");
   const excerpt = value(form, "excerpt");
   const siteUrl = form.dataset.siteUrl || "";
+  const parent = form.elements.namedItem("parent_id");
+  const parentOption = parent && parent.selectedOptions ? parent.selectedOptions[0] : null;
+  if (parentOption) {
+    form.dataset.pathPrefix = parentOption.dataset.slug ? `/${parentOption.dataset.slug}/` : "/";
+    const prefix = form.querySelector("[data-path-prefix]");
+    if (prefix) prefix.textContent = form.dataset.pathPrefix;
+  }
 
   // Google preview
   const serpTitle = `${seoTitle || title || "Titre de la page"} · Club JDR`;

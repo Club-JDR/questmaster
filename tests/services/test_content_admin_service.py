@@ -255,26 +255,26 @@ def test_menu_lists_published_pages_in_position_order(service, db_session):
     draft = PageFactory(db_session, show_in_menu=True, position=-200)
 
     menu = service.get_menu()
-    slugs = [item["slug"] for item in menu]
+    paths = [item["path"] for item in menu]
 
-    assert slugs.index(first.slug) < slugs.index(second.slug)
-    assert {"slug": first.slug, "label": "FAQ"} in menu
-    assert hidden.slug not in slugs
-    assert draft.slug not in slugs
+    assert paths.index(first.path) < paths.index(second.path)
+    assert {"path": first.path, "label": "FAQ", "children": []} in menu
+    assert hidden.path not in paths
+    assert draft.path not in paths
 
 
 def test_menu_is_cached_until_a_write(service, db_session):
     page = PageFactory(db_session, status=CONTENT_STATUS_PUBLISHED, show_in_menu=True)
-    assert page.slug in [item["slug"] for item in service.get_menu()]
+    assert page.path in [item["path"] for item in service.get_menu()]
 
     page.show_in_menu = False
     db_session.flush()
-    assert page.slug in [item["slug"] for item in service.get_menu()]  # stale cache
+    assert page.path in [item["path"] for item in service.get_menu()]  # stale cache
 
     service.update_page(
         page.id, {"title": page.title, "slug": page.slug, "status": "published"}, None
     )
-    assert page.slug not in [item["slug"] for item in service.get_menu()]
+    assert page.path not in [item["path"] for item in service.get_menu()]
     assert cache.get("content:menu") is not None
 
 

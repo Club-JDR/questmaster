@@ -11,6 +11,9 @@
       <nav class="fil" aria-label="Fil d'Ariane">
         <ol>
           <li><a href="{{ url_for('site.home') }}">Accueil</a></li>
+          {% if page.parent %}
+          <li><a href="{{ page.parent.path }}">{{ page.parent.title }}</a></li>
+          {% endif %}
           <li aria-current="page">{{ page.title }}</li>
         </ol>
       </nav>
@@ -28,6 +31,23 @@
     </div>
   </div>
 </article>
+
+{% if subpages %}
+<div class="fenetre" aria-hidden="true"></div>
+<section class="conteneur" aria-labelledby="sous-pages-titre">
+  <div class="panneau">
+    <h2 id="sous-pages-titre">Dans cette rubrique</h2>
+    <ul class="sous-pages">
+      {% for sub in subpages %}
+      <li><a class="actu" href="{{ sub.path }}">
+        <b>{{ sub.title }}</b>
+        {% if sub.meta_description %}<span>{{ sub.meta_description }}</span>{% endif %}
+      </a></li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}
 
 <div class="fenetre" aria-hidden="true"></div>
 {% endblock %}

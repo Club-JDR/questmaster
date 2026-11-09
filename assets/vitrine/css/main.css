@@ -256,6 +256,85 @@ svg.ico {
   color: var(--or);
 }
 
+/* Sub-menu of a parent page (<details> disclosure, works without script). */
+.sous-menu {
+  position: relative;
+}
+
+.sous-menu summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 10px;
+  color: var(--ivoire);
+  font-weight: 700;
+  text-shadow: 0 1px 8px var(--nuit);
+  list-style: none;
+  cursor: pointer;
+}
+
+.sous-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.sous-menu summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.sous-menu[open] summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+.sous-menu summary:hover,
+.sous-menu summary.actif {
+  color: var(--or);
+}
+
+.sous-menu-liste {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  min-width: 240px;
+  padding: 8px;
+  border: 1px solid var(--trait);
+  border-radius: 10px;
+  background: var(--nuit);
+  box-shadow: 0 20px 50px rgba(10, 4, 18, 0.6);
+}
+
+.nav .sous-menu-liste a {
+  padding: 10px 12px;
+  text-shadow: none;
+}
+
+.menu-mobile .sous-menu summary {
+  padding: 12px 14px;
+}
+
+.menu-mobile .sous-menu-liste {
+  position: static;
+  min-width: 0;
+  padding: 0 0 0 12px;
+  border: 0;
+  box-shadow: none;
+}
+
+.sous-pages {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
 .entete-actions {
   display: flex;
   align-items: center;

@@ -319,3 +319,30 @@ def test_vtt_icon_from_media_library(admin, db_session, mock_csrf):
     assert vtt.icon_media_id == media.id
     assert vtt.icon.endswith(media.path)
     assert db_session.get(Vtt, vtt.id).icon.startswith("http")
+
+
+def test_admin_creates_sub_page_and_list_shows_its_path(admin, db_session, mock_csrf):
+    parent = PageFactory(db_session)
+    slug = f"dnd-{uuid4().hex[:8]}"
+
+    admin.post(
+        "/admin/site/pages/new",
+        data={"title": "Donjons & Dragons", "slug": slug, "parent_id": str(parent.id)},
+    )
+
+    child = db_session.query(Page).filter_by(slug=slug).one()
+    assert child.parent_id == parent.id
+    body = admin.get(f"/admin/site/pages/?q={slug}").data.decode()
+    assert f"/{parent.slug}/{slug}/" in body
+    form = admin.get(f"/admin/site/pages/{parent.id}/edit").data.decode()
+    assert "cette page a 1 sous-page(s)" in form
+
+
+def test_deleting_parent_page_flashes_french_message(admin, db_session, mock_csrf):
+    parent = PageFactory(db_session)
+    PageFactory(db_session, parent_id=parent.id)
+
+    response = admin.post(f"/admin/site/pages/{parent.id}/delete", follow_redirects=True)
+
+    assert "Cette page a des sous-pages" in response.data.decode()
+    assert db_session.get(Page, parent.id) is not None

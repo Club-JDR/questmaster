@@ -11,7 +11,13 @@
   {% set action = url_for('admin.create_post') if is_post else url_for('admin.create_page') %}
   {% set heading = 'Nouvelle actualité' if is_post else 'Nouvelle page' %}
 {% endif %}
-{% set path_prefix = '/actualites/' if is_post else '/' %}
+{% if is_post %}
+  {% set path_prefix = '/actualites/' %}
+{% elif content and content.parent %}
+  {% set path_prefix = '/' ~ content.parent.slug ~ '/' %}
+{% else %}
+  {% set path_prefix = '/' %}
+{% endif %}
 
 {% block head %}
 {{ super() }}
@@ -59,7 +65,7 @@
       <div class="flex flex-col gap-1">
         <label for="slug" class="{{ lbl }}">Slug <span class="{{ hint }}">(fin de l'adresse ; généré depuis le titre si vide)</span></label>
         <label class="input input-bordered w-full flex items-center gap-1">
-          <span class="text-base-content/60 text-sm whitespace-nowrap" aria-hidden="true">{{ site_url | replace('https://', '') }}{{ path_prefix }}</span>
+          <span class="text-base-content/60 text-sm whitespace-nowrap" aria-hidden="true">{{ site_url | replace('https://', '') }}<span data-path-prefix>{{ path_prefix }}</span></span>
           <input type="text" id="slug" name="slug" class="grow min-w-0"
                  value="{{ values.get('slug', '') }}" autocomplete="off" pattern="[a-z0-9\-]*"
                  aria-describedby="slug-help">
@@ -109,9 +115,23 @@
         </div>
         {{ ui.media_picker('cover_media_id', 'Image de couverture', images, values.get('cover_media_id')) }}
         {% else %}
+        <div class="flex flex-col gap-1">
+          <label for="parent_id" class="{{ lbl }}">Page parente <span class="{{ hint }}">(son slug précède celui de la page dans l'adresse)</span></label>
+          {% if content and content.children %}
+          <p id="parent_id" class="text-sm">Aucune : cette page a {{ content.children | length }} sous-page(s), elle reste au premier niveau.</p>
+          {% else %}
+          <select id="parent_id" name="parent_id" class="select select-bordered w-full" aria-describedby="parent-help">
+            <option value="" data-slug="">Aucune (premier niveau)</option>
+            {% for parent in parents %}
+            <option value="{{ parent.id }}" data-slug="{{ parent.slug }}" {% if values.get('parent_id') | string == parent.id | string %}selected{% endif %}>{{ parent.title }} (/{{ parent.slug }}/)</option>
+            {% endfor %}
+          </select>
+          <p id="parent-help" class="text-xs text-base-content/60">Un seul niveau : par exemple « Jeux » regroupe /jeux/dnd/, /jeux/cthulhu/… et les affiche en sous-menu.</p>
+          {% endif %}
+        </div>
         <label class="flex items-center gap-2 cursor-pointer">
           <input type="checkbox" name="show_in_menu" class="checkbox checkbox-sm" {% if values.get('show_in_menu') == 'on' %}checked{% endif %}>
-          <span class="text-sm">Afficher dans le menu du site</span>
+          <span class="text-sm">Afficher dans le menu du site <span class="text-base-content/60">(dans le sous-menu de sa page parente)</span></span>
         </label>
         <div class="grid grid-cols-3 gap-2">
           <div class="flex flex-col gap-1 col-span-2">

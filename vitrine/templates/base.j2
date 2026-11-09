@@ -55,7 +55,20 @@
         <a href="{{ accueil }}#club">Le club</a>
         <a href="{{ actualites }}" {% if request.endpoint in ('site.list_posts', 'site.show_post') %}aria-current="page"{% endif %}>Actualités</a>
         {% for item in menu_pages %}
-        <a href="{{ url_for('site.show_page', slug=item.slug) }}" {% if request.view_args and request.view_args.get('slug') == item.slug and request.endpoint == 'site.show_page' %}aria-current="page"{% endif %}>{{ item.label }}</a>
+        {% if item.children %}
+        {# Disclosure sub-menu (no script): the parent page comes first. #}
+        <details class="sous-menu">
+          <summary {% if request.path.startswith(item.path) %}class="actif"{% endif %}>{{ item.label }}</summary>
+          <div class="sous-menu-liste">
+            <a href="{{ item.path }}" {% if request.path == item.path %}aria-current="page"{% endif %}>{{ item.label }} : présentation</a>
+            {% for child in item.children %}
+            <a href="{{ child.path }}" {% if request.path == child.path %}aria-current="page"{% endif %}>{{ child.label }}</a>
+            {% endfor %}
+          </div>
+        </details>
+        {% else %}
+        <a href="{{ item.path }}" {% if request.path == item.path %}aria-current="page"{% endif %}>{{ item.label }}</a>
+        {% endif %}
         {% endfor %}
         <a href="{{ questmaster_url }}/">QuestMaster
           <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7"></path><path d="M8 7h9v9"></path></svg>
@@ -92,7 +105,7 @@
       <a href="{{ accueil }}#club">Le club</a>
       <a href="{{ actualites }}">Actualités</a>
       {% for item in menu_pages %}
-      <a href="{{ url_for('site.show_page', slug=item.slug) }}">{{ item.label }}</a>
+      <a href="{{ item.path }}">{{ item.label }}</a>
       {% endfor %}
       <a href="{{ questmaster_url }}/">QuestMaster</a>
       <a href="{{ accueil }}#adherer">Adhérer</a>

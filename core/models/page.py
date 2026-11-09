@@ -17,7 +17,9 @@ class Page(db.Model, SerializableMixin, SeoMixin):
 
     Attributes:
         id: Primary key.
-        slug: Unique URL segment (``/le-club``).
+        slug: URL segment, unique among the pages sharing the same parent.
+        parent_id: Optional parent page (one level only), whose slug prefixes
+            this page's URL (``/jeux/dnd/``).
         title: Page title, rendered as its ``<h1>``.
         body_md: Page content in Markdown.
         status: ``draft`` or ``published``.
@@ -28,15 +30,18 @@ class Page(db.Model, SerializableMixin, SeoMixin):
         updated_at: Last modification timestamp.
         updated_by_id: Discord ID of the last editor (FK to ``user``).
         updated_by: The last editor.
+        parent: The parent page, if any.
+        children: Sub-pages, in menu order.
     """
 
     __tablename__ = "page"
 
     _exclude_fields = []
-    _relationship_fields = ["updated_by", "og_image"]
+    _relationship_fields = ["updated_by", "og_image", "parent", "children"]
 
     id = db.Column(db.Integer, primary_key=True)
-    slug = db.Column(db.String(), nullable=False, unique=True)
+    slug = db.Column(db.String(), nullable=False)
+    parent_id = db.Column(db.Integer, db.ForeignKey("page.id"), nullable=True, index=True)
     title = db.Column(db.String(), nullable=False)
     body_md = db.Column(db.Text, nullable=False, default="", server_default="")
     status = db.Column(
@@ -57,19 +62,35 @@ class Page(db.Model, SerializableMixin, SeoMixin):
     )
 
     updated_by = db.relationship("User", foreign_keys=[updated_by_id])
+    parent = db.relationship("Page", remote_side=[id], back_populates="children")
+    children = db.relationship(
+        "Page", back_populates="parent", order_by="(Page.position, Page.title)"
+    )
 
     __table_args__ = (
         db.CheckConstraint(
             "status IN ({})".format(", ".join(f"'{s}'" for s in CONTENT_STATUSES)),
             name="ck_page_status",
         ),
+        # Top-level pages (NULL parent) must also have distinct slugs.
+        db.UniqueConstraint(
+            "parent_id", "slug", name="uq_page_parent_slug", postgresql_nulls_not_distinct=True
+        ),
     )
+
+    @property
+    def path(self) -> str:
+        """Public path of the page (``/<slug>/`` or ``/<parent>/<slug>/``)."""
+        if self.parent is not None:
+            return f"/{self.parent.slug}/{self.slug}/"
+        return f"/{self.slug}/"
 
     @classmethod
     def from_dict(cls, data):
         return cls(
             id=data.get("id"),
             slug=data.get("slug"),
+            parent_id=data.get("parent_id"),
             title=data.get("title"),
             body_md=data.get("body_md", ""),
             status=data.get("status", CONTENT_STATUS_DRAFT),

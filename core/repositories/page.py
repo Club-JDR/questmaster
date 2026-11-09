@@ -1,6 +1,9 @@
 """Page repository for editable pages of the public site."""
 
+from sqlalchemy.orm import aliased
+
 from config.constants import CONTENT_STATUS_PUBLISHED
+from core.extensions import db
 from core.models import Page
 from core.repositories.base import BaseRepository
 
@@ -12,34 +15,96 @@ class PageRepository(BaseRepository[Page]):
     search_columns = [Page.title, Page.slug]
 
     def base_query(self):
-        """Return all pages in menu order, then alphabetically."""
-        return self.session.query(Page).order_by(Page.position, Page.title)
+        """Return all pages as a tree: each parent followed by its sub-pages.
+
+        Pages are sorted by their top-level page's position and title, then
+        parents before their children, then by position and title.
+        """
+        parent = aliased(Page)
+        return (
+            self.session.query(Page)
+            .outerjoin(parent, Page.parent_id == parent.id)
+            .order_by(
+                db.func.coalesce(parent.position, Page.position),
+                db.func.coalesce(parent.title, Page.title),
+                Page.parent_id.isnot(None),
+                Page.position,
+                Page.title,
+            )
+        )
 
     def _published_query(self):
         """Pages visible to the public."""
         return self.session.query(Page).filter(Page.status == CONTENT_STATUS_PUBLISHED)
 
-    def get_by_slug(self, slug: str) -> Page | None:
-        """Find a page by slug, whatever its status.
+    def get_by_slug(self, slug: str, parent_id: int | None = None) -> Page | None:
+        """Find a page by slug among the children of a parent, whatever its status.
 
         Args:
             slug: URL slug of the page.
+            parent_id: Parent page ID, or None for top-level pages.
 
         Returns:
             The page, or None.
         """
-        return self.session.query(Page).filter(Page.slug == slug).first()
+        return (
+            self.session.query(Page)
+            .filter(
+                Page.slug == slug,
+                Page.parent_id.is_(None) if parent_id is None else Page.parent_id == parent_id,
+            )
+            .first()
+        )
 
-    def get_published_by_slug(self, slug: str) -> Page | None:
-        """Find a published page by slug.
+    def get_published_by_path(self, slug: str, parent_slug: str | None = None) -> Page | None:
+        """Find a published page by its URL segments.
 
         Args:
             slug: URL slug of the page.
+            parent_slug: Slug of its parent page, or None for a top-level page.
 
         Returns:
             The page, or None if it does not exist or is a draft.
         """
-        return self._published_query().filter(Page.slug == slug).first()
+        query = self._published_query().filter(Page.slug == slug)
+        if parent_slug is None:
+            return query.filter(Page.parent_id.is_(None)).first()
+        parent = aliased(Page)
+        return (
+            query.join(parent, Page.parent_id == parent.id)
+            .filter(parent.slug == parent_slug)
+            .first()
+        )
+
+    def list_top_level(self, exclude_id: int | None = None) -> list[Page]:
+        """List top-level pages (candidates to be a parent), in menu order.
+
+        Args:
+            exclude_id: Page to leave out (the page being edited).
+
+        Returns:
+            Pages without a parent.
+        """
+        query = self.session.query(Page).filter(Page.parent_id.is_(None))
+        if exclude_id is not None:
+            query = query.filter(Page.id != exclude_id)
+        return query.order_by(Page.position, Page.title).all()
+
+    def list_published_children(self, parent_id: int) -> list[Page]:
+        """List the published sub-pages of a page, in menu order.
+
+        Args:
+            parent_id: Parent page ID.
+
+        Returns:
+            Published children ordered by position then title.
+        """
+        return (
+            self._published_query()
+            .filter(Page.parent_id == parent_id)
+            .order_by(Page.position, Page.title)
+            .all()
+        )
 
     def list_published(self) -> list[Page]:
         """List published pages in menu order.
@@ -50,14 +115,15 @@ class PageRepository(BaseRepository[Page]):
         return self._published_query().order_by(Page.position, Page.title).all()
 
     def list_menu(self) -> list[Page]:
-        """List published pages shown in the site navigation.
+        """List published top-level pages shown in the site navigation.
 
         Returns:
-            Published pages flagged ``show_in_menu``, by position then title.
+            Published top-level pages flagged ``show_in_menu``, by position
+            then title.
         """
         return (
             self._published_query()
-            .filter(Page.show_in_menu.is_(True))
+            .filter(Page.show_in_menu.is_(True), Page.parent_id.is_(None))
             .order_by(Page.position, Page.title)
             .all()
         )
