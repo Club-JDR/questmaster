@@ -3,6 +3,37 @@
 import re
 
 
+def test_footer_links_back_to_public_site(client, test_app):
+    """The footer links to the club's public site, announced as another site."""
+    response = client.get("/aide/commandes-discord/")
+    body = response.get_data(as_text=True)
+
+    assert response.status_code == 200
+    assert f'href="{test_app.config["SITE_BASE_URL"]}/"' in body
+    assert "(site du club, autre site)" in body
+
+
+def test_navbar_brand_shows_club_logo_and_name(client):
+    """The brand block shows the club logo plus the QuestMaster name as its text."""
+    body = client.get("/aide/commandes-discord/").get_data(as_text=True)
+
+    assert 'src="/static/dist/brand/logo-256.webp" alt=""' in body
+    # Small-caps wordmark: Q and M full size, the rest in smaller capitals.
+    assert (
+        '<span>Q<span class="wordmark-petit">uest</span>M<span class="wordmark-petit">aster</span></span>'
+        in body
+    )
+
+
+def test_navbar_marks_current_page(client):
+    """Only the link to the current page carries aria-current."""
+    body = client.get("/aide/commandes-discord/").get_data(as_text=True)
+
+    # Desktop and mobile menus both link to the page.
+    assert body.count('href="/aide/commandes-discord/" aria-current="page"') == 2
+    assert 'href="/calendrier/" aria-current="page"' not in body
+
+
 def test_vite_bundles_load_as_modules(client):
     """Every Vite bundle is loaded with type="module".
 

@@ -552,7 +552,7 @@
   </div>
 
   {# ── ACTIONS ── #}
-  <div class="space-y-2 sticky top-20">
+  <div class="space-y-2 sticky top-24">
     {# Sign up button #}
     {% if request.path == '/demo/inscription/' or (payload['user_id'] != game.gm.id and game.status == "open") %}
     {% if not is_player %}

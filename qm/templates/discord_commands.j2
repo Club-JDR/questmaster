@@ -5,7 +5,7 @@
 {# Swagger-style expandable command row.
    role: 'gm' (blue), 'admin' (red) or 'player' (green); scope: 'channel' or 'anywhere'. #}
 <details
-  class="collapse collapse-arrow bg-base-100 shadow border-s-4 {{ 'border-primary' if role == 'gm' else 'border-error' if role == 'admin' else 'border-success' }}">
+  class="collapse collapse-arrow bg-base-100 shadow border-s-4 {{ 'border-campaign' if role == 'gm' else 'border-error' if role == 'admin' else 'border-success' }}">
   <summary class="collapse-title min-h-0 py-3 pe-12">
     <span class="flex flex-wrap items-center gap-2">
       <code class="font-bold">/{{ name }}</code>
@@ -17,7 +17,7 @@
       <span class="badge badge-outline badge-sm gap-1"><i class="ph ph-hash" aria-hidden="true"></i> Salon de partie</span>
       {% endif %}
       {% if role == 'gm' %}
-      <span class="badge badge-primary badge-sm gap-1"><i class="ph ph-crown" aria-hidden="true"></i> MJ</span>
+      <span class="badge color-campaign badge-sm gap-1"><i class="ph ph-crown" aria-hidden="true"></i> MJ</span>
       {% elif role == 'admin' %}
       <span class="badge badge-error badge-sm gap-1"><i class="ph ph-shield-star" aria-hidden="true"></i> Admins</span>
       {% else %}

@@ -11,7 +11,7 @@ the app-wide /stats page; the agenda-specific session_row stays here. #}
   aria-label="{{ s.name }}, {{ s.dow }} {{ s.day }} {{ s.month }} à {{ s.time }}, rôle {{ s.role }}{{ ' (passée)' if muted }}">
   <div class="flex flex-col items-center justify-center w-11 shrink-0 rounded-box py-1 leading-none
               {{ 'bg-base-200 text-base-content/70' if muted
-                 else ('bg-primary/10 text-primary' if s.type == 'campaign' else 'bg-success/10 text-success') }}">
+                 else ('bg-campaign-soft text-campaign-accent' if s.type == 'campaign' else 'bg-success/10 text-success') }}">
     <span class="text-[0.55rem] uppercase font-semibold opacity-80">{{ s.dow }}</span>
     <span class="text-base font-black">{{ s.day }}</span>
     <span class="text-[0.55rem] opacity-80">{{ s.month }}</span>
@@ -19,7 +19,7 @@ the app-wide /stats page; the agenda-specific session_row stays here. #}
   <div class="min-w-0 flex-1">
     <div class="font-bold text-sm truncate flex items-center gap-1">
       <i class="ph {{ 'ph-books' if s.type == 'campaign' else 'ph-scroll' }} shrink-0
-                {{ '' if muted else ('text-primary' if s.type == 'campaign' else 'text-success') }}"
+                {{ '' if muted else ('text-campaign' if s.type == 'campaign' else 'text-success') }}"
         aria-hidden="true"></i>
       <span class="truncate">{{ s.name }}</span>
     </div>
@@ -29,7 +29,7 @@ the app-wide /stats page; the agenda-specific session_row stays here. #}
   </div>
   <span
     class="badge badge-xs shrink-0 {{ 'badge-ghost' if muted else (
-      'badge-primary' if s.role == 'MJ' else (
+      'color-campaign' if s.role == 'MJ' else (
       'badge-success' if s.role == 'Joueur·euse' else 'badge-info')) }}">
     {% if s.role == 'MJ' %}<i class="ph ph-crown"></i>
     {% elif s.role == 'Joueur·euse' %}<i class="ph ph-user"></i>
@@ -78,24 +78,24 @@ the app-wide /stats page; the agenda-specific session_row stays here. #}
         <div class="grid grid-cols-2 gap-1.5 text-center">
           <div class="rounded-box p-1.5">
             <i class="ph ph-hourglass text-lg text-base-content/40" aria-hidden="true"></i>
-            <div class="text-xl font-black leading-tight">~{{ stats.play_hours_total }} h</div>
+            <div class="text-xl font-black text-primary leading-tight">~{{ stats.play_hours_total }} h</div>
             <div class="text-xs text-base-content/60">Temps de jeu</div>
             <div class="text-[0.65rem] text-base-content/50">~{{ stats.play_hours_player }} h joueur·euse · ~{{
               stats.play_hours_gm }} h MJ</div>
           </div>
           <div class="rounded-box p-1.5">
-            <i class="ph ph-trophy text-lg text-warning" aria-hidden="true"></i>
-            <div class="text-xl font-black text-warning leading-tight">{{ stats.badges }}</div>
+            <i class="ph ph-trophy text-lg text-base-content/40" aria-hidden="true"></i>
+            <div class="text-xl font-black text-primary leading-tight">{{ stats.badges }}</div>
             <div class="text-xs text-base-content/60">Badges</div>
           </div>
           <div class="rounded-box p-1.5">
             <i class="ph ph-dice-five text-lg text-base-content/40" aria-hidden="true"></i>
-            <div class="text-xl font-black leading-tight">{{ stats.games_count }}</div>
+            <div class="text-xl font-black text-primary leading-tight">{{ stats.games_count }}</div>
             <div class="text-xs text-base-content/60">Annonces</div>
           </div>
           <div class="rounded-box p-1.5">
             <i class="ph ph-calendar-check text-lg text-base-content/40" aria-hidden="true"></i>
-            <div class="text-xl font-black leading-tight">{{ stats.sessions_count }}</div>
+            <div class="text-xl font-black text-primary leading-tight">{{ stats.sessions_count }}</div>
             <div class="text-xs text-base-content/60">Sessions</div>
           </div>
         </div>
@@ -137,9 +137,9 @@ the app-wide /stats page; the agenda-specific session_row stays here. #}
             class="flex items-center justify-center gap-2 rounded-box p-1.5 hover:bg-base-200 transition-colors"
             onclick="document.getElementById('gmModal').showModal()" aria-haspopup="dialog" {{ 'disabled' if not
             stats.network.gm_count }}>
-            <i class="ph ph-crown text-lg text-primary" aria-hidden="true"></i>
+            <i class="ph ph-crown text-lg text-campaign" aria-hidden="true"></i>
             <div class="text-left">
-              <div class="text-lg font-black leading-none">{{ stats.network.gm_count }}</div>
+              <div class="text-lg font-black text-campaign-accent leading-none">{{ stats.network.gm_count }}</div>
               <div class="text-xs text-base-content/60">MJ différents</div>
             </div>
           </button>
@@ -149,7 +149,7 @@ the app-wide /stats page; the agenda-specific session_row stays here. #}
             stats.network.player_count }}>
             <i class="ph ph-users-three text-lg text-success" aria-hidden="true"></i>
             <div class="text-left">
-              <div class="text-lg font-black leading-none">{{ stats.network.player_count }}</div>
+              <div class="text-lg font-black text-oneshot-accent leading-none">{{ stats.network.player_count }}</div>
               <div class="text-xs text-base-content/60">joueur·euses croisé·es</div>
             </div>
           </button>
@@ -162,7 +162,7 @@ the app-wide /stats page; the agenda-specific session_row stays here. #}
 {# Réseau modals #}
 <dialog id="gmModal" class="modal">
   <div class="modal-box">
-    <h3 class="font-bold text-lg flex items-center gap-2"><i class="ph ph-crown text-primary"></i> MJ avec qui j'ai joué
+    <h3 class="font-bold text-lg flex items-center gap-2"><i class="ph ph-crown text-campaign" aria-hidden="true"></i> MJ avec qui j'ai joué
     </h3>
     <ul class="py-3 space-y-2 max-h-80 overflow-y-auto">
       {% for p in stats.network.gms %}
@@ -184,7 +184,7 @@ the app-wide /stats page; the agenda-specific session_row stays here. #}
 
 <dialog id="playerModal" class="modal">
   <div class="modal-box">
-    <h3 class="font-bold text-lg flex items-center gap-2"><i class="ph ph-users-three text-success"></i> Joueur·euses
+    <h3 class="font-bold text-lg flex items-center gap-2"><i class="ph ph-users-three text-success" aria-hidden="true"></i> Joueur·euses
       croisé·es</h3>
     <ul class="py-3 space-y-2 max-h-80 overflow-y-auto">
       {% for p in stats.network.players %}

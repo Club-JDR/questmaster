@@ -110,7 +110,7 @@ def get_calendar_events():
                 "title": session.game.name,
                 "start": session_start.isoformat(),
                 "end": session_end.isoformat(),
-                "color": "#75b798" if session.game.type == "oneshot" else "#0d6efd",
+                "color": "#4db06e" if session.game.type == "oneshot" else "#4c8edf",
                 "type": session.game.type,
                 "game_slug": session.game.slug,
             }

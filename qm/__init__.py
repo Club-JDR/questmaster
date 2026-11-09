@@ -120,6 +120,11 @@ def create_app():
         """Inject application version into template context."""
         return {"app_version": get_app_version()}
 
+    @app.context_processor
+    def inject_site_url():
+        """Inject the public site URL (navbar link back to club-jdr.fr)."""
+        return {"site_url": app.config["SITE_BASE_URL"]}
+
     # Extensions
     db.init_app(app)
     migrate.init_app(app, db)

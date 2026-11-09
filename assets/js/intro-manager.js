@@ -184,7 +184,7 @@ function runHomepageIntro() {
       element: '#game-cards-container',
       intro: "Voici la liste des annonces ouvertes.<br><br>La couleur de la bordure indique le type :<br>" +
         "- <span class='text-success font-semibold'>Vert</span> : One Shot,<br>" +
-        "- <span class='text-primary font-semibold'>Bleu</span> : Campagne.<br><br>" +
+        "- <span class='text-campaign font-semibold'>Bleu</span> : Campagne.<br><br>" +
         "Un ruban dans le coin supérieur droit indique le statut :<br>" +
         "- <span class='text-info font-semibold'>Bleu</span> : brouillon,<br>" +
         "- <span class='text-base-content font-semibold'>Sombre</span> : complète,<br>" +
@@ -378,7 +378,7 @@ function runPostGameIntro() {
     },
     {
       element: '#sessionType',
-      intro: "Cliquez sur <span class='text-success font-semibold'>One Shot</span> ou sur <span class='text-primary font-semibold'>Campagne</span> pour choisir le type de partie.",
+      intro: "Cliquez sur <span class='text-success font-semibold'>One Shot</span> ou sur <span class='text-campaign font-semibold'>Campagne</span> pour choisir le type de partie.",
       title: "Type de session"
     },
     {

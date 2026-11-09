@@ -111,7 +111,7 @@ class TestGetCalendarEvents:
         assert data[0]["title"] == "Test Game"
         assert data[0]["game_slug"] == "test-game"
         assert data[0]["type"] == "oneshot"
-        assert data[0]["color"] == "#75b798"
+        assert data[0]["color"] == "#4db06e"
 
     def test_missing_params_returns_400(self, api_client, auth_headers_user):
         """Missing start/end returns 400."""
