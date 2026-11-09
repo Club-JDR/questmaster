@@ -34,18 +34,33 @@ def test_get_key_figures_counts_and_caches(db_session):
 
     figures = ShowcaseService().get_key_figures()
 
-    assert set(figures) == {"members", "open_games", "systems"}
+    assert set(figures) == {"members", "open_games", "games_total", "systems"}
     assert figures["members"] >= 1
     assert figures["open_games"] >= 1
+    assert figures["games_total"] >= figures["open_games"]
     assert figures["systems"] >= 1
     assert cache.get(KEY_FIGURES_CACHE_KEY) == figures
     cache.delete(KEY_FIGURES_CACHE_KEY)
 
 
 def test_get_key_figures_served_from_cache(db_session):
-    cached = {"members": 7, "open_games": 3, "systems": 5}
+    cached = {"members": 7, "open_games": 3, "games_total": 42, "systems": 5}
     cache.set(KEY_FIGURES_CACHE_KEY, cached)
     try:
         assert ShowcaseService().get_key_figures() == cached
+    finally:
+        cache.delete(KEY_FIGURES_CACHE_KEY)
+
+
+def test_games_total_counts_every_status_but_draft(db_session):
+    cache.delete(KEY_FIGURES_CACHE_KEY)
+    service = ShowcaseService()
+    before = service.get_key_figures()["games_total"]
+    cache.delete(KEY_FIGURES_CACHE_KEY)
+    for status in ("draft", "open", "closed", "archived"):
+        GameFactory(db_session, status=status, date=datetime.now() + timedelta(days=1))
+
+    try:
+        assert service.get_key_figures()["games_total"] == before + 3
     finally:
         cache.delete(KEY_FIGURES_CACHE_KEY)

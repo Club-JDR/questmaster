@@ -7,7 +7,8 @@ from core.repositories.game import GameRepository
 from core.repositories.system import SystemRepository
 from core.repositories.user import UserRepository
 
-KEY_FIGURES_CACHE_KEY = "vitrine:key_figures"
+# Bump the suffix when the figures change shape, so a deploy never reads a stale dict.
+KEY_FIGURES_CACHE_KEY = "vitrine:key_figures:v2"
 KEY_FIGURES_CACHE_TIMEOUT = 600  # 10 minutes
 
 
@@ -50,14 +51,16 @@ class ShowcaseService:
 
         Returns:
             Dict with ``members`` (registered users), ``open_games`` (games
-            currently open for registration) and ``systems`` (game systems in
-            the catalogue).
+            currently open for registration), ``games_total`` (games ever
+            published, whatever their status) and ``systems`` (game systems
+            in the catalogue).
         """
         figures = cache.get(KEY_FIGURES_CACHE_KEY)
         if figures is None:
             figures = {
                 "members": self.users.count(),
                 "open_games": self.games.search({"status": [GAME_STATUS_OPEN]}, 1, 1, {}).total,
+                "games_total": self.games.count_published(),
                 "systems": self.systems.count(),
             }
             cache.set(KEY_FIGURES_CACHE_KEY, figures, timeout=KEY_FIGURES_CACHE_TIMEOUT)

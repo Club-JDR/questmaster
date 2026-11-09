@@ -9,7 +9,7 @@ import pytest
 from core.exceptions import NotFoundError
 from vitrine import create_app
 
-FIGURES = {"members": 120, "open_games": 4, "systems": 18}
+FIGURES = {"members": 120, "open_games": 4, "games_total": 57, "systems": 18}
 
 
 @pytest.fixture(scope="module")
@@ -93,6 +93,7 @@ def test_home_renders_games_posts_and_figures(showcase, content, site_app, site_
     assert response.status_code == 200
     assert "Des histoires à vivre" in html
     assert ">120<" in html
+    assert "<dt>parties organisées</dt><dd>57</dd>" in html
     assert "Les Ombres de Port-Sable" in html
     assert "3 places sur 5" in html
     assert "Sam. 20 h 30" in html  # 19:30 UTC shown in Europe/Paris

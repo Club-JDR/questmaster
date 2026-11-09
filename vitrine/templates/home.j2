@@ -18,12 +18,46 @@
     <dl class="chiffres" aria-label="Le club en chiffres">
       <div class="chiffre"><dt>membres</dt><dd>{{ figures.members }}</dd></div>
       <div class="chiffre"><dt>parties ouvertes</dt><dd>{{ figures.open_games }}</dd></div>
+      <div class="chiffre"><dt>parties organisées</dt><dd>{{ figures.games_total }}</dd></div>
       <div class="chiffre"><dt>systèmes de jeu</dt><dd>{{ figures.systems }}</dd></div>
     </dl>
   </div>
-  <a class="defiler" href="#parties" aria-label="Descendre vers les prochaines parties">
+  <a class="defiler" href="#club" aria-label="Descendre vers la présentation du club">
     <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
   </a>
+</section>
+
+<div class="fenetre" aria-hidden="true"></div>
+
+<section id="club" class="conteneur" aria-labelledby="club-titre">
+  <div class="panneau panneau-large">
+    <h2 id="club-titre">Le club en bref</h2>
+    <p>Une association de passionné·es qui fait vivre le jeu de rôle toute l'année : des tables pour découvrir, d'autres pour s'investir sur la durée.</p>
+    <div class="piliers">
+      <div class="pilier">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"></path><path d="M12 2v20M3 7l9 5 9-5"></path></svg>
+        <h3>One-shots et campagnes</h3>
+        <p>Une soirée ou plusieurs mois : choisissez votre format, de l'enquête horrifique à l'épopée fantastique.</p>
+      </div>
+      <div class="pilier">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"></path></svg>
+        <h3>Débutant·es bienvenu·es</h3>
+        <p>Jamais joué ? Des tables d'initiation et des MJ prêt·es à vous accompagner pour votre première aventure.</p>
+      </div>
+      <div class="pilier">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"></path></svg>
+        <h3>Une communauté sur Discord</h3>
+        <p>Annonces, discussions entre joueur·euses et organisation des séances : tout se passe sur notre serveur.</p>
+      </div>
+    </div>
+    <div class="questmaster">
+      <div class="questmaster-texte">
+        <h3>QuestMaster, l'application du club</h3>
+        <p>Nos parties s'organisent sur QuestMaster : les MJ y publient leurs annonces, les joueur·euses s'y inscrivent en un clic avec leur compte Discord, et le salon de la partie est créé automatiquement sur le serveur.</p>
+      </div>
+      <a class="btn btn-orange" href="{{ questmaster_url }}/annonces/">Voir les annonces</a>
+    </div>
+  </div>
 </section>
 
 <div class="fenetre" aria-hidden="true"></div>
@@ -79,39 +113,6 @@
     {% endif %}
   </section>
 </div>
-
-<div class="fenetre" aria-hidden="true"></div>
-
-<section id="club" class="conteneur" aria-labelledby="club-titre">
-  <div class="panneau panneau-large">
-    <h2 id="club-titre">Le club en bref</h2>
-    <p>Une association de passionné·es qui fait vivre le jeu de rôle toute l'année : des tables pour découvrir, d'autres pour s'investir sur la durée.</p>
-    <div class="piliers">
-      <div class="pilier">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"></path><path d="M12 2v20M3 7l9 5 9-5"></path></svg>
-        <h3>One-shots et campagnes</h3>
-        <p>Une soirée ou plusieurs mois : choisissez votre format, de l'enquête horrifique à l'épopée fantastique.</p>
-      </div>
-      <div class="pilier">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"></path></svg>
-        <h3>Débutant·es bienvenu·es</h3>
-        <p>Jamais joué ? Des tables d'initiation et des MJ prêt·es à vous accompagner pour votre première aventure.</p>
-      </div>
-      <div class="pilier">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"></path></svg>
-        <h3>Une communauté sur Discord</h3>
-        <p>Annonces, discussions entre joueur·euses et organisation des séances : tout se passe sur notre serveur.</p>
-      </div>
-    </div>
-    <div class="questmaster">
-      <div class="questmaster-texte">
-        <h3>QuestMaster, l'application du club</h3>
-        <p>Nos parties s'organisent sur QuestMaster : les MJ y publient leurs annonces, les joueur·euses s'y inscrivent en un clic avec leur compte Discord, et le salon de la partie est créé automatiquement sur le serveur.</p>
-      </div>
-      <a class="btn btn-orange" href="{{ questmaster_url }}/annonces/">Voir les annonces</a>
-    </div>
-  </div>
-</section>
 
 <section id="adherer" class="adhesion" aria-labelledby="adherer-titre">
   <img class="sceau" src="{{ url_for('static', filename='img/sceau-480.webp') }}" alt="" width="220" height="220">

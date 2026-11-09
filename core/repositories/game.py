@@ -33,6 +33,14 @@ class GameRepository(BaseRepository[Game]):
         """
         return self.session.query(Game).order_by(Game.date.desc()).all()
 
+    def count_published(self) -> int:
+        """Count the games ever published (every status except draft).
+
+        Returns:
+            Number of open, closed and archived games.
+        """
+        return self.session.query(Game).filter(Game.status != GAME_STATUS_DRAFT).count()
+
     def get_by_slug(self, slug: str) -> Optional[Game]:
         """Get game by slug.
 
