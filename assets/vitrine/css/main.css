@@ -661,6 +661,37 @@ svg.ico {
   color: var(--doux);
 }
 
+.questmaster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 32px;
+  padding: 20px 24px;
+  border: 1px solid rgba(232, 177, 93, 0.5);
+  border-radius: 10px;
+  background: var(--nuit-2);
+}
+
+.questmaster-texte {
+  display: flex;
+  flex: 1 1 420px;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.questmaster h3 {
+  color: var(--or);
+  font-size: 30px;
+  line-height: 1;
+}
+
+.questmaster p {
+  max-width: 70ch;
+  margin: 0;
+  color: var(--doux);
+}
+
 /* Membership call-out */
 
 .adhesion {

@@ -43,11 +43,10 @@
         {% block nav_links %}
         <a href="{{ accueil }}#club">Le club</a>
         <a href="{{ actualites }}" {% if request.endpoint in ('site.list_posts', 'site.show_post') %}aria-current="page"{% endif %}>Actualités</a>
-        <a href="{{ questmaster_url }}/calendrier/">Calendrier
+        <a href="{{ questmaster_url }}/">QuestMaster
           <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7"></path><path d="M8 7h9v9"></path></svg>
-          <span class="sr-only">(QuestMaster)</span>
+          <span class="sr-only">(application du club, autre site)</span>
         </a>
-        <a href="#contact">Contact</a>
         {% endblock %}
       </nav>
       <div class="entete-actions">
