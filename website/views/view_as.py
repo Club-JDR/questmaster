@@ -14,9 +14,9 @@ import logging
 from flask import Blueprint, flash, redirect, request, session, url_for
 
 # Local imports
-from website.exceptions import NotFoundError, ValidationError
-from website.services.user import UserService
-from website.utils.logger import sanitize_log_value
+from core.exceptions import NotFoundError, ValidationError
+from core.services.user import UserService
+from core.utils.logger import sanitize_log_value
 from website.views.auth import admin_only, login_required, session_fields
 
 logger = logging.getLogger(__name__)

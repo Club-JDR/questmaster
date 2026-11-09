@@ -2,8 +2,8 @@
 
 from unittest.mock import MagicMock, patch
 
+from core.exceptions import NotFoundError
 from tests.constants import TEST_REGULAR_USER_ID
-from website.exceptions import NotFoundError
 
 
 class TestGetCurrentUser:

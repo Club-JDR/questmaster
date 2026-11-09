@@ -8,9 +8,9 @@ from flask import flash, redirect, render_template, request, url_for
 
 # Local imports
 from config.constants import ADMIN_PAGE_SIZE
-from website.exceptions import NotFoundError
-from website.services.game import GameService
-from website.services.user import UserService
+from core.exceptions import NotFoundError
+from core.services.game import GameService
+from core.services.user import UserService
 from website.views.admin import admin_bp, get_list_params
 from website.views.auth import require_permission
 

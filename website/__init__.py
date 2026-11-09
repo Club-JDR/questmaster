@@ -8,13 +8,13 @@ from flask import Flask, g
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config.settings import check_required_env_vars
-from website.bot import set_bot
+from core.bot import set_bot
+from core.client.discord import Discord
+from core.extensions import cache, csrf, db, migrate, oauth, seed_trophies, setup_test_db
+from core.logging_config import configure_logging
+from core.utils import get_app_version
 from website.cli import clear_cache, sync_discord_commands
-from website.client.discord import Discord
-from website.extensions import cache, csrf, db, migrate, oauth, seed_trophies, setup_test_db
-from website.logging_config import configure_logging
 from website.scheduler import start_scheduler
-from website.utils import get_app_version
 from website.views import register_blueprints, register_filters
 
 
@@ -74,7 +74,7 @@ def create_app():
         """Inject user session payload into template context."""
         from flask import session
 
-        from website.services import SpecialEventService
+        from core.services import SpecialEventService
 
         special_event_service = SpecialEventService()
         active_events = special_event_service.get_active()
@@ -93,7 +93,7 @@ def create_app():
     @app.context_processor
     def inject_guild_id():
         """Inject Discord guild ID into template context (DB override aware)."""
-        from website.services import SettingsService
+        from core.services import SettingsService
 
         return {"DISCORD_GUILD_ID": SettingsService().get("DISCORD_GUILD_ID")}
 

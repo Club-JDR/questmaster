@@ -1,7 +1,7 @@
 """Tests for GameEventService."""
 
-from website.models import GameEvent
-from website.services.game_event import GameEventService
+from core.models import GameEvent
+from core.services.game_event import GameEventService
 
 
 class TestGameEventService:

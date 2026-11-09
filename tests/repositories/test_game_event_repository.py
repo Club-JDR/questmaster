@@ -1,6 +1,6 @@
 """Tests for GameEventRepository."""
 
-from website.repositories.game_event import GameEventRepository
+from core.repositories.game_event import GameEventRepository
 
 
 class TestGameEventRepository:

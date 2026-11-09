@@ -3,7 +3,7 @@
 Stores per-user default values for the game creation form (e.g. description,
 complement) as JSONB, rather than a dedicated column per possible field. Only
 a whitelisted subset of keys is ever read back (see
-website.utils.game_form_defaults); the column is nullable so existing users
+core.utils.game_form_defaults); the column is nullable so existing users
 are unaffected until they save a preference.
 
 Revision ID: bcc54b903cb3

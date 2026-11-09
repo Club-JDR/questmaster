@@ -2,9 +2,9 @@ from unittest.mock import patch
 
 import pytest
 
-from website.exceptions import NotFoundError, ValidationError
-from website.models import Vtt
-from website.services.vtt import VttService
+from core.exceptions import NotFoundError, ValidationError
+from core.models import Vtt
+from core.services.vtt import VttService
 
 
 class TestVttService:
@@ -56,6 +56,6 @@ class TestVttService:
 
     def test_clear_cache_uses_class_level_reference(self, db_session):
         """Busts the cache for every VttService instance, not just the caller's."""
-        with patch("website.services.vtt.cache.delete_memoized") as mock_delete:
+        with patch("core.services.vtt.cache.delete_memoized") as mock_delete:
             VttService.clear_cache()
         mock_delete.assert_called_once_with(VttService.get_all)

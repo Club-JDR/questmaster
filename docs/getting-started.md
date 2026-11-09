@@ -66,7 +66,7 @@ QM_LOG_FORMAT="human"       # "human" (default) or "json" (production)
 QM_LOG_LEVEL="INFO"         # root logger level for stdout
 QM_DB_LOG_LEVEL="INFO"      # minimum level persisted to the app_log table
 QM_LOG_RETENTION_DAYS="30"  # days of app_log rows kept by the daily prune job
-QM_LOG_LEVELS=""            # per-module overrides, e.g. "werkzeug=INFO,website.services=DEBUG"
+QM_LOG_LEVELS=""            # per-module overrides, e.g. "werkzeug=INFO,core.services=DEBUG"
 DISCORD_ERROR_WEBHOOK_URL="" # when set, CRITICAL records are posted to this Discord webhook
 ```
 

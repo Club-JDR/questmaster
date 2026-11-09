@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from website.services.discord import DiscordService
+from core.services.discord import DiscordService
 
 
 class TestDiscordService:
@@ -91,7 +91,7 @@ class TestDiscordService:
 
     def test_clear_cache_uses_class_level_reference(self):
         """Busts the cached role count for every DiscordService instance."""
-        with patch("website.services.discord.cache.delete_memoized") as mock_delete:
+        with patch("core.services.discord.cache.delete_memoized") as mock_delete:
             DiscordService.clear_cache()
         mock_delete.assert_called_once_with(DiscordService.count_roles_cached)
 
@@ -252,14 +252,14 @@ class TestDiscordService:
         """Test that bot is lazy-loaded from get_bot when not injected."""
         mock_global_bot = MagicMock()
 
-        with patch("website.bot.get_bot", return_value=mock_global_bot):
+        with patch("core.bot.get_bot", return_value=mock_global_bot):
             service = DiscordService()
             bot = service.bot
             assert bot == mock_global_bot
 
     def test_bot_raises_error_when_not_available(self):
         """Test that RuntimeError is raised when bot is not available."""
-        with patch("website.bot.get_bot", return_value=None):
+        with patch("core.bot.get_bot", return_value=None):
             service = DiscordService()
             service._bot = None
 

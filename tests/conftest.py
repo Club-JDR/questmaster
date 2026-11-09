@@ -13,6 +13,9 @@ import os
 
 import pytest
 
+from core.client.discord import Discord
+from core.extensions import _setup_test_database, db
+from core.models import Channel, System, User, Vtt
 from tests.constants import (
     TEST_ADMIN_USER_ID,
     TEST_CAMPAIGN_CHANNEL_ID,
@@ -22,10 +25,7 @@ from tests.constants import (
     TEST_SYSTEM_NAME,
     TEST_VTT_NAME,
 )
-from website import create_app, db
-from website.client.discord import Discord
-from website.extensions import _setup_test_database
-from website.models import Channel, System, User, Vtt
+from website import create_app
 
 
 def pytest_addoption(parser):

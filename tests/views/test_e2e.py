@@ -20,7 +20,7 @@ from unittest.mock import patch
 
 import pytest
 
-from website.extensions import cache
+from core.extensions import cache
 
 pytestmark = pytest.mark.integration
 

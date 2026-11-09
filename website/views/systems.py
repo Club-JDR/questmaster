@@ -10,8 +10,8 @@ the app.
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from config.constants import SYSTEM_INTEREST_ROLE_GM
-from website.exceptions import ValidationError
-from website.services.system import SystemService
+from core.exceptions import ValidationError
+from core.services.system import SystemService
 from website.views.auth import abort_if_not_gm, login_required, who
 
 systems_bp = Blueprint("systems", __name__, url_prefix="/systemes")

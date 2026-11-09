@@ -3,8 +3,8 @@
 from flask import Blueprint, jsonify
 
 from config.constants import BADGE_CAMPAIGN_GM_ID, BADGE_CAMPAIGN_ID, BADGE_OS_GM_ID, BADGE_OS_ID
+from core.services.trophy import TrophyService
 from website.api.auth import api_login_required
-from website.services.trophy import TrophyService
 
 leaderboards_bp = Blueprint("api_leaderboards", __name__)
 

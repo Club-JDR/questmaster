@@ -2,11 +2,11 @@
 
 from flask import Blueprint, g, jsonify, request
 
+from core.services.game import GameService
+from core.services.trophy import TrophyService
+from core.services.user import UserService
 from website.api.auth import api_login_required
 from website.api.pagination import paginated_response, parse_pagination_args
-from website.services.game import GameService
-from website.services.trophy import TrophyService
-from website.services.user import UserService
 
 users_bp = Blueprint("api_users", __name__)
 

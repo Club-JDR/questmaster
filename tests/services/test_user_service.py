@@ -3,11 +3,11 @@ from datetime import datetime
 
 import pytest
 
+from core.exceptions import NotFoundError, ValidationError
+from core.models import User
+from core.services.user import UserService
 from tests.constants import TEST_ADMIN_USER_ID, TEST_REGULAR_USER_ID
 from tests.factories import UserFactory
-from website.exceptions import NotFoundError, ValidationError
-from website.models import User
-from website.services.user import UserService
 
 
 class TestUserService:

@@ -4,7 +4,7 @@ import logging
 
 from flask import g
 
-from website.logging_config.filters import REDACTED, ContextFilter, SecretRedactionFilter
+from core.logging_config.filters import REDACTED, ContextFilter, SecretRedactionFilter
 
 
 def _record(msg, args=None, level=logging.INFO):

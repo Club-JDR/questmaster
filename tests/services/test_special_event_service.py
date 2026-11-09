@@ -1,9 +1,9 @@
 import pytest
 
+from core.exceptions import NotFoundError, ValidationError
+from core.models import SpecialEvent
+from core.services.special_event import SpecialEventService
 from tests.factories import GameFactory, SpecialEventFactory
-from website.exceptions import NotFoundError, ValidationError
-from website.models import SpecialEvent
-from website.services.special_event import SpecialEventService
 
 
 class TestSpecialEventService:

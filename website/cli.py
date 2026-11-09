@@ -7,8 +7,8 @@ from flask import current_app
 from flask.cli import with_appcontext
 
 from config.constants import INFRACTION_SEVERITY_LABELS
-from website.exceptions import ValidationError
-from website.extensions import cache
+from core.exceptions import ValidationError
+from core.extensions import cache
 
 # Discord application-command definitions (type 1 = CHAT_INPUT, option type 3 = STRING,
 # type 4 = INTEGER, type 6 = USER).
@@ -225,7 +225,7 @@ SLASH_COMMANDS = [
 @with_appcontext
 def sync_discord_commands():
     """Register/update the guild's slash commands with Discord."""
-    from website.services import DiscordService
+    from core.services import DiscordService
 
     DiscordService().register_guild_commands(current_app.config["DISCORD_APP_ID"], SLASH_COMMANDS)
     click.echo(f"Registered {len(SLASH_COMMANDS)} commands.")
@@ -249,11 +249,11 @@ def _cache_target_handlers() -> dict[str, Callable[[], None]]:
         Dict mapping each name in ``CACHE_TARGETS`` to a zero-argument
         callable that clears that surface.
     """
-    from website.services.discord import DiscordService
-    from website.services.game_session import GameSessionService
-    from website.services.stats import StatsService
-    from website.services.system import SystemService
-    from website.services.vtt import VttService
+    from core.services.discord import DiscordService
+    from core.services.game_session import GameSessionService
+    from core.services.stats import StatsService
+    from core.services.system import SystemService
+    from core.services.vtt import VttService
     from website.views.misc import clear_leaderboard_cache
 
     return {

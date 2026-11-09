@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 from unittest.mock import patch
 
 from config.constants import BADGE_CAMPAIGN_ID, BADGE_OS_ID, RESTRICTION_LABELS
+from core.models import GameViewer
+from core.services.stats import ROLE_GM, ROLE_PLAYER, ROLE_VIEWER, StatsService
 from tests.factories import (
     GameFactory,
     GameSessionFactory,
@@ -12,8 +14,6 @@ from tests.factories import (
     UserTrophyFactory,
     VttFactory,
 )
-from website.models import GameViewer
-from website.services.stats import ROLE_GM, ROLE_PLAYER, ROLE_VIEWER, StatsService
 
 PAST = (datetime(2026, 1, 10, 20, 0), datetime(2026, 1, 10, 23, 0))
 FUTURE = (datetime(2030, 1, 10, 20, 0), datetime(2030, 1, 10, 23, 0))
@@ -185,7 +185,7 @@ class TestStatsService:
 
     def test_invalidate_all_busts_every_user_at_once(self, db_session):
         """Bulk counterpart to `invalidate`: resets `_compute_data` for all users."""
-        with patch("website.services.stats.cache.delete_memoized") as mock_delete:
+        with patch("core.services.stats.cache.delete_memoized") as mock_delete:
             StatsService.invalidate_all()
         mock_delete.assert_called_once_with(StatsService._compute_data)
 
@@ -293,7 +293,7 @@ class TestGlobalStats:
 
     def test_global_stats_exclude_draft_games(self, db_session, default_system):
         """Draft games must not appear in the app-wide statistics aggregation."""
-        from website.repositories.game import GameRepository
+        from core.repositories.game import GameRepository
 
         published = _game_with(db_session, default_system, sessions=1, status="open")
         draft = _game_with(db_session, default_system, sessions=1, status="draft")

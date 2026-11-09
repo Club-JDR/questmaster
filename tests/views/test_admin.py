@@ -10,6 +10,20 @@ from uuid import uuid4
 
 import pytest
 
+from core.models import (
+    AppSetting,
+    Channel,
+    DiscordMessage,
+    Game,
+    GameEvent,
+    Infraction,
+    PermissionGrant,
+    SpecialEvent,
+    System,
+    Trophy,
+    UserTrophy,
+    Vtt,
+)
 from tests.constants import TEST_ADMIN_USER_ID
 from tests.factories import (
     AppLogFactory,
@@ -23,20 +37,6 @@ from tests.factories import (
     UserFactory,
     UserTrophyFactory,
     VttFactory,
-)
-from website.models import (
-    AppSetting,
-    Channel,
-    DiscordMessage,
-    Game,
-    GameEvent,
-    Infraction,
-    PermissionGrant,
-    SpecialEvent,
-    System,
-    Trophy,
-    UserTrophy,
-    Vtt,
 )
 
 # All admin list/index routes that should be gated and render for admins.
@@ -199,7 +199,7 @@ def test_create_channel_discord_failure_flashes(admin_client, db_session, mock_c
     from unittest.mock import MagicMock
 
     import website.views.admin.channels as ch
-    from website.exceptions import DiscordAPIError
+    from core.exceptions import DiscordAPIError
 
     mock_discord = MagicMock()
     mock_discord.create_category.side_effect = DiscordAPIError("boom", status_code=500)
@@ -229,7 +229,7 @@ def test_reconcile_channels(admin_client, db_session, mock_csrf, monkeypatch):
 
 
 def test_update_channel_settings(admin_client, db_session, mock_csrf):
-    from website.services.setting import (
+    from core.services.setting import (
         CATEGORY_AUTO_THRESHOLD_KEY,
         CATEGORY_NAME_TEMPLATES_KEY,
         SettingsService,
@@ -702,7 +702,7 @@ def test_user_games_lists_gm_and_player_games(admin_client, db_session, default_
 
 
 def test_user_games_lists_viewer_games(admin_client, db_session, default_system):
-    from website.models import GameViewer
+    from core.models import GameViewer
 
     user = UserFactory(db_session)
     watched_game = GameFactory(
@@ -790,7 +790,7 @@ def test_admin_delete_game(admin_client, db_session, mock_csrf, default_system):
 
 
 def test_admin_edit_game_lists_players_and_viewers(admin_client, db_session, default_system):
-    from website.models import GameViewer
+    from core.models import GameViewer
 
     game = GameFactory(db_session, system_id=default_system.id, open_to_viewers=True)
     player = UserFactory(db_session, name="Rostered Player")
@@ -860,7 +860,7 @@ def test_admin_remove_game_player_not_registered_flashes_french_message(
 
 
 def test_admin_remove_game_viewer(admin_client, db_session, mock_csrf, default_system):
-    from website.models import GameViewer
+    from core.models import GameViewer
 
     game = GameFactory(db_session, system_id=default_system.id, open_to_viewers=True)
     viewer = UserFactory(db_session)
@@ -1113,7 +1113,7 @@ def test_app_logs_filter_by_date_range(admin_client, db_session):
 
 def test_app_logs_filter_by_logger(admin_client, db_session):
     token = uuid4().hex[:10]
-    AppLogFactory(db_session, message=f"svc row {token}", logger="website.services.game")
+    AppLogFactory(db_session, message=f"svc row {token}", logger="core.services.game")
     AppLogFactory(db_session, message=f"view row {token}", logger="website.views.games")
 
     body = admin_client.get(f"/admin/app-logs/?logger=services&q={token}").data.decode()
@@ -1165,7 +1165,7 @@ def post_channel(db_session):
     Removes any leftover entry first (the settings list persists in the DB
     across local runs) and cleans up afterwards so the fixture is idempotent.
     """
-    from website.services.setting import SettingsService
+    from core.services.setting import SettingsService
 
     service = SettingsService()
     channel_id = "555000111222333444"
@@ -1309,7 +1309,7 @@ def test_compose_unknown_channel_rejected(
 def test_compose_discord_error_not_persisted(
     admin_client, db_session, mock_csrf, mock_discord_msg_api, post_channel
 ):
-    from website.exceptions import DiscordAPIError
+    from core.exceptions import DiscordAPIError
 
     mock_discord_msg_api.create_message.side_effect = DiscordAPIError("boom", status_code=500)
     before = db_session.query(DiscordMessage).count()
@@ -1341,7 +1341,7 @@ def test_edit_embed_message(
 def test_edit_change_channel_resends_and_deletes(
     admin_client, db_session, mock_csrf, mock_discord_msg_api, post_channel
 ):
-    from website.services.setting import SettingsService
+    from core.services.setting import SettingsService
 
     settings = SettingsService()
     settings.add_post_channel("Autre", "999000111222333444")
@@ -1376,7 +1376,7 @@ def test_delete_discord_message(admin_client, db_session, mock_csrf, mock_discor
 
 
 def test_add_post_channel(admin_client, db_session, mock_csrf):
-    from website.services.setting import SettingsService
+    from core.services.setting import SettingsService
 
     service = SettingsService()
     service.remove_post_channel("777111222333444555")
@@ -1391,7 +1391,7 @@ def test_add_post_channel(admin_client, db_session, mock_csrf):
 
 
 def test_remove_post_channel(admin_client, db_session, mock_csrf):
-    from website.services.setting import SettingsService
+    from core.services.setting import SettingsService
 
     service = SettingsService()
     service.remove_post_channel("777111222333444555")
@@ -1460,7 +1460,7 @@ def test_user_trophies_page_lists_user_badges(admin_client, db_session, mock_csr
 @pytest.fixture
 def clean_grants(db_session):
     """Empty the permission_grant table and cache around a permissions test."""
-    from website.extensions import cache
+    from core.extensions import cache
 
     cache.clear()
     db_session.query(PermissionGrant).delete()

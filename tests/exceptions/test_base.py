@@ -1,6 +1,6 @@
 import pytest
 
-from website.exceptions.base import NotFoundError, QuestMasterError, UnauthorizedError
+from core.exceptions.base import NotFoundError, QuestMasterError, UnauthorizedError
 
 
 class TestQuestMasterError:

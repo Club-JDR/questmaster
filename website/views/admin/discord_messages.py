@@ -2,10 +2,10 @@
 
 from flask import flash, redirect, render_template, request, session, url_for
 
-from website.exceptions import DiscordAPIError, NotFoundError, ValidationError
-from website.models import DiscordMessage
-from website.services.discord_message import DiscordMessageService
-from website.services.setting import SettingsService
+from core.exceptions import DiscordAPIError, NotFoundError, ValidationError
+from core.models import DiscordMessage
+from core.services.discord_message import DiscordMessageService
+from core.services.setting import SettingsService
 from website.views.admin import admin_bp, get_list_params
 from website.views.auth import require_permission
 

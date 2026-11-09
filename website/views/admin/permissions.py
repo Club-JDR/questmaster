@@ -4,11 +4,11 @@
 from flask import flash, redirect, render_template, request, session, url_for
 
 # Local imports
-from website.exceptions import DiscordAPIError, ValidationError
-from website.models import PermissionGrant
-from website.models.user import get_user_profile
-from website.services.discord import DiscordService
-from website.services.permission import PermissionService
+from core.exceptions import DiscordAPIError, ValidationError
+from core.models import PermissionGrant
+from core.models.user import get_user_profile
+from core.services.discord import DiscordService
+from core.services.permission import PermissionService
 from website.views.admin import admin_bp
 from website.views.auth import require_permission
 

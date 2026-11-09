@@ -1,8 +1,8 @@
-"""Unit tests for website.utils.game_form_defaults module."""
+"""Unit tests for core.utils.game_form_defaults module."""
 
 from types import SimpleNamespace
 
-from website.utils.game_form_defaults import (
+from core.utils.game_form_defaults import (
     ALL_FIELDS,
     APP_DEFAULTS,
     resolve_game_form_defaults,

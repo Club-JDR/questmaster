@@ -5,10 +5,10 @@ from flask import flash, redirect, render_template, request, session, url_for
 
 # Local imports
 from config.constants import ADMIN_PAGE_SIZE, DISCORD_CATEGORY_CHANNEL_LIMIT, GAME_TYPES
-from website.exceptions import DiscordAPIError, NotFoundError, ValidationError
-from website.services.channel import ChannelService
-from website.services.discord import DiscordService
-from website.services.setting import SettingsService
+from core.exceptions import DiscordAPIError, NotFoundError, ValidationError
+from core.services.channel import ChannelService
+from core.services.discord import DiscordService
+from core.services.setting import SettingsService
 from website.views.admin import admin_bp, get_list_params
 from website.views.auth import require_permission
 

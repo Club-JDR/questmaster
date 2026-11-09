@@ -11,7 +11,7 @@ from config.constants import (
     HUMAN_TIMEFORMAT,
     SEARCH_GAMES_ROUTE,
 )
-from website.exceptions import (
+from core.exceptions import (
     DiscordAPIError,
     DuplicateRegistrationError,
     GameClosedError,
@@ -25,19 +25,19 @@ from website.exceptions import (
     UnauthorizedError,
     ValidationError,
 )
-from website.services import DiscordService
-from website.services.game import GameService
-from website.services.game_session import GameSessionService
-from website.services.setting import SettingsService
-from website.services.special_event import SpecialEventService
-from website.services.stats import StatsService
-from website.services.system import SystemService
-from website.services.user import UserService
-from website.services.vtt import VttService
-from website.utils.game_filters import get_filtered_games, get_filtered_user_games
-from website.utils.game_form_defaults import resolve_game_form_defaults
-from website.utils.logger import log_game_event
-from website.utils.timezone import format_local, parse_wall_clock_datetime
+from core.services import DiscordService
+from core.services.game import GameService
+from core.services.game_session import GameSessionService
+from core.services.setting import SettingsService
+from core.services.special_event import SpecialEventService
+from core.services.stats import StatsService
+from core.services.system import SystemService
+from core.services.user import UserService
+from core.services.vtt import VttService
+from core.utils.game_filters import get_filtered_games, get_filtered_user_games
+from core.utils.game_form_defaults import resolve_game_form_defaults
+from core.utils.logger import log_game_event
+from core.utils.timezone import format_local, parse_wall_clock_datetime
 from website.views.auth import abort_if_not_gm, login_required, who
 
 logger = logging.getLogger(__name__)

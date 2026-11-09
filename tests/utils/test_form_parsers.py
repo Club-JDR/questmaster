@@ -1,4 +1,4 @@
-"""Unit tests for website.utils.form_parsers module.
+"""Unit tests for core.utils.form_parsers module.
 
 Tests the form-parsing utilities that extract structured data from Flask
 request forms (classification, ambience, restriction tags).
@@ -6,7 +6,7 @@ request forms (classification, ambience, restriction tags).
 
 from werkzeug.datastructures import MultiDict
 
-from website.utils.form_parsers import get_ambience, get_classification, parse_restriction_tags
+from core.utils.form_parsers import get_ambience, get_classification, parse_restriction_tags
 
 # ---------------------------------------------------------------------------
 # get_classification

@@ -51,6 +51,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 COPY --from=builder --chmod=555 /install /usr/local
 COPY --chmod=555 config ./config
 COPY --chmod=555 migrations/ ./migrations
+COPY --chmod=555 core/ ./core
 COPY --chmod=555 website/ ./website
 COPY --chmod=555 questmaster.py ./
 COPY --chmod=555 scheduler_entrypoint.py ./

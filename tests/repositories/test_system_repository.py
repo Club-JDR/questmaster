@@ -1,6 +1,6 @@
+from core.models import System
+from core.repositories.system import SystemRepository
 from tests.factories import GameFactory, SystemFactory, UserFactory
-from website.models import System
-from website.repositories.system import SystemRepository
 
 
 class TestSystemRepository:

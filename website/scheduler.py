@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from apscheduler.executors.pool import ThreadPoolExecutor
 from apscheduler.schedulers.background import BackgroundScheduler
 
-from website.services.user import UserService
+from core.services.user import UserService
 
 FREQUENCY = 5
 INACTIVE_CHECK_BATCH_SIZE = 10
@@ -37,7 +37,7 @@ def refresh_user_profiles(app, batch_size=None):
     with app.app_context():
         service = UserService()
         if batch_size is None:
-            from website.services.setting import SettingsService
+            from core.services.setting import SettingsService
 
             batch_size = SettingsService().get_profile_refresh_batch_size()
         user_ids = service.get_active_user_ids()
@@ -122,8 +122,8 @@ def monitor_role_count(app):
     Args:
         app: Flask application instance for context.
     """
-    from website.services.discord import DiscordService
-    from website.services.setting import SettingsService
+    from core.services.discord import DiscordService
+    from core.services.setting import SettingsService
 
     with app.app_context():
         settings = SettingsService()
@@ -163,8 +163,8 @@ def monitor_category_capacity(app):
         app: Flask application instance for context.
     """
     from config.constants import GAME_TYPES
-    from website.services.channel import ChannelService
-    from website.services.discord import DiscordService
+    from core.services.channel import ChannelService
+    from core.services.discord import DiscordService
 
     with app.app_context():
         discord = DiscordService()
@@ -191,7 +191,7 @@ def prune_app_logs(app):
     Args:
         app: Flask application instance for context.
     """
-    from website.services.app_log import AppLogService
+    from core.services.app_log import AppLogService
 
     with app.app_context():
         try:

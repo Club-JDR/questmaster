@@ -8,8 +8,8 @@ import psutil
 from flask import Blueprint, jsonify
 from sqlalchemy import text
 
-from website.extensions import cache, db
-from website.utils import get_app_version
+from core.extensions import cache, db
+from core.utils import get_app_version
 
 logger = logging.getLogger(__name__)
 

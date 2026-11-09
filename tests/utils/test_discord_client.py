@@ -16,8 +16,8 @@ from config.constants import (
     GM_ROLE_PERMISSION,
     PLAYER_ROLE_PERMISSION,
 )
-from website.client.discord import Discord
-from website.exceptions import DiscordAPIError
+from core.client.discord import Discord
+from core.exceptions import DiscordAPIError
 
 
 @pytest.fixture
@@ -74,7 +74,7 @@ class TestRateLimit:
 
         with (
             patch.object(client._session, "request", side_effect=[rate_limited, ok]),
-            patch("website.client.discord.time.sleep") as sleep,
+            patch("core.client.discord.time.sleep") as sleep,
         ):
             client._request("GET", "/guilds/guild_1")
 
@@ -87,7 +87,7 @@ class TestRateLimit:
 
         with (
             patch.object(client._session, "request", return_value=rate_limited),
-            patch("website.client.discord.time.sleep") as sleep,
+            patch("core.client.discord.time.sleep") as sleep,
         ):
             with pytest.raises(DiscordAPIError):
                 client._request("GET", "/guilds/guild_1")
@@ -106,7 +106,7 @@ class TestRateLimit:
 
         with (
             patch.object(client._session, "request", return_value=rate_limited) as req,
-            patch("website.client.discord.time.sleep") as sleep,
+            patch("core.client.discord.time.sleep") as sleep,
         ):
             with pytest.raises(DiscordAPIError) as exc_info:
                 client._request("GET", "/guilds/guild_1", max_rate_limit_retries=3)
@@ -130,7 +130,7 @@ class TestRateLimit:
 
         with (
             patch.object(client._session, "request", side_effect=[rate_limited, server_error]),
-            patch("website.client.discord.time.sleep"),
+            patch("core.client.discord.time.sleep"),
         ):
             with pytest.raises(DiscordAPIError) as exc_info:
                 client._request("GET", "/guilds/guild_1")

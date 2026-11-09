@@ -1,7 +1,7 @@
 import pytest
 
-from website.exceptions.base import QuestMasterError
-from website.exceptions.discord import DiscordAPIError, DiscordError
+from core.exceptions.base import QuestMasterError
+from core.exceptions.discord import DiscordAPIError, DiscordError
 
 
 class TestDiscordError:

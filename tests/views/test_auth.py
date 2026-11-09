@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 import pytest
 
-from website.exceptions import UnauthorizedError
+from core.exceptions import UnauthorizedError
 from website.views.auth import admin_only, require_permission, who
 
 

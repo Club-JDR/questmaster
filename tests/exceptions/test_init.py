@@ -1,6 +1,6 @@
 """Tests for the exceptions package public API."""
 
-from website import exceptions
+from core import exceptions
 
 
 class TestExceptionPackageExports:

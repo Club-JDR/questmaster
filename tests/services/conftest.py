@@ -4,10 +4,10 @@ from unittest.mock import Mock
 
 import pytest
 
+from core.models import Channel
+from core.services.discord import DiscordService
+from core.services.game import GameService
 from tests.factories import GameFactory
-from website.models import Channel
-from website.services.discord import DiscordService
-from website.services.game import GameService
 
 
 @pytest.fixture

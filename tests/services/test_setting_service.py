@@ -3,9 +3,9 @@
 import pytest
 from flask import current_app
 
-from website.exceptions import ValidationError
-from website.models import AppSetting
-from website.services.setting import OVERRIDABLE_SETTINGS, SettingsService
+from core.exceptions import ValidationError
+from core.models import AppSetting
+from core.services.setting import OVERRIDABLE_SETTINGS, SettingsService
 
 
 @pytest.fixture(autouse=True)
@@ -133,7 +133,7 @@ class TestSettingsService:
     def test_games_per_page_invalid_stored_falls_back(self, db_session):
         """A corrupted stored value falls back to the default."""
         from config.constants import GAMES_PER_PAGE
-        from website.services.setting import GAMES_PER_PAGE_KEY
+        from core.services.setting import GAMES_PER_PAGE_KEY
 
         db_session.add(AppSetting(key=GAMES_PER_PAGE_KEY, value="not-an-int"))
         db_session.commit()

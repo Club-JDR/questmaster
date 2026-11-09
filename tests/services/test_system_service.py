@@ -2,10 +2,10 @@ from unittest.mock import patch
 
 import pytest
 
+from core.exceptions import NotFoundError, ValidationError
+from core.models import System
+from core.services.system import SystemService
 from tests.factories import GameFactory, SystemFactory, UserFactory
-from website.exceptions import NotFoundError, ValidationError
-from website.models import System
-from website.services.system import SystemService
 
 
 class TestSystemService:
@@ -92,7 +92,7 @@ class TestSystemService:
         the class attribute (not a bound ``self.get_all``) so the app's several
         module-level SystemService singletons all get invalidated together.
         """
-        with patch("website.services.system.cache.delete_memoized") as mock_delete:
+        with patch("core.services.system.cache.delete_memoized") as mock_delete:
             SystemService.clear_cache()
         mock_delete.assert_called_once_with(SystemService.get_all)
 

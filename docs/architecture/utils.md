@@ -1,6 +1,6 @@
 # Utils
 
-The utils layer lives in `website/utils/` and provides **helper functions** shared across the application.
+The utils layer lives in `core/utils/` and provides **helper functions** shared across the application.
 
 ## Overview
 
@@ -15,7 +15,7 @@ The utils layer lives in `website/utils/` and provides **helper functions** shar
 
 ## API Reference
 
-::: website.utils
+::: core.utils
     options:
       show_root_heading: false
       members_order: source

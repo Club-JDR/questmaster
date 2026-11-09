@@ -1,9 +1,9 @@
-"""Unit tests for website.utils.discord_components (link-button helpers)."""
+"""Unit tests for core.utils.discord_components (link-button helpers)."""
 
 import pytest
 
-from website.exceptions import ValidationError
-from website.utils.discord_components import build_link_button_rows, clean_link_buttons
+from core.exceptions import ValidationError
+from core.utils.discord_components import build_link_button_rows, clean_link_buttons
 
 
 class TestCleanLinkButtons:

@@ -1,8 +1,8 @@
-"""Unit tests for website.utils.markdown module."""
+"""Unit tests for core.web.markdown module."""
 
 from markupsafe import Markup
 
-from website.utils.markdown import render_markdown
+from core.web.markdown import render_markdown
 
 
 class TestRenderMarkdownFormatting:

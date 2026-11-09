@@ -1,7 +1,7 @@
 import pytest
 
-from website.exceptions.base import QuestMasterError
-from website.exceptions.database import DatabaseError
+from core.exceptions.base import QuestMasterError
+from core.exceptions.database import DatabaseError
 
 
 class TestDatabaseError:

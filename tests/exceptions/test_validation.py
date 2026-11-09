@@ -1,7 +1,7 @@
 import pytest
 
-from website.exceptions.base import QuestMasterError
-from website.exceptions.validation import ValidationError
+from core.exceptions.base import QuestMasterError
+from core.exceptions.validation import ValidationError
 
 
 class TestValidationError:

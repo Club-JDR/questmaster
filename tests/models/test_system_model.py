@@ -1,6 +1,6 @@
 import pytest
 
-from website.models.system import System
+from core.models.system import System
 
 
 @pytest.fixture

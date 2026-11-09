@@ -4,8 +4,8 @@ from unittest.mock import patch
 
 import pytest
 
+from core.exceptions import ValidationError
 from website.cli import CACHE_TARGETS, clear_cache_target
-from website.exceptions import ValidationError
 
 
 class TestClearCacheTarget:
@@ -19,12 +19,12 @@ class TestClearCacheTarget:
     @pytest.mark.parametrize(
         ("target", "patch_path"),
         [
-            ("systems", "website.services.system.SystemService.clear_cache"),
-            ("vtts", "website.services.vtt.VttService.clear_cache"),
-            ("calendar", "website.services.game_session.GameSessionService.clear_cache"),
+            ("systems", "core.services.system.SystemService.clear_cache"),
+            ("vtts", "core.services.vtt.VttService.clear_cache"),
+            ("calendar", "core.services.game_session.GameSessionService.clear_cache"),
             ("badges", "website.views.misc.clear_leaderboard_cache"),
-            ("stats", "website.services.stats.StatsService.invalidate_all"),
-            ("discord", "website.services.discord.DiscordService.clear_cache"),
+            ("stats", "core.services.stats.StatsService.invalidate_all"),
+            ("discord", "core.services.discord.DiscordService.clear_cache"),
         ],
     )
     def test_named_target_calls_the_owning_service(self, target, patch_path):

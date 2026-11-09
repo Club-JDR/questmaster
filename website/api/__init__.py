@@ -11,6 +11,7 @@ automatically returns JSON for any request whose path starts with
 
 from flask import Blueprint
 
+from core.extensions import csrf
 from website.api.auth import auth_bp, exchange_token, refresh_token
 from website.api.games import create_game, delete_game, games_bp, update_game
 from website.api.health import health_bp
@@ -18,7 +19,6 @@ from website.api.leaderboards import leaderboards_bp
 from website.api.reference_data import reference_data_bp, toggle_system_interest
 from website.api.stats import stats_bp
 from website.api.users import users_bp
-from website.extensions import csrf
 
 
 def create_api_blueprint() -> Blueprint:

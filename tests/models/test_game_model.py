@@ -3,8 +3,8 @@ from decimal import Decimal
 
 import pytest
 
-from website.exceptions import ValidationError
-from website.models.game import Game
+from core.exceptions import ValidationError
+from core.models.game import Game
 
 
 @pytest.fixture

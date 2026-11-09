@@ -1,6 +1,6 @@
 # Client
 
-The client layer lives in `website/client/` and provides **low-level HTTP clients** for external API integrations.
+The client layer lives in `core/client/` and provides **low-level HTTP clients** for external API integrations.
 
 Clients:
 
@@ -16,7 +16,7 @@ Clients:
 
 ## API Reference
 
-::: website.client
+::: core.client
     options:
       show_root_heading: false
       members_order: source

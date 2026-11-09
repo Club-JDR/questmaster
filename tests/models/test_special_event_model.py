@@ -1,6 +1,6 @@
 import pytest
 
-from website.models.special_event import SpecialEvent
+from core.models.special_event import SpecialEvent
 
 
 @pytest.fixture

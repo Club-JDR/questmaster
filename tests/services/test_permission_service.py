@@ -2,11 +2,11 @@
 
 import pytest
 
-from website.exceptions import ValidationError
-from website.extensions import cache
-from website.models import PermissionGrant
-from website.permissions import PERMISSION_KEYS
-from website.services.permission import PermissionService
+from core.exceptions import ValidationError
+from core.extensions import cache
+from core.models import PermissionGrant
+from core.permissions import PERMISSION_KEYS
+from core.services.permission import PermissionService
 
 
 @pytest.fixture(autouse=True)

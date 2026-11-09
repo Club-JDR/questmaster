@@ -14,20 +14,26 @@ This app is meant for GMs to create new Games with all the details (name, type, 
 
 ```text
 assets/               # Frontend source (CSS, JS entry points — built by Vite)
-website/              # Main Flask application
+core/                 # Shared domain, reusable by every Flask app
   models/             #   SQLAlchemy models with serialization support
   repositories/       #   Data access layer (queries, generic CRUD)
   services/           #   Business logic layer (transactions, validation)
-  views/              #   Flask blueprints (thin controllers)
   client/             #   External service clients (Discord API)
-  utils/              #   Helpers (filters, embeds, form parsers, logging)
+  utils/              #   Helpers (embeds, form parsers, filters, logging)
+  web/                #   Flask helpers shared by apps (Vite assets, markdown)
   exceptions/         #   Structured exception hierarchy
+  logging_config/     #   Logging setup (filters, formatters, handlers)
+  extensions.py       #   Flask extensions (db, migrate, csrf, cache, oauth)
+  permissions.py      #   Delegable capability catalog
+  bot.py              #   Discord bot instance
+website/              # QuestMaster Flask application
+  views/              #   Flask blueprints (thin controllers)
+  api/                #   REST API blueprints
   templates/          #   Jinja2 templates
   static/             #   Images and legacy JS; built assets output to static/dist/
-  extensions.py       #   Flask extensions (db, migrate, csrf, cache, discord)
   scheduler.py        #   APScheduler background jobs
-  bot.py              #   Discord bot instance
-tests/                # Pytest test suite (mirrors website/ structure)
+  cli.py              #   Flask CLI commands
+tests/                # Pytest test suite (mirrors core/ and website/)
 migrations/           # Alembic database migrations
 config/               # App configuration
   settings.py         #   Flask settings (from environment variables)

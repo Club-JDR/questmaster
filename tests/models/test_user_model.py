@@ -5,8 +5,8 @@ import pytest
 from flask import Flask
 
 from config.constants import DEFAULT_AVATAR, DISCORD_REQUEST_TIMEOUT
-from website.exceptions import ValidationError
-from website.models.user import User, _resolve_avatar_url
+from core.exceptions import ValidationError
+from core.models.user import User, _resolve_avatar_url
 
 
 @pytest.mark.parametrize("uid", ["12345678901234567", "9876543210987654321"])
@@ -47,7 +47,7 @@ def test_display_name_defaults(monkeypatch):
 
     # Patch get_user_profile to return a fake profile
     monkeypatch.setattr(
-        "website.models.user.get_user_profile",
+        "core.models.user.get_user_profile",
         lambda uid: {"name": "Bob", "avatar": "/avatar.png", "username": "bob"},
     )
     name = user.display_name
@@ -156,7 +156,7 @@ def test_repr_eq_ne():
     assert u1 != u3
 
 
-@patch("website.models.user.get_user_roles")
+@patch("core.models.user.get_user_roles")
 def test_refresh_roles(mock_get_roles):
     # Create a minimal Flask app with proper context
     app = Flask(__name__)
@@ -236,7 +236,7 @@ def test_from_dict_without_not_player_as_of():
     assert user.not_player_as_of is None
 
 
-@patch("website.models.user.requests.head")
+@patch("core.models.user.requests.head")
 def test_resolve_avatar_url_passes_timeout(mock_head):
     mock_head.return_value = MagicMock(status_code=200)
 
@@ -246,7 +246,7 @@ def test_resolve_avatar_url_passes_timeout(mock_head):
     assert mock_head.call_args.kwargs["timeout"] == DISCORD_REQUEST_TIMEOUT
 
 
-@patch("website.models.user.requests.head")
+@patch("core.models.user.requests.head")
 def test_resolve_avatar_url_falls_back_on_timeout(mock_head):
     import requests as requests_module
 
@@ -257,10 +257,10 @@ def test_resolve_avatar_url_falls_back_on_timeout(mock_head):
     assert url == DEFAULT_AVATAR
 
 
-@patch("website.models.user.get_bot")
+@patch("core.models.user.get_bot")
 def test_get_user_profile_returns_username(mock_get_bot, test_app):
-    from website.extensions import cache
-    from website.models.user import get_user_profile
+    from core.extensions import cache
+    from core.models.user import get_user_profile
 
     mock_bot = MagicMock()
     mock_bot.get_user.return_value = {
@@ -277,11 +277,11 @@ def test_get_user_profile_returns_username(mock_get_bot, test_app):
         assert result["name"] == "Alice"
 
 
-@patch("website.models.user.get_bot")
+@patch("core.models.user.get_bot")
 def test_get_user_profile_caches_on_404(mock_get_bot, test_app):
-    from website.exceptions import DiscordAPIError
-    from website.extensions import cache
-    from website.models.user import get_user_profile
+    from core.exceptions import DiscordAPIError
+    from core.extensions import cache
+    from core.models.user import get_user_profile
 
     mock_bot = MagicMock()
     mock_bot.get_user.side_effect = DiscordAPIError("Unknown Member", status_code=404)
@@ -299,11 +299,11 @@ def test_get_user_profile_caches_on_404(mock_get_bot, test_app):
         assert cached.get("not_found") is True
 
 
-@patch("website.models.user.get_bot")
+@patch("core.models.user.get_bot")
 def test_get_user_profile_does_not_cache_non_404_errors(mock_get_bot, test_app):
-    from website.exceptions import DiscordAPIError
-    from website.extensions import cache
-    from website.models.user import get_user_profile
+    from core.exceptions import DiscordAPIError
+    from core.extensions import cache
+    from core.models.user import get_user_profile
 
     mock_bot = MagicMock()
     mock_bot.get_user.side_effect = DiscordAPIError("Server Error", status_code=500)

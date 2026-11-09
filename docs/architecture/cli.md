@@ -1,6 +1,6 @@
 # CLI Commands
 
-QuestMaster exposes Flask CLI commands for common setup tasks. They are registered in `website/extensions.py` and `website/cli.py`, and available via `flask <command>`.
+QuestMaster exposes Flask CLI commands for common setup tasks. They are registered in `core/extensions.py` and `website/cli.py`, and available via `flask <command>`.
 
 ## Available Commands
 

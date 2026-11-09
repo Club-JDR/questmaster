@@ -3,7 +3,7 @@
 import json
 import logging
 
-from website.logging_config.formatters import CustomJsonFormatter
+from core.logging_config.formatters import CustomJsonFormatter
 
 
 def _record(msg, **extra):

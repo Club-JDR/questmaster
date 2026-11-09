@@ -8,9 +8,9 @@ import requests as http_requests
 from flask import Blueprint, current_app, redirect, request, session, url_for
 
 from config.constants import MSG_ADMIN_ACCESS_REQUIRED, SEARCH_GAMES_ROUTE
-from website.exceptions import NotFoundError, UnauthorizedError
-from website.extensions import oauth
-from website.services.user import UserService
+from core.exceptions import NotFoundError, UnauthorizedError
+from core.extensions import oauth
+from core.services.user import UserService
 
 logger = logging.getLogger(__name__)
 

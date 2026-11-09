@@ -34,8 +34,8 @@ class TestExchangeToken:
         }
 
         with (
-            patch("website.models.user.get_user_profile") as mock_profile,
-            patch("website.models.user.get_user_roles") as mock_roles,
+            patch("core.models.user.get_user_profile") as mock_profile,
+            patch("core.models.user.get_user_roles") as mock_roles,
         ):
             mock_profile.return_value = {
                 "name": "Test User",
@@ -58,7 +58,7 @@ class TestExchangeToken:
     @patch("website.api.auth._fetch_discord_user")
     def test_invalid_discord_token_returns_400(self, mock_fetch, api_client):
         """Invalid Discord token returns 400."""
-        from website.exceptions import ValidationError
+        from core.exceptions import ValidationError
 
         mock_fetch.side_effect = ValidationError(
             "Invalid Discord access token", field="discord_access_token"
@@ -84,8 +84,8 @@ class TestRefreshToken:
         token = make_jwt_token(test_app, TEST_REGULAR_USER_ID, expired=True)
 
         with (
-            patch("website.models.user.get_user_profile") as mock_profile,
-            patch("website.models.user.get_user_roles") as mock_roles,
+            patch("core.models.user.get_user_profile") as mock_profile,
+            patch("core.models.user.get_user_roles") as mock_roles,
         ):
             mock_profile.return_value = {
                 "name": "Test User",
@@ -131,8 +131,8 @@ class TestApiLoginRequired:
         # We can't easily test @api_login_required without a protected endpoint.
         # The decorator is tested indirectly via the auth/refresh endpoint tests.
         # This test verifies the token decode behaviour directly.
+        from core.exceptions import UnauthorizedError
         from website.api.auth import decode_token
-        from website.exceptions import UnauthorizedError
 
         with test_app.app_context():
             with pytest.raises(UnauthorizedError):

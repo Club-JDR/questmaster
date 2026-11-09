@@ -2,7 +2,7 @@
 
 from unittest.mock import patch
 
-from website.exceptions import NotFoundError
+from core.exceptions import NotFoundError
 
 
 class TestListSystems:
@@ -132,7 +132,7 @@ class TestListSystemInterests:
     @patch("website.api.reference_data.system_service")
     def test_invalid_role(self, mock_service, api_client, auth_headers_user):
         """An unrecognised role is rejected by the service and surfaces as 400."""
-        from website.exceptions import ValidationError
+        from core.exceptions import ValidationError
 
         mock_service.get_interested.side_effect = ValidationError(
             "Invalid interest role.", field="role"

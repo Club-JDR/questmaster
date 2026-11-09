@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 from flask import Blueprint, render_template
 
-from website.utils.game_form_defaults import resolve_game_form_defaults
+from core.utils.game_form_defaults import resolve_game_form_defaults
 
 demo_bp = Blueprint("demo", __name__)
 

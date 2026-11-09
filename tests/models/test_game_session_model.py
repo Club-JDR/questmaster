@@ -2,7 +2,7 @@ from datetime import datetime
 
 import pytest
 
-from website.models.game_session import GameSession
+from core.models.game_session import GameSession
 
 
 @pytest.fixture

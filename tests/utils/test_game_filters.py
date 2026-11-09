@@ -1,4 +1,4 @@
-"""Unit tests for website.utils.game_filters module.
+"""Unit tests for core.utils.game_filters module.
 
 Tests the checkbox-args translation helpers in isolation (pure logic) and
 integration tests for the paginated query helpers, which delegate all
@@ -15,15 +15,15 @@ from config.constants import (
     GAME_STATUS_OPEN,
     GAME_TYPE_CAMPAIGN,
 )
-from tests.constants import TEST_ADMIN_USER_ID, TEST_REGULAR_USER_ID
-from tests.factories import GameFactory
-from website.exceptions import NotFoundError, ValidationError
-from website.utils.game_filters import (
+from core.exceptions import NotFoundError, ValidationError
+from core.utils.game_filters import (
     get_filtered_games,
     get_filtered_user_games,
     normalize_search_defaults,
     parse_multi_checkbox_filter,
 )
+from tests.constants import TEST_ADMIN_USER_ID, TEST_REGULAR_USER_ID
+from tests.factories import GameFactory
 
 # ---------------------------------------------------------------------------
 # parse_multi_checkbox_filter
@@ -197,8 +197,8 @@ class TestGetFilteredGames:
     def test_pagination_honours_configured_page_size(
         self, db_session, admin_user, default_system, default_vtt
     ):
-        from website.models import AppSetting
-        from website.services.setting import GAMES_PER_PAGE_KEY, SettingsService
+        from core.models import AppSetting
+        from core.services.setting import GAMES_PER_PAGE_KEY, SettingsService
 
         for i in range(3):
             GameFactory(

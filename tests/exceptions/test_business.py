@@ -1,7 +1,7 @@
 import pytest
 
-from website.exceptions.base import QuestMasterError
-from website.exceptions.business import (
+from core.exceptions.base import QuestMasterError
+from core.exceptions.business import (
     DuplicateRegistrationError,
     GameClosedError,
     GameError,

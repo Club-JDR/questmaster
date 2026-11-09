@@ -1,6 +1,6 @@
 import pytest
 
-from website.models.trophy import Trophy, UserTrophy
+from core.models.trophy import Trophy, UserTrophy
 
 
 # Trophy tests

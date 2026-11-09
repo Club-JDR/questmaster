@@ -5,8 +5,8 @@ from collections import Counter
 from dateutil.relativedelta import relativedelta
 from flask import Blueprint, render_template, request
 
-from website.services.game_session import GameSessionService
-from website.services.stats import StatsService
+from core.services.game_session import GameSessionService
+from core.services.stats import StatsService
 from website.views.auth import who
 
 stats_bp = Blueprint("stats", __name__)

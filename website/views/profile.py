@@ -2,10 +2,10 @@
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
-from website.services.system import SystemService
-from website.services.user import UserService
-from website.services.vtt import VttService
-from website.utils.form_parsers import get_ambience
+from core.services.system import SystemService
+from core.services.user import UserService
+from core.services.vtt import VttService
+from core.utils.form_parsers import get_ambience
 from website.views.auth import abort_if_not_gm, login_required, who
 
 profile_bp = Blueprint("profile", __name__)

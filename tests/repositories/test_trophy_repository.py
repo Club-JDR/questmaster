@@ -1,7 +1,7 @@
 """Tests for TrophyRepository."""
 
+from core.repositories.trophy import TrophyRepository
 from tests.factories import TrophyFactory, UserFactory, UserTrophyFactory
-from website.repositories.trophy import TrophyRepository
 
 
 class TestTrophyRepository:

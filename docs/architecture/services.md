@@ -1,12 +1,12 @@
 # Services
 
-The service layer lives in `website/services/` and contains **all business logic**. Services are the primary place for new logic in QuestMaster.
+The service layer lives in `core/services/` and contains **all business logic**. Services are the primary place for new logic in QuestMaster.
 
 Services:
 
 - Own transaction boundaries
 - Perform validation and enforce business rules
-- Raise domain-specific exceptions from `website.exceptions`
+- Raise domain-specific exceptions from `core.exceptions`
 - Call repositories for data access
 - Never access Flask `request` or `session` directly
 
@@ -14,22 +14,22 @@ Services:
 
 | Service | Repository | Model | Description |
 | --- | --- | --- | --- |
-| `ChannelService` | [`ChannelRepository`](repositories.md#website.repositories.ChannelRepository) | [`Channel`](models.md#website.models.Channel) | Category management: size tracking/reconciliation, creating and auto-provisioning categories, and Discord channel cleanup |
-| `DiscordService` | [`Discord`](client.md#website.client.Discord) (client) | — | Discord API wrapper with dependency injection for testability |
-| `DiscordCommandService` | [`GameRepository`](repositories.md#website.repositories.GameRepository) (via `GameService`) | — | Dispatch Discord slash commands to QuestMaster actions (see [Discord Bot](../discord-bot.md)) |
-| `DiscordMessageService` | [`DiscordMessageRepository`](repositories.md#website.repositories.DiscordMessageRepository) | [`DiscordMessage`](models.md#website.models.DiscordMessage) | Compose/send/edit admin Discord messages (Discord-first, then persist) |
-| `GameService` | [`GameRepository`](repositories.md#website.repositories.GameRepository), [`GameViewerRepository`](repositories.md#website.repositories.GameViewerRepository) | [`Game`](models.md#website.models.Game), [`GameViewer`](models.md#website.models.GameViewer) | Complete game lifecycle — creation, publishing, registration, archival, Discord sync — plus the self-service spectator follow/unfollow toggle. "Branching" a campaign into a quick replacement one-shot (see below) is pure composition over `create()`/`publish()`/`register_player()`; no dedicated method |
-| `GameEventService` | [`GameEventRepository`](repositories.md#website.repositories.GameEventRepository) | [`GameEvent`](models.md#website.models.GameEvent) | Transaction-safe audit trail logging for games |
-| `GameSessionService` | [`GameSessionRepository`](repositories.md#website.repositories.GameSessionRepository) | [`GameSession`](models.md#website.models.GameSession) | Session CRUD with conflict detection and validation |
-| `PermissionService` | [`PermissionGrantRepository`](repositories.md#website.repositories.PermissionGrantRepository) | [`PermissionGrant`](models.md#website.models.PermissionGrant) | RBAC: manage capability grants and resolve a user's effective (cached) permission set |
-| `StatsService` | [`GameRepository`](repositories.md#website.repositories.GameRepository) | [`Game`](models.md#website.models.Game) | Per-user dashboard agenda (MJ/joueur·euse/spectateur·ice roles) and all-time play statistics (cached, JSON-serialisable) |
-| `SpecialEventService` | [`SpecialEventRepository`](repositories.md#website.repositories.SpecialEventRepository) | [`SpecialEvent`](models.md#website.models.SpecialEvent) | Special event CRUD with uniqueness validation |
-| `SystemService` | [`SystemRepository`](repositories.md#website.repositories.SystemRepository), [`UserSystemInterestRepository`](repositories.md#website.repositories.UserSystemInterestRepository) | [`System`](models.md#website.models.System), [`UserSystemInterest`](models.md#website.models.UserSystemInterest) | Game system CRUD with cache invalidation, plus the public system page's matchmaking: GM run-history, declared player/GM interest lists, and the self-service interest toggle |
-| `TrophyService` | [`TrophyRepository`](repositories.md#website.repositories.TrophyRepository) | [`Trophy`](models.md#website.models.Trophy) | Trophy awarding logic (unique vs. non-unique rules) and leaderboards |
-| `UserService` | [`UserRepository`](repositories.md#website.repositories.UserRepository) | [`User`](models.md#website.models.User) | User retrieval, creation, Discord profile initialization, per-user game-form defaults, and admin [view-as](../admin.md#view-as-user-impersonation) target validation |
-| `VttService` | [`VttRepository`](repositories.md#website.repositories.VttRepository) | [`Vtt`](models.md#website.models.Vtt) | Virtual tabletop CRUD with cache invalidation |
-| `SettingsService` | [`SettingRepository`](repositories.md#website.repositories.SettingRepository) | [`AppSetting`](models.md#website.models.AppSetting) | Runtime config overrides (DB → env), the managed postable-channel list, and fully DB-managed operational settings (dashboard sizes, page size, role/category auto-provisioning thresholds, direct-permissions mode) |
-| `AppLogService` | [`AppLogRepository`](repositories.md#website.repositories.AppLogRepository) | [`AppLog`](models.md#website.models.AppLog) | Browse (paginated/filtered) and prune persisted application logs for the admin log viewer |
+| `ChannelService` | [`ChannelRepository`](repositories.md#core.repositories.ChannelRepository) | [`Channel`](models.md#core.models.Channel) | Category management: size tracking/reconciliation, creating and auto-provisioning categories, and Discord channel cleanup |
+| `DiscordService` | [`Discord`](client.md#core.client.Discord) (client) | — | Discord API wrapper with dependency injection for testability |
+| `DiscordCommandService` | [`GameRepository`](repositories.md#core.repositories.GameRepository) (via `GameService`) | — | Dispatch Discord slash commands to QuestMaster actions (see [Discord Bot](../discord-bot.md)) |
+| `DiscordMessageService` | [`DiscordMessageRepository`](repositories.md#core.repositories.DiscordMessageRepository) | [`DiscordMessage`](models.md#core.models.DiscordMessage) | Compose/send/edit admin Discord messages (Discord-first, then persist) |
+| `GameService` | [`GameRepository`](repositories.md#core.repositories.GameRepository), [`GameViewerRepository`](repositories.md#core.repositories.GameViewerRepository) | [`Game`](models.md#core.models.Game), [`GameViewer`](models.md#core.models.GameViewer) | Complete game lifecycle — creation, publishing, registration, archival, Discord sync — plus the self-service spectator follow/unfollow toggle. "Branching" a campaign into a quick replacement one-shot (see below) is pure composition over `create()`/`publish()`/`register_player()`; no dedicated method |
+| `GameEventService` | [`GameEventRepository`](repositories.md#core.repositories.GameEventRepository) | [`GameEvent`](models.md#core.models.GameEvent) | Transaction-safe audit trail logging for games |
+| `GameSessionService` | [`GameSessionRepository`](repositories.md#core.repositories.GameSessionRepository) | [`GameSession`](models.md#core.models.GameSession) | Session CRUD with conflict detection and validation |
+| `PermissionService` | [`PermissionGrantRepository`](repositories.md#core.repositories.PermissionGrantRepository) | [`PermissionGrant`](models.md#core.models.PermissionGrant) | RBAC: manage capability grants and resolve a user's effective (cached) permission set |
+| `StatsService` | [`GameRepository`](repositories.md#core.repositories.GameRepository) | [`Game`](models.md#core.models.Game) | Per-user dashboard agenda (MJ/joueur·euse/spectateur·ice roles) and all-time play statistics (cached, JSON-serialisable) |
+| `SpecialEventService` | [`SpecialEventRepository`](repositories.md#core.repositories.SpecialEventRepository) | [`SpecialEvent`](models.md#core.models.SpecialEvent) | Special event CRUD with uniqueness validation |
+| `SystemService` | [`SystemRepository`](repositories.md#core.repositories.SystemRepository), [`UserSystemInterestRepository`](repositories.md#core.repositories.UserSystemInterestRepository) | [`System`](models.md#core.models.System), [`UserSystemInterest`](models.md#core.models.UserSystemInterest) | Game system CRUD with cache invalidation, plus the public system page's matchmaking: GM run-history, declared player/GM interest lists, and the self-service interest toggle |
+| `TrophyService` | [`TrophyRepository`](repositories.md#core.repositories.TrophyRepository) | [`Trophy`](models.md#core.models.Trophy) | Trophy awarding logic (unique vs. non-unique rules) and leaderboards |
+| `UserService` | [`UserRepository`](repositories.md#core.repositories.UserRepository) | [`User`](models.md#core.models.User) | User retrieval, creation, Discord profile initialization, per-user game-form defaults, and admin [view-as](../admin.md#view-as-user-impersonation) target validation |
+| `VttService` | [`VttRepository`](repositories.md#core.repositories.VttRepository) | [`Vtt`](models.md#core.models.Vtt) | Virtual tabletop CRUD with cache invalidation |
+| `SettingsService` | [`SettingRepository`](repositories.md#core.repositories.SettingRepository) | [`AppSetting`](models.md#core.models.AppSetting) | Runtime config overrides (DB → env), the managed postable-channel list, and fully DB-managed operational settings (dashboard sizes, page size, role/category auto-provisioning thresholds, direct-permissions mode) |
+| `AppLogService` | [`AppLogRepository`](repositories.md#core.repositories.AppLogRepository) | [`AppLog`](models.md#core.models.AppLog) | Browse (paginated/filtered) and prune persisted application logs for the admin log viewer |
 
 ## Branching a campaign into a one-shot
 
@@ -70,7 +70,7 @@ No new model, migration, or service method — see
 
 ## API Reference
 
-::: website.services
+::: core.services
     options:
       show_root_heading: false
       members_order: source

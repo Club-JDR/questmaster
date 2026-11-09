@@ -7,11 +7,11 @@ server-rendered system page calls.
 
 from flask import Blueprint, g, jsonify, request
 
+from core.exceptions import UnauthorizedError
+from core.services.special_event import SpecialEventService
+from core.services.system import SystemService
+from core.services.vtt import VttService
 from website.api.auth import api_login_required
-from website.exceptions import UnauthorizedError
-from website.services.special_event import SpecialEventService
-from website.services.system import SystemService
-from website.services.vtt import VttService
 
 reference_data_bp = Blueprint("api_reference_data", __name__)
 

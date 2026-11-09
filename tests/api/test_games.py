@@ -2,8 +2,8 @@
 
 from unittest.mock import MagicMock, patch
 
-from website.exceptions import GamePostingBlockedError, NotFoundError
-from website.repositories.base import Pagination
+from core.exceptions import GamePostingBlockedError, NotFoundError
+from core.repositories.base import Pagination
 
 VALID_GAME_PAYLOAD = {
     "name": "Test Game",

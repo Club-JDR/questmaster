@@ -1,4 +1,4 @@
-"""Unit tests for website.utils.game_embeds module.
+"""Unit tests for core.utils.game_embeds module.
 
 Tests the Discord embed builder functions which return (embed_dict, channel_id) tuples.
 Uses lightweight mock objects instead of real SQLAlchemy models since these are pure
@@ -16,7 +16,7 @@ from config.constants import (
     EMBED_COLOR_YELLOW,
     SITE_BASE_URL,
 )
-from website.utils.game_embeds import (
+from core.utils.game_embeds import (
     _build_embed_fields,
     _build_embed_title,
     _build_restriction_message,

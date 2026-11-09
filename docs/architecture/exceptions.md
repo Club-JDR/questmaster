@@ -1,6 +1,6 @@
 # Exceptions
 
-The exception hierarchy lives in `website/exceptions/` and provides structured, domain-specific errors used throughout the service layer.
+The exception hierarchy lives in `core/exceptions/` and provides structured, domain-specific errors used throughout the service layer.
 
 ## Hierarchy
 
@@ -24,7 +24,7 @@ QuestMasterError             # Base for all application errors
 Services raise these exceptions. Views catch them and translate to appropriate HTTP responses.
 
 ```python
-from website.exceptions import GameFullError
+from core.exceptions import GameFullError
 
 def register_player(game_id: int, user: User) -> None:
     game = game_repo.get_by_id(game_id)
@@ -35,7 +35,7 @@ def register_player(game_id: int, user: User) -> None:
 
 ## API Reference
 
-::: website.exceptions
+::: core.exceptions
     options:
       show_root_heading: false
       members_order: source

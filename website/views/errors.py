@@ -5,7 +5,7 @@ import logging
 from flask import Blueprint, jsonify, render_template, request
 
 from config.constants import TEMPLATE_403, TEMPLATE_404, TEMPLATE_500
-from website.exceptions import (
+from core.exceptions import (
     DatabaseError,
     DiscordAPIError,
     GameError,

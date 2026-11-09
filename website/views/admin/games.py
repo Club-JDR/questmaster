@@ -13,7 +13,7 @@ from config.constants import (
     GAME_XP,
     RESTRICTIONS,
 )
-from website.exceptions import (
+from core.exceptions import (
     DuplicateRegistrationError,
     NotFoundError,
     TrophiesAlreadyAwardedError,
@@ -21,12 +21,12 @@ from website.exceptions import (
     TrophyAwardFailedError,
     ValidationError,
 )
-from website.services.game import GameService
-from website.services.special_event import SpecialEventService
-from website.services.system import SystemService
-from website.services.user import UserService
-from website.services.vtt import VttService
-from website.utils.form_parsers import get_ambience, get_classification, parse_restriction_tags
+from core.services.game import GameService
+from core.services.special_event import SpecialEventService
+from core.services.system import SystemService
+from core.services.user import UserService
+from core.services.vtt import VttService
+from core.utils.form_parsers import get_ambience, get_classification, parse_restriction_tags
 from website.views.admin import admin_bp, get_list_params
 from website.views.auth import admin_only
 

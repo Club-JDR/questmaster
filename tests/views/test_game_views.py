@@ -31,7 +31,7 @@ def _purge_leaked_games(test_app):
     """
     from sqlalchemy import bindparam, text
 
-    from website.extensions import db
+    from core.extensions import db
 
     def _committed_game_ids() -> set[int]:
         with db.engine.connect() as conn:
@@ -227,7 +227,7 @@ class TestGameCreation:
         default_vtt,
     ):
         """A tampered gm_id form field can't attribute the game to someone else."""
-        from website.models import Game
+        from core.models import Game
 
         data = _game_form_data(
             default_system.id,
@@ -253,7 +253,7 @@ class TestGameCreation:
         default_vtt,
     ):
         """Unlike a regular GM, an admin may post a game on someone else's behalf."""
-        from website.models import Game
+        from core.models import Game
 
         data = _game_form_data(
             default_system.id,
@@ -278,7 +278,7 @@ class TestGameCreation:
         default_system,
         default_vtt,
     ):
-        from website.models import Game
+        from core.models import Game
 
         data = _game_form_data(
             default_system.id, default_vtt.id, action="draft", open_to_viewers="on"
@@ -1048,7 +1048,7 @@ class TestGameBranch:
         default_vtt,
     ):
         """Branching a GM's own campaign can't attribute the one-shot to someone else."""
-        from website.models import Game
+        from core.models import Game
 
         own_campaign = GameFactory(
             db_session,

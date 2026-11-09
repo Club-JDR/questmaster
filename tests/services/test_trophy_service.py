@@ -2,9 +2,9 @@
 
 import pytest
 
+from core.exceptions import NotFoundError
+from core.services.trophy import TrophyService
 from tests.factories import TrophyFactory, UserFactory, UserTrophyFactory
-from website.exceptions import NotFoundError
-from website.services.trophy import TrophyService
 
 
 class TestTrophyService:

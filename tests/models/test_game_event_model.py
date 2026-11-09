@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from website.models.game_event import GameEvent
+from core.models.game_event import GameEvent
 
 
 @pytest.fixture

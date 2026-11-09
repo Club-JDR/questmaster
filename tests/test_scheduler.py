@@ -85,7 +85,7 @@ class TestRefreshUserProfiles:
         mock_service.persist_profile.assert_not_called()
         mock_service.mark_inactive.assert_not_called()
 
-    @patch("website.services.setting.SettingsService")
+    @patch("core.services.setting.SettingsService")
     @patch("website.scheduler.UserService")
     def test_uses_configured_batch_size_by_default(
         self, mock_service_cls, mock_settings_cls, test_app
@@ -158,8 +158,8 @@ class TestCheckInactiveUsers:
 
 
 class TestMonitorRoleCount:
-    @patch("website.services.discord.DiscordService")
-    @patch("website.services.setting.SettingsService")
+    @patch("core.services.discord.DiscordService")
+    @patch("core.services.setting.SettingsService")
     def test_enables_direct_permissions_past_threshold(
         self, mock_settings_cls, mock_discord_cls, test_app
     ):
@@ -173,8 +173,8 @@ class TestMonitorRoleCount:
 
         settings.set_direct_permissions.assert_called_once_with(True)
 
-    @patch("website.services.discord.DiscordService")
-    @patch("website.services.setting.SettingsService")
+    @patch("core.services.discord.DiscordService")
+    @patch("core.services.setting.SettingsService")
     def test_no_change_below_threshold(self, mock_settings_cls, mock_discord_cls, test_app):
         """Below the threshold, the setting is left untouched."""
         settings = mock_settings_cls.return_value
@@ -186,8 +186,8 @@ class TestMonitorRoleCount:
 
         settings.set_direct_permissions.assert_not_called()
 
-    @patch("website.services.discord.DiscordService")
-    @patch("website.services.setting.SettingsService")
+    @patch("core.services.discord.DiscordService")
+    @patch("core.services.setting.SettingsService")
     def test_no_op_when_already_enabled(self, mock_settings_cls, mock_discord_cls, test_app):
         """When already enabled, no role count is fetched and nothing changes."""
         settings = mock_settings_cls.return_value
@@ -200,8 +200,8 @@ class TestMonitorRoleCount:
 
 
 class TestMonitorCategoryCapacity:
-    @patch("website.services.discord.DiscordService")
-    @patch("website.services.channel.ChannelService")
+    @patch("core.services.discord.DiscordService")
+    @patch("core.services.channel.ChannelService")
     def test_reconciles_then_provisions_each_type(
         self, mock_channels_cls, mock_discord_cls, test_app
     ):
@@ -216,11 +216,11 @@ class TestMonitorCategoryCapacity:
         channels.reconcile_sizes.assert_called_once()
         assert channels.auto_provision_if_full.call_count == len(GAME_TYPES)
 
-    @patch("website.services.discord.DiscordService")
-    @patch("website.services.channel.ChannelService")
+    @patch("core.services.discord.DiscordService")
+    @patch("core.services.channel.ChannelService")
     def test_swallows_discord_errors(self, mock_channels_cls, mock_discord_cls, test_app):
         """A Discord failure is logged and swallowed, never raised."""
-        from website.exceptions import DiscordAPIError
+        from core.exceptions import DiscordAPIError
 
         channels = mock_channels_cls.return_value
         channels.reconcile_sizes.side_effect = DiscordAPIError("boom", status_code=500)

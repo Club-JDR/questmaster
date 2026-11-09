@@ -1,7 +1,7 @@
 import pytest
 
+from core.exceptions import DiscordAPIError
 from tests.constants import TEST_ADMIN_USER_ID
-from website.exceptions import DiscordAPIError
 
 pytestmark = pytest.mark.integration
 

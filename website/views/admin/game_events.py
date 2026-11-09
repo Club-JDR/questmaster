@@ -5,7 +5,7 @@ from flask import render_template
 
 # Local imports
 from config.constants import ADMIN_PAGE_SIZE
-from website.services.game_event import GameEventService
+from core.services.game_event import GameEventService
 from website.views.admin import admin_bp, get_list_params
 from website.views.auth import require_permission
 

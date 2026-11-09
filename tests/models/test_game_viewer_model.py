@@ -1,6 +1,6 @@
 import pytest
 
-from website.models.game_viewer import GameViewer
+from core.models.game_viewer import GameViewer
 
 
 @pytest.fixture

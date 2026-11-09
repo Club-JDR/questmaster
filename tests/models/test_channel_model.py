@@ -1,7 +1,7 @@
 import pytest
 
 from config.constants import GAME_TYPES
-from website.models.channel import Channel
+from core.models.channel import Channel
 
 
 @pytest.fixture

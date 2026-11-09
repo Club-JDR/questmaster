@@ -12,8 +12,8 @@ import requests
 from flask import Blueprint, current_app, g, jsonify, request, session
 
 from config.constants import DISCORD_API_BASE_URL, USER_PLACEHOLDER_NAME
-from website.exceptions import UnauthorizedError, ValidationError
-from website.services.user import UserService
+from core.exceptions import UnauthorizedError, ValidationError
+from core.services.user import UserService
 
 logger = logging.getLogger(__name__)
 

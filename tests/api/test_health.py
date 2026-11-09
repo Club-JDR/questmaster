@@ -2,7 +2,7 @@
 
 from unittest.mock import patch
 
-from website.extensions import cache, db
+from core.extensions import cache, db
 
 
 def test_health_returns_ok(api_client):

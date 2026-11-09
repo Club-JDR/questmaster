@@ -4,9 +4,9 @@ import logging
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
+from core.models import AppLog
+from core.services import AppLogService
 from tests.factories import AppLogFactory
-from website.models import AppLog
-from website.services import AppLogService
 
 
 def _messages(pagination):
@@ -51,7 +51,7 @@ def test_list_paginated_filters_by_date_range(db_session):
 
 def test_list_paginated_filters_by_logger(db_session):
     token = uuid4().hex[:10]
-    AppLogFactory(db_session, message=f"from services {token}", logger="website.services.game")
+    AppLogFactory(db_session, message=f"from services {token}", logger="core.services.game")
     AppLogFactory(db_session, message=f"from views {token}", logger="website.views.games")
 
     result = AppLogService().list_paginated(logger="services", search=token)

@@ -11,13 +11,7 @@ from config.constants import (
     MAX_SLUG_LENGTH,
     PLAYER_ROLE_PERMISSION,
 )
-from tests.factories import (
-    GameFactory,
-    GameSessionFactory,
-    SpecialEventFactory,
-    UserFactory,
-)
-from website.exceptions import (
+from core.exceptions import (
     DiscordAPIError,
     DuplicateRegistrationError,
     GameClosedError,
@@ -31,10 +25,16 @@ from website.exceptions import (
     TrophyAwardFailedError,
     ValidationError,
 )
-from website.models import Game, GameEvent
-from website.models.trophy import UserTrophy
-from website.services.game import GameService
-from website.utils.timezone import now_utc
+from core.models import Game, GameEvent
+from core.models.trophy import UserTrophy
+from core.services.game import GameService
+from core.utils.timezone import now_utc
+from tests.factories import (
+    GameFactory,
+    GameSessionFactory,
+    SpecialEventFactory,
+    UserFactory,
+)
 
 
 class TestGameService:
@@ -138,9 +138,9 @@ class TestGameService:
         assert game_type == "oneshot"
         assert event_id == 1000
 
-    @patch("website.utils.form_parsers.get_classification")
-    @patch("website.utils.form_parsers.get_ambience")
-    @patch("website.utils.form_parsers.parse_restriction_tags")
+    @patch("core.utils.form_parsers.get_classification")
+    @patch("core.utils.form_parsers.get_ambience")
+    @patch("core.utils.form_parsers.parse_restriction_tags")
     def test_create_draft_game(
         self,
         mock_tags,
@@ -184,9 +184,9 @@ class TestGameService:
         assert game.party_size == 5
         assert game.open_to_viewers is False
 
-    @patch("website.utils.form_parsers.get_classification")
-    @patch("website.utils.form_parsers.get_ambience")
-    @patch("website.utils.form_parsers.parse_restriction_tags")
+    @patch("core.utils.form_parsers.get_classification")
+    @patch("core.utils.form_parsers.get_ambience")
+    @patch("core.utils.form_parsers.parse_restriction_tags")
     def test_create_sets_open_to_viewers_from_checkbox_presence(
         self,
         mock_tags,
@@ -220,9 +220,9 @@ class TestGameService:
 
         assert game.open_to_viewers is True
 
-    @patch("website.utils.form_parsers.get_classification")
-    @patch("website.utils.form_parsers.get_ambience")
-    @patch("website.utils.form_parsers.parse_restriction_tags")
+    @patch("core.utils.form_parsers.get_classification")
+    @patch("core.utils.form_parsers.get_ambience")
+    @patch("core.utils.form_parsers.parse_restriction_tags")
     def test_create_with_resources(
         self,
         mock_tags,
@@ -260,9 +260,9 @@ class TestGameService:
         mock_discord.create_role.assert_called_once()
         mock_discord.create_channel.assert_called_once()
 
-    @patch("website.utils.form_parsers.get_classification")
-    @patch("website.utils.form_parsers.get_ambience")
-    @patch("website.utils.form_parsers.parse_restriction_tags")
+    @patch("core.utils.form_parsers.get_classification")
+    @patch("core.utils.form_parsers.get_ambience")
+    @patch("core.utils.form_parsers.parse_restriction_tags")
     def test_create_blocked_gm_raises(
         self,
         mock_tags,
@@ -298,9 +298,9 @@ class TestGameService:
         with pytest.raises(GamePostingBlockedError):
             game_service.create(data, admin_user.id)
 
-    @patch("website.utils.form_parsers.get_classification")
-    @patch("website.utils.form_parsers.get_ambience")
-    @patch("website.utils.form_parsers.parse_restriction_tags")
+    @patch("core.utils.form_parsers.get_classification")
+    @patch("core.utils.form_parsers.get_ambience")
+    @patch("core.utils.form_parsers.parse_restriction_tags")
     def test_create_rejects_malformed_img_url(
         self,
         mock_tags,
@@ -348,9 +348,9 @@ class TestGameService:
         with pytest.raises(GamePostingBlockedError):
             game_service.publish(game.slug)
 
-    @patch("website.utils.form_parsers.get_classification")
-    @patch("website.utils.form_parsers.get_ambience")
-    @patch("website.utils.form_parsers.parse_restriction_tags")
+    @patch("core.utils.form_parsers.get_classification")
+    @patch("core.utils.form_parsers.get_ambience")
+    @patch("core.utils.form_parsers.parse_restriction_tags")
     def test_update_game(
         self,
         mock_tags,
@@ -386,9 +386,9 @@ class TestGameService:
         assert game.party_size == 6
         assert game.open_to_viewers is False
 
-    @patch("website.utils.form_parsers.get_classification")
-    @patch("website.utils.form_parsers.get_ambience")
-    @patch("website.utils.form_parsers.parse_restriction_tags")
+    @patch("core.utils.form_parsers.get_classification")
+    @patch("core.utils.form_parsers.get_ambience")
+    @patch("core.utils.form_parsers.parse_restriction_tags")
     def test_update_rejects_malformed_img_url(
         self,
         mock_tags,
@@ -422,9 +422,9 @@ class TestGameService:
             game_service.update(sample_game.slug, data)
         assert exc_info.value.field == "img"
 
-    @patch("website.utils.form_parsers.get_classification")
-    @patch("website.utils.form_parsers.get_ambience")
-    @patch("website.utils.form_parsers.parse_restriction_tags")
+    @patch("core.utils.form_parsers.get_classification")
+    @patch("core.utils.form_parsers.get_ambience")
+    @patch("core.utils.form_parsers.parse_restriction_tags")
     def test_update_sets_open_to_viewers_from_checkbox_presence(
         self,
         mock_tags,
@@ -461,9 +461,9 @@ class TestGameService:
 
         assert game.open_to_viewers is False
 
-    @patch("website.utils.form_parsers.get_classification")
-    @patch("website.utils.form_parsers.get_ambience")
-    @patch("website.utils.form_parsers.parse_restriction_tags")
+    @patch("core.utils.form_parsers.get_classification")
+    @patch("core.utils.form_parsers.get_ambience")
+    @patch("core.utils.form_parsers.parse_restriction_tags")
     def test_update_draft_game_regenerates_slug_on_rename(
         self,
         mock_tags,
@@ -499,9 +499,9 @@ class TestGameService:
         assert game.slug != old_slug
         assert "renamed-game" in game.slug
 
-    @patch("website.utils.form_parsers.get_classification")
-    @patch("website.utils.form_parsers.get_ambience")
-    @patch("website.utils.form_parsers.parse_restriction_tags")
+    @patch("core.utils.form_parsers.get_classification")
+    @patch("core.utils.form_parsers.get_ambience")
+    @patch("core.utils.form_parsers.parse_restriction_tags")
     def test_update_draft_game_slug_unchanged_when_name_unchanged(
         self,
         mock_tags,
@@ -535,9 +535,9 @@ class TestGameService:
 
         assert game.slug == old_slug
 
-    @patch("website.utils.form_parsers.get_classification")
-    @patch("website.utils.form_parsers.get_ambience")
-    @patch("website.utils.form_parsers.parse_restriction_tags")
+    @patch("core.utils.form_parsers.get_classification")
+    @patch("core.utils.form_parsers.get_ambience")
+    @patch("core.utils.form_parsers.parse_restriction_tags")
     def test_update_published_game_does_not_change_slug(
         self,
         mock_tags,
@@ -576,9 +576,9 @@ class TestGameService:
         assert game.slug == old_slug
         assert game.name == sample_game.name
 
-    @patch("website.utils.form_parsers.get_classification")
-    @patch("website.utils.form_parsers.get_ambience")
-    @patch("website.utils.form_parsers.parse_restriction_tags")
+    @patch("core.utils.form_parsers.get_classification")
+    @patch("core.utils.form_parsers.get_ambience")
+    @patch("core.utils.form_parsers.parse_restriction_tags")
     def test_update_published_oneshot_can_upgrade_to_campaign(
         self,
         mock_tags,
@@ -623,9 +623,9 @@ class TestGameService:
         )
         mock_discord.update_role_color.assert_called_once_with("role_123", Game.COLORS["campaign"])
 
-    @patch("website.utils.form_parsers.get_classification")
-    @patch("website.utils.form_parsers.get_ambience")
-    @patch("website.utils.form_parsers.parse_restriction_tags")
+    @patch("core.utils.form_parsers.get_classification")
+    @patch("core.utils.form_parsers.get_ambience")
+    @patch("core.utils.form_parsers.parse_restriction_tags")
     def test_update_published_campaign_can_downgrade_to_oneshot(
         self,
         mock_tags,
@@ -671,9 +671,9 @@ class TestGameService:
         )
         mock_discord.update_role_color.assert_called_once_with("role_456", Game.COLORS["oneshot"])
 
-    @patch("website.utils.form_parsers.get_classification")
-    @patch("website.utils.form_parsers.get_ambience")
-    @patch("website.utils.form_parsers.parse_restriction_tags")
+    @patch("core.utils.form_parsers.get_classification")
+    @patch("core.utils.form_parsers.get_ambience")
+    @patch("core.utils.form_parsers.parse_restriction_tags")
     def test_update_published_game_type_unchanged_skips_move_and_recolor(
         self,
         mock_tags,
@@ -714,9 +714,9 @@ class TestGameService:
         mock_discord.update_channel_parent.assert_not_called()
         mock_discord.update_role_color.assert_not_called()
 
-    @patch("website.utils.form_parsers.get_classification")
-    @patch("website.utils.form_parsers.get_ambience")
-    @patch("website.utils.form_parsers.parse_restriction_tags")
+    @patch("core.utils.form_parsers.get_classification")
+    @patch("core.utils.form_parsers.get_ambience")
+    @patch("core.utils.form_parsers.parse_restriction_tags")
     def test_update_published_special_event_game_type_stays_locked(
         self,
         mock_tags,
@@ -758,9 +758,9 @@ class TestGameService:
         mock_discord.update_channel_parent.assert_not_called()
         mock_discord.update_role_color.assert_not_called()
 
-    @patch("website.utils.form_parsers.get_classification")
-    @patch("website.utils.form_parsers.get_ambience")
-    @patch("website.utils.form_parsers.parse_restriction_tags")
+    @patch("core.utils.form_parsers.get_classification")
+    @patch("core.utils.form_parsers.get_ambience")
+    @patch("core.utils.form_parsers.parse_restriction_tags")
     def test_update_published_type_change_without_role_skips_recolor(
         self,
         mock_tags,
@@ -1562,9 +1562,9 @@ class TestGameServiceDirectPermissions:
         settings.is_direct_permissions_enabled.return_value = True
         return settings
 
-    @patch("website.utils.form_parsers.get_classification")
-    @patch("website.utils.form_parsers.get_ambience")
-    @patch("website.utils.form_parsers.parse_restriction_tags")
+    @patch("core.utils.form_parsers.get_classification")
+    @patch("core.utils.form_parsers.get_ambience")
+    @patch("core.utils.form_parsers.parse_restriction_tags")
     def test_setup_resources_skips_role_in_direct_mode(
         self,
         mock_tags,

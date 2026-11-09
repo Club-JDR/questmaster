@@ -18,7 +18,7 @@ class GameSchema(Schema):
     Used for both creation (full body) and updates (``partial=True``).
     The output uses clean field names (``system_id``, ``classification``
     as an object, ``ambience`` as a list); the view layer maps these onto
-    the form-shaped dict that :class:`~website.services.game.GameService`
+    the form-shaped dict that :class:`~core.services.game.GameService`
     consumes.
     """
 

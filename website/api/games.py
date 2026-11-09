@@ -3,11 +3,11 @@
 from flask import Blueprint, g, jsonify, request
 from marshmallow import ValidationError as MarshmallowValidationError
 
+from core.exceptions import UnauthorizedError, ValidationError
+from core.services.game import GameService
 from website.api.auth import api_login_required, load_current_user
 from website.api.pagination import paginated_response, parse_pagination_args
 from website.api.schemas import game_schema
-from website.exceptions import UnauthorizedError, ValidationError
-from website.services.game import GameService
 
 games_bp = Blueprint("api_games", __name__)
 

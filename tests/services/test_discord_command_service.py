@@ -11,10 +11,9 @@ from config.constants import (
     INFRACTION_SEVERITY_REMINDER,
     INFRACTION_SEVERITY_WARNING,
 )
-from tests.factories import GameFactory, GameSessionFactory, UserFactory
-from website.exceptions import NotFoundError
-from website.models import GameEvent, GameViewer, Infraction
-from website.services.discord_command import (
+from core.exceptions import NotFoundError
+from core.models import GameEvent, GameViewer, Infraction
+from core.services.discord_command import (
     MSG_ALERT_SENT,
     MSG_ALREADY_PUBLISHED,
     MSG_BAD_DATE_FORMAT,
@@ -49,10 +48,11 @@ from website.services.discord_command import (
     MSG_UNKNOWN_COMMAND,
     DiscordCommandService,
 )
-from website.services.game import GameService
-from website.services.game_session import GameSessionService
-from website.services.user import UserService
-from website.utils.timezone import to_utc
+from core.services.game import GameService
+from core.services.game_session import GameSessionService
+from core.services.user import UserService
+from core.utils.timezone import to_utc
+from tests.factories import GameFactory, GameSessionFactory, UserFactory
 
 
 def _make_user(user_id, is_admin=False):

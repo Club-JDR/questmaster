@@ -1,8 +1,8 @@
 from datetime import datetime
 
+from core.web.assets import asset, asset_css
+from core.web.markdown import render_markdown
 from website.api import create_api_blueprint
-from website.utils.assets import asset, asset_css
-from website.utils.markdown import render_markdown
 
 from .admin import admin_bp
 from .auth import auth_bp

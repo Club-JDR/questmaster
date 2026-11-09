@@ -47,7 +47,7 @@ The bot uses Discord's **HTTP Interactions** model — no long-lived gateway pro
 3. Read-only commands (`/info`) are answered inline in the HTTP response. Mutating commands
    return a **deferred acknowledgement** within Discord's 3-second window, run in a background
    thread (with a Flask app context), and deliver the outcome as a follow-up message.
-4. `DiscordCommandService` (`website/services/discord_command.py`) resolves the invoking user
+4. `DiscordCommandService` (`core/services/discord_command.py`) resolves the invoking user
    (`UserService.get_or_create` + `refresh_roles()`) and the game
    (`GameRepository.get_by_channel`), enforces the same GM/admin/participant rules as the web
    views, and calls the **existing services** — no business logic is duplicated.

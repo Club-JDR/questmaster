@@ -5,10 +5,10 @@ from unittest.mock import patch
 
 import pytest
 
-from website.exceptions import SessionConflictError, ValidationError
-from website.models import GameSession
-from website.services.game_session import GameSessionService
-from website.utils.timezone import APP_TIMEZONE
+from core.exceptions import SessionConflictError, ValidationError
+from core.models import GameSession
+from core.services.game_session import GameSessionService
+from core.utils.timezone import APP_TIMEZONE
 
 
 class TestGameSessionService:
@@ -215,6 +215,6 @@ class TestGameSessionService:
 
     def test_clear_cache_busts_every_cached_month(self, db_session):
         """Resets `_compute_stats` via the class, invalidating every cached (year, month)."""
-        with patch("website.services.game_session.cache.delete_memoized") as mock_delete:
+        with patch("core.services.game_session.cache.delete_memoized") as mock_delete:
             GameSessionService.clear_cache()
         mock_delete.assert_called_once_with(GameSessionService._compute_stats)

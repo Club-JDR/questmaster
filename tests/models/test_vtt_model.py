@@ -1,6 +1,6 @@
 import pytest
 
-from website.models.vtt import Vtt
+from core.models.vtt import Vtt
 
 
 @pytest.fixture

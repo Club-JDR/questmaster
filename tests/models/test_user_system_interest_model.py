@@ -1,6 +1,6 @@
 import pytest
 
-from website.models.user_system_interest import UserSystemInterest
+from core.models.user_system_interest import UserSystemInterest
 
 
 @pytest.fixture

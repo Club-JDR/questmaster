@@ -9,7 +9,7 @@ from flask import render_template, request
 
 # Local imports
 from config.constants import ADMIN_PAGE_SIZE
-from website.services.app_log import AppLogService
+from core.services.app_log import AppLogService
 from website.views.admin import admin_bp, get_list_params
 from website.views.auth import require_permission
 

@@ -1,6 +1,6 @@
+from core.models import SpecialEvent
+from core.repositories.special_event import SpecialEventRepository
 from tests.factories import SpecialEventFactory
-from website.models import SpecialEvent
-from website.repositories.special_event import SpecialEventRepository
 
 
 class TestSpecialEventRepository:

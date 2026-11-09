@@ -8,8 +8,8 @@ deferred ack and follow up from a background thread.
 
 from flask import Blueprint, current_app, jsonify, request
 
-from website.extensions import csrf
-from website.services.discord_command import DiscordCommandService
+from core.extensions import csrf
+from core.services.discord_command import DiscordCommandService
 
 discord_bp = Blueprint("discord_interactions", __name__)
 

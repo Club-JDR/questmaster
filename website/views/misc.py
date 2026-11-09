@@ -4,12 +4,12 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from markupsafe import Markup
 
 from config.constants import BADGE_CAMPAIGN_GM_ID, BADGE_CAMPAIGN_ID, BADGE_OS_GM_ID, BADGE_OS_ID
-from website.exceptions import NotFoundError
-from website.extensions import cache
-from website.services.special_event import SpecialEventService
-from website.services.trophy import TrophyService
-from website.services.user import UserService
-from website.services.vtt import VttService
+from core.exceptions import NotFoundError
+from core.extensions import cache
+from core.services.special_event import SpecialEventService
+from core.services.trophy import TrophyService
+from core.services.user import UserService
+from core.services.vtt import VttService
 from website.views.auth import login_required, who
 
 misc_bp = Blueprint("misc", __name__)

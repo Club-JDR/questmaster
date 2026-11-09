@@ -3,15 +3,15 @@ repos:
     rev: v0.16.5
     hooks:
       - id: ruff
-        args: ["--fix", "website/", "config/", "tests/"]
+        args: ["--fix", "core/", "website/", "config/", "tests/"]
         pass_filenames: false
       - id: ruff-format
-        args: ["website/", "config/", "tests/"]
+        args: ["core/", "website/", "config/", "tests/"]
         pass_filenames: false
 
   - repo: https://github.com/jsh9/pydoclint
     rev: 0.8.6
     hooks:
       - id: pydoclint
-        args: ["--style=google", "website/"]
+        args: ["--style=google", "core/", "website/"]
         pass_filenames: false

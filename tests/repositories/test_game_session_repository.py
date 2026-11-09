@@ -2,8 +2,8 @@
 
 from datetime import datetime
 
-from website.models import GameSession
-from website.repositories.game_session import GameSessionRepository
+from core.models import GameSession
+from core.repositories.game_session import GameSessionRepository
 
 
 class TestGameSessionRepository:

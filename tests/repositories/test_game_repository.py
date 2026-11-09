@@ -2,9 +2,9 @@
 
 import pytest
 
+from core.repositories.game import GameRepository
 from tests.constants import TEST_SPECIAL_EVENT_ID
 from tests.factories import GameFactory, SpecialEventFactory
-from website.repositories.game import GameRepository
 
 
 class TestGameRepository:
@@ -387,8 +387,8 @@ class TestGameRepository:
         assert count >= 2
 
     def test_find_by_viewer(self, db_session, sample_game, admin_user, default_system):
+        from core.models import GameViewer
         from tests.factories import UserFactory
-        from website.models import GameViewer
 
         repo = GameRepository()
         viewer = UserFactory(db_session)
@@ -406,8 +406,8 @@ class TestGameRepository:
     def test_find_by_viewer_with_relations_excludes_drafts(
         self, db_session, admin_user, default_system
     ):
+        from core.models import GameViewer
         from tests.factories import UserFactory
-        from website.models import GameViewer
 
         repo = GameRepository()
         viewer = UserFactory(db_session)

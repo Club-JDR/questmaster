@@ -100,9 +100,9 @@ individual capabilities (RBAC grants) cannot start one, no matter what they're g
 
 Every action performed while impersonating is logged under the *impersonated* user's
 identity (`user_id`/`username`, as usual) **plus** the real admin's identity, carried
-separately as `impersonator_id`/`impersonator_username` — on the [`AppLog`](architecture/models.md#website.models.AppLog)
+separately as `impersonator_id`/`impersonator_username` — on the [`AppLog`](architecture/models.md#core.models.AppLog)
 row, the structured JSON log line, and the request-context log filter
-(`website.logging_config.filters.ContextFilter`). The start and stop of an impersonation
+(`core.logging_config.filters.ContextFilter`). The start and stop of an impersonation
 session are themselves logged as explicit entries, not just inferred from the session flag.
 The **Journaux applicatifs** page (`/admin/app-logs/`) surfaces this: a row logged during
 impersonation shows a "via *{admin}*" badge next to the acting user.
@@ -114,7 +114,7 @@ Flask-session concern the service layer never touches).
 ## Channel Categories
 
 The **Catégories (salons)** section (`/admin/channels/`) manages the Discord **categories**
-that game channels are grouped under. Each [`Channel`](architecture/models.md#website.models.Channel)
+that game channels are grouped under. Each [`Channel`](architecture/models.md#core.models.Channel)
 row tracks a category's Discord ID, its game `type` (one-shot or campaign), and its current
 `size` (number of game channels inside it). Discord caps a category at **50 channels**, so
 the app spreads games across several categories per type.
@@ -131,7 +131,7 @@ the app spreads games across several categories per type.
 
 The bottom of the page has a **Paramètres des catégories** form
 (`POST /admin/channels/settings`) with two DB-managed settings owned by
-[`SettingsService`](architecture/services.md#website.services.SettingsService):
+[`SettingsService`](architecture/services.md#core.services.SettingsService):
 
 - **Seuil d'auto-création** — the per-category fill level (1…50) at which the type is
   considered full.
@@ -142,7 +142,7 @@ A daily scheduler job (`monitor_category_capacity`) reconciles sizes and then, f
 type, **auto-provisions a fresh category** when every existing category of that type is at
 or above the threshold (it also bootstraps a first category for a type that has none yet).
 The category creation/auto-provision logic lives in
-[`ChannelService`](architecture/services.md#website.services.ChannelService).
+[`ChannelService`](architecture/services.md#core.services.ChannelService).
 
 ## Discord Messages
 
@@ -159,7 +159,7 @@ messages grouped by channel**.
 
 The channels you can post into are an **admin-managed list** (no code change needed to add
 one), stored as a single JSON value under the `discord_post_channels` setting key and owned
-by [`SettingsService`](architecture/services.md#website.services.SettingsService)
+by [`SettingsService`](architecture/services.md#core.services.SettingsService)
 (`get_post_channels`, `add_post_channel`, `remove_post_channel`, `is_post_channel`).
 
 - **Add** (`/admin/discord/channels/new`) — a form page (like Systems/VTTs) taking a human
@@ -169,7 +169,7 @@ by [`SettingsService`](architecture/services.md#website.services.SettingsService
 ### Messages
 
 - **List** (`/admin/discord/`) — every message sent through the panel is recorded as a
-  [`DiscordMessage`](architecture/models.md#website.models.DiscordMessage) so it can be
+  [`DiscordMessage`](architecture/models.md#core.models.DiscordMessage) so it can be
   found, edited or deleted later, without anyone needing to remember Discord message IDs.
   The list is searchable and paginated, and messages are **grouped by channel**.
 - **Compose** (`/admin/discord/compose`) — a two-pane editor (form + **live preview**):
@@ -191,7 +191,7 @@ buttons are stored as JSON lists on the `DiscordMessage` row.
 Buttons are **link buttons** (Discord button style 5): a label plus an http(s) URL that
 opens when clicked. They need no interaction handling, so they work over the REST API
 without a gateway connection. Button helpers live in
-[`website/utils/discord_components.py`](architecture/utils.md) (`clean_link_buttons`
+[`core/utils/discord_components.py`](architecture/utils.md) (`clean_link_buttons`
 validates the rows; `build_link_button_rows` builds the Discord `components` payload).
 
 Game announcement embeds also carry a link button: the former inline "Pour s'inscrire" URL
@@ -200,7 +200,7 @@ field is now an **S'inscrire** button to the game page. It is omitted while the 
 announcement embed is refreshed.
 
 Behaviour and guarantees (implemented in `DiscordMessageService`, which wraps
-[`DiscordService`](architecture/services.md#website.services.DiscordService)):
+[`DiscordService`](architecture/services.md#core.services.DiscordService)):
 
 - **Discord first, then database.** A `DiscordMessage` row is only persisted *after*
   Discord confirms the send/edit. If the Discord API call fails, the error is flashed, the
@@ -215,11 +215,11 @@ Behaviour and guarantees (implemented in `DiscordMessageService`, which wraps
 The **Permissions** section (`/admin/permissions/`) delegates slices of the admin panel to
 non-admin users without making them full administrators.
 
-- **Capabilities are a fixed catalog defined in code** (`website/permissions.py`) — stable
+- **Capabilities are a fixed catalog defined in code** (`core/permissions.py`) — stable
   keys such as `vtt.manage`, `trophy.manage`, `discord.send` or `permissions.manage` that
   the route decorators reference at compile time. Each capability unlocks one admin
   sub-section.
-- **Grants — who holds what — live in the database** ([`PermissionGrant`](architecture/models.md#website.models.PermissionGrant)).
+- **Grants — who holds what — live in the database** ([`PermissionGrant`](architecture/models.md#core.models.PermissionGrant)).
   A grant ties one capability to a **subject**: either a Discord **role** (every member of
   that role inherits it) or an individual **user**.
 
@@ -228,7 +228,7 @@ capability to a role or user and **revoke** any grant. Granting an existing (cap
 subject) pair is idempotent.
 
 Enforcement lives in
-[`PermissionService`](architecture/services.md#website.services.PermissionService):
+[`PermissionService`](architecture/services.md#core.services.PermissionService):
 
 - **Admins implicitly hold the whole catalog.** For everyone else the effective set is the
   union of grants matching the user's Discord role IDs and their own user ID.
@@ -255,7 +255,7 @@ at runtime and stored in the `app_setting` table, taking precedence over the
 environment-backed `app.config`. Secrets (bot token, client secret, JWT key, database URI)
 are **never** overridable and always come from the environment. Resolution and the
 overridable allowlist live in
-[`SettingsService`](architecture/services.md#website.services.SettingsService).
+[`SettingsService`](architecture/services.md#core.services.SettingsService).
 
 ### Operational settings (fully DB-managed)
 

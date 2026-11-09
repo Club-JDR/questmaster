@@ -9,9 +9,9 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import delete, select
 
-from website.extensions import db
-from website.logging_config.handlers import DatabaseLogHandler, DiscordWebhookHandler
-from website.models import AppLog, System
+from core.extensions import db
+from core.logging_config.handlers import DatabaseLogHandler, DiscordWebhookHandler
+from core.models import AppLog, System
 
 
 def _record(msg, level=logging.INFO):
@@ -116,7 +116,7 @@ def test_emit_is_noop_without_app_context(cleanup_token):
 def test_emit_never_raises_on_database_error(test_app):
     record = _record("boom")
     with (
-        patch("website.logging_config.handlers.insert", side_effect=RuntimeError("db down")),
+        patch("core.logging_config.handlers.insert", side_effect=RuntimeError("db down")),
         patch.object(DatabaseLogHandler, "handleError") as handle_error,
     ):
         DatabaseLogHandler().emit(record)
@@ -128,7 +128,7 @@ def test_emit_never_raises_on_database_error(test_app):
 
 def test_webhook_posts_critical_records():
     handler = DiscordWebhookHandler("https://discord.test/webhook")
-    with patch("website.logging_config.handlers.requests.post") as post:
+    with patch("core.logging_config.handlers.requests.post") as post:
         handler.emit(_record("meltdown", level=logging.CRITICAL))
 
     post.assert_called_once()
@@ -140,7 +140,7 @@ def test_webhook_posts_critical_records():
 
 def test_webhook_never_raises():
     handler = DiscordWebhookHandler("https://discord.test/webhook")
-    with patch("website.logging_config.handlers.requests.post", side_effect=OSError("down")):
+    with patch("core.logging_config.handlers.requests.post", side_effect=OSError("down")):
         with patch.object(DiscordWebhookHandler, "handleError") as handle_error:
             handler.emit(_record("meltdown", level=logging.CRITICAL))
     handle_error.assert_called_once()

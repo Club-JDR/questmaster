@@ -1,6 +1,6 @@
 # Models
 
-The model layer lives in `website/models/` and contains SQLAlchemy models only — no business logic.
+The model layer lives in `core/models/` and contains SQLAlchemy models only — no business logic.
 
 Models define:
 
@@ -32,7 +32,7 @@ Models define:
 
 ## API Reference
 
-::: website.models
+::: core.models
     options:
       show_root_heading: false
       members_order: source

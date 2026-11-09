@@ -1,6 +1,6 @@
+from core.models import GameViewer
+from core.repositories.game_viewer import GameViewerRepository
 from tests.factories import UserFactory
-from website.models import GameViewer
-from website.repositories.game_viewer import GameViewerRepository
 
 
 class TestGameViewerRepository:

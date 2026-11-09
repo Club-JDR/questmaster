@@ -3,11 +3,11 @@ from unittest.mock import MagicMock, patch
 import pytest
 from sqlalchemy.exc import SQLAlchemyError
 
+from core.exceptions import DiscordAPIError, NotFoundError, ValidationError
+from core.models import Channel
+from core.repositories.channel import ChannelRepository
+from core.services.channel import ChannelService
 from tests.constants import TEST_ONESHOT_CHANNEL_ID
-from website.exceptions import DiscordAPIError, NotFoundError, ValidationError
-from website.models import Channel
-from website.repositories.channel import ChannelRepository
-from website.services.channel import ChannelService
 
 
 class TestChannelService:
@@ -123,7 +123,7 @@ class TestReconcileSizes:
 
 
 class TestCreateCategory:
-    @patch("website.services.setting.SettingsService")
+    @patch("core.services.setting.SettingsService")
     def test_creates_and_registers(self, mock_settings_cls, db_session):
         """Templated name (emoji intact) is sent and a size-0 Channel stored."""
         mock_settings_cls.return_value.get_category_name_templates.return_value = {
@@ -147,7 +147,7 @@ class TestCreateCategory:
         assert added.size == 0
         assert channel.id == "newcat123"
 
-    @patch("website.services.setting.SettingsService")
+    @patch("core.services.setting.SettingsService")
     def test_unknown_type_raises(self, mock_settings_cls, db_session):
         """An unknown game type is rejected before any Discord call."""
         mock_settings_cls.return_value.get_category_name_templates.return_value = {
@@ -235,7 +235,7 @@ class TestMoveGameChannel:
         discord.get_channel.return_value = {"parent_id": "old"}
         game = MagicMock(channel="chan_1")
 
-        with patch("website.services.channel.db.session.commit") as commit:
+        with patch("core.services.channel.db.session.commit") as commit:
             service.move_game_channel(discord, game, "campaign")
 
         discord.update_channel_parent.assert_called_once_with("chan_1", "dest")
@@ -254,7 +254,7 @@ class TestMoveGameChannel:
         discord.get_channel.return_value = {"parent_id": "untracked"}
         game = MagicMock(channel="chan_1")
 
-        with patch("website.services.channel.db.session.commit"):
+        with patch("core.services.channel.db.session.commit"):
             service.move_game_channel(discord, game, "campaign")
 
         mock_repo.decrement_size.assert_not_called()
@@ -303,10 +303,10 @@ class TestMoveGameChannel:
 
         with (
             patch(
-                "website.services.channel.db.session.commit",
+                "core.services.channel.db.session.commit",
                 side_effect=SQLAlchemyError("db down"),
             ),
-            patch("website.services.channel.db.session.rollback") as rollback,
+            patch("core.services.channel.db.session.rollback") as rollback,
         ):
             with pytest.raises(SQLAlchemyError):
                 service.move_game_channel(discord, game, "campaign")

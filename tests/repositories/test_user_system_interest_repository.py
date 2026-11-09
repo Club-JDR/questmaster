@@ -1,6 +1,6 @@
+from core.models import UserSystemInterest
+from core.repositories.user_system_interest import UserSystemInterestRepository
 from tests.factories import SystemFactory, UserFactory
-from website.models import UserSystemInterest
-from website.repositories.user_system_interest import UserSystemInterestRepository
 
 
 class TestUserSystemInterestRepository:

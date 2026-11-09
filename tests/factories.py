@@ -16,8 +16,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from uuid import uuid4
 
-from tests.constants import TEST_ADMIN_USER_ID
-from website.models import (
+from core.models import (
     AppLog,
     Channel,
     DiscordMessage,
@@ -32,7 +31,8 @@ from website.models import (
     UserTrophy,
     Vtt,
 )
-from website.utils.timezone import APP_TIMEZONE
+from core.utils.timezone import APP_TIMEZONE
+from tests.constants import TEST_ADMIN_USER_ID
 
 
 def _unique_id():

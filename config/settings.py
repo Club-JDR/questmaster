@@ -86,7 +86,7 @@ class Settings:
     SESSION_COOKIE_SECURE = os.environ.get("QM_SESSION_COOKIE_SECURE", "1") == "1"
     SESSION_COOKIE_SAMESITE = "Lax"
 
-    # Logging (see website/logging_config/)
+    # Logging (see core/logging_config/)
     LOG_FORMAT = os.environ.get("QM_LOG_FORMAT", "human")  # "human" or "json"
     LOG_LEVEL = os.environ.get("QM_LOG_LEVEL", "INFO")
     DB_LOG_LEVEL = os.environ.get("QM_DB_LOG_LEVEL", "INFO")

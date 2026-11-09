@@ -69,13 +69,13 @@ jobs:
         run: uv sync --frozen --no-build --no-install-project --extra lint
 
       - name: Lint with Ruff
-        run: uv run --no-sync --no-build ruff check website/ config/ tests/
+        run: uv run --no-sync --no-build ruff check core/ website/ config/ tests/
 
       - name: Check formatting with Ruff
-        run: uv run --no-sync --no-build ruff format --check website/ config/ tests/
+        run: uv run --no-sync --no-build ruff format --check core/ website/ config/ tests/
 
       - name: Lint with docstrings with pydoclint
-        run: uv run --no-sync --no-build pydoclint website/
+        run: uv run --no-sync --no-build pydoclint core/ website/
 
   tests:
     name: Run Tests
@@ -162,14 +162,14 @@ jobs:
             app-test \
             python -m pytest tests/ \
               --drop-db \
-              --cov website \
+              --cov core --cov website \
               --cov-report xml:test-results/coverage.xml \
               --junitxml=test-results/junit.xml
 
       - name: Fix coverage paths for SonarCloud
         run: |
           sudo chmod -R 777 test-results/
-          sed -i 's|<source>/github/workspace/website|<source>website|' test-results/coverage.xml
+          sed -i -e 's|<source>/github/workspace/website|<source>website|' -e 's|<source>/github/workspace/core|<source>core|' test-results/coverage.xml
 
       - name: SonarCloud Scan
         uses: SonarSource/sonarqube-scan-action@e805d875275f728fac1885b413934be6d7c63f65 # v8

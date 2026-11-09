@@ -12,7 +12,7 @@ from flask import Blueprint, render_template, request, session
 
 # Local imports
 from config.constants import MSG_ADMIN_ACCESS_REQUIRED
-from website.exceptions import UnauthorizedError
+from core.exceptions import UnauthorizedError
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 

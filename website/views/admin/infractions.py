@@ -12,10 +12,10 @@ from config.constants import (
     INFRACTION_SEVERITY_LABELS,
     INFRACTION_SEVERITY_REMINDER,
 )
-from website.exceptions import NotFoundError, ValidationError
-from website.services.moderation import ModerationService
-from website.services.user import UserService
-from website.utils.timezone import parse_wall_clock_datetime
+from core.exceptions import NotFoundError, ValidationError
+from core.services.moderation import ModerationService
+from core.services.user import UserService
+from core.utils.timezone import parse_wall_clock_datetime
 from website.views.admin import admin_bp, get_list_params
 from website.views.auth import require_permission
 

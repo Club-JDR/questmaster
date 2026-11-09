@@ -8,10 +8,10 @@ from config.constants import (
     INFRACTION_SEVERITY_REMINDER,
     INFRACTION_SEVERITY_WARNING,
 )
+from core.exceptions import NotFoundError, ValidationError
+from core.models import Infraction
+from core.services.moderation import ModerationService
 from tests.factories import InfractionFactory, UserFactory
-from website.exceptions import NotFoundError, ValidationError
-from website.models import Infraction
-from website.services.moderation import ModerationService
 
 
 class TestModerationService:
