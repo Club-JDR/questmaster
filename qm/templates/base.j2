@@ -18,7 +18,9 @@
   {% for url in asset_css('assets/js/main.js') %}
   <link rel="stylesheet" href="{{ url }}">
   {% endfor %}
-  <script src="{{ asset('assets/js/main.js') }}"></script>
+  {# Vite bundles are ES modules: always load them with type="module" (own scope). As classic
+     scripts their minified top-level names collide (this broke the theme toggle). #}
+  <script type="module" src="{{ asset('assets/js/main.js') }}"></script>
   <title>QuestMaster - {% block title %}Accueil{% endblock %}</title>
   {% endblock %}
 </head>
@@ -285,7 +287,7 @@
     isGM: {% if payload.get('is_gm') %} true{% else %} false{% endif %}
     };
   </script>
-  <script src="{{ asset('assets/js/intro-manager.js') }}"></script>
+  <script type="module" src="{{ asset('assets/js/intro-manager.js') }}"></script>
   <script>
     // WCAG 4.1.2: mirror open/closed state onto the DaisyUI focus-dropdowns
     // (user menu + mobile hamburger). The <details>/<summary> nav menus convey
