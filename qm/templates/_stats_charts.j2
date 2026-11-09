@@ -6,29 +6,56 @@
    WCAG 2.2 AA. The Sessions/Annonces toggle is wired client-side by switching
    the `data-statpane` panes (dashboard.js / stats.js).
 
-   Calendar colours: blue = campagne/MJ, green = one shot/joueur·euse. #}
+   Calendar colours: blue = campagne/MJ, green = one shot/joueur·euse.
+   Same values as the color-* utilities in assets/css/main.css. #}
 
-{% set C_BLUE = 'oklch(61.302% 0.202 261.294)' %}
-{% set C_GREEN = 'oklch(64.8% 0.15 160)' %}
+{% set C_BLUE = 'oklch(64% 0.14 255)' %}
+{% set C_GREEN = 'oklch(68% 0.135 152)' %}
 {# Restriction palette: green (tout public) → yellow (16+) → red (18+). #}
-{% set C_YELLOW = 'oklch(79.5% 0.162 86)' %}
-{% set C_RED = 'oklch(63.7% 0.208 25.331)' %}
+{% set C_YELLOW = 'oklch(86% 0.15 98)' %}
+{% set C_RED = 'oklch(64% 0.19 18)' %}
 
-{% macro rythme(mode, hidden, months, values) %}
+{# Monthly activity. `split` ({"oneshot": [...], "campaign": [...]}, from the
+   service's rythme.by_type[mode]) stacks each bar green (OS, bottom) / blue
+   (campagne, top) like the "Type" donut. Without it (e.g. a stats dict cached
+   before the split existed) the bars fall back to a single neutral colour. #}
+{% macro rythme(mode, hidden, months, values, split=None) %}
 {% set maxv = (values | max) or 1 %}
-<div data-statpane="{{ mode }}" class="{{ 'hidden' if hidden }}" role="img"
-  aria-label="Activité des 12 derniers mois ({{ mode }})">
-  <div class="flex items-end gap-1 h-16">
-    {% for v in values %}
-    <div class="flex-1 flex flex-col items-center justify-end h-full" title="{{ months[loop.index0] }} : {{ v }}">
-      <span class="text-[0.55rem] font-mono text-base-content/60 leading-none mb-0.5">{{ v }}</span>
-      <div class="w-full bg-primary/70 rounded-t" style="height: {{ (v / maxv * 100) | round }}%"></div>
+{% set unit = 'sessions' if mode == 'sessions' else 'annonces' %}
+{%- set summary -%}
+  {%- for v in values -%}
+  {{ months[loop.index0] }} : {{ v }}{% if split %} ({{ split.oneshot[loop.index0] }} OS, {{ split.campaign[loop.index0] }} campagne){% endif %}{{ ', ' if not loop.last }}
+  {%- endfor -%}
+{%- endset %}
+<div data-statpane="{{ mode }}" class="{{ 'hidden' if hidden }}">
+  <div role="img" aria-label="Activité des 12 derniers mois, en {{ unit }} : {{ summary }}">
+    <div class="flex items-end gap-1 h-16">
+      {% for v in values %}
+      {% set i = loop.index0 %}
+      <div class="flex-1 flex flex-col items-center justify-end h-full"
+        title="{{ months[i] }} : {{ v }}{% if split %} ({{ split.oneshot[i] }} OS, {{ split.campaign[i] }} campagne){% endif %}">
+        <span class="text-[0.55rem] font-mono text-base-content/60 leading-none mb-0.5">{{ v }}</span>
+        {% if split %}
+        <div class="w-full flex flex-col rounded-t overflow-hidden" style="height: {{ (v / maxv * 100) | round }}%">
+          <div style="flex-grow: {{ split.campaign[i] }}; background: {{ C_BLUE }}"></div>
+          <div style="flex-grow: {{ split.oneshot[i] }}; background: {{ C_GREEN }}"></div>
+        </div>
+        {% else %}
+        <div class="w-full bg-base-content/30 rounded-t" style="height: {{ (v / maxv * 100) | round }}%"></div>
+        {% endif %}
+      </div>
+      {% endfor %}
     </div>
-    {% endfor %}
+    <div class="flex gap-1 mt-1">
+      {% for m in months %}<div class="flex-1 text-center text-[0.5rem] leading-none tracking-tighter text-base-content/50">{{ m }}</div>{% endfor %}
+    </div>
   </div>
-  <div class="flex gap-1 mt-1">
-    {% for m in months %}<div class="flex-1 text-center text-[0.5rem] leading-none tracking-tighter text-base-content/50">{{ m }}</div>{% endfor %}
+  {% if split %}
+  <div class="flex flex-wrap justify-center gap-x-2 mt-1 text-[0.7rem]" aria-hidden="true">
+    <span><span class="inline-block size-2 rounded-full align-middle" style="background: {{ C_GREEN }}"></span> OS</span>
+    <span><span class="inline-block size-2 rounded-full align-middle" style="background: {{ C_BLUE }}"></span> Campagne</span>
   </div>
+  {% endif %}
 </div>
 {% endmacro %}
 

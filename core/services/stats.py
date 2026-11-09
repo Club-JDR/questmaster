@@ -21,6 +21,7 @@ from config.constants import (
     DEFAULT_AVATAR,
     GAME_TYPE_CAMPAIGN,
     GAME_TYPE_ONESHOT,
+    GAME_TYPES,
     RESTRICTION_LABELS,
     STATS_TOP_GLOBAL,
 )
@@ -276,6 +277,12 @@ class StatsService:
         (aware) start happens to fall on — a session just after midnight
         Paris time can be the previous UTC calendar day, which would
         otherwise misfile it into the wrong month near a boundary.
+
+        Returns:
+            ``labels`` (``MM/YY``), the per-month totals ``sessions`` and
+            ``parties``, and ``by_type``: the same two series split per game
+            type (``{"sessions": {"oneshot": [...], "campaign": [...]}, ...}``),
+            drawn as stacked bars matching the "Type" donut.
         """
         months_meta = []
         local_now = to_local(now)
@@ -285,22 +292,23 @@ class StatsService:
             months_meta.append((d.year, d.month))
 
         index = {ym: i for i, ym in enumerate(months_meta)}
-        sessions = [0] * DASHBOARD_RYTHME_MONTHS
-        games_per_month = [set() for _ in range(DASHBOARD_RYTHME_MONTHS)]
+        sessions = {t: [0] * DASHBOARD_RYTHME_MONTHS for t in GAME_TYPES}
+        games = {t: [set() for _ in range(DASHBOARD_RYTHME_MONTHS)] for t in GAME_TYPES}
 
         for game, _ in all_games:
             for s in game.sessions:
                 local_start = to_local(s.start)
-                key = (local_start.year, local_start.month)
-                i = index.get(key)
+                i = index.get((local_start.year, local_start.month))
                 if i is not None:
-                    sessions[i] += 1
-                    games_per_month[i].add(game.id)
+                    sessions[game.type][i] += 1
+                    games[game.type][i].add(game.id)
 
+        parties = {t: [len(month) for month in games[t]] for t in GAME_TYPES}
         return {
             "labels": [f"{m:02d}/{y % 100:02d}" for y, m in months_meta],
-            "sessions": sessions,
-            "parties": [len(s) for s in games_per_month],
+            "sessions": [sum(month) for month in zip(*sessions.values(), strict=True)],
+            "parties": [sum(month) for month in zip(*parties.values(), strict=True)],
+            "by_type": {"sessions": sessions, "parties": parties},
         }
 
     @staticmethod

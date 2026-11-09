@@ -117,8 +117,9 @@ the app-wide /stats page; the agenda-specific session_row stays here. #}
 
       <div>
         <h3 class="text-sm font-bold mb-1 text-center">Rythme (12 derniers mois)</h3>
-        {{ rythme("sessions", False, stats.rythme.labels, stats.rythme.sessions) }}
-        {{ rythme("parties", True, stats.rythme.labels, stats.rythme.parties) }}
+        {% set by_type = stats.rythme.get("by_type", {}) %}
+        {{ rythme("sessions", False, stats.rythme.labels, stats.rythme.sessions, by_type.get("sessions")) }}
+        {{ rythme("parties", True, stats.rythme.labels, stats.rythme.parties, by_type.get("parties")) }}
       </div>
 
       <div class="divider my-0"></div>

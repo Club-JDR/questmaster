@@ -127,6 +127,25 @@ class TestStatsService:
         assert len(rythme["sessions"]) == 12
         assert len(rythme["parties"]) == 12
 
+    def test_rythme_split_by_type(self, db_session, default_system):
+        """Each month's total is the sum of its one-shot and campaign parts."""
+        user, *_ = _build_scenario(db_session, default_system)
+        # Pin "now" so the PAST sessions (Jan 2026) stay inside the 12-month window.
+        with patch(
+            "core.services.stats.now_utc",
+            return_value=datetime(2026, 6, 1, tzinfo=timezone.utc),
+        ):
+            rythme = StatsService().get_dashboard_stats(user.id, 10)["stats"]["rythme"]
+
+        for series in ("sessions", "parties"):
+            split = rythme["by_type"][series]
+            assert set(split) == {"oneshot", "campaign"}
+            totals = [os + camp for os, camp in zip(split["oneshot"], split["campaign"])]
+            assert totals == rythme[series]
+        # Scenario: one past session in the campaign (GM) and one in the one-shot (player).
+        assert sum(rythme["by_type"]["sessions"]["campaign"]) == 1
+        assert sum(rythme["by_type"]["sessions"]["oneshot"]) == 1
+
     def test_badge_count(self, db_session, default_system):
         user, *_ = _build_scenario(db_session, default_system)
         # Use a seeded trophy id to avoid trophy-sequence collisions in the shared DB.

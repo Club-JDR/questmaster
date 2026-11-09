@@ -66,8 +66,9 @@ keyboard-operable and accessible (role=tab / role=tabpanel). #}
         <div class="card-body">
           <h2 class="card-title justify-center text-base"><i class="ph ph-wave-sine"></i> Activité (12 mois)</h2>
           <div class="mt-2">
-            {{ rythme("sessions", False, overview.rythme.labels, overview.rythme.sessions) }}
-            {{ rythme("parties", True, overview.rythme.labels, overview.rythme.parties) }}
+            {% set by_type = overview.rythme.get("by_type", {}) %}
+            {{ rythme("sessions", False, overview.rythme.labels, overview.rythme.sessions, by_type.get("sessions")) }}
+            {{ rythme("parties", True, overview.rythme.labels, overview.rythme.parties, by_type.get("parties")) }}
           </div>
         </div>
       </div>
