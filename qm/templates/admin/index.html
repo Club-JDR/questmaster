@@ -8,9 +8,10 @@
   Panneau d'administration. Choisissez une section ci-dessous ou dans le menu latéral.
 </p>
 
-<div class="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4 items-start">
+{# auto-rows-fr: every card as tall as the tallest one, whatever its row. #}
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 auto-rows-fr gap-4">
   {% for group in admin_groups %}
-  <section class="card bg-base-100 shadow-md" aria-labelledby="admin-group-{{ loop.index }}">
+  <section class="card bg-base-100 shadow-md h-full" aria-labelledby="admin-group-{{ loop.index }}">
     <div class="card-body p-4 gap-2">
       <h2 id="admin-group-{{ loop.index }}" class="card-title text-lg">
         <i class="ph {{ group.icon }} text-primary" aria-hidden="true"></i> {{ group.label }}
