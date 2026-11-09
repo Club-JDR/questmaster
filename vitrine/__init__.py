@@ -3,7 +3,7 @@
 A second Flask app next to QuestMaster (``qm``), sharing the ``core`` domain
 package, the database and Redis. It is read-only on QuestMaster data, has no
 admin, API, Discord bot or scheduler, and never runs migrations: QuestMaster
-owns the schema (see WEBSITE.md).
+owns the schema.
 """
 
 import os

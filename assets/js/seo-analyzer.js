@@ -1,7 +1,7 @@
 // Live SEO analysis for the public site's content editor (pages, news).
 //
-// Runs entirely in the browser: no network call, no API key. Rules follow
-// WEBSITE.md § 5.3 (a Yoast-like checklist adapted to French). Pure functions
+// Runs entirely in the browser: no network call, no API key. Rules are a
+// Yoast-like checklist adapted to French. Pure functions
 // are exported so they can be reused or tested; the DOM wiring lives in
 // site-editor.js.
 
