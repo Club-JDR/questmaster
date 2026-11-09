@@ -4,6 +4,6 @@
   --fc-classic-button: var(--color-primary);
   --fc-classic-button-border: var(--color-primary);
   --fc-classic-button-foreground: var(--color-primary-content);
-  --fc-classic-button-strong: color-mix(in oklab, var(--color-primary) 85%, black);
-  --fc-classic-button-strong-border: color-mix(in oklab, var(--color-primary) 85%, black);
+  --fc-classic-button-strong: color-mix(in oklab, var(--color-primary) 80%, var(--color-base-content));
+  --fc-classic-button-strong-border: color-mix(in oklab, var(--color-primary) 80%, var(--color-base-content));
 }

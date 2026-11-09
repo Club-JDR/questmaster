@@ -7,6 +7,15 @@
 @import "@fontsource/atkinson-hyperlegible/latin-700.css";
 @plugin "@tailwindcss/typography";
 
+/* ── Shadows tinted with Nuit ─────────────────────────────────────────────────
+   Tailwind's default shadows are pure black, which reads as a grey halo on the
+   warm Ivoire surfaces. Same geometry, Nuit hue, slightly lower alpha. */
+@theme {
+  --shadow-sm: 0 1px 3px 0 oklch(18.75% 0.059 300.81 / 0.08), 0 1px 2px -1px oklch(18.75% 0.059 300.81 / 0.06);
+  --shadow-md: 0 4px 6px -1px oklch(18.75% 0.059 300.81 / 0.08), 0 2px 4px -2px oklch(18.75% 0.059 300.81 / 0.06);
+  --shadow-lg: 0 10px 15px -3px oklch(18.75% 0.059 300.81 / 0.08), 0 4px 6px -4px oklch(18.75% 0.059 300.81 / 0.06);
+}
+
 /* ── Fixed semantic colors (theme-independent) ────────────────────────────────
    Hardcoded values so these utilities are unaffected by theme changes.
    Same hue families users know (green one-shot/joueur, blue campagne/MJ,
@@ -201,6 +210,35 @@
   color: var(--color-warning-accent);
 }
 
+/* Stat-tile icons: Nuit icon on a disc in the theme secondary, like the
+   "Suivre en spectateur" button: Or in light, banner lavender in dark. Never
+   the primary, so it always differs from the stat number below it. Solid Or
+   was too loud on light cards, so light mixes it with the card colour
+   (--stat-icon-mix). Sized from the icon's font. */
+@utility stat-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 1.9em;
+  height: 1.9em;
+  border-radius: 9999px;
+  background-color: color-mix(
+    in oklab,
+    var(--stat-icon-color, var(--color-secondary)) var(--stat-icon-mix),
+    var(--color-base-100)
+  );
+  color: var(--color-secondary-content);
+}
+
+/* Role variants (same fixed hues as color-campaign / color-oneshot): MJ blue,
+   joueur·euse green. Nuit icon on either fill ≥ 5.6:1. */
+@utility stat-icon-campaign {
+  --stat-icon-color: oklch(64% 0.14 255);
+}
+
+@utility stat-icon-oneshot {
+  --stat-icon-color: oklch(68% 0.135 152);
+}
+
 /* ── Markdown rendering (game description/complement) ────────────────────────
    Minimal, theme-aware override of @tailwindcss/typography's `prose` colors so
    rendered Markdown follows the active DaisyUI theme instead of its own
@@ -388,8 +426,17 @@ main h1 > i.ph {
     font-family: "Atkinson Hyperlegible", system-ui, sans-serif;
   }
 
+  /* Short Or underline: decorative brand accent (Or is never used as text on
+     Ivoire, 1.7:1). Centred under centred titles. */
   main h2:not(.card-title) {
     color: var(--color-primary);
+    padding-bottom: 0.4rem;
+    background: linear-gradient(var(--color-accent), var(--color-accent)) left bottom / 2.75rem 3px
+      no-repeat;
+  }
+
+  main h2.text-center:not(.card-title) {
+    background-position: center bottom;
   }
 }
 
@@ -406,6 +453,71 @@ main h1 > i.ph {
 
   & > i.ph:first-child {
     color: var(--color-primary);
+  }
+}
+
+/* ── Page backdrop (qm/templates/_backdrop.j2) ────────────────────────────────
+   Club banner reminders behind the content: a corner-to-corner haze in the
+   banner's colours (Or top-left → orange → red → Violet bottom-right) and ten
+   faint dice outlines in the margins. Fixed to the window, decorative only
+   (aria-hidden, pointer-events off). `body` isolates so the negative z-index
+   layer paints above the body background but under all page content.
+   Dice inks and haze strength are per theme (--color-dice-*, --backdrop-haze). */
+body {
+  isolation: isolate;
+}
+
+.qm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.qm-haze {
+  position: absolute;
+  inset: 0;
+  opacity: var(--backdrop-haze);
+  background:
+    radial-gradient(45% 40% at 0% 0%, oklch(79% 0.14 76 / 0.55), transparent 75%),
+    radial-gradient(45% 40% at 100% 100%, oklch(42% 0.19 298 / 0.32), transparent 75%),
+    linear-gradient(
+      135deg,
+      oklch(79% 0.14 76 / 0.4) 0%,
+      oklch(72% 0.18 55 / 0.22) 25%,
+      oklch(60% 0.22 25 / 0.1) 48%,
+      oklch(42% 0.19 298 / 0.14) 72%,
+      oklch(52% 0.17 298 / 0.3) 100%
+    );
+}
+
+.qm-die {
+  position: absolute;
+  width: var(--die-size);
+  height: var(--die-size);
+  transform: rotate(var(--die-rotate));
+}
+
+.qm-die-violet {
+  color: var(--color-dice-violet);
+}
+
+.qm-die-gold {
+  color: var(--color-dice-gold);
+}
+
+/* Dice only where there are margins to hold them: the five corner dice from
+   md up, the five extra (further-in) dice on wide screens only. */
+@media (width < 48rem) {
+  .qm-die {
+    display: none;
+  }
+}
+
+@media (width < 80rem), (height < 45rem) {
+  .qm-die-extra {
+    display: none;
   }
 }
 
@@ -439,13 +551,15 @@ html {
      primary (chosen over muted plum, Nuit and bronze after live trials), Or
      accent. Game-type / role colors stay on their own fixed
      utilities (color-oneshot, color-campaign, …) and never follow primary. */
-  --color-base-100: oklch(97.5% 0.006 75);
-  --color-base-200: oklch(94% 0.009 75);
-  --color-base-300: oklch(84% 0.014 75);
-  --color-base-content: oklch(20% 0.045 300);
+  /* base-200 (page) = brand Ivoire exactly; base-100 (cards) a warm near-white. */
+  --color-base-100: oklch(99.2% 0.003 75);
+  --color-base-200: oklch(96.24% 0.006 75.41);
+  --color-base-300: oklch(88% 0.012 75);
+  --color-base-content: oklch(18.75% 0.059 300.81);
   --color-primary: oklch(37.36% 0.181 300.45);
   --color-primary-content: oklch(96.24% 0.006 75.41);
-  --color-secondary: oklch(92% 0.004 286.32);
+  /* Secondary = Or (Nuit text 9.7:1) — the old zinc grey looked disabled. */
+  --color-secondary: oklch(79.46% 0.12 76.1);
   --color-secondary-content: oklch(18.75% 0.059 300.81);
   --color-accent: oklch(79.46% 0.12 76.1);
   --color-accent-content: oklch(18.75% 0.059 300.81);
@@ -466,6 +580,11 @@ html {
   --color-info-accent: oklch(50% 0.09 228);
   --color-success-accent: oklch(50% 0.11 152);
   --color-warning-accent: oklch(51% 0.1 85);
+  --stat-icon-mix: 40%;
+  /* Page backdrop (light): faint Violet / deep-gold dice, haze at 60%. */
+  --color-dice-violet: oklch(37.36% 0.181 300.45 / 0.13);
+  --color-dice-gold: oklch(61% 0.13 68 / 0.28);
+  --backdrop-haze: 0.6;
 }
 
 @plugin "daisyui/theme" {
@@ -480,7 +599,10 @@ html {
   --color-base-content: oklch(96.24% 0.006 75.41);
   --color-primary: oklch(79.46% 0.12 76.1);
   --color-primary-content: oklch(18.75% 0.059 300.81);
-  --color-secondary: oklch(92% 0.004 286.32);
+  /* Secondary = the banner's lavender (#b39dea): mirrors light mode (Violet
+     primary / Or secondary → Or primary / light-violet secondary). Nuit text
+     8.0:1; 6.1:1 against base-100. Replaces the old zinc grey. */
+  --color-secondary: oklch(74.39% 0.111 296.74);
   --color-secondary-content: oklch(18.75% 0.059 300.81);
   --color-accent: oklch(79.46% 0.12 76.1);
   --color-accent-content: oklch(18.75% 0.059 300.81);
@@ -501,6 +623,11 @@ html {
   --color-info-accent: oklch(72% 0.1 228);
   --color-success-accent: oklch(70% 0.12 152);
   --color-warning-accent: oklch(84% 0.13 95);
+  --stat-icon-mix: 100%;
+  /* Page backdrop (dark): Violet vanishes on Nuit, so Ivoire / Or dice; softer haze. */
+  --color-dice-violet: oklch(96.24% 0.006 75.41 / 0.08);
+  --color-dice-gold: oklch(79.46% 0.12 76.1 / 0.14);
+  --backdrop-haze: 0.36;
 }
 
 /* ── FullCalendar (calendar.j2) ───────────────────────────────────────────────

@@ -50,23 +50,23 @@
 
         {# Status #}
         <div class="join" role="group" aria-label="Statut">
-          <label class="join-item btn btn-sm has-[:checked]:btn-neutral">
+          <label class="join-item btn btn-sm has-[:checked]:btn-primary">
             <input type="checkbox" name="open" id="open" class="sr-only"
               {% if request.args.get('open') or not has_status_filter %}checked{% endif %}>
             Ouvertes
           </label>
-          <label class="join-item btn btn-sm has-[:checked]:btn-neutral">
+          <label class="join-item btn btn-sm has-[:checked]:btn-primary">
             <input type="checkbox" name="closed" id="closed" class="sr-only"
               {% if request.args.get('closed') or (is_my_games_view and not has_status_filter) %}checked{% endif %}>
             Complètes
           </label>
-          <label class="join-item btn btn-sm has-[:checked]:btn-neutral">
+          <label class="join-item btn btn-sm has-[:checked]:btn-primary">
             <input type="checkbox" name="archived" id="archived" class="sr-only"
               {% if request.args.get('archived') or (is_my_games_view and not has_status_filter) %}checked{% endif %}>
             Archivées
           </label>
           {% if payload['is_gm'] or payload['is_admin'] %}
-          <label class="join-item btn btn-sm has-[:checked]:btn-neutral">
+          <label class="join-item btn btn-sm has-[:checked]:btn-primary">
             <input type="checkbox" name="draft" id="draft" class="sr-only"
               {% if request.args.get('draft') or (is_my_games_view and not has_status_filter) %}checked{% endif %}>
             Brouillons

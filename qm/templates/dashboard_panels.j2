@@ -30,7 +30,7 @@ the app-wide /stats page; the agenda-specific session_row stays here. #}
   <span
     class="badge badge-xs shrink-0 {{ 'badge-ghost' if muted else (
       'color-campaign' if s.role == 'MJ' else (
-      'badge-success' if s.role == 'Joueur·euse' else 'badge-info')) }}">
+      'badge-success' if s.role == 'Joueur·euse' else 'badge-outline')) }}">
     {% if s.role == 'MJ' %}<i class="ph ph-crown"></i>
     {% elif s.role == 'Joueur·euse' %}<i class="ph ph-user"></i>
     {% else %}<i class="ph ph-eye"></i>{% endif %}
@@ -77,24 +77,24 @@ the app-wide /stats page; the agenda-specific session_row stays here. #}
         <h3 class="text-sm font-bold mb-1 text-center">Vue d'ensemble</h3>
         <div class="grid grid-cols-2 gap-1.5 text-center">
           <div class="rounded-box p-1.5">
-            <i class="ph ph-hourglass text-lg text-base-content/40" aria-hidden="true"></i>
+            <i class="ph ph-hourglass text-lg stat-icon mb-1" aria-hidden="true"></i>
             <div class="text-xl font-black text-primary leading-tight">~{{ stats.play_hours_total }} h</div>
             <div class="text-xs text-base-content/60">Temps de jeu</div>
             <div class="text-[0.65rem] text-base-content/50">~{{ stats.play_hours_player }} h joueur·euse · ~{{
               stats.play_hours_gm }} h MJ</div>
           </div>
           <div class="rounded-box p-1.5">
-            <i class="ph ph-trophy text-lg text-base-content/40" aria-hidden="true"></i>
+            <i class="ph ph-trophy text-lg stat-icon mb-1" aria-hidden="true"></i>
             <div class="text-xl font-black text-primary leading-tight">{{ stats.badges }}</div>
             <div class="text-xs text-base-content/60">Badges</div>
           </div>
           <div class="rounded-box p-1.5">
-            <i class="ph ph-dice-five text-lg text-base-content/40" aria-hidden="true"></i>
+            <i class="ph ph-dice-five text-lg stat-icon mb-1" aria-hidden="true"></i>
             <div class="text-xl font-black text-primary leading-tight">{{ stats.games_count }}</div>
             <div class="text-xs text-base-content/60">Annonces</div>
           </div>
           <div class="rounded-box p-1.5">
-            <i class="ph ph-calendar-check text-lg text-base-content/40" aria-hidden="true"></i>
+            <i class="ph ph-calendar-check text-lg stat-icon mb-1" aria-hidden="true"></i>
             <div class="text-xl font-black text-primary leading-tight">{{ stats.sessions_count }}</div>
             <div class="text-xs text-base-content/60">Sessions</div>
           </div>
@@ -135,22 +135,22 @@ the app-wide /stats page; the agenda-specific session_row stays here. #}
         <h3 class="text-sm font-bold mb-1 text-center">Réseau</h3>
         <div class="grid grid-cols-2 gap-2 text-center">
           <button type="button"
-            class="flex items-center justify-center gap-2 rounded-box p-1.5 hover:bg-base-200 transition-colors"
+            class="flex flex-col items-center rounded-box p-1.5 hover:bg-base-200 transition-colors"
             onclick="document.getElementById('gmModal').showModal()" aria-haspopup="dialog" {{ 'disabled' if not
             stats.network.gm_count }}>
-            <i class="ph ph-crown text-lg text-campaign" aria-hidden="true"></i>
-            <div class="text-left">
-              <div class="text-lg font-black text-campaign-accent leading-none">{{ stats.network.gm_count }}</div>
+            <i class="ph ph-crown text-lg stat-icon stat-icon-campaign mb-1" aria-hidden="true"></i>
+            <div>
+              <div class="text-xl font-black text-campaign-accent leading-tight">{{ stats.network.gm_count }}</div>
               <div class="text-xs text-base-content/60">MJ différents</div>
             </div>
           </button>
           <button type="button"
-            class="flex items-center justify-center gap-2 rounded-box p-1.5 hover:bg-base-200 transition-colors"
+            class="flex flex-col items-center rounded-box p-1.5 hover:bg-base-200 transition-colors"
             onclick="document.getElementById('playerModal').showModal()" aria-haspopup="dialog" {{ 'disabled' if not
             stats.network.player_count }}>
-            <i class="ph ph-users-three text-lg text-success" aria-hidden="true"></i>
-            <div class="text-left">
-              <div class="text-lg font-black text-oneshot-accent leading-none">{{ stats.network.player_count }}</div>
+            <i class="ph ph-users-three text-lg stat-icon stat-icon-oneshot mb-1" aria-hidden="true"></i>
+            <div>
+              <div class="text-xl font-black text-oneshot-accent leading-tight">{{ stats.network.player_count }}</div>
               <div class="text-xs text-base-content/60">joueur·euses croisé·es</div>
             </div>
           </button>
