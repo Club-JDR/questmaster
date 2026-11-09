@@ -69,13 +69,13 @@ jobs:
         run: uv sync --frozen --no-build --no-install-project --extra lint
 
       - name: Lint with Ruff
-        run: uv run --no-sync --no-build ruff check core/ qm/ config/ tests/
+        run: uv run --no-sync --no-build ruff check core/ qm/ vitrine/ config/ tests/
 
       - name: Check formatting with Ruff
-        run: uv run --no-sync --no-build ruff format --check core/ qm/ config/ tests/
+        run: uv run --no-sync --no-build ruff format --check core/ qm/ vitrine/ config/ tests/
 
       - name: Lint with docstrings with pydoclint
-        run: uv run --no-sync --no-build pydoclint core/ qm/
+        run: uv run --no-sync --no-build pydoclint core/ qm/ vitrine/
 
   tests:
     name: Run Tests
@@ -162,14 +162,14 @@ jobs:
             app-test \
             python -m pytest tests/ \
               --drop-db \
-              --cov core --cov qm \
+              --cov core --cov qm --cov vitrine \
               --cov-report xml:test-results/coverage.xml \
               --junitxml=test-results/junit.xml
 
       - name: Fix coverage paths for SonarCloud
         run: |
           sudo chmod -R 777 test-results/
-          sed -i -e 's|<source>/github/workspace/qm|<source>qm|' -e 's|<source>/github/workspace/core|<source>core|' test-results/coverage.xml
+          sed -i -e 's|<source>/github/workspace/qm|<source>qm|' -e 's|<source>/github/workspace/core|<source>core|' -e 's|<source>/github/workspace/vitrine|<source>vitrine|' test-results/coverage.xml
 
       - name: SonarCloud Scan
         uses: SonarSource/sonarqube-scan-action@e805d875275f728fac1885b413934be6d7c63f65 # v8

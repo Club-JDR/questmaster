@@ -1,0 +1,57 @@
+{% extends "base.j2" %}
+{% set titre_page = post.seo_title or post.title %}
+{% set description_page = post.meta_description or post.excerpt or post.title %}
+{% set og_type = "article" %}
+{% set noindex = post.noindex %}
+
+{% block content %}
+<article>
+  <section class="fen-titre" aria-labelledby="titre">
+    <div class="conteneur">
+      <nav class="fil" aria-label="Fil d'Ariane">
+        <ol>
+          <li><a href="{{ url_for('site.home') }}">Accueil</a></li>
+          <li><a href="{{ url_for('site.list_posts') }}">Actualités</a></li>
+          <li aria-current="page">{{ post.title }}</li>
+        </ol>
+      </nav>
+      <h1 id="titre">{{ post.title }}</h1>
+      {% if post.excerpt %}<p class="chapo">{{ post.excerpt }}</p>{% endif %}
+    </div>
+  </section>
+
+  <div class="fenetre" aria-hidden="true"></div>
+
+  <div class="conteneur">
+    <div class="panneau">
+      <div class="article">
+        <p class="article-meta">
+          {% if post.author %}<span>Par {{ post.author.name }}</span>{% endif %}
+          <time datetime="{{ post.published_at.date().isoformat() }}">{{ post.published_at | date_fr }}</time>
+        </p>
+        <div class="prose">
+          {{ post.body_md | markdown }}
+        </div>
+      </div>
+    </div>
+  </div>
+</article>
+
+{% if related %}
+<section class="adhesion" aria-labelledby="a-lire-titre">
+  <div class="encart">
+    <h2 id="a-lire-titre">À lire aussi</h2>
+    <div class="actus">
+      {% for autre in related %}
+      <a class="actu" href="{{ url_for('site.show_post', slug=autre.slug) }}">
+        <time datetime="{{ autre.published_at.date().isoformat() }}">{{ autre.published_at | date_fr }}</time>
+        <b>{{ autre.title }}</b>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% else %}
+<div class="fenetre" aria-hidden="true"></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.j2" %}
+{% set titre_page = "Actualités" %}
+{% set description_page = "Les actualités du Club JDR : vie de l'association, événements et nouveautés." %}
+
+{% block content %}
+<section class="fen-titre" aria-labelledby="titre">
+  <div class="conteneur">
+    <nav class="fil" aria-label="Fil d'Ariane">
+      <ol>
+        <li><a href="{{ url_for('site.home') }}">Accueil</a></li>
+        <li aria-current="page">Actualités</li>
+      </ol>
+    </nav>
+    <h1 id="titre">Actualités</h1>
+    <p class="chapo">Vie de l'association, événements et nouveautés du club.</p>
+  </div>
+</section>
+
+<div class="fenetre" aria-hidden="true"></div>
+
+<div class="conteneur">
+  <section class="panneau" aria-label="Liste des actualités">
+    {% if posts %}
+    <div class="actus">
+      {% for post in posts %}
+      <a class="actu" href="{{ url_for('site.show_post', slug=post.slug) }}">
+        <time datetime="{{ post.published_at.date().isoformat() }}">{{ post.published_at | date_fr }}</time>
+        <b>{{ post.title }}</b>
+        {% if post.excerpt %}<span>{{ post.excerpt }}</span>{% endif %}
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="vide">Les premières actualités du nouveau site arrivent bientôt.</p>
+    {% endif %}
+  </section>
+</div>
+
+<div class="fenetre" aria-hidden="true"></div>
+{% endblock %}

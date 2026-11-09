@@ -1,0 +1,18 @@
+{% extends "base.j2" %}
+{% set titre_page = "Page introuvable" %}
+{% set noindex = true %}
+
+{% block content %}
+<section class="fen-titre" aria-labelledby="titre">
+  <div class="conteneur">
+    <p class="etiquette">Erreur 404</p>
+    <h1 id="titre">Cette page s'est perdue dans le donjon</h1>
+    <p class="chapo">Le lien est peut-être ancien, ou la page a été déplacée.</p>
+    <div class="actions">
+      <a class="btn btn-orange" href="{{ url_for('site.home') }}">Retour à l'accueil</a>
+      <a class="btn btn-contour" href="{{ url_for('site.list_posts') }}">Voir les actualités</a>
+    </div>
+  </div>
+</section>
+<div class="fenetre" aria-hidden="true"></div>
+{% endblock %}

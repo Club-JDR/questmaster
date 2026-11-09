@@ -16,6 +16,10 @@ services:
       - .env
     environment:
       - TAG=${TAG}
+      # Containers reach the databases by service name, whatever .env says
+      # (a local .env usually points at localhost for `flask run`).
+      - POSTGRES_HOST=db
+      - REDIS_HOST=redis
     depends_on:
       db:
         condition: service_healthy
@@ -42,8 +46,34 @@ services:
     environment:
       - TAG=${TAG}
       - QM_RUN_SCHEDULER=1
+      - POSTGRES_HOST=db
+      - REDIS_HOST=redis
     depends_on:
       app:
+        condition: service_healthy
+    links:
+      - db
+      - redis
+  # Public site (club-jdr.fr). Shares the database and Redis with QuestMaster
+  # but never migrates: it starts once `app` (which runs `flask db upgrade`) is
+  # healthy.
+  vitrine:
+    build:
+      context: .
+      target: vitrine
+    image: ghcr.io/club-jdr/club-jdr-site:${TAG:-latest}
+    ports:
+      - "8002:8000"
+    env_file:
+      - .env
+    environment:
+      - TAG=${TAG}
+      - POSTGRES_HOST=db
+      - REDIS_HOST=redis
+    depends_on:
+      app:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     links:
       - db

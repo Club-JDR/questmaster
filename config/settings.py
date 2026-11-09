@@ -93,6 +93,14 @@ class Settings:
     LOG_RETENTION_DAYS = int(os.environ.get("QM_LOG_RETENTION_DAYS", "30"))
     DISCORD_ERROR_WEBHOOK_URL = os.environ.get("DISCORD_ERROR_WEBHOOK_URL")
 
+    # Public site (vitrine/) ↔ QuestMaster cross-links. Each app runs on its own
+    # domain (club-jdr.fr / questmaster.club-jdr.fr) and links to the other.
+    QUESTMASTER_BASE_URL = os.environ.get(
+        "QUESTMASTER_BASE_URL", "https://questmaster.club-jdr.fr"
+    ).rstrip("/")
+    SITE_BASE_URL = os.environ.get("SITE_BASE_URL", "https://club-jdr.fr").rstrip("/")
+    DISCORD_INVITE_URL = os.environ.get("DISCORD_INVITE_URL", "https://discord.gg/")
+
     # Scheduler (see qm/scheduler.py). Only one process should run
     # background jobs; opt in per-process rather than defaulting on, so the web
     # workers never do (see the dedicated `scheduler` docker-compose service).

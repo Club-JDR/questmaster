@@ -1,0 +1,77 @@
+"""Club JDR public site (club-jdr.fr) application factory.
+
+A second Flask app next to QuestMaster (``qm``), sharing the ``core`` domain
+package, the database and Redis. It is read-only on QuestMaster data, has no
+admin, API, Discord bot or scheduler, and never runs migrations: QuestMaster
+owns the schema (see WEBSITE.md).
+"""
+
+import os
+import uuid
+from datetime import datetime
+
+from flask import Flask, g
+from werkzeug.middleware.proxy_fix import ProxyFix
+
+from config.settings import check_required_env_vars
+from core.extensions import cache, csrf, db
+from core.logging_config import configure_logging
+from core.web.assets import asset, asset_css
+from core.web.markdown import render_markdown
+from vitrine.filters import date_fr, jour_court, mois_court, numero_jour
+from vitrine.views import site_bp
+
+
+def create_app() -> Flask:
+    """Create and configure the public site application.
+
+    Returns:
+        Configured Flask application instance.
+    """
+    check_required_env_vars()
+
+    app = Flask(__name__)
+    app.url_map.strict_slashes = False
+    # Flask only autoescapes .html/.xml/.svg by default, never .j2 templates.
+    app.jinja_options = {"autoescape": True}
+    app.config.from_object("config.settings.Settings")
+    app.secret_key = os.environ.get("FLASK_AUTH_SECRET")
+
+    configure_logging(app)
+
+    @app.before_request
+    def assign_trace_id():
+        """Assign a unique trace ID to each request."""
+        g.trace_id = str(uuid.uuid4())
+
+    @app.after_request
+    def add_trace_id_to_response(response):
+        """Add the trace ID to the response headers."""
+        response.headers["X-Trace-ID"] = g.trace_id
+        return response
+
+    @app.context_processor
+    def inject_site_links():
+        """Expose cross-site links and the current year to every template."""
+        return {
+            "questmaster_url": app.config["QUESTMASTER_BASE_URL"],
+            "discord_url": app.config["DISCORD_INVITE_URL"],
+            "site_url": app.config["SITE_BASE_URL"],
+            "annee": datetime.now().year,
+        }
+
+    db.init_app(app)
+    cache.init_app(app)
+    csrf.init_app(app)
+
+    app.register_blueprint(site_bp)
+
+    app.add_template_filter(render_markdown, name="markdown")
+    app.add_template_filter(date_fr, name="date_fr")
+    app.add_template_filter(jour_court, name="jour_court")
+    app.add_template_filter(mois_court, name="mois_court")
+    app.add_template_filter(numero_jour, name="numero_jour")
+    app.jinja_env.globals.update(asset=asset, asset_css=asset_css)
+
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
+    return app

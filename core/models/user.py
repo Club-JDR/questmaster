@@ -203,6 +203,11 @@ class User(db.Model, SerializableMixin):
         self.is_player = False
         self.permissions = set()
 
+        if get_bot() is None:
+            # No Discord client in this process (the public site app): keep the
+            # name stored in the database instead of a placeholder profile.
+            return
+
         if not has_request_context():
             profile = get_user_profile(self.id)
             self.name = profile["name"]

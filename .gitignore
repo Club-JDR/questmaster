@@ -46,6 +46,7 @@ clubjdr.sql
 # Frontend build
 node_modules/
 qm/static/dist/
+vitrine/static/dist/
 
 # uv virtual environment
 .venv/

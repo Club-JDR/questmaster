@@ -3,7 +3,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY assets/ ./assets/
-COPY vite.config.js ./
+COPY vite.config.js vite.vitrine.config.js ./
 COPY qm/templates/ ./qm/templates/
 RUN npm run build
 
@@ -27,7 +27,8 @@ RUN uv export --frozen --no-emit-project -o /tmp/requirements.txt \
   && pip install --require-hashes --only-binary :all: --no-cache-dir --prefix=/install -r /tmp/requirements.txt
 
 
-FROM python:3.14-alpine3.23 AS base
+# Shared runtime: Python deps + the domain package used by every app.
+FROM python:3.14-alpine3.23 AS common
 WORKDIR /questmaster
 RUN apk add --no-cache \
   curl \
@@ -50,8 +51,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
   LC_ALL=fr_FR.UTF-8
 COPY --from=builder --chmod=555 /install /usr/local
 COPY --chmod=555 config ./config
-COPY --chmod=555 migrations/ ./migrations
 COPY --chmod=555 core/ ./core
+
+# QuestMaster (questmaster.club-jdr.fr): owns migrations, scheduler and bot.
+FROM common AS base
+COPY --chmod=555 migrations/ ./migrations
 COPY --chmod=555 qm/ ./qm
 COPY --chmod=555 wsgi_qm.py ./
 COPY --chmod=555 scheduler_entrypoint.py ./
@@ -62,6 +66,9 @@ COPY --from=ghcr.io/astral-sh/uv:0.12.7 /uv /bin/uv
 COPY pyproject.toml uv.lock ./
 RUN uv export --frozen --no-emit-project --extra test --extra lint -o /tmp/requirements-test.txt \
   && pip install --require-hashes --only-binary :all: --no-cache-dir -r /tmp/requirements-test.txt
+COPY --chmod=555 vitrine/ ./vitrine
+COPY --chmod=555 wsgi_vitrine.py ./
+COPY --from=frontend-builder --chmod=555 /app/vitrine/static/dist/ ./vitrine/static/dist/
 COPY --chmod=555 tests/ ./tests
 
 FROM base AS app
@@ -71,3 +78,15 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
   CMD curl -f http://localhost:8000/ || exit 1
 ENTRYPOINT ["/entrypoint.sh"]
+
+# Public site (club-jdr.fr): read-only on QuestMaster data, no migrations,
+# no scheduler, no Discord bot. Image: ghcr.io/club-jdr/club-jdr-site.
+FROM common AS vitrine
+COPY --chmod=555 vitrine/ ./vitrine
+COPY --chmod=555 wsgi_vitrine.py ./
+COPY --from=frontend-builder --chmod=555 /app/vitrine/static/dist/ ./vitrine/static/dist/
+USER questmaster
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+  CMD curl -f http://localhost:8000/healthz || exit 1
+ENTRYPOINT ["gunicorn", "--workers=2", "--threads=4", "--max-requests=1000", "--max-requests-jitter=100", "--bind", "0.0.0.0:8000", "wsgi_vitrine:app"]

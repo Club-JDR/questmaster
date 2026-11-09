@@ -9,6 +9,7 @@ from core.repositories.game_event import GameEventRepository
 from core.repositories.game_session import GameSessionRepository
 from core.repositories.infraction import InfractionRepository
 from core.repositories.permission_grant import PermissionGrantRepository
+from core.repositories.post import PostRepository
 from core.repositories.setting import SettingRepository
 from core.repositories.special_event import SpecialEventRepository
 from core.repositories.system import SystemRepository
@@ -30,6 +31,7 @@ __all__ = [
     "GameSessionRepository",
     "InfractionRepository",
     "PermissionGrantRepository",
+    "PostRepository",
     "SettingRepository",
     "SpecialEventRepository",
     "TrophyRepository",

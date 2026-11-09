@@ -33,12 +33,17 @@ qm/              # QuestMaster Flask application
   static/             #   Images and legacy JS; built assets output to static/dist/
   scheduler.py        #   APScheduler background jobs
   cli.py              #   Flask CLI commands
-tests/                # Pytest test suite (mirrors core/ and qm/)
+vitrine/              # Club JDR public site (club-jdr.fr), its own Flask app
+  views.py            #   Home page, news articles, health check
+  templates/          #   Jinja2 templates ("Panorama" design)
+  static/             #   Brand images; built assets output to static/dist/
+tests/                # Pytest test suite (mirrors core/, qm/ and vitrine/)
 migrations/           # Alembic database migrations
 config/               # App configuration
   settings.py         #   Flask settings (from environment variables)
   constants.py        #   Enums, Discord settings, pagination, routes
-wsgi_qm.py        # Entry point
+wsgi_qm.py            # QuestMaster entry point
+wsgi_vitrine.py       # Public site entry point
 ```
 
 ## Documentation

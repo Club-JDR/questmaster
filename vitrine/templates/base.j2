@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {%- set description_page = description_page | default("Le Club JDR rassemble des rôlistes de tous horizons autour de parties de jeu de rôle en one-shot et en campagne.") %}
+  <title>{% if titre_page is defined %}{{ titre_page }} · {% endif %}Club JDR</title>
+  <meta name="description" content="{{ description_page }}">
+  {% if noindex | default(false) %}<meta name="robots" content="noindex">{% endif %}
+  <link rel="canonical" href="{{ site_url }}{{ request.path }}">
+  <meta property="og:site_name" content="Club JDR">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:type" content="{{ og_type | default('website') }}">
+  <meta property="og:title" content="{{ titre_page | default('Club JDR') }}">
+  <meta property="og:description" content="{{ description_page }}">
+  <meta property="og:url" content="{{ site_url }}{{ request.path }}">
+  <meta property="og:image" content="{{ site_url }}{{ url_for('static', filename='img/og-image.jpg') }}">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
+  <link rel="stylesheet" href="{{ asset('assets/vitrine/css/main.css') }}">
+  <style>
+    :root { --illustration: url("{{ url_for('static', filename='img/illustration-1920.webp') }}"); }
+    @media (max-width: 1280px) { :root { --illustration: url("{{ url_for('static', filename='img/illustration-1280.webp') }}"); } }
+    @media (max-width: 768px) { :root { --illustration: url("{{ url_for('static', filename='img/illustration-768.webp') }}"); } }
+  </style>
+  {% block head %}{% endblock %}
+</head>
+<body>
+<div class="page">
+  <div class="fond-fixe" aria-hidden="true"></div>
+  <a href="#contenu" class="lien-evitement">Aller au contenu</a>
+
+  {% set accueil = url_for('site.home') %}
+  {% set actualites = url_for('site.list_posts') %}
+  <header class="entete">
+    <div class="entete-barre">
+      <a class="marque" href="{{ accueil }}">
+        <img src="{{ url_for('static', filename='img/logo-256.webp') }}" alt="" width="60" height="60">
+        <span>Club JDR</span>
+      </a>
+      <nav class="nav" aria-label="Navigation principale">
+        {% block nav_links %}
+        <a href="{{ accueil }}#club">Le club</a>
+        <a href="{{ actualites }}" {% if request.endpoint in ('site.list_posts', 'site.show_post') %}aria-current="page"{% endif %}>Actualités</a>
+        <a href="{{ questmaster_url }}/calendrier/">Calendrier
+          <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7"></path><path d="M8 7h9v9"></path></svg>
+          <span class="sr-only">(QuestMaster)</span>
+        </a>
+        <a href="#contact">Contact</a>
+        {% endblock %}
+      </nav>
+      <div class="entete-actions">
+        <a class="btn btn-petit btn-contour btn-discord-tete" href="{{ discord_url }}">
+          <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"></path></svg>
+          Discord
+        </a>
+        <a class="btn btn-petit btn-orange" href="{{ accueil }}#adherer">Adhérer</a>
+        <details class="menu-mobile">
+          <summary aria-label="Menu">
+            <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+          </summary>
+          <nav aria-label="Navigation principale (mobile)">
+            {{ self.nav_links() }}
+            <a class="menu-discord" href="{{ discord_url }}">Rejoindre le Discord</a>
+          </nav>
+        </details>
+      </div>
+    </div>
+  </header>
+
+  <main id="contenu" class="contenu">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer id="contact" class="pied">
+    <img src="{{ url_for('static', filename='img/logo-256.webp') }}" alt="Club JDR" width="80" height="80">
+    <nav aria-label="Pied de page">
+      <a href="{{ accueil }}#club">Le club</a>
+      <a href="{{ actualites }}">Actualités</a>
+      <a href="{{ questmaster_url }}/">QuestMaster</a>
+      <a href="{{ accueil }}#adherer">Adhérer</a>
+      <a href="{{ discord_url }}">Discord</a>
+    </nav>
+    <p>Club JDR, association loi 1901 · © {{ annee }}</p>
+  </footer>
+</div>
+</body>
+</html>
