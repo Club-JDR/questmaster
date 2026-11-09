@@ -229,6 +229,7 @@ svg.ico {
 }
 
 .marque span {
+  white-space: nowrap;
   font: 400 31px/1 var(--titre);
   letter-spacing: 0.5px;
   text-shadow: 0 1px 8px var(--nuit);
@@ -241,6 +242,7 @@ svg.ico {
 }
 
 .nav a {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -403,7 +405,7 @@ svg.ico {
   position: relative;
 }
 
-.menu-mobile summary {
+.menu-mobile > summary {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -421,7 +423,7 @@ svg.ico {
   display: none;
 }
 
-.menu-mobile nav {
+.menu-mobile > nav {
   position: absolute;
   top: 54px;
   right: 0;
@@ -873,8 +875,10 @@ svg.ico {
 .fen-titre {
   display: flex;
   align-items: flex-end;
-  min-height: 560px;
-  padding: 120px 0 48px;
+  /* Keeps a glimpse of the illustration without pushing the content below
+     the fold; the top padding clears the overlaid header. */
+  min-height: clamp(300px, 40vh, 400px);
+  padding: 120px 0 40px;
   background: linear-gradient(
     180deg,
     rgba(24, 11, 41, 0.1) 30%,
@@ -937,8 +941,14 @@ svg.ico {
   display: flex;
   flex-direction: column;
   gap: 20px;
+  /* Centred with auto margins, a flex item shrinks-to-fit its content
+     (up to 68ch) instead of the panel: pin it to the panel width so it can
+     never overflow on small screens. */
+  width: 100%;
+  min-width: 0;
   max-width: 68ch;
   margin: 0 auto;
+  overflow-wrap: break-word;
   font-size: 18px;
   line-height: 1.7;
 }
@@ -970,6 +980,7 @@ svg.ico {
 }
 
 .prose img {
+  max-width: 100%;
   height: auto;
   border-radius: 10px;
 }
@@ -985,12 +996,11 @@ svg.ico {
   margin-bottom: 0;
 }
 
-.prose img {
-  max-width: 100%;
-}
-
+/* Wide tables scroll inside the text column rather than widening the page. */
 .prose table {
-  width: 100%;
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
   border-collapse: collapse;
   font-size: 16px;
 }
@@ -1005,6 +1015,11 @@ svg.ico {
 
 .prose th {
   color: var(--or);
+}
+
+.prose pre {
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .prose ul,
@@ -1027,6 +1042,8 @@ svg.ico {
 
 .couverture {
   width: 100%;
+  /* `auto` lets aspect-ratio win over the height attribute (kept for CLS). */
+  height: auto;
   aspect-ratio: 16 / 8;
   border-radius: 10px;
   object-fit: cover;
@@ -1074,11 +1091,10 @@ svg.ico {
 
 /* ── Small screens ───────────────────────────────────────────────────────── */
 
-@media (max-width: 900px) {
-  :root {
-    --fenetre: 10vh;
-  }
-
+/* Header: switch to the hamburger before the bar runs out of room (it needs
+   ~1030px with the current menu pages; CMS pages can add more). QuestMaster's
+   navbar uses the same breakpoint for its logo size (.navbar-brand). */
+@media (max-width: 1100px) {
   .entete .nav,
   .btn-discord-tete {
     display: none;
@@ -1095,6 +1111,12 @@ svg.ico {
 
   .marque span {
     font-size: 26px;
+  }
+}
+
+@media (max-width: 900px) {
+  :root {
+    --fenetre: 10vh;
   }
 
   .heros {
