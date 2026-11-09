@@ -4,6 +4,9 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   plugins: [tailwindcss()],
   base: "/static/dist/",
+  // Brand images shared with the public site (logo, favicons): single source in
+  // assets/public/, copied as-is into static/dist/ by both builds.
+  publicDir: "assets/public",
   build: {
     outDir: "qm/static/dist",
     manifest: true,

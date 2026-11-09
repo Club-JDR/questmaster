@@ -16,8 +16,9 @@
   <meta property="og:url" content="{{ site_url }}{{ request.path }}">
   <meta property="og:image" content="{{ og_image_url | default(site_url ~ url_for('static', filename='img/og-image.jpg')) }}">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
-  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
+  <link rel="icon" href="{{ url_for('static', filename='dist/brand/favicon.ico') }}" sizes="48x48">
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='dist/brand/favicon.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='dist/brand/apple-touch-icon.png') }}">
   <link rel="stylesheet" href="{{ asset('assets/vitrine/css/main.css') }}">
   <style>
     :root { --illustration: url("{{ url_for('static', filename='img/illustration-1920.webp') }}"); }
@@ -29,7 +30,7 @@
     "@type": "Organization",
     "name": "Club JDR",
     "url": site_url ~ "/",
-    "logo": site_url ~ url_for('static', filename='img/logo-256.webp'),
+    "logo": site_url ~ url_for('static', filename='dist/brand/logo-256.webp'),
     "sameAs": [discord_url, questmaster_url ~ "/"],
   } | tojson }}</script>
   {% block head %}{% endblock %}
@@ -47,7 +48,7 @@
   <header class="entete">
     <div class="entete-barre">
       <a class="marque" href="{{ accueil }}">
-        <img src="{{ url_for('static', filename='img/logo-256.webp') }}" alt="" width="60" height="60">
+        <img src="{{ url_for('static', filename='dist/brand/logo-256.webp') }}" alt="" width="60" height="60">
         <span>Club JDR</span>
       </a>
       <nav class="nav" aria-label="Navigation principale">
@@ -100,7 +101,7 @@
   </main>
 
   <footer id="contact" class="pied">
-    <img src="{{ url_for('static', filename='img/logo-256.webp') }}" alt="Club JDR" width="80" height="80">
+    <img src="{{ url_for('static', filename='dist/brand/logo-256.webp') }}" alt="Club JDR" width="80" height="80">
     <nav aria-label="Pied de page">
       <a href="{{ accueil }}#club">Le club</a>
       <a href="{{ actualites }}">Actualités</a>
