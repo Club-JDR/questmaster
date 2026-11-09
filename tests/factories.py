@@ -24,6 +24,10 @@ from core.models import (
     GameEvent,
     GameSession,
     Infraction,
+    Media,
+    Page,
+    Post,
+    Redirect,
     SpecialEvent,
     System,
     Trophy,
@@ -381,3 +385,99 @@ def SpecialEventFactory(session, **overrides):
     session.add(event)
     session.flush()
     return event
+
+
+def MediaFactory(session, **overrides):
+    """Create and persist a Media instance.
+
+    Args:
+        session: The SQLAlchemy session.
+        **overrides: Any Media column values to override.
+
+    Returns:
+        A flushed Media instance.
+    """
+    uid = _unique_id()
+    defaults = {
+        "original_name": f"image-{uid}.png",
+        "path": f"2026/11/{uuid4()}.webp",
+        "mime": "image/webp",
+        "kind": "image",
+        "size": 1024,
+        "width": 640,
+        "height": 360,
+        "alt_text": f"Test image {uid}",
+    }
+    defaults.update(overrides)
+    media = Media(**defaults)
+    session.add(media)
+    session.flush()
+    return media
+
+
+def PageFactory(session, **overrides):
+    """Create and persist a Page instance.
+
+    Args:
+        session: The SQLAlchemy session.
+        **overrides: Any Page column values to override.
+
+    Returns:
+        A flushed Page instance.
+    """
+    uid = _unique_id()
+    defaults = {
+        "slug": f"page-{uid}",
+        "title": f"Test page {uid}",
+        "body_md": "Contenu de la page.",
+    }
+    defaults.update(overrides)
+    page = Page(**defaults)
+    session.add(page)
+    session.flush()
+    return page
+
+
+def PostFactory(session, **overrides):
+    """Create and persist a Post instance.
+
+    Args:
+        session: The SQLAlchemy session.
+        **overrides: Any Post column values to override.
+
+    Returns:
+        A flushed Post instance.
+    """
+    uid = _unique_id()
+    defaults = {
+        "slug": f"post-{uid}",
+        "title": f"Test post {uid}",
+        "excerpt": "Résumé de l'article.",
+        "body_md": "Contenu de l'article.",
+    }
+    defaults.update(overrides)
+    post = Post(**defaults)
+    session.add(post)
+    session.flush()
+    return post
+
+
+def RedirectFactory(session, **overrides):
+    """Create and persist a Redirect instance.
+
+    Args:
+        session: The SQLAlchemy session.
+        **overrides: Any Redirect column values to override.
+
+    Returns:
+        A flushed Redirect instance.
+    """
+    defaults = {
+        "source_path": f"/old/{_unique_id()}/",
+        "target_url": "/actualites/",
+    }
+    defaults.update(overrides)
+    redirect = Redirect(**defaults)
+    session.add(redirect)
+    session.flush()
+    return redirect
