@@ -10,13 +10,13 @@
 <ul class="sous-pages">
   {% for sub in pages %}
   {%- set resume = sub.meta_description or (sub.body_md | content_markdown | striptags | truncate(160)) %}
-  <li><a class="rubrique" href="{{ sub.path }}">
+  <li><a class="card rubrique" href="{{ sub.path }}">
     {% if sub.og_image %}
     <img src="{{ media_url(sub.og_image, 640) }}" srcset="{{ media_srcset(sub.og_image) }}"
          sizes="(max-width: 700px) 100vw, 380px" alt="" loading="lazy"
          width="{{ sub.og_image.width }}" height="{{ sub.og_image.height }}">
     {% endif %}
-    <span class="rubrique-corps">
+    <span class="card-body rubrique-corps">
       <b>{{ sub.title }}</b>
       {% if resume %}<span>{{ resume }}</span>{% endif %}
       <span class="rubrique-lien" aria-hidden="true">Découvrir →</span>
@@ -30,11 +30,11 @@
 <article>
   <section class="fen-titre" aria-labelledby="titre">
     <div class="conteneur">
-      <nav class="fil" aria-label="Fil d'Ariane">
+      <nav class="breadcrumbs fil" aria-label="Fil d'Ariane">
         <ol>
-          <li><a href="{{ url_for('site.home') }}">Accueil</a></li>
+          <li><a class="link" href="{{ url_for('site.home') }}">Accueil</a></li>
           {% if page.parent %}
-          <li><a href="{{ page.parent.path }}">{{ page.parent.title }}</a></li>
+          <li><a class="link" href="{{ page.parent.path }}">{{ page.parent.title }}</a></li>
           {% endif %}
           <li aria-current="page">{{ page.title }}</li>
         </ol>
@@ -50,17 +50,17 @@
   {%- set has_body = page.body_md and page.body_md.strip() %}
   <div class="conteneur">
     {% if has_body %}
-    <div class="panneau">
+    <div class="card panneau">
       <div class="article prose">
         {{ page.body_md | content_markdown }}
       </div>
     </div>
     {% elif subpages %}
-    <section class="panneau" aria-label="Pages de la rubrique {{ page.title }}">
+    <section class="card panneau" aria-label="Pages de la rubrique {{ page.title }}">
       {{ sous_pages(subpages) }}
     </section>
     {% else %}
-    <div class="panneau">
+    <div class="card panneau">
       <p class="vide">Cette rubrique sera bientôt complétée.</p>
     </div>
     {% endif %}
@@ -70,7 +70,7 @@
 {% if has_body and subpages %}
 <div class="fenetre" aria-hidden="true"></div>
 <section class="conteneur" aria-labelledby="sous-pages-titre">
-  <div class="panneau">
+  <div class="card panneau">
     <h2 id="sous-pages-titre">Dans cette rubrique</h2>
     {{ sous_pages(subpages) }}
   </div>

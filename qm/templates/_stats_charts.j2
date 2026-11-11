@@ -7,13 +7,14 @@
    the `data-statpane` panes (dashboard.js / stats.js).
 
    Calendar colours: blue = campagne/MJ, green = one shot/joueur·euse.
-   Same values as the color-* utilities in assets/css/main.css. #}
+   Club JDR design tokens (assets/brand/tokens.json), like the color-*
+   utilities in assets/css/main.css. #}
 
-{% set C_BLUE = 'oklch(64% 0.14 255)' %}
-{% set C_GREEN = 'oklch(68% 0.135 152)' %}
+{% set C_BLUE = 'var(--cj-campaign)' %}
+{% set C_GREEN = 'var(--cj-oneshot)' %}
 {# Restriction palette: green (tout public) → yellow (16+) → red (18+). #}
-{% set C_YELLOW = 'oklch(86% 0.15 98)' %}
-{% set C_RED = 'oklch(64% 0.19 18)' %}
+{% set C_YELLOW = 'var(--cj-plus16)' %}
+{% set C_RED = 'var(--cj-plus18)' %}
 
 {# Monthly activity. `split` ({"oneshot": [...], "campaign": [...]}, from the
    service's rythme.by_type[mode]) stacks each bar green (OS, bottom) / blue

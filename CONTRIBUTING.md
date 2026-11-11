@@ -44,6 +44,32 @@ npm run dev     # watch mode — rebuilds on changes to assets/
 
 Docker Compose users don't need to run this locally — the Docker build handles it automatically in a dedicated `frontend-builder` stage.
 
+#### Club JDR design system
+
+Colours, fonts and contrast rules shared by every club app (QuestMaster, the public site, future apps) live in a single file: `assets/brand/tokens.json`.
+
+- **`brand`**: the club palette (Nuit, Violet, Or, Orange, Ivoire…); **`semantic`**: fixed, theme-independent colours (one-shot, campagne, 16+, 18+, info); **`font`**: Bebas Neue and Atkinson Hyperlegible.
+- **`themes`**: the DaisyUI roles (`primary`, `base-100`…) of QuestMaster's toggled `light`/`dark` themes and of the fixed `nuit` theme (the public site, and the club header in every app). A value can reference another token, e.g. `"{brand.violet}"`.
+- **`contrast`**: the colour pairs that must stay readable, and the ones to avoid.
+
+After editing it, run `npm run tokens` and commit the regenerated files:
+
+| Generated file | Used by |
+| --- | --- |
+| `assets/brand/generated/tokens.css` | `:root { --cj-* }` custom properties, imported by both stylesheets |
+| `assets/brand/generated/daisyui-themes.css` | The `light`, `dark` and `nuit` DaisyUI themes, imported by both stylesheets |
+| `assets/public/brand/tokens.json` | Resolved tokens + measured contrasts, served at `/static/dist/brand/tokens.json` and shown on the admin **Charte graphique** page (`/admin/charte/`) |
+
+`npm run build` first runs `npm run tokens:check`, which fails when a generated file is stale or when a contrast pair drops below its WCAG minimum (theme pairs such as `primary-content` on `primary` or `*-accent` on `base-100` are checked automatically).
+
+In CSS, never hardcode a brand colour: use `var(--cj-…)` for fixed colours, or the DaisyUI roles (`--color-primary`…) when the colour should follow the theme.
+
+Both apps use the same stack (Tailwind v4 + DaisyUI v5) and share, besides the tokens:
+
+- `assets/brand/fonts.css`: the self-hosted brand fonts;
+- `assets/brand/components.css`: the club header styles, the `btn-orange` call-to-action and the `nav:` breakpoint (1100px, where the header switches to its hamburger menu);
+- `core/web/templates/club/_header.j2`: the `club_header` macro, the header markup. Each app fills its slots (desktop menu, hamburger menu, actions) and picks its placement (sticky bar for QuestMaster, overlay on the hero for the site). Apps load the shared templates with `register_shared_templates(app)` (`core/web/templates.py`).
+
 ## Architecture
 
 The codebase follows a layered architecture. When adding or modifying code, respect these boundaries:

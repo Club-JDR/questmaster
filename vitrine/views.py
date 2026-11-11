@@ -44,6 +44,20 @@ def inject_menu():
         return {"menu_pages": []}
 
 
+@site_bp.app_context_processor
+def inject_discord_url():
+    """Expose the Discord server link (cached invite from the server widget).
+
+    Never fails: ``discord_url`` is None when unavailable and the Discord
+    links are then hidden.
+    """
+    try:
+        return {"discord_url": showcase_service.get_discord_url()}
+    except SQLAlchemyError:
+        logger.exception("Could not resolve the Discord link")
+        return {"discord_url": None}
+
+
 @site_bp.route("/", methods=["GET"])
 def home():
     """Render the home page: hero, upcoming games, news, club, membership."""

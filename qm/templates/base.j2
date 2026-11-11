@@ -27,207 +27,193 @@
     Aller au contenu principal
   </a>
   {%- macro nav_current(path) %}{% if request.path == path %} aria-current="page"{% endif %}{% endmacro %}
-  <nav class="navbar navbar-bg shadow-lg sticky top-0 z-50" aria-label="Navigation principale">
-    <div class="navbar-start">
-      <a id="brand" href="/" class="navbar-brand">
-        <img src="/static/dist/brand/logo-256.webp" alt="" width="60" height="60">
-        <span>Q<span class="wordmark-petit">uest</span>M<span class="wordmark-petit">aster</span></span>
-      </a>
-    </div>
-    <div class="navbar-center hidden lg:flex">
-      <ul class="menu menu-horizontal px-1 text-base font-bold">
-        <li>
-          <details>
-            <summary id="annoncesMenu">Annonces</summary>
-            <ul class="bg-base-100 text-base-content navbar-panel z-50 w-56 p-2">
-              {% if payload.active_events %}
-              <li class="menu-title">Événements</li>
-              {% for event in payload.active_events %}
-              <li><a href="/annonces/evenement/{{ event.id }}/"{{ nav_current('/annonces/evenement/' ~ event.id ~ '/') }}>{{ event.emoji }} {{ event.name }}</a></li>
-              {% endfor %}
-              <li></li>
-              {% endif %}
-              {% if payload['username'] %}
-              <li><a id="dashboardLink" href="/"{{ nav_current('/') }}>Tableau de bord</a></li>
-              {% endif %}
-              <li class="menu-title">Joueur·euses</li>
-              <li><a id="openGames" href="/annonces/"{{ nav_current('/annonces/') }}>Annonces ouvertes</a></li>
-              <li><a id="myPlayerGames" href="/mes_parties/"{{ nav_current('/mes_parties/') }}
-                  class="{% if not payload['username'] %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] %} aria-disabled="true" tabindex="-1"{% endif %}>Mes parties</a></li>
-              <li></li>
-              <li class="menu-title">MJs</li>
-              <li><a id="myGmGames" href="/mes_annonces/"{{ nav_current('/mes_annonces/') }}
-                  class="{% if not payload['username'] or not payload['is_gm'] %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] or not payload['is_gm'] %} aria-disabled="true" tabindex="-1"{% endif %}>Mes
-                  annonces</a></li>
-              <li><a id="postNewGame" href="/annonce/"{{ nav_current('/annonce/') }}
-                  class="{% if not payload['username'] or not payload['is_gm'] or not payload.get('can_post_games', True) %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] or not payload['is_gm'] or not payload.get('can_post_games', True) %} aria-disabled="true" tabindex="-1"{% endif %}>Poster
-                  une annonce</a></li>
-            </ul>
-          </details>
-        </li>
-        <li>
-          <details>
-            <summary id="infoMenu">Informations</summary>
-            <ul class="bg-base-100 text-base-content navbar-panel z-50 w-48 p-2">
-              <li><a id="trophiesLink" href="/badges/"{{ nav_current('/badges/') }}
-                  class="{% if not payload['username'] %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] %} aria-disabled="true" tabindex="-1"{% endif %}>Badges</a></li>
-              <li><a id="trophiesLeaderboardLink" href="/badges/classement/"{{ nav_current('/badges/classement/') }}>Classement</a></li>
-              <li><a id="calendarLink" href="/calendrier/"{{ nav_current('/calendrier/') }}>Calendrier</a></li>
-              <li><a id="statsLink" href="/stats/"{{ nav_current('/stats/') }}>Statistiques</a></li>
-              <li><a id="systemsLink" href="/systemes/"{{ nav_current('/systemes/') }}>Systèmes</a></li>
-              <li><a id="vttsLink" href="/vtts/"{{ nav_current('/vtts/') }}>VTTs</a></li>
-            </ul>
-          </details>
-        </li>
-        <li>
-          <details>
-            <summary id="demoMenu">Aide</summary>
-            <ul class="bg-base-100 text-base-content navbar-panel z-50 w-52 p-2">
-              <li><a id="playerDemo" href="/demo/"{{ nav_current('/demo/') }}>Générale</a></li>
-              <li><a id="dashboardDemo" href="/demo/tableau-de-bord/"{{ nav_current('/demo/tableau-de-bord/') }}>Tableau de bord</a></li>
-              <li><a href="/demo/inscription/"{{ nav_current('/demo/inscription/') }}>M'inscrire</a></li>
-              <li class="menu-title">MJs</li>
-              <li><a href="/demo/poster/"{{ nav_current('/demo/poster/') }}
-                  class="{% if not payload['username'] or not payload['is_gm'] %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] or not payload['is_gm'] %} aria-disabled="true" tabindex="-1"{% endif %}>Poster
-                  une annonce</a></li>
-              <li><a href="/demo/gerer/"{{ nav_current('/demo/gerer/') }}
-                  class="{% if not payload['username'] or not payload['is_gm'] %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] or not payload['is_gm'] %} aria-disabled="true" tabindex="-1"{% endif %}>Gérer
-                  une annonce</a></li>
-              <li class="pointer-events-none" aria-hidden="true"><hr class="my-1 border-base-content/20"></li>
-              <li><a href="/aide/commandes-discord/"{{ nav_current('/aide/commandes-discord/') }}><i class="ph ph-discord-logo" aria-hidden="true"></i> Commandes Discord</a></li>
-            </ul>
-          </details>
-        </li>
-        {% if payload['is_admin'] or payload['permissions'] %}
-        <li>
-          <details>
-            <summary id="adminMenu" class="font-bold text-error">Admin</summary>
-            <ul class="bg-base-100 text-base-content navbar-panel z-50 w-64 p-2 max-h-[80vh] overflow-y-auto flex-nowrap">
-              <li><a href="{{ url_for('admin.index') }}">Tableau de bord</a></li>
-              {% for group in admin_groups %}
-              <li class="menu-title">{{ group.label }}</li>
-              {% for section in group.sections %}
-              <li><a href="{{ url_for(section.endpoint) }}">{{ section.label }}</a></li>
-              {% endfor %}
-              {% endfor %}
-            </ul>
-          </details>
-        </li>
-        {% endif %}
-      </ul>
-    </div>
-    <div class="navbar-end gap-1 sm:gap-2">
-      {# Theme toggle #}
-      <label class="flex cursor-pointer items-center gap-1" aria-label="Basculer le thème clair/sombre">
-        <i class="ph ph-sun text-lg max-sm:hidden" aria-hidden="true"></i>
-        <input type="checkbox" value="dark" class="toggle toggle-sm theme-controller" data-toggle-theme="dark,light"
-          data-key="theme" />
-        <i class="ph ph-moon text-lg max-sm:hidden" aria-hidden="true"></i>
-      </label>
-      {# User menu #}
-      {% if payload['username'] %}
-      <div class="dropdown dropdown-end">
-        <div id="userMenuTrigger" tabindex="0" role="button" aria-haspopup="menu" aria-label="Menu utilisateur"
-          class="btn btn-ghost btn-circle avatar">
-          <div class="w-8 rounded-full">
-            <img alt="{{ payload['username'] }}" src="{{ payload['avatar'] }}" />
-          </div>
-        </div>
-        <ul tabindex="0"
-          class="dropdown-content menu bg-base-100 text-base-content navbar-panel z-50 w-52 p-2">
-          <li class="menu-title">{{ payload['username'] }}</li>
-          {% if payload['is_gm'] %}
-          <li><a href="/preferences/"{{ nav_current('/preferences/') }} id="preferencesLink"><i class="ph ph-sliders-horizontal" aria-hidden="true"></i> Mes préférences</a></li>
+  {% from 'club/_header.j2' import club_header %}
+  {%- set wordmark %}Q<span class="wordmark-petit">uest</span>M<span class="wordmark-petit">aster</span>{% endset %}
+  {% call(slot) club_header('/', wordmark, dense=true, brand_id='brand') %}
+  {% if slot == 'nav' %}
+    <li>
+      <details>
+        <summary id="annoncesMenu">Annonces</summary>
+        <ul class="bg-base-100 text-base-content z-50 w-56 p-2">
+          {% if payload.active_events %}
+          <li class="menu-title">Événements</li>
+          {% for event in payload.active_events %}
+          <li><a href="/annonces/evenement/{{ event.id }}/"{{ nav_current('/annonces/evenement/' ~ event.id ~ '/') }}>{{ event.emoji }} {{ event.name }}</a></li>
+          {% endfor %}
+          <li></li>
           {% endif %}
-          <li><a href="/logout/">Me déconnecter</a></li>
+          {% if payload['username'] %}
+          <li><a id="dashboardLink" href="/"{{ nav_current('/') }}>Tableau de bord</a></li>
+          {% endif %}
+          <li class="menu-title">Joueur·euses</li>
+          <li><a id="openGames" href="/annonces/"{{ nav_current('/annonces/') }}>Annonces ouvertes</a></li>
+          <li><a id="myPlayerGames" href="/mes_parties/"{{ nav_current('/mes_parties/') }}
+              class="{% if not payload['username'] %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] %} aria-disabled="true" tabindex="-1"{% endif %}>Mes parties</a></li>
+          <li></li>
+          <li class="menu-title">MJs</li>
+          <li><a id="myGmGames" href="/mes_annonces/"{{ nav_current('/mes_annonces/') }}
+              class="{% if not payload['username'] or not payload['is_gm'] %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] or not payload['is_gm'] %} aria-disabled="true" tabindex="-1"{% endif %}>Mes
+              annonces</a></li>
+          <li><a id="postNewGame" href="/annonce/"{{ nav_current('/annonce/') }}
+              class="{% if not payload['username'] or not payload['is_gm'] or not payload.get('can_post_games', True) %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] or not payload['is_gm'] or not payload.get('can_post_games', True) %} aria-disabled="true" tabindex="-1"{% endif %}>Poster
+              une annonce</a></li>
         </ul>
+      </details>
+    </li>
+    <li>
+      <details>
+        <summary id="infoMenu">Informations</summary>
+        <ul class="bg-base-100 text-base-content z-50 w-48 p-2">
+          <li><a id="trophiesLink" href="/badges/"{{ nav_current('/badges/') }}
+              class="{% if not payload['username'] %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] %} aria-disabled="true" tabindex="-1"{% endif %}>Badges</a></li>
+          <li><a id="trophiesLeaderboardLink" href="/badges/classement/"{{ nav_current('/badges/classement/') }}>Classement</a></li>
+          <li><a id="calendarLink" href="/calendrier/"{{ nav_current('/calendrier/') }}>Calendrier</a></li>
+          <li><a id="statsLink" href="/stats/"{{ nav_current('/stats/') }}>Statistiques</a></li>
+          <li><a id="systemsLink" href="/systemes/"{{ nav_current('/systemes/') }}>Systèmes</a></li>
+          <li><a id="vttsLink" href="/vtts/"{{ nav_current('/vtts/') }}>VTTs</a></li>
+        </ul>
+      </details>
+    </li>
+    <li>
+      <details>
+        <summary id="demoMenu">Aide</summary>
+        <ul class="bg-base-100 text-base-content z-50 w-52 p-2">
+          <li><a id="playerDemo" href="/demo/"{{ nav_current('/demo/') }}>Générale</a></li>
+          <li><a id="dashboardDemo" href="/demo/tableau-de-bord/"{{ nav_current('/demo/tableau-de-bord/') }}>Tableau de bord</a></li>
+          <li><a href="/demo/inscription/"{{ nav_current('/demo/inscription/') }}>M'inscrire</a></li>
+          <li class="menu-title">MJs</li>
+          <li><a href="/demo/poster/"{{ nav_current('/demo/poster/') }}
+              class="{% if not payload['username'] or not payload['is_gm'] %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] or not payload['is_gm'] %} aria-disabled="true" tabindex="-1"{% endif %}>Poster
+              une annonce</a></li>
+          <li><a href="/demo/gerer/"{{ nav_current('/demo/gerer/') }}
+              class="{% if not payload['username'] or not payload['is_gm'] %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] or not payload['is_gm'] %} aria-disabled="true" tabindex="-1"{% endif %}>Gérer
+              une annonce</a></li>
+          <li class="pointer-events-none" aria-hidden="true"><hr class="my-1 border-base-content/20"></li>
+          <li><a href="/aide/commandes-discord/"{{ nav_current('/aide/commandes-discord/') }}><i class="ph ph-discord-logo" aria-hidden="true"></i> Commandes Discord</a></li>
+        </ul>
+      </details>
+    </li>
+    {% if payload['is_admin'] or payload['permissions'] %}
+    <li>
+      <details>
+        <summary id="adminMenu" class="font-bold text-error">Admin</summary>
+        <ul class="bg-base-100 text-base-content z-50 w-64 p-2 max-h-[80vh] overflow-y-auto flex-nowrap">
+          <li><a href="{{ url_for('admin.index') }}">Tableau de bord</a></li>
+          {% for group in admin_groups %}
+          <li class="menu-title">{{ group.label }}</li>
+          {% for section in group.sections %}
+          <li><a href="{{ url_for(section.endpoint) }}">{{ section.label }}</a></li>
+          {% endfor %}
+          {% endfor %}
+        </ul>
+      </details>
+    </li>
+    {% endif %}
+  {% elif slot == 'actions' %}
+  {# Theme toggle #}
+  <label class="flex cursor-pointer items-center gap-1" aria-label="Basculer le thème clair/sombre">
+    <i class="ph ph-sun text-lg max-sm:hidden" aria-hidden="true"></i>
+    <input type="checkbox" value="dark" class="toggle toggle-sm theme-controller" data-toggle-theme="dark,light"
+      data-key="theme" />
+    <i class="ph ph-moon text-lg max-sm:hidden" aria-hidden="true"></i>
+  </label>
+  {# User menu #}
+  {% if payload['username'] %}
+  <div class="dropdown dropdown-end">
+    <div id="userMenuTrigger" tabindex="0" role="button" aria-haspopup="menu" aria-label="Menu utilisateur"
+      class="btn btn-ghost btn-circle avatar">
+      <div class="w-8 rounded-full">
+        <img alt="{{ payload['username'] }}" src="{{ payload['avatar'] }}" />
       </div>
-      {% else %}
-      <a id="loginButton" href="/login/" class="btn btn-sm btn-orange">Me connecter</a>
+    </div>
+    <ul tabindex="0"
+      class="dropdown-content menu bg-base-100 text-base-content z-50 w-52 p-2">
+      <li class="menu-title">{{ payload['username'] }}</li>
+      {% if payload['is_gm'] %}
+      <li><a href="/preferences/"{{ nav_current('/preferences/') }} id="preferencesLink"><i class="ph ph-sliders-horizontal" aria-hidden="true"></i> Mes préférences</a></li>
       {% endif %}
-      {# Mobile hamburger #}
-      <div class="dropdown dropdown-end lg:hidden">
-        <div tabindex="0" role="button" aria-haspopup="menu" aria-label="Menu de navigation" class="btn btn-ghost btn-square"><i
-            class="ph ph-list text-xl" aria-hidden="true"></i></div>
-        <ul tabindex="0"
-          class="dropdown-content menu bg-base-100 text-base-content navbar-panel z-50 w-56 p-2">
-          <li>
-            <details>
-              <summary>Annonces</summary>
-              <ul>
-                {% if payload.active_events %}
-                {% for event in payload.active_events %}
-                <li><a href="/annonces/evenement/{{ event.id }}/"{{ nav_current('/annonces/evenement/' ~ event.id ~ '/') }}>{{ event.emoji }} {{ event.name }}</a></li>
-                {% endfor %}
-                {% endif %}
-                {% if payload['username'] %}
-                <li><a href="/"{{ nav_current('/') }}>Tableau de bord</a></li>
-                {% endif %}
-                <li><a href="/annonces/"{{ nav_current('/annonces/') }}>Annonces ouvertes</a></li>
-                <li><a href="/mes_parties/"{{ nav_current('/mes_parties/') }}
-                    class="{% if not payload['username'] %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] %} aria-disabled="true" tabindex="-1"{% endif %}>Mes parties</a>
-                </li>
-                <li><a href="/mes_annonces/"{{ nav_current('/mes_annonces/') }}
-                    class="{% if not payload['username'] or not payload['is_gm'] %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] or not payload['is_gm'] %} aria-disabled="true" tabindex="-1"{% endif %}>Mes
-                    annonces</a></li>
-                <li><a href="/annonce/"{{ nav_current('/annonce/') }}
-                    class="{% if not payload['username'] or not payload['is_gm'] or not payload.get('can_post_games', True) %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] or not payload['is_gm'] or not payload.get('can_post_games', True) %} aria-disabled="true" tabindex="-1"{% endif %}>Poster
-                    une annonce</a></li>
-              </ul>
-            </details>
-          </li>
-          <li>
-            <details>
-              <summary>Informations</summary>
-              <ul>
-                <li><a href="/badges/"{{ nav_current('/badges/') }}
-                    class="{% if not payload['username'] %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] %} aria-disabled="true" tabindex="-1"{% endif %}>Badges</a></li>
-                <li><a href="/badges/classement/"{{ nav_current('/badges/classement/') }}>Classement</a></li>
-                <li><a href="/calendrier/"{{ nav_current('/calendrier/') }}>Calendrier</a></li>
-                <li><a href="/stats/"{{ nav_current('/stats/') }}>Statistiques</a></li>
-                <li><a href="/systemes/"{{ nav_current('/systemes/') }}>Systèmes</a></li>
-                <li><a href="/vtts/"{{ nav_current('/vtts/') }}>VTTs</a></li>
-              </ul>
-            </details>
-          </li>
-          <li>
-            <details>
-              <summary>Aide</summary>
-              <ul>
-                <li><a href="/demo/"{{ nav_current('/demo/') }}>Générale</a></li>
-                <li><a href="/demo/tableau-de-bord/"{{ nav_current('/demo/tableau-de-bord/') }}>Tableau de bord</a></li>
-                <li><a href="/demo/inscription/"{{ nav_current('/demo/inscription/') }}>M'inscrire</a></li>
-                <li><a href="/demo/poster/"{{ nav_current('/demo/poster/') }}
-                    class="{% if not payload['username'] or not payload['is_gm'] %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] or not payload['is_gm'] %} aria-disabled="true" tabindex="-1"{% endif %}>Poster
-                    une annonce</a></li>
-                <li><a href="/demo/gerer/"{{ nav_current('/demo/gerer/') }}
-                    class="{% if not payload['username'] or not payload['is_gm'] %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] or not payload['is_gm'] %} aria-disabled="true" tabindex="-1"{% endif %}>Gérer
-                    une annonce</a></li>
-                <li class="pointer-events-none" aria-hidden="true"><hr class="my-1 border-base-content/20"></li>
-                <li><a href="/aide/commandes-discord/"{{ nav_current('/aide/commandes-discord/') }}><i class="ph ph-discord-logo" aria-hidden="true"></i> Commandes Discord</a></li>
-              </ul>
-            </details>
-          </li>
-          {% if payload['is_admin'] or payload['permissions'] %}
-          <li>
-            <details>
-              <summary class="font-bold text-error">Admin</summary>
-              <ul>
-                <li><a href="{{ url_for('admin.index') }}">Tableau de bord</a></li>
-                {% for group in admin_groups %}
-                <li class="menu-title">{{ group.label }}</li>
-                {% for section in group.sections %}
-                <li><a href="{{ url_for(section.endpoint) }}">{{ section.label }}</a></li>
-                {% endfor %}
-                {% endfor %}
-              </ul>
-            </details>
-          </li>
+      <li><a href="/logout/">Me déconnecter</a></li>
+    </ul>
+  </div>
+  {% else %}
+  <a id="loginButton" href="/login/" class="btn btn-sm btn-orange">Me connecter</a>
+  {% endif %}
+  {% elif slot == 'mobile' %}
+    <li>
+      <details>
+        <summary>Annonces</summary>
+        <ul>
+          {% if payload.active_events %}
+          {% for event in payload.active_events %}
+          <li><a href="/annonces/evenement/{{ event.id }}/"{{ nav_current('/annonces/evenement/' ~ event.id ~ '/') }}>{{ event.emoji }} {{ event.name }}</a></li>
+          {% endfor %}
           {% endif %}
+          {% if payload['username'] %}
+          <li><a href="/"{{ nav_current('/') }}>Tableau de bord</a></li>
+          {% endif %}
+          <li><a href="/annonces/"{{ nav_current('/annonces/') }}>Annonces ouvertes</a></li>
+          <li><a href="/mes_parties/"{{ nav_current('/mes_parties/') }}
+              class="{% if not payload['username'] %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] %} aria-disabled="true" tabindex="-1"{% endif %}>Mes parties</a>
+          </li>
+          <li><a href="/mes_annonces/"{{ nav_current('/mes_annonces/') }}
+              class="{% if not payload['username'] or not payload['is_gm'] %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] or not payload['is_gm'] %} aria-disabled="true" tabindex="-1"{% endif %}>Mes
+              annonces</a></li>
+          <li><a href="/annonce/"{{ nav_current('/annonce/') }}
+              class="{% if not payload['username'] or not payload['is_gm'] or not payload.get('can_post_games', True) %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] or not payload['is_gm'] or not payload.get('can_post_games', True) %} aria-disabled="true" tabindex="-1"{% endif %}>Poster
+              une annonce</a></li>
         </ul>
-      </div>
-    </div>
-  </nav>
+      </details>
+    </li>
+    <li>
+      <details>
+        <summary>Informations</summary>
+        <ul>
+          <li><a href="/badges/"{{ nav_current('/badges/') }}
+              class="{% if not payload['username'] %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] %} aria-disabled="true" tabindex="-1"{% endif %}>Badges</a></li>
+          <li><a href="/badges/classement/"{{ nav_current('/badges/classement/') }}>Classement</a></li>
+          <li><a href="/calendrier/"{{ nav_current('/calendrier/') }}>Calendrier</a></li>
+          <li><a href="/stats/"{{ nav_current('/stats/') }}>Statistiques</a></li>
+          <li><a href="/systemes/"{{ nav_current('/systemes/') }}>Systèmes</a></li>
+          <li><a href="/vtts/"{{ nav_current('/vtts/') }}>VTTs</a></li>
+        </ul>
+      </details>
+    </li>
+    <li>
+      <details>
+        <summary>Aide</summary>
+        <ul>
+          <li><a href="/demo/"{{ nav_current('/demo/') }}>Générale</a></li>
+          <li><a href="/demo/tableau-de-bord/"{{ nav_current('/demo/tableau-de-bord/') }}>Tableau de bord</a></li>
+          <li><a href="/demo/inscription/"{{ nav_current('/demo/inscription/') }}>M'inscrire</a></li>
+          <li><a href="/demo/poster/"{{ nav_current('/demo/poster/') }}
+              class="{% if not payload['username'] or not payload['is_gm'] %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] or not payload['is_gm'] %} aria-disabled="true" tabindex="-1"{% endif %}>Poster
+              une annonce</a></li>
+          <li><a href="/demo/gerer/"{{ nav_current('/demo/gerer/') }}
+              class="{% if not payload['username'] or not payload['is_gm'] %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] or not payload['is_gm'] %} aria-disabled="true" tabindex="-1"{% endif %}>Gérer
+              une annonce</a></li>
+          <li class="pointer-events-none" aria-hidden="true"><hr class="my-1 border-base-content/20"></li>
+          <li><a href="/aide/commandes-discord/"{{ nav_current('/aide/commandes-discord/') }}><i class="ph ph-discord-logo" aria-hidden="true"></i> Commandes Discord</a></li>
+        </ul>
+      </details>
+    </li>
+    {% if payload['is_admin'] or payload['permissions'] %}
+    <li>
+      <details>
+        <summary class="font-bold text-error">Admin</summary>
+        <ul>
+          <li><a href="{{ url_for('admin.index') }}">Tableau de bord</a></li>
+          {% for group in admin_groups %}
+          <li class="menu-title">{{ group.label }}</li>
+          {% for section in group.sections %}
+          <li><a href="{{ url_for(section.endpoint) }}">{{ section.label }}</a></li>
+          {% endfor %}
+          {% endfor %}
+        </ul>
+      </details>
+    </li>
+    {% endif %}
+  {% endif %}
+  {% endcall %}
   {% if session.get('impersonator_id') %}
   <div role="alert" aria-live="polite"
     class="alert alert-warning rounded-none justify-center gap-3 flex-wrap">

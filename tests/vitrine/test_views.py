@@ -9,6 +9,7 @@ import pytest
 from core.exceptions import NotFoundError
 from vitrine import create_app
 
+DISCORD_URL = "https://discord.com/invite/club-jdr"
 FIGURES = {"players": 120, "gms": 15, "open_games": 4, "games_total": 57, "systems": 18}
 
 
@@ -32,7 +33,10 @@ def default_content():
     Tests needing specific content patch ``vitrine.views.content_service``
     again (decorator patches apply on top of this one).
     """
-    with patch("vitrine.views.content_service") as content:
+    with (
+        patch("vitrine.views.content_service") as content,
+        patch("vitrine.views.showcase_service.get_discord_url", return_value=DISCORD_URL),
+    ):
         content.get_menu.return_value = []
         content.find_redirect.return_value = None
         content.get_published_page.side_effect = NotFoundError("nope")
@@ -74,6 +78,7 @@ def _post(**overrides):
 @patch("vitrine.views.content_service")
 @patch("vitrine.views.showcase_service")
 def test_home_renders_games_posts_and_figures(showcase, content, site_app, site_client):
+    showcase.get_discord_url.return_value = DISCORD_URL
     showcase.get_key_figures.return_value = FIGURES
     showcase.list_upcoming_games.return_value = [
         _game(),
@@ -108,6 +113,7 @@ def test_home_renders_games_posts_and_figures(showcase, content, site_app, site_
 @patch("vitrine.views.content_service")
 @patch("vitrine.views.showcase_service")
 def test_home_empty_states(showcase, content, site_client):
+    showcase.get_discord_url.return_value = DISCORD_URL
     showcase.get_key_figures.return_value = FIGURES
     showcase.list_upcoming_games.return_value = []
     content.list_recent_posts.return_value = []
@@ -122,6 +128,7 @@ def test_home_empty_states(showcase, content, site_client):
 @patch("vitrine.views.content_service")
 @patch("vitrine.views.showcase_service")
 def test_home_hides_role_figures_when_discord_unavailable(showcase, content, site_client):
+    showcase.get_discord_url.return_value = DISCORD_URL
     showcase.get_key_figures.return_value = {**FIGURES, "players": None, "gms": None}
     showcase.list_upcoming_games.return_value = []
     content.list_recent_posts.return_value = []
@@ -193,3 +200,32 @@ def test_healthz(site_client):
 
     assert response.status_code == 200
     assert response.get_json() == {"status": "ok"}
+
+
+def test_pages_use_shared_club_header_on_nuit_theme(site_client):
+    """The site renders the shared club header over its hero, on the Nuit theme."""
+    html = site_client.get("/page-absente/").get_data(as_text=True)
+
+    assert '<html lang="fr" data-theme="nuit">' in html
+    assert 'class="club-header navbar club-header-overlay club-header-nav-end"' in html
+    assert '<a class="club-brand" href="/">' in html
+    assert "<span>Club JDR</span>" in html
+    # Desktop menu and hamburger menu both list the links.
+    assert html.count('<li><a href="/#club">Le club</a></li>') == 2
+    assert 'class="menu-discord"' in html
+
+
+def test_discord_links_hidden_without_server_link(site_client):
+    """No Discord server configured: no dead Discord link anywhere."""
+    with patch("vitrine.views.showcase_service.get_discord_url", return_value=None):
+        html = site_client.get("/page-absente/").get_data(as_text=True)
+
+    assert "Rejoindre le Discord" not in html
+    assert ">Discord</a>" not in html
+    assert '"sameAs": ["' in html
+
+
+def test_discord_links_use_the_server_link(site_client):
+    html = site_client.get("/page-absente/").get_data(as_text=True)
+
+    assert f'<li class="menu-discord"><a href="{DISCORD_URL}">' in html

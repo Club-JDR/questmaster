@@ -21,6 +21,7 @@ from core.logging_config import configure_logging
 from core.utils.media import media_srcset, media_url
 from core.web.assets import asset, asset_css
 from core.web.markdown import render_content_markdown, render_markdown
+from core.web.templates import register_shared_templates
 from vitrine.filters import date_fr, jour_court, mois_court, numero_jour
 from vitrine.views import site_bp
 
@@ -37,6 +38,8 @@ def create_app() -> Flask:
     app.url_map.strict_slashes = False
     # Flask only autoescapes .html/.xml/.svg by default, never .j2 templates.
     app.jinja_options = {"autoescape": True}
+    # Shared club macros (header…) from core/web/templates.
+    register_shared_templates(app)
     app.config.from_object("config.settings.Settings")
     app.secret_key = os.environ.get("FLASK_AUTH_SECRET")
 
@@ -58,7 +61,6 @@ def create_app() -> Flask:
         """Expose cross-site links and the current year to every template."""
         return {
             "questmaster_url": app.config["QUESTMASTER_BASE_URL"],
-            "discord_url": app.config["DISCORD_INVITE_URL"],
             "site_url": app.config["SITE_BASE_URL"],
             "annee": datetime.now().year,
         }

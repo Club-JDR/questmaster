@@ -1,0 +1,188 @@
+/* Club JDR shared components, for every Tailwind v4 + DaisyUI v5 app.
+ *
+ * Import after tailwindcss, tokens.css and daisyui-themes.css. Markup lives in
+ * the shared Jinja macros (core/web/templates/club/), which each app's Tailwind
+ * build must scan.
+ */
+
+/* Breakpoint where the club header swaps its menu for the hamburger: the
+   public site needs ~1030px for its menu (CMS pages can add more). Use it as
+   `nav:flex` / `nav:hidden`. */
+@theme {
+  --breakpoint-nav: 68.75rem;
+}
+
+/* Call-to-action button ("Adhérer", "Me connecter"): Nuit text on Orange
+   (5.1:1), Or on hover. Use with `btn`. */
+@utility btn-orange {
+  background-color: var(--cj-orange);
+  border-color: var(--cj-orange);
+  color: var(--cj-nuit);
+
+  &:hover {
+    background-color: var(--cj-or);
+    border-color: var(--cj-or);
+    color: var(--cj-nuit);
+  }
+}
+
+/* ── Club header (core/web/templates/club/_header.j2) ─────────────────────────
+   Always on the fixed "nuit" theme (data-theme="nuit"), whatever the page
+   theme: Nuit background, Ivoire text, Or for hover / current page / focus /
+   menu titles, brand fonts. Two placements:
+   - .club-header-solid: sticky bar (QuestMaster);
+   - .club-header-overlay: transparent over the page's hero illustration,
+     with a Nuit fade and text shadows (public site).
+   Contrast on Nuit (WCAG 2.2 AA): Ivoire 16.8, Or 9.7, error red 5.1. */
+.club-header {
+  min-height: 0;
+  gap: 12px 20px;
+  padding: 12px clamp(16px, 4vw, 48px);
+  color: var(--cj-ivoire);
+  font-family: var(--cj-font-texte);
+
+  & .navbar-end {
+    gap: 10px;
+  }
+
+  & :focus-visible {
+    outline-color: var(--cj-or);
+  }
+
+  /* Menus: bold Ivoire links at the page's text size, Or when hovered or
+     current. `club-current` marks a sub-menu holding the current page. */
+  & .menu {
+    font-size: inherit;
+    font-weight: 700;
+  }
+
+  & .menu :where(li > a, li > details > summary):hover,
+  & .menu a[aria-current="page"],
+  & .menu summary.club-current,
+  & .menu-title {
+    color: var(--cj-or);
+  }
+
+  /* Dropdown panels (desktop sub-menus and the hamburger menu). */
+  & .menu-horizontal details > ul,
+  & .dropdown-content {
+    z-index: 50;
+    background-color: var(--cj-nuit);
+    border: 1px solid color-mix(in oklab, var(--cj-ivoire) 16%, transparent);
+    border-radius: 10px;
+    box-shadow: 0 20px 50px color-mix(in oklab, var(--cj-ombre) 60%, transparent);
+    text-shadow: none;
+  }
+
+  & .dropdown-content {
+    margin-top: 10px;
+  }
+}
+
+/* Menu next to the actions (public site) rather than centred (QuestMaster):
+   the brand takes the free space. */
+.club-header-nav-end {
+  & .navbar-start {
+    width: auto;
+    flex: 1 1 auto;
+  }
+
+  & .navbar-end {
+    width: auto;
+  }
+}
+
+/* Menu links take the header's Ivoire over an app's base link colour (the
+   site's links are Or). In the base layer so colour utilities on an item
+   (QuestMaster's red "Admin", text-error) still win. */
+@layer base {
+  .club-header .menu :where(a, summary) {
+    color: inherit;
+  }
+}
+
+.club-header-solid {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background-color: var(--cj-nuit);
+  border-bottom: 1px solid color-mix(in oklab, var(--cj-ivoire) 16%, transparent);
+}
+
+.club-header-overlay {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 30;
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--cj-nuit) 85%, transparent),
+    transparent
+  );
+  /* Keep the brand and top-level links readable over the illustration
+     (not the buttons, nor the dropdown panels). */
+  & .club-brand > span,
+  & .menu-horizontal > li > :is(a, details > summary) {
+    text-shadow: 0 1px 8px var(--cj-nuit);
+  }
+
+  /* Over the illustration the menu needs a visible frame. */
+  & .club-burger {
+    border: 2px solid var(--cj-ivoire);
+    background-color: color-mix(in oklab, var(--cj-nuit) 50%, transparent);
+  }
+}
+
+/* Brand block: club logo + app name in the title font. Same box in every app
+   so the logo doesn't move when switching tabs between them. */
+.club-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--cj-ivoire);
+  text-decoration: none;
+
+  & img {
+    width: 60px;
+    height: 60px;
+  }
+
+  & > span {
+    white-space: nowrap;
+    font: 400 31px/1 var(--cj-font-titre);
+    letter-spacing: 0.5px;
+  }
+
+  /* Bebas Neue has no lowercase: smaller capitals for the rest of a word
+     (QuestMaster reads as such rather than QUESTMASTER). */
+  & .wordmark-petit {
+    font-size: 0.74em;
+  }
+
+  @media (width < 68.75rem) {
+    & img {
+      width: 48px;
+      height: 48px;
+    }
+
+    & > span {
+      font-size: 26px;
+    }
+  }
+}
+
+/* Dense header (more controls on the right, e.g. QuestMaster's theme toggle
+   and user menu): smaller brand on phones so it still fits at 360px. */
+.club-header-dense .club-brand {
+  @media (width < 420px) {
+    gap: 6px;
+
+    & img {
+      width: 40px;
+      height: 40px;
+    }
+
+    & > span {
+      font-size: 21px;
+    }
+  }
+}

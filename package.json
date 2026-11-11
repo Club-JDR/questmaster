@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "vite build --watch",
     "dev:vitrine": "vite build --watch -c vite.vitrine.config.js",
-    "build": "vite build && vite build -c vite.vitrine.config.js"
+    "tokens": "node assets/brand/build-tokens.mjs",
+    "tokens:check": "node assets/brand/build-tokens.mjs --check",
+    "build": "npm run tokens:check && vite build && vite build -c vite.vitrine.config.js"
   },
   "devDependencies": {
     "@phosphor-icons/web": "^2.1.0",

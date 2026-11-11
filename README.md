@@ -20,7 +20,7 @@ core/                 # Shared domain, reusable by every Flask app
   services/           #   Business logic layer (transactions, validation)
   client/             #   External service clients (Discord API)
   utils/              #   Helpers (embeds, form parsers, filters, logging)
-  web/                #   Flask helpers shared by apps (Vite assets, markdown)
+  web/                #   Flask helpers + shared Jinja macros (club header) for every app
   exceptions/         #   Structured exception hierarchy
   logging_config/     #   Logging setup (filters, formatters, handlers)
   extensions.py       #   Flask extensions (db, migrate, csrf, cache, oauth)

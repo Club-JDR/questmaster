@@ -13,6 +13,7 @@ from core.client.discord import Discord
 from core.extensions import cache, csrf, db, migrate, oauth, seed_trophies, setup_test_db
 from core.logging_config import configure_logging
 from core.utils import get_app_version
+from core.web.templates import register_shared_templates
 from qm.cli import clear_cache, sync_discord_commands
 from qm.scheduler import start_scheduler
 from qm.views import register_blueprints, register_filters
@@ -56,6 +57,8 @@ def create_app():
     # Flask only autoescapes .html/.xml/.svg by default, never our .j2
     # templates. Must be set before the Jinja env is built.
     app.jinja_options = {"autoescape": True}
+    # Shared club macros (header…) from core/web/templates.
+    register_shared_templates(app)
 
     # Config
     app.secret_key = os.environ.get("FLASK_AUTH_SECRET")

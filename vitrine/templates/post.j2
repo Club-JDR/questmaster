@@ -25,10 +25,10 @@
 <article>
   <section class="fen-titre" aria-labelledby="titre">
     <div class="conteneur">
-      <nav class="fil" aria-label="Fil d'Ariane">
+      <nav class="breadcrumbs fil" aria-label="Fil d'Ariane">
         <ol>
-          <li><a href="{{ url_for('site.home') }}">Accueil</a></li>
-          <li><a href="{{ url_for('site.list_posts') }}">Actualités</a></li>
+          <li><a class="link" href="{{ url_for('site.home') }}">Accueil</a></li>
+          <li><a class="link" href="{{ url_for('site.list_posts') }}">Actualités</a></li>
           <li aria-current="page">{{ post.title }}</li>
         </ol>
       </nav>
@@ -40,7 +40,7 @@
   <div class="fenetre" aria-hidden="true"></div>
 
   <div class="conteneur">
-    <div class="panneau">
+    <div class="card panneau">
       <div class="article">
         <p class="article-meta">
           {% if post.author %}<span>Par {{ post.author.name }}</span>{% endif %}

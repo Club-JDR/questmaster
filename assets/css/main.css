@@ -1,180 +1,83 @@
 @import "tailwindcss";
 @import "intro.js/introjs.css";
 @import "intro.js/themes/introjs-modern.css";
-/* Brand fonts shared with the public site (self-hosted, no CDN): navbar only. */
-@import "@fontsource/bebas-neue/latin-400.css";
-@import "@fontsource/atkinson-hyperlegible/latin-400.css";
-@import "@fontsource/atkinson-hyperlegible/latin-700.css";
+/* Club JDR design system (assets/brand/tokens.json): fixed `--cj-*` brand,
+   semantic and font tokens, and the generated light/dark DaisyUI themes.
+   Never hardcode a brand colour here: use var(--cj-*) (theme-independent) or
+   the DaisyUI theme roles (--color-primary, ...) when it should follow the
+   theme. See the "Charte graphique" admin page. */
+@import "../brand/fonts.css";
+@import "../brand/generated/tokens.css";
+@import "../brand/generated/daisyui-themes.css";
+/* Shared club components: header (core/web/templates/club/_header.j2),
+   btn-orange, the `nav:` breakpoint. */
+@import "../brand/components.css";
 @plugin "@tailwindcss/typography";
 
 /* ── Shadows tinted with Nuit ─────────────────────────────────────────────────
    Tailwind's default shadows are pure black, which reads as a grey halo on the
    warm Ivoire surfaces. Same geometry, Nuit hue, slightly lower alpha. */
 @theme {
-  --shadow-sm: 0 1px 3px 0 oklch(18.75% 0.059 300.81 / 0.08), 0 1px 2px -1px oklch(18.75% 0.059 300.81 / 0.06);
-  --shadow-md: 0 4px 6px -1px oklch(18.75% 0.059 300.81 / 0.08), 0 2px 4px -2px oklch(18.75% 0.059 300.81 / 0.06);
-  --shadow-lg: 0 10px 15px -3px oklch(18.75% 0.059 300.81 / 0.08), 0 4px 6px -4px oklch(18.75% 0.059 300.81 / 0.06);
+  --shadow-sm: 0 1px 3px 0 color-mix(in oklab, var(--cj-nuit) 8%, transparent), 0 1px 2px -1px color-mix(in oklab, var(--cj-nuit) 6%, transparent);
+  --shadow-md: 0 4px 6px -1px color-mix(in oklab, var(--cj-nuit) 8%, transparent), 0 2px 4px -2px color-mix(in oklab, var(--cj-nuit) 6%, transparent);
+  --shadow-lg: 0 10px 15px -3px color-mix(in oklab, var(--cj-nuit) 8%, transparent), 0 4px 6px -4px color-mix(in oklab, var(--cj-nuit) 6%, transparent);
 }
 
 /* ── Fixed semantic colors (theme-independent) ────────────────────────────────
-   Hardcoded values so these utilities are unaffected by theme changes.
+   Fixed `--cj-*` design tokens (never the theme's --color-primary & co.) so
+   these utilities are unaffected by theme changes.
    Same hue families users know (green one-shot/joueur, blue campagne/MJ,
    green → yellow → red restrictions), tuned to the club palette's saturation.
-   Mirrored in _stats_charts.j2, calendar_widget.j2 and api/stats.py (hex).
-   Nuit text on every fill: green 6.9, blue 5.6, yellow 12.3, red 5.1 (AA). The
+   Also used by _stats_charts.j2; mirrored as literals in calendar_widget.j2
+   (standalone page) and api/stats.py (hex).
+   Nuit text on every fill: green 6.9, blue 5.6, yellow ~11, red 5.1 (AA). The
    red is crimson (hue 18) to stay distinct from the brand Orange CTA.
 ────────────────────────────────────────────────────────────────────────────── */
 @utility color-oneshot {
-  background-color: oklch(68% 0.135 152);
-  color: oklch(18.75% 0.059 300.81);
-  border-color: oklch(68% 0.135 152);
+  background-color: var(--cj-oneshot);
+  color: var(--cj-nuit);
+  border-color: var(--cj-oneshot);
 }
 
 @utility color-campaign {
-  background-color: oklch(64% 0.14 255);
-  color: oklch(18.75% 0.059 300.81);
-  border-color: oklch(64% 0.14 255);
+  background-color: var(--cj-campaign);
+  color: var(--cj-nuit);
+  border-color: var(--cj-campaign);
 }
 
+/* --cj-plus16 is the warning yellow deepened halfway towards Or (the raw
+   yellow washed out on Ivoire). Shared with the light-theme "Signaler" button
+   (.btn-alert); DaisyUI's `warning` keeps the raw yellow (--cj-warning). */
 @utility color-16plus {
-  background-color: oklch(86% 0.15 98);
-  color: oklch(18.75% 0.059 300.81);
-  border-color: oklch(86% 0.15 98);
+  background-color: var(--cj-plus16);
+  color: var(--cj-nuit);
+  border-color: var(--cj-plus16);
 }
 
 @utility color-18plus {
-  background-color: oklch(64% 0.19 18);
-  color: oklch(18.75% 0.059 300.81);
-  border-color: oklch(64% 0.19 18);
+  background-color: var(--cj-plus18);
+  color: var(--cj-nuit);
+  border-color: var(--cj-plus18);
 }
 
 @utility border-oneshot {
-  border-color: oklch(68% 0.135 152);
+  border-color: var(--cj-oneshot);
 }
 
 @utility border-campaign {
-  border-color: oklch(64% 0.14 255);
+  border-color: var(--cj-campaign);
 }
 
 @utility text-oneshot {
-  color: oklch(68% 0.135 152);
+  color: var(--cj-oneshot);
 }
 
 @utility text-campaign {
-  color: oklch(64% 0.14 255);
+  color: var(--cj-campaign);
 }
 
 @utility bg-campaign-soft {
-  background-color: oklch(64% 0.14 255 / 0.1);
-}
-
-/* ── Navbar — mirrors the public site header (club-jdr.fr) ────────────────────
-   Nuit background, Ivoire text, Or for hover / current page / focus / menu
-   titles, brand fonts. Fixed across light and dark themes: DaisyUI tokens are
-   PINNED here to hardcoded values (never read from the theme) so the nested
-   dropdown panels, theme toggle and ghost buttons render like the site's dark
-   panels whatever the page theme.
-   Contrast on Nuit (WCAG 2.2 AA): Ivoire 16.8, Or 9.7, error red 5.1. */
-@utility navbar-bg {
-  background-color: oklch(18.75% 0.059 300.81);
-  color: oklch(96.24% 0.006 75.41);
-  font-family: "Atkinson Hyperlegible", system-ui, sans-serif;
-  border-bottom: 1px solid oklch(96.24% 0.006 75.41 / 0.16);
-  /* Same box as the site's .entete-barre so the logo doesn't move when
-     switching tabs between club-jdr.fr and QuestMaster. */
-  min-height: 0;
-  padding: 12px clamp(16px, 4vw, 48px);
-  --color-base-100: oklch(18.75% 0.059 300.81);
-  --color-base-200: oklch(22.52% 0.078 299.87);
-  --color-base-300: oklch(28% 0.08 300);
-  --color-base-content: oklch(96.24% 0.006 75.41);
-
-  & :focus-visible,
-  & label:has(> input:focus-visible) {
-    outline-color: oklch(79.46% 0.12 76.1);
-  }
-
-  & .menu :where(li > a, li > details > summary):hover,
-  & .menu a[aria-current="page"] {
-    color: oklch(79.46% 0.12 76.1);
-  }
-
-  & .menu-title {
-    color: oklch(79.46% 0.12 76.1);
-  }
-}
-
-/* Dropdown panels in the navbar (same look as the site's sub-menus). */
-@utility navbar-panel {
-  border: 1px solid oklch(96.24% 0.006 75.41 / 0.16);
-  border-radius: 10px;
-  box-shadow: 0 20px 50px oklch(10% 0.04 300 / 0.6);
-}
-
-/* Brand block: the club logo + "QuestMaster" in the site's title font, same
-   sizes and breakpoint as the site's .marque (60px / 31px, 48px / 26px up to
-   1100px). Phones below 420px go smaller: QM has one more control than the site
-   (theme toggle) and must still fit at 360px. */
-@utility navbar-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: oklch(96.24% 0.006 75.41);
-  text-decoration: none;
-
-  & img {
-    width: 60px;
-    height: 60px;
-  }
-
-  & > span {
-    white-space: nowrap;
-    font: 400 31px/1 "Bebas Neue", Impact, sans-serif;
-    letter-spacing: 0.5px;
-  }
-
-  /* Bebas Neue has no lowercase: "uest"/"aster" in smaller capitals so the
-     name reads as QuestMaster rather than QUESTMASTER. */
-  & .wordmark-petit {
-    font-size: 0.74em;
-  }
-
-  @media (width <= 1100px) {
-    & img {
-      width: 48px;
-      height: 48px;
-    }
-
-    & > span {
-      font-size: 26px;
-    }
-  }
-
-  @media (width < 420px) {
-    gap: 6px;
-
-    & img {
-      width: 40px;
-      height: 40px;
-    }
-
-    & > span {
-      font-size: 21px;
-    }
-  }
-}
-
-/* Call-to-action button (site's orange "Adhérer"): Nuit text on Orange, 5.1:1. */
-@utility btn-orange {
-  background-color: oklch(63.8% 0.196 37.61);
-  border-color: oklch(63.8% 0.196 37.61);
-  color: oklch(18.75% 0.059 300.81);
-
-  &:hover {
-    background-color: oklch(79.46% 0.12 76.1);
-    border-color: oklch(79.46% 0.12 76.1);
-    color: oklch(18.75% 0.059 300.81);
-  }
+  background-color: color-mix(in oklab, var(--cj-campaign) 10%, transparent);
 }
 
 /* ── Accessible accent TEXT colors (WCAG 1.4.3 contrast) ──────────────────────
@@ -232,11 +135,11 @@
 /* Role variants (same fixed hues as color-campaign / color-oneshot): MJ blue,
    joueur·euse green. Nuit icon on either fill ≥ 5.6:1. */
 @utility stat-icon-campaign {
-  --stat-icon-color: oklch(64% 0.14 255);
+  --stat-icon-color: var(--cj-campaign);
 }
 
 @utility stat-icon-oneshot {
-  --stat-icon-color: oklch(68% 0.135 152);
+  --stat-icon-color: var(--cj-oneshot);
 }
 
 /* ── Markdown rendering (game description/complement) ────────────────────────
@@ -396,7 +299,7 @@ main h1 {
   display: flex;
   align-items: center;
   gap: 0.35em;
-  font-family: "Bebas Neue", Impact, sans-serif;
+  font-family: var(--cj-font-titre);
   font-weight: 400;
   letter-spacing: 0.5px;
 }
@@ -423,7 +326,7 @@ main h1 > i.ph {
    titles) keep it. */
 @layer base {
   main :is(h2, h3, h4, .card-title) {
-    font-family: "Atkinson Hyperlegible", system-ui, sans-serif;
+    font-family: var(--cj-font-texte);
   }
 
   /* Short Or underline: decorative brand accent (Or is never used as text on
@@ -543,90 +446,43 @@ html {
   themes: false;
 }
 
-@plugin "daisyui/theme" {
-  name: "light";
-  default: true;
-  color-scheme: light;
-  /* Club palette: warm Ivoire surfaces, Nuit text, Violet
-     primary (chosen over muted plum, Nuit and bronze after live trials), Or
-     accent. Game-type / role colors stay on their own fixed
-     utilities (color-oneshot, color-campaign, …) and never follow primary. */
-  /* base-200 (page) = brand Ivoire exactly; base-100 (cards) a warm near-white. */
-  --color-base-100: oklch(99.2% 0.003 75);
-  --color-base-200: oklch(96.24% 0.006 75.41);
-  --color-base-300: oklch(88% 0.012 75);
-  --color-base-content: oklch(18.75% 0.059 300.81);
-  --color-primary: oklch(37.36% 0.181 300.45);
-  --color-primary-content: oklch(96.24% 0.006 75.41);
-  /* Secondary = Or (Nuit text 9.7:1) — the old zinc grey looked disabled. */
-  --color-secondary: oklch(79.46% 0.12 76.1);
-  --color-secondary-content: oklch(18.75% 0.059 300.81);
-  --color-accent: oklch(79.46% 0.12 76.1);
-  --color-accent-content: oklch(18.75% 0.059 300.81);
-  --color-neutral: oklch(26% 0.06 300);
-  --color-neutral-content: oklch(96.24% 0.006 75.41);
-  --color-info: oklch(73% 0.12 228);
-  --color-info-content: oklch(18.75% 0.059 300.81);
-  --color-success: oklch(68% 0.135 152);
-  --color-success-content: oklch(18.75% 0.059 300.81);
-  --color-warning: oklch(86% 0.15 98);
-  --color-warning-content: oklch(18.75% 0.059 300.81);
-  --color-error: oklch(64% 0.19 18);
-  --color-error-content: oklch(18.75% 0.059 300.81);
-  /* Accessible accent text colors (light) — measured ≥4.5:1 on base-100 AND base-200 */
-  --color-oneshot-accent: oklch(50% 0.11 152);
-  --color-campaign-accent: oklch(50% 0.14 258);
-  --color-error-accent: oklch(52% 0.16 20);
-  --color-info-accent: oklch(50% 0.09 228);
-  --color-success-accent: oklch(50% 0.11 152);
-  --color-warning-accent: oklch(51% 0.1 85);
+/* Light/dark themes: generated from assets/brand/tokens.json and imported at
+   the top of this file. Below, QuestMaster-only per-theme extras (stat icons,
+   page backdrop); html always carries data-theme (set in base.j2). */
+[data-theme="light"] {
   --stat-icon-mix: 40%;
   /* Page backdrop (light): faint Violet / deep-gold dice, haze at 60%. */
-  --color-dice-violet: oklch(37.36% 0.181 300.45 / 0.13);
+  --color-dice-violet: color-mix(in oklab, var(--cj-violet) 13%, transparent);
   --color-dice-gold: oklch(61% 0.13 68 / 0.28);
   --backdrop-haze: 0.6;
 }
 
-@plugin "daisyui/theme" {
-  name: "dark";
-  prefersdark: true;
-  color-scheme: dark;
-  /* Club palette: Nuit-tinted surfaces, Ivoire text, Or primary and accent
-     (Violet is unreadable on dark surfaces, 1.7:1). */
-  --color-base-100: oklch(29% 0.035 300);
-  --color-base-200: oklch(24.5% 0.035 300);
-  --color-base-300: oklch(19.5% 0.035 300);
-  --color-base-content: oklch(96.24% 0.006 75.41);
-  --color-primary: oklch(79.46% 0.12 76.1);
-  --color-primary-content: oklch(18.75% 0.059 300.81);
-  /* Secondary = the banner's lavender (#b39dea): mirrors light mode (Violet
-     primary / Or secondary → Or primary / light-violet secondary). Nuit text
-     8.0:1; 6.1:1 against base-100. Replaces the old zinc grey. */
-  --color-secondary: oklch(74.39% 0.111 296.74);
-  --color-secondary-content: oklch(18.75% 0.059 300.81);
-  --color-accent: oklch(79.46% 0.12 76.1);
-  --color-accent-content: oklch(18.75% 0.059 300.81);
-  --color-neutral: oklch(35% 0.06 300);
-  --color-neutral-content: oklch(96.24% 0.006 75.41);
-  --color-info: oklch(73% 0.12 228);
-  --color-info-content: oklch(18.75% 0.059 300.81);
-  --color-success: oklch(68% 0.135 152);
-  --color-success-content: oklch(18.75% 0.059 300.81);
-  --color-warning: oklch(86% 0.15 98);
-  --color-warning-content: oklch(18.75% 0.059 300.81);
-  --color-error: oklch(64% 0.19 18);
-  --color-error-content: oklch(18.75% 0.059 300.81);
-  /* Accessible accent text colors (dark) — measured ≥4.5:1 on base-100 AND base-200 */
-  --color-oneshot-accent: oklch(70% 0.12 152);
-  --color-campaign-accent: oklch(71% 0.12 258);
-  --color-error-accent: oklch(71% 0.14 20);
-  --color-info-accent: oklch(72% 0.1 228);
-  --color-success-accent: oklch(70% 0.12 152);
-  --color-warning-accent: oklch(84% 0.13 95);
+/* "Signaler" button (game_details.j2): solid warning yellow in light, where it
+   stands apart from the Violet primary, in the deepened 16+ yellow
+   (--cj-plus16). In dark the Or primary and the warning yellow are too close
+   side by side, so it turns into a warning-accent outline (border, text and
+   icon) and only fills on hover/focus. */
+[data-theme="light"] .btn-alert {
+  --btn-color: var(--cj-plus16);
+}
+
+[data-theme="dark"] .btn-alert {
+  --btn-color: var(--color-warning-accent);
+}
+
+[data-theme="dark"] .btn-alert:not(:hover, :focus-visible, :active) {
+  --btn-bg: transparent;
+  --btn-fg: var(--btn-color);
+  --btn-border: var(--btn-color);
+  --btn-shadow: none;
+  --btn-noise: none;
+}
+
+[data-theme="dark"] {
   --stat-icon-mix: 100%;
   /* Page backdrop (dark): Violet vanishes on Nuit, so Ivoire / Or dice; softer haze. */
-  --color-dice-violet: oklch(96.24% 0.006 75.41 / 0.08);
-  --color-dice-gold: oklch(79.46% 0.12 76.1 / 0.14);
+  --color-dice-violet: color-mix(in oklab, var(--cj-ivoire) 8%, transparent);
+  --color-dice-gold: color-mix(in oklab, var(--cj-or) 14%, transparent);
   --backdrop-haze: 0.36;
 }
 

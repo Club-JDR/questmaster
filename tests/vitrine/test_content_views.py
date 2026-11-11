@@ -24,6 +24,16 @@ def site_client(site_app):
     return site_app.test_client()
 
 
+@pytest.fixture(autouse=True)
+def discord_url():
+    """No Discord widget call from page tests."""
+    with patch(
+        "vitrine.views.showcase_service.get_discord_url",
+        return_value="https://discord.com/invite/club-jdr",
+    ):
+        yield
+
+
 @pytest.fixture
 def content():
     with patch("vitrine.views.content_service") as service:
@@ -113,8 +123,8 @@ def test_sub_page_has_parent_in_url_breadcrumb_and_menu(content, site_client):
 
     assert response.status_code == 200
     content.get_published_page.assert_called_once_with("dnd", "jeux")
-    assert '<li><a href="/jeux/">Jeux</a></li>' in html
-    assert '<summary class="actif">Jeux</summary>' in html
+    assert '<li><a class="link" href="/jeux/">Jeux</a></li>' in html
+    assert '<summary class="club-current">Jeux</summary>' in html
     assert 'href="/jeux/dnd/" aria-current="page">D&amp;D 5e</a>' in html
     assert 'href="/jeux/" >Jeux : présentation</a>' in html
 
@@ -158,7 +168,7 @@ def test_empty_parent_page_shows_sub_page_cards_instead_of_body(content, site_cl
     assert 'class="article prose"' not in html
     assert "Dans cette rubrique" not in html
     assert 'aria-label="Pages de la rubrique Jeux"' in html
-    assert '<a class="rubrique" href="/jeux/dnd/">' in html
+    assert '<a class="card rubrique" href="/jeux/dnd/">' in html
     assert "Le classique." in html
 
 
@@ -175,7 +185,7 @@ def test_sub_page_card_falls_back_to_text_excerpt_and_shows_image(content, site_
 
     assert f'src="{media_url(image, 640)}"' in html
     assert "<span>Intro Le jeu de rôle très" in html
-    assert "<strong>" not in html.split('class="rubrique-corps"')[1]
+    assert "<strong>" not in html.split('class="card-body rubrique-corps"')[1]
     assert "..." in html
 
 

@@ -361,3 +361,109 @@ def test_deleting_parent_page_flashes_french_message(admin, db_session, mock_csr
 
     assert "Cette page a des sous-pages" in response.data.decode()
     assert db_session.get(Page, parent.id) is not None
+
+
+# -- Charte graphique (design system) ----------------------------------------
+
+_TOKENS = {
+    "brand": [
+        {
+            "id": "nuit",
+            "name": "Nuit",
+            "usage": "Texte courant",
+            "value": "oklch(18.75% 0.059 300.81)",
+            "hex": "#180b29",
+            "css": "--cj-nuit",
+        }
+    ],
+    "semantic": [],
+    "font": [
+        {
+            "id": "titre",
+            "name": "Bebas Neue",
+            "usage": "Titres",
+            "value": '"Bebas Neue", sans-serif',
+            "css": "--cj-font-titre",
+        }
+    ],
+    "themes": [
+        {
+            "id": "dark",
+            "name": "Sombre",
+            "colors": [
+                {
+                    "key": "primary",
+                    "value": "oklch(79% 0.12 76)",
+                    "hex": "#e8b15d",
+                    "ref": "brand.or",
+                }
+            ],
+        }
+    ],
+    "contrast": {
+        "required": [
+            {
+                "fgName": "Ivoire",
+                "bgName": "Nuit",
+                "fgValue": "oklch(96% 0 0)",
+                "bgValue": "oklch(18% 0 0)",
+                "ratio": 16.82,
+                "context": "Barre de navigation",
+                "pass": True,
+            }
+        ],
+        "forbidden": [
+            {
+                "fgName": "Or",
+                "bgName": "Ivoire",
+                "fgValue": "oklch(79% 0.12 76)",
+                "bgValue": "oklch(96% 0 0)",
+                "ratio": 1.73,
+                "context": "Réservé au décor",
+                "pass": True,
+            }
+        ],
+    },
+}
+
+
+@patch("qm.views.admin.brand.load_design_tokens", return_value=_TOKENS)
+def test_charte_renders_tokens_for_editor(_tokens, editor, db_session):
+    body = editor.get("/admin/charte/").data.decode()
+    assert "Charte graphique" in body
+    assert "var(--cj-nuit)" in body
+    assert "#180b29" in body
+    assert 'data-theme="dark"' in body
+    assert "16.82:1" in body
+    assert "1.73:1" in body
+
+
+@patch("qm.views.admin.brand.load_design_tokens", return_value=None)
+def test_charte_warns_when_assets_not_built(_tokens, admin, db_session):
+    response = admin.get("/admin/charte/")
+    assert response.status_code == 200
+    assert "npm run build" in response.data.decode()
+
+
+def test_charte_blocked_without_site_permission(test_app, db_session):
+    client = _client(test_app, "delegate", permissions=["vtt.manage"])
+    assert client.get("/admin/charte/").status_code == 403
+
+
+def test_sidebar_lists_charte_for_editor(editor, db_session):
+    assert "/admin/charte/" in editor.get("/admin/").data.decode()
+
+
+def test_charte_renders_built_tokens(test_app, admin, db_session):
+    """The real generated tokens.json matches what the template expects."""
+    from core.web.brand import load_design_tokens
+
+    with test_app.app_context():
+        tokens = load_design_tokens()
+    if tokens is None:
+        pytest.skip("Frontend assets not built (npm run build)")
+    body = admin.get("/admin/charte/").data.decode()
+    for color in tokens["brand"] + tokens["semantic"]:
+        assert color["hex"] in body
+    assert body.count("Conforme") == len(tokens["contrast"]["required"])
+    assert "Insuffisant" not in body

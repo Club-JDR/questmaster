@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-theme="nuit">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -31,89 +31,85 @@
     "name": "Club JDR",
     "url": site_url ~ "/",
     "logo": site_url ~ url_for('static', filename='dist/brand/logo-256.webp'),
-    "sameAs": [discord_url, questmaster_url ~ "/"],
+    "sameAs": [discord_url, questmaster_url ~ "/"] | select | list,
   } | tojson }}</script>
   {% block head %}{% endblock %}
 </head>
 <body>
 <div class="page">
   <div class="fond-fixe" aria-hidden="true"></div>
-  <a href="#contenu" class="lien-evitement">Aller au contenu</a>
+  <a href="#contenu"
+    class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] btn btn-primary btn-sm">Aller au contenu</a>
   {% if apercu | default(false) %}
   <p class="bandeau-apercu" role="status">Aperçu : ce contenu n'est peut-être pas encore publié. Ce lien expire au bout d'une heure.</p>
   {% endif %}
 
   {% set accueil = url_for('site.home') %}
   {% set actualites = url_for('site.list_posts') %}
-  <header class="entete">
-    <div class="entete-barre">
-      <a class="marque" href="{{ accueil }}">
-        <img src="{{ url_for('static', filename='dist/brand/logo-256.webp') }}" alt="" width="60" height="60">
-        <span>Club JDR</span>
-      </a>
-      <nav class="nav" aria-label="Navigation principale">
-        {% block nav_links %}
-        <a href="{{ accueil }}#club">Le club</a>
-        <a href="{{ actualites }}" {% if request.endpoint in ('site.list_posts', 'site.show_post') %}aria-current="page"{% endif %}>Actualités</a>
-        {% for item in menu_pages %}
-        {% if item.children %}
-        {# Disclosure sub-menu (no script): the parent page comes first. #}
-        <details class="sous-menu">
-          <summary {% if request.path.startswith(item.path) %}class="actif"{% endif %}>{{ item.label }}</summary>
-          <div class="sous-menu-liste">
-            <a href="{{ item.path }}" {% if request.path == item.path %}aria-current="page"{% endif %}>{{ item.label }} : présentation</a>
-            {% for child in item.children %}
-            <a href="{{ child.path }}" {% if request.path == child.path %}aria-current="page"{% endif %}>{{ child.label }}</a>
-            {% endfor %}
-          </div>
-        </details>
-        {% else %}
-        <a href="{{ item.path }}" {% if request.path == item.path %}aria-current="page"{% endif %}>{{ item.label }}</a>
-        {% endif %}
+  {#- Menu items, shared by the desktop menu and the hamburger menu. #}
+  {% macro nav_links() %}
+  <li><a href="{{ accueil }}#club">Le club</a></li>
+  <li><a href="{{ actualites }}" {% if request.endpoint in ('site.list_posts', 'site.show_post') %}aria-current="page"{% endif %}>Actualités</a></li>
+  {% for item in menu_pages %}
+  {% if item.children %}
+  {# Sub-menu (disclosure, no script): the parent page comes first. #}
+  <li>
+    <details>
+      <summary {% if request.path.startswith(item.path) %}class="club-current"{% endif %}>{{ item.label }}</summary>
+      <ul class="w-60 p-2">
+        <li><a href="{{ item.path }}" {% if request.path == item.path %}aria-current="page"{% endif %}>{{ item.label }} : présentation</a></li>
+        {% for child in item.children %}
+        <li><a href="{{ child.path }}" {% if request.path == child.path %}aria-current="page"{% endif %}>{{ child.label }}</a></li>
         {% endfor %}
-        <a href="{{ questmaster_url }}/">QuestMaster
-          <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7"></path><path d="M8 7h9v9"></path></svg>
-          <span class="sr-only">(application du club, autre site)</span>
-        </a>
-        {% endblock %}
-      </nav>
-      <div class="entete-actions">
-        <a class="btn btn-petit btn-contour btn-discord-tete" href="{{ discord_url }}">
-          <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"></path></svg>
-          Discord
-        </a>
-        <a class="btn btn-petit btn-orange" href="{{ accueil }}#adherer">Adhérer</a>
-        <details class="menu-mobile">
-          <summary aria-label="Menu">
-            <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
-          </summary>
-          <nav aria-label="Navigation principale (mobile)">
-            {{ self.nav_links() }}
-            <a class="menu-discord" href="{{ discord_url }}">Rejoindre le Discord</a>
-          </nav>
-        </details>
-      </div>
-    </div>
-  </header>
+      </ul>
+    </details>
+  </li>
+  {% else %}
+  <li><a href="{{ item.path }}" {% if request.path == item.path %}aria-current="page"{% endif %}>{{ item.label }}</a></li>
+  {% endif %}
+  {% endfor %}
+  <li><a href="{{ questmaster_url }}/">QuestMaster
+    <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7"></path><path d="M8 7h9v9"></path></svg>
+    <span class="sr-only">(application du club, autre site)</span>
+  </a></li>
+  {% endmacro %}
+
+  {% from 'club/_header.j2' import club_header %}
+  {% call(slot) club_header(accueil, 'Club JDR', overlay=true, nav_position='end') %}
+  {% if slot == 'nav' %}
+  {{ nav_links() }}
+  {% elif slot == 'mobile' %}
+  {{ nav_links() }}
+  {% if discord_url %}<li class="menu-discord"><a href="{{ discord_url }}">Rejoindre le Discord</a></li>{% endif %}
+  {% elif slot == 'actions' %}
+  {% if discord_url %}
+  <a class="btn btn-sm btn-contour hidden nav:inline-flex" href="{{ discord_url }}">
+    <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"></path></svg>
+    Discord
+  </a>
+  {% endif %}
+  <a class="btn btn-sm btn-orange" href="{{ accueil }}#adherer">Adhérer</a>
+  {% endif %}
+  {% endcall %}
 
   <main id="contenu" class="contenu">
     {% block content %}{% endblock %}
   </main>
 
-  <footer id="contact" class="pied">
+  <footer id="contact" class="footer footer-center pied">
     <img src="{{ url_for('static', filename='dist/brand/logo-256.webp') }}" alt="Club JDR" width="80" height="80">
     <nav aria-label="Pied de page">
-      <a href="{{ accueil }}#club">Le club</a>
-      <a href="{{ actualites }}">Actualités</a>
+      <a class="link" href="{{ accueil }}#club">Le club</a>
+      <a class="link" href="{{ actualites }}">Actualités</a>
       {% for item in menu_pages %}
-      <a href="{{ item.path }}">{{ item.label }}</a>
+      <a class="link" href="{{ item.path }}">{{ item.label }}</a>
       {% endfor %}
-      <a href="{{ questmaster_url }}/">QuestMaster</a>
-      <a href="{{ accueil }}#adherer">Adhérer</a>
-      <a href="{{ discord_url }}">Discord</a>
+      <a class="link" href="{{ questmaster_url }}/">QuestMaster</a>
+      <a class="link" href="{{ accueil }}#adherer">Adhérer</a>
+      {% if discord_url %}<a class="link" href="{{ discord_url }}">Discord</a>{% endif %}
     </nav>
     <p>Club JDR, association loi 1901 · © {{ annee }}</p>
-    <p>Logo et illustration : <a href="https://www.mascaride.com/">Melchior Ascaride</a></p>
+    <p>Logo et illustration : <a class="link" href="https://www.mascaride.com/">Melchior Ascaride</a></p>
   </footer>
 </div>
 </body>

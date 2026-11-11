@@ -39,6 +39,7 @@ current session may use.
 | Journaux applicatifs | `/admin/app-logs/` | Read-only application logs, filterable by date range, minimum level and free-text search |
 | Messages Discord | `/admin/discord/` | Manage postable channels; compose, send, edit and delete Discord messages (see below) |
 | Permissions | `/admin/permissions/` | Grant/revoke granular admin capabilities to Discord roles or users (RBAC, see below) |
+| Charte graphique | `/admin/charte/` | Read-only Club JDR design system reference: palette, fonts, live light/dark theme samples, measured contrast pairs, logos (`site.edit`) |
 | Paramètres | `/admin/settings/` | Runtime configuration overrides and operational settings (see below) |
 
 List views support a search box (`?q=`) and pagination where relevant.

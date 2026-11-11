@@ -46,3 +46,15 @@ def test_vite_bundles_load_as_modules(client):
     bundles = re.findall(r"<script[^>]*src=\"/static/dist/[^\"]+\"[^>]*>", body)
     assert bundles, "expected Vite bundles on the page"
     assert all('type="module"' in tag for tag in bundles), bundles
+
+
+def test_navbar_is_the_shared_club_header(client):
+    """QuestMaster uses the shared club header: sticky, Nuit theme, dense brand."""
+    body = client.get("/aide/commandes-discord/").get_data(as_text=True)
+
+    assert 'data-theme="nuit"' in body
+    assert "club-header-solid" in body
+    assert "club-header-dense" in body
+    # Guided tours target the brand link by id.
+    assert '<a id="brand" class="club-brand" href="/">' in body
+    assert 'aria-label="Menu de navigation"' in body

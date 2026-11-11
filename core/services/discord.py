@@ -179,6 +179,17 @@ class DiscordService:
         """
         return self.bot.get_role_member_counts()
 
+    def get_guild_widget(self) -> dict:
+        """Return the guild's public widget payload.
+
+        Returns:
+            Widget dict, with ``instant_invite`` when the widget has an invite channel.
+
+        Raises:
+            DiscordAPIError: If the request fails (e.g. the widget is disabled).
+        """
+        return self.bot.get_guild_widget()
+
     def count_roles(self) -> int:
         """Count the roles currently defined in the guild.
 

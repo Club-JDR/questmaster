@@ -101,7 +101,6 @@ class Settings:
         "QUESTMASTER_BASE_URL", "https://questmaster.club-jdr.fr"
     ).rstrip("/")
     SITE_BASE_URL = os.environ.get("SITE_BASE_URL", "https://club-jdr.fr").rstrip("/")
-    DISCORD_INVITE_URL = os.environ.get("DISCORD_INVITE_URL", "https://discord.gg/")
 
     # Media library (see core/services/media.py). Files are written by the
     # QuestMaster admin and served by the public site from the same directory

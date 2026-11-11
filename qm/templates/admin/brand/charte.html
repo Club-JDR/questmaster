@@ -1,0 +1,240 @@
+{% extends 'admin/base.html' %}
+{% import 'admin/_macros.html' as ui %}
+{% block title %}Charte graphique{% endblock %}
+
+{# Club JDR design system reference. Data: static/dist/brand/tokens.json,
+   generated from assets/brand/tokens.json by assets/brand/build-tokens.mjs.
+   Swatches are decorative (aria-hidden): every colour is also given as text. #}
+
+{% macro swatch(color) %}
+<li class="card bg-base-100 border border-base-300 overflow-hidden">
+  <div class="h-20 border-b border-base-300" style="background: {{ color.value }}" aria-hidden="true"></div>
+  <div class="card-body p-4 gap-1">
+    <h3 class="font-bold">{{ color.name }}</h3>
+    <p class="text-sm text-base-content/70">{{ color.usage }}</p>
+    <dl class="text-xs font-mono grid grid-cols-[auto_1fr] gap-x-2 mt-1">
+      <dt class="text-base-content/70">CSS</dt><dd>var({{ color.css }})</dd>
+      <dt class="text-base-content/70">HEX</dt><dd>{{ color.hex }}</dd>
+      <dt class="text-base-content/70">OKLCH</dt><dd class="break-all">{{ color.value }}</dd>
+    </dl>
+  </div>
+</li>
+{% endmacro %}
+
+{% macro status(ok, ok_label, ko_label) %}
+{% if ok %}
+<span class="badge badge-sm color-oneshot gap-1"><i class="ph ph-check" aria-hidden="true"></i> {{ ok_label }}</span>
+{% else %}
+<span class="badge badge-sm color-18plus gap-1"><i class="ph ph-x" aria-hidden="true"></i> {{ ko_label }}</span>
+{% endif %}
+{% endmacro %}
+
+{% macro sample(pair) %}
+<span class="inline-flex items-center justify-center w-10 h-8 rounded font-bold border border-base-300"
+      style="color: {{ pair.fgValue }}; background: {{ pair.bgValue }}" aria-hidden="true">Aa</span>
+{% endmacro %}
+
+{% block admin_content %}
+{{ ui.header('Charte graphique', 'ph-palette') }}
+
+{% if not tokens %}
+<div role="alert" class="alert alert-warning">
+  <i class="ph ph-warning" aria-hidden="true"></i>
+  <span>Les jetons de la charte sont introuvables : les assets n'ont pas été construits
+    (<code>npm run build</code>).</span>
+</div>
+{% else %}
+
+<div class="alert alert-info mb-6">
+  <i class="ph ph-info" aria-hidden="true"></i>
+  <div class="text-sm space-y-1">
+    <p>Couleurs, polices et règles de contraste communes à toutes les applications du club
+      (QuestMaster, club-jdr.fr…). Source unique : <code>assets/brand/tokens.json</code>, puis
+      <code>npm run tokens</code> pour régénérer les fichiers.</p>
+    <p>Version machine : <a class="link" href="/static/dist/brand/tokens.json">tokens.json</a>.
+      En CSS, utilisez <code>var(--cj-…)</code> plutôt qu'une valeur en dur.</p>
+  </div>
+</div>
+
+<nav aria-label="Sections de la charte" class="mb-6">
+  <ul class="flex flex-wrap gap-2">
+    {% for anchor, label in [('palette', 'Palette'), ('fonctionnelles', 'Couleurs fonctionnelles'),
+                             ('typographie', 'Typographie'), ('themes', 'Thèmes'),
+                             ('contrastes', 'Contrastes'), ('logos', 'Logos')] %}
+    <li><a class="btn btn-sm btn-ghost" href="#{{ anchor }}">{{ label }}</a></li>
+    {% endfor %}
+  </ul>
+</nav>
+
+{# ── Brand palette ── #}
+<section id="palette" class="mb-10" aria-labelledby="palette-title">
+  <h2 id="palette-title" class="text-xl font-bold mb-3">Palette du club</h2>
+  <ul class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    {% for color in tokens.brand %}{{ swatch(color) }}{% endfor %}
+  </ul>
+</section>
+
+{# ── Fixed semantic colours ── #}
+<section id="fonctionnelles" class="mb-10" aria-labelledby="fonctionnelles-title">
+  <h2 id="fonctionnelles-title" class="text-xl font-bold mb-1">Couleurs fonctionnelles</h2>
+  <p class="text-sm text-base-content/70 mb-3">Indépendantes du thème : un badge campagne reste
+    bleu, quel que soit le thème. Toujours du texte Nuit dessus.</p>
+  <div class="flex flex-wrap gap-2 mb-4" aria-label="Exemples de badges">
+    <span class="badge color-oneshot font-semibold">One-shot</span>
+    <span class="badge color-campaign font-semibold">Campagne</span>
+    <span class="badge color-16plus font-semibold">16+</span>
+    <span class="badge color-18plus font-semibold">18+</span>
+  </div>
+  <ul class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    {% for color in tokens.semantic %}{{ swatch(color) }}{% endfor %}
+  </ul>
+</section>
+
+{# ── Typography ── #}
+<section id="typographie" class="mb-10" aria-labelledby="typographie-title">
+  <h2 id="typographie-title" class="text-xl font-bold mb-3">Typographie</h2>
+  <ul class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    {% for font in tokens.font %}
+    <li class="card bg-base-100 border border-base-300">
+      <div class="card-body p-4 gap-2">
+        <p class="text-4xl leading-tight" style="font-family: var({{ font.css }})">Club JDR · Lancez les dés</p>
+        <h3 class="font-bold">{{ font.name }}</h3>
+        <p class="text-sm text-base-content/70">{{ font.usage }}</p>
+        <p class="text-xs font-mono">var({{ font.css }})</p>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+{# ── Themes: live DaisyUI components in each theme ── #}
+<section id="themes" class="mb-10" aria-labelledby="themes-title">
+  <h2 id="themes-title" class="text-xl font-bold mb-1">Thèmes</h2>
+  <p class="text-sm text-base-content/70 mb-3">Rôles DaisyUI (<code>--color-primary</code>…) de
+    chaque thème, avec des composants réels. Une couleur de rôle suit le thème ; une couleur de la
+    palette (<code>--cj-…</code>) ne change jamais.</p>
+  <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+    {% for theme in tokens.themes %}
+    <div data-theme="{{ theme.id }}" class="rounded-box border border-base-300 bg-base-200 text-base-content p-4 space-y-4">
+      <h3 class="font-bold text-lg">Thème {{ theme.name | lower }}</h3>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="btn btn-primary btn-sm">Primaire</button>
+        <button type="button" class="btn btn-secondary btn-sm">Secondaire</button>
+        <button type="button" class="btn btn-accent btn-sm">Accent</button>
+        <button type="button" class="btn btn-neutral btn-sm">Neutre</button>
+        <button type="button" class="btn btn-orange btn-sm">Adhérer</button>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <span class="badge badge-info">Info</span>
+        <span class="badge badge-success">Succès</span>
+        <span class="badge badge-warning">Attention</span>
+        <span class="badge badge-error">Erreur</span>
+      </div>
+      <div class="card bg-base-100 shadow-md">
+        <div class="card-body p-4 gap-1 text-sm">
+          <p>Texte courant sur une carte.</p>
+          <p class="text-base-content/70">Texte secondaire (opacité minimale /70).</p>
+          <p><span class="text-oneshot-accent font-semibold">One-shot</span> ·
+            <span class="text-campaign-accent font-semibold">Campagne</span> ·
+            <span class="text-error-accent font-semibold">Erreur</span> ·
+            <a class="link link-primary" href="#themes">Lien</a></p>
+        </div>
+      </div>
+      <details class="text-xs">
+        <summary class="cursor-pointer font-semibold">Valeurs des rôles</summary>
+        <table class="table table-xs mt-2">
+          <caption class="sr-only">Rôles du thème {{ theme.name | lower }}</caption>
+          <thead><tr><th scope="col">Rôle</th><th scope="col">Valeur</th><th scope="col">Jeton</th></tr></thead>
+          <tbody>
+            {% for c in theme.colors %}
+            <tr>
+              <th scope="row" class="font-mono font-normal">
+                <span class="inline-block size-3 rounded-full align-middle border border-base-300 mr-1"
+                      style="background: {{ c.value }}" aria-hidden="true"></span>{{ c.key }}
+              </th>
+              <td class="font-mono">{{ c.hex }}</td>
+              <td class="font-mono">{{ c.ref or '—' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </details>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+{# ── Contrast pairs ── #}
+<section id="contrastes" class="mb-10" aria-labelledby="contrastes-title">
+  <h2 id="contrastes-title" class="text-xl font-bold mb-1">Contrastes</h2>
+  <p class="text-sm text-base-content/70 mb-3">Mesurés à chaque build (WCAG 2.2 AA : 4,5:1 pour le
+    texte, 3:1 pour le grand texte et les composants). Un couple sous son minimum fait échouer le
+    build.</p>
+
+  <h3 class="font-bold mb-2">Associations autorisées</h3>
+  <div class="overflow-x-auto mb-6">
+    <table class="table table-sm">
+      <caption class="sr-only">Associations de couleurs autorisées et leur contraste</caption>
+      <thead>
+        <tr><th scope="col"><span class="sr-only">Aperçu</span></th><th scope="col">Texte</th>
+          <th scope="col">Fond</th><th scope="col">Ratio</th><th scope="col">Usage</th><th scope="col">Statut</th></tr>
+      </thead>
+      <tbody>
+        {% for pair in tokens.contrast.required %}
+        <tr>
+          <td>{{ sample(pair) }}</td>
+          <td>{{ pair.fgName }}</td>
+          <td>{{ pair.bgName }}</td>
+          <td class="font-mono">{{ '%.2f' | format(pair.ratio) }}:1</td>
+          <td class="text-base-content/70">{{ pair.context }}</td>
+          <td>{{ status(pair.pass, 'Conforme', 'Insuffisant') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <h3 class="font-bold mb-2">Associations à éviter</h3>
+  <div class="overflow-x-auto">
+    <table class="table table-sm">
+      <caption class="sr-only">Associations de couleurs interdites en texte</caption>
+      <thead>
+        <tr><th scope="col"><span class="sr-only">Aperçu</span></th><th scope="col">Texte</th>
+          <th scope="col">Fond</th><th scope="col">Ratio</th><th scope="col">Pourquoi</th></tr>
+      </thead>
+      <tbody>
+        {% for pair in tokens.contrast.forbidden %}
+        <tr>
+          <td>{{ sample(pair) }}</td>
+          <td>{{ pair.fgName }}</td>
+          <td>{{ pair.bgName }}</td>
+          <td class="font-mono">{{ '%.2f' | format(pair.ratio) }}:1</td>
+          <td class="text-base-content/70">{{ pair.context }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{# ── Logos ── #}
+<section id="logos" class="mb-10" aria-labelledby="logos-title">
+  <h2 id="logos-title" class="text-xl font-bold mb-3">Logos</h2>
+  <ul class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    {% for file, label, size in [('logo-256.webp', 'Logo (256 px)', 128),
+                                 ('apple-touch-icon.png', 'Icône Apple', 90),
+                                 ('favicon.png', 'Favicon', 48)] %}
+    <li class="card bg-base-100 border border-base-300">
+      <div class="card-body p-4 items-center text-center gap-2">
+        <div class="rounded-box bg-[var(--cj-nuit)] p-3">
+          <img src="/static/dist/brand/{{ file }}" alt="" width="{{ size }}" height="{{ size }}">
+        </div>
+        <a class="link font-semibold" href="/static/dist/brand/{{ file }}" download>{{ label }}</a>
+        <span class="text-xs font-mono text-base-content/70">/static/dist/brand/{{ file }}</span>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

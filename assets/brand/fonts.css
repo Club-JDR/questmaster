@@ -1,0 +1,6 @@
+/* Club JDR brand fonts, self-hosted (no CDN): Bebas Neue for titles,
+   Atkinson Hyperlegible (400 and 700) for text. Imported once by every app's
+   stylesheet; use them through var(--cj-font-titre) / var(--cj-font-texte). */
+@import "@fontsource/bebas-neue/latin-400.css";
+@import "@fontsource/atkinson-hyperlegible/latin-400.css";
+@import "@fontsource/atkinson-hyperlegible/latin-700.css";

@@ -4,7 +4,10 @@ COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY assets/ ./assets/
 COPY vite.config.js vite.vitrine.config.js ./
+# Templates Tailwind scans for classes: both apps + the shared club macros.
 COPY qm/templates/ ./qm/templates/
+COPY vitrine/templates/ ./vitrine/templates/
+COPY core/web/templates/ ./core/web/templates/
 RUN npm run build
 
 

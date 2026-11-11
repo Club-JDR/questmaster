@@ -5,9 +5,9 @@
 {% block content %}
 <section class="fen-titre" aria-labelledby="titre">
   <div class="conteneur">
-    <nav class="fil" aria-label="Fil d'Ariane">
+    <nav class="breadcrumbs fil" aria-label="Fil d'Ariane">
       <ol>
-        <li><a href="{{ url_for('site.home') }}">Accueil</a></li>
+        <li><a class="link" href="{{ url_for('site.home') }}">Accueil</a></li>
         <li aria-current="page">Actualités</li>
       </ol>
     </nav>
@@ -19,7 +19,7 @@
 <div class="fenetre" aria-hidden="true"></div>
 
 <div class="conteneur">
-  <section class="panneau" aria-label="Liste des actualités">
+  <section class="card panneau" aria-label="Liste des actualités">
     {% if posts %}
     <div class="actus">
       {% for post in posts %}

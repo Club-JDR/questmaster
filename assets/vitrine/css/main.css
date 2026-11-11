@@ -1,78 +1,75 @@
 /* Club JDR public site (vitrine) — "Panorama" design.
  *
  * The club illustration stays fixed behind the page while dark panels scroll
- * over it. Plain CSS (no Tailwind): the public site has its own look, shared
- * with QuestMaster only through the brand palette below.
+ * over it. Same stack as QuestMaster: Tailwind v4 + DaisyUI v5 on the Club JDR
+ * design tokens (`--cj-*`, assets/brand/tokens.json — never hardcode a brand
+ * colour here), always on the fixed "nuit" theme (data-theme on <html>). The
+ * header is the shared club header (core/web/templates/club/_header.j2).
  *
- * Contrast notes (WCAG 2.2 AA, measured): ivoire/nuit 16.8, or/nuit 9.7,
- * nuit/or 9.7, nuit/orange 5.1. Never put or text on ivoire, nor violet text
- * on nuit, nor ivoire text on an orange button.
+ * DaisyUI components (btn, badge, card, breadcrumbs, footer, menu) are set to
+ * the site's scale below; the rules after them are the site's own layout.
+ * Contrast rules (WCAG 2.2 AA) are measured at build time from tokens.json:
+ * never put Or text on Ivoire, Violet text on Nuit, nor Ivoire text on an
+ * Orange button.
  */
 
-@import "@fontsource/bebas-neue/latin-400.css";
-@import "@fontsource/atkinson-hyperlegible/latin-400.css";
-@import "@fontsource/atkinson-hyperlegible/latin-700.css";
+/* Only the site's templates and the shared macros: QuestMaster's classes
+   stay out of this (much smaller) stylesheet. */
+@import "tailwindcss" source(none);
+@source "../../../vitrine/templates";
+@source "../../../core/web/templates";
+
+@import "../../brand/fonts.css";
+@import "../../brand/generated/tokens.css";
+@import "../../brand/generated/daisyui-themes.css";
+@import "../../brand/components.css";
+
+@plugin "daisyui" {
+  themes: false;
+}
 
 :root {
-  --nuit: #180b29;
-  --nuit-2: #22103a;
-  --violet: #53138f;
-  --or: #e8b15d;
-  --orange: #e9521d;
-  --ivoire: #f5f2ee;
-  --doux: rgba(245, 242, 238, 0.78);
-  --trait: rgba(245, 242, 238, 0.16);
-  --titre: "Bebas Neue", Impact, sans-serif;
-  --texte: "Atkinson Hyperlegible", system-ui, sans-serif;
+  --doux: color-mix(in oklab, var(--cj-ivoire) 78%, transparent);
+  --trait: color-mix(in oklab, var(--cj-ivoire) 16%, transparent);
   --large: 1200px;
   --gouttiere: clamp(16px, 4vw, 48px);
   --fenetre: 16vh;
-  --ombre-panneau: 0 30px 80px rgba(10, 4, 18, 0.55);
+  --ombre-panneau: 0 30px 80px color-mix(in oklab, var(--cj-ombre) 55%, transparent);
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
 
-html {
-  scroll-behavior: smooth;
-}
+  body {
+    background: var(--cj-nuit);
+    color: var(--cj-ivoire);
+    font: 400 17px/1.6 var(--cj-font-texte);
+    -webkit-font-smoothing: antialiased;
+  }
 
-body {
-  margin: 0;
-  background: var(--nuit);
-  color: var(--ivoire);
-  font: 400 17px/1.6 var(--texte);
-  -webkit-font-smoothing: antialiased;
-}
+  h1,
+  h2,
+  h3 {
+    font-family: var(--cj-font-titre);
+    font-weight: 400;
+    letter-spacing: 0.01em;
+  }
 
-h1,
-h2,
-h3 {
-  margin: 0;
-  font-family: var(--titre);
-  font-weight: 400;
-  letter-spacing: 0.01em;
-}
+  a {
+    color: var(--cj-or);
+    text-underline-offset: 0.2em;
+  }
 
-a {
-  color: var(--or);
-  text-underline-offset: 0.2em;
-}
+  a:hover {
+    color: var(--cj-ivoire);
+  }
 
-a:hover {
-  color: var(--ivoire);
-}
-
-:focus-visible {
-  outline: 3px solid var(--or);
-  outline-offset: 3px;
-}
-
-img {
-  max-width: 100%;
+  :focus-visible {
+    outline: 3px solid var(--cj-or);
+    outline-offset: 3px;
+  }
 }
 
 svg.ico {
@@ -81,28 +78,69 @@ svg.ico {
   flex: none;
 }
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
+/* ── DaisyUI components at the site's scale ──────────────────────────────── */
 
-.lien-evitement {
-  position: absolute;
-  left: -9999px;
-  top: 16px;
-  z-index: 50;
-  padding: 12px 16px;
-  background: var(--or);
-  color: var(--nuit);
+/* Buttons: 52px, bold 16px text, 2px border, 6px corners; `btn-sm` is the
+   44px header size (also the hamburger's). */
+.btn {
+  --size: 52px;
+  --btn-p: 22px;
+  --fontsize: 1rem;
+  --border: 2px;
+  --radius-field: 6px;
+  gap: 8px;
   font-weight: 700;
 }
 
-.lien-evitement:focus {
-  left: 16px;
+.btn-sm,
+.club-burger {
+  --size: 44px;
+  --btn-p: 16px;
+  --fontsize: 15px;
+}
+
+/* Ivoire outline over a Nuit veil (readable over the illustration). */
+.btn-contour {
+  --btn-bg: color-mix(in oklab, var(--cj-nuit) 45%, transparent);
+  --btn-fg: var(--cj-ivoire);
+  --btn-border: var(--cj-ivoire);
+}
+
+.btn-contour:hover {
+  --btn-bg: var(--cj-ivoire);
+  --btn-fg: var(--cj-nuit);
+}
+
+/* Eyebrow label above a title (badge-primary: Nuit on Or). */
+.etiquette {
+  height: auto;
+  margin-block: 1em;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.6;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+/* Game format (badge-outline badge-primary). */
+.format {
+  height: auto;
+  padding: 1px 8px;
+  border-radius: 4px;
+  font-weight: 700;
+}
+
+/* Hamburger menu: the Discord link closes the list. */
+.menu-discord {
+  margin-top: 4px;
+  border-top: 1px solid var(--trait);
+
+  & > a {
+    color: var(--cj-or);
+  }
 }
 
 /* ── Page & fixed illustration ───────────────────────────────────────────── */
@@ -119,7 +157,7 @@ svg.ico {
   width: 100%;
   height: 100vh;
   margin-bottom: -100vh;
-  background: var(--nuit) var(--illustration) 50% 50% / cover no-repeat;
+  background: var(--cj-nuit) var(--illustration) 50% 50% / cover no-repeat;
 }
 
 .contenu,
@@ -139,319 +177,17 @@ svg.ico {
   height: var(--fenetre);
 }
 
-/* ── Buttons & badges ────────────────────────────────────────────────────── */
-
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 52px;
-  padding: 0 22px;
-  border: 2px solid transparent;
-  border-radius: 6px;
-  font: 700 1rem/1 var(--texte);
-  text-decoration: none;
-  white-space: nowrap;
-  transition:
-    background-color 0.15s,
-    color 0.15s;
-}
-
-.btn-petit {
-  min-height: 44px;
-  padding: 0 16px;
-  font-size: 15px;
-}
-
-.btn-orange {
-  background: var(--orange);
-  color: var(--nuit);
-}
-
-.btn-orange:hover {
-  background: var(--or);
-  color: var(--nuit);
-}
-
-.btn-contour {
-  border-color: var(--ivoire);
-  background: rgba(24, 11, 41, 0.45);
-  color: var(--ivoire);
-}
-
-.btn-contour:hover {
-  background: var(--ivoire);
-  color: var(--nuit);
-}
-
-.etiquette {
-  display: inline-block;
-  padding: 4px 12px;
-  border-radius: 4px;
-  background: var(--or);
-  color: var(--nuit);
-  font-weight: 700;
-  font-size: 14px;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-  text-decoration: none;
-}
-
-/* ── Header ──────────────────────────────────────────────────────────────── */
-
-.entete {
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: 30;
-  background: linear-gradient(180deg, rgba(24, 11, 41, 0.85), rgba(24, 11, 41, 0));
-}
-
-.entete-barre {
-  display: flex;
-  align-items: center;
-  gap: 12px 20px;
-  padding: 12px var(--gouttiere);
-}
-
-.marque {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-right: auto;
-  color: var(--ivoire);
-  text-decoration: none;
-}
-
-.marque img {
-  width: 60px;
-  height: 60px;
-}
-
-.marque span {
-  white-space: nowrap;
-  font: 400 31px/1 var(--titre);
-  letter-spacing: 0.5px;
-  text-shadow: 0 1px 8px var(--nuit);
-}
-
-.nav {
-  display: flex;
-  align-items: center;
-  gap: 0 4px;
-}
-
-.nav a {
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 12px 10px;
-  color: var(--ivoire);
-  font-weight: 700;
-  text-decoration: none;
-  text-shadow: 0 1px 8px var(--nuit);
-}
-
-.nav a:hover,
-.nav a[aria-current="page"] {
-  color: var(--or);
-}
-
-/* Sub-menu of a parent page (<details> disclosure, works without script). */
-.sous-menu {
-  position: relative;
-}
-
-.sous-menu summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 12px 10px;
-  color: var(--ivoire);
-  font-weight: 700;
-  text-shadow: 0 1px 8px var(--nuit);
-  list-style: none;
-  cursor: pointer;
-}
-
-.sous-menu summary::-webkit-details-marker {
-  display: none;
-}
-
-.sous-menu summary::after {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: translateY(-2px) rotate(45deg);
-}
-
-.sous-menu[open] summary::after {
-  transform: translateY(2px) rotate(-135deg);
-}
-
-.sous-menu summary:hover,
-.sous-menu summary.actif {
-  color: var(--or);
-}
-
-.sous-menu-liste {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  z-index: 40;
-  display: flex;
-  flex-direction: column;
-  min-width: 240px;
-  padding: 8px;
-  border: 1px solid var(--trait);
-  border-radius: 10px;
-  background: var(--nuit);
-  box-shadow: 0 20px 50px rgba(10, 4, 18, 0.6);
-}
-
-.nav .sous-menu-liste a {
-  padding: 10px 12px;
-  text-shadow: none;
-}
-
-.menu-mobile .sous-menu summary {
-  padding: 12px 14px;
-}
-
-.menu-mobile .sous-menu-liste {
-  position: static;
-  min-width: 0;
-  padding: 0 0 0 12px;
-  border: 0;
-  box-shadow: none;
-}
-
-/* Sub-page preview cards (listed on a parent page) */
-
-.sous-pages {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-  gap: 20px;
+/* Signed preview of unpublished content (admin link). */
+.bandeau-apercu {
+  position: sticky;
+  top: 0;
+  z-index: 60;
   margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.rubrique {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  overflow: hidden;
-  border: 1px solid var(--trait);
-  border-radius: 10px;
-  background: var(--nuit-2);
-  color: var(--ivoire);
-  text-decoration: none;
-  transition: border-color 0.15s, transform 0.15s;
-}
-
-.rubrique:hover {
-  border-color: var(--or);
-  transform: translateY(-2px);
-}
-
-.rubrique img {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-}
-
-.rubrique-corps {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 6px;
-  padding: 18px 20px 20px;
-}
-
-.rubrique-corps b {
-  font: 400 30px/1 var(--titre);
-}
-
-.rubrique:hover b {
-  color: var(--or);
-}
-
-.rubrique-corps span {
-  color: var(--doux);
-  font-size: 15px;
-}
-
-.rubrique-corps .rubrique-lien {
-  margin-top: auto;
-  padding-top: 8px;
-  color: var(--or);
+  padding: 10px 16px;
+  background: var(--cj-or);
+  color: var(--cj-nuit);
   font-weight: 700;
-}
-
-.entete-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.menu-mobile {
-  display: none;
-  position: relative;
-}
-
-.menu-mobile > summary {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border: 2px solid var(--ivoire);
-  border-radius: 6px;
-  background: rgba(24, 11, 41, 0.5);
-  color: var(--ivoire);
-  list-style: none;
-  cursor: pointer;
-}
-
-.menu-mobile summary::-webkit-details-marker {
-  display: none;
-}
-
-.menu-mobile > nav {
-  position: absolute;
-  top: 54px;
-  right: 0;
-  display: flex;
-  flex-direction: column;
-  width: 240px;
-  padding: 8px;
-  border: 1px solid var(--trait);
-  border-radius: 10px;
-  background: var(--nuit);
-  box-shadow: 0 20px 50px rgba(10, 4, 18, 0.6);
-}
-
-.menu-mobile nav a {
-  padding: 12px 14px;
-  color: var(--ivoire);
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.menu-mobile nav a[aria-current="page"],
-.menu-mobile nav a.menu-discord {
-  color: var(--or);
-}
-
-.menu-mobile nav a.menu-discord {
-  margin-top: 4px;
-  border-top: 1px solid var(--trait);
+  text-align: center;
 }
 
 /* ── Hero ────────────────────────────────────────────────────────────────── */
@@ -463,8 +199,17 @@ svg.ico {
   min-height: 100vh;
   padding-top: 96px;
   background:
-    radial-gradient(ellipse 75% 60% at 25% 90%, rgba(24, 11, 41, 0.85), rgba(24, 11, 41, 0) 72%),
-    linear-gradient(180deg, rgba(24, 11, 41, 0) 62%, rgba(24, 11, 41, 0.7) 88%, rgba(24, 11, 41, 0.85));
+    radial-gradient(
+      ellipse 75% 60% at 25% 90%,
+      color-mix(in oklab, var(--cj-nuit) 85%, transparent),
+      transparent 72%
+    ),
+    linear-gradient(
+      180deg,
+      transparent 62%,
+      color-mix(in oklab, var(--cj-nuit) 70%, transparent) 88%,
+      color-mix(in oklab, var(--cj-nuit) 85%, transparent)
+    );
 }
 
 .heros-contenu {
@@ -489,24 +234,23 @@ svg.ico {
   font-size: clamp(52px, 8.5vw, 124px);
   line-height: 0.92;
   text-shadow:
-    0 2px 0 var(--nuit),
-    0 0 24px var(--nuit),
-    0 0 48px rgba(24, 11, 41, 0.9);
+    0 2px 0 var(--cj-nuit),
+    0 0 24px var(--cj-nuit),
+    0 0 48px color-mix(in oklab, var(--cj-nuit) 90%, transparent);
 }
 
 .heros h1 em {
-  color: var(--or);
+  color: var(--cj-or);
   font-style: normal;
 }
 
 .heros-intro {
   max-width: 44ch;
-  margin: 0;
   font-size: clamp(17px, 2.2vw, 20px);
   line-height: 1.55;
   text-shadow:
-    0 1px 6px var(--nuit),
-    0 0 2px var(--nuit);
+    0 1px 6px var(--cj-nuit),
+    0 0 2px var(--cj-nuit);
 }
 
 .actions {
@@ -522,7 +266,6 @@ svg.ico {
   flex-flow: row wrap;
   gap: 10px;
   width: min(100%, 340px);
-  margin: 0;
 }
 
 .chiffre {
@@ -532,21 +275,20 @@ svg.ico {
   gap: 4px;
   min-width: 0;
   padding: 10px 16px;
-  border: 1px solid rgba(232, 177, 93, 0.5);
+  border: 1px solid color-mix(in oklab, var(--cj-or) 50%, transparent);
   border-radius: 8px;
-  background: rgba(24, 11, 41, 0.86);
+  background: color-mix(in oklab, var(--cj-nuit) 86%, transparent);
   backdrop-filter: blur(6px);
 }
 
 .chiffre dd {
   order: -1;
-  margin: 0;
-  color: var(--or);
-  font: 400 40px/1 var(--titre);
+  color: var(--cj-or);
+  font: 400 40px/1 var(--cj-font-titre);
 }
 
 .chiffre dt {
-  color: rgba(245, 242, 238, 0.85);
+  color: color-mix(in oklab, var(--cj-ivoire) 85%, transparent);
   font-size: 14px;
   line-height: 1.3;
   hyphens: auto;
@@ -562,18 +304,16 @@ svg.ico {
   width: 44px;
   height: 44px;
   transform: translateX(-50%);
-  color: var(--or);
+  color: var(--cj-or);
 }
 
-/* ── Panels ──────────────────────────────────────────────────────────────── */
+/* ── Panels (cards) ──────────────────────────────────────────────────────── */
 
 .panneau {
-  display: flex;
-  flex-direction: column;
   gap: 16px;
   padding: clamp(20px, 3.5vw, 44px);
   border-radius: 12px;
-  background: var(--nuit);
+  background: var(--cj-nuit);
   box-shadow: var(--ombre-panneau);
 }
 
@@ -586,7 +326,7 @@ svg.ico {
 }
 
 .panneau h2 {
-  color: var(--or);
+  color: var(--cj-or);
   font-size: clamp(36px, 4.5vw, 54px);
   line-height: 0.95;
 }
@@ -598,13 +338,12 @@ svg.ico {
 }
 
 .note {
-  margin: auto 0 0;
+  margin-top: auto;
   color: var(--doux);
   font-size: 14px;
 }
 
 .vide {
-  margin: 0;
   color: var(--doux);
 }
 
@@ -625,13 +364,69 @@ svg.ico {
   min-width: 0;
 }
 
+/* Sub-page preview cards (listed on a parent page) */
+
+.sous-pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 20px;
+}
+
+.rubrique {
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--trait);
+  border-radius: 10px;
+  background: var(--cj-nuit-2);
+  color: var(--cj-ivoire);
+  text-decoration: none;
+  transition:
+    border-color 0.15s,
+    transform 0.15s;
+}
+
+.rubrique:hover {
+  border-color: var(--cj-or);
+  color: var(--cj-ivoire);
+  transform: translateY(-2px);
+}
+
+.rubrique img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.rubrique-corps {
+  gap: 6px;
+  padding: 18px 20px 20px;
+  font-size: inherit;
+}
+
+.rubrique-corps b {
+  font: 400 30px/1 var(--cj-font-titre);
+}
+
+.rubrique:hover b {
+  color: var(--cj-or);
+}
+
+.rubrique-corps span {
+  color: var(--doux);
+  font-size: 15px;
+}
+
+.rubrique-corps .rubrique-lien {
+  margin-top: auto;
+  padding-top: 8px;
+  color: var(--cj-or);
+  font-weight: 700;
+}
+
 /* Upcoming games list */
 
 .parties {
-  margin: 0;
-  padding: 0;
   border-top: 1px solid var(--trait);
-  list-style: none;
 }
 
 .partie {
@@ -650,19 +445,19 @@ svg.ico {
   justify-content: center;
   width: 54px;
   height: 62px;
-  background: var(--violet);
-  color: var(--ivoire);
+  background: var(--cj-violet);
+  color: var(--cj-ivoire);
   line-height: 1;
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
 }
 
 .hexa-campagne {
-  background: var(--or);
-  color: var(--nuit);
+  background: var(--cj-or);
+  color: var(--cj-nuit);
 }
 
 .hexa b {
-  font: 400 26px var(--titre);
+  font: 400 26px var(--cj-font-titre);
 }
 
 .hexa small {
@@ -678,14 +473,14 @@ svg.ico {
 }
 
 .partie-titre {
-  color: var(--ivoire);
-  font: 400 27px/1 var(--titre);
+  color: var(--cj-ivoire);
+  font: 400 27px/1 var(--cj-font-titre);
   text-decoration: none;
 }
 
 .partie-titre:hover,
 .actu:hover b {
-  color: var(--or);
+  color: var(--cj-or);
 }
 
 .partie small,
@@ -702,15 +497,6 @@ svg.ico {
   margin-top: 2px;
 }
 
-.format {
-  padding: 1px 8px;
-  border: 1px solid var(--or);
-  border-radius: 4px;
-  color: var(--or);
-  font-size: 12px;
-  font-weight: 700;
-}
-
 .jauge {
   display: flex;
   gap: 4px;
@@ -724,7 +510,7 @@ svg.ico {
 }
 
 .jauge i.prise {
-  background: var(--orange);
+  background: var(--cj-orange);
 }
 
 /* News list */
@@ -737,19 +523,23 @@ svg.ico {
   display: block;
   padding: 14px 0;
   border-bottom: 1px solid var(--trait);
-  color: var(--ivoire);
+  color: var(--cj-ivoire);
   text-decoration: none;
+}
+
+.actu:hover {
+  color: var(--cj-ivoire);
 }
 
 .actu time {
   display: block;
-  color: var(--or);
+  color: var(--cj-or);
   font-size: 14px;
 }
 
 .actu b {
   display: block;
-  font: 400 26px/1.05 var(--titre);
+  font: 400 26px/1.05 var(--cj-font-titre);
 }
 
 .actu span {
@@ -768,7 +558,6 @@ svg.ico {
 
 .panneau-large > p {
   max-width: 60ch;
-  margin: 0;
   color: var(--doux);
   font-size: 18px;
 }
@@ -791,7 +580,7 @@ svg.ico {
 .pilier svg {
   width: 34px;
   height: 34px;
-  color: var(--or);
+  color: var(--cj-or);
 }
 
 .pilier h3 {
@@ -800,7 +589,6 @@ svg.ico {
 }
 
 .pilier p {
-  margin: 0;
   color: var(--doux);
 }
 
@@ -811,9 +599,9 @@ svg.ico {
   justify-content: space-between;
   gap: 16px 32px;
   padding: 20px 24px;
-  border: 1px solid rgba(232, 177, 93, 0.5);
+  border: 1px solid color-mix(in oklab, var(--cj-or) 50%, transparent);
   border-radius: 10px;
-  background: var(--nuit-2);
+  background: var(--cj-nuit-2);
 }
 
 .questmaster-texte {
@@ -824,14 +612,13 @@ svg.ico {
 }
 
 .questmaster h3 {
-  color: var(--or);
+  color: var(--cj-or);
   font-size: 30px;
   line-height: 1;
 }
 
 .questmaster p {
   max-width: 70ch;
-  margin: 0;
   color: var(--doux);
 }
 
@@ -849,7 +636,7 @@ svg.ico {
 .sceau {
   width: clamp(140px, 17vw, 220px);
   height: auto;
-  filter: drop-shadow(0 10px 30px rgba(10, 4, 18, 0.6));
+  filter: drop-shadow(0 10px 30px color-mix(in oklab, var(--cj-ombre) 60%, transparent));
 }
 
 .encart {
@@ -860,9 +647,9 @@ svg.ico {
   max-width: 480px;
   padding: clamp(22px, 4vw, 34px);
   border-radius: 10px;
-  background: rgba(24, 11, 41, 0.9);
+  background: color-mix(in oklab, var(--cj-nuit) 90%, transparent);
   backdrop-filter: blur(6px);
-  box-shadow: 0 20px 50px rgba(10, 4, 18, 0.5);
+  box-shadow: 0 20px 50px color-mix(in oklab, var(--cj-ombre) 50%, transparent);
 }
 
 .encart h2 {
@@ -871,7 +658,6 @@ svg.ico {
 }
 
 .encart p {
-  margin: 0;
   color: var(--doux);
 }
 
@@ -886,9 +672,9 @@ svg.ico {
   padding: 120px 0 40px;
   background: linear-gradient(
     180deg,
-    rgba(24, 11, 41, 0.1) 30%,
-    rgba(24, 11, 41, 0.8) 85%,
-    rgba(24, 11, 41, 0.94)
+    color-mix(in oklab, var(--cj-nuit) 10%, transparent) 30%,
+    color-mix(in oklab, var(--cj-nuit) 80%, transparent) 85%,
+    color-mix(in oklab, var(--cj-nuit) 94%, transparent)
   );
 }
 
@@ -903,43 +689,48 @@ svg.ico {
   font-size: clamp(42px, 8vw, 112px);
   line-height: 0.92;
   text-shadow:
-    0 2px 0 var(--nuit),
-    0 0 40px rgba(24, 11, 41, 0.7);
+    0 2px 0 var(--cj-nuit),
+    0 0 40px color-mix(in oklab, var(--cj-nuit) 70%, transparent);
 }
 
 .chapo {
   max-width: 52ch;
-  margin: 0;
   font-size: 19px;
-  text-shadow: 0 1px 8px var(--nuit);
+  text-shadow: 0 1px 8px var(--cj-nuit);
 }
 
+/* Breadcrumbs (DaisyUI) with the site's wrapping "/" separators. */
 .fil {
-  font-size: 15px;
-  text-shadow: 0 1px 6px var(--nuit);
-}
-
-.fil ol {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
   padding: 0;
-  list-style: none;
-}
+  overflow: visible;
+  font-size: 15px;
+  text-shadow: 0 1px 6px var(--cj-nuit);
 
-.fil li + li::before {
-  margin-right: 6px;
-  content: "/";
-  opacity: 0.5;
-}
+  & > ol {
+    flex-wrap: wrap;
+    gap: 6px;
+    min-height: 0;
+    white-space: normal;
+  }
 
-.fil a {
-  color: var(--ivoire);
-}
+  & > ol > li + li::before {
+    display: inline;
+    width: auto;
+    height: auto;
+    margin: 0 6px 0 0;
+    border: 0;
+    rotate: none;
+    content: "/";
+    opacity: 0.5;
+  }
 
-.fil li[aria-current] {
-  color: rgba(245, 242, 238, 0.85);
+  & a {
+    color: var(--cj-ivoire);
+  }
+
+  & li[aria-current] {
+    color: color-mix(in oklab, var(--cj-ivoire) 85%, transparent);
+  }
 }
 
 .article {
@@ -967,84 +758,6 @@ svg.ico {
   font-size: 15px;
 }
 
-.prose > * {
-  margin: 0 0 1em;
-}
-
-.prose h2 {
-  margin-top: 1.2em;
-  color: var(--or);
-  font-size: 44px;
-  line-height: 1;
-}
-
-.prose h3 {
-  margin-top: 1em;
-  font-size: 32px;
-  line-height: 1;
-}
-
-.prose img {
-  max-width: 100%;
-  height: auto;
-  border-radius: 10px;
-}
-
-.prose blockquote {
-  padding: 18px 22px;
-  border-left: 4px solid var(--orange);
-  background: var(--nuit-2);
-  font-size: 20px;
-}
-
-.prose blockquote > :last-child {
-  margin-bottom: 0;
-}
-
-/* Wide tables scroll inside the text column rather than widening the page. */
-.prose table {
-  display: block;
-  max-width: 100%;
-  overflow-x: auto;
-  border-collapse: collapse;
-  font-size: 16px;
-}
-
-.prose th,
-.prose td {
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--trait);
-  text-align: left;
-  vertical-align: top;
-}
-
-.prose th {
-  color: var(--or);
-}
-
-.prose pre {
-  max-width: 100%;
-  overflow-x: auto;
-}
-
-.prose ul,
-.prose ol {
-  padding-left: 1.4em;
-}
-
-/* Signed preview of unpublished content (admin link). */
-.bandeau-apercu {
-  position: sticky;
-  top: 0;
-  z-index: 60;
-  margin: 0;
-  padding: 10px 16px;
-  background: var(--or);
-  color: var(--nuit);
-  font-weight: 700;
-  text-align: center;
-}
-
 .couverture {
   width: 100%;
   /* `auto` lets aspect-ratio win over the height attribute (kept for CLS). */
@@ -1054,7 +767,88 @@ svg.ico {
   object-fit: cover;
 }
 
-/* ── Footer ──────────────────────────────────────────────────────────────── */
+/* Rendered Markdown (pages and news). */
+.prose {
+  & > * {
+    margin: 0 0 1em;
+  }
+
+  & a {
+    text-decoration: underline;
+  }
+
+  & h2 {
+    margin-top: 1.2em;
+    color: var(--cj-or);
+    font-size: 44px;
+    line-height: 1;
+  }
+
+  & h3 {
+    margin-top: 1em;
+    font-size: 32px;
+    line-height: 1;
+  }
+
+  & img {
+    border-radius: 10px;
+  }
+
+  & blockquote {
+    padding: 18px 22px;
+    border-left: 4px solid var(--cj-orange);
+    background: var(--cj-nuit-2);
+    font-size: 20px;
+  }
+
+  & blockquote p {
+    margin-block: 1em;
+  }
+
+  & blockquote > :last-child {
+    margin-bottom: 0;
+  }
+
+  /* Wide tables scroll inside the text column rather than widening the page. */
+  & table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    font-size: 16px;
+  }
+
+  & th,
+  & td {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--trait);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  & th {
+    color: var(--cj-or);
+  }
+
+  & pre {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  & ul,
+  & ol {
+    padding-left: 1.4em;
+  }
+
+  & ul {
+    list-style: disc;
+  }
+
+  & ol {
+    list-style: decimal;
+  }
+}
+
+/* ── Footer (DaisyUI footer) ─────────────────────────────────────────────── */
 
 .pied {
   display: flex;
@@ -1063,61 +857,38 @@ svg.ico {
   gap: 16px;
   padding: 48px 20px 56px;
   border-top: 1px solid var(--trait);
-  background: var(--nuit);
+  background: var(--cj-nuit);
   color: var(--doux);
   font-size: 15px;
-  text-align: center;
-}
+  line-height: 1.6;
 
-.pied img {
-  width: 80px;
-  height: 80px;
-}
-
-.pied nav {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 22px;
-}
-
-.pied nav a {
-  padding: 6px 0;
-  color: var(--ivoire);
-}
-
-.pied p {
-  margin: 0;
-}
-
-.pied p a {
-  color: inherit;
-}
-
-/* ── Small screens ───────────────────────────────────────────────────────── */
-
-/* Header: switch to the hamburger before the bar runs out of room (it needs
-   ~1030px with the current menu pages; CMS pages can add more). QuestMaster's
-   navbar uses the same breakpoint for its logo size (.navbar-brand). */
-@media (max-width: 1100px) {
-  .entete .nav,
-  .btn-discord-tete {
-    display: none;
+  & img {
+    width: 80px;
+    height: 80px;
   }
 
-  .menu-mobile {
+  & nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 22px;
+  }
+
+  & nav a {
+    padding: 6px 0;
+    color: var(--cj-ivoire);
+  }
+
+  & p {
     display: block;
   }
 
-  .marque img {
-    width: 48px;
-    height: 48px;
-  }
-
-  .marque span {
-    font-size: 26px;
+  & p a {
+    color: inherit;
   }
 }
+
+/* ── Small screens ───────────────────────────────────────────────────────── */
 
 @media (max-width: 900px) {
   :root {

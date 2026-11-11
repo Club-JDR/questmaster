@@ -8,6 +8,9 @@ import pytest
 from core.exceptions import DiscordAPIError
 from core.extensions import cache
 from core.services.showcase import (
+    DISCORD_URL_CACHE_KEY,
+    DISCORD_URL_CACHE_TIMEOUT,
+    DISCORD_URL_DEGRADED_CACHE_TIMEOUT,
     KEY_FIGURES_CACHE_KEY,
     ROLE_COUNTS_CACHE_KEY,
     ShowcaseService,
@@ -130,3 +133,66 @@ def test_role_counts_outlive_the_figures_cache(db_session, no_cached_figures):
 
     assert figures["players"] == 80
     service.discord.get_role_member_counts.assert_called_once()
+
+
+# -- Discord link (server widget invite) -----------------------------------------
+
+
+def _link_service(widget=None, error=None, guild_id="123"):
+    discord = MagicMock()
+    if error:
+        discord.get_guild_widget.side_effect = error
+    else:
+        discord.get_guild_widget.return_value = widget or {}
+    settings = MagicMock()
+    settings.get.side_effect = {"DISCORD_GUILD_ID": guild_id}.get
+    return ShowcaseService(discord_service=discord, settings_service=settings)
+
+
+@pytest.fixture
+def no_cached_discord_url(test_app):
+    with test_app.app_context():
+        cache.delete(DISCORD_URL_CACHE_KEY)
+        yield
+        cache.delete(DISCORD_URL_CACHE_KEY)
+
+
+def test_discord_url_is_the_widget_invite(no_cached_discord_url, monkeypatch):
+    service = _link_service(widget={"instant_invite": "https://discord.com/invite/abc"})
+    set_calls = []
+    monkeypatch.setattr(cache, "set", lambda *a, **kw: set_calls.append(kw["timeout"]))
+
+    assert service.get_discord_url() == "https://discord.com/invite/abc"
+    assert set_calls == [DISCORD_URL_CACHE_TIMEOUT]
+
+
+@pytest.mark.parametrize(
+    "widget, error",
+    [
+        (None, DiscordAPIError("Widget Disabled", status_code=403)),
+        (None, RuntimeError("Discord bot not initialized")),
+        ({"instant_invite": None}, None),
+    ],
+)
+def test_discord_url_falls_back_to_server_link(no_cached_discord_url, monkeypatch, widget, error):
+    service = _link_service(widget=widget, error=error)
+    set_calls = []
+    monkeypatch.setattr(cache, "set", lambda *a, **kw: set_calls.append(kw["timeout"]))
+
+    assert service.get_discord_url() == "https://discord.com/channels/123"
+    assert set_calls == [DISCORD_URL_DEGRADED_CACHE_TIMEOUT]
+
+
+def test_discord_url_is_none_without_server_id(no_cached_discord_url):
+    service = _link_service(error=RuntimeError("no bot"), guild_id=None)
+
+    assert service.get_discord_url() is None
+
+
+def test_discord_url_is_cached(no_cached_discord_url):
+    service = _link_service(widget={"instant_invite": "https://discord.com/invite/abc"})
+
+    service.get_discord_url()
+    service.get_discord_url()
+
+    service.discord.get_guild_widget.assert_called_once()

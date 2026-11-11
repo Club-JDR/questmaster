@@ -21,6 +21,11 @@ ROLE_COUNTS_CACHE_KEY = "vitrine:role_counts:v1"
 ROLE_COUNTS_CACHE_TIMEOUT = 24 * 3600  # 1 day
 # Retry Discord sooner when the role counts could not be fetched.
 ROLE_COUNTS_DEGRADED_CACHE_TIMEOUT = 60
+# Discord invite from the server widget: Discord rotates it, re-read hourly; a
+# few minutes only when the widget answered nothing (fallback link in use).
+DISCORD_URL_CACHE_KEY = "vitrine:discord_url:v1"
+DISCORD_URL_CACHE_TIMEOUT = 3600
+DISCORD_URL_DEGRADED_CACHE_TIMEOUT = 300
 
 
 class ShowcaseService:
@@ -82,6 +87,41 @@ class ShowcaseService:
             }
             cache.set(KEY_FIGURES_CACHE_KEY, figures, timeout=KEY_FIGURES_CACHE_TIMEOUT)
         return figures
+
+    def get_discord_url(self) -> str | None:
+        """Return the link that brings a visitor onto the club's Discord server.
+
+        The invite comes from the server widget (Server settings > Widget,
+        with an invite channel), read from the configured server ID. When
+        the widget is disabled or unreachable, falls back to the server's
+        own link, which only opens for existing members. Cached for an hour,
+        five minutes on the fallback so an enabled widget is picked up soon.
+
+        Returns:
+            The widget's invite URL, else ``https://discord.com/channels/<id>``,
+            or ``None`` when no server ID is configured.
+        """
+        url = cache.get(DISCORD_URL_CACHE_KEY)
+        if url is None:
+            invite = self._fetch_widget_invite()
+            guild_id = self.settings.get("DISCORD_GUILD_ID")
+            url = invite or (f"https://discord.com/channels/{guild_id}" if guild_id else "")
+            timeout = DISCORD_URL_CACHE_TIMEOUT if invite else DISCORD_URL_DEGRADED_CACHE_TIMEOUT
+            cache.set(DISCORD_URL_CACHE_KEY, url, timeout=timeout)
+        return url or None
+
+    def _fetch_widget_invite(self) -> str | None:
+        """Read the invite URL published by the Discord server widget.
+
+        Returns:
+            The ``instant_invite`` URL, or ``None`` when the widget is disabled,
+            has no invite channel, or Discord could not be reached.
+        """
+        try:
+            return self.discord.get_guild_widget().get("instant_invite") or None
+        except (DiscordAPIError, RuntimeError) as exc:
+            logger.warning("No Discord invite from the server widget: %s", exc)
+            return None
 
     def _count_role_members(self) -> dict[str, int | None]:
         """Count the Discord server members holding the player and GM roles.
