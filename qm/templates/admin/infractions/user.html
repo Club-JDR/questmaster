@@ -45,7 +45,9 @@
       <tr>
         <td class="whitespace-nowrap font-mono text-xs">{{ infraction.created_at|format_datetime('%Y-%m-%d %H:%M') }}</td>
         <td>
-          {% if infraction.severity == 1 %}
+          {% if infraction.severity == 0 %}
+          <span class="badge badge-info badge-sm">{{ severity_labels.get(infraction.severity, infraction.severity) }}</span>
+          {% elif infraction.severity == 1 %}
           <span class="badge badge-warning badge-sm">{{ severity_labels.get(infraction.severity, infraction.severity) }}</span>
           {% else %}
           <span class="badge badge-error badge-sm">{{ severity_labels.get(infraction.severity, infraction.severity) }}</span>

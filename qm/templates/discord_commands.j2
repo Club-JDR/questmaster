@@ -159,7 +159,9 @@
     "Enregistre une infraction pour un membre.", 'admin', scope='anywhere') %}
     <p>Équivalent de la page d'administration «&nbsp;Modération&nbsp;»&nbsp;: l'infraction est
       enregistrée dans QuestMaster (rien n'est publié et le membre n'est pas notifié). Sans
-      <code>gravite</code>, un rappel à l'ordre est enregistré&nbsp;; <code>article</code> et
+      <code>gravite</code>, un rappel à l'ordre est enregistré&nbsp;; la gravité
+      <code>Note</code> conserve une information utile sans constituer une infraction.
+      <code>article</code> et
       <code>lien</code> (vers le post de modération) sont optionnels.</p>
     {{ example('/avertir membre: @Loulou raison: Spam dans #général\n'
     ~ '/avertir membre: @Loulou raison: Récidive gravite: Avertissement article: Article 3') }}

@@ -29,10 +29,13 @@ SYSTEM_INTEREST_ROLES = (SYSTEM_INTEREST_ROLE_PLAYER, SYSTEM_INTEREST_ROLE_GM)
 
 # Moderation infractions
 # Severity is stored as an integer so new levels can be inserted between the
-# existing ones without a database enum migration.
+# existing ones without a database enum migration. A "note" (0) is not an
+# infraction: it records context worth keeping for later moderation decisions.
+INFRACTION_SEVERITY_NOTE = 0
 INFRACTION_SEVERITY_REMINDER = 1
 INFRACTION_SEVERITY_WARNING = 2
 INFRACTION_SEVERITY_LABELS = {
+    INFRACTION_SEVERITY_NOTE: "Note",
     INFRACTION_SEVERITY_REMINDER: "Rappel à l'ordre",
     INFRACTION_SEVERITY_WARNING: "Avertissement",
 }

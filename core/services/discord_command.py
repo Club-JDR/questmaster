@@ -16,6 +16,7 @@ from config.constants import (
     EMBED_COLOR_RED,
     GAME_STATUS_LABELS,
     HUMAN_TIMEFORMAT,
+    INFRACTION_SEVERITY_NOTE,
     INFRACTION_SEVERITY_REMINDER,
     SITE_BASE_URL,
     USER_PLACEHOLDER_NAME,
@@ -579,8 +580,9 @@ class DiscordCommandService:
         except ValidationError as exc:
             return MSG_EMPTY_REASON if exc.field == "reason" else MSG_GENERIC_ERROR
         total = len(self.moderation.list_for_user(target.id))
+        kind = "Note" if infraction.severity == INFRACTION_SEVERITY_NOTE else "Infraction"
         return (
-            f"Infraction enregistrée pour <@{target.id}> — "
+            f"{kind} enregistrée pour <@{target.id}> — "
             f"{infraction.severity_label} ({total} au total)."
         )
 

@@ -8,6 +8,7 @@ import pytest
 
 from config.constants import (
     DISCORD_MESSAGE_MAX_LENGTH,
+    INFRACTION_SEVERITY_NOTE,
     INFRACTION_SEVERITY_REMINDER,
     INFRACTION_SEVERITY_WARNING,
 )
@@ -790,6 +791,27 @@ class TestAvertir:
         assert infraction.severity == INFRACTION_SEVERITY_WARNING
         assert infraction.rule_article == "Article 3"
         assert infraction.message_link == "https://discord.com/channels/1/2/3"
+
+    def test_avertir_note(self, db_session, command_service, admin_user, regular_user):
+        command_service.users.get_or_create.side_effect = [
+            (_make_user(admin_user.id, is_admin=True), False),
+            (_make_user(regular_user.id), False),
+        ]
+        payload = _payload(
+            "avertir",
+            "000000000000000000",
+            options=[
+                _opt("membre", regular_user.id),
+                _opt("raison", "Ton un peu sec, rien de grave"),
+                _opt("gravite", INFRACTION_SEVERITY_NOTE),
+            ],
+        )
+
+        content = command_service._execute(payload)
+
+        assert content.startswith("Note enregistrée")
+        infraction = db_session.query(Infraction).filter_by(user_id=regular_user.id).one()
+        assert infraction.severity == INFRACTION_SEVERITY_NOTE
 
     def test_avertir_blank_reason_returns_french_error(
         self, db_session, command_service, admin_user, regular_user

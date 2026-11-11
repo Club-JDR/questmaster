@@ -365,6 +365,20 @@ def test_create_infraction(moderator_client, db_session, mock_csrf, admin_user):
     assert created.admin_id == admin_user.id
 
 
+def test_create_infraction_note(moderator_client, db_session, mock_csrf):
+    user = UserFactory(db_session)
+    response = moderator_client.post(
+        f"/admin/infractions/user/{user.id}",
+        data={"reason": "Contexte utile pour plus tard", "severity": "0"},
+    )
+    assert response.status_code == 302
+    created = db_session.query(Infraction).filter_by(user_id=user.id).one()
+    assert created.severity == 0
+
+    page = moderator_client.get(f"/admin/infractions/user/{user.id}")
+    assert "badge-info" in page.get_data(as_text=True)
+
+
 def test_create_infraction_empty_reason_flashes(admin_client, db_session, mock_csrf):
     user = UserFactory(db_session)
     response = admin_client.post(
@@ -684,6 +698,16 @@ def test_edit_user_can_block_game_posting(admin_client, db_session, mock_csrf):
     )
     db_session.refresh(user)
     assert user.can_post_games is False
+
+
+def test_edit_user_page_links_all_user_actions(admin_client, db_session):
+    """The edit page offers the same per-user actions as the list."""
+    user = UserFactory(db_session)
+    html = admin_client.get(f"/admin/users/{user.id}/edit").get_data(as_text=True)
+    assert f"/admin/users/{user.id}/games" in html
+    assert f"/admin/users/{user.id}/trophies" in html
+    assert f"/admin/infractions/user/{user.id}" in html
+    assert 'form="viewAsForm"' in html
 
 
 def test_user_games_lists_gm_and_player_games(admin_client, db_session, default_system):

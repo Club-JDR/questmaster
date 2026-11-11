@@ -18,7 +18,7 @@ class Infraction(db.Model, SerializableMixin):
         id: Primary key.
         user_id: Discord ID of the warned user (FK to ``user``).
         rule_article: The rule/article violated.
-        severity: Integer severity (lower = reminder, higher = warning).
+        severity: Integer severity (0 = note, 1 = reminder, 2 = warning).
         message_link: Optional link to the Discord moderation post.
         reason: Free-text detail describing the infraction.
         admin_id: Discord ID of the admin who issued it (FK to ``user``).

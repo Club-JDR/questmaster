@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import pytest
 
 from config.constants import (
+    INFRACTION_SEVERITY_NOTE,
     INFRACTION_SEVERITY_REMINDER,
     INFRACTION_SEVERITY_WARNING,
 )
@@ -66,6 +67,18 @@ class TestModerationService:
 
         with pytest.raises(ValidationError):
             service.create(user.id, {"reason": "   "})
+
+    def test_create_note(self, db_session):
+        """create accepts the note level (0), which is falsy but valid."""
+        service = ModerationService()
+        user = UserFactory(db_session)
+
+        infraction = service.create(
+            user.id, {"reason": "A surveiller", "severity": INFRACTION_SEVERITY_NOTE}
+        )
+
+        assert infraction.severity == INFRACTION_SEVERITY_NOTE
+        assert infraction.severity_label == "Note"
 
     def test_create_unknown_severity_raises(self, db_session):
         """create rejects a severity outside the catalog."""
