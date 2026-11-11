@@ -20,7 +20,25 @@
   </div>
 </form>
 
-{{ ui.search_bar(search, 'Rechercher (règle, raison, utilisateur…)') }}
+<form method="get" class="flex items-center gap-2 mb-4 flex-wrap">
+  <label class="input input-bordered input-sm flex items-center gap-2 grow max-w-xs">
+    <i class="ph ph-magnifying-glass opacity-60" aria-hidden="true"></i>
+    <input type="search" name="q" value="{{ search or '' }}"
+           placeholder="Rechercher (règle, raison, utilisateur…)" class="grow"
+           aria-label="Rechercher (règle, raison, utilisateur…)">
+  </label>
+  <label for="filter-severity" class="sr-only">Gravité</label>
+  <select id="filter-severity" name="severity" class="select select-bordered select-sm w-auto">
+    <option value="">Toutes gravités</option>
+    {% for value, label in severity_labels|dictsort %}
+    <option value="{{ value }}" {{ 'selected' if value == severity }}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit" class="btn btn-sm btn-primary">Filtrer</button>
+  {% if search or severity is not none %}
+  <a href="{{ url_for(request.endpoint) }}" class="btn btn-sm btn-ghost">Réinitialiser</a>
+  {% endif %}
+</form>
 
 <div class="card bg-base-100 shadow-md overflow-x-auto">
   <table class="table table-zebra table-sm">
@@ -73,7 +91,7 @@
   </table>
 </div>
 
-{{ ui.pager(pagination, search) }}
+{{ ui.pager(pagination, search, {'severity': severity} if severity is not none else {}) }}
 {% endblock %}
 
 {% block scripts %}

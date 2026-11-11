@@ -173,3 +173,14 @@ class TestModerationService:
         result = service.list_paginated(search="flagrante")
 
         assert any("flagrante" in w.reason for w in result.items)
+
+    def test_list_paginated_filters_by_severity(self, db_session):
+        """list_paginated keeps only the requested severity level."""
+        service = ModerationService()
+        user = UserFactory(db_session)
+        InfractionFactory(db_session, user_id=user.id, reason="sevfilter note", severity=0)
+        InfractionFactory(db_session, user_id=user.id, reason="sevfilter avert", severity=2)
+
+        result = service.list_paginated(search="sevfilter", severity=2)
+
+        assert [w.reason for w in result.items] == ["sevfilter avert"]

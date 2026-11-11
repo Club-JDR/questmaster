@@ -3,7 +3,7 @@
 from sqlalchemy import String, cast, or_
 
 from core.models import Infraction, User
-from core.repositories.base import BaseRepository
+from core.repositories.base import BaseRepository, Pagination, paginate_query
 
 
 class InfractionRepository(BaseRepository[Infraction]):
@@ -40,6 +40,29 @@ class InfractionRepository(BaseRepository[Infraction]):
                 cast(Infraction.user_id, String).ilike(term),
             )
         )
+
+    def paginate(
+        self,
+        page: int = 1,
+        per_page: int = 25,
+        search: str | None = None,
+        severity: int | None = None,
+    ) -> Pagination:
+        """Return a paginated list of infractions, optionally searched and filtered.
+
+        Args:
+            page: Page number (1-based).
+            per_page: Items per page.
+            search: Optional term matched against rule/reason/user.
+            severity: Optional exact severity level to keep.
+
+        Returns:
+            Pagination result of Infraction instances.
+        """
+        query = self.apply_search(self.base_query(), search)
+        if severity is not None:
+            query = query.filter(Infraction.severity == severity)
+        return paginate_query(query, page, per_page)
 
     def list_for_user(self, user_id: str) -> list[Infraction]:
         """Return every infraction issued against a user, newest first.

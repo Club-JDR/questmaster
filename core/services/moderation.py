@@ -26,19 +26,24 @@ class ModerationService:
         self.user_repo = user_repository or UserRepository()
 
     def list_paginated(
-        self, page: int = 1, per_page: int = 25, search: str | None = None
+        self,
+        page: int = 1,
+        per_page: int = 25,
+        search: str | None = None,
+        severity: int | None = None,
     ) -> Pagination:
-        """Return a paginated, optionally searched, list of infractions.
+        """Return a paginated, optionally searched and filtered, list of infractions.
 
         Args:
             page: Page number (1-based).
             per_page: Items per page.
             search: Optional term matched against rule/reason/user.
+            severity: Optional exact severity level to keep.
 
         Returns:
             Pagination result of Infraction instances.
         """
-        return self.repo.paginate(page=page, per_page=per_page, search=search)
+        return self.repo.paginate(page=page, per_page=per_page, search=search, severity=severity)
 
     def list_for_user(self, user_id: str) -> list[Infraction]:
         """Return every infraction issued against a user, newest first.

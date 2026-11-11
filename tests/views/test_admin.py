@@ -405,6 +405,25 @@ def test_user_infractions_lists_only_that_user(admin_client, db_session):
     assert "Autre utilisateur" not in body
 
 
+def test_list_infractions_filters_by_severity(admin_client, db_session):
+    InfractionFactory(db_session, reason="Filtre-gravité note", severity=0)
+    InfractionFactory(db_session, reason="Filtre-gravité avertissement", severity=2)
+
+    resp = admin_client.get("/admin/infractions/?q=Filtre-gravité&severity=2")
+
+    body = resp.get_data(as_text=True)
+    assert "Filtre-gravité avertissement" in body
+    assert "Filtre-gravité note" not in body
+
+
+def test_list_infractions_ignores_unknown_severity(admin_client, db_session):
+    InfractionFactory(db_session, reason="Gravité-inconnue", severity=0)
+
+    resp = admin_client.get("/admin/infractions/?q=Gravité-inconnue&severity=99")
+
+    assert "Gravité-inconnue" in resp.get_data(as_text=True)
+
+
 def test_edit_infraction(admin_client, db_session, mock_csrf):
     infraction = InfractionFactory(db_session, reason="Avant", severity=1)
     admin_client.post(

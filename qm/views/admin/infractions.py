@@ -77,15 +77,19 @@ def _flash_validation_error(error: ValidationError) -> None:
 @admin_bp.route("/infractions/", methods=["GET"])
 @require_permission("moderation.manage")
 def list_infractions():
-    """List all infractions with search and pagination."""
+    """List all infractions with search, severity filter and pagination."""
     page, search = get_list_params()
+    severity = request.args.get("severity", type=int)
+    if severity not in INFRACTION_SEVERITY_LABELS:
+        severity = None
     pagination = moderation_service.list_paginated(
-        page=page, per_page=ADMIN_PAGE_SIZE, search=search
+        page=page, per_page=ADMIN_PAGE_SIZE, search=search, severity=severity
     )
     return render_template(
         "admin/infractions/list.html",
         pagination=pagination,
         search=search,
+        severity=severity,
         severity_labels=INFRACTION_SEVERITY_LABELS,
     )
 
