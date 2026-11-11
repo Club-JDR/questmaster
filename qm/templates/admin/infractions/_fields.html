@@ -2,7 +2,7 @@
 {% macro infraction_fields(infraction, severity_labels, lbl) %}
 <div class="flex flex-col gap-1">
   <label for="rule_article" class="{{ lbl }}">Article du règlement
-    <span class="font-normal text-xs text-base-content/40">(optionnel)</span></label>
+    <span class="font-normal text-xs text-base-content/70">(optionnel)</span></label>
   <input type="text" id="rule_article" name="rule_article" class="input input-bordered w-full"
          value="{{ infraction.rule_article if infraction and infraction.rule_article else '' }}"
          autocomplete="off">
@@ -28,7 +28,7 @@
 
 <div class="flex flex-col gap-1">
   <label for="message_link" class="{{ lbl }}">Lien vers le post de modération
-    <span class="font-normal text-xs text-base-content/40">(optionnel)</span></label>
+    <span class="font-normal text-xs text-base-content/70">(optionnel)</span></label>
   <input type="url" id="message_link" name="message_link" class="input input-bordered w-full"
          value="{{ infraction.message_link if infraction and infraction.message_link else '' }}"
          placeholder="https://discord.com/channels/…" autocomplete="off">
@@ -36,7 +36,7 @@
 
 <div class="flex flex-col gap-1">
   <label for="created_at" class="{{ lbl }}">Date
-    <span class="font-normal text-xs text-base-content/40">(pour l'historique)</span></label>
+    <span class="font-normal text-xs text-base-content/70">(pour l'historique)</span></label>
   <input type="datetime-local" id="created_at" name="created_at" class="input input-bordered w-full"
          value="{{ infraction.created_at|format_datetime('%Y-%m-%dT%H:%M') if infraction and infraction.created_at else '' }}">
 </div>

@@ -87,7 +87,7 @@
         <td class="text-xs whitespace-nowrap">
           {% if log.user_id %}
           {{ log.username or '?' }}
-          <span class="font-mono text-base-content/60">({{ log.user_id }})</span>
+          <span class="font-mono text-base-content/70">({{ log.user_id }})</span>
           {% if log.impersonator_id %}
           <span class="badge badge-warning badge-xs gap-1 block w-fit mt-1"
                 title="Usurpé par {{ log.impersonator_username or '?' }} ({{ log.impersonator_id }})">
@@ -138,21 +138,21 @@
       Journal #{{ log.id }}
     </h3>
     <dl class="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-xs mt-3 mb-3">
-      <dt class="font-semibold text-base-content/60">Timestamp (UTC)</dt>
+      <dt class="font-semibold text-base-content/70">Timestamp (UTC)</dt>
       <dd class="font-mono">{{ log.timestamp|format_datetime('%Y-%m-%d %H:%M:%S') }}</dd>
-      <dt class="font-semibold text-base-content/60">Logger</dt>
+      <dt class="font-semibold text-base-content/70">Logger</dt>
       <dd class="font-mono break-all">{{ log.logger or '—' }}</dd>
-      <dt class="font-semibold text-base-content/60">Source</dt>
+      <dt class="font-semibold text-base-content/70">Source</dt>
       <dd class="font-mono break-all">{{ log.module or '?' }}.{{ log.func or '?' }}:{{ log.line or '?' }}</dd>
-      <dt class="font-semibold text-base-content/60">Utilisateur</dt>
+      <dt class="font-semibold text-base-content/70">Utilisateur</dt>
       <dd class="font-mono break-all">
         {% if log.user_id %}{{ log.username or '?' }} ({{ log.user_id }}){% else %}—{% endif %}
       </dd>
       {% if log.impersonator_id %}
-      <dt class="font-semibold text-base-content/60">Usurpé par</dt>
+      <dt class="font-semibold text-base-content/70">Usurpé par</dt>
       <dd class="font-mono break-all">{{ log.impersonator_username or '?' }} ({{ log.impersonator_id }})</dd>
       {% endif %}
-      <dt class="font-semibold text-base-content/60">Trace ID</dt>
+      <dt class="font-semibold text-base-content/70">Trace ID</dt>
       <dd class="font-mono break-all">{{ log.trace_id or '—' }}</dd>
     </dl>
     <pre class="bg-base-200 rounded-box p-3 text-xs whitespace-pre-wrap break-all overflow-x-auto max-h-[60vh]">{{ log.message }}</pre>
@@ -168,7 +168,7 @@
    carries every active filter (level, start, end, q) across pages. #}
 {% if pagination.pages > 1 %}
 <div class="flex items-center justify-between gap-2 mt-4 flex-wrap">
-  <span class="text-sm text-base-content/60">
+  <span class="text-sm text-base-content/70">
     {{ pagination.total }} résultat{{ 's' if pagination.total > 1 else '' }} —
     page {{ pagination.page }}/{{ pagination.pages }}
   </span>

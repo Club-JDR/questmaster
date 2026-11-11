@@ -35,7 +35,7 @@
       {% set i = loop.index0 %}
       <div class="flex-1 flex flex-col items-center justify-end h-full"
         title="{{ months[i] }} : {{ v }}{% if split %} ({{ split.oneshot[i] }} OS, {{ split.campaign[i] }} campagne){% endif %}">
-        <span class="text-[0.55rem] font-mono text-base-content/60 leading-none mb-0.5">{{ v }}</span>
+        <span class="text-[0.55rem] font-mono text-base-content/70 leading-none mb-0.5">{{ v }}</span>
         {% if split %}
         <div class="w-full flex flex-col rounded-t overflow-hidden" style="height: {{ (v / maxv * 100) | round }}%">
           <div style="flex-grow: {{ split.campaign[i] }}; background: {{ C_BLUE }}"></div>
@@ -48,7 +48,7 @@
       {% endfor %}
     </div>
     <div class="flex gap-1 mt-1">
-      {% for m in months %}<div class="flex-1 text-center text-[0.5rem] leading-none tracking-tighter text-base-content/50">{{ m }}</div>{% endfor %}
+      {% for m in months %}<div class="flex-1 text-center text-[0.5rem] leading-none tracking-tighter text-base-content/70">{{ m }}</div>{% endfor %}
     </div>
   </div>
   {% if split %}
@@ -82,12 +82,12 @@
 <ol data-statpane="{{ mode }}" class="space-y-1 max-w-xs mx-auto {{ 'hidden' if hidden }}">
   {% for r in rows %}
   <li class="flex items-start gap-2 text-xs">
-    <span class="w-3 shrink-0 text-center font-black text-base-content/40">{{ loop.index }}</span>
+    <span class="w-3 shrink-0 text-center font-black text-base-content/70">{{ loop.index }}</span>
     <span class="flex-1 leading-tight break-words" title="{{ r.name }}">{{ r.name }}</span>
-    <span class="shrink-0 font-mono text-[0.7rem] text-base-content/60">{{ r.n }}</span>
+    <span class="shrink-0 font-mono text-[0.7rem] text-base-content/70">{{ r.n }}</span>
   </li>
   {% else %}
-  <li class="text-xs text-base-content/40 text-center italic">—</li>
+  <li class="text-xs text-base-content/70 text-center italic">—</li>
   {% endfor %}
 </ol>
 {% endmacro %}
@@ -108,12 +108,12 @@
   <ol class="space-y-1 max-w-xs mx-auto">
     {% for r in rows %}
     <li class="flex items-start gap-2 text-xs">
-      <span class="w-4 shrink-0 text-center font-black text-base-content/40">{{ loop.index }}</span>
+      <span class="w-4 shrink-0 text-center font-black text-base-content/70">{{ loop.index }}</span>
       <span class="flex-1 leading-tight break-words" title="{{ r.name }}">{{ r.name }}</span>
-      <span class="shrink-0 font-mono text-[0.7rem] text-base-content/60">{{ r.n }}</span>
+      <span class="shrink-0 font-mono text-[0.7rem] text-base-content/70">{{ r.n }}</span>
     </li>
     {% else %}
-    <li class="text-xs text-base-content/40 text-center italic">—</li>
+    <li class="text-xs text-base-content/70 text-center italic">—</li>
     {% endfor %}
   </ol>
 </div>

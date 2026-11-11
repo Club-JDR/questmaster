@@ -1,6 +1,6 @@
 {% extends 'admin/base.html' %}
 {% import 'admin/_macros.html' as ui %}
-{% set lbl = "text-sm font-semibold text-base-content/60 mb-0.5 block" %}
+{% set lbl = "text-sm font-semibold text-base-content/70 mb-0.5 block" %}
 {% set can_view_as = session.get('is_admin') and user.id != session.get('user_id') and not session.get('impersonator_id') %}
 
 {% block admin_content %}
@@ -26,7 +26,7 @@
 
       <div class="flex flex-col gap-1">
         <label for="not_player_as_of" class="{{ lbl }}">Inactif depuis
-          <span class="font-normal text-xs text-base-content/40">(laisser vide si actif)</span></label>
+          <span class="font-normal text-xs text-base-content/70">(laisser vide si actif)</span></label>
         <input type="datetime-local" id="not_player_as_of" name="not_player_as_of"
                class="input input-bordered w-full"
                value="{% if user.not_player_as_of %}{{ user.not_player_as_of|format_datetime('%Y-%m-%dT%H:%M') }}{% endif %}">
@@ -38,7 +38,7 @@
                  class="checkbox checkbox-primary"
                  {% if user.can_post_games %}checked{% endif %}>
           <span class="{{ lbl }} mb-0">Autorisé·e à poster des annonces
-            <span class="font-normal text-xs text-base-content/40 block">(décocher pour bloquer la création et la publication de parties)</span></span>
+            <span class="font-normal text-xs text-base-content/70 block">(décocher pour bloquer la création et la publication de parties)</span></span>
         </label>
       </div>
 

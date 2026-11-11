@@ -21,7 +21,7 @@
       <tr>
         <td>{{ system.id }}</td>
         <td>{{ system.name }}</td>
-        <td class="text-xs text-base-content/60">{{ system.icon or '—' }}</td>
+        <td class="text-xs text-base-content/70">{{ system.icon or '—' }}</td>
         <td class="text-right whitespace-nowrap">
           {{ ui.edit_link(url_for('admin.edit_system', system_id=system.id)) }}
           {{ ui.delete_button(url_for('admin.delete_system', system_id=system.id)) }}

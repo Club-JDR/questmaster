@@ -13,7 +13,7 @@
     <form role="search" method="get" action="{{ request.path }}">
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
         <label class="input input-bordered flex items-center gap-2">
-          <i class="ph ph-magnifying-glass text-base-content/40"></i>
+          <i class="ph ph-magnifying-glass text-base-content/70"></i>
           <input type="text" class="grow" placeholder="Nom de l'annonce" aria-label="Nom de l'annonce" name="name"
             {% if request.args.get('name') %}value="{{ request.args.get('name') }}"{% endif %}>
         </label>

@@ -1,6 +1,6 @@
 {% extends 'admin/base.html' %}
 {% import 'admin/_macros.html' as ui %}
-{% set lbl = "text-sm font-semibold text-base-content/60 mb-0.5 block" %}
+{% set lbl = "text-sm font-semibold text-base-content/70 mb-0.5 block" %}
 
 {% block admin_content %}
 <div class="flex items-center justify-between mb-4 gap-2 flex-wrap">
@@ -72,7 +72,7 @@
       <label for="auto_threshold" class="{{ lbl }}">Seuil d'auto-création</label>
       <input type="number" id="auto_threshold" name="auto_threshold" min="1" max="{{ channel_limit }}"
              class="input input-bordered w-full font-mono" value="{{ auto_threshold }}">
-      <span class="text-xs text-base-content/60">
+      <span class="text-xs text-base-content/70">
         Une nouvelle catégorie est créée automatiquement quand toutes les catégories
         d'un type atteignent ce nombre de salons (max {{ channel_limit }}).
       </span>
@@ -87,7 +87,7 @@
       </div>
       {% endfor %}
     </div>
-    <span class="text-xs text-base-content/60">
+    <span class="text-xs text-base-content/70">
       Le marqueur <span class="font-mono">{n}</span> est remplacé par le numéro de séquence
       de la catégorie (ex. <span class="font-mono">🎲 CAMPAGNES {n} 📖</span>).
     </span>

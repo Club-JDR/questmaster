@@ -15,7 +15,7 @@ keyboard-operable and accessible (role=tab / role=tabpanel). #}
   {# ====================== Tab 1 — app-wide overview ====================== #}
   <input type="radio" name="stats_tabs" role="tab" class="tab" aria-label="Vue d'ensemble" {{ '' if monthly_view else 'checked' }}>
   <section role="tabpanel" data-stats-root class="tab-content pt-6">
-    <p class="text-center text-sm text-base-content/60 mb-4">Sur l'ensemble des annonces, depuis le début</p>
+    <p class="text-center text-sm text-base-content/70 mb-4">Sur l'ensemble des annonces, depuis le début</p>
 
     {# ---------- Catalogue tiles (centered flex so the odd 7th tile stays symmetric) ---------- #}
     <div class="flex flex-wrap justify-center gap-3 mb-6">
@@ -33,7 +33,7 @@ keyboard-operable and accessible (role=tab / role=tabpanel). #}
         <div class="card-body p-3">
           <i class="ph {{ icon }} text-2xl stat-icon self-center mb-1" aria-hidden="true"></i>
           <p class="text-3xl font-black text-primary">{{ value }}</p>
-          <p class="text-xs text-base-content/60">{{ label }}</p>
+          <p class="text-xs text-base-content/70">{{ label }}</p>
         </div>
       </div>
       {% endfor %}
@@ -96,7 +96,7 @@ keyboard-operable and accessible (role=tab / role=tabpanel). #}
               <span class="inline-block size-2.5 rounded-full shrink-0"
                 style="background: {{ rcolors[r.value] }}"></span>
               <span class="flex-1">{{ r.label }}</span>
-              <span class="font-mono text-base-content/60">{{ r.n }} · {{ r.pct }}%</span>
+              <span class="font-mono text-base-content/70">{{ r.n }} · {{ r.pct }}%</span>
             </li>
             {% endfor %}
           </ul>
@@ -115,7 +115,7 @@ keyboard-operable and accessible (role=tab / role=tabpanel). #}
             <option value="oneshot">One shots</option>
             <option value="campaign">Campagnes</option>
           </select>
-          <span class="text-xs text-base-content/50">par nombre d'annonces</span>
+          <span class="text-xs text-base-content/70">par nombre d'annonces</span>
         </div>
         {% for t in ['all', 'oneshot', 'campaign'] %}
         <div data-topgroup="{{ t }}" class="{{ 'hidden' if t != 'all' }}">

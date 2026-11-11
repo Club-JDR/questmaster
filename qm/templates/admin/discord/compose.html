@@ -1,6 +1,6 @@
 {% extends 'admin/base.html' %}
 {% import 'admin/_macros.html' as ui %}
-{% set lbl = "text-sm font-semibold text-base-content/60 mb-0.5 block" %}
+{% set lbl = "text-sm font-semibold text-base-content/70 mb-0.5 block" %}
 {% set is_edit = message is not none %}
 {% set action = url_for('admin.edit_discord_message', message_id=message.id) if is_edit
                 else url_for('admin.compose_discord_message') %}
@@ -34,14 +34,14 @@
     </label>
     <label class="flex flex-col gap-1 grow">
       <span class="{{ lbl }}">Pied de page
-        <span class="font-normal text-xs text-base-content/40">(optionnel)</span></span>
+        <span class="font-normal text-xs text-base-content/70">(optionnel)</span></span>
       <input type="text" name="embed_footer" maxlength="256"
              class="input input-bordered input-sm w-full" value="{{ e.footer or '' }}">
     </label>
   </div>
   <label class="flex flex-col gap-1">
     <span class="{{ lbl }}">Image (URL)
-      <span class="font-normal text-xs text-base-content/40">(optionnel)</span></span>
+      <span class="font-normal text-xs text-base-content/70">(optionnel)</span></span>
     <input type="url" name="embed_image_url"
            class="input input-bordered input-sm w-full" value="{{ e.image_url or '' }}">
   </label>
@@ -99,7 +99,7 @@
           {% endfor %}
         </select>
         {% if is_edit %}
-        <span class="text-xs text-base-content/40">
+        <span class="text-xs text-base-content/70">
           Changer de salon renvoie le message dans le nouveau salon et supprime l'ancien.
         </span>
         {% endif %}
@@ -108,7 +108,7 @@
       {# ── Content ── #}
       <div class="flex flex-col gap-1">
         <label for="content" class="{{ lbl }}">Contenu
-          <span class="font-normal text-xs text-base-content/40">(optionnel si embed)</span></label>
+          <span class="font-normal text-xs text-base-content/70">(optionnel si embed)</span></label>
         <textarea id="content" name="content" rows="4"
                   class="textarea textarea-bordered w-full">{{ form.content }}</textarea>
       </div>

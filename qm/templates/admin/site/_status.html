@@ -6,7 +6,7 @@
 {# Colour is doubled by an icon and a screen-reader text (WCAG 1.4.1). #}
 {% macro seo_badge(score) %}
 {% if score is none %}
-<span class="text-xs text-base-content/60">—<span class="sr-only">pas encore analysé</span></span>
+<span class="text-xs text-base-content/70">—<span class="sr-only">pas encore analysé</span></span>
 {% elif score >= 80 %}
 <span class="badge badge-sm badge-success gap-1"><i class="ph ph-check-circle" aria-hidden="true"></i> {{ score }}<span class="sr-only"> sur 100, bon</span></span>
 {% elif score >= 50 %}

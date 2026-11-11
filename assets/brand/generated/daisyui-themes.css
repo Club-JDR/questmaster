@@ -25,12 +25,12 @@
   --color-warning-content: oklch(18.75% 0.059 300.81); /* brand.nuit */
   --color-error: oklch(64% 0.19 18); /* semantic.plus18 */
   --color-error-content: oklch(18.75% 0.059 300.81); /* brand.nuit */
-  --color-oneshot-accent: oklch(50% 0.11 152);
-  --color-campaign-accent: oklch(50% 0.14 258);
-  --color-error-accent: oklch(52% 0.16 20);
-  --color-info-accent: oklch(50% 0.09 228);
-  --color-success-accent: oklch(50% 0.11 152);
-  --color-warning-accent: oklch(51% 0.1 85);
+  --color-oneshot-accent: oklch(46% 0.11 152);
+  --color-campaign-accent: oklch(48% 0.14 258);
+  --color-error-accent: oklch(49.5% 0.16 20);
+  --color-info-accent: oklch(47% 0.09 228);
+  --color-success-accent: oklch(46% 0.11 152);
+  --color-warning-accent: oklch(47.5% 0.1 85);
 }
 
 @plugin "daisyui/theme" {

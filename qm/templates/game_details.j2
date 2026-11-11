@@ -330,8 +330,8 @@
             {% endfor %}
           </div>
           {% else %}
-          <div class="text-center py-10 text-base-content/30">
-            <i class="ph ph-calendar-x text-4xl"></i>
+          <div class="text-center py-10">
+            <i class="ph ph-calendar-x text-2xl stat-icon" aria-hidden="true"></i>
             <p class="mt-2 text-base-content/70">Aucune session planifiée</p>
           </div>
           {% endif %}
@@ -429,8 +429,8 @@
           </ul>
         </div>
         {% else %}
-        <div class="text-center py-10 text-base-content/30">
-          <i class="ph ph-notebook text-4xl"></i>
+        <div class="text-center py-10">
+          <i class="ph ph-notebook text-2xl stat-icon" aria-hidden="true"></i>
           <p class="mt-2 text-base-content/70">Aucune activité enregistrée</p>
         </div>
         {% endif %}
@@ -449,7 +449,7 @@
   <div id="playerListCard" class="card bg-base-100 shadow-md overflow-hidden">
     <div class="card-body p-0">
       {# Count header #}
-      <div class="bg-base-200 rounded-t-2xl p-4 text-center">
+      <div class="bg-base-200 p-4 text-center">
         <div class="text-3xl font-black text-primary">
           {{ game.players|length }}<span class="text-base-content/20">/</span>{{ game.party_size }}
         </div>
@@ -484,13 +484,10 @@
           </div>
           {% endfor %}
           {% for _ in range(empty_slots) %}
-          <div class="flex flex-col items-center opacity-30">
-            <div class="avatar placeholder">
-              <div class="bg-base-300 text-base-content w-10 rounded-full flex items-center justify-center">
-                <i class="ph ph-user text-lg"></i>
-              </div>
-            </div>
-            <div class="text-[0.6rem] mt-0.5 leading-tight">Libre</div>
+          <div class="flex flex-col items-center">
+            {# Same Or disc as the dashboard stat icons; 1.9em of 1.3rem ≈ the w-10 avatars #}
+            <i class="ph ph-user stat-icon text-[1.3rem]" aria-hidden="true"></i>
+            <div class="text-[0.6rem] mt-0.5 leading-tight text-base-content/70">Libre</div>
           </div>
           {% endfor %}
         </div>
@@ -505,7 +502,7 @@
       </div>
 
       {# Footer info #}
-      <div class="bg-base-200 rounded-b-2xl px-4 py-3 text-center text-xs text-base-content/70 space-y-0.5">
+      <div class="bg-base-200 px-4 py-3 text-center text-xs text-base-content/70 space-y-0.5">
         <div>
           {% if game.xp == "beginners" %}Réservé aux débutants
           {% elif game.xp == "seasoned" %}Interdit aux débutants

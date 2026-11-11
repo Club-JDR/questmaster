@@ -1,6 +1,6 @@
 {% extends 'admin/base.html' %}
 {% import 'admin/_macros.html' as ui %}
-{% set lbl = "text-sm font-semibold text-base-content/60 mb-0.5 block" %}
+{% set lbl = "text-sm font-semibold text-base-content/70 mb-0.5 block" %}
 
 {% block admin_content %}
 {{ ui.header('Système' if system else 'Nouveau système', 'ph-cube') }}
@@ -19,7 +19,7 @@
 
     <div class="flex flex-col gap-1">
       <label for="icon" class="{{ lbl }}">Icône
-        <span class="font-normal text-xs text-base-content/40">(chemin ou URL, optionnel)</span></label>
+        <span class="font-normal text-xs text-base-content/70">(chemin ou URL, optionnel)</span></label>
       <input type="text" id="icon" name="icon" class="input input-bordered w-full"
              value="{{ system.icon if system and system.icon else '' }}">
     </div>
@@ -30,14 +30,14 @@
 
     <div class="flex flex-col gap-1">
       <label for="description" class="{{ lbl }}">Description
-        <span class="font-normal text-xs text-base-content/40">(Markdown, optionnel — affichée sur la page publique du système)</span></label>
+        <span class="font-normal text-xs text-base-content/70">(Markdown, optionnel — affichée sur la page publique du système)</span></label>
       <textarea id="description" name="description" rows="4"
                 class="textarea textarea-bordered w-full">{{ system.description if system and system.description else '' }}</textarea>
     </div>
 
     <div class="flex flex-col gap-1">
       <label for="reference_url" class="{{ lbl }}">Lien de référence
-        <span class="font-normal text-xs text-base-content/40">(legrog.org, site officiel…, optionnel)</span></label>
+        <span class="font-normal text-xs text-base-content/70">(legrog.org, site officiel…, optionnel)</span></label>
       <input type="url" id="reference_url" name="reference_url" class="input input-bordered w-full"
              value="{{ system.reference_url if system and system.reference_url else '' }}"
              placeholder="https://legrog.org/…" autocomplete="off">

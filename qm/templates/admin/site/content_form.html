@@ -1,7 +1,7 @@
 {% extends 'admin/base.html' %}
 {% import 'admin/_macros.html' as ui %}
-{% set lbl = "text-sm font-semibold text-base-content/60 mb-0.5 block" %}
-{% set hint = "font-normal text-xs text-base-content/60" %}
+{% set lbl = "text-sm font-semibold text-base-content/70 mb-0.5 block" %}
+{% set hint = "font-normal text-xs text-base-content/70" %}
 {% set is_post = kind == 'post' %}
 {% set list_url = url_for('admin.list_posts') if is_post else url_for('admin.list_pages') %}
 {% if content %}
@@ -65,12 +65,12 @@
       <div class="flex flex-col gap-1">
         <label for="slug" class="{{ lbl }}">Slug <span class="{{ hint }}">(fin de l'adresse ; généré depuis le titre si vide)</span></label>
         <label class="input input-bordered w-full flex items-center gap-1">
-          <span class="text-base-content/60 text-sm whitespace-nowrap" aria-hidden="true">{{ site_url | replace('https://', '') }}<span data-path-prefix>{{ path_prefix }}</span></span>
+          <span class="text-base-content/70 text-sm whitespace-nowrap" aria-hidden="true">{{ site_url | replace('https://', '') }}<span data-path-prefix>{{ path_prefix }}</span></span>
           <input type="text" id="slug" name="slug" class="grow min-w-0"
                  value="{{ values.get('slug', '') }}" autocomplete="off" pattern="[a-z0-9\-]*"
                  aria-describedby="slug-help">
         </label>
-        <p id="slug-help" class="text-xs text-base-content/60">Minuscules, chiffres et tirets. Renommer un contenu publié crée une redirection depuis l'ancienne adresse.</p>
+        <p id="slug-help" class="text-xs text-base-content/70">Minuscules, chiffres et tirets. Renommer un contenu publié crée une redirection depuis l'ancienne adresse.</p>
       </div>
 
       {% if is_post %}
@@ -103,7 +103,7 @@
           </select>
           {% if not can_publish %}
           <input type="hidden" name="status" value="{{ values.get('status', 'draft') }}">
-          <p id="status-help" class="text-xs text-base-content/60">La publication est réservée aux personnes ayant le droit « Publier le contenu du site ».</p>
+          <p id="status-help" class="text-xs text-base-content/70">La publication est réservée aux personnes ayant le droit « Publier le contenu du site ».</p>
           {% endif %}
         </div>
 
@@ -126,12 +126,12 @@
             <option value="{{ parent.id }}" data-slug="{{ parent.slug }}" {% if values.get('parent_id') | string == parent.id | string %}selected{% endif %}>{{ parent.title }} (/{{ parent.slug }}/)</option>
             {% endfor %}
           </select>
-          <p id="parent-help" class="text-xs text-base-content/60">Un seul niveau : par exemple « Jeux » regroupe /jeux/dnd/, /jeux/cthulhu/… et les affiche en sous-menu.</p>
+          <p id="parent-help" class="text-xs text-base-content/70">Un seul niveau : par exemple « Jeux » regroupe /jeux/dnd/, /jeux/cthulhu/… et les affiche en sous-menu.</p>
           {% endif %}
         </div>
         <label class="flex items-center gap-2 cursor-pointer">
           <input type="checkbox" name="show_in_menu" class="checkbox checkbox-sm" {% if values.get('show_in_menu') == 'on' %}checked{% endif %}>
-          <span class="text-sm">Afficher dans le menu du site <span class="text-base-content/60">(dans le sous-menu de sa page parente)</span></span>
+          <span class="text-sm">Afficher dans le menu du site <span class="text-base-content/70">(dans le sous-menu de sa page parente)</span></span>
         </label>
         <div class="grid grid-cols-3 gap-2">
           <div class="flex flex-col gap-1 col-span-2">
@@ -169,14 +169,14 @@
           <label for="seo_title" class="{{ lbl }}">Titre SEO <span class="{{ hint }}">(par défaut : le titre)</span></label>
           <input type="text" id="seo_title" name="seo_title" class="input input-bordered w-full"
                  value="{{ values.get('seo_title', '') }}" autocomplete="off" aria-describedby="seo_title_count">
-          <p id="seo_title_count" class="text-xs text-base-content/60" data-counter-for="seo_title" data-max="60">60 caractères maximum conseillés.</p>
+          <p id="seo_title_count" class="text-xs text-base-content/70" data-counter-for="seo_title" data-max="60">60 caractères maximum conseillés.</p>
         </div>
 
         <div class="flex flex-col gap-1">
           <label for="meta_description" class="{{ lbl }}">Méta-description <span class="{{ hint }}">(par défaut : {{ 'le chapeau' if is_post else 'aucune' }})</span></label>
           <textarea id="meta_description" name="meta_description" rows="3" class="textarea textarea-bordered w-full"
                     aria-describedby="meta_description_count">{{ values.get('meta_description', '') }}</textarea>
-          <p id="meta_description_count" class="text-xs text-base-content/60" data-counter-for="meta_description" data-max="160">Entre 120 et 160 caractères conseillés.</p>
+          <p id="meta_description_count" class="text-xs text-base-content/70" data-counter-for="meta_description" data-max="160">Entre 120 et 160 caractères conseillés.</p>
         </div>
 
         {{ ui.media_picker('og_image_media_id', 'Image de partage', images, values.get('og_image_media_id'),
@@ -198,7 +198,7 @@
           <h3 id="seo-analysis-heading" class="font-semibold mb-1">Analyse SEO en direct</h3>
           <p id="seo-badge" aria-live="polite" class="badge badge-ghost gap-1">Analyse en cours…</p>
           <ul id="seo-checks" class="mt-2 space-y-1 text-sm"></ul>
-          <p class="text-xs text-base-content/60 mt-2">Indicatif : calculé dans votre navigateur, sans service externe.</p>
+          <p class="text-xs text-base-content/70 mt-2">Indicatif : calculé dans votre navigateur, sans service externe.</p>
         </section>
       </div>
     </div>

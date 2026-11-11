@@ -24,7 +24,7 @@
       {% for post in pagination.items %}
       <tr>
         <td><a class="link link-hover font-semibold" href="{{ url_for('admin.edit_post', post_id=post.id) }}">{{ post.title }}</a>
-          <div class="text-xs text-base-content/60">/actualites/{{ post.slug }}/</div></td>
+          <div class="text-xs text-base-content/70">/actualites/{{ post.slug }}/</div></td>
         <td>{{ badges.status_badge(post.status, statuses) }}</td>
         <td class="text-xs whitespace-nowrap">{% if post.published_at %}{{ post.published_at | format_datetime('%d/%m/%Y %Hh%M') }}{% else %}—{% endif %}</td>
         <td class="text-xs">{{ post.author.name if post.author else '—' }}</td>

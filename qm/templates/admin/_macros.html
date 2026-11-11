@@ -51,7 +51,7 @@
 
 {% macro empty_row(colspan, message='Aucun élément.') %}
 <tr>
-  <td colspan="{{ colspan }}" class="text-center text-base-content/50 py-6">{{ message }}</td>
+  <td colspan="{{ colspan }}" class="text-center text-base-content/70 py-6">{{ message }}</td>
 </tr>
 {% endmacro %}
 
@@ -73,7 +73,7 @@
 {% macro pager(pagination, search=None, extra={}) %}
 {% if pagination.pages > 1 %}
 <div class="flex items-center justify-between gap-2 mt-4 flex-wrap">
-  <span class="text-sm text-base-content/60">
+  <span class="text-sm text-base-content/70">
     {{ pagination.total }} résultat{{ 's' if pagination.total > 1 else '' }} —
     page {{ pagination.page }}/{{ pagination.pages }}
   </span>
@@ -113,8 +113,8 @@
    live thumbnail). `selected` is the chosen media ID (int or string). #}
 {% macro media_picker(name, label, images, selected=None, help=None) %}
 <div class="flex flex-col gap-1" data-media-picker>
-  <label for="{{ name }}" class="text-sm font-semibold text-base-content/60 mb-0.5 block">{{ label }}
-    {% if help %}<span class="font-normal text-xs text-base-content/60">({{ help }})</span>{% endif %}</label>
+  <label for="{{ name }}" class="text-sm font-semibold text-base-content/70 mb-0.5 block">{{ label }}
+    {% if help %}<span class="font-normal text-xs text-base-content/70">({{ help }})</span>{% endif %}</label>
   <div class="flex items-center gap-3">
     <img data-media-preview src="" alt="" width="64" height="64"
          class="w-16 h-16 object-cover rounded border border-base-300 hidden">

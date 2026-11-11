@@ -457,6 +457,44 @@ html {
   --backdrop-haze: 0.6;
 }
 
+/* Frosted surfaces (light): opaque near-white cards read as cut-outs on the
+   warm backdrop haze, worst on admin pages where two large blocks (sidebar,
+   table) cover most of the page. Light page surfaces (cards, collapses and the
+   bordered rounded-box panels of the dashboard, the search bar) let the haze
+   through at 72% and blur the dice behind them, with a thin white rim to keep
+   their edge. Menus, dropdowns, typeahead lists, modals and inputs keep the
+   opaque base-100 so content laid over them stays fully legible.
+   Inside a frosted surface, base-200 (header/footer bands, hover rows,
+   dividers) becomes a Nuit veil: an opaque Ivoire band has about the same
+   lightness as the haze-tinted glass and vanishes, a veil always darkens it.
+   Zebra stripes get a lighter veil. A surface with backdrop-filter is its own
+   stacking context, so the one holding focus or an open <details> is lifted
+   above its later siblings, or its dropdown would slide under the next one.
+   Without backdrop-filter support everything stays opaque. */
+@supports (backdrop-filter: blur(1px)) {
+  [data-theme="light"]
+    :is(.card, .collapse, .rounded-box:not(.menu, .dropdown-content)).bg-base-100 {
+    --color-base-200: color-mix(in oklab, var(--color-base-content) 7%, transparent);
+    background-color: color-mix(in oklab, var(--color-base-100) 72%, transparent);
+    backdrop-filter: blur(12px) saturate(1.2);
+
+    &:not(.border) {
+      border: 1px solid color-mix(in oklab, white 55%, transparent);
+    }
+
+    /* z-index only: never touch `position`, or a sticky surface (the admin
+       sidebar) loses its stickiness on focus. Cards and collapses are already
+       positioned by DaisyUI. */
+    &:is(:focus-within, :has(details[open])) {
+      z-index: 2;
+    }
+
+    & .table-zebra tbody tr:nth-child(2n) {
+      background-color: color-mix(in oklab, var(--color-base-content) 4%, transparent);
+    }
+  }
+}
+
 /* "Signaler" button (game_details.j2): solid warning yellow in light, where it
    stands apart from the Violet primary, in the deepened 16+ yellow
    (--cj-plus16). In dark the Or primary and the warning yellow are too close

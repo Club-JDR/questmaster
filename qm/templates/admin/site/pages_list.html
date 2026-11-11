@@ -24,7 +24,7 @@
     <tbody>
       {% for page in pagination.items %}
       <tr>
-        <td>{% if page.parent_id %}<span class="text-base-content/60 ml-4" aria-hidden="true">└ </span><span class="sr-only">Sous-page : </span>{% endif %}<a class="link link-hover font-semibold" href="{{ url_for('admin.edit_page', page_id=page.id) }}">{{ page.title }}</a></td>
+        <td>{% if page.parent_id %}<span class="text-base-content/70 ml-4" aria-hidden="true">└ </span><span class="sr-only">Sous-page : </span>{% endif %}<a class="link link-hover font-semibold" href="{{ url_for('admin.edit_page', page_id=page.id) }}">{{ page.title }}</a></td>
         <td class="text-xs">{{ page.path }}</td>
         <td>{{ badges.status_badge(page.status, statuses) }}</td>
         <td class="text-xs">{% if page.show_in_menu %}{{ page.position }} · {{ page.menu_label or page.title }}{% else %}—{% endif %}</td>

@@ -23,7 +23,7 @@ the app-wide /stats page; the agenda-specific session_row stays here. #}
         aria-hidden="true"></i>
       <span class="truncate">{{ s.name }}</span>
     </div>
-    <div class="text-xs text-base-content/60 truncate">
+    <div class="text-xs text-base-content/70 truncate">
       <i class="ph ph-clock align-middle"></i> {{ s.time }} · {{ s.meta }}
     </div>
   </div>
@@ -46,7 +46,7 @@ the app-wide /stats page; the agenda-specific session_row stays here. #}
     <h2 id="agenda-heading" class="font-black text-lg mb-0.5 flex items-center justify-center gap-2 text-center">
       <i class="ph ph-calendar-dots"></i> Mon agenda
     </h2>
-    <p class="text-center text-xs text-base-content/60 mb-2">Les sessions à venir</p>
+    <p class="text-center text-xs text-base-content/70 mb-2">Les sessions à venir</p>
 
     <div class="rounded-box border border-base-300 bg-base-100 flex-1 divide-y divide-base-300">
       {% for s in agenda.past %}{{ session_row(s, muted=True) }}{% endfor %}
@@ -57,8 +57,8 @@ the app-wide /stats page; the agenda-specific session_row stays here. #}
       </div>
       {% for s in agenda.upcoming %}{{ session_row(s) }}{% endfor %}
       {% else %}
-      <div class="p-6 text-center text-base-content/60">
-        <i class="ph ph-confetti text-2xl"></i>
+      <div class="p-6 text-center text-base-content/70">
+        <i class="ph ph-confetti text-2xl stat-icon" aria-hidden="true"></i>
         <p class="mt-1">Pas de session à venir.<br>Parcourez les annonces ouvertes ci-dessous&nbsp;!</p>
       </div>
       {% endif %}
@@ -70,7 +70,7 @@ the app-wide /stats page; the agenda-specific session_row stays here. #}
     <h2 id="stats-heading" class="font-black text-lg mb-0.5 flex items-center justify-center gap-2 text-center">
       <i class="ph ph-chart-pie-slice"></i> Mes statistiques
     </h2>
-    <p class="text-center text-xs text-base-content/60 mb-2">Sur l'ensemble de votre activité (depuis le début)</p>
+    <p class="text-center text-xs text-base-content/70 mb-2">Sur l'ensemble de votre activité (depuis le début)</p>
 
     <div class="rounded-box border border-base-300 bg-base-100 p-3 space-y-2 flex-1">
       <div>
@@ -79,24 +79,24 @@ the app-wide /stats page; the agenda-specific session_row stays here. #}
           <div class="rounded-box p-1.5">
             <i class="ph ph-hourglass text-lg stat-icon mb-1" aria-hidden="true"></i>
             <div class="text-xl font-black text-primary leading-tight">~{{ stats.play_hours_total }} h</div>
-            <div class="text-xs text-base-content/60">Temps de jeu</div>
-            <div class="text-[0.65rem] text-base-content/50">~{{ stats.play_hours_player }} h joueur·euse · ~{{
+            <div class="text-xs text-base-content/70">Temps de jeu</div>
+            <div class="text-[0.65rem] text-base-content/70">~{{ stats.play_hours_player }} h joueur·euse · ~{{
               stats.play_hours_gm }} h MJ</div>
           </div>
           <div class="rounded-box p-1.5">
             <i class="ph ph-trophy text-lg stat-icon mb-1" aria-hidden="true"></i>
             <div class="text-xl font-black text-primary leading-tight">{{ stats.badges }}</div>
-            <div class="text-xs text-base-content/60">Badges</div>
+            <div class="text-xs text-base-content/70">Badges</div>
           </div>
           <div class="rounded-box p-1.5">
             <i class="ph ph-dice-five text-lg stat-icon mb-1" aria-hidden="true"></i>
             <div class="text-xl font-black text-primary leading-tight">{{ stats.games_count }}</div>
-            <div class="text-xs text-base-content/60">Annonces</div>
+            <div class="text-xs text-base-content/70">Annonces</div>
           </div>
           <div class="rounded-box p-1.5">
             <i class="ph ph-calendar-check text-lg stat-icon mb-1" aria-hidden="true"></i>
             <div class="text-xl font-black text-primary leading-tight">{{ stats.sessions_count }}</div>
-            <div class="text-xs text-base-content/60">Sessions</div>
+            <div class="text-xs text-base-content/70">Sessions</div>
           </div>
         </div>
       </div>
@@ -141,7 +141,7 @@ the app-wide /stats page; the agenda-specific session_row stays here. #}
             <i class="ph ph-crown text-lg stat-icon stat-icon-campaign mb-1" aria-hidden="true"></i>
             <div>
               <div class="text-xl font-black text-campaign-accent leading-tight">{{ stats.network.gm_count }}</div>
-              <div class="text-xs text-base-content/60">MJ différents</div>
+              <div class="text-xs text-base-content/70">MJ différents</div>
             </div>
           </button>
           <button type="button"
@@ -151,7 +151,7 @@ the app-wide /stats page; the agenda-specific session_row stays here. #}
             <i class="ph ph-users-three text-lg stat-icon stat-icon-oneshot mb-1" aria-hidden="true"></i>
             <div>
               <div class="text-xl font-black text-oneshot-accent leading-tight">{{ stats.network.player_count }}</div>
-              <div class="text-xs text-base-content/60">joueur·euses croisé·es</div>
+              <div class="text-xs text-base-content/70">joueur·euses croisé·es</div>
             </div>
           </button>
         </div>

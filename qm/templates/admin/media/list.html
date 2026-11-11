@@ -1,6 +1,6 @@
 {% extends 'admin/base.html' %}
 {% import 'admin/_macros.html' as ui %}
-{% set lbl = "text-sm font-semibold text-base-content/60 mb-0.5 block" %}
+{% set lbl = "text-sm font-semibold text-base-content/70 mb-0.5 block" %}
 
 {% block admin_content %}
 {{ ui.header('Médiathèque', 'ph-images') }}
@@ -15,7 +15,7 @@
       <input type="file" id="file" name="file" required class="file-input file-input-bordered w-full"
              accept="image/jpeg,image/png,image/webp,image/gif,image/avif,application/pdf"
              aria-describedby="file-help">
-      <p id="file-help" class="text-xs text-base-content/60">
+      <p id="file-help" class="text-xs text-base-content/70">
         Images JPEG, PNG, WebP, GIF ou AVIF (converties en WebP, 1920 px de large au plus), ou documents PDF.
         {{ max_upload_mb }} Mo maximum. Pas de SVG.
       </p>
@@ -24,7 +24,7 @@
       <label for="alt_text" class="{{ lbl }}">Texte alternatif</label>
       <input type="text" id="alt_text" name="alt_text" class="input input-bordered w-full" autocomplete="off"
              aria-describedby="alt-help">
-      <p id="alt-help" class="text-xs text-base-content/60">Décrivez ce que montre l'image, pour les personnes qui ne la voient pas. Obligatoire pour une image, sauf si elle est décorative.</p>
+      <p id="alt-help" class="text-xs text-base-content/70">Décrivez ce que montre l'image, pour les personnes qui ne la voient pas. Obligatoire pour une image, sauf si elle est décorative.</p>
       <label class="flex items-center gap-2 cursor-pointer mt-1">
         <input type="checkbox" name="is_decorative" class="checkbox checkbox-sm">
         <span class="text-sm">Image décorative (n'apporte aucune information)</span>
@@ -53,14 +53,14 @@
       {% endif %}
       <span class="block p-2 text-xs">
         <span class="block font-semibold truncate">{{ media.original_name }}</span>
-        <span class="block text-base-content/60 truncate">{{ media.alt_text or ('Image décorative' if media.is_decorative else 'Document PDF') }}</span>
+        <span class="block text-base-content/70 truncate">{{ media.alt_text or ('Image décorative' if media.is_decorative else 'Document PDF') }}</span>
       </span>
     </a>
   </li>
   {% endfor %}
 </ul>
 {% else %}
-<p class="text-center text-base-content/60 py-6">Aucun média.</p>
+<p class="text-center text-base-content/70 py-6">Aucun média.</p>
 {% endif %}
 
 {{ ui.pager(pagination, search) }}

@@ -29,7 +29,7 @@
           <span class="badge badge-sm">Cumulable</span>
           {% endif %}
         </td>
-        <td class="text-xs text-base-content/60">{{ trophy.icon or '—' }}</td>
+        <td class="text-xs text-base-content/70">{{ trophy.icon or '—' }}</td>
         <td class="text-right whitespace-nowrap">
           {{ ui.edit_link(url_for('admin.edit_trophy', trophy_id=trophy.id)) }}
           {{ ui.delete_button(url_for('admin.delete_trophy', trophy_id=trophy.id)) }}
