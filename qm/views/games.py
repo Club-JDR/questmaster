@@ -229,8 +229,36 @@ def get_game_details(slug):
         game=game_data,
         is_player=is_player,
         is_viewer=is_viewer,
+        gm_system_stats=_system_stats_lines(
+            system_service.get_gm_stats(game.system_id, game.gm_id, exclude_game_id=game.id)
+        ),
+        player_system_stats={
+            player_id: _system_stats_lines(stats)
+            for player_id, stats in system_service.get_players_stats(
+                game.system_id, [p.id for p in game.players], exclude_game_id=game.id
+            ).items()
+        },
         branch_roster=_resolve_branch_roster(payload, game),
     )
+
+
+def _system_stats_lines(stats: dict) -> list[str]:
+    """Format a user's oneshot/campaign/session tally for a system as tooltip lines.
+
+    Args:
+        stats: Dict with "oneshots", "campaigns" and "sessions" counts, as
+            returned by ``SystemService.get_gm_stats``/``get_players_stats``.
+
+    Returns:
+        One label per count, e.g. ["3 OS", "1 campagne", "12 sessions jouées"].
+    """
+    campaigns, sessions = stats["campaigns"], stats["sessions"]
+    plural = "s" if sessions > 1 else ""
+    return [
+        f"{stats['oneshots']} OS",
+        f"{campaigns} campagne{'s' if campaigns > 1 else ''}",
+        f"{sessions} session{plural} jouée{plural}",
+    ]
 
 
 def _resolve_branch_roster(payload, game):

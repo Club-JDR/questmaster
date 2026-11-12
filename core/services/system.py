@@ -219,6 +219,34 @@ class SystemService:
         self.get_by_id(system_id)
         return self.repo.get_gm_history(system_id)
 
+    def get_gm_stats(self, system_id: int, gm_id: str, exclude_game_id: int | None = None) -> dict:
+        """Return a GM's experience with a system: games run and sessions played.
+
+        Args:
+            system_id: System ID.
+            gm_id: GM user ID.
+            exclude_game_id: Game left out of the tally (typically the one being viewed).
+
+        Returns:
+            Dict with "oneshots", "campaigns" and "sessions" counts.
+        """
+        return self.repo.get_gm_stats(gm_id, system_id, exclude_game_id)
+
+    def get_players_stats(
+        self, system_id: int, player_ids: list[str], exclude_game_id: int | None = None
+    ) -> dict[str, dict]:
+        """Return each player's experience with a system: games joined and sessions played.
+
+        Args:
+            system_id: System ID.
+            player_ids: Player user IDs.
+            exclude_game_id: Game left out of the tally (typically the one being viewed).
+
+        Returns:
+            Mapping of player ID to a dict with "oneshots", "campaigns" and "sessions" counts.
+        """
+        return self.repo.get_players_stats(player_ids, system_id, exclude_game_id)
+
     def get_interested(self, system_id: int, role: str) -> list[UserSystemInterest]:
         """Get users who declared interest in a system for a given role.
 

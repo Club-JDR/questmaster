@@ -68,7 +68,7 @@ In CSS, never hardcode a brand colour: use `var(--cj-…)` for fixed colours, or
 
 - Surfaces laid *over* content (menus, typeahead lists, popovers, modals, inputs) stay opaque: don't give them the frosted classes.
 - Secondary text never goes below `text-base-content/70`.
-- A band flush with a card's edge has no radius of its own; the card (`overflow-hidden`) clips it.
+- A band flush with a card's edge has no radius of its own; the card (`overflow-hidden`) clips it. Exception: a card whose tooltips must overlap its edges (the game page's player roster) drops `overflow-hidden`, and its flush bands take `rounded-t-box` / `rounded-b-box` instead.
 - Decorative icon discs (free seat, empty state, stat) use the `stat-icon` utility, not a faded grey icon.
 - To bring a surface forward, set `z-index` only, never `position` (a `sticky` card would lose its stickiness).
 

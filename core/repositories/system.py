@@ -1,8 +1,18 @@
 """System repository for game system data access."""
 
-from config.constants import GAME_STATUS_DRAFT, USER_PLACEHOLDER_NAME
-from core.models import Game, System, User
+from sqlalchemy import ColumnElement, func
+
+from config.constants import (
+    GAME_STATUS_DRAFT,
+    GAME_TYPE_CAMPAIGN,
+    GAME_TYPE_ONESHOT,
+    USER_PLACEHOLDER_NAME,
+)
+from core.models import Game, GameSession, System, User
+from core.models.game import players_table
 from core.repositories.base import BaseRepository
+
+_TYPE_KEYS = {GAME_TYPE_ONESHOT: "oneshots", GAME_TYPE_CAMPAIGN: "campaigns"}
 
 
 class SystemRepository(BaseRepository[System]):
@@ -60,3 +70,77 @@ class SystemRepository(BaseRepository[System]):
             .order_by(User.name)
             .all()
         )
+
+    def get_gm_stats(self, gm_id: str, system_id: int, exclude_game_id: int | None = None) -> dict:
+        """Return a GM's tally of non-draft games and played sessions on a system.
+
+        Args:
+            gm_id: GM user ID.
+            system_id: System ID.
+            exclude_game_id: Game left out of the tally (typically the one being viewed).
+
+        Returns:
+            Dict with "oneshots", "campaigns" and "sessions" counts.
+        """
+        return self._tally(Game.gm_id, [gm_id], system_id, exclude_game_id)[gm_id]
+
+    def get_players_stats(
+        self, player_ids: list[str], system_id: int, exclude_game_id: int | None = None
+    ) -> dict[str, dict]:
+        """Return each player's tally of non-draft games and played sessions on a system.
+
+        Args:
+            player_ids: Player user IDs.
+            system_id: System ID.
+            exclude_game_id: Game left out of the tally (typically the one being viewed).
+
+        Returns:
+            Mapping of player ID to a dict with "oneshots", "campaigns" and "sessions" counts.
+        """
+        return self._tally(players_table.c.player_id, player_ids, system_id, exclude_game_id)
+
+    def _tally(
+        self,
+        user_col: ColumnElement,
+        user_ids: list[str],
+        system_id: int,
+        exclude_game_id: int | None,
+    ) -> dict[str, dict]:
+        """Aggregate games by type and played sessions per user, in two grouped queries.
+
+        ``user_col`` is either ``Game.gm_id`` or the ``game_players.player_id``
+        column; the latter pulls the association table into the join.
+        """
+        stats = {uid: {"oneshots": 0, "campaigns": 0, "sessions": 0} for uid in user_ids}
+        if not user_ids:
+            return stats
+
+        filters = [
+            user_col.in_(user_ids),
+            Game.system_id == system_id,
+            Game.status != GAME_STATUS_DRAFT,
+        ]
+        if exclude_game_id is not None:
+            filters.append(Game.id != exclude_game_id)
+
+        def base(*columns):
+            query = self.session.query(*columns).select_from(Game)
+            if user_col.table is players_table:
+                query = query.join(players_table, players_table.c.game_id == Game.id)
+            return query.filter(*filters)
+
+        by_type = base(user_col, Game.type, func.count(Game.id)).group_by(user_col, Game.type)
+        for user_id, game_type, count in by_type:
+            key = _TYPE_KEYS.get(game_type)
+            if key:
+                stats[user_id][key] = count
+
+        sessions = (
+            base(user_col, func.count(GameSession.id))
+            .join(GameSession, GameSession.game_id == Game.id)
+            .filter(GameSession.start <= func.now())
+            .group_by(user_col)
+        )
+        for user_id, count in sessions:
+            stats[user_id]["sessions"] = count
+        return stats

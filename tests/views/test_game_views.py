@@ -11,7 +11,12 @@ import pytest
 
 from config.constants import GAMES_PER_PAGE
 from tests.constants import TEST_ADMIN_USER_ID, TEST_GM_USER_ID
-from tests.factories import GameFactory, GameSessionFactory, SpecialEventFactory
+from tests.factories import (
+    GameFactory,
+    GameSessionFactory,
+    SpecialEventFactory,
+    UserFactory,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -392,6 +397,49 @@ class TestGameDetails:
         response = client.get(f"/annonces/{open_game.slug}/")
         body = response.data.decode()
         assert "Ouverte aux spectateur·ices" not in body
+
+    def test_gm_avatar_tooltip_shows_system_stats(
+        self, client, mock_discord_lookups, db_session, open_game
+    ):
+        """The GM tooltip tallies their other games on this system, not the one viewed."""
+        # A fresh GM: the shared test GM accumulates games from committing e2e tests.
+        gm = UserFactory(db_session)
+        open_game.gm_id = gm.id
+        GameFactory(
+            db_session,
+            gm_id=gm.id,
+            system_id=open_game.system_id,
+            vtt_id=open_game.vtt_id,
+            type="campaign",
+            status="closed",
+        )
+        response = client.get(f"/annonces/{open_game.slug}/")
+        body = response.data.decode()
+        tip = body[body.index("tooltip-content") :]
+        assert f"Sur {open_game.system.name} :" in tip
+        for line in ("· 0 OS", "· 1 campagne", "· 0 session jouée"):
+            assert line in tip
+
+    def test_player_avatar_tooltip_shows_system_stats(
+        self, client, mock_discord_lookups, db_session, open_game
+    ):
+        """A registered player's tooltip tallies their other games on this system."""
+        player = UserFactory(db_session)
+        other = GameFactory(
+            db_session,
+            system_id=open_game.system_id,
+            vtt_id=open_game.vtt_id,
+            type="oneshot",
+            status="open",
+        )
+        other.players.append(player)
+        open_game.players.append(player)
+        db_session.flush()
+        response = client.get(f"/annonces/{open_game.slug}/")
+        body = response.data.decode()
+        tip = body[body.index(f'aria-hidden="true">{player.name}</span>') :]
+        for line in ("· 1 OS", "· 0 campagne", "· 0 session jouée"):
+            assert line in tip
 
     def test_follow_button_shown_to_non_participant(
         self, logged_in_user, mock_discord_lookups, db_session, open_game

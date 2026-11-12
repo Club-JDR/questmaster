@@ -21,6 +21,17 @@
 {% block main_id %}game-details-container{% endblock %}
 {% block main_attrs %}data-game-id="{{ game.slug }}"{% endblock %}
 
+{# Experience tooltip body (GM + player avatars). Real DOM text, so screen readers get it
+   without a copy; `align` (start/end) pins an edge avatar's tooltip inward instead of centring it. #}
+{% macro system_stats_tip(system_name, lines, title=none, align="") %}
+{% set align_classes = {"start": "left-0 [--tt-trans:0]", "end": "left-auto right-0 [--tt-trans:0]"} %}
+<div class="tooltip-content text-left {{ align_classes.get(align, '') }}">
+  {% if title %}<span class="block font-semibold" aria-hidden="true">{{ title }}</span>{% endif %}
+  <span class="block">Sur {{ system_name }} :</span>
+  {% for line in lines %}<span class="block">· {{ line }}</span>{% endfor %}
+</div>
+{% endmacro %}
+
 {% block content %}
 
 {# ── HERO ── #}
@@ -99,11 +110,16 @@
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
 
         {# GM #}
-        <div class="flex items-center gap-2">
-          <div class="w-6 h-6 rounded-full overflow-hidden ring-1 ring-white/30 shrink-0">
-            <img src="{{ game.gm.avatar }}" alt="{{ game.gm.name }}" class="w-full h-full object-cover">
+        {# DaisyUI shows a tooltip when a descendant has :focus-visible, so the tabindex
+           sits on the inner element, not on .tooltip itself #}
+        <div class="tooltip">
+          <div class="flex items-center gap-2" tabindex="0">
+            <div class="w-6 h-6 rounded-full overflow-hidden ring-1 ring-white/30 shrink-0">
+              <img src="{{ game.gm.avatar }}" alt="{{ game.gm.name }}" class="w-full h-full object-cover">
+            </div>
+            <span class="font-semibold text-white">{{ game.gm.name }}</span>
           </div>
-          <span class="font-semibold text-white">{{ game.gm.name }}</span>
+          {{ system_stats_tip(game.system.name, gm_system_stats, align="start") }}
         </div>
 
         <div class="w-px h-4 bg-white/20 hidden sm:block"></div>
@@ -446,10 +462,12 @@
 <div class="w-full lg:w-72 xl:w-80 flex-shrink-0 space-y-4">
 
   {# ── PLAYER ROSTER ── #}
-  <div id="playerListCard" class="card bg-base-100 shadow-md overflow-hidden">
+  {# Not overflow-hidden: the avatar tooltips must overlap the card edges, so the two
+     flush bands round their own outer corners instead of being clipped #}
+  <div id="playerListCard" class="card bg-base-100 shadow-md">
     <div class="card-body p-0">
       {# Count header #}
-      <div class="bg-base-200 p-4 text-center">
+      <div class="bg-base-200 rounded-t-box p-4 text-center">
         <div class="text-3xl font-black text-primary">
           {{ game.players|length }}<span class="text-base-content/20">/</span>{{ game.party_size }}
         </div>
@@ -473,12 +491,15 @@
         <div class="grid grid-cols-4 gap-2">
           {% for player in game.players %}
           <div class="player-avatar-wrapper flex flex-col items-center">
-            <div class="tooltip" data-tip="{{ player.name }}">
-              <div class="avatar">
+            {% set column = loop.index0 % 4 %}
+            <div class="tooltip">
+              <div class="avatar" tabindex="0">
                 <div class="w-10 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2">
                   <img src="{{ player.avatar }}" alt="{{ player.name }}" />
                 </div>
               </div>
+              {{ system_stats_tip(game.system.name, player_system_stats[player.id], title=player.name,
+              align="start" if column == 0 else "end" if column == 3 else "") }}
             </div>
             <div class="text-[0.6rem] mt-0.5 truncate w-full text-center leading-tight">{{ player.name }}</div>
           </div>
@@ -502,7 +523,7 @@
       </div>
 
       {# Footer info #}
-      <div class="bg-base-200 px-4 py-3 text-center text-xs text-base-content/70 space-y-0.5">
+      <div class="bg-base-200 rounded-b-box px-4 py-3 text-center text-xs text-base-content/70 space-y-0.5">
         <div>
           {% if game.xp == "beginners" %}Réservé aux débutants
           {% elif game.xp == "seasoned" %}Interdit aux débutants
