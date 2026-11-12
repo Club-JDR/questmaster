@@ -4,9 +4,13 @@ Markdown source is the only thing ever persisted; rendering to sanitized HTML
 happens on read, here.
 """
 
+import html
+import re
+
 import nh3
 from markdown_it import MarkdownIt
 from markupsafe import Markup
+from slugify import slugify
 
 # Raw HTML is disabled (any literal HTML in the source is escaped by
 # markdown-it, not passed through); linkify turns bare URLs into links;
@@ -96,11 +100,20 @@ _CONTENT_TAGS = _ALLOWED_TAGS | {
     "mark",
     "figure",
     "figcaption",
+    # Collapsible blocks (pages merged from WordPress sub-pages).
+    "details",
+    "summary",
+    # Definition lists ("En bref" fact boxes).
+    "dl",
+    "dt",
+    "dd",
 }
 _STYLED_TAGS = ("p", "div", "span", "th", "td", "h2", "h3", "h4", "h5", "h6", "figure")
 _CONTENT_ATTRIBUTES = {
     "a": {"href", "title"},
     "img": {"src", "alt", "title", "width", "height"},
+    # Anchor of a collapsible block (old sub-page URLs redirect to it).
+    "details": {"id"},
     **{tag: {"style"} for tag in _STYLED_TAGS},
 }
 _CONTENT_LINK_REL = "noopener noreferrer"
@@ -155,3 +168,58 @@ def render_content_markdown(text: str | None) -> Markup:
         attribute_filter=_filter_content_attribute,
     )
     return Markup(clean)
+
+
+# Table of contents: section headings of the rendered content get an anchor.
+# Ids are generated here, after sanitizing (content cannot set its own ids),
+# from the heading text. Headings inside a collapsible block are skipped: a
+# link to them would land in a closed <details>.
+_TOC_TOKEN_RE = re.compile(r"<details\b[^>]*>|</details>|<(h[23])(\s[^>]*)?>(.*?)</\1>", re.S)
+_TAG_RE = re.compile(r"<[^>]+>")
+
+
+def render_content_with_toc(text: str | None) -> tuple[Markup, list[dict[str, str]]]:
+    """Render public site content and list its sections for a table of contents.
+
+    The sections are the ``<h2>`` outside collapsible blocks, or the ``<h3>``
+    when the content has no such ``<h2>``; each gets a unique ``id``.
+
+    Args:
+        text: Markdown source text, possibly mixed with HTML, or None/empty.
+
+    Returns:
+        The rendered HTML (with heading ids) and ``{"id", "title"}`` entries,
+        in document order.
+    """
+    rendered = str(render_content_markdown(text))
+    headings = []  # (match, level) of the headings outside <details>
+    depth = 0
+    for match in _TOC_TOKEN_RE.finditer(rendered):
+        token = match.group(0)
+        if token.startswith("<details"):
+            depth += 1
+        elif token == "</details>":
+            depth = max(0, depth - 1)
+        elif depth == 0:
+            headings.append(match)
+    levels = {m.group(1) for m in headings}
+    level = "h2" if "h2" in levels else "h3"
+    chosen = [m for m in headings if m.group(1) == level]
+
+    toc, used, pieces, last = [], set(), [], 0
+    for match in chosen:
+        title = html.unescape(_TAG_RE.sub("", match.group(3))).strip()
+        base = slugify(title) or "section"
+        anchor, n = base, 2
+        while anchor in used:
+            anchor, n = f"{base}-{n}", n + 1
+        used.add(anchor)
+        toc.append({"id": anchor, "title": title})
+        attrs = match.group(2) or ""
+        pieces += [
+            rendered[last : match.start()],
+            f'<{level} id="{anchor}"{attrs}>{match.group(3)}</{level}>',
+        ]
+        last = match.end()
+    pieces.append(rendered[last:])
+    return Markup("".join(pieces)), toc

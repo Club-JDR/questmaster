@@ -126,7 +126,7 @@ def test_sub_page_has_parent_in_url_breadcrumb_and_menu(content, site_client):
     assert '<li><a class="link" href="/jeux/">Jeux</a></li>' in html
     assert '<summary class="club-current">Jeux</summary>' in html
     assert 'href="/jeux/dnd/" aria-current="page">D&amp;D 5e</a>' in html
-    assert 'href="/jeux/" >Jeux : présentation</a>' in html
+    assert "présentation" not in html  # the sub-menu lists the sub-pages only
 
 
 def test_parent_page_lists_its_sub_pages(content, site_client):

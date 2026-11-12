@@ -2,7 +2,7 @@
 
 from markupsafe import Markup
 
-from core.web.markdown import render_content_markdown, render_markdown
+from core.web.markdown import render_content_markdown, render_content_with_toc, render_markdown
 
 
 class TestRenderMarkdownFormatting:
@@ -150,3 +150,46 @@ def test_content_markdown_renders_tables_and_images():
 
     assert '<img src="https://x/a.webp" alt="Table" loading="lazy">' in html
     assert "<table>" in html
+
+
+def test_content_markdown_keeps_collapsible_blocks_with_their_anchor():
+    html = str(
+        render_content_markdown(
+            '<details id="equipement" open onclick="x"><summary>Équipement</summary>'
+            "<p>Revolvers</p></details>"
+        )
+    )
+
+    assert '<details id="equipement"><summary>Équipement</summary>' in html
+    assert "onclick" not in html
+
+
+def test_content_with_toc_anchors_top_level_sections_only():
+    html, toc = render_content_with_toc(
+        "## Géographie\n\nTexte.\n\n## Géographie\n\n### Détail\n\n"
+        '<details id="x"><summary>Bloc</summary><h2>Caché</h2></details>\n\n'
+        "## L'<em>histoire</em>\n"
+    )
+
+    assert toc == [
+        {"id": "geographie", "title": "Géographie"},
+        {"id": "geographie-2", "title": "Géographie"},
+        {"id": "l-histoire", "title": "L'histoire"},
+    ]
+    assert '<h2 id="geographie">Géographie</h2>' in html
+    assert '<h2 id="l-histoire">L\'<em>histoire</em></h2>' in html
+    assert "<h2>Caché</h2>" in html  # inside a collapsible block: no anchor
+    assert "<h3>Détail</h3>" in html
+
+
+def test_content_with_toc_falls_back_to_h3_and_handles_empty():
+    _, toc = render_content_with_toc("### Système\n\n### Combat\n")
+
+    assert [s["id"] for s in toc] == ["systeme", "combat"]
+    assert render_content_with_toc(None) == ("", [])
+
+
+def test_content_markdown_keeps_definition_lists():
+    html = str(render_content_markdown("<dl><dt>Genre</dt><dd>High fantasy</dd></dl>"))
+
+    assert html == "<dl><dt>Genre</dt><dd>High fantasy</dd></dl>"

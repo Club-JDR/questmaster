@@ -52,12 +52,12 @@
   <li><a href="{{ actualites }}" {% if request.endpoint in ('site.list_posts', 'site.show_post') %}aria-current="page"{% endif %}>Actualités</a></li>
   {% for item in menu_pages %}
   {% if item.children %}
-  {# Sub-menu (disclosure, no script): the parent page comes first. #}
+  {# Sub-menu (disclosure, no script): the sub-pages only; the parent page is
+     reached through the sub-pages' breadcrumb. Wide enough for long labels. #}
   <li>
     <details>
       <summary {% if request.path.startswith(item.path) %}class="club-current"{% endif %}>{{ item.label }}</summary>
-      <ul class="w-60 p-2">
-        <li><a href="{{ item.path }}" {% if request.path == item.path %}aria-current="page"{% endif %}>{{ item.label }} : présentation</a></li>
+      <ul class="w-max min-w-60 max-w-80 p-2">
         {% for child in item.children %}
         <li><a href="{{ child.path }}" {% if request.path == child.path %}aria-current="page"{% endif %}>{{ child.label }}</a></li>
         {% endfor %}

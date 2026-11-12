@@ -767,6 +767,34 @@ svg.ico {
   object-fit: cover;
 }
 
+/* Table of contents of a long page (anchors on its section headings). */
+.sommaire {
+  padding: 16px 22px;
+  border-left: 4px solid var(--cj-or);
+  background: var(--cj-nuit-2);
+  font-size: 16px;
+
+  & .sommaire-titre {
+    margin: 0 0 6px;
+    color: var(--cj-or);
+    font: 400 24px/1.1 var(--cj-font-titre);
+  }
+
+  & ol {
+    padding-left: 1.4em;
+    list-style: decimal;
+  }
+
+  & li + li {
+    margin-top: 4px;
+  }
+}
+
+/* Section headings reached from the table of contents clear the sticky header. */
+.prose :is(h2, h3)[id] {
+  scroll-margin-top: 100px;
+}
+
 /* Rendered Markdown (pages and news). */
 .prose {
   & > * {
@@ -788,6 +816,30 @@ svg.ico {
     margin-top: 1em;
     font-size: 32px;
     line-height: 1;
+  }
+
+  /* Deeper levels (WordPress content uses them a lot): still titles, smaller. */
+  & h4,
+  & h5,
+  & h6 {
+    margin-top: 0.9em;
+    font-family: var(--cj-font-titre);
+    font-weight: 400;
+    letter-spacing: 0.01em;
+    line-height: 1.1;
+  }
+
+  & h4 {
+    font-size: 26px;
+  }
+
+  & h5 {
+    color: var(--cj-or);
+    font-size: 22px;
+  }
+
+  & h6 {
+    font-size: 20px;
   }
 
   & img {
@@ -832,6 +884,67 @@ svg.ico {
   & pre {
     max-width: 100%;
     overflow-x: auto;
+  }
+
+  /* Illustrations with a caption (credit, description). */
+  & figure img {
+    display: block;
+    margin: 0 auto;
+  }
+
+  & figcaption {
+    margin-top: 8px;
+    color: var(--doux);
+    font-size: 15px;
+    text-align: center;
+  }
+
+  /* "En bref" fact boxes: <dl> as a two-column sheet. */
+  & dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 8px 20px;
+    padding: 18px 22px;
+    border: 1px solid var(--trait);
+    border-radius: 10px;
+    background: var(--cj-nuit-2);
+    font-size: 16px;
+  }
+
+  & dt {
+    color: var(--cj-or);
+    font-weight: 700;
+  }
+
+  & dd {
+    margin: 0;
+  }
+
+  /* Collapsible blocks (<details>): native disclosure, no script. */
+  & details {
+    border: 1px solid var(--trait);
+    border-radius: 10px;
+    background: var(--cj-nuit-2);
+  }
+
+  & summary {
+    padding: 14px 20px;
+    color: var(--cj-or);
+    font: 400 28px/1.1 var(--cj-font-titre);
+    cursor: pointer;
+  }
+
+  & details[open] > summary {
+    border-bottom: 1px solid var(--trait);
+  }
+
+  & details > :not(summary) {
+    margin: 1em 20px;
+  }
+
+  /* An old sub-page URL lands on its block: show which one. */
+  & details:target {
+    border-color: var(--cj-or);
   }
 
   & ul,
@@ -893,6 +1006,16 @@ svg.ico {
 @media (max-width: 900px) {
   :root {
     --fenetre: 10vh;
+  }
+
+  /* Fact boxes stack label over value on narrow screens. */
+  .prose dl {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .prose dd + dt {
+    margin-top: 10px;
   }
 
   .heros {
