@@ -108,6 +108,11 @@ def test_home_renders_games_posts_and_figures(showcase, content, site_app, site_
     assert f"{site_app.config['QUESTMASTER_BASE_URL']}/annonces/couronne/" in html
     assert "/actualites/rentree-2026/" in html
     assert "2 septembre 2026" in html
+    # Footer: legal pages and contact address on every page.
+    assert '<nav aria-label="Informations légales">' in html
+    for path in ("/mentions-legales/", "/confidentialite/", "/accessibilite/"):
+        assert f'href="{path}"' in html
+    assert 'href="mailto:contact@club-jdr.fr"' in html
 
 
 @patch("vitrine.views.content_service")
