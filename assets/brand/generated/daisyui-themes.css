@@ -25,12 +25,12 @@
   --color-warning-content: oklch(18.75% 0.059 300.81); /* brand.nuit */
   --color-error: oklch(64% 0.19 18); /* semantic.plus18 */
   --color-error-content: oklch(18.75% 0.059 300.81); /* brand.nuit */
-  --color-oneshot-accent: oklch(46% 0.11 152);
-  --color-campaign-accent: oklch(48% 0.14 258);
-  --color-error-accent: oklch(49.5% 0.16 20);
-  --color-info-accent: oklch(47% 0.09 228);
-  --color-success-accent: oklch(46% 0.11 152);
-  --color-warning-accent: oklch(47.5% 0.1 85);
+  --color-oneshot-accent: oklch(44% 0.11 152);
+  --color-campaign-accent: oklch(45.5% 0.14 258);
+  --color-error-accent: oklch(47% 0.16 20);
+  --color-info-accent: oklch(44.5% 0.09 228);
+  --color-success-accent: oklch(44% 0.11 152);
+  --color-warning-accent: oklch(45% 0.1 85);
 }
 
 @plugin "daisyui/theme" {
@@ -57,11 +57,11 @@
   --color-warning-content: oklch(18.75% 0.059 300.81); /* brand.nuit */
   --color-error: oklch(64% 0.19 18); /* semantic.plus18 */
   --color-error-content: oklch(18.75% 0.059 300.81); /* brand.nuit */
-  --color-oneshot-accent: oklch(70% 0.12 152);
-  --color-campaign-accent: oklch(71% 0.12 258);
-  --color-error-accent: oklch(71% 0.14 20);
-  --color-info-accent: oklch(72% 0.1 228);
-  --color-success-accent: oklch(70% 0.12 152);
+  --color-oneshot-accent: oklch(72% 0.12 152);
+  --color-campaign-accent: oklch(73% 0.12 258);
+  --color-error-accent: oklch(75% 0.14 20);
+  --color-info-accent: oklch(72.5% 0.1 228);
+  --color-success-accent: oklch(72% 0.12 152);
   --color-warning-accent: oklch(84% 0.13 95);
 }
 

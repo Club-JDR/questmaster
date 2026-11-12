@@ -438,6 +438,53 @@ def test_charte_renders_tokens_for_editor(_tokens, editor, db_session):
     assert "1.73:1" in body
 
 
+def _frosted_tokens() -> dict:
+    """The fixture tokens plus a light theme with frosted surfaces."""
+    pairs = [
+        {
+            "theme": "light",
+            "fg": fg,
+            "surface": surface,
+            "ratio": ratio,
+            "min": 4.5,
+            "pass": ratio >= 4.5,
+        }
+        for fg, ratio in (("base-content", 15.02), ("campaign-accent", 4.21))
+        for surface in ("verre", "voile", "zébrage")
+    ]
+    light = {
+        "id": "light",
+        "name": "Clair",
+        "colors": [],
+        "frost": {
+            "haze": 0.6,
+            "card": 0.72,
+            "veil": 0.07,
+            "zebra": 0.04,
+            "worstBackdrop": "oklch(75.66% 0.0831 307.4)",
+            "worstBackdropHex": "#b4a3c8",
+            "pairs": pairs,
+        },
+    }
+    return {**_TOKENS, "themes": [*_TOKENS["themes"], light]}
+
+
+@patch("qm.views.admin.brand.load_design_tokens")
+def test_charte_shows_frosted_surfaces(load, editor, db_session):
+    load.return_value = _frosted_tokens()
+    body = editor.get("/admin/charte/").data.decode()
+    assert 'id="surfaces"' in body
+    assert "72 %" in body
+    assert "15.02:1" in body
+    assert "4.21:1" in body
+    assert "Insuffisant" in body  # the failing accent pair is flagged
+
+
+@patch("qm.views.admin.brand.load_design_tokens", return_value=_TOKENS)
+def test_charte_hides_frosted_surfaces_without_frost_tokens(_tokens, editor, db_session):
+    assert 'id="surfaces"' not in editor.get("/admin/charte/").data.decode()
+
+
 @patch("qm.views.admin.brand.load_design_tokens", return_value=None)
 def test_charte_warns_when_assets_not_built(_tokens, admin, db_session):
     response = admin.get("/admin/charte/")

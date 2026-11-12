@@ -64,6 +64,14 @@ After editing it, run `npm run tokens` and commit the regenerated files:
 
 In CSS, never hardcode a brand colour: use `var(--cj-…)` for fixed colours, or the DaisyUI roles (`--color-primary`…) when the colour should follow the theme.
 
+**Frosted surfaces (QuestMaster, light and dark themes).** Pages sit on a backdrop (a banner-colour haze and faint dice, `qm/templates/_backdrop.j2`), and page surfaces are frosted glass over it: every `bg-base-100` card, `collapse` and bordered `rounded-box` panel shows base-100 at 55% with a blur and a thin rim. Inside them, `base-200` (header/footer bands, hover rows, dividers) becomes a veil that darkens the glass, and zebra stripes a lighter one: Nuit at 7% / 4% in light, Ombre at 22% / 14% in dark (where base-200 is darker than the card). These values and the haze live in `themes.light.frost` and `themes.dark.frost` of `tokens.json` (generated as `--cj-<theme>-frost-*` / `--cj-<theme>-backdrop-haze`, mapped to `--frost-*` per theme in `assets/css/main.css`), next to `worst-backdrop`: the colour a card can sit on that is closest to the text (darkest in light, lightest in dark). The build checks `base-content`, its `/70` floor, `primary` and every `*-accent` on the glass, the veil and the zebra over that colour; the results are on the charte page (*Surfaces givrées*). Recompute `worst-backdrop` whenever the haze gradient, its opacity or the dice inks change. The fixed `nuit` theme (public site, club header) is not frosted. When building UI:
+
+- Surfaces laid *over* content (menus, typeahead lists, popovers, modals, inputs) stay opaque: don't give them the frosted classes.
+- Secondary text never goes below `text-base-content/70`.
+- A band flush with a card's edge has no radius of its own; the card (`overflow-hidden`) clips it.
+- Decorative icon discs (free seat, empty state, stat) use the `stat-icon` utility, not a faded grey icon.
+- To bring a surface forward, set `z-index` only, never `position` (a `sticky` card would lose its stickiness).
+
 Both apps use the same stack (Tailwind v4 + DaisyUI v5) and share, besides the tokens:
 
 - `assets/brand/fonts.css`: the self-hosted brand fonts;

@@ -60,7 +60,8 @@
   <ul class="flex flex-wrap gap-2">
     {% for anchor, label in [('palette', 'Palette'), ('fonctionnelles', 'Couleurs fonctionnelles'),
                              ('typographie', 'Typographie'), ('themes', 'Thèmes'),
-                             ('contrastes', 'Contrastes'), ('logos', 'Logos')] %}
+                             ('surfaces', 'Surfaces givrées'), ('contrastes', 'Contrastes'),
+                             ('logos', 'Logos')] %}
     <li><a class="btn btn-sm btn-ghost" href="#{{ anchor }}">{{ label }}</a></li>
     {% endfor %}
   </ul>
@@ -163,6 +164,109 @@
     {% endfor %}
   </div>
 </section>
+
+{# ── Frosted surfaces: per theme, a live sample on a local backdrop + glass contrasts ── #}
+{% set frosted_themes = tokens.themes | selectattr('frost') | list %}
+{% if frosted_themes %}
+<section id="surfaces" class="mb-10" aria-labelledby="surfaces-title">
+  <h2 id="surfaces-title" class="text-xl font-bold mb-1">Surfaces givrées</h2>
+  <p class="text-sm text-base-content/70 mb-4">Les pages QuestMaster sont posées sur une brume aux
+    couleurs de la bannière et des dés en filigrane. Les cartes, <code>collapse</code> et panneaux
+    <code>rounded-box</code> en <code>bg-base-100</code> sont en verre : base-100 translucide, flou
+    et liseré. À l'intérieur, <code>base-200</code> devient un voile qui fonce le verre. Valeurs :
+    <code>themes.&lt;thème&gt;.frost</code> → <code>var(--cj-&lt;thème&gt;-frost-*)</code>.</p>
+
+  {% for theme in frosted_themes %}
+  {% set frost = theme.frost %}
+  <h3 class="font-bold mb-1">Thème {{ theme.name | lower }}</h3>
+  <p class="text-sm text-base-content/70 mb-2">Carte à {{ '%g' | format(frost.card * 100) }} %,
+    voile {{ '%g' | format(frost.veil * 100) }} %, zébrage {{ '%g' | format(frost.zebra * 100) }} %,
+    brume {{ frost.haze }}.</p>
+  <div class="grid grid-cols-1 xl:grid-cols-[3fr_2fr] gap-4 items-start mb-6">
+  {# Local copy of the page backdrop (dice symbols come from _backdrop.j2) so the
+     sample shows this theme's glass whatever the viewer's theme. #}
+  <div data-theme="{{ theme.id }}"
+       class="relative isolate overflow-hidden rounded-box bg-base-200 text-base-content p-4 sm:p-6">
+    <div class="qm-haze" aria-hidden="true"></div>
+    <svg class="qm-die qm-die-violet" style="right:-40px;top:-20px;--die-size:260px;--die-rotate:9deg" aria-hidden="true"><use href="#qm-d20"/></svg>
+    <svg class="qm-die qm-die-gold" style="left:30%;bottom:-30px;--die-size:150px;--die-rotate:-11deg" aria-hidden="true"><use href="#qm-d10"/></svg>
+    <div class="relative grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+      <div class="card bg-base-100 shadow-md overflow-hidden">
+        <div class="bg-base-200 p-4 text-center">
+          <div class="text-3xl font-black text-primary">3<span class="text-base-content/20">/</span>5</div>
+          <div class="text-sm font-semibold text-base-content/70">Joueur·euses</div>
+        </div>
+        <div class="p-4 flex justify-center gap-4">
+          {% for _ in range(2) %}
+          <div class="flex flex-col items-center">
+            <i class="ph ph-user stat-icon text-[1.3rem]" aria-hidden="true"></i>
+            <div class="text-[0.6rem] mt-0.5 leading-tight text-base-content/70">Libre</div>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="bg-base-200 px-4 py-3 text-center text-xs text-base-content/70">
+          Bandeau collé au bord : pas d'arrondi propre, la carte le découpe.
+        </div>
+      </div>
+      <div class="card bg-base-100 shadow-md overflow-x-auto">
+        <table class="table table-zebra table-sm">
+          <caption class="sr-only">Exemple de tableau zébré sur une carte givrée</caption>
+          <thead><tr><th scope="col">Partie</th><th scope="col">Type</th><th scope="col">Statut</th></tr></thead>
+          <tbody>
+            <tr><td>Les Masques <span class="text-base-content/70">(#412)</span></td>
+              <td class="text-campaign-accent font-semibold">Campagne</td><td class="text-error-accent font-semibold">Annulée</td></tr>
+            <tr><td>Le Bal des Lucioles <span class="text-base-content/70">(#415)</span></td>
+              <td class="text-oneshot-accent font-semibold">One-shot</td><td class="text-warning-accent font-semibold">Complète</td></tr>
+            <tr><td><a class="link link-primary" href="#surfaces">La Crypte</a></td>
+              <td class="text-campaign-accent font-semibold">Campagne</td><td class="text-info-accent font-semibold">Brouillon</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+    <div class="overflow-x-auto">
+      <table class="table table-sm">
+        <caption class="text-left text-sm font-bold mb-1">Contraste sur le verre, thème
+          {{ theme.name | lower }}, pire cas (fond
+          <span class="font-mono">{{ frost.worstBackdropHex }}</span>)</caption>
+        <thead><tr><th scope="col">Texte</th><th scope="col">Verre</th><th scope="col">Voile</th><th scope="col">Zébrage</th></tr></thead>
+        <tbody>
+          {% for fg in frost.pairs | map(attribute='fg') | unique %}
+          <tr>
+            <th scope="row" class="font-mono font-normal">{{ fg }}</th>
+            {% for surface in ['verre', 'voile', 'zébrage'] %}
+            {% set p = frost.pairs | selectattr('fg', 'equalto', fg) | selectattr('surface', 'equalto', surface) | first %}
+            <td class="font-mono whitespace-nowrap">{{ '%.2f' | format(p.ratio) }}:1
+              {% if not p.pass %}{{ status(false, '', 'Insuffisant') }}{% endif %}</td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endfor %}
+
+    <div class="text-sm space-y-2">
+      <h3 class="font-bold">Règles</h3>
+      <ul class="list-disc ps-5 space-y-1">
+        <li>Les surfaces posées <em>sur</em> le contenu (menus, listes de suggestions, popovers,
+          modales, champs) restent opaques.</li>
+        <li>Texte secondaire : jamais sous <code>text-base-content/70</code>.</li>
+        <li>Un bandeau collé au bord d'une carte n'a pas d'arrondi propre : la carte
+          (<code>overflow-hidden</code>) le découpe.</li>
+        <li>Icône décorative en pastille (place libre, état vide, stat) : <code>stat-icon</code>,
+          pas un gris délavé.</li>
+        <li>Mettre une surface au premier plan : <code>z-index</code> seulement, jamais
+          <code>position</code> (une carte <code>sticky</code> perdrait son ancrage).</li>
+        <li>Les opacités se changent dans <code>tokens.json</code> : le build revérifie alors ces
+          contrastes. Si la brume ou les dés changent, recalculer
+          <code>worst-backdrop</code>.</li>
+      </ul>
+    </div>
+</section>
+{% endif %}
 
 {# ── Contrast pairs ── #}
 <section id="contrastes" class="mb-10" aria-labelledby="contrastes-title">

@@ -11,8 +11,9 @@
  *     and measured contrast pairs, served at /static/dist/brand/tokens.json by
  *     every app and read by QuestMaster's "Charte graphique" admin page.
  *
- * Every run measures the contrast pairs (WCAG 2.2 relative luminance) and
- * exits 1 if a required pair falls below its minimum.
+ * Every run measures the contrast pairs (WCAG 2.2 relative luminance), plus
+ * text on each theme's frosted surfaces over its worst backdrop
+ * (themes.<id>.frost), and exits 1 if a required pair falls below its minimum.
  *
  * Usage:
  *   node assets/brand/build-tokens.mjs           regenerate the files
@@ -82,20 +83,39 @@ function toHex(value) {
 }
 
 /**
- * WCAG relative luminance, from the 8-bit sRGB colour the browser renders.
+ * The 8-bit sRGB colour the browser renders, as gamma-encoded channels in [0, 1].
  * @param {string} value oklch() string
+ * @returns {number[]}
  */
-function luminance(value) {
+function toRgb(value) {
   const hex = toHex(value);
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const s = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
-    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  });
+  return [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255);
+}
+
+/**
+ * Paint `fg` at `alpha` over `bg`, as browsers composite (gamma-encoded sRGB).
+ * @param {number[]} fg
+ * @param {number} alpha
+ * @param {number[]} bg
+ * @returns {number[]}
+ */
+function over(fg, alpha, bg) {
+  return fg.map((x, i) => x * alpha + bg[i] * (1 - alpha));
+}
+
+/**
+ * WCAG relative luminance of an sRGB colour.
+ * @param {number[]} rgb gamma-encoded channels in [0, 1]
+ */
+function luminance(rgb) {
+  const [r, g, b] = rgb.map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
+/** WCAG contrast ratio of two colours: oklch() strings or sRGB channel arrays. */
 function contrastRatio(fg, bg) {
-  const [hi, lo] = [luminance(fg), luminance(bg)].sort((x, y) => y - x);
+  const rgb = (c) => (typeof c === "string" ? toRgb(c) : c);
+  const [hi, lo] = [luminance(rgb(fg)), luminance(rgb(bg))].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 }
 
@@ -186,6 +206,43 @@ const forbidden = tokens.contrast.forbidden.map((pair) => {
   return { ...measured, pass: measured.ratio < 4.5 };
 });
 
+/**
+ * Text on a theme's frosted surfaces (themes.<id>.frost), over its worst
+ * backdrop: base-100 at `card` opacity, then the `veil` (base-200 inside the
+ * glass) and `zebra` stripe of `ink` (default base-content) on top of it.
+ * Checks base-content, its 70% secondary-text floor, primary and every *-accent.
+ */
+function frostPairs(themeId, theme) {
+  const { frost, colors } = theme;
+  const color = (key) => resolve(colors[key]);
+  const content = toRgb(color("base-content"));
+  const ink = toRgb(resolve(frost.ink ?? colors["base-content"]));
+  const card = over(toRgb(color("base-100")), frost.card, toRgb(frost["worst-backdrop"]));
+  const surfaces = [
+    ["verre", card],
+    ["voile", over(ink, frost.veil, card)],
+    ["zébrage", over(ink, frost.zebra, card)],
+  ];
+  const texts = [
+    ["base-content", () => content],
+    ["base-content /70", (bg) => over(content, 0.7, bg)],
+    ["primary", () => toRgb(color("primary"))],
+    ...Object.keys(colors)
+      .filter((k) => k.endsWith("-accent"))
+      .map((k) => [k, () => toRgb(color(k))]),
+  ];
+  return surfaces.flatMap(([surface, bg]) =>
+    texts.map(([fg, paint]) => {
+      const ratio = Math.round(contrastRatio(paint(bg), bg) * 100) / 100;
+      return { theme: themeId, fg, surface, ratio, min: 4.5, pass: ratio >= 4.5 };
+    }),
+  );
+}
+
+const frosted = Object.entries(tokens.themes)
+  .filter(([, theme]) => theme.frost)
+  .flatMap(([id, theme]) => frostPairs(id, theme));
+
 // ── Outputs ──────────────────────────────────────────────────────────────────
 
 function tokensCss() {
@@ -195,6 +252,15 @@ function tokensCss() {
     for (const [id, entry] of Object.entries(tokens[group])) {
       lines.push(`  --cj-${prefix}${id}: ${resolve(entry.value)};`);
     }
+  }
+  const pct = (x) => `${Math.round(x * 1000) / 10}%`;
+  for (const [id, theme] of Object.entries(tokens.themes).filter(([, t]) => t.frost)) {
+    const { haze, card, veil, zebra } = theme.frost;
+    lines.push(`  /* ${id} theme: page backdrop haze and frosted surfaces */`);
+    lines.push(`  --cj-${id}-backdrop-haze: ${haze};`);
+    lines.push(`  --cj-${id}-frost-card: ${pct(card)};`);
+    lines.push(`  --cj-${id}-frost-veil: ${pct(veil)};`);
+    lines.push(`  --cj-${id}-frost-zebra: ${pct(zebra)};`);
   }
   lines.push("}", "");
   return lines.join("\n");
@@ -239,6 +305,19 @@ function resolvedJson() {
       const value = resolve(raw);
       return { key, value, hex: toHex(value), ref: refOf(raw) };
     }),
+    ...(theme.frost
+      ? {
+          frost: {
+            haze: theme.frost.haze,
+            card: theme.frost.card,
+            veil: theme.frost.veil,
+            zebra: theme.frost.zebra,
+            worstBackdrop: theme.frost["worst-backdrop"],
+            worstBackdropHex: toHex(theme.frost["worst-backdrop"]),
+            pairs: frosted.filter((p) => p.theme === id),
+          },
+        }
+      : {}),
   }));
   const data = {
     $generated: "assets/brand/build-tokens.mjs — do not edit, see assets/brand/tokens.json",
@@ -267,6 +346,12 @@ for (const pair of required.filter((p) => !p.pass)) {
     `✗ contrast ${pair.fg} on ${pair.bg}: ${pair.ratio} < ${pair.min} (${pair.context})`,
   );
 }
+for (const pair of frosted.filter((p) => !p.pass)) {
+  failed = true;
+  console.error(
+    `✗ frosted contrast ${pair.fg} on ${pair.theme} ${pair.surface}: ${pair.ratio} < ${pair.min}`,
+  );
+}
 for (const pair of forbidden.filter((p) => !p.pass)) {
   console.warn(
     `! forbidden pair ${pair.fg} on ${pair.bg} now reaches ${pair.ratio}: rule may be stale`,
@@ -291,6 +376,7 @@ if (process.argv.includes("--check")) {
 
 console.log(
   `${required.filter((p) => p.pass).length}/${required.length} contrast pairs pass` +
+    `, ${frosted.filter((p) => p.pass).length}/${frosted.length} on frosted surfaces` +
     `, ${forbidden.length} forbidden pairs documented`,
 );
 process.exit(failed ? 1 : 0);

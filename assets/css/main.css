@@ -451,35 +451,47 @@ html {
    page backdrop); html always carries data-theme (set in base.j2). */
 [data-theme="light"] {
   --stat-icon-mix: 40%;
-  /* Page backdrop (light): faint Violet / deep-gold dice, haze at 60%. */
+  /* Page backdrop (light): faint Violet / deep-gold dice, haze opacity from tokens.json (themes.light.frost.haze). */
   --color-dice-violet: color-mix(in oklab, var(--cj-violet) 13%, transparent);
   --color-dice-gold: oklch(61% 0.13 68 / 0.28);
-  --backdrop-haze: 0.6;
+  --backdrop-haze: var(--cj-light-backdrop-haze);
+  /* Frosted surfaces (light): Nuit veils, white rim. Opacities from
+     tokens.json (themes.light.frost). */
+  --frost-card: var(--cj-light-frost-card);
+  --frost-veil: var(--cj-light-frost-veil);
+  --frost-zebra: var(--cj-light-frost-zebra);
+  --frost-ink: var(--color-base-content);
+  --frost-rim: color-mix(in oklab, white 55%, transparent);
 }
 
-/* Frosted surfaces (light): opaque near-white cards read as cut-outs on the
-   warm backdrop haze, worst on admin pages where two large blocks (sidebar,
-   table) cover most of the page. Light page surfaces (cards, collapses and the
-   bordered rounded-box panels of the dashboard, the search bar) let the haze
-   through at 72% and blur the dice behind them, with a thin white rim to keep
-   their edge. Menus, dropdowns, typeahead lists, modals and inputs keep the
-   opaque base-100 so content laid over them stays fully legible.
+/* Frosted surfaces (light and dark): opaque cards read as cut-outs on the
+   backdrop haze, worst on admin pages where two large blocks (sidebar, table)
+   cover most of the page. Page surfaces (cards, collapses and the bordered
+   rounded-box panels of the dashboard, the search bar) let the haze through
+   and blur the dice behind them, with a thin rim to keep their edge. Menus,
+   dropdowns, typeahead lists, modals and inputs keep the opaque base-100 so
+   content laid over them stays fully legible.
    Inside a frosted surface, base-200 (header/footer bands, hover rows,
-   dividers) becomes a Nuit veil: an opaque Ivoire band has about the same
+   dividers) becomes a veil of --frost-ink: an opaque band has about the same
    lightness as the haze-tinted glass and vanishes, a veil always darkens it.
    Zebra stripes get a lighter veil. A surface with backdrop-filter is its own
    stacking context, so the one holding focus or an open <details> is lifted
    above its later siblings, or its dropdown would slide under the next one.
-   Without backdrop-filter support everything stays opaque. */
+   Without backdrop-filter support everything stays opaque.
+   Per-theme values (--frost-*) are set in the theme blocks around this rule;
+   opacities and the haze come from tokens.json (themes.<id>.frost →
+   --cj-<id>-*), where the build also checks text contrast on the glass over
+   each theme's worst backdrop: change them there, never here. The fixed
+   `nuit` theme has no backdrop and is not frosted. */
 @supports (backdrop-filter: blur(1px)) {
-  [data-theme="light"]
+  :is([data-theme="light"], [data-theme="dark"])
     :is(.card, .collapse, .rounded-box:not(.menu, .dropdown-content)).bg-base-100 {
-    --color-base-200: color-mix(in oklab, var(--color-base-content) 7%, transparent);
-    background-color: color-mix(in oklab, var(--color-base-100) 72%, transparent);
+    --color-base-200: color-mix(in oklab, var(--frost-ink) var(--frost-veil), transparent);
+    background-color: color-mix(in oklab, var(--color-base-100) var(--frost-card), transparent);
     backdrop-filter: blur(12px) saturate(1.2);
 
     &:not(.border) {
-      border: 1px solid color-mix(in oklab, white 55%, transparent);
+      border: 1px solid var(--frost-rim);
     }
 
     /* z-index only: never touch `position`, or a sticky surface (the admin
@@ -490,7 +502,7 @@ html {
     }
 
     & .table-zebra tbody tr:nth-child(2n) {
-      background-color: color-mix(in oklab, var(--color-base-content) 4%, transparent);
+      background-color: color-mix(in oklab, var(--frost-ink) var(--frost-zebra), transparent);
     }
   }
 }
@@ -521,7 +533,14 @@ html {
   /* Page backdrop (dark): Violet vanishes on Nuit, so Ivoire / Or dice; softer haze. */
   --color-dice-violet: color-mix(in oklab, var(--cj-ivoire) 8%, transparent);
   --color-dice-gold: color-mix(in oklab, var(--cj-or) 14%, transparent);
-  --backdrop-haze: 0.36;
+  --backdrop-haze: var(--cj-dark-backdrop-haze);
+  /* Frosted surfaces (dark): Ombre veils (base-200 is darker than the card
+     here), faint Ivoire rim. Opacities from tokens.json (themes.dark.frost). */
+  --frost-card: var(--cj-dark-frost-card);
+  --frost-veil: var(--cj-dark-frost-veil);
+  --frost-zebra: var(--cj-dark-frost-zebra);
+  --frost-ink: var(--cj-ombre);
+  --frost-rim: color-mix(in oklab, var(--cj-ivoire) 11%, transparent);
 }
 
 /* ── FullCalendar (calendar.j2) ───────────────────────────────────────────────

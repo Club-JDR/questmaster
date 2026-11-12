@@ -21,4 +21,14 @@
   /* font */
   --cj-font-titre: "Bebas Neue", Impact, sans-serif;
   --cj-font-texte: "Atkinson Hyperlegible", system-ui, sans-serif;
+  /* light theme: page backdrop haze and frosted surfaces */
+  --cj-light-backdrop-haze: 0.6;
+  --cj-light-frost-card: 55%;
+  --cj-light-frost-veil: 7%;
+  --cj-light-frost-zebra: 4%;
+  /* dark theme: page backdrop haze and frosted surfaces */
+  --cj-dark-backdrop-haze: 0.36;
+  --cj-dark-frost-card: 55%;
+  --cj-dark-frost-veil: 22%;
+  --cj-dark-frost-zebra: 14%;
 }
