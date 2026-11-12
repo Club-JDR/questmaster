@@ -4,16 +4,20 @@ from __future__ import annotations
 
 import calendar
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
-from config.constants import GAME_STATUS_DRAFT, MAX_SESSION_DURATION_HOURS
+from config.constants import (
+    GAME_STATUS_DRAFT,
+    MAX_SESSION_DURATION_HOURS,
+    SESSION_REMINDER_HORIZON_HOURS,
+)
 from core.exceptions import SessionConflictError, ValidationError
 from core.extensions import cache, db
 from core.models import GameSession
 from core.repositories.game_session import GameSessionRepository
 from core.utils.scheduling import intervals_overlap
-from core.utils.timezone import APP_TIMEZONE
+from core.utils.timezone import APP_TIMEZONE, now_utc, to_utc
 
 if TYPE_CHECKING:
     from core.models import Game
@@ -55,7 +59,9 @@ class GameSessionService:
                 "Session overlaps with an existing session.", game_id=game.id
             )
 
-        session = GameSession(start=start, end=end)
+        session = GameSession(
+            start=start, end=end, reminder_sent=self._within_reminder_horizon(start)
+        )
         self.repo.add(session)
         game.sessions.append(session)
         db.session.commit()
@@ -81,6 +87,9 @@ class GameSessionService:
     def update(self, session: GameSession, new_start: datetime, new_end: datetime) -> GameSession:
         """Update a session's start/end times.
 
+        Recomputes ``reminder_sent``: the prior reminder decision no longer
+        applies to the new time (see ``_within_reminder_horizon``).
+
         Args:
             session: Existing GameSession instance.
             new_start: New start datetime.
@@ -103,10 +112,51 @@ class GameSessionService:
 
         session.start = new_start
         session.end = new_end
+        session.reminder_sent = self._within_reminder_horizon(new_start)
         db.session.commit()
         logger.info(f"Session {session.id} updated to {new_start} - {new_end}")
         self._invalidate_stats(game)
         return session
+
+    def get_sessions_needing_reminder(
+        self, horizon_hours: int = SESSION_REMINDER_HORIZON_HOURS
+    ) -> list[GameSession]:
+        """Return sessions starting within the reminder horizon, not yet reminded.
+
+        Args:
+            horizon_hours: How far ahead of "now" to look for upcoming sessions.
+
+        Returns:
+            List of GameSession instances due a Discord reminder.
+        """
+        now = now_utc()
+        return self.repo.find_due_for_reminder(now, now + timedelta(hours=horizon_hours))
+
+    @staticmethod
+    def _within_reminder_horizon(start: datetime) -> bool:
+        """Whether a session starting at ``start`` is already inside the reminder window.
+
+        Such a session needs no separate reminder: its participants are being
+        notified right now by the add/edit-session embed, and a reminder a few
+        minutes later would be noise. Past sessions (logged after being played)
+        fall in this case too.
+
+        Args:
+            start: Session start datetime.
+
+        Returns:
+            True if ``start`` is at most ``SESSION_REMINDER_HORIZON_HOURS`` from now.
+        """
+        return to_utc(start) <= now_utc() + timedelta(hours=SESSION_REMINDER_HORIZON_HOURS)
+
+    def mark_reminder_sent(self, session: GameSession) -> None:
+        """Persist that a session's reminder was sent, so it is never sent twice.
+
+        Args:
+            session: GameSession instance whose reminder was just sent.
+        """
+        session.reminder_sent = True
+        db.session.commit()
 
     def get_by_id_or_404(self, session_id: int) -> GameSession:
         """Get session by ID or abort with 404.

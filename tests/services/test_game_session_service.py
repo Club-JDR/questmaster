@@ -1,6 +1,6 @@
 """Tests for GameSessionService."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 import pytest
@@ -143,6 +143,53 @@ class TestGameSessionService:
         assert updated.start == new_start
         assert updated.end == new_end
 
+    def test_update_resets_reminder_sent(self, db_session, sample_game):
+        """A session rescheduled out of the window gets a fresh reminder later."""
+        service = GameSessionService()
+        now = datetime.now(timezone.utc)
+        session = service.create(sample_game, now + timedelta(hours=1), now + timedelta(hours=4))
+        assert session.reminder_sent is True
+
+        updated = service.update(
+            session, now + timedelta(days=5), now + timedelta(days=5, hours=3)
+        )
+
+        assert updated.reminder_sent is False
+
+    def test_update_into_window_skips_reminder(self, db_session, sample_game):
+        """Rescheduling into the window already notifies players: no extra reminder."""
+        service = GameSessionService()
+        now = datetime.now(timezone.utc)
+        session = service.create(
+            sample_game, now + timedelta(days=5), now + timedelta(days=5, hours=3)
+        )
+        assert session.reminder_sent is False
+
+        updated = service.update(session, now + timedelta(hours=2), now + timedelta(hours=5))
+
+        assert updated.reminder_sent is True
+
+    def test_create_within_window_skips_reminder(self, db_session, sample_game):
+        """A session added for tonight is announced by the add embed: no extra reminder."""
+        service = GameSessionService()
+        now = datetime.now(timezone.utc)
+
+        session = service.create(sample_game, now + timedelta(hours=1), now + timedelta(hours=4))
+
+        assert session.reminder_sent is True
+
+    def test_create_past_session_skips_reminder(self, db_session, sample_game):
+        """Sessions logged after being played never need a reminder."""
+        service = GameSessionService()
+
+        session = service.create(
+            sample_game,
+            datetime(2025, 10, 6, 20, 0, tzinfo=timezone.utc),
+            datetime(2025, 10, 6, 23, 0, tzinfo=timezone.utc),
+        )
+
+        assert session.reminder_sent is True
+
     def test_get_stats_for_period(self, db_session, sample_game):
         service = GameSessionService()
         sample_game.status = "open"  # only published games count toward the breakdown
@@ -218,3 +265,57 @@ class TestGameSessionService:
         with patch("core.services.game_session.cache.delete_memoized") as mock_delete:
             GameSessionService.clear_cache()
         mock_delete.assert_called_once_with(GameSessionService._compute_stats)
+
+
+class TestGetSessionsNeedingReminder:
+    """Sessions are created 5 days out (so ``create`` leaves them un-reminded), then
+    a wider horizon stands in for the passage of time."""
+
+    LOOKAHEAD_HOURS = 24 * 6
+
+    def _create_upcoming(self, service, game):
+        now = datetime.now(timezone.utc)
+        return service.create(game, now + timedelta(days=5), now + timedelta(days=5, hours=3))
+
+    def test_returns_session_due_within_horizon(self, db_session, sample_game):
+        service = GameSessionService()
+        sample_game.status = "open"
+        session = self._create_upcoming(service, sample_game)
+
+        due = service.get_sessions_needing_reminder(horizon_hours=self.LOOKAHEAD_HOURS)
+
+        assert any(s.id == session.id for s in due)
+
+    def test_excludes_session_outside_horizon(self, db_session, sample_game):
+        service = GameSessionService()
+        sample_game.status = "open"
+        session = self._create_upcoming(service, sample_game)
+
+        due = service.get_sessions_needing_reminder()
+
+        assert not any(s.id == session.id for s in due)
+
+    def test_excludes_already_reminded_session(self, db_session, sample_game):
+        service = GameSessionService()
+        sample_game.status = "open"
+        session = self._create_upcoming(service, sample_game)
+        service.mark_reminder_sent(session)
+
+        due = service.get_sessions_needing_reminder(horizon_hours=self.LOOKAHEAD_HOURS)
+
+        assert not any(s.id == session.id for s in due)
+
+
+class TestMarkReminderSent:
+    def test_persists_reminder_sent(self, db_session, sample_game):
+        service = GameSessionService()
+        sample_game.status = "open"
+        now = datetime.now(timezone.utc)
+        session = service.create(
+            sample_game, now + timedelta(days=5), now + timedelta(days=5, hours=3)
+        )
+        assert session.reminder_sent is False
+
+        service.mark_reminder_sent(session)
+
+        assert db_session.get(GameSession, session.id).reminder_sent is True
