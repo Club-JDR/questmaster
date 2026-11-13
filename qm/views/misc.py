@@ -1,6 +1,6 @@
-"""Miscellaneous views for VTTs, systems, badges, and leaderboards."""
+"""Miscellaneous views for VTTs, systems, badges, leaderboards and the user typeahead."""
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
 from markupsafe import Markup
 
 from config.constants import BADGE_CAMPAIGN_GM_ID, BADGE_CAMPAIGN_ID, BADGE_OS_GM_ID, BADGE_OS_ID
@@ -25,6 +25,26 @@ special_event_service = SpecialEventService()
 def discord_commands_help():
     """Render the help page for the Discord slash commands."""
     return render_template("discord_commands.j2")
+
+
+@misc_bp.route("/utilisateurs/recherche/", methods=["GET"])
+@login_required
+def search_users():
+    """JSON user suggestions for the server-rendered pages' typeahead widget.
+
+    Sibling of ``GET /api/v1/users/search/`` over the same service method, on the
+    session cookie: the API itself is JWT-only.
+
+    Query parameters:
+        q: Search term (matched case-insensitively on id, name or username).
+
+    Returns:
+        JSON array of minimal user objects (id, name, username, avatar).
+    """
+    users = user_service.search(request.args.get("q", ""), limit=10)
+    return jsonify(
+        [{"id": u.id, "name": u.name, "username": u.username, "avatar": u.avatar} for u in users]
+    )
 
 
 @misc_bp.route("/vtts/", methods=["GET"])

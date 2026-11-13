@@ -38,7 +38,8 @@ def create_api_blueprint() -> Blueprint:
     api_bp.register_blueprint(leaderboards_bp)
     api_bp.register_blueprint(reference_data_bp)
 
-    # API uses Bearer tokens, not cookies — exempt POST views from CSRF.
+    # The API is JWT-only (``_authenticate_request`` never reads the session
+    # cookie), so it needs no CSRF token — exempt POST views from CSRF.
     # Blueprint-level csrf.exempt() does not propagate to nested blueprints,
     # so we exempt each view function individually.
     csrf.exempt(exchange_token)

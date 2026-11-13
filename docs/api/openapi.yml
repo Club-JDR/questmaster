@@ -18,6 +18,11 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+      description: >-
+        QuestMaster JWT from `/auth/token/` (Discord OAuth2 exchange), renewed
+        through `/auth/refresh/`. The only credential the API accepts: the
+        QuestMaster session cookie is ignored, so an endpoint open to
+        anonymous callers serves a cookie-only request as anonymous.
 
   schemas:
     Game:

@@ -27,7 +27,8 @@
  * focus ring inherited from DaisyUI inputs/menu items.
  */
 (function () {
-  const SEARCH_URL = "/api/v1/users/search/";
+  // Session-authenticated Jinja route (the /api/v1/ API is JWT-only).
+  const SEARCH_URL = "/utilisateurs/recherche/";
   const DEBOUNCE_MS = 250;
   const ID_RE = /^\d{17,21}$/;
 
