@@ -9,6 +9,17 @@
   },
   "packageRules": [
     {
+      "description": "Python itself (workflows' python-version, python Docker images) moves with requires-python, by hand, everywhere at once",
+      "matchDepNames": [
+        "python"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
+      ],
+      "enabled": false
+    },
+    {
       "groupName": "Python dependencies (non-major)",
       "matchManagers": [
         "uv"

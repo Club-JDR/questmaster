@@ -49,4 +49,7 @@ qm/static/dist/
 vitrine/static/dist/
 
 # uv virtual environment
-.venv/media/
+.venv/
+
+# Local media library (MEDIA_ROOT outside Docker)
+/media/

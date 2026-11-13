@@ -10,7 +10,7 @@ repos:
         pass_filenames: false
 
   - repo: https://github.com/jsh9/pydoclint
-    rev: 0.8.6
+    rev: 0.9.1
     hooks:
       - id: pydoclint
         args: ["--style=google", "core/", "qm/", "vitrine/"]
