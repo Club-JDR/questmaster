@@ -10,6 +10,8 @@ The Club JDR booking app for roleplaying sessions.
 
 This app is meant for GMs to create new Games with all the details (name, type, number of players, date and time of the sessions etc..) and for players to be able to register for the games. It interacts with the Discord server to automatically create roles and channels for the games.
 
+The repository also hosts the club's public site ([club-jdr.fr](https://club-jdr.fr), `vitrine/`): a second Flask app sharing the same domain package (`core/`), database and design system. Its pages, news articles and media library are edited from the QuestMaster admin.
+
 ## Project structure
 
 ```text
@@ -19,22 +21,23 @@ core/                 # Shared domain, reusable by every Flask app
   repositories/       #   Data access layer (queries, generic CRUD)
   services/           #   Business logic layer (transactions, validation)
   client/             #   External service clients (Discord API)
-  utils/              #   Helpers (embeds, form parsers, filters, logging)
-  web/                #   Flask helpers + shared Jinja macros (club header) for every app
+  utils/              #   Flask-free helpers (embeds, form parsers, filters, French dates, media URLs)
+  web/                #   Shared Flask helpers (base app, assets, markdown) + Jinja macros (club header)
   exceptions/         #   Structured exception hierarchy
   logging_config/     #   Logging setup (filters, formatters, handlers)
   extensions.py       #   Flask extensions (db, migrate, csrf, cache, oauth)
   permissions.py      #   Delegable capability catalog
   bot.py              #   Discord bot instance
-qm/              # QuestMaster Flask application
-  views/              #   Flask blueprints (thin controllers)
+qm/                   # QuestMaster Flask application
+  views/              #   Flask blueprints (thin controllers), incl. the admin (and site CMS)
   api/                #   REST API blueprints
   templates/          #   Jinja2 templates
   static/             #   Images and legacy JS; built assets output to static/dist/
   scheduler.py        #   APScheduler background jobs
   cli.py              #   Flask CLI commands
 vitrine/              # Club JDR public site (club-jdr.fr), its own Flask app
-  views.py            #   Home page, news articles, health check
+  views.py            #   Home, news, editable pages, previews, sitemap, media, redirects
+  filters.py          #   Locale-independent French date filters
   templates/          #   Jinja2 templates ("Panorama" design)
   static/             #   Brand images; built assets output to static/dist/
 tests/                # Pytest test suite (mirrors core/, qm/ and vitrine/)
@@ -53,8 +56,8 @@ Full documentation is available at [club-jdr.github.io/questmaster](https://club
 To preview the docs locally:
 
 ```sh
-pip install -e ".[docs]"
-mkdocs serve
+uv sync --extra docs
+uv run mkdocs serve
 ```
 
 ## Contributing
@@ -73,16 +76,19 @@ If you're just looking to play tabletop RPGs with us, that's also fine, just hea
 This roadmap isn't a Product roadmap. It doesn't include feature requests or bugfixes, only
 tech stack improvements.
 
-The **North Star** is an **API-first backend with a Vue.js frontend**: move the UI out of Flask
-into a standalone Vue.js SPA that consumes the `/api/v1/` REST API, leaving Flask as an
-API-only backend once the SPA reaches feature parity with the server-rendered templates.
+The **North Star** is an **API-first backend with a separate frontend**: move the UI out of
+Flask into a standalone SPA (Vue.js is the default candidate) that consumes the `/api/v1/` REST
+API, page by page, leaving Flask as an API-only backend once the SPA reaches feature parity
+with the server-rendered templates.
 
 - **Logging** — persistent app logs with an admin browsing page and redaction. ✅ _Done._
 - **REST API write layer** — complete the write API (game lifecycle & registration, admin
-  endpoints) on top of the existing read-only API, then document and test it (OpenAPI, ~90%
-  coverage). Game CRUD is done; lifecycle, admin, and API docs remain.
-- **Vue.js frontend** — scaffold the SPA (Vite, shared Tailwind v4 + DaisyUI v5 tokens), port
-  views to parity with the Jinja2 UI, then cut over and retire the server-rendered templates.
+  endpoints) on top of the existing read API, every endpoint reusing the `core/` services and
+  shipped with tests and OpenAPI docs (~90% coverage). Game CRUD is done; lifecycle and admin
+  endpoints remain.
+- **Frontend extraction** — scaffold the SPA (Vite, the club design system's tokens and
+  DaisyUI themes), then move pages one at a time once the API covers them, retiring each
+  server-rendered page as its replacement ships.
 - **Full-stack E2E testing** — run the complete stack via docker-compose and drive it with a
   browser E2E suite (Playwright) wired into CI.
 - **Performances** — eliminate N+1 queries, add indexes, and layer caching (repository →

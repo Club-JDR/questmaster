@@ -29,6 +29,12 @@ Models define:
 | `DiscordMessage` | A message (content, embeds and/or link buttons) sent to Discord from the admin panel |
 | `PermissionGrant` | An RBAC grant: one capability granted to a Discord role or an individual user |
 | `AppLog` | A persisted application log record written by the database log handler |
+| `Infraction` | A moderation entry against a user (note, reminder or warning, by integer severity) |
+| `Page` | An editable page of the public site, optionally a sub-page of another (one level), listed in the site menu or not |
+| `Post` | A news article ("actualité") of the public site, with an excerpt and a cover image |
+| `Media` | A file of the admin media library: a re-encoded WebP image (with resized variants) or a PDF |
+| `Redirect` | A 301/302 redirection from an old public-site path to a new URL (created automatically when a page or post moves) |
+| `SeoMixin` | SEO and social-sharing fields shared by `Page` and `Post` (title, meta description, focus keyphrase, `noindex`, sharing image, score) |
 
 ## API Reference
 

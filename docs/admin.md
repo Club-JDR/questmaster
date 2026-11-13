@@ -25,22 +25,30 @@ current session may use.
 
 ## Sections
 
-| Section | Route | What it does |
-| --- | --- | --- |
-| Dashboard | `/admin/` | Landing page with links to every section |
-| Utilisateurs | `/admin/users/` | List users; edit display name and activity status; view a user's games and badges; superuser admins can [view-as](#view-as-user-impersonation) any other user |
-| Annonces | `/admin/games/` | List games; full-field edit (incl. participant roster, see below); delete |
-| Événements | `/admin/special-events/` | CRUD for special (themed) events; view an event's games |
-| Badges | `/admin/trophies/` | CRUD for trophy **definitions** |
-| Systèmes | `/admin/systems/` | CRUD for RPG systems |
-| VTTs | `/admin/vtts/` | CRUD for virtual tabletops |
-| Catégories (salons) | `/admin/channels/` | Manage Discord channel categories — create, auto-provision, reconcile sizes (see below) |
-| Audit des annonces | `/admin/game-events/` | Read-only game audit trail (most recent events) |
-| Journaux applicatifs | `/admin/app-logs/` | Read-only application logs, filterable by date range, minimum level and free-text search |
-| Messages Discord | `/admin/discord/` | Manage postable channels; compose, send, edit and delete Discord messages (see below) |
-| Permissions | `/admin/permissions/` | Grant/revoke granular admin capabilities to Discord roles or users (RBAC, see below) |
-| Charte graphique | `/admin/charte/` | Read-only Club JDR design system reference: palette, fonts, live light/dark theme samples, measured contrast pairs, logos (`site.edit`) |
-| Paramètres | `/admin/settings/` | Runtime configuration overrides and operational settings (see below) |
+Sections are grouped by domain in the sidebar and on the dashboard (`ADMIN_SECTIONS` in
+`qm/views/admin/__init__.py`); the capability column is what unlocks a section for a
+delegated user (— = admins only).
+
+| Group | Section | Route | Capability | What it does |
+| --- | --- | --- | --- | --- |
+| — | Dashboard | `/admin/` | any | Landing page with links to every section the session may use |
+| Parties | Annonces | `/admin/games/` | — | List games; full-field edit (incl. participant roster, see below); delete |
+| Parties | Événements | `/admin/special-events/` | `special_event.manage` | CRUD for special (themed) events; view an event's games |
+| Parties | Systèmes | `/admin/systems/` | `system.manage` | CRUD for RPG systems (icon picked from the media library) |
+| Parties | VTTs | `/admin/vtts/` | `vtt.manage` | CRUD for virtual tabletops (icon picked from the media library) |
+| Communauté | Utilisateurs | `/admin/users/` | `users.view` | List users; edit display name and activity status; every user action (games, badges, moderation, view-as) from the edit page; superuser admins can [view-as](#view-as-user-impersonation) any other user |
+| Communauté | Modération | `/admin/infractions/` | `moderation.manage` | Moderation log (notes, reminders, warnings), filterable by severity; per-user history and new entries |
+| Communauté | Badges | `/admin/trophies/` | `trophy.manage` | CRUD for trophy **definitions** |
+| Discord | Catégories (salons) | `/admin/channels/` | `channel.manage` | Manage Discord channel categories — create, auto-provision, reconcile sizes (see below) |
+| Discord | Messages Discord | `/admin/discord/` | `discord.send` | Manage postable channels; compose, send, edit and delete Discord messages (see below) |
+| Site | Pages | `/admin/site/pages/` | `site.edit` | Public site pages (one level of sub-pages), with redirections at `/admin/site/redirects/` (see [Public site content](#public-site-content)) |
+| Site | Actualités | `/admin/site/posts/` | `site.edit` | Public site news articles |
+| Site | Médiathèque | `/admin/media/` | `media.upload` | Upload, describe and delete images and PDFs used by the site, systems and VTTs |
+| Site | Charte graphique | `/admin/charte/` | `site.edit` | Read-only Club JDR design system reference: palette, fonts, live light/dark theme samples, measured contrast pairs, frosted surfaces, logos |
+| Système | Permissions | `/admin/permissions/` | `permissions.manage` | Grant/revoke granular admin capabilities to Discord roles or users (RBAC, see below) |
+| Système | Paramètres | `/admin/settings/` | — | Runtime configuration overrides and operational settings (see below) |
+| Système | Audit des annonces | `/admin/game-events/` | `game_event.view` | Read-only game audit trail (most recent events) |
+| Système | Journaux applicatifs | `/admin/app-logs/` | `app_log.view` | Read-only application logs, filterable by date range, minimum level and free-text search |
 
 List views support a search box (`?q=`) and pagination where relevant.
 
@@ -210,6 +218,37 @@ Behaviour and guarantees (implemented in `DiscordMessageService`, which wraps
   already deleted on Discord, keeping the admin list consistent.
 - **Channels are validated.** The target must be one of the configured postable channels;
   a free-typed or unknown channel ID is rejected.
+
+## Public site content
+
+The **Site** group edits the public site ([club-jdr.fr](https://club-jdr.fr), the `vitrine/`
+app). Content is written here and read by the site straight from the shared database; logic
+lives in [`ContentService`](architecture/services.md#core.services.ContentService) and
+[`MediaService`](architecture/services.md#core.services.MediaService).
+
+- **Drafting vs publishing.** `site.edit` creates and edits drafts; changing the status of a
+  content (publish, unpublish) and deleting pages/posts also needs `site.publish`. Without
+  it, a submitted status change is ignored with a warning.
+- **Pages** live at `/<slug>/`, sub-pages at `/<parent>/<slug>/` (one level only; a page
+  with sub-pages cannot be deleted). They can be listed in the site menu, with a position
+  and a short label. **News articles** live at `/actualites/<slug>/`, with an excerpt, a
+  cover image and a publication date (future dates are scheduled).
+- **SEO.** Each content has an SEO title, meta description, focus keyphrase, sharing image
+  and `noindex` flag; the form computes a live SEO score in the browser
+  (`assets/js/seo-analyzer.js`).
+- **Previews.** The form links to a signed, expiring preview URL on the site
+  (`/apercu/<token>/`, `core/utils/preview.py`, `SITE_PREVIEW_SECRET`), which renders drafts
+  without a site login.
+- **Redirections.** Changing a published content's slug or parent records a 301 from its
+  old path automatically; manual 301/302 redirections are managed at
+  `/admin/site/redirects/`. The site applies them on its 404 handler.
+- **Cache.** The site caches its menu, sitemap and redirections in the shared Redis; every
+  admin write clears them, so changes show up immediately.
+- **Media library.** Uploads are checked on their content (images re-encoded to WebP with
+  resized variants, PDFs by signature; no SVG), stored under `MEDIA_ROOT` and served by the
+  site at `MEDIA_BASE_URL`. A media referenced by a page, post, system or VTT cannot be
+  deleted. Only this route accepts bodies above `MAX_CONTENT_LENGTH`
+  (`MEDIA_MAX_UPLOAD_BYTES`).
 
 ## Permissions (RBAC)
 

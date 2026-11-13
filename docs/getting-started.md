@@ -164,7 +164,7 @@ Build the frontend assets (requires [Node.js](https://nodejs.org/) 24+):
 
 ```sh
 npm install
-npm run build       # or: npm run dev  (watch mode, rebuilds on file changes)
+npm run build       # both apps; or watch mode: npm run dev (QuestMaster) / npm run dev:vitrine (public site)
 ```
 
 > **Docker Compose users**: skip this step — the Docker build runs `npm ci && npm run build` automatically in a dedicated `frontend-builder` stage.
@@ -188,6 +188,13 @@ To run in debug mode (auto-reload on code changes):
 flask --app qm --debug run -p 8000
 ```
 
+The public site is a separate app, served next to QuestMaster (it never runs migrations;
+QuestMaster owns the schema):
+
+```sh
+flask --app vitrine --debug run -p 8002
+```
+
 Run the tests:
 
 ```sh
@@ -200,7 +207,7 @@ python -m pytest tests/
 
 ## Setup test database
 
-The test database is automatically set up (and destroyed afterwards) when running the tests. However, you can seed the database for manual testing by running:
+The test tables and reference data are set up automatically when running the tests, and kept between runs (pass `--drop-db`, or set `CI=1`, to drop them afterwards). You can also seed the database for manual testing by running:
 
 ```sh
 flask setup-test-db
@@ -222,4 +229,4 @@ mkdocs serve
 
 The site will be available at [http://127.0.0.1:8000](http://127.0.0.1:8000).
 
-_Note: the same port is used for the app. Either run bot separately or change the port using `-a localhost:<port>`._
+_Note: the same port is used for the app. Either run them separately or change the port using `-a localhost:<port>`._

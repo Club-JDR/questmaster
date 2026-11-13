@@ -29,6 +29,11 @@ Repositories:
 | `DiscordMessageRepository` | [`DiscordMessage`](models.md#core.models.DiscordMessage) | Admin-sent Discord message queries (search + pagination) |
 | `PermissionGrantRepository` | [`PermissionGrant`](models.md#core.models.PermissionGrant) | RBAC grant lookups and subject (role/user) resolution |
 | `AppLogRepository` | [`AppLog`](models.md#core.models.AppLog) | Application log queries (paginated/filtered, newest-first) and retention pruning |
+| `InfractionRepository` | [`Infraction`](models.md#core.models.Infraction) | Moderation log queries (per user, severity filter, search + pagination) |
+| `PageRepository` | [`Page`](models.md#core.models.Page) | Public site pages: published lookups by path, menu entries, sub-pages, parent choices |
+| `PostRepository` | [`Post`](models.md#core.models.Post) | Public site news: published/recent/related articles |
+| `MediaRepository` | [`Media`](models.md#core.models.Media) | Media library listing, image choices and reference counting (pages, posts, systems, VTTs) |
+| `RedirectRepository` | [`Redirect`](models.md#core.models.Redirect) | Public site redirections |
 
 ## API Reference
 
