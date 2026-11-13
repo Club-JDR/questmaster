@@ -1,9 +1,12 @@
 """Tests for StatsService (per-user dashboard agenda + statistics)."""
 
 from datetime import datetime, timezone
-from unittest.mock import patch
+from unittest.mock import call, patch
 
-from config.constants import BADGE_CAMPAIGN_ID, BADGE_OS_ID, RESTRICTION_LABELS
+import pytest
+
+from config.constants import BADGE_CAMPAIGN_ID, BADGE_OS_ID, RESTRICTION_LABELS, STATS_PERIODS
+from core.exceptions import ValidationError
 from core.models import GameViewer
 from core.services.stats import ROLE_GM, ROLE_PLAYER, ROLE_VIEWER, StatsService
 from tests.factories import (
@@ -17,6 +20,16 @@ from tests.factories import (
 
 PAST = (datetime(2026, 1, 10, 20, 0), datetime(2026, 1, 10, 23, 0))
 FUTURE = (datetime(2030, 1, 10, 20, 0), datetime(2030, 1, 10, 23, 0))
+# "Now" for period tests: January 2026, after the PAST sessions.
+JAN_2026 = datetime(2026, 1, 20, 12, 0, tzinfo=timezone.utc)
+
+
+@pytest.fixture(autouse=True)
+def _fresh_club_cache(test_app):
+    """Club stats are cached per period in the shared Redis: start each test clean."""
+    StatsService.invalidate_club()
+    yield
+    StatsService.invalidate_club()
 
 
 def _build_scenario(db_session, default_system):
@@ -121,11 +134,23 @@ class TestStatsService:
 
     def test_rythme_shape(self, db_session, default_system):
         user, *_ = _build_scenario(db_session, default_system)
-        rythme = StatsService().get_dashboard_stats(user.id, 10)["stats"]["rythme"]
+        rythme = StatsService().get_dashboard_stats(user.id, 10, "year")["stats"]["rythme"]
 
         assert len(rythme["labels"]) == 12
         assert len(rythme["sessions"]) == 12
         assert len(rythme["parties"]) == 12
+
+    def test_rythme_buckets_follow_the_period(self, db_session, default_system):
+        """Days for a month, years (first session's to the last one's) for all-time."""
+        user, *_ = _build_scenario(db_session, default_system)
+        with patch("core.services.stats.now_utc", return_value=JAN_2026):
+            month = StatsService().get_dashboard_stats(user.id, 10, "month")["stats"]
+            everything = StatsService().get_dashboard_stats(user.id, 10, "all")["stats"]
+
+        assert month["rythme"]["labels"] == [str(d) for d in range(1, 32)]
+        assert month["rythme"]["sessions"][9] == 2  # 10 January: both PAST sessions
+        assert everything["rythme"]["labels"] == ["2026", "2027", "2028", "2029", "2030"]
+        assert everything["rythme"]["sessions"] == [2, 0, 0, 0, 3]
 
     def test_rythme_split_by_type(self, db_session, default_system):
         """Each month's total is the sum of its one-shot and campaign parts."""
@@ -135,7 +160,7 @@ class TestStatsService:
             "core.services.stats.now_utc",
             return_value=datetime(2026, 6, 1, tzinfo=timezone.utc),
         ):
-            rythme = StatsService().get_dashboard_stats(user.id, 10)["stats"]["rythme"]
+            rythme = StatsService().get_dashboard_stats(user.id, 10, "year")["stats"]["rythme"]
 
         for series in ("sessions", "parties"):
             split = rythme["by_type"][series]
@@ -202,6 +227,15 @@ class TestStatsService:
 
         assert ROLE_VIEWER not in roles
 
+    def test_invalidate_drops_every_period_of_the_user(self, db_session):
+        """delete_memoized is exact-key: one delete per period."""
+        with patch("core.services.stats.cache.delete_memoized") as mock_delete:
+            service = StatsService()
+            service.invalidate("u1")
+        assert mock_delete.call_args_list == [
+            call(service._compute_data, "u1", period) for period in STATS_PERIODS
+        ]
+
     def test_invalidate_all_busts_every_user_at_once(self, db_session):
         """Bulk counterpart to `invalidate`: resets `_compute_data` for all users."""
         with patch("core.services.stats.cache.delete_memoized") as mock_delete:
@@ -242,6 +276,78 @@ def _game_with(
     db_session.flush()
     db_session.refresh(game)
     return game
+
+
+class TestDashboardPeriods:
+    """Scenario sessions: 2 on 10 Jan 2026 (GM + player), 3 in 2030; "now" is 20 Jan 2026."""
+
+    def _stats(self, user, period):
+        with patch("core.services.stats.now_utc", return_value=JAN_2026):
+            return StatsService().get_dashboard_stats(user.id, 10, period)["stats"]
+
+    def test_all_time_counts_everything(self, db_session, default_system):
+        user, *_ = _build_scenario(db_session, default_system)
+        stats = self._stats(user, "all")
+
+        assert (stats["games_count"], stats["sessions_count"]) == (2, 5)
+        assert stats["period"]["key"] == "all"
+
+    @pytest.mark.parametrize("period", ["month", "year"])
+    def test_windows_keep_only_their_sessions(self, db_session, default_system, period):
+        user, *_ = _build_scenario(db_session, default_system)
+        stats = self._stats(user, period)
+
+        assert (stats["games_count"], stats["sessions_count"]) == (2, 2)
+        assert stats["play_hours_total"] == 6  # two ended 3 h sessions
+        assert stats["period"]["key"] == period
+
+    def test_games_without_a_session_in_the_window_drop_out(self, db_session, default_system):
+        user, *_ = _build_scenario(db_session, default_system)
+        with patch(
+            "core.services.stats.now_utc", return_value=datetime(2029, 6, 1, tzinfo=timezone.utc)
+        ):
+            stats = StatsService().get_dashboard_stats(user.id, 10, "month")["stats"]
+
+        assert (stats["games_count"], stats["sessions_count"]) == (0, 0)
+
+    def test_badges_and_network_stay_all_time(self, db_session, default_system):
+        user, other_gm, _ = _build_scenario(db_session, default_system)
+        with patch(
+            "core.services.stats.now_utc", return_value=datetime(2029, 6, 1, tzinfo=timezone.utc)
+        ):
+            stats = StatsService().get_dashboard_stats(user.id, 10, "month")["stats"]
+
+        assert stats["network"]["gm_count"] == 1
+        assert stats["network"]["gms"][0]["name"] == other_gm.name
+
+    def test_session_counts_in_the_period_of_its_start(self, db_session, default_system):
+        """A session starting 31 Jan 23:30 (Paris) and ending in February is January's."""
+        user = UserFactory(db_session)
+        game = GameFactory(db_session, status="open", gm_id=user.id, system_id=default_system.id)
+        GameSessionFactory(
+            db_session,
+            game_id=game.id,
+            start=datetime(2026, 1, 31, 22, 30, tzinfo=timezone.utc),
+            end=datetime(2026, 2, 1, 1, 30, tzinfo=timezone.utc),
+        )
+        db_session.flush()
+        service = StatsService()
+
+        with patch("core.services.stats.now_utc", return_value=JAN_2026):
+            january = service.get_dashboard_stats(user.id, 10, "month")["stats"]
+        service.invalidate(user.id)
+        with patch(
+            "core.services.stats.now_utc",
+            return_value=datetime(2026, 2, 10, tzinfo=timezone.utc),
+        ):
+            february = service.get_dashboard_stats(user.id, 10, "month")["stats"]
+
+        assert january["sessions_count"] == 1
+        assert february["sessions_count"] == 0
+
+    def test_unknown_period_is_rejected(self, db_session):
+        with pytest.raises(ValidationError):
+            StatsService().get_dashboard_stats("u1", 10, "week")
 
 
 class TestGlobalStats:
@@ -307,7 +413,7 @@ class TestGlobalStats:
         UserTrophyFactory(db_session, user_id=user.id, trophy_id=BADGE_CAMPAIGN_ID, quantity=2)
         db_session.flush()
 
-        catalogue = StatsService().get_global_stats()["catalogue"]
+        catalogue = StatsService().get_club_stats()["catalogue"]
         assert catalogue["trophies"] >= 5  # awarded quantities, not the ~2 types
 
     def test_global_stats_exclude_draft_games(self, db_session, default_system):
@@ -322,11 +428,12 @@ class TestGlobalStats:
         assert published.id in ids
         assert draft.id not in ids
 
-    def test_get_global_stats_shape(self, db_session, default_system):
+    def test_get_club_stats_shape(self, db_session, default_system):
         _game_with(db_session, default_system, players=2, sessions=2)
-        data = StatsService().get_global_stats()
+        data = StatsService().get_club_stats("year")
 
         assert set(data) == {
+            "period",
             "catalogue",
             "play",
             "type",
@@ -335,7 +442,9 @@ class TestGlobalStats:
             "top_vtts",
             "rythme",
             "restriction",
+            "breakdown",
         }
+        assert data["period"]["key"] == "year"
         assert len(data["rythme"]["labels"]) == 12
         assert len(data["restriction"]["rows"]) == len(RESTRICTION_LABELS)
         assert set(data["top_systems"]) == {"all", "oneshot", "campaign"}
@@ -345,3 +454,103 @@ class TestGlobalStats:
         assert data["catalogue"]["games"] >= 1
         assert data["catalogue"]["systems"] >= 1
         assert all(isinstance(v, int) for v in data["catalogue"].values())
+
+
+class TestClubStats:
+    """Period scoping and the breakdown (former monthly detail) of the club stats.
+
+    Uses a month in 2029 that no real data reaches (the dev DB is shared), via the
+    legacy explicit year/month, so exact counts are safe.
+    """
+
+    def _april_2029_game(self, db_session, system, *, type="oneshot", status="open", sessions=1):
+        gm = UserFactory(db_session)
+        game = GameFactory(db_session, type=type, status=status, gm_id=gm.id, system_id=system.id)
+        for day in range(sessions):
+            GameSessionFactory(
+                db_session,
+                game_id=game.id,
+                start=datetime(2029, 4, 10 + day, 18, 0, tzinfo=timezone.utc),
+                end=datetime(2029, 4, 10 + day, 21, 0, tzinfo=timezone.utc),
+            )
+        db_session.flush()
+        return game, gm
+
+    def test_month_breakdown_lists_games_per_system(self, db_session, default_system):
+        oneshot, gm = self._april_2029_game(db_session, default_system, sessions=2)
+        campaign, _ = self._april_2029_game(db_session, default_system, type="campaign")
+
+        data = StatsService().get_club_stats("month", year=2029, month=4)
+        breakdown = data["breakdown"]
+
+        assert breakdown["counts"] == {"oneshot": 2, "campaign": 1, "total": 3}
+        assert breakdown["oneshot_games"][default_system.name][oneshot.slug] == {
+            "name": oneshot.name,
+            "gm": gm.name,
+            "count": 2,
+        }
+        assert campaign.slug in breakdown["campaign_games"][default_system.name]
+        assert breakdown["gm_leaderboard"][0] == {"name": gm.name, "count": 2}
+        assert data["catalogue"]["games"] == 2
+        assert data["catalogue"]["sessions"] == 3
+        assert data["rythme"]["labels"] == [str(d) for d in range(1, 31)]
+
+    def test_draft_games_are_excluded(self, db_session, default_system):
+        self._april_2029_game(db_session, default_system, status="draft")
+
+        breakdown = StatsService().get_club_stats("month", year=2029, month=4)["breakdown"]
+
+        assert breakdown["counts"]["total"] == 0
+        assert breakdown["oneshot_games"] == {}
+        assert breakdown["gm_leaderboard"] == []
+
+    @pytest.mark.parametrize("period", ["year", "all"])
+    def test_game_lists_only_for_a_month(self, db_session, default_system, period):
+        breakdown = StatsService().get_club_stats(period)["breakdown"]
+
+        assert breakdown["oneshot_games"] is None
+        assert breakdown["campaign_games"] is None
+        assert isinstance(breakdown["gm_leaderboard"], list)
+
+    def test_all_time_rythme_is_yearly(self, db_session, default_system):
+        self._april_2029_game(db_session, default_system)
+
+        rythme = StatsService().get_club_stats("all")["rythme"]
+
+        assert "2029" in rythme["labels"]
+        assert rythme["labels"] == sorted(rythme["labels"])
+
+    @pytest.mark.parametrize(
+        ("period", "year", "month"),
+        [("week", None, None), ("year", 2029, 4), ("month", 2029, None)],
+    )
+    def test_invalid_period_is_rejected(self, db_session, period, year, month):
+        with pytest.raises(ValidationError):
+            StatsService().get_club_stats(period, year=year, month=month)
+
+    def test_invalidate_club_drops_every_period(self, db_session):
+        with patch("core.services.stats.cache.delete_memoized") as mock_delete:
+            StatsService.invalidate_club()
+        mock_delete.assert_called_once_with(StatsService._compute_club)
+
+    def test_session_change_invalidates_the_club_stats(self, db_session, default_system):
+        """A new session shows up immediately, not after the cache TTL."""
+        from core.services.game_session import GameSessionService
+
+        game, _ = self._april_2029_game(db_session, default_system)
+        service = StatsService()
+        assert (
+            service.get_club_stats("month", year=2029, month=4)["breakdown"]["counts"]["total"]
+            == 1
+        )
+
+        GameSessionService().create(
+            game,
+            datetime(2029, 4, 20, 18, 0, tzinfo=timezone.utc),
+            datetime(2029, 4, 20, 21, 0, tzinfo=timezone.utc),
+        )
+
+        assert (
+            service.get_club_stats("month", year=2029, month=4)["breakdown"]["counts"]["total"]
+            == 2
+        )

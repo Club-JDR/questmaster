@@ -252,7 +252,7 @@ DASHBOARD_AGENDA_LIMIT_DEFAULT = 10  # Upcoming sessions listed in the agenda.
 DASHBOARD_OPEN_LIMIT_DEFAULT = 8  # Latest open announcements shown on the dashboard.
 DASHBOARD_LIMIT_MAX = 30  # Upper bound for the admin-configurable dashboard limits.
 DASHBOARD_AGENDA_PAST = 3  # Recent past sessions shown before the upcoming ones (context).
-DASHBOARD_RYTHME_MONTHS = 12  # Months of activity shown in the "Rythme" chart.
+DASHBOARD_RYTHME_MONTHS = 12  # Months in the "Année" window (and its "Rythme" chart).
 DASHBOARD_TOP_SYSTEMS = 3  # Number of systems listed in each "Top systèmes" ranking.
 DASHBOARD_STATS_CACHE_TIMEOUT = 300  # Seconds to cache a user's computed dashboard stats.
 
@@ -267,6 +267,20 @@ SESSION_REMINDER_HORIZON_HOURS = 24
 
 # Global statistics (app-wide /stats page).
 STATS_TOP_GLOBAL = 10  # Items listed in each global "Top systèmes / VTTs" ranking.
+STATS_CLUB_CACHE_TIMEOUT = 900  # Seconds to cache the club stats of one period.
+
+# Statistics periods (/stats/, dashboard "Mes statistiques", GET /api/v1/stats/?period=).
+# A session counts toward a period when its start falls in the window.
+STATS_PERIOD_MONTH = "month"  # Current calendar month (Europe/Paris).
+STATS_PERIOD_YEAR = "year"  # Current month and the 11 before it.
+STATS_PERIOD_ALL = "all"  # Everything, no window.
+STATS_PERIODS = (STATS_PERIOD_MONTH, STATS_PERIOD_YEAR, STATS_PERIOD_ALL)
+STATS_PERIOD_DEFAULT = STATS_PERIOD_ALL
+STATS_PERIOD_LABELS = {
+    STATS_PERIOD_MONTH: "Mois",
+    STATS_PERIOD_YEAR: "Année",
+    STATS_PERIOD_ALL: "Depuis le début",
+}
 RESTRICTION_LABELS = {
     RESTRICTION_ALL: "Tout public",
     RESTRICTION_16_PLUS: "16 ans et +",
@@ -293,9 +307,9 @@ CACHE_USER_PROFILE_404_TIMEOUT = 60 * 60 * 24 * 7  # 7 days
 CACHE_TARGET_LABELS = {
     "systems": "Systèmes",
     "vtts": "VTT",
-    "calendar": "Calendrier",
+    "club-stats": "Statistiques du club",
     "badges": "Badges",
-    "stats": "Statistiques",
+    "stats": "Statistiques personnelles",
     "discord": "Discord",
 }
 

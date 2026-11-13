@@ -29,7 +29,7 @@ pytestmark = pytest.mark.integration
 def _clean_cache(test_app):
     """Flush the shared Redis cache before each scenario.
 
-    Cached pages (monthly stats via ``GameSessionService._compute_stats``,
+    Cached pages (club stats via ``StatsService._compute_club``,
     leaderboards) live in Redis and survive across test runs, so a stale
     entry from a previous run would otherwise be served instead of the
     data created by this run.
@@ -148,19 +148,16 @@ Quelques années plus tard, Jackson Elias, un reporter spécialisé dans les cul
     assert 'data-start-date="2025-07-08"' in response.data.decode()
     assert 'data-end-date="2025-07-08"' in response.data.decode()
 
-    # Get stats with two sessions
-    response = logged_in_user.get("/stats/?year=2025&month=7")
+    # Get stats with two sessions (all-time view: the July 2025 sessions count in it)
+    response = logged_in_user.get("/stats/?period=all")
     assert response.status_code == 200
-    assert "Statistiques" in response.data.decode()
-    # App-wide overview tab (Feature 6) renders alongside the monthly detail tab.
-    assert "Vue d'ensemble" in response.data.decode()
-    assert "Temps de jeu" in response.data.decode()
-    assert "Détail mensuel" in response.data.decode()
-    assert title in response.data.decode()
-    assert "Appel de Cthulhu v7" in response.data.decode()
-    # The absolute count depends on pre-existing campaigns in the DB; only
-    # check the counter renders and includes at least this test's campaign.
-    assert re.search(r"\(\d+ campagnes?\)", response.data.decode())
+    body = response.data.decode()
+    assert "Statistiques" in body
+    assert "Temps de jeu" in body
+    assert "Sessions depuis le début" in body
+    assert "Classement des MJs" in body
+    # The per-game lists are a month-only view.
+    assert "Liste des campagnes" not in body
 
     # Get calendar info
     response = logged_in_user.get(

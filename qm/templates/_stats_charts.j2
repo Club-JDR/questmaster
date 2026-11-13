@@ -16,11 +16,14 @@
 {% set C_YELLOW = 'var(--cj-plus16)' %}
 {% set C_RED = 'var(--cj-plus18)' %}
 
-{# Monthly activity. `split` ({"oneshot": [...], "campaign": [...]}, from the
-   service's rythme.by_type[mode]) stacks each bar green (OS, bottom) / blue
-   (campagne, top) like the "Type" donut. Without it (e.g. a stats dict cached
-   before the split existed) the bars fall back to a single neutral colour. #}
-{% macro rythme(mode, hidden, months, values, split=None) %}
+{# Activity per bucket (day, month or year, see RYTHME_CAPTIONS). `split`
+   ({"oneshot": [...], "campaign": [...]}, from the service's
+   rythme.by_type[mode]) stacks each bar green (OS, bottom) / blue (campagne,
+   top) like the "Type" donut. Without it (e.g. a stats dict cached before the
+   split existed) the bars fall back to a single neutral colour. `caption`
+   describes the buckets for screen readers (e.g. "par mois, sur les 12 derniers mois"). #}
+{% set RYTHME_CAPTIONS = {'day': 'par jour', 'month': 'par mois', 'year': 'par année'} %}
+{% macro rythme(mode, hidden, months, values, split=None, caption='des 12 derniers mois') %}
 {% set maxv = (values | max) or 1 %}
 {% set unit = 'sessions' if mode == 'sessions' else 'annonces' %}
 {%- set summary -%}
@@ -29,7 +32,7 @@
   {%- endfor -%}
 {%- endset %}
 <div data-statpane="{{ mode }}" class="{{ 'hidden' if hidden }}">
-  <div role="img" aria-label="Activité des 12 derniers mois, en {{ unit }} : {{ summary }}">
+  <div role="img" aria-label="Activité {{ caption }}, en {{ unit }} : {{ summary }}">
     <div class="flex items-end gap-1 h-16">
       {% for v in values %}
       {% set i = loop.index0 %}

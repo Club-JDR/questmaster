@@ -21,7 +21,7 @@ class TestClearCacheTarget:
         [
             ("systems", "core.services.system.SystemService.clear_cache"),
             ("vtts", "core.services.vtt.VttService.clear_cache"),
-            ("calendar", "core.services.game_session.GameSessionService.clear_cache"),
+            ("club-stats", "core.services.stats.StatsService.invalidate_club"),
             ("badges", "qm.views.misc.clear_leaderboard_cache"),
             ("stats", "core.services.stats.StatsService.invalidate_all"),
             ("discord", "core.services.discord.DiscordService.clear_cache"),

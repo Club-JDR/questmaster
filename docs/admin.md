@@ -345,7 +345,7 @@ templates) are also DB-managed by `SettingsService`, but their admin form lives 
 ### Cache maintenance
 
 A **Cache** panel lets an admin clear cached `Flask-Caching` data without shelling into
-Redis: one button per named target (`systems`, `vtts`, `calendar`, `badges`, `stats`,
+Redis: one button per named target (`systems`, `vtts`, `club-stats`, `badges`, `stats`,
 `discord`) plus a **Tout vider** button that flushes the whole backend. Useful after a manual
 DB fix that bypassed a service's own invalidation, or during debugging. Backed by the same
 dispatch table as `flask clear-cache` — see [CLI Commands](architecture/cli.md#clear-cache-targets)

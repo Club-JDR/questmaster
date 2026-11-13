@@ -87,6 +87,24 @@ class TestDashboardPanels:
         assert "Mes statistiques" in body
         assert "Agenda Game" in body
 
+    def test_period_buttons_mark_the_current_period(
+        self, logged_in_user, mock_discord_lookups, db_session
+    ):
+        """The fragment carries the period switcher, the requested period pressed."""
+        body = logged_in_user.get("/tableau-de-bord/panneaux/?period=year").data.decode()
+
+        assert 'data-stats-period="year" aria-pressed="true"' in body
+        assert 'data-stats-period="all" aria-pressed="false"' in body
+        assert "sur les 12 derniers mois" in body
+
+    def test_unknown_period_falls_back_to_all_time(
+        self, logged_in_user, mock_discord_lookups, db_session
+    ):
+        body = logged_in_user.get("/tableau-de-bord/panneaux/?period=week").data.decode()
+
+        assert 'data-stats-period="all" aria-pressed="true"' in body
+        assert "depuis le début" in body
+
 
 class TestOpenGamesBrowser:
     """GET /annonces/ — full open-games browser stays intact after the split."""
@@ -101,12 +119,10 @@ class TestOpenGamesBrowser:
 
 
 class TestStatsPage:
-    """GET /stats/ — public stats page (app-wide overview + monthly detail)."""
+    """GET /stats/ — club statistics, one view driven by the ?period= switcher."""
 
-    def test_renders_overview_and_monthly_tabs(
-        self, client, db_session, admin_user, default_system
-    ):
-        """The page renders both tabs and the global overview widgets."""
+    def test_renders_overview_and_breakdown(self, client, db_session, admin_user, default_system):
+        """Overview widgets and the session breakdown render (catches Jinja errors)."""
         game = GameFactory(
             db_session,
             status="open",
@@ -126,29 +142,62 @@ class TestStatsPage:
         body = response.data.decode()
 
         assert response.status_code == 200
-        # Both tabs are present.
-        assert "Vue d'ensemble" in body
-        assert "Détail mensuel" in body
-        # Global overview widgets render (catches Jinja errors in the partial/pie).
         assert "data-stats-root" in body
         assert "Temps de jeu" in body
         assert "Avertissements" in body
         assert "data-top-type-select" in body
+        assert "Classement des MJs" in body
+        assert "Sessions depuis le début" in body
 
-    def test_overview_tab_active_by_default(self, client, db_session):
-        """With no period in the query string, the overview tab is pre-selected."""
+    def test_all_time_is_the_default_period(self, client, db_session):
         body = client.get("/stats/").data.decode()
 
-        assert 'aria-label="Vue d\'ensemble" checked' in body
-        assert 'aria-label="Détail mensuel" checked' not in body
+        assert 'href="/stats/?period=all"' in body
+        assert "aria-current=page>Depuis le début" in body
 
-    def test_monthly_tab_active_when_period_given(self, client, db_session):
-        """Navigating with ?year=&month= keeps the monthly breakdown tab active.
+    def test_month_lists_the_games_of_the_month(
+        self, client, db_session, admin_user, default_system
+    ):
+        """Only the month view lists every game (title + GM) per system."""
+        from core.services.stats import StatsService
+        from core.utils.timezone import now_utc
 
-        Regression: the prev/next-month links reload the page, which previously
-        reset the CSS-only radio tabs back to the overview.
-        """
-        body = client.get("/stats/?year=2025&month=7").data.decode()
+        StatsService.invalidate_club()
+        game = GameFactory(
+            db_session,
+            name="Partie du mois",
+            status="open",
+            type="campaign",
+            gm_id=admin_user.id,
+            system_id=default_system.id,
+        )
+        now = now_utc()
+        GameSessionFactory(db_session, game_id=game.id, start=now, end=now)
+        db_session.flush()
 
-        assert 'aria-label="Détail mensuel" checked' in body
-        assert 'aria-label="Vue d\'ensemble" checked' not in body
+        month = client.get("/stats/?period=month").data.decode()
+        year = client.get("/stats/?period=year").data.decode()
+        StatsService.invalidate_club()
+
+        assert "Liste des campagnes" in month
+        assert "Partie du mois" in month
+        assert "aria-current=page>Mois" in month
+        assert "Liste des campagnes" not in year
+
+    def test_unknown_period_falls_back_to_all_time(self, client, db_session):
+        response = client.get("/stats/?period=week")
+
+        assert response.status_code == 200
+        assert "aria-current=page>Depuis le début" in response.data.decode()
+
+
+class TestDemoDashboard:
+    """GET /demo/tableau-de-bord/ — inline panels from fake data predating periods."""
+
+    def test_renders_without_period_data(self, client, db_session):
+        body = client.get("/demo/tableau-de-bord/").data.decode()
+
+        assert "Mes statistiques" in body
+        assert "Rythme (par mois)" in body
+        # No period switcher: the inline demo panels have nothing to re-fetch.
+        assert "data-stats-period" not in body

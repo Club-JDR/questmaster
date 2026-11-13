@@ -9,6 +9,7 @@ from config.constants import (
     GAME_STATUS_LABELS,
     HUMAN_TIMEFORMAT,
     SEARCH_GAMES_ROUTE,
+    STATS_PERIOD_LABELS,
 )
 from core.exceptions import (
     DiscordAPIError,
@@ -38,6 +39,7 @@ from core.utils.game_form_defaults import resolve_game_form_defaults
 from core.utils.logger import log_game_event
 from core.utils.timezone import format_local, parse_wall_clock_datetime
 from qm.views.auth import abort_if_not_gm, login_required, who
+from qm.views.stats import requested_period
 
 logger = logging.getLogger(__name__)
 
@@ -117,14 +119,22 @@ def dashboard():
 def dashboard_panels():
     """Lazy-loaded fragment: the member's agenda + statistics panels.
 
-    Computes the per-user dashboard data (memoised by ``StatsService`` for a few
-    minutes) and renders just the panels markup for client-side injection.
+    Computes the per-user dashboard data for the requested ``?period=``
+    (memoised by ``StatsService`` for a few minutes) and renders just the panels
+    markup for client-side injection; the period buttons re-fetch it.
     """
     payload = who()
+    period = requested_period()
     data = stats_service.get_dashboard_stats(
-        payload["user_id"], settings_service.get_dashboard_agenda_limit()
+        payload["user_id"], settings_service.get_dashboard_agenda_limit(), period
     )
-    return render_template("dashboard_panels.j2", agenda=data["agenda"], stats=data["stats"])
+    return render_template(
+        "dashboard_panels.j2",
+        agenda=data["agenda"],
+        stats=data["stats"],
+        period=period,
+        period_labels=STATS_PERIOD_LABELS,
+    )
 
 
 @game_bp.route("/annonces/", methods=["GET"])

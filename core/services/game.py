@@ -125,13 +125,18 @@ class GameService:
 
     @staticmethod
     def _invalidate_dashboard_stats(*user_ids: str) -> None:
-        """Drop cached dashboard stats for the given users (ignoring falsy IDs)."""
+        """Drop cached dashboard stats for the given users (ignoring falsy IDs).
+
+        The club-wide statistics are dropped too: every caller changes a game's
+        roster or lifecycle, which the ``/stats/`` figures aggregate.
+        """
         from core.services.stats import StatsService
 
         stats_service = StatsService()
         for user_id in user_ids:
             if user_id:
                 stats_service.invalidate(user_id)
+        StatsService.invalidate_club()
 
     def list_paginated(self, page: int = 1, per_page: int = 25, search: str | None = None):
         """List games (all statuses) paginated, for the admin panel.

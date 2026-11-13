@@ -3,7 +3,10 @@
 rythme, top_list) live in the shared _stats_charts.j2 partial, also used by
 the app-wide /stats page; the agenda-specific session_row stays here. #}
 
-{% from '_stats_charts.j2' import donut, rythme, top_list, C_BLUE, C_GREEN with context %}
+{% from '_stats_charts.j2' import donut, rythme, top_list, RYTHME_CAPTIONS, C_BLUE, C_GREEN with context %}
+{# Demo data predates periods: no `period` info and no switcher. #}
+{% set period_info = stats.get('period') or {'key': 'all', 'description': 'depuis le début', 'bucket': 'month', 'start': None} %}
+{% set rythme_caption = RYTHME_CAPTIONS[period_info.bucket] ~ ', ' ~ period_info.description %}
 
 {% macro session_row(s, muted=False) %}
 <a href="/annonces/{{ s.slug }}/" class="group flex items-center gap-2 px-2 py-1.5 transition-colors {{ 'opacity-50' if muted else 'hover:bg-base-200' }}
@@ -70,7 +73,19 @@ the app-wide /stats page; the agenda-specific session_row stays here. #}
     <h2 id="stats-heading" class="font-black text-lg mb-0.5 flex items-center justify-center gap-2 text-center">
       <i class="ph ph-chart-pie-slice"></i> Mes statistiques
     </h2>
-    <p class="text-center text-xs text-base-content/70 mb-2">Sur l'ensemble de votre activité (depuis le début)</p>
+    {# Period switcher: buttons re-fetching this fragment with ?period= (dashboard.js),
+       only when served as the live fragment (the demo renders it inline without periods). #}
+    {% if period is defined %}
+    <div class="flex justify-center mb-1">
+      <div class="join" role="group" aria-label="Période des statistiques">
+        {% for key, label in period_labels.items() %}
+        <button type="button" class="join-item btn btn-xs {{ 'btn-primary' if key == period }}"
+          data-stats-period="{{ key }}" aria-pressed="{{ 'true' if key == period else 'false' }}">{{ label }}</button>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+    <p class="text-center text-xs text-base-content/70 mb-2">Sur l'ensemble de votre activité, {{ period_info.description }}</p>
 
     <div class="rounded-box border border-base-300 bg-base-100 p-3 space-y-2 flex-1">
       <div>
@@ -86,7 +101,7 @@ the app-wide /stats page; the agenda-specific session_row stays here. #}
           <div class="rounded-box p-1.5">
             <i class="ph ph-trophy text-lg stat-icon mb-1" aria-hidden="true"></i>
             <div class="text-xl font-black text-primary leading-tight">{{ stats.badges }}</div>
-            <div class="text-xs text-base-content/70">Badges</div>
+            <div class="text-xs text-base-content/70">Badges{{ ' (depuis le début)' if period_info.start }}</div>
           </div>
           <div class="rounded-box p-1.5">
             <i class="ph ph-dice-five text-lg stat-icon mb-1" aria-hidden="true"></i>
@@ -116,10 +131,10 @@ the app-wide /stats page; the agenda-specific session_row stays here. #}
       <div class="divider my-0"></div>
 
       <div>
-        <h3 class="text-sm font-bold mb-1 text-center">Rythme (12 derniers mois)</h3>
+        <h3 class="text-sm font-bold mb-1 text-center">Rythme ({{ RYTHME_CAPTIONS[period_info.bucket] }})</h3>
         {% set by_type = stats.rythme.get("by_type", {}) %}
-        {{ rythme("sessions", False, stats.rythme.labels, stats.rythme.sessions, by_type.get("sessions")) }}
-        {{ rythme("parties", True, stats.rythme.labels, stats.rythme.parties, by_type.get("parties")) }}
+        {{ rythme("sessions", False, stats.rythme.labels, stats.rythme.sessions, by_type.get("sessions"), rythme_caption) }}
+        {{ rythme("parties", True, stats.rythme.labels, stats.rythme.parties, by_type.get("parties"), rythme_caption) }}
       </div>
 
       <div class="divider my-0"></div>
@@ -132,7 +147,7 @@ the app-wide /stats page; the agenda-specific session_row stays here. #}
       <div class="divider my-0"></div>
 
       <div>
-        <h3 class="text-sm font-bold mb-1 text-center">Réseau</h3>
+        <h3 class="text-sm font-bold mb-1 text-center">Réseau{{ ' (depuis le début)' if period_info.start }}</h3>
         <div class="grid grid-cols-2 gap-2 text-center">
           <button type="button"
             class="flex flex-col items-center rounded-box p-1.5 hover:bg-base-200 transition-colors"

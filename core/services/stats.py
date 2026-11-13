@@ -1,9 +1,10 @@
-"""Per-user dashboard statistics and agenda aggregation.
+"""Dashboard and club statistics aggregation.
 
-Computes the data behind the dashboard's "Mes prochaines sessions" agenda and
-"Mes statistiques" panel. All public results are plain, JSON-serialisable dicts
-(no ORM instances) so they can be safely memoised in the request/Redis cache,
-keyed by user — repeated dashboard loads do not re-hit the database.
+Computes the data behind the dashboard's "Mon agenda" / "Mes statistiques"
+panels and the club-wide ``/stats/`` page (also ``GET /api/v1/stats/``), for a
+statistics period (see ``core.utils.stats_period``). All public results are
+plain, JSON-serialisable dicts (no ORM instances) so they can be safely memoised
+in the Redis cache — keyed by user and period, or by period for the club.
 """
 
 from __future__ import annotations
@@ -15,7 +16,6 @@ from dateutil.relativedelta import relativedelta
 
 from config.constants import (
     DASHBOARD_AGENDA_PAST,
-    DASHBOARD_RYTHME_MONTHS,
     DASHBOARD_STATS_CACHE_TIMEOUT,
     DASHBOARD_TOP_SYSTEMS,
     DEFAULT_AVATAR,
@@ -23,6 +23,9 @@ from config.constants import (
     GAME_TYPE_ONESHOT,
     GAME_TYPES,
     RESTRICTION_LABELS,
+    STATS_CLUB_CACHE_TIMEOUT,
+    STATS_PERIOD_DEFAULT,
+    STATS_PERIODS,
     STATS_TOP_GLOBAL,
 )
 from core.extensions import cache, db
@@ -33,6 +36,7 @@ from core.repositories.trophy import TrophyRepository
 from core.repositories.user import UserRepository
 from core.repositories.vtt import VttRepository
 from core.utils.dates import strftime_fr
+from core.utils.stats_period import StatsPeriod, resolve_period, validate_period
 from core.utils.timezone import now_utc, to_local
 
 logger = logging.getLogger(__name__)
@@ -42,8 +46,55 @@ ROLE_PLAYER = "Joueur·euse"
 ROLE_VIEWER = "Spectateur"
 
 
+class _ScopedGame:
+    """A game seen through a statistics period: same attributes, in-window sessions only."""
+
+    __slots__ = ("_game", "sessions")
+
+    def __init__(self, game, sessions):
+        self._game = game
+        self.sessions = sessions
+
+    def __getattr__(self, name):
+        return getattr(self._game, name)
+
+
+def _scope(games, period: StatsPeriod) -> list:
+    """Restrict games to a period: in-window sessions, games without any dropped.
+
+    For the unbounded ``all`` period the games are returned unchanged (games
+    with no session at all keep counting, as before periods existed).
+
+    Args:
+        games: Games with their sessions loaded.
+        period: Resolved statistics period.
+
+    Returns:
+        The games (or ``_ScopedGame`` views of them) that belong to the period.
+    """
+    if not period.bounded:
+        return list(games)
+    scoped = []
+    for game in games:
+        sessions = [s for s in game.sessions if period.contains(s.start)]
+        if sessions:
+            scoped.append(_ScopedGame(game, sessions))
+    return scoped
+
+
+def _period_info(period: StatsPeriod) -> dict:
+    """Serialisable description of a period, carried in every stats result."""
+    return {
+        "key": period.key,
+        "description": period.description,
+        "bucket": period.bucket,
+        "start": period.start.isoformat() if period.bounded else None,
+        "end": period.end.isoformat() if period.bounded else None,
+    }
+
+
 class StatsService:
-    """Aggregate a user's agenda and all-time play statistics."""
+    """Aggregate a user's agenda and play statistics, and the club-wide statistics."""
 
     def __repr__(self) -> str:
         return f"<{self.__class__.__name__}>"
@@ -51,55 +102,69 @@ class StatsService:
     def __init__(self, repository: GameRepository | None = None):
         self.repo = repository or GameRepository()
 
-    def get_dashboard_stats(self, user_id: str, agenda_limit: int) -> dict:
-        """Return the agenda and all-time stats for a user.
+    def get_dashboard_stats(
+        self, user_id: str, agenda_limit: int, period: str = STATS_PERIOD_DEFAULT
+    ) -> dict:
+        """Return the agenda and the stats of a period for a user.
 
-        The heavy aggregation is memoised per user (independent of
+        The heavy aggregation is memoised per user and period (independent of
         ``agenda_limit``); only the cheap final slice of the upcoming agenda is
-        applied per call.
+        applied per call. Badges and the "Réseau" figures are always all-time.
 
         Args:
             user_id: Discord user ID.
             agenda_limit: Maximum number of upcoming sessions to list.
+            period: Statistics period key (one of ``STATS_PERIODS``).
 
         Returns:
             Dict with ``agenda`` (``past`` / ``upcoming`` row lists) and ``stats``
-            (headline numbers, ratios, rhythm, top systems and network), all as
-            plain serialisable values.
+            (period info, headline numbers, ratios, rhythm, top systems and
+            network), all as plain serialisable values.
+
+        Raises:
+            ValidationError: If ``period`` is not a known period.
         """
-        data = self._compute_data(user_id)
+        data = self._compute_data(user_id, validate_period(period))
         agenda = data["agenda"]
         return {
             "agenda": {"past": agenda["past"], "upcoming": agenda["upcoming"][:agenda_limit]},
             "stats": data["stats"],
         }
 
-    def get_global_stats(self) -> dict:
-        """Return app-wide platform statistics for the public ``/stats`` page.
+    def get_club_stats(
+        self,
+        period: str = STATS_PERIOD_DEFAULT,
+        *,
+        year: int | None = None,
+        month: int | None = None,
+    ) -> dict:
+        """Return the club-wide statistics of a period (``/stats/`` and the API).
 
-        Aggregates catalogue sizes, the game-type and role repartition, the top
-        systems and VTTs, the 12-month activity rhythm and the age-restriction
-        split across **all** games. Mirrors :meth:`get_dashboard_stats` but
-        without the per-user filter, returning plain serialisable dicts (no ORM)
-        so the result can render directly in the template.
+        Aggregates, over the non-draft games with a session in the period:
+        catalogue sizes (games/sessions for the period; members, systems, VTTs
+        and awarded badges are always totals), play hours, the type and role
+        repartition, the top systems and VTTs, the activity rhythm, the
+        age-restriction split, and the breakdown formerly shown per month
+        (sessions per type, games per system, GM ranking).
+
+        Args:
+            period: Statistics period key (one of ``STATS_PERIODS``).
+            year: With ``month`` and ``period="month"``: that calendar month
+                instead of the current one (the API's legacy parameters).
+            month: See ``year``.
 
         Returns:
-            Dict with ``catalogue``, ``type``, ``role``, ``top_systems``,
-            ``top_vtts``, ``rythme`` and ``restriction`` entries.
+            Dict with ``period``, ``catalogue``, ``play``, ``type``, ``role``,
+            ``top_systems``, ``top_vtts``, ``rythme``, ``restriction`` and
+            ``breakdown`` entries, all plain serialisable values.
+
+        Raises:
+            ValidationError: If the period, year or month is invalid.
         """
-        now = now_utc()
-        games = self.repo.find_all_with_relations()
-        tagged = [(g, None) for g in games]
-        return {
-            "catalogue": self._catalogue(games),
-            "play": self._global_play_hours(games, now),
-            "type": self._type_ratios(tagged),
-            "role": self._global_role_ratios(games),
-            "top_systems": self._global_top(games, lambda g: g.system.name if g.system else None),
-            "top_vtts": self._global_top(games, lambda g: g.vtt.name if g.vtt else None),
-            "rythme": self._rythme(tagged, now),
-            "restriction": self._restriction_split(games),
-        }
+        period = validate_period(period)
+        if year is not None or month is not None:
+            resolve_period(period, year=year, month=month)  # validate before caching
+        return self._compute_club(period, year, month)
 
     def invalidate(self, user_id: str) -> None:
         """Drop the cached dashboard data for a single user.
@@ -112,10 +177,25 @@ class StatsService:
         """
         # Invalidation runs after a successful write; never let a cache backend
         # hiccup bubble up and fail the user's action (the entry expires via TTL).
+        # delete_memoized matches exact arguments, hence one delete per period.
         try:
-            cache.delete_memoized(self._compute_data, user_id)
+            for period in STATS_PERIODS:
+                cache.delete_memoized(self._compute_data, user_id, period)
         except Exception as exc:  # noqa: BLE001 - best-effort cache invalidation
             logger.warning("Failed to invalidate dashboard stats for %s: %s", user_id, exc)
+
+    @classmethod
+    def invalidate_club(cls) -> None:
+        """Drop the cached club statistics (every period at once).
+
+        Called by the same write paths that invalidate a user's dashboard
+        stats (sessions, registrations, game lifecycle), and by
+        ``flask clear-cache club-stats``.
+        """
+        try:
+            cache.delete_memoized(cls._compute_club)
+        except Exception as exc:  # noqa: BLE001 - best-effort cache invalidation
+            logger.warning("Failed to invalidate club stats: %s", exc)
 
     def invalidate_for_game(self, game) -> None:
         """Invalidate the cached stats of everyone involved in a game (GM + players).
@@ -139,7 +219,7 @@ class StatsService:
         cache.delete_memoized(cls._compute_data)
 
     @cache.memoize(timeout=DASHBOARD_STATS_CACHE_TIMEOUT)
-    def _compute_data(self, user_id: str) -> dict:
+    def _compute_data(self, user_id: str, period: str) -> dict:
         now = now_utc()
         gm_games = self.repo.find_by_gm_with_relations(user_id)
         # A game the user GMs must count once, under the GM role only. Drop any
@@ -160,7 +240,29 @@ class StatsService:
 
         return {
             "agenda": self._build_agenda(gm_games, player_games, viewer_games, now),
-            "stats": self._build_stats(user_id, gm_games, player_games, now),
+            "stats": self._build_stats(
+                user_id, gm_games, player_games, now, resolve_period(period, now)
+            ),
+        }
+
+    @cache.memoize(timeout=STATS_CLUB_CACHE_TIMEOUT)
+    def _compute_club(self, period: str, year: int | None, month: int | None) -> dict:
+        now = now_utc()
+        resolved = resolve_period(period, now, year=year, month=month)
+        games = _scope(self.repo.find_all_with_relations(), resolved)
+        tagged = [(g, None) for g in games]
+        return {
+            "period": _period_info(resolved),
+            "catalogue": self._catalogue(games),
+            "play": self._global_play_hours(games, now),
+            "type": self._type_ratios(tagged),
+            "role": self._global_role_ratios(games),
+            "top_systems": self._global_top(games, lambda g: g.system.name if g.system else None),
+            "top_vtts": self._global_top(games, lambda g: g.vtt.name if g.vtt else None),
+            "rythme": self._rythme(tagged, resolved, now),
+            "restriction": self._restriction_split(games),
+            # Listing every game only makes sense over a month (the old monthly view).
+            "breakdown": self._breakdown(games, with_games=resolved.bucket == "day"),
         }
 
     # ------------------------------------------------------------------ agenda
@@ -204,8 +306,10 @@ class StatsService:
 
     # ------------------------------------------------------------------- stats
 
-    def _build_stats(self, user_id, gm_games, player_games, now) -> dict:
-        """Compute the all-time statistics panel."""
+    def _build_stats(self, user_id, all_gm_games, all_player_games, now, period) -> dict:
+        """Compute the statistics panel for a period (badges and network: all-time)."""
+        gm_games = _scope(all_gm_games, period)
+        player_games = _scope(all_player_games, period)
         gm_sessions = self._all_sessions(gm_games)
         player_sessions = self._all_sessions(player_games)
         all_games = [(g, ROLE_GM) for g in gm_games] + [(g, ROLE_PLAYER) for g in player_games]
@@ -214,6 +318,7 @@ class StatsService:
         player_hours = self._played_hours(player_sessions, now)
 
         return {
+            "period": _period_info(period),
             "play_hours_total": round(gm_hours + player_hours),
             "play_hours_gm": round(gm_hours),
             "play_hours_player": round(player_hours),
@@ -225,12 +330,12 @@ class StatsService:
                 "parties": self._pct(len(gm_games), len(player_games)),
             },
             "type": self._type_ratios(all_games),
-            "rythme": self._rythme(all_games, now),
+            "rythme": self._rythme(all_games, period, now),
             "top_systems": {
                 "player": self._top_systems(player_games),
                 "gm": self._top_systems(gm_games),
             },
-            "network": self._network(user_id, gm_games, player_games),
+            "network": self._network(user_id, all_gm_games, all_player_games),
         }
 
     @staticmethod
@@ -271,46 +376,66 @@ class StatsService:
             "parties": self._pct(os_games, camp_games),
         }
 
-    def _rythme(self, all_games, now) -> dict:
-        """Sessions and distinct games per month over the last N months.
+    def _rythme(self, all_games, period: StatsPeriod, now) -> dict:
+        """Sessions and distinct games per time bucket of the period.
 
-        Bucketed by Europe/Paris calendar month, not the UTC date a session's
-        (aware) start happens to fall on — a session just after midnight
-        Paris time can be the previous UTC calendar day, which would
-        otherwise misfile it into the wrong month near a boundary.
+        Buckets follow the period's granularity: each day of the month for
+        ``month``, each of the 12 months for ``year``, each year (from the
+        first session's to the current or last one's) for ``all``. Bucketed by
+        Europe/Paris calendar date, not the UTC date a session's (aware) start
+        happens to fall on — a session just after midnight Paris time can be the
+        previous UTC calendar day, which would otherwise misfile it.
+
+        Args:
+            all_games: ``(game, role)`` pairs, sessions already scoped to the period.
+            period: Resolved statistics period.
+            now: Current time (upper bound of the yearly buckets).
 
         Returns:
-            ``labels`` (``MM/YY``), the per-month totals ``sessions`` and
-            ``parties``, and ``by_type``: the same two series split per game
-            type (``{"sessions": {"oneshot": [...], "campaign": [...]}, ...}``),
+            ``labels``, the per-bucket totals ``sessions`` and ``parties``, and
+            ``by_type``: the same two series split per game type
+            (``{"sessions": {"oneshot": [...], "campaign": [...]}, ...}``),
             drawn as stacked bars matching the "Type" donut.
         """
-        months_meta = []
-        local_now = to_local(now)
-        start = local_now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-        for i in range(DASHBOARD_RYTHME_MONTHS - 1, -1, -1):
-            d = start - relativedelta(months=i)
-            months_meta.append((d.year, d.month))
-
-        index = {ym: i for i, ym in enumerate(months_meta)}
-        sessions = {t: [0] * DASHBOARD_RYTHME_MONTHS for t in GAME_TYPES}
-        games = {t: [set() for _ in range(DASHBOARD_RYTHME_MONTHS)] for t in GAME_TYPES}
+        buckets, labels, key_of = self._rythme_buckets(all_games, period, now)
+        index = {b: i for i, b in enumerate(buckets)}
+        size = len(buckets)
+        sessions = {t: [0] * size for t in GAME_TYPES}
+        games = {t: [set() for _ in range(size)] for t in GAME_TYPES}
 
         for game, _ in all_games:
             for s in game.sessions:
-                local_start = to_local(s.start)
-                i = index.get((local_start.year, local_start.month))
+                i = index.get(key_of(to_local(s.start)))
                 if i is not None:
                     sessions[game.type][i] += 1
                     games[game.type][i].add(game.id)
 
-        parties = {t: [len(month) for month in games[t]] for t in GAME_TYPES}
+        parties = {t: [len(bucket) for bucket in games[t]] for t in GAME_TYPES}
         return {
-            "labels": [f"{m:02d}/{y % 100:02d}" for y, m in months_meta],
-            "sessions": [sum(month) for month in zip(*sessions.values(), strict=True)],
-            "parties": [sum(month) for month in zip(*parties.values(), strict=True)],
+            "labels": labels,
+            "sessions": [sum(bucket) for bucket in zip(*sessions.values(), strict=True)],
+            "parties": [sum(bucket) for bucket in zip(*parties.values(), strict=True)],
             "by_type": {"sessions": sessions, "parties": parties},
         }
+
+    @staticmethod
+    def _rythme_buckets(all_games, period: StatsPeriod, now):
+        """Ordered bucket keys, their labels and the local-datetime → key function."""
+        if period.bucket == "day":
+            days = (period.end - period.start).days
+            dates = [period.start + relativedelta(days=i) for i in range(days)]
+            keys = [(d.year, d.month, d.day) for d in dates]
+            return keys, [str(d.day) for d in dates], lambda t: (t.year, t.month, t.day)
+        if period.bucket == "month":
+            months = [period.start + relativedelta(months=i) for i in range(12)]
+            keys = [(d.year, d.month) for d in months]
+            labels = [f"{m:02d}/{y % 100:02d}" for y, m in keys]
+            return keys, labels, lambda t: (t.year, t.month)
+        years = [to_local(s.start).year for g, _ in all_games for s in g.sessions]
+        current = to_local(now).year
+        first, last = min(years, default=current), max([*years, current])
+        keys = list(range(first, last + 1))
+        return keys, [str(y) for y in keys], lambda t: t.year
 
     @staticmethod
     def _top_systems(games) -> dict:
@@ -439,6 +564,51 @@ class StatsService:
             for value, label in RESTRICTION_LABELS.items()
         ]
         return {"rows": rows, "total": total}
+
+    @staticmethod
+    def _breakdown(games, *, with_games: bool) -> dict:
+        """Sessions per game type, games per system and the GM ranking.
+
+        The figures of the former "Détail mensuel" tab, for any period.
+
+        Args:
+            games: Games scoped to the period.
+            with_games: Also list every game per system (month periods only;
+                over a year or all-time the lists would run to thousands of rows).
+
+        Returns:
+            Dict with ``counts`` (``oneshot``/``campaign``/``total`` sessions),
+            ``oneshot_games``/``campaign_games`` (``{system: {slug: {name, gm,
+            count}}}``, or None without ``with_games``) and ``gm_leaderboard``
+            (``[{"name", "count"}]`` by sessions run, most first).
+        """
+        counts = {GAME_TYPE_ONESHOT: 0, GAME_TYPE_CAMPAIGN: 0}
+        by_type: dict[str, dict] = {GAME_TYPE_ONESHOT: {}, GAME_TYPE_CAMPAIGN: {}}
+        gm_sessions: Counter = Counter()
+        for g in games:
+            n = len(g.sessions)
+            counts[g.type] = counts.get(g.type, 0) + n
+            if g.gm and n:
+                gm_sessions[g.gm.name] += n
+            if with_games and n:
+                system = g.system.name if g.system else "—"
+                by_type.setdefault(g.type, {}).setdefault(system, {})[g.slug] = {
+                    "name": g.name,
+                    "gm": g.gm.name if g.gm else "—",
+                    "count": n,
+                }
+        return {
+            "counts": {
+                "oneshot": counts[GAME_TYPE_ONESHOT],
+                "campaign": counts[GAME_TYPE_CAMPAIGN],
+                "total": sum(counts.values()),
+            },
+            "oneshot_games": by_type[GAME_TYPE_ONESHOT] if with_games else None,
+            "campaign_games": by_type[GAME_TYPE_CAMPAIGN] if with_games else None,
+            "gm_leaderboard": [
+                {"name": name, "count": count} for name, count in gm_sessions.most_common()
+            ],
+        }
 
     def _network(self, user_id, gm_games, player_games) -> dict:
         """Distinct GMs played with and distinct table-mates met."""

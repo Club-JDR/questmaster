@@ -13,14 +13,16 @@ import pytest
 from tests.api.conftest import make_jwt_token
 from tests.constants import TEST_GM_USER_ID
 
-EMPTY_STATS = {
-    "base_day": datetime(2026, 2, 1),
-    "last_day": datetime(2026, 2, 28, 23, 59, 59),
-    "num_os": 0,
-    "num_campaign": 0,
-    "os_games": {},
-    "campaign_games": {},
-    "gm_names": [],
+CLUB_STATS = {
+    "period": {"key": "all"},
+    **{key: {} for key in ("catalogue", "play", "type", "role", "top_systems", "top_vtts")},
+    **{key: {} for key in ("rythme", "restriction")},
+    "breakdown": {
+        "counts": {},
+        "oneshot_games": None,
+        "campaign_games": None,
+        "gm_leaderboard": [],
+    },
 }
 
 
@@ -46,12 +48,12 @@ def session_client_gm(test_app, gm_user):
 class TestSessionCookieIgnored:
     """A session cookie alone never authenticates an API call."""
 
-    @patch("qm.api.stats.session_service")
+    @patch("qm.api.stats.stats_service")
     def test_cookie_only_get_rejected(self, mock_service, session_client_user):
         """A cookie-only GET on a login-required endpoint is refused."""
         response = session_client_user.get("/api/v1/stats/")
         assert response.status_code == 403
-        mock_service.get_stats_for_period.assert_not_called()
+        mock_service.get_club_stats.assert_not_called()
 
     @patch("qm.api.users.user_service")
     def test_cookie_only_user_search_rejected(self, mock_service, session_client_user):
@@ -94,10 +96,10 @@ class TestSessionCookieIgnored:
 class TestJwtAuth:
     """The same cookie-carrying clients succeed once they send a JWT."""
 
-    @patch("qm.api.stats.session_service")
+    @patch("qm.api.stats.stats_service")
     def test_get_with_jwt_accepted(self, mock_service, test_app, session_client_user):
         """The JWT identifies the caller, whatever the cookie says."""
-        mock_service.get_stats_for_period.return_value = EMPTY_STATS
+        mock_service.get_club_stats.return_value = CLUB_STATS
         jwt_token = make_jwt_token(test_app, TEST_GM_USER_ID, is_gm=True)
 
         response = session_client_user.get(

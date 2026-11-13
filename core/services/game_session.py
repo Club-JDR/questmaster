@@ -2,23 +2,21 @@
 
 from __future__ import annotations
 
-import calendar
 import logging
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from config.constants import (
-    GAME_STATUS_DRAFT,
     HUMAN_TIMEFORMAT,
     MAX_SESSION_DURATION_HOURS,
     SESSION_REMINDER_HORIZON_HOURS,
 )
 from core.exceptions import SessionConflictError, ValidationError
-from core.extensions import cache, db
+from core.extensions import db
 from core.models import GameSession
 from core.repositories.game_session import GameSessionRepository
 from core.utils.scheduling import intervals_overlap
-from core.utils.timezone import APP_TIMEZONE, format_local, now_utc, to_utc
+from core.utils.timezone import format_local, now_utc, to_utc
 
 if TYPE_CHECKING:
     from core.models import Game
@@ -233,116 +231,17 @@ class GameSessionService:
         """
         return self.repo.find_in_range(start, end)
 
-    def get_stats_for_period(self, year: int | None, month: int | None) -> dict:
-        """Compute game statistics for a given month.
-
-        Resolves None year/month to the current month, then delegates to the
-        cached implementation so the cache key is always a concrete (year, month)
-        pair — preventing separate cache entries for the same period when it is
-        reached via different URLs.
-
-        Args:
-            year: Year to compute stats for, or None for current month.
-            month: Month to compute stats for, or None for current month.
-
-        Returns:
-            Dict with keys: base_day, last_day, num_os, num_campaign,
-            os_games, campaign_games, gm_names.
-        """
-        if year and month:
-            base_day = datetime(year, month, 1, tzinfo=APP_TIMEZONE)
-        else:
-            today = datetime.now(APP_TIMEZONE)
-            base_day = today.replace(day=1)
-        return self._compute_stats(base_day.year, base_day.month)
-
-    @cache.memoize(timeout=3600)
-    def _compute_stats(self, year: int, month: int) -> dict:
-        base_day = datetime(year, month, 1, tzinfo=APP_TIMEZONE)
-        last_day = datetime(
-            year,
-            month,
-            calendar.monthrange(year, month)[1],
-            23,
-            59,
-            59,
-            999999,
-            tzinfo=APP_TIMEZONE,
-        )
-
-        sessions = self.find_in_range(base_day, last_day)
-
-        num_os = 0
-        num_campaign = 0
-        os_games: dict[str, dict] = {}
-        campaign_games: dict[str, dict] = {}
-        gm_names: list[str] = []
-
-        for session in sessions:
-            game = session.game
-            # Draft (unpublished) games must never contribute to statistics.
-            if game.status == GAME_STATUS_DRAFT:
-                continue
-
-            if game.type == "oneshot":
-                num_os += 1
-                self._accumulate_game(os_games, game)
-            else:
-                num_campaign += 1
-                self._accumulate_game(campaign_games, game)
-
-            gm_names.append(game.gm.name)
-
-        return {
-            "base_day": base_day,
-            "last_day": last_day,
-            "num_os": num_os,
-            "num_campaign": num_campaign,
-            "os_games": os_games,
-            "campaign_games": campaign_games,
-            "gm_names": gm_names,
-        }
-
-    @classmethod
-    def clear_cache(cls) -> None:
-        """Drop every cached month of calendar stats.
-
-        ``_compute_stats`` is memoized per (year, month); resetting via the
-        class rather than an instance clears every cached month at once, for
-        every instance. Used by ``flask clear-cache calendar`` after a manual
-        DB fix that bypassed :meth:`create`/:meth:`update`/:meth:`delete`.
-        """
-        cache.delete_memoized(cls._compute_stats)
-
-    @staticmethod
-    def _accumulate_game(bucket: dict[str, dict], game) -> None:
-        """Tally one session's game into a system-keyed breakdown bucket.
-
-        Groups games by system name, then by slug, incrementing a per-game
-        session ``count`` so a game with several sessions in the month appears
-        once with the right tally.
-
-        Args:
-            bucket: System-keyed mapping being built (``os_games`` or
-                ``campaign_games``); mutated in place.
-            game: Game owning the current session.
-        """
-        system_games = bucket.setdefault(game.system.name, {})
-        if game.slug in system_games:
-            system_games[game.slug]["count"] += 1
-        else:
-            system_games[game.slug] = {"name": game.name, "gm": game.gm.name, "count": 1}
-
     @staticmethod
     def _invalidate_stats(game) -> None:
-        """Invalidate dashboard stats for everyone involved in the game.
+        """Invalidate the cached stats a session change affects.
 
         A session change shifts the GM's and players' agendas, play hours,
-        session counts and rhythm, so their cached dashboard data is dropped.
+        session counts and rhythm, and the club-wide figures of ``/stats/``.
         """
         from core.services.stats import StatsService
 
         StatsService().invalidate_for_game(game)
+        StatsService.invalidate_club()
 
     @staticmethod
     def _validate_times(start: datetime, end: datetime) -> None:

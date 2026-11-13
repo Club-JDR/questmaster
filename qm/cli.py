@@ -235,7 +235,7 @@ def sync_discord_commands():
 # method (see each service's `clear_cache`/`invalidate_all`) — kept here as a
 # single shared dispatch table so both `flask clear-cache` and the admin
 # settings page's cache panel stay thin callers instead of duplicating it.
-CACHE_TARGETS = ("systems", "vtts", "calendar", "badges", "stats", "discord")
+CACHE_TARGETS = ("systems", "vtts", "club-stats", "badges", "stats", "discord")
 
 
 def _cache_target_handlers() -> dict[str, Callable[[], None]]:
@@ -250,7 +250,6 @@ def _cache_target_handlers() -> dict[str, Callable[[], None]]:
         callable that clears that surface.
     """
     from core.services.discord import DiscordService
-    from core.services.game_session import GameSessionService
     from core.services.stats import StatsService
     from core.services.system import SystemService
     from core.services.vtt import VttService
@@ -259,7 +258,7 @@ def _cache_target_handlers() -> dict[str, Callable[[], None]]:
     return {
         "systems": SystemService.clear_cache,
         "vtts": VttService.clear_cache,
-        "calendar": GameSessionService.clear_cache,
+        "club-stats": StatsService.invalidate_club,
         "badges": clear_leaderboard_cache,
         "stats": StatsService.invalidate_all,
         "discord": DiscordService.clear_cache,

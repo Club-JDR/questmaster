@@ -1,12 +1,15 @@
 /**
- * Dashboard panels: lazy-load the agenda + stats fragment (heavy queries) and
- * wire the per-session / per-annonce ratio toggle.
+ * Dashboard panels: lazy-load the agenda + stats fragment (heavy queries), wire
+ * the per-session / per-annonce ratio toggle and the statistics period buttons.
  *
- * The fragment is fetched from the URL in #dashboard-panels[data-src]; when no
- * data-src is present (demo page) the panels are already inline and only the
- * toggle is initialised.
+ * The fragment is fetched from the URL in #dashboard-panels[data-src]; the
+ * period buttons ([data-stats-period], inside the fragment) re-fetch it with
+ * ?period=. When no data-src is present (demo page) the panels are already
+ * inline and only the toggle is initialised.
  */
 (function () {
+  let currentMode = "parties";
+
   /** Wire the Sessions/Annonces toggle for donuts, rhythm bars and top lists. */
   function initStats(root) {
     const donuts = root.querySelectorAll("[data-donut]");
@@ -15,6 +18,7 @@
     if (!donuts.length) return;
 
     function apply(mode) {
+      currentMode = mode;
       panes.forEach(function (el) {
         el.classList.toggle("hidden", el.dataset.statpane !== mode);
       });
@@ -42,7 +46,7 @@
     toggles.forEach(function (t) {
       t.addEventListener("click", function () { apply(t.dataset.statToggle); });
     });
-    apply("parties");
+    apply(currentMode);
   }
 
   const panels = document.getElementById("dashboard-panels");
@@ -54,19 +58,47 @@
     return;
   }
 
-  fetch(src)
-    .then(function (response) {
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      return response.text();
-    })
-    .then(function (html) {
-      panels.innerHTML = html;
-      initStats(panels);
-    })
-    .catch(function () {
-      panels.innerHTML =
-        '<div role="alert" class="alert alert-warning">' +
-        '<i class="ph ph-warning"></i>' +
-        "<span>Impossible de charger vos statistiques pour le moment.</span></div>";
-    });
+  /**
+   * Fetch the fragment and swap it in. When `focusPeriod` is given (a period
+   * button was pressed), focus returns to that button once the new markup is in,
+   * so keyboard and screen-reader users keep their place.
+   */
+  function loadPanels(url, focusPeriod) {
+    panels.setAttribute("aria-busy", "true");
+    return fetch(url)
+      .then(function (response) {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return response.text();
+      })
+      .then(function (html) {
+        panels.innerHTML = html;
+        initStats(panels);
+        if (focusPeriod) {
+          const button = panels.querySelector(
+            '[data-stats-period="' + focusPeriod + '"]'
+          );
+          if (button) button.focus();
+        }
+      })
+      .catch(function () {
+        panels.innerHTML =
+          '<div role="alert" class="alert alert-warning">' +
+          '<i class="ph ph-warning"></i>' +
+          "<span>Impossible de charger vos statistiques pour le moment.</span></div>";
+      })
+      .finally(function () {
+        panels.removeAttribute("aria-busy");
+      });
+  }
+
+  // Period buttons arrive with each fetched fragment: delegate from the container.
+  panels.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-stats-period]");
+    if (!button || button.getAttribute("aria-pressed") === "true") return;
+    const url = new URL(src, window.location.origin);
+    url.searchParams.set("period", button.dataset.statsPeriod);
+    loadPanels(url.toString(), button.dataset.statsPeriod);
+  });
+
+  loadPanels(src);
 })();

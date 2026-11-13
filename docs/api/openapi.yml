@@ -244,12 +244,24 @@ components:
         period:
           type: object
           properties:
+            key:
+              type: string
+              enum: [month, year, all]
+            description:
+              type: string
+              description: French phrase, e.g. "en novembre 2026"
+            bucket:
+              type: string
+              enum: [day, month, year]
+              description: Granularity of `overview.rythme`
             start:
-              type: string
+              type: [string, "null"]
               format: date-time
+              description: Inclusive window start (null for `all`)
             end:
-              type: string
+              type: [string, "null"]
               format: date-time
+              description: Exclusive window end (null for `all`)
         counts:
           type: object
           properties:
@@ -260,11 +272,13 @@ components:
             total:
               type: integer
         oneshot_games:
-          type: object
-          description: Per-system breakdown of oneshot games
+          type: [object, "null"]
+          description: >-
+            Per-system breakdown of oneshot games (`{system: {slug: {name, gm,
+            count}}}`); null unless the period is a month
         campaign_games:
-          type: object
-          description: Per-system breakdown of campaign games
+          type: [object, "null"]
+          description: Per-system breakdown of campaign games; null unless the period is a month
         gm_leaderboard:
           type: array
           items:
@@ -274,6 +288,14 @@ components:
                 type: string
               count:
                 type: integer
+        overview:
+          type: object
+          description: >-
+            The `/stats/` page figures: `catalogue` (games/sessions for the period,
+            members/systems/VTTs/badges as totals), `play` (hours of ended sessions),
+            `type` and `role` repartition (% by `sessions` and `parties`),
+            `top_systems`/`top_vtts` (`all`/`oneshot`/`campaign` rankings),
+            `rythme` (per-bucket series) and `restriction` (age-rating split)
 
     Error:
       type: object
@@ -742,17 +764,34 @@ paths:
   # ---- Stats ----
   /stats/:
     get:
-      summary: Monthly statistics
+      summary: Club statistics for a period
+      description: >-
+        Same figures as the `/stats/` page. A session counts toward a period when
+        its start falls in the window (Europe/Paris calendar). The per-system game
+        lists are only returned for a month (null otherwise).
       tags: [Stats]
       parameters:
+        - in: query
+          name: period
+          schema:
+            type: string
+            enum: [month, year, all]
+            default: all
+          description: >-
+            `month`: current calendar month; `year`: current month and the 11
+            before it; `all`: everything.
         - in: query
           name: year
           schema:
             type: integer
+          description: Legacy, with `month`; selects that calendar month (implies `period=month`).
         - in: query
           name: month
           schema:
             type: integer
+            minimum: 1
+            maximum: 12
+          description: Legacy, with `year`.
       responses:
         "200":
           description: Stats data
@@ -760,6 +799,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/StatsResponse"
+        "400":
+          description: Unknown period, or an incomplete/invalid year and month
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   # ---- Calendar ----
   /calendar/events/:

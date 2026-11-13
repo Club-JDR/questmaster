@@ -4,6 +4,34 @@ from datetime import datetime
 from unittest.mock import MagicMock, patch
 
 
+def _club_stats(**breakdown):
+    """A minimal StatsService.get_club_stats() result."""
+    return {
+        "period": {
+            "key": "all",
+            "description": "depuis le début",
+            "bucket": "year",
+            "start": None,
+            "end": None,
+        },
+        "catalogue": {"games": 3},
+        "play": {"hours": 6, "sessions": 2},
+        "type": {"sessions": 50, "parties": 50},
+        "role": {"sessions": 20, "parties": 25},
+        "top_systems": {"all": [], "oneshot": [], "campaign": []},
+        "top_vtts": {"all": [], "oneshot": [], "campaign": []},
+        "rythme": {"labels": [], "sessions": [], "parties": [], "by_type": {}},
+        "restriction": {"rows": [], "total": 0},
+        "breakdown": {
+            "counts": {"oneshot": 5, "campaign": 3, "total": 8},
+            "oneshot_games": None,
+            "campaign_games": None,
+            "gm_leaderboard": [{"name": "Alice", "count": 3}, {"name": "Bob", "count": 2}],
+            **breakdown,
+        },
+    }
+
+
 class TestGetStats:
     """Tests for GET /api/v1/stats/."""
 
@@ -12,66 +40,63 @@ class TestGetStats:
         response = api_client.get("/api/v1/stats/")
         assert response.status_code == 403
 
-    @patch("qm.api.stats.session_service")
-    def test_returns_stats_current_month(self, mock_service, api_client, auth_headers_user):
-        """Returns stats for current month when no params given."""
-        mock_service.get_stats_for_period.return_value = {
-            "base_day": datetime(2026, 2, 1),
-            "last_day": datetime(2026, 2, 28, 23, 59, 59),
-            "num_os": 5,
-            "num_campaign": 3,
-            "os_games": {},
-            "campaign_games": {},
-            "gm_names": ["Alice", "Alice", "Bob"],
-        }
+    @patch("qm.api.stats.stats_service")
+    def test_defaults_to_all_time(self, mock_service, api_client, auth_headers_user):
+        mock_service.get_club_stats.return_value = _club_stats()
 
         response = api_client.get("/api/v1/stats/", headers=auth_headers_user)
+
         assert response.status_code == 200
-
         data = response.get_json()
-        assert data["counts"]["oneshot"] == 5
-        assert data["counts"]["campaign"] == 3
-        assert data["counts"]["total"] == 8
-        assert data["period"]["start"] == "2026-02-01T00:00:00"
-        mock_service.get_stats_for_period.assert_called_once_with(None, None)
+        assert data["counts"] == {"oneshot": 5, "campaign": 3, "total": 8}
+        assert data["period"]["key"] == "all"
+        assert data["gm_leaderboard"][0] == {"name": "Alice", "count": 3}
+        assert data["oneshot_games"] is None
+        assert data["overview"]["play"] == {"hours": 6, "sessions": 2}
+        assert "breakdown" not in data["overview"]
+        mock_service.get_club_stats.assert_called_once_with(None, year=None, month=None)
 
-    @patch("qm.api.stats.session_service")
-    def test_returns_stats_specific_month(self, mock_service, api_client, auth_headers_user):
-        """Returns stats for a specific year/month."""
-        mock_service.get_stats_for_period.return_value = {
-            "base_day": datetime(2025, 6, 1),
-            "last_day": datetime(2025, 6, 30, 23, 59, 59),
-            "num_os": 10,
-            "num_campaign": 2,
-            "os_games": {},
-            "campaign_games": {},
-            "gm_names": [],
-        }
+    @patch("qm.api.stats.stats_service")
+    def test_period_parameter(self, mock_service, api_client, auth_headers_user):
+        mock_service.get_club_stats.return_value = _club_stats()
+
+        api_client.get("/api/v1/stats/?period=year", headers=auth_headers_user)
+
+        mock_service.get_club_stats.assert_called_once_with("year", year=None, month=None)
+
+    @patch("qm.api.stats.stats_service")
+    def test_legacy_year_and_month_select_that_month(
+        self, mock_service, api_client, auth_headers_user
+    ):
+        mock_service.get_club_stats.return_value = _club_stats(oneshot_games={})
 
         response = api_client.get("/api/v1/stats/?year=2025&month=6", headers=auth_headers_user)
+
         assert response.status_code == 200
-        mock_service.get_stats_for_period.assert_called_once_with(2025, 6)
+        assert response.get_json()["oneshot_games"] == {}
+        mock_service.get_club_stats.assert_called_once_with("month", year=2025, month=6)
 
-    @patch("qm.api.stats.session_service")
-    def test_gm_leaderboard_sorted(self, mock_service, api_client, auth_headers_user):
-        """GM leaderboard is sorted by count descending."""
-        mock_service.get_stats_for_period.return_value = {
-            "base_day": datetime(2026, 1, 1),
-            "last_day": datetime(2026, 1, 31, 23, 59, 59),
-            "num_os": 0,
-            "num_campaign": 0,
-            "os_games": {},
-            "campaign_games": {},
-            "gm_names": ["Bob", "Alice", "Alice", "Alice", "Bob"],
-        }
+    def test_unknown_period_is_a_400(self, api_client, auth_headers_user, db_session):
+        response = api_client.get("/api/v1/stats/?period=week", headers=auth_headers_user)
 
-        response = api_client.get("/api/v1/stats/", headers=auth_headers_user)
+        assert response.status_code == 400
+        assert response.get_json()["code"] == "VALIDATION_ERROR"
+
+    def test_incomplete_legacy_month_is_a_400(self, api_client, auth_headers_user, db_session):
+        response = api_client.get("/api/v1/stats/?year=2025", headers=auth_headers_user)
+
+        assert response.status_code == 400
+
+    def test_real_month_breakdown(self, api_client, auth_headers_user, db_session):
+        """End to end over the service: a month returns its per-system game lists."""
+        response = api_client.get(
+            "/api/v1/stats/?period=month&year=2029&month=4", headers=auth_headers_user
+        )
+
+        assert response.status_code == 200
         data = response.get_json()
-        leaderboard = data["gm_leaderboard"]
-        assert leaderboard[0]["name"] == "Alice"
-        assert leaderboard[0]["count"] == 3
-        assert leaderboard[1]["name"] == "Bob"
-        assert leaderboard[1]["count"] == 2
+        assert data["period"]["start"].startswith("2029-04-01")
+        assert isinstance(data["oneshot_games"], dict)
 
 
 class TestGetCalendarEvents:

@@ -28,7 +28,7 @@ flask sync-discord-commands
 flask clear-cache
 
 # Clear a single cached surface instead
-flask clear-cache calendar
+flask clear-cache club-stats
 
 # Push the queued Discord actions now (no scheduler running locally)
 flask drain-discord-outbox
@@ -47,9 +47,9 @@ one of:
 | --- | --- |
 | `systems` | `SystemService.get_all` (the systems list) |
 | `vtts` | `VttService.get_all` (the VTT list) |
-| `calendar` | `GameSessionService`'s per-month stats behind `/calendrier/` |
+| `club-stats` | `StatsService`'s club statistics behind `/stats/` and `GET /api/v1/stats/` (every period) |
 | `badges` | The badge leaderboards (global + per-event) behind `/badges/classement/` |
-| `stats` | `StatsService`'s per-user dashboard stats (all users at once) |
+| `stats` | `StatsService`'s per-user dashboard stats (all users and periods at once) |
 | `discord` | `DiscordService`'s cached guild role count |
 
 Each target dispatches to the owning service's own `clear_cache()`/

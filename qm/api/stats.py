@@ -1,55 +1,68 @@
 """Read-only stats and calendar endpoints for the QuestMaster API."""
 
-from collections import Counter
-
 from dateutil.parser import parse as parse_date
 from flask import Blueprint, jsonify, request
 
 from core.exceptions import ValidationError
 from core.services.game_session import GameSessionService
+from core.services.stats import StatsService
 from core.utils.timezone import to_local, to_utc
 from qm.api.auth import api_login_optional, api_login_required
 
 stats_bp = Blueprint("api_stats", __name__)
 
-# Service instance
+# Service instances
 session_service = GameSessionService()
+stats_service = StatsService()
+
+#: The club stats besides the breakdown, returned under ``overview``.
+_OVERVIEW_KEYS = (
+    "catalogue",
+    "play",
+    "type",
+    "role",
+    "top_systems",
+    "top_vtts",
+    "rythme",
+    "restriction",
+)
 
 
 @stats_bp.route("/stats/", methods=["GET"])
 @api_login_required
 def get_stats():
-    """Get monthly game statistics.
+    """Get the club statistics of a period.
 
     Query parameters:
-        year: Year (optional, defaults to current month).
-        month: Month (optional, defaults to current month).
+        period: ``month`` (current calendar month), ``year`` (current month and
+            the 11 before) or ``all`` (default).
+        year: Legacy: with ``month``, that calendar month (implies ``period=month``).
+        month: Legacy: see ``year``.
 
     Returns:
-        JSON object with period info, game counts, per-system breakdowns,
-        and GM leaderboard.
+        JSON object with the period, session counts per type, per-system game
+        lists (month periods only, else null), the GM leaderboard and the
+        ``overview`` figures shown on the ``/stats/`` page.
+
+    Raises:
+        ValidationError: If the period, year or month is invalid (400).
     """
     year = request.args.get("year", type=int)
     month = request.args.get("month", type=int)
+    period = request.args.get("period")
+    if (year is not None or month is not None) and not period:
+        period = "month"
 
-    stats = session_service.get_stats_for_period(year, month)
-
-    gm_leaderboard = sorted(Counter(stats["gm_names"]).items(), key=lambda x: x[1], reverse=True)
-
+    stats = stats_service.get_club_stats(period, year=year, month=month)
+    breakdown = stats["breakdown"]
     return jsonify(
         {
-            "period": {
-                "start": stats["base_day"].isoformat(),
-                "end": stats["last_day"].isoformat(),
-            },
-            "counts": {
-                "oneshot": stats["num_os"],
-                "campaign": stats["num_campaign"],
-                "total": stats["num_os"] + stats["num_campaign"],
-            },
-            "oneshot_games": stats["os_games"],
-            "campaign_games": stats["campaign_games"],
-            "gm_leaderboard": [{"name": name, "count": count} for name, count in gm_leaderboard],
+            "period": stats["period"],
+            "counts": breakdown["counts"],
+            "oneshot_games": breakdown["oneshot_games"],
+            "campaign_games": breakdown["campaign_games"],
+            "gm_leaderboard": breakdown["gm_leaderboard"],
+            "overview": {key: stats[key] for key in _OVERVIEW_KEYS},
         }
     )
 
