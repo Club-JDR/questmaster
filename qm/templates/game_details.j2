@@ -305,7 +305,7 @@
                 {{ loop.revindex }}
               </div>
               <div class="min-w-0">
-                <div class="font-semibold leading-tight">{{ session.start|format_datetime('%A %d/%m') }}</div>
+                <div class="font-semibold leading-tight">{{ session.start|format_datetime('%A %d/%m/%Y') }}</div>
                 <div class="text-xs text-base-content/70">
                   <i class="ph ph-clock"></i>
                   {{ session.start|format_datetime('%H:%M') }} — {{ session.end|format_datetime('%H:%M') }}
