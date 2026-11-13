@@ -57,8 +57,16 @@ def _build_fake_games() -> list[dict]:
             "date": session_start.isoformat(),
             "session_length": "3.5",
             "players": [
-                {"name": "Riri", "avatar": "https://picsum.photos/id/237/200/300"},
-                {"name": "Fifi", "avatar": "https://picsum.photos/id/96/367/267"},
+                {
+                    "id": "demo-riri",
+                    "name": "Riri",
+                    "avatar": "https://picsum.photos/id/237/200/300",
+                },
+                {
+                    "id": "demo-fifi",
+                    "name": "Fifi",
+                    "avatar": "https://picsum.photos/id/96/367/267",
+                },
             ],
             "sessions": [
                 {
@@ -240,10 +248,35 @@ def demo_general():
     return render_template("games.j2", title="Annonces", games=_build_fake_games())
 
 
+def _render_demo_game_details():
+    """Render ``game_details.j2`` for the first fake game, with the context the real view passes.
+
+    Mirrors ``qm.views.games.get_game_details`` (the system-stats tooltips of the
+    GM and each player, spectator and branch-roster state) so the template
+    renders the same way.
+
+    Returns:
+        The rendered page.
+    """
+    game = _build_fake_games()[0]
+    return render_template(
+        "game_details.j2",
+        game=game,
+        is_player=False,
+        is_viewer=False,
+        gm_system_stats=["4 OS", "2 campagnes", "38 sessions jouées"],
+        player_system_stats={
+            player["id"]: ["1 OS", "0 campagne", "3 sessions jouées"]
+            for player in game.get("players", [])
+        },
+        branch_roster=None,
+    )
+
+
 @demo_bp.route("/demo/inscription/", methods=["GET"])
 def demo_register():
     """Render the demo registration page."""
-    return render_template("game_details.j2", game=_build_fake_games()[0], is_player=False)
+    return _render_demo_game_details()
 
 
 @demo_bp.route("/demo/poster/", methods=["GET"])
@@ -255,4 +288,4 @@ def demo_post():
 @demo_bp.route("/demo/gerer/", methods=["GET"])
 def demo_manage():
     """Render the demo game management page."""
-    return render_template("game_details.j2", game=_build_fake_games()[0], is_player=False)
+    return _render_demo_game_details()
