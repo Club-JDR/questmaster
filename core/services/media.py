@@ -106,14 +106,17 @@ class MediaService:
         """
         return self.repo.count_references(media_id)
 
-    def resolve_image(self, media_id) -> tuple[int | None, str | None]:
+    def resolve_image(
+        self, media_id, field: str = "icon_media_id"
+    ) -> tuple[int | None, str | None]:
         """Validate an optional image reference and return its public URL.
 
-        Used by forms that pick an image from the library (system and VTT
-        icons, sharing images).
+        Used by every form that picks an image from the library (system and
+        VTT icons, site sharing and cover images).
 
         Args:
             media_id: Media ID (int or numeric string), or None/empty.
+            field: Form field reported by the ``ValidationError``.
 
         Returns:
             ``(media_id, url)``, or ``(None, None)`` when no image is chosen.
@@ -126,10 +129,27 @@ class MediaService:
         try:
             media = self.repo.get_by_id(int(media_id))
         except (TypeError, ValueError) as e:
-            raise ValidationError("Invalid media.", field="icon_media_id") from e
+            raise ValidationError("Invalid media.", field=field) from e
         if media is None or media.kind != MEDIA_KIND_IMAGE:
-            raise ValidationError("Media must be an existing image.", field="icon_media_id")
+            raise ValidationError("Media must be an existing image.", field=field)
         return media.id, media_url(media)
+
+    def apply_icon_choice(self, data: dict) -> None:
+        """Turn an ``icon_media_id`` choice into the stored icon URL (in place).
+
+        When an image of the media library is picked, ``icon`` is set to its
+        public URL so templates and Discord embeds keep reading ``icon``.
+        Shared by the system and VTT forms.
+
+        Args:
+            data: Field values, possibly holding ``icon_media_id``.
+        """
+        if "icon_media_id" not in data:
+            return
+        media_id, url = self.resolve_image(data["icon_media_id"])
+        data["icon_media_id"] = media_id
+        if url:
+            data["icon"] = url
 
     # ------------------------------------------------------------------
     # Upload

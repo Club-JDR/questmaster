@@ -5,12 +5,6 @@ from flask import Flask
 
 
 @pytest.fixture
-def parser_app():
-    """Minimal Flask app for request-context-dependent parsers."""
-    return Flask(__name__)
-
-
-@pytest.fixture
 def embed_app():
     """Minimal Flask app with config needed by embed builders."""
     app = Flask(__name__)

@@ -78,7 +78,7 @@ class Settings:
     # file), so this only needs to be generous enough for the largest legitimate
     # form/JSON body (a long markdown description) while capping abuse. The
     # admin media upload route alone is raised to MEDIA_MAX_UPLOAD_BYTES (see
-    # ``raise_upload_limit`` in qm/__init__.py).
+    # ``raise_upload_limit`` in core/web/app.py).
     MAX_CONTENT_LENGTH = int(os.environ.get("QM_MAX_CONTENT_LENGTH", 1 * 1024 * 1024))  # 1 MB
 
     # Session cookie hardening. The app sits behind a TLS-terminating proxy

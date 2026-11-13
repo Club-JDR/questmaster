@@ -2,27 +2,19 @@
 
 import os
 import sys
-import uuid
 
-from flask import Flask, g, request
-from werkzeug.middleware.proxy_fix import ProxyFix
-
-from config.settings import check_required_env_vars
 from core.bot import set_bot
 from core.client.discord import Discord
-from core.extensions import cache, csrf, db, migrate, oauth, seed_trophies, setup_test_db
-from core.logging_config import configure_logging
+from core.extensions import db, migrate, oauth, seed_trophies, setup_test_db
 from core.utils import get_app_version
-from core.web.templates import register_shared_templates
+from core.web.app import create_base_app, skip_user_profile_lookups
 from qm.cli import clear_cache, sync_discord_commands
 from qm.scheduler import start_scheduler
 from qm.views import register_blueprints, register_filters
 
 # Admin routes receiving media files: the only ones allowed bodies above
-# MAX_CONTENT_LENGTH (see ``raise_upload_limit``). The overhead covers the
-# multipart framing and the other form fields.
+# MAX_CONTENT_LENGTH (see ``create_base_app``).
 UPLOAD_ENDPOINTS = frozenset({"admin.upload_media"})
-UPLOAD_FORM_OVERHEAD_BYTES = 64 * 1024
 
 
 def _is_one_off_cli_command() -> bool:
@@ -47,48 +39,10 @@ def create_app():
     Returns:
         Configured Flask application instance.
     """
-    # Fail fast on missing config instead of a confusing failure deep inside
-    # Flask/SQLAlchemy later.
-    check_required_env_vars()
+    app = create_base_app(__name__, upload_endpoints=UPLOAD_ENDPOINTS)
 
-    app = Flask(__name__)
-    app.url_map.strict_slashes = False
-
-    # Flask only autoescapes .html/.xml/.svg by default, never our .j2
-    # templates. Must be set before the Jinja env is built.
-    app.jinja_options = {"autoescape": True}
-    # Shared club macros (header…) from core/web/templates.
-    register_shared_templates(app)
-
-    # Config
-    app.secret_key = os.environ.get("FLASK_AUTH_SECRET")
-    app.config.from_object("config.settings.Settings")
-
-    # Logging
-    configure_logging(app)
-
-    @app.before_request
-    def assign_trace_id():
-        """Assign a unique trace ID to each request."""
-        g.trace_id = str(uuid.uuid4())
-
-    @app.before_request
-    def raise_upload_limit():
-        """Accept large bodies on the admin media upload route only.
-
-        Registered before CSRFProtect (which parses the form), so the global
-        ``MAX_CONTENT_LENGTH`` keeps capping every other route.
-        """
-        if request.endpoint in UPLOAD_ENDPOINTS:
-            request.max_content_length = (
-                app.config["MEDIA_MAX_UPLOAD_BYTES"] + UPLOAD_FORM_OVERHEAD_BYTES
-            )
-
-    @app.after_request
-    def add_trace_id_to_response(response):
-        """Add the trace ID to the response headers."""
-        response.headers["X-Trace-ID"] = g.trace_id
-        return response
+    # Admin pages list many users: show stored names, skip Discord lookups.
+    skip_user_profile_lookups(app, when=lambda req: req.path.startswith("/admin"))
 
     @app.context_processor
     def inject_payload():
@@ -128,11 +82,8 @@ def create_app():
         """Inject the public site URL (navbar link back to club-jdr.fr)."""
         return {"site_url": app.config["SITE_BASE_URL"]}
 
-    # Extensions
-    db.init_app(app)
+    # Extensions (db, cache and CSRF come with the base app)
     migrate.init_app(app, db)
-    cache.init_app(app)
-    csrf.init_app(app)
     oauth.init_app(app)
     oauth.register(
         name="discord",
@@ -152,8 +103,6 @@ def create_app():
 
     register_blueprints(app)
     register_filters(app)
-
-    app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 
     # Scheduled jobs — only the dedicated `scheduler` service (QM_RUN_SCHEDULER=1)
     # runs background jobs; the web workers never do, and one-off `flask` CLI

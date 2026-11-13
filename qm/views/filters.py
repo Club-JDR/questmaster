@@ -1,12 +1,13 @@
 """Jinja2 template filters for date formatting and color utilities."""
 
-import locale
 from datetime import datetime
-from zoneinfo import ZoneInfo
+
+from core.utils.dates import strftime_fr
+from core.utils.timezone import to_local
 
 
 def format_datetime(value, format="%a %d/%m - %Hh%M"):
-    """Format a datetime for display in French locale.
+    """Format a datetime for display, with French day and month names.
 
     Accepts both ``datetime`` objects and ISO 8601 strings (as returned
     by model ``to_dict()`` serialization).
@@ -16,16 +17,16 @@ def format_datetime(value, format="%a %d/%m - %Hh%M"):
         format: strftime format string. Defaults to '%a %d/%m - %Hh%M'.
 
     Returns:
-        Formatted date string (e.g. 'Sam 10/09 - 20h30').
+        Formatted date string (e.g. 'sam. 10/09 - 20h30'). Aware values
+        are shown in Europe/Paris time; naive ones as is.
     """
     if value is None:
         return ""
     if isinstance(value, str):
         value = datetime.fromisoformat(value)
-    locale.setlocale(locale.LC_TIME, "fr_FR.UTF-8")
-    if hasattr(value, "tzinfo") and value.tzinfo is not None:
-        value = value.astimezone(ZoneInfo("Europe/Paris"))
-    return value.strftime(format)
+    if getattr(value, "tzinfo", None) is not None:
+        value = to_local(value)
+    return strftime_fr(value, format)
 
 
 def duration_hours(start, end):

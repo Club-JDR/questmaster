@@ -7,6 +7,7 @@ from flask import Blueprint, render_template, request
 
 from core.services.game_session import GameSessionService
 from core.services.stats import StatsService
+from core.utils.dates import strftime_fr
 from qm.views.auth import who
 
 stats_bp = Blueprint("stats", __name__)
@@ -37,8 +38,8 @@ def get_stats():
         "stats.j2",
         overview=overview,
         monthly_view=monthly_view,
-        base_day=base_day.strftime("%B %Y"),
-        last_day=last_day.strftime("%a %d/%m"),
+        base_day=strftime_fr(base_day, "%B %Y"),
+        last_day=strftime_fr(last_day, "%a %d/%m"),
         num_os=stats["num_os"],
         num_campaign=stats["num_campaign"],
         os=stats["os_games"],

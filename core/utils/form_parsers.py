@@ -1,20 +1,21 @@
-"""Form-parsing utilities for extracting structured data from Flask request forms."""
+"""Form-parsing utilities extracting structured data from form-shaped mappings.
 
-from flask import request
+Flask-free: callers pass the mapping (``request.form``, an API payload or a
+plain dict).
+"""
 
 
-def get_classification(data=None):
+def get_classification(data):
     """Parse classification fields from a form-shaped mapping.
 
     Args:
-        data: Mapping to read from. Defaults to ``request.form`` so existing
-            server-rendered views keep working without changes.
+        data: Form-shaped mapping to read from.
 
     Returns:
         Dict mapping classification keys to integer scores.
         Keys come from fields prefixed with 'class-'.
     """
-    source = request.form if data is None else data
+    source = data
     prefix = "class-"
     classification = {}
     for key in source:

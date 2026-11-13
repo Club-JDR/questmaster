@@ -82,7 +82,7 @@ def _parse_game_form() -> dict:
         "session_length": request.form.get("session_length"),
         "frequency": request.form.get("frequency") or None,
         "characters": request.form.get("characters") or None,
-        "classification": get_classification(),
+        "classification": get_classification(request.form),
         "ambience": get_ambience(request.form),
         "complement": request.form.get("complement", "").strip() or None,
         "img": request.form.get("img", "").strip() or None,

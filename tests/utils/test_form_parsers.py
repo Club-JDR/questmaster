@@ -1,7 +1,7 @@
 """Unit tests for core.utils.form_parsers module.
 
-Tests the form-parsing utilities that extract structured data from Flask
-request forms (classification, ambience, restriction tags).
+Tests the form-parsing utilities that extract structured data from
+form-shaped mappings (classification, ambience, restriction tags).
 """
 
 from werkzeug.datastructures import MultiDict
@@ -14,31 +14,27 @@ from core.utils.form_parsers import get_ambience, get_classification, parse_rest
 
 
 class TestGetClassification:
-    def test_extracts_class_prefixed_fields(self, parser_app):
+    def test_extracts_class_prefixed_fields(self):
         data = MultiDict({"class-action": "2", "class-horror": "1", "other-field": "x"})
-        with parser_app.test_request_context("/", data=data, method="POST"):
-            result = get_classification()
+        result = get_classification(data)
         assert result == {"action": 2, "horror": 1}
 
-    def test_empty_form(self, parser_app):
-        with parser_app.test_request_context("/", data={}, method="POST"):
-            result = get_classification()
+    def test_empty_form(self):
+        result = get_classification(MultiDict())
         assert result == {}
 
-    def test_no_class_prefixed_fields(self, parser_app):
+    def test_no_class_prefixed_fields(self):
         data = MultiDict({"name": "test", "value": "42"})
-        with parser_app.test_request_context("/", data=data, method="POST"):
-            result = get_classification()
+        result = get_classification(data)
         assert result == {}
 
-    def test_invalid_value_defaults_to_zero(self, parser_app):
+    def test_invalid_value_defaults_to_zero(self):
         data = MultiDict({"class-action": "not_a_number", "class-horror": "2"})
-        with parser_app.test_request_context("/", data=data, method="POST"):
-            result = get_classification()
+        result = get_classification(data)
         assert result["action"] == 0
         assert result["horror"] == 2
 
-    def test_all_classification_keys(self, parser_app):
+    def test_all_classification_keys(self):
         data = MultiDict(
             {
                 "class-action": "1",
@@ -47,8 +43,7 @@ class TestGetClassification:
                 "class-horror": "1",
             }
         )
-        with parser_app.test_request_context("/", data=data, method="POST"):
-            result = get_classification()
+        result = get_classification(data)
         assert result == {
             "action": 1,
             "investigation": 2,

@@ -6,7 +6,12 @@ from flask import Flask
 
 from config.constants import DEFAULT_AVATAR, DISCORD_REQUEST_TIMEOUT
 from core.exceptions import ValidationError
-from core.models.user import User, _resolve_avatar_url
+from core.models.user import (
+    User,
+    _resolve_avatar_url,
+    disable_profile_lookups,
+    restore_profile_lookups,
+)
 
 
 @pytest.mark.parametrize("uid", ["12345678901234567", "9876543210987654321"])
@@ -318,3 +323,32 @@ def test_get_user_profile_does_not_cache_non_404_errors(mock_get_bot, test_app):
 
         cached = cache.get("user_profile_99999999999999998")
         assert cached is None
+
+
+@patch("core.models.user.get_user_profile")
+@patch("core.models.user.get_bot", return_value=MagicMock())
+def test_init_on_load_fetches_the_discord_profile(_mock_bot, mock_profile):
+    mock_profile.return_value = {"name": "Alice", "avatar": "a.png", "username": "alice"}
+    user = User(id="12345678901234567", name="Stored")
+
+    user.init_on_load()
+
+    assert (user.name, user.avatar, user.username) == ("Alice", "a.png", "alice")
+
+
+@patch("core.models.user.get_user_profile")
+@patch("core.models.user.get_bot", return_value=MagicMock())
+def test_init_on_load_skips_lookup_while_disabled(_mock_bot, mock_profile):
+    user = User(id="12345678901234567", name="Stored")
+
+    token = disable_profile_lookups()
+    try:
+        user.init_on_load()
+    finally:
+        restore_profile_lookups(token)
+
+    mock_profile.assert_not_called()
+    assert user.name == "Stored"
+    assert user.avatar == DEFAULT_AVATAR
+    user.init_on_load()
+    mock_profile.assert_called_once()

@@ -3,7 +3,7 @@
 {% import 'admin/site/_status.html' as badges %}
 
 {% block admin_content %}
-{% set can_publish = payload.is_admin or 'site.publish' in payload.permissions %}
+{% set can_publish = has_permission('site.publish') %}
 {% call ui.header('Actualités du site', 'ph-newspaper', url_for('admin.create_post'), 'Nouvelle actualité') %}{{ ui.redirects_link() }}{% endcall %}
 
 {{ ui.search_bar(search, 'Rechercher par titre ou slug…') }}

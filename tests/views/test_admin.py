@@ -85,6 +85,22 @@ def test_admin_dashboard_loads(admin_client):
     assert b"QuestMaster Admin" in response.data
 
 
+@pytest.mark.parametrize(("path", "lookups"), [("/admin/", False), ("/api/v1/health/", True)])
+def test_admin_requests_skip_discord_profile_lookups(test_app, path, lookups):
+    from contextlib import suppress
+
+    from core.exceptions import UnauthorizedError
+    from core.models import user as user_module
+
+    with test_app.test_request_context(path):
+        # App-level hooks run first; the admin guard then rejects the anonymous request.
+        with suppress(UnauthorizedError):
+            test_app.preprocess_request()
+        assert user_module._profile_lookups_enabled.get() is lookups
+        test_app.do_teardown_request()
+        assert user_module._profile_lookups_enabled.get() is True
+
+
 @pytest.mark.parametrize("path", ADMIN_LIST_ROUTES)
 def test_admin_view_requires_admin_user(client, path):
     with client.session_transaction() as sess:
@@ -1626,3 +1642,23 @@ def test_revoke_permission_removes_grant(admin_client, db_session, mock_csrf, cl
     response = admin_client.post(f"/admin/permissions/{grant.id}/revoke")
     assert response.status_code == 302
     assert db_session.get(PermissionGrant, grant.id) is None
+
+
+@pytest.mark.parametrize(
+    ("permissions", "shows_moderation"),
+    [(["users.view"], False), (["users.view", "moderation.manage"], True)],
+)
+def test_user_pages_show_moderation_links_only_to_moderators(
+    test_app, db_session, permissions, shows_moderation
+):
+    """The users list and edit page link to moderation only with moderation.manage."""
+    user = UserFactory(db_session)
+    client = _delegated_client(test_app, permissions)
+    link = f"/admin/infractions/user/{user.id}".encode()
+
+    listing = client.get(f"/admin/users/?q={user.id}")
+    edit = client.get(f"/admin/users/{user.id}/edit")
+
+    assert listing.status_code == edit.status_code == 200
+    assert (link in listing.data) is shows_moderation
+    assert (link in edit.data) is shows_moderation

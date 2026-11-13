@@ -1,4 +1,9 @@
-"""Markdown rendering for user-authored game text (description, complement).
+"""Markdown rendering to sanitized HTML, shared by every app.
+
+Two profiles: ``render_markdown`` for member-authored text (game description
+and complement, system pages: strict, no raw HTML, no images), and
+``render_content_markdown`` / ``render_content_with_toc`` for the public
+site's editorial content (admin-authored: sanitized HTML, images, tables).
 
 Markdown source is the only thing ever persisted; rendering to sanitized HTML
 happens on read, here.

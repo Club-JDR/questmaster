@@ -170,8 +170,12 @@ def test_resolve_image_rejects_documents(db_session):
     document = MediaFactory(db_session, kind=MEDIA_KIND_DOCUMENT, mime="application/pdf")
     service = MediaService()
 
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as exc:
         service.resolve_image(document.id)
+    assert exc.value.field == "icon_media_id"
+    with pytest.raises(ValidationError) as exc:
+        service.resolve_image("abc", field="cover_media_id")
+    assert exc.value.field == "cover_media_id"
     assert MediaService().resolve_image("") == (None, None)
 
 

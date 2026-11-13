@@ -7,6 +7,7 @@ from core.repositories.discord_message import DiscordMessageRepository
 from core.repositories.game import GameRepository
 from core.repositories.game_event import GameEventRepository
 from core.repositories.game_session import GameSessionRepository
+from core.repositories.game_viewer import GameViewerRepository
 from core.repositories.infraction import InfractionRepository
 from core.repositories.media import MediaRepository
 from core.repositories.page import PageRepository
@@ -32,6 +33,7 @@ __all__ = [
     "UserRepository",
     "UserSystemInterestRepository",
     "GameSessionRepository",
+    "GameViewerRepository",
     "InfractionRepository",
     "MediaRepository",
     "PageRepository",

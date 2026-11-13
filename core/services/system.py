@@ -28,9 +28,10 @@ class SystemService:
     or play it, and the logged-in user's own declared interest.
     """
 
-    def __init__(self, repository=None, interest_repository=None):
+    def __init__(self, repository=None, interest_repository=None, media_service=None):
         self.repo = repository or SystemRepository()
         self.interest_repo = interest_repository or UserSystemInterestRepository()
+        self.media = media_service or MediaService()
 
     def _validate_reference_url(self, url: str | None) -> None:
         """Ensure a reference URL, if set, is a well-formed http(s) URL.
@@ -59,23 +60,6 @@ class SystemService:
             List of System instances.
         """
         return self.repo.get_all_ordered()
-
-    @staticmethod
-    def _resolve_icon_media(data: dict) -> None:
-        """Turn an ``icon_media_id`` choice into the stored icon URL (in place).
-
-        When an image of the media library is picked, ``icon`` is set to its
-        public URL so templates and Discord embeds keep reading ``icon``.
-
-        Args:
-            data: Field values, possibly holding ``icon_media_id``.
-        """
-        if "icon_media_id" not in data:
-            return
-        media_id, url = MediaService().resolve_image(data["icon_media_id"])
-        data["icon_media_id"] = media_id
-        if url:
-            data["icon"] = url
 
     @classmethod
     def clear_cache(cls) -> None:
@@ -154,7 +138,7 @@ class SystemService:
             raise ValidationError("System name already exists.", field="name")
         self._validate_reference_url(reference_url)
         icon_data = {"icon": icon, "icon_media_id": icon_media_id}
-        self._resolve_icon_media(icon_data)
+        self.media.apply_icon_choice(icon_data)
         system = System(
             name=name, description=description, reference_url=reference_url, **icon_data
         )
@@ -181,7 +165,7 @@ class SystemService:
         system = self.repo.get_by_id_or_404(id)
         if "reference_url" in data:
             self._validate_reference_url(data["reference_url"])
-        self._resolve_icon_media(data)
+        self.media.apply_icon_choice(data)
         system.update_from_dict(data)
         db.session.commit()
         self.clear_cache()

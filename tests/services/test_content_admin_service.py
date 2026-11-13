@@ -365,3 +365,45 @@ def test_delete_redirect(service, db_session):
 
     with pytest.raises(NotFoundError):
         service.delete_redirect(redirect.id)
+
+
+# ---------------------------------------------------------------------------
+# Publish right (site.edit without site.publish)
+# ---------------------------------------------------------------------------
+
+
+def test_editor_without_publish_right_creates_drafts_only(service):
+    page = service.create_page(
+        {"title": "Brouillon", "slug": _slug(), "status": CONTENT_STATUS_PUBLISHED},
+        TEST_ADMIN_USER_ID,
+        can_publish=False,
+    )
+    post = service.create_post(
+        {"title": "Brouillon", "slug": _slug(), "status": CONTENT_STATUS_PUBLISHED},
+        TEST_ADMIN_USER_ID,
+        can_publish=False,
+    )
+
+    assert page.status == CONTENT_STATUS_DRAFT
+    assert post.status == CONTENT_STATUS_DRAFT
+
+
+def test_editor_without_publish_right_keeps_the_current_status(service, db_session):
+    page = PageFactory(db_session, status=CONTENT_STATUS_PUBLISHED)
+    post = PostFactory(db_session, status=CONTENT_STATUS_PUBLISHED)
+
+    page = service.update_page(
+        page.id,
+        {"title": "Nouveau titre", "slug": page.slug, "status": CONTENT_STATUS_DRAFT},
+        TEST_ADMIN_USER_ID,
+        can_publish=False,
+    )
+    post = service.update_post(
+        post.id,
+        {"title": "Nouveau titre", "slug": post.slug, "status": CONTENT_STATUS_DRAFT},
+        TEST_ADMIN_USER_ID,
+        can_publish=False,
+    )
+
+    assert (page.title, page.status) == ("Nouveau titre", CONTENT_STATUS_PUBLISHED)
+    assert (post.title, post.status) == ("Nouveau titre", CONTENT_STATUS_PUBLISHED)

@@ -5,16 +5,26 @@ from qm.views.filters import format_datetime, hex_color, text_color
 
 
 def test_format_datetime():
-    """
-    Test format_datetime filter.
-    """
+    """French names whatever the process locale; naive values are shown as is."""
     date = datetime.datetime(2000, 1, 1, 0, 1)
-    locale.setlocale(locale.LC_TIME, "fr_FR.UTF-8")
-    f_date = format_datetime(date).lower()
-    assert f_date in [
-        "sam. 01/01 - 00h01",
-        "sam 01/01 - 00h01",
-    ]
+    assert format_datetime(date) == "sam. 01/01 - 00h01"
+    assert format_datetime(date, "%A %d %B") == "samedi 01 janvier"
+
+
+def test_format_datetime_ignores_process_locale():
+    previous = locale.setlocale(locale.LC_TIME)
+    try:
+        locale.setlocale(locale.LC_TIME, "C")
+        date = datetime.datetime(2026, 11, 14, 20, 30)
+        assert format_datetime(date, "%a %d %b") == "sam. 14 nov."
+    finally:
+        locale.setlocale(locale.LC_TIME, previous)
+
+
+def test_format_datetime_converts_aware_values_to_paris():
+    utc = datetime.datetime(2026, 8, 15, 18, 0, tzinfo=datetime.UTC)
+    assert format_datetime(utc, "%H:%M") == "20:00"
+    assert format_datetime(utc.isoformat(), "%a %Hh%M") == "sam. 20h00"
 
 
 def test_hex_color_int_input():

@@ -49,7 +49,7 @@
         <a href="{{ url_for('admin.user_trophies', user_id=user.id) }}" class="btn btn-ghost btn-sm gap-1">
           <i class="ph ph-medal" aria-hidden="true"></i> Voir les badges
         </a>
-        {% if session.get('is_admin') or 'moderation.manage' in session.get('permissions', []) %}
+        {% if has_permission('moderation.manage') %}
         <a href="{{ url_for('admin.user_infractions', user_id=user.id) }}" class="btn btn-ghost btn-sm gap-1">
           <i class="ph ph-warning-octagon" aria-hidden="true"></i> Voir les infractions
         </a>

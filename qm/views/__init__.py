@@ -6,7 +6,7 @@ from core.web.markdown import render_markdown
 from qm.api import create_api_blueprint
 
 from .admin import admin_bp
-from .auth import auth_bp
+from .auth import auth_bp, has_permission
 from .demo import demo_bp
 from .discord_interactions import discord_bp
 from .errors import error_bp
@@ -39,6 +39,7 @@ def register_filters(app):
     app.add_template_filter(duration_hours, name="duration_hours")
     app.add_template_filter(render_markdown, name="markdown")
     app.jinja_env.globals.update(
+        has_permission=has_permission,
         hex_color=hex_color,
         text_color=text_color,
         asset=asset,

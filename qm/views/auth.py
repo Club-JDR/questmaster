@@ -125,6 +125,18 @@ def admin_only(view):
     return wrapped_view
 
 
+def has_permission(key: str) -> bool:
+    """Whether the logged-in session holds an RBAC capability (admins hold all).
+
+    Args:
+        key: Permission key to check.
+
+    Returns:
+        True for an admin, or a user granted ``key``.
+    """
+    return bool(session.get("is_admin") or key in session.get("permissions", []))
+
+
 def require_permission(key):
     """View decorator requiring a specific RBAC capability (admins bypass).
 
@@ -143,7 +155,7 @@ def require_permission(key):
         def wrapped_view(**kwargs):
             if "user_id" not in session:
                 return redirect(url_for("auth.login"))
-            if session.get("is_admin") or key in session.get("permissions", []):
+            if has_permission(key):
                 return view(**kwargs)
             raise UnauthorizedError(MSG_ADMIN_ACCESS_REQUIRED, action=key)
 

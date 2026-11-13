@@ -1,10 +1,11 @@
 """User model and Discord profile helpers."""
 
+import logging
 import re
+from contextvars import ContextVar, Token
 from datetime import datetime
 
 import requests
-from flask import current_app, has_request_context, request
 from sqlalchemy import orm
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.mutable import MutableDict
@@ -21,6 +22,34 @@ from core.bot import get_bot
 from core.exceptions import DiscordAPIError, ValidationError
 from core.extensions import cache, db
 from core.models.base import SerializableMixin
+
+logger = logging.getLogger(__name__)
+
+# Whether loading a User fetches its Discord profile (name, avatar). Apps turn
+# it off around requests that only need stored names (QuestMaster admin pages,
+# the public site), see ``core.web.app.skip_user_profile_lookups``.
+_profile_lookups_enabled: ContextVar[bool] = ContextVar("user_profile_lookups", default=True)
+
+
+def disable_profile_lookups() -> Token:
+    """Stop loading Discord profiles for users loaded in the current context.
+
+    Users loaded afterwards keep their stored name (or a placeholder) and the
+    default avatar, until ``restore_profile_lookups`` is called.
+
+    Returns:
+        Token to pass to ``restore_profile_lookups``.
+    """
+    return _profile_lookups_enabled.set(False)
+
+
+def restore_profile_lookups(token: Token) -> None:
+    """Undo ``disable_profile_lookups``.
+
+    Args:
+        token: Token returned by ``disable_profile_lookups``.
+    """
+    _profile_lookups_enabled.reset(token)
 
 
 def _resolve_avatar_url(user: dict, user_id: str) -> str:
@@ -74,7 +103,7 @@ def get_user_profile(user_id, force_refresh=False):
         return profile
 
     except DiscordAPIError as e:
-        current_app.logger.warning(f"[get_user_profile] Discord API error for user {user_id}: {e}")
+        logger.warning(f"[get_user_profile] Discord API error for user {user_id}: {e}")
         fallback = {
             "name": USER_PLACEHOLDER_NAME,
             "avatar": DEFAULT_AVATAR,
@@ -88,7 +117,7 @@ def get_user_profile(user_id, force_refresh=False):
         return fallback
 
     except Exception as e:
-        current_app.logger.warning(f"[get_user_profile] Failed for user {user_id}: {e}")
+        logger.warning(f"[get_user_profile] Failed for user {user_id}: {e}")
         return {
             "name": USER_PLACEHOLDER_NAME,
             "avatar": DEFAULT_AVATAR,
@@ -195,7 +224,9 @@ class User(db.Model, SerializableMixin):
     def init_on_load(self):
         """Initialize user data after loading from the database.
 
-        Skips expensive Discord lookups when in admin context.
+        Skips the Discord profile lookup when there is no Discord client or
+        after ``disable_profile_lookups`` (QuestMaster admin pages, every
+        public site request).
         """
         self.avatar = getattr(self, "avatar", DEFAULT_AVATAR)
         self.is_gm = False
@@ -204,19 +235,11 @@ class User(db.Model, SerializableMixin):
         self.permissions = set()
 
         if get_bot() is None:
-            # No Discord client in this process (the public site app): keep the
-            # name stored in the database instead of a placeholder profile.
+            # No Discord client in this process (e.g. the public site without a
+            # bot token): keep the name stored in the database.
             return
 
-        if not has_request_context():
-            profile = get_user_profile(self.id)
-            self.name = profile["name"]
-            self.avatar = profile["avatar"]
-            if profile.get("username") and not self.username:
-                self.username = profile["username"]
-            return
-
-        if request.path.startswith("/admin"):
+        if not _profile_lookups_enabled.get():
             if not getattr(self, "name", None):
                 self.name = USER_PLACEHOLDER_NAME
             return

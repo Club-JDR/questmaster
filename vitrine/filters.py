@@ -1,43 +1,16 @@
 """French date formatting for the public site templates.
 
-Independent of the process locale (the dev machine and the Docker image may
-not share one): day and month names are spelled out here, and every date is
-shown in the club's time zone.
+Independent of the process locale (names come from ``core.utils.dates``), and
+every date is shown in the club's time zone.
 """
 
 from datetime import datetime
 
+from core.utils.dates import JOURS_ABREGES, MOIS, MOIS_ABREGES
 from core.utils.timezone import to_local
 
-JOURS_COURTS = ("Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam.", "Dim.")
-MOIS = (
-    "janvier",
-    "février",
-    "mars",
-    "avril",
-    "mai",
-    "juin",
-    "juillet",
-    "août",
-    "septembre",
-    "octobre",
-    "novembre",
-    "décembre",
-)
-MOIS_COURTS = (
-    "janv.",
-    "févr.",
-    "mars",
-    "avr.",
-    "mai",
-    "juin",
-    "juil.",
-    "août",
-    "sept.",
-    "oct.",
-    "nov.",
-    "déc.",
-)
+# Capitalised for the agenda tiles ("Sam. 20 h 30").
+JOURS_COURTS = tuple(jour.capitalize() for jour in JOURS_ABREGES)
 
 
 def date_fr(value: datetime | None) -> str:
@@ -96,4 +69,4 @@ def mois_court(value: datetime | None) -> str:
     """
     if value is None:
         return ""
-    return MOIS_COURTS[to_local(value).month - 1]
+    return MOIS_ABREGES[to_local(value).month - 1]

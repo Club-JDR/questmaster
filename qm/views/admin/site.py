@@ -19,12 +19,13 @@ from config.constants import (
     REDIRECT_STATUS_CODES,
 )
 from core.exceptions import NotFoundError, ValidationError
+from core.models import Page, Post
 from core.services.content import ContentService, post_path
 from core.services.media import MediaService
 from core.utils.preview import make_preview_token
 from core.utils.timezone import parse_wall_clock_datetime, to_local
 from qm.views.admin import admin_bp, get_list_params
-from qm.views.auth import require_permission
+from qm.views.auth import has_permission, require_permission
 
 content_service = ContentService()
 media_service = MediaService()
@@ -66,7 +67,7 @@ def _flash_validation_error(error: ValidationError) -> None:
 
 def _can_publish() -> bool:
     """Whether the current user may publish or unpublish site content."""
-    return bool(session.get("is_admin") or "site.publish" in session.get("permissions", []))
+    return has_permission("site.publish")
 
 
 def _site_url(path: str) -> str:
@@ -97,18 +98,14 @@ def _common_form() -> dict:
     }
 
 
-def _enforce_publish_right(data: dict, current_status: str | None) -> None:
-    """Keep the status unchanged when the user may not publish (in place).
+def _warn_if_status_kept(requested: str | None, saved: Page | Post) -> None:
+    """Tell an editor without the publish right that the status did not change.
 
     Args:
-        data: Parsed form values.
-        current_status: Status of the edited content, None when creating.
+        requested: Status submitted in the form.
+        saved: The saved page or post (its status was kept by the service).
     """
-    if _can_publish():
-        return
-    wanted = data.get("status")
-    data["status"] = current_status or CONTENT_STATUS_DRAFT
-    if wanted != data["status"]:
+    if requested != saved.status:
         flash(
             "Seul·e un·e éditeur·rice autorisé·e peut changer le statut de publication.", "warning"
         )
@@ -211,9 +208,9 @@ def create_page():
     """Create a page of the public site."""
     if request.method == "POST":
         data = _page_form()
-        _enforce_publish_right(data, None)
         try:
-            page = content_service.create_page(data, session.get("user_id"))
+            page = content_service.create_page(data, session.get("user_id"), _can_publish())
+            _warn_if_status_kept(data["status"], page)
             flash("Page créée.", "success")
             return redirect(url_for("admin.edit_page", page_id=page.id))
         except ValidationError as e:
@@ -242,9 +239,11 @@ def edit_page(page_id: int):
 
     if request.method == "POST":
         data = _page_form()
-        _enforce_publish_right(data, page.status)
         try:
-            content_service.update_page(page_id, data, session.get("user_id"))
+            page = content_service.update_page(
+                page_id, data, session.get("user_id"), _can_publish()
+            )
+            _warn_if_status_kept(data["status"], page)
             flash("Page enregistrée.", "success")
             return redirect(url_for("admin.edit_page", page_id=page_id))
         except ValidationError as e:
@@ -323,8 +322,8 @@ def create_post():
     if request.method == "POST":
         try:
             data = _post_form()
-            _enforce_publish_right(data, None)
-            post = content_service.create_post(data, session.get("user_id"))
+            post = content_service.create_post(data, session.get("user_id"), _can_publish())
+            _warn_if_status_kept(data["status"], post)
             flash("Actualité créée.", "success")
             return redirect(url_for("admin.edit_post", post_id=post.id))
         except ValidationError as e:
@@ -351,8 +350,10 @@ def edit_post(post_id: int):
     if request.method == "POST":
         try:
             data = _post_form()
-            _enforce_publish_right(data, post.status)
-            content_service.update_post(post_id, data, session.get("user_id"))
+            post = content_service.update_post(
+                post_id, data, session.get("user_id"), _can_publish()
+            )
+            _warn_if_status_kept(data["status"], post)
             flash("Actualité enregistrée.", "success")
             return redirect(url_for("admin.edit_post", post_id=post_id))
         except ValidationError as e:

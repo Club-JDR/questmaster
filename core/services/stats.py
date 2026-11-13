@@ -32,6 +32,7 @@ from core.repositories.system import SystemRepository
 from core.repositories.trophy import TrophyRepository
 from core.repositories.user import UserRepository
 from core.repositories.vtt import VttRepository
+from core.utils.dates import strftime_fr
 from core.utils.timezone import now_utc, to_local
 
 logger = logging.getLogger(__name__)
@@ -190,9 +191,9 @@ class StatsService:
         meta = f"{game.system.name} · {vtt}" if vtt else game.system.name
         start = to_local(session.start)
         return {
-            "dow": start.strftime("%a"),
+            "dow": strftime_fr(start, "%a"),
             "day": start.strftime("%d"),
-            "month": start.strftime("%b"),
+            "month": strftime_fr(start, "%b"),
             "time": start.strftime("%Hh%M"),
             "name": game.name,
             "slug": game.slug,

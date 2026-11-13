@@ -18,7 +18,6 @@ from config.constants import (
     CONTENT_STATUS_DRAFT,
     CONTENT_STATUS_PUBLISHED,
     CONTENT_STATUSES,
-    MEDIA_KIND_IMAGE,
     REDIRECT_STATUS_CODES,
     SITE_RESERVED_SLUGS,
 )
@@ -26,10 +25,10 @@ from core.exceptions import NotFoundError, ValidationError
 from core.extensions import cache, db
 from core.models import Page, Post, Redirect
 from core.repositories.base import Pagination
-from core.repositories.media import MediaRepository
 from core.repositories.page import PageRepository
 from core.repositories.post import PostRepository
 from core.repositories.redirect import RedirectRepository
+from core.services.media import MediaService
 from core.utils.logger import sanitize_log_value
 from core.utils.timezone import now_utc
 
@@ -86,12 +85,12 @@ class ContentService:
         post_repository: PostRepository | None = None,
         page_repository: PageRepository | None = None,
         redirect_repository: RedirectRepository | None = None,
-        media_repository: MediaRepository | None = None,
+        media_service: MediaService | None = None,
     ):
         self.posts = post_repository or PostRepository()
         self.pages = page_repository or PageRepository()
         self.redirects = redirect_repository or RedirectRepository()
-        self.media = media_repository or MediaRepository()
+        self.media = media_service or MediaService()
 
     # ------------------------------------------------------------------
     # Cache
@@ -302,6 +301,29 @@ class ContentService:
     # Validation helpers
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _keep_status_unless_publisher(
+        data: dict, current_status: str | None, can_publish: bool
+    ) -> dict:
+        """Ignore a status change requested by an editor who may not publish.
+
+        Drafting (``site.edit``) never publishes, unpublishes or schedules:
+        without the publish right, the content keeps its current status (a
+        new one stays a draft). The caller compares the requested status with
+        the saved one to tell the editor.
+
+        Args:
+            data: Raw field values.
+            current_status: Status of the edited content, None when creating.
+            can_publish: Whether the editor holds the publish right.
+
+        Returns:
+            The field values to validate (a copy when the status is forced).
+        """
+        if can_publish:
+            return data
+        return {**data, "status": current_status or CONTENT_STATUS_DRAFT}
+
     def _make_slug(self, raw: str | None, title: str) -> str:
         """Build a URL slug from the given slug, or from the title."""
         slug = slugify(raw or title, max_length=CONTENT_SLUG_MAX_LENGTH, word_boundary=True)
@@ -311,16 +333,7 @@ class ContentService:
 
     def _check_media(self, media_id, field: str) -> int | None:
         """Validate an optional reference to an image of the media library."""
-        if media_id in (None, ""):
-            return None
-        try:
-            media_id = int(media_id)
-        except (TypeError, ValueError) as e:
-            raise ValidationError("Invalid media.", field=field) from e
-        media = self.media.get_by_id(media_id)
-        if media is None or media.kind != MEDIA_KIND_IMAGE:
-            raise ValidationError("Media must be an existing image.", field=field)
-        return media_id
+        return self.media.resolve_image(media_id, field=field)[0]
 
     def _clean_common(self, data: dict) -> dict:
         """Validate the fields shared by pages and posts (content + SEO).
@@ -502,12 +515,13 @@ class ContentService:
         )
         return values
 
-    def create_page(self, data: dict, editor_id: str | None) -> Page:
+    def create_page(self, data: dict, editor_id: str | None, can_publish: bool = True) -> Page:
         """Create a page.
 
         Args:
             data: Field values (title, slug, body_md, status, menu and SEO fields).
             editor_id: Discord ID of the editor.
+            can_publish: Whether the editor may set a status other than draft.
 
         Returns:
             The created page.
@@ -515,6 +529,7 @@ class ContentService:
         Raises:
             ValidationError: If a field is invalid or the slug is taken/reserved.
         """
+        data = self._keep_status_unless_publisher(data, None, can_publish)
         values = self._clean_page(data, None)
         page = Page(**values, updated_by_id=editor_id)
         self.pages.add(page)
@@ -522,7 +537,9 @@ class ContentService:
         logger.info(f"Page {page.id} created: {sanitize_log_value(page.slug)}")
         return page
 
-    def update_page(self, page_id: int, data: dict, editor_id: str | None) -> Page:
+    def update_page(
+        self, page_id: int, data: dict, editor_id: str | None, can_publish: bool = True
+    ) -> Page:
         """Update a page; moving a published page redirects its old URL.
 
         A page moves when its slug or its parent changes; renaming a parent
@@ -532,6 +549,7 @@ class ContentService:
             page_id: Page ID.
             data: Field values (see :meth:`create_page`).
             editor_id: Discord ID of the editor.
+            can_publish: Whether the editor may change the status.
 
         Returns:
             The updated page.
@@ -541,6 +559,7 @@ class ContentService:
                 or the parent is not allowed.
         """
         page = self.get_page(page_id)
+        data = self._keep_status_unless_publisher(data, page.status, can_publish)
         values = self._clean_page(data, page)
         new_parent = self.pages.get_by_id(values["parent_id"]) if values["parent_id"] else None
         new_path = page_path(values["slug"], new_parent.slug if new_parent else None)
@@ -630,7 +649,7 @@ class ContentService:
         )
         return values
 
-    def create_post(self, data: dict, author_id: str | None) -> Post:
+    def create_post(self, data: dict, author_id: str | None, can_publish: bool = True) -> Post:
         """Create a news article.
 
         A published post without a date is dated now; a future date schedules it.
@@ -639,6 +658,7 @@ class ContentService:
             data: Field values (title, slug, excerpt, body_md, status,
                 published_at as an aware datetime, cover and SEO fields).
             author_id: Discord ID of the author.
+            can_publish: Whether the author may set a status other than draft.
 
         Returns:
             The created post.
@@ -646,6 +666,7 @@ class ContentService:
         Raises:
             ValidationError: If a field is invalid or the slug is taken.
         """
+        data = self._keep_status_unless_publisher(data, None, can_publish)
         values = self._clean_post(data, None)
         post = Post(**values, author_id=author_id, updated_by_id=author_id)
         self.posts.add(post)
@@ -653,13 +674,16 @@ class ContentService:
         logger.info(f"Post {post.id} created: {sanitize_log_value(post.slug)}")
         return post
 
-    def update_post(self, post_id: int, data: dict, editor_id: str | None) -> Post:
+    def update_post(
+        self, post_id: int, data: dict, editor_id: str | None, can_publish: bool = True
+    ) -> Post:
         """Update a news article; renaming a published post redirects its old URL.
 
         Args:
             post_id: Post ID.
             data: Field values (see :meth:`create_post`).
             editor_id: Discord ID of the editor.
+            can_publish: Whether the editor may change the status.
 
         Returns:
             The updated post.
@@ -668,6 +692,7 @@ class ContentService:
             ValidationError: If a field is invalid or the slug is taken.
         """
         post = self.get_post(post_id)
+        data = self._keep_status_unless_publisher(data, post.status, can_publish)
         values = self._clean_post(data, post_id)
         if post.status == CONTENT_STATUS_PUBLISHED:
             self._redirect_moved_content(post_path(post.slug), post_path(values["slug"]))

@@ -1,6 +1,5 @@
 """Game announcement views."""
 
-import locale
 import logging
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
@@ -59,9 +58,6 @@ _PAST_DATE_MESSAGE = (
 _POSTING_BLOCKED_MESSAGE = (
     "Vous n'êtes pas autorisé·e à poster des annonces. Contactez un·e administrateur·rice."
 )
-
-# Datetime format
-locale.setlocale(locale.LC_TIME, "fr_FR.UTF-8")
 
 # Service instances
 game_service = GameService()
