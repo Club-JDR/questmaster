@@ -107,6 +107,13 @@ double-provision Discord resources. The `docker-compose.yml` `scheduler` service
 you; if you run the app outside Docker Compose, set it on exactly one long-lived process and
 leave it unset (or `0`) everywhere else.
 
+The scheduler also **drains the Discord outbox** every 5 seconds. Registrations, status
+changes, session add/edit/delete, reminders and archiving don't call Discord during the
+request: they record `discord_task` rows in the same transaction, and the drain executes them
+(with retries; see the admin **Tâches Discord** page). Without a scheduler those actions stay
+queued, so for a local `flask run` either set `QM_RUN_SCHEDULER=1` on it or flush the queue by
+hand with `flask drain-discord-outbox`.
+
 ## Using Docker Compose (recommended)
 
 Build and start the complete stack:

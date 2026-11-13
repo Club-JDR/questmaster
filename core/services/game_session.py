@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from config.constants import (
     GAME_STATUS_DRAFT,
+    HUMAN_TIMEFORMAT,
     MAX_SESSION_DURATION_HOURS,
     SESSION_REMINDER_HORIZON_HOURS,
 )
@@ -17,7 +18,7 @@ from core.extensions import cache, db
 from core.models import GameSession
 from core.repositories.game_session import GameSessionRepository
 from core.utils.scheduling import intervals_overlap
-from core.utils.timezone import APP_TIMEZONE, now_utc, to_utc
+from core.utils.timezone import APP_TIMEZONE, format_local, now_utc, to_utc
 
 if TYPE_CHECKING:
     from core.models import Game
@@ -29,21 +30,29 @@ class GameSessionService:
     """Service layer for GameSession operations.
 
     Handles session creation, deletion, updates, and conflict detection.
+    With ``notify=True``, the session embed posted in the game channel is
+    enqueued in the Discord outbox, in the same transaction as the change.
     """
 
     def __repr__(self) -> str:
         return f"<{self.__class__.__name__}>"
 
-    def __init__(self, repository=None):
-        self.repo = repository or GameSessionRepository()
+    def __init__(self, repository=None, outbox=None):
+        from core.services.discord_outbox import DiscordOutboxService
 
-    def create(self, game: Game, start: datetime, end: datetime) -> GameSession:
+        self.repo = repository or GameSessionRepository()
+        self.outbox = outbox or DiscordOutboxService()
+
+    def create(
+        self, game: Game, start: datetime, end: datetime, *, notify: bool = False
+    ) -> GameSession:
         """Create a new game session.
 
         Args:
             game: Game instance to add the session to.
             start: Session start datetime.
             end: Session end datetime.
+            notify: Announce the session in the game channel (``add-session`` embed).
 
         Returns:
             Created GameSession instance.
@@ -64,27 +73,43 @@ class GameSessionService:
         )
         self.repo.add(session)
         game.sessions.append(session)
+        if notify:
+            self.outbox.enqueue_game_embed(
+                game, "add-session", start=_human(start), end=_human(end)
+            )
         db.session.commit()
         logger.info(f"Session added for game {game.id} from {start} to {end}")
         self._invalidate_stats(game)
         return session
 
-    def delete(self, session: GameSession) -> None:
+    def delete(self, session: GameSession, *, notify: bool = False) -> None:
         """Delete a game session.
 
         Args:
             session: GameSession instance to delete.
+            notify: Announce the cancellation in the game channel (``del-session`` embed).
         """
         game = session.game
         game_id = session.game_id
         start = session.start
         end = session.end
         self.repo.delete(session)
+        if notify:
+            self.outbox.enqueue_game_embed(
+                game, "del-session", start=_human(start), end=_human(end)
+            )
         db.session.commit()
         logger.info(f"Session removed for game {game_id} from {start} to {end}")
         self._invalidate_stats(game)
 
-    def update(self, session: GameSession, new_start: datetime, new_end: datetime) -> GameSession:
+    def update(
+        self,
+        session: GameSession,
+        new_start: datetime,
+        new_end: datetime,
+        *,
+        notify: bool = False,
+    ) -> GameSession:
         """Update a session's start/end times.
 
         Recomputes ``reminder_sent``: the prior reminder decision no longer
@@ -94,6 +119,7 @@ class GameSessionService:
             session: Existing GameSession instance.
             new_start: New start datetime.
             new_end: New end datetime.
+            notify: Announce the new times in the game channel (``edit-session`` embed).
 
         Returns:
             Updated GameSession instance.
@@ -110,9 +136,19 @@ class GameSessionService:
                 "Session overlaps with an existing session.", game_id=game.id
             )
 
+        old_start, old_end = session.start, session.end
         session.start = new_start
         session.end = new_end
         session.reminder_sent = self._within_reminder_horizon(new_start)
+        if notify:
+            self.outbox.enqueue_game_embed(
+                game,
+                "edit-session",
+                start=_human(new_start),
+                end=_human(new_end),
+                old_start=_human(old_start),
+                old_end=_human(old_end),
+            )
         db.session.commit()
         logger.info(f"Session {session.id} updated to {new_start} - {new_end}")
         self._invalidate_stats(game)
@@ -149,14 +185,27 @@ class GameSessionService:
         """
         return to_utc(start) <= now_utc() + timedelta(hours=SESSION_REMINDER_HORIZON_HOURS)
 
-    def mark_reminder_sent(self, session: GameSession) -> None:
-        """Persist that a session's reminder was sent, so it is never sent twice.
+    def queue_reminders(self) -> int:
+        """Enqueue the reminder of every session entering the reminder horizon.
 
-        Args:
-            session: GameSession instance whose reminder was just sent.
+        Each reminder embed is enqueued in the same transaction that sets
+        ``reminder_sent``, so a reminder is never lost nor posted twice; the
+        outbox retries a failed send.
+
+        Returns:
+            Number of reminders enqueued.
         """
-        session.reminder_sent = True
+        sessions = self.get_sessions_needing_reminder()
+        for session in sessions:
+            self.outbox.enqueue_game_embed(
+                session.game,
+                "session-reminder",
+                start=_human(session.start),
+                end=_human(session.end),
+            )
+            session.reminder_sent = True
         db.session.commit()
+        return len(sessions)
 
     def get_by_id_or_404(self, session_id: int) -> GameSession:
         """Get session by ID or abort with 404.
@@ -328,3 +377,8 @@ class GameSessionService:
             if intervals_overlap(start_dt, end_dt, s.start, s.end):
                 return True
         return False
+
+
+def _human(value: datetime) -> str:
+    """Format a session time for a Discord embed (local wall clock)."""
+    return format_local(value, HUMAN_TIMEFORMAT)

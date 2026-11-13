@@ -10,6 +10,7 @@ QuestMaster exposes Flask CLI commands for common setup tasks. They are register
 | `flask setup-test-db` | Initialize and seed a test database (skips if already initialized) |
 | `flask sync-discord-commands` | Register/update the guild's Discord slash commands (see [Discord Bot](../discord-bot.md)) |
 | `flask clear-cache [target]` | Clear cached `Flask-Caching` data — the whole backend by default, or a single named target |
+| `flask drain-discord-outbox [--batch-size N]` | Run the due [Discord outbox](../admin.md#discord-tasks) tasks once (for a process without the scheduler) |
 
 ## Usage
 
@@ -28,6 +29,9 @@ flask clear-cache
 
 # Clear a single cached surface instead
 flask clear-cache calendar
+
+# Push the queued Discord actions now (no scheduler running locally)
+flask drain-discord-outbox
 ```
 
 ### `clear-cache` targets

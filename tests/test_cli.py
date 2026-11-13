@@ -1,4 +1,4 @@
-"""Tests for the `clear-cache` Flask CLI command and its shared dispatch table."""
+"""Tests for the Flask CLI commands (`clear-cache` dispatch table, outbox drain)."""
 
 from unittest.mock import patch
 
@@ -65,3 +65,18 @@ class TestClearCacheCommand:
 
         assert result.exit_code != 0
         assert "Invalid value" in result.output
+
+
+class TestDrainDiscordOutboxCommand:
+    """`flask drain-discord-outbox` runs one drain with the given batch size."""
+
+    def test_drains_once_and_reports_the_count(self, test_app):
+        with patch("core.services.discord_outbox.DiscordOutboxService") as mock_outbox_cls:
+            mock_outbox_cls.return_value.drain.return_value = 4
+            result = test_app.test_cli_runner().invoke(
+                args=["drain-discord-outbox", "--batch-size", "50"]
+            )
+
+        assert result.exit_code == 0, result.output
+        mock_outbox_cls.return_value.drain.assert_called_once_with(batch_size=50)
+        assert "Discord tasks executed: 4." in result.output

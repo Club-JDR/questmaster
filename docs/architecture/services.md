@@ -9,6 +9,10 @@ Services:
 - Raise domain-specific exceptions from `core.exceptions`
 - Call repositories for data access
 - Never access Flask `request` or `session` directly
+- Never call Discord after `commit()` to push state: enqueue the action in the
+  [Discord outbox](../admin.md#discord-tasks) before committing
+  (`self.outbox.enqueue_game_embed(...)`, `enqueue_grant_access(...)`, ...). Only reads,
+  `publish()` (outbox phase B) and person-composed messages call Discord inline
 
 ## Overview
 
@@ -17,10 +21,11 @@ Services:
 | `ChannelService` | [`ChannelRepository`](repositories.md#core.repositories.ChannelRepository) | [`Channel`](models.md#core.models.Channel) | Category management: size tracking/reconciliation, creating and auto-provisioning categories, and Discord channel cleanup |
 | `DiscordService` | [`Discord`](client.md#core.client.Discord) (client) | — | Discord API wrapper with dependency injection for testability |
 | `DiscordCommandService` | [`GameRepository`](repositories.md#core.repositories.GameRepository) (via `GameService`) | — | Dispatch Discord slash commands to QuestMaster actions (see [Discord Bot](../discord-bot.md)) |
+| `DiscordOutboxService` | [`DiscordTaskRepository`](repositories.md#core.repositories.DiscordTaskRepository) | [`DiscordTask`](models.md#core.models.DiscordTask) | Transactional Discord outbox: `enqueue*` adds tasks to the caller's transaction (no commit); `drain` (scheduler) runs them in per-game order with retries and dead-lettering; retry/cancel/prune for the admin page (see [Tâches Discord](../admin.md#discord-tasks)) |
 | `DiscordMessageService` | [`DiscordMessageRepository`](repositories.md#core.repositories.DiscordMessageRepository) | [`DiscordMessage`](models.md#core.models.DiscordMessage) | Compose/send/edit admin Discord messages (Discord-first, then persist) |
 | `GameService` | [`GameRepository`](repositories.md#core.repositories.GameRepository), [`GameViewerRepository`](repositories.md#core.repositories.GameViewerRepository) | [`Game`](models.md#core.models.Game), [`GameViewer`](models.md#core.models.GameViewer) | Complete game lifecycle — creation, publishing, registration, archival, Discord sync — plus the self-service spectator follow/unfollow toggle. "Branching" a campaign into a quick replacement one-shot (see below) is pure composition over `create()`/`publish()`/`register_player()`; no dedicated method |
 | `GameEventService` | [`GameEventRepository`](repositories.md#core.repositories.GameEventRepository) | [`GameEvent`](models.md#core.models.GameEvent) | Transaction-safe audit trail logging for games |
-| `GameSessionService` | [`GameSessionRepository`](repositories.md#core.repositories.GameSessionRepository) | [`GameSession`](models.md#core.models.GameSession) | Session CRUD with conflict detection and validation |
+| `GameSessionService` | [`GameSessionRepository`](repositories.md#core.repositories.GameSessionRepository) | [`GameSession`](models.md#core.models.GameSession) | Session CRUD with conflict detection and validation; `notify=True` enqueues the session embed, `queue_reminders()` the 24 h reminders |
 | `PermissionService` | [`PermissionGrantRepository`](repositories.md#core.repositories.PermissionGrantRepository) | [`PermissionGrant`](models.md#core.models.PermissionGrant) | RBAC: manage capability grants and resolve a user's effective (cached) permission set |
 | `StatsService` | [`GameRepository`](repositories.md#core.repositories.GameRepository) | [`Game`](models.md#core.models.Game) | Per-user dashboard agenda (MJ/joueur·euse/spectateur·ice roles) and all-time play statistics (cached, JSON-serialisable) |
 | `SpecialEventService` | [`SpecialEventRepository`](repositories.md#core.repositories.SpecialEventRepository) | [`SpecialEvent`](models.md#core.models.SpecialEvent) | Special event CRUD with uniqueness validation |

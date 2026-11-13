@@ -35,6 +35,7 @@ PERMISSIONS: list[Permission] = [
     Permission("game_event.view", "Consulter l'audit des annonces", "admin.list_game_events"),
     Permission("app_log.view", "Consulter les journaux applicatifs", "admin.list_app_logs"),
     Permission("discord.send", "Envoyer des messages Discord", "admin.list_discord_messages"),
+    Permission("discord_task.manage", "Gérer les tâches Discord", "admin.list_discord_tasks"),
     Permission("site.edit", "Rédiger le contenu du site (brouillons)", "admin.list_pages"),
     Permission("site.publish", "Publier le contenu du site", "admin.list_pages"),
     Permission("media.upload", "Gérer la médiathèque", "admin.list_media"),

@@ -1,0 +1,432 @@
+"""Transactional Discord outbox: enqueue Discord actions with the DB change, run them later.
+
+Services never call Discord after ``commit()`` for state-pushing actions. They
+enqueue a ``discord_task`` row *before* committing, so the task commits or rolls
+back with the change that caused it, and the scheduler's drain job executes it
+shortly after, retrying with backoff. See CONSOLIDATED_PLAN item L.
+
+Payloads hold stable identifiers only (game, user, message ids). Executors
+resolve a game's *current* role/channel at drain time, and treat a game that
+vanished meanwhile as "nothing left to do".
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from datetime import timedelta
+from typing import TYPE_CHECKING
+
+from config.constants import PLAYER_ROLE_PERMISSION
+from core.exceptions import DiscordAPIError, NotFoundError, ValidationError
+from core.extensions import db
+from core.models import DiscordTask, Game
+from core.repositories.base import Pagination
+from core.repositories.discord_task import DiscordTaskRepository
+from core.utils.timezone import now_utc
+
+if TYPE_CHECKING:
+    from core.services.discord import DiscordService
+
+logger = logging.getLogger(__name__)
+
+#: Tasks executed per drain run (the job runs every few seconds).
+DRAIN_BATCH_SIZE = 20
+#: Attempts before a task is dead-lettered (``failed``).
+MAX_ATTEMPTS = 8
+#: Delay before retry N (1-based); the last value repeats.
+RETRY_BACKOFF = (
+    timedelta(minutes=1),
+    timedelta(minutes=5),
+    timedelta(minutes=15),
+    timedelta(hours=1),
+    timedelta(hours=6),
+)
+#: ``done``/``cancelled`` tasks are kept this long for the admin page.
+DEFAULT_RETENTION_DAYS = 7
+#: Discord 4xx statuses worth retrying (timeout, rate limit); other 4xx are permanent.
+_RETRYABLE_CLIENT_STATUSES = frozenset({408, 429})
+#: Game embeds posted in the game's own channel (skipped when it has none).
+_CHANNEL_EMBEDS = frozenset(
+    {"add-session", "edit-session", "del-session", "register", "session-reminder"}
+)
+#: Keyword arguments a ``game_embed`` task may carry to ``send_game_embed``.
+_EMBED_KWARGS = ("player", "start", "end", "old_start", "old_end")
+
+
+# ---------------------------------------------------------------------------
+# Executors: (discord_service, payload) -> None. Raise to retry.
+# ---------------------------------------------------------------------------
+
+
+def _load_game(payload: dict) -> Game | None:
+    """Reload the task's game, or None (with a log line) if it was deleted."""
+    game = db.session.get(Game, payload["game_id"])
+    if game is None:
+        logger.info(f"Game {payload['game_id']} no longer exists; nothing to do")
+    return game
+
+
+def _ignore_missing(action: Callable, *args) -> None:
+    """Run a Discord removal, treating "already gone" (404) as success."""
+    try:
+        action(*args)
+    except DiscordAPIError as e:
+        if e.status_code != 404:
+            raise
+        logger.info(f"{getattr(action, '__name__', 'Discord call')}{args}: already gone")
+
+
+def _grant_game_access(discord: DiscordService, payload: dict) -> None:
+    """Give a player access to the game channel: role, or per-member overwrite."""
+    game = _load_game(payload)
+    if game is None:
+        return
+    user_id = payload["user_id"]
+    if not any(p.id == user_id for p in game.players):
+        logger.info(f"User {user_id} left game {game.id} before access was granted")
+        return
+    if game.role:
+        discord.add_role_to_user(user_id, game.role)
+        logger.info(f"Role {game.role} added to user {user_id}")
+    elif game.channel:
+        discord.set_channel_permission(game.channel, user_id, PLAYER_ROLE_PERMISSION)
+        logger.info(f"Channel permission granted to user {user_id} on {game.channel}")
+
+
+def _revoke_game_access(discord: DiscordService, payload: dict) -> None:
+    """Remove a player's access to the game channel: role, or per-member overwrite."""
+    game = _load_game(payload)
+    if game is None:
+        return
+    user_id = payload["user_id"]
+    if any(p.id == user_id for p in game.players):
+        logger.info(f"User {user_id} rejoined game {game.id}; keeping their access")
+        return
+    if game.role:
+        _ignore_missing(discord.remove_role_from_user, user_id, game.role)
+        logger.info(f"Role {game.role} removed from user {user_id}")
+    elif game.channel:
+        _ignore_missing(discord.delete_channel_permission, game.channel, user_id)
+        logger.info(f"Channel permission removed from user {user_id} on {game.channel}")
+
+
+def _send_game_embed(discord: DiscordService, payload: dict) -> None:
+    """Post (or, for the announcement, edit) a game embed from the game's current state."""
+    game = _load_game(payload)
+    if game is None:
+        return
+    embed_type = payload["embed_type"]
+    if embed_type == "annonce" and not game.msg_id:
+        # Only refreshes an existing announcement; posting it is publish()'s job.
+        logger.info(f"Game {game.id} has no announcement to refresh")
+        return
+    if embed_type in _CHANNEL_EMBEDS and not game.channel:
+        logger.warning(f"Game {game.id} has no channel; '{embed_type}' embed skipped")
+        return
+    kwargs = {key: payload[key] for key in _EMBED_KWARGS if payload.get(key) is not None}
+    discord.send_game_embed(game, embed_type=embed_type, **kwargs)
+    logger.info(f"'{embed_type}' embed sent for game {game.id}")
+
+
+def _sync_game_type(discord: DiscordService, payload: dict) -> None:
+    """After a type change: move the channel to a matching category, recolor the role."""
+    from core.services.channel import ChannelService
+
+    game = _load_game(payload)
+    if game is None:
+        return
+    ChannelService().move_game_channel(discord, game, game.type)
+    if game.role:
+        discord.update_role_color(game.role, Game.COLORS[game.type])
+        logger.info(f"Role {game.role} recolored for type '{game.type}'")
+
+
+def _delete_game_channel(discord: DiscordService, payload: dict) -> None:
+    """Delete an archived game's channel and free its category slot."""
+    from core.services.channel import ChannelService
+
+    ChannelService().release_game_channel(discord, payload["channel_id"])
+
+
+def _delete_role(discord: DiscordService, payload: dict) -> None:
+    """Delete an archived game's role."""
+    _ignore_missing(discord.delete_role, payload["role_id"])
+    logger.info(f"Role {payload['role_id']} deleted")
+
+
+def _delete_message(discord: DiscordService, payload: dict) -> None:
+    """Delete a Discord message (an archived game's announcement)."""
+    _ignore_missing(discord.delete_message, payload["message_id"], payload["channel_id"])
+    logger.info(f"Message {payload['message_id']} deleted")
+
+
+TASK_REGISTRY: dict[str, Callable[[DiscordService, dict], None]] = {
+    "grant_game_access": _grant_game_access,
+    "revoke_game_access": _revoke_game_access,
+    "game_embed": _send_game_embed,
+    "sync_game_type": _sync_game_type,
+    "delete_game_channel": _delete_game_channel,
+    "delete_role": _delete_role,
+    "delete_message": _delete_message,
+}
+
+
+def _is_permanent(exc: Exception) -> bool:
+    """Whether retrying cannot help (Discord rejected the request itself)."""
+    return (
+        isinstance(exc, DiscordAPIError)
+        and 400 <= exc.status_code < 500
+        and exc.status_code not in _RETRYABLE_CLIENT_STATUSES
+    )
+
+
+def _backoff(attempts: int) -> timedelta:
+    """Delay before the next try, after ``attempts`` failed ones."""
+    return RETRY_BACKOFF[min(attempts, len(RETRY_BACKOFF)) - 1]
+
+
+class DiscordOutboxService:
+    """Enqueue Discord actions inside the caller's transaction; drain them later.
+
+    ``enqueue*`` methods only add and flush — never commit — so the task rides
+    the calling service's transaction. ``drain`` (scheduler) and the admin
+    operations own their own commits.
+    """
+
+    def __init__(self, repository=None, discord_service=None):
+        self.repo = repository or DiscordTaskRepository()
+        self._discord = discord_service
+
+    @property
+    def discord(self) -> DiscordService:
+        """DiscordService used by the executors (created on first drain)."""
+        if self._discord is None:
+            from core.services.discord import DiscordService
+
+            self._discord = DiscordService()
+        return self._discord
+
+    # -- Enqueue (no commit) --------------------------------------------------
+
+    def enqueue(self, task_type: str, payload: dict, game_id: int | None = None) -> DiscordTask:
+        """Add a task to the current transaction (flushed, not committed).
+
+        Args:
+            task_type: Key of ``TASK_REGISTRY``.
+            payload: JSON-serializable executor arguments (stable ids only).
+            game_id: Game the task belongs to, for per-game ordering.
+
+        Returns:
+            The pending DiscordTask.
+
+        Raises:
+            ValueError: If ``task_type`` has no executor.
+        """
+        if task_type not in TASK_REGISTRY:
+            raise ValueError(f"Unknown Discord task type: {task_type}")
+        return self.repo.add(DiscordTask(task_type=task_type, payload=payload, game_id=game_id))
+
+    def enqueue_game_embed(self, game: Game, embed_type: str, **kwargs: str) -> DiscordTask:
+        """Enqueue a game embed, rendered from the game's state at drain time.
+
+        Args:
+            game: Game the embed is about.
+            embed_type: ``send_game_embed`` type (``annonce`` refreshes the announcement).
+            **kwargs: ``player``, ``start``, ``end``, ``old_start``, ``old_end`` (strings).
+
+        Returns:
+            The pending DiscordTask.
+
+        Raises:
+            ValueError: If an unsupported keyword argument is given.
+        """
+        unknown = set(kwargs) - set(_EMBED_KWARGS)
+        if unknown:
+            raise ValueError(f"Unsupported embed arguments: {sorted(unknown)}")
+        payload = {"game_id": game.id, "embed_type": embed_type, **kwargs}
+        return self.enqueue("game_embed", payload, game_id=game.id)
+
+    def enqueue_grant_access(self, game: Game, user_id: str) -> DiscordTask:
+        """Enqueue granting a player access to the game channel.
+
+        Args:
+            game: Game the player joined.
+            user_id: Discord ID of the player.
+
+        Returns:
+            The pending DiscordTask.
+        """
+        payload = {"game_id": game.id, "user_id": user_id}
+        return self.enqueue("grant_game_access", payload, game_id=game.id)
+
+    def enqueue_revoke_access(self, game: Game, user_id: str) -> DiscordTask:
+        """Enqueue removing a player's access to the game channel.
+
+        Args:
+            game: Game the player left.
+            user_id: Discord ID of the player.
+
+        Returns:
+            The pending DiscordTask.
+        """
+        payload = {"game_id": game.id, "user_id": user_id}
+        return self.enqueue("revoke_game_access", payload, game_id=game.id)
+
+    # -- Drain (scheduler) ----------------------------------------------------
+
+    def drain(self, batch_size: int = DRAIN_BATCH_SIZE) -> int:
+        """Execute due tasks one by one, each in its own transaction.
+
+        Args:
+            batch_size: Maximum number of tasks executed in this run.
+
+        Returns:
+            Number of tasks executed (successfully or not).
+        """
+        processed = 0
+        while processed < batch_size:
+            task = self.repo.claim_next_due(now_utc())
+            if task is None:
+                db.session.rollback()  # end the read transaction
+                break
+            self._execute(task)
+            processed += 1
+        return processed
+
+    def _execute(self, task: DiscordTask) -> None:
+        """Run one claimed task and record the outcome (commits).
+
+        Args:
+            task: Locked pending task.
+        """
+        task_id, task_type, payload = task.id, task.task_type, dict(task.payload)
+        try:
+            TASK_REGISTRY[task_type](self.discord, payload)
+        except Exception as exc:  # any failure (bug included) is recorded on the task, never lost
+            db.session.rollback()  # drop the executor's partial DB work
+            task = self.repo.get_by_id(task_id)
+            self._record_failure(task, exc)
+        else:
+            task.status = "done"
+            task.attempts += 1
+            task.last_error = None
+            task.completed_at = now_utc()
+        db.session.commit()
+
+    def _record_failure(self, task: DiscordTask, exc: Exception) -> None:
+        """Schedule a retry with backoff, or dead-letter the task.
+
+        Args:
+            task: Task whose execution just failed.
+            exc: The failure.
+        """
+        task.attempts += 1
+        task.last_error = f"{type(exc).__name__}: {exc}"[:2000]
+        if _is_permanent(exc) or task.attempts >= MAX_ATTEMPTS:
+            task.status = "failed"
+            task.completed_at = now_utc()
+            logger.error(
+                f"Discord task {task.id} ({task.task_type}, game {task.game_id}) failed "
+                f"permanently after {task.attempts} attempt(s): {task.last_error}"
+            )
+            return
+        task.next_attempt_at = now_utc() + _backoff(task.attempts)
+        logger.warning(
+            f"Discord task {task.id} ({task.task_type}, game {task.game_id}) failed, "
+            f"retry {task.attempts}/{MAX_ATTEMPTS - 1} at {task.next_attempt_at}: "
+            f"{task.last_error}",
+            exc_info=not isinstance(exc, DiscordAPIError),
+        )
+
+    # -- Retention + admin ----------------------------------------------------
+
+    def prune(self, retention_days: int = DEFAULT_RETENTION_DAYS) -> int:
+        """Delete ``done``/``cancelled`` tasks older than the retention window and commit.
+
+        Args:
+            retention_days: Finished tasks older than this many days are deleted.
+
+        Returns:
+            Number of deleted rows.
+        """
+        deleted = self.repo.prune_finished(now_utc() - timedelta(days=retention_days))
+        db.session.commit()
+        return deleted
+
+    def list_paginated(
+        self, page: int = 1, per_page: int = 25, status: str | None = None
+    ) -> Pagination:
+        """Get a page of tasks, newest first.
+
+        Args:
+            page: Page number (1-based).
+            per_page: Items per page.
+            status: Keep only tasks in this status, when given.
+
+        Returns:
+            Pagination of DiscordTask instances.
+        """
+        return self.repo.paginate_by_status(page=page, per_page=per_page, status=status)
+
+    def count_by_status(self) -> dict[str, int]:
+        """Count tasks per status.
+
+        Returns:
+            Mapping of status to number of tasks.
+        """
+        return self.repo.count_by_status()
+
+    def _get(self, task_id: int) -> DiscordTask:
+        task = self.repo.get_by_id(task_id)
+        if task is None:
+            raise NotFoundError(
+                "Discord task not found", resource_type="DiscordTask", resource_id=task_id
+            )
+        return task
+
+    def retry(self, task_id: int) -> DiscordTask:
+        """Put a task back in the queue to run as soon as possible, attempts reset.
+
+        Args:
+            task_id: Task primary key.
+
+        Returns:
+            The pending task.
+
+        Raises:
+            NotFoundError: If the task does not exist.
+            ValidationError: If the task already succeeded.
+        """
+        task = self._get(task_id)
+        if task.status == "done":
+            raise ValidationError("A completed task cannot be retried.", field="status")
+        task.status = "pending"
+        task.attempts = 0
+        task.next_attempt_at = now_utc()
+        task.completed_at = None
+        db.session.commit()
+        logger.info(f"Discord task {task.id} ({task.task_type}) requeued")
+        return task
+
+    def cancel(self, task_id: int) -> DiscordTask:
+        """Give up on a pending or dead-lettered task.
+
+        Args:
+            task_id: Task primary key.
+
+        Returns:
+            The cancelled task.
+
+        Raises:
+            NotFoundError: If the task does not exist.
+            ValidationError: If the task is already done or cancelled.
+        """
+        task = self._get(task_id)
+        if task.status not in ("pending", "failed"):
+            raise ValidationError("Only pending or failed tasks can be cancelled.", field="status")
+        task.status = "cancelled"
+        task.completed_at = now_utc()
+        db.session.commit()
+        logger.info(f"Discord task {task.id} ({task.task_type}) cancelled")
+        return task

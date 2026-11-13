@@ -1,4 +1,4 @@
-"""Flask CLI commands for Discord slash-command management and cache maintenance."""
+"""Flask CLI commands: Discord slash commands and outbox, cache maintenance."""
 
 from collections.abc import Callable
 
@@ -300,3 +300,21 @@ def clear_cache(target: str):
     """
     clear_cache_target(target)
     click.echo(f"Cache cleared: {target}.")
+
+
+@click.command("drain-discord-outbox")
+@click.option(
+    "--batch-size", default=200, show_default=True, help="Maximum number of tasks to run."
+)
+@with_appcontext
+def drain_discord_outbox_command(batch_size: int):
+    """Run the due Discord outbox tasks now, once.
+
+    The scheduler drains the outbox every few seconds; this is for a process
+    without it (local ``flask run`` without ``QM_RUN_SCHEDULER=1``) or for an
+    operator who wants the queue flushed right away.
+    """
+    from core.services.discord_outbox import DiscordOutboxService
+
+    processed = DiscordOutboxService().drain(batch_size=batch_size)
+    click.echo(f"Discord tasks executed: {processed}.")

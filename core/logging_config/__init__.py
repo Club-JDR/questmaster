@@ -74,6 +74,9 @@ DEFAULT_MODULE_LEVELS = {
     "urllib3": "WARNING",
     "sqlalchemy": "WARNING",
     "sqlalchemy.engine": "WARNING",
+    # The Discord outbox drain runs every 5 s: its "Running job"/"executed
+    # successfully" lines would flood app_log. The drain logs its own work.
+    "apscheduler.executors.outbox": "WARNING",
 }
 
 

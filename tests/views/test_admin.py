@@ -14,6 +14,7 @@ from core.models import (
     AppSetting,
     Channel,
     DiscordMessage,
+    DiscordTask,
     Game,
     GameEvent,
     Infraction,
@@ -52,6 +53,7 @@ ADMIN_LIST_ROUTES = [
     "/admin/game-events/",
     "/admin/app-logs/",
     "/admin/discord/",
+    "/admin/discord/tasks/",
     "/admin/infractions/",
     "/admin/settings/",
 ]
@@ -1195,6 +1197,73 @@ def test_app_logs_visible_to_delegated_user(test_app, db_session):
     """A non-admin holding ``app_log.view`` can reach the page."""
     client = _delegated_client(test_app, ["app_log.view"])
     assert client.get("/admin/app-logs/").status_code == 200
+
+
+# -- Discord outbox tasks ------------------------------------------------------
+
+
+def _discord_task(db_session, status="failed", **fields):
+    game = GameFactory(db_session)
+    task = DiscordTask(
+        task_type="game_embed",
+        payload={"game_id": game.id, "embed_type": "register", "player": "123"},
+        game_id=game.id,
+        status=status,
+        last_error=fields.pop("last_error", "DiscordAPIError: [403] Missing Permissions"),
+        **fields,
+    )
+    db_session.add(task)
+    db_session.commit()
+    return task, game
+
+
+def test_discord_tasks_list_renders(admin_client, db_session):
+    task, game = _discord_task(db_session)
+    body = admin_client.get("/admin/discord/tasks/").data.decode()
+    assert "Tâches Discord" in body
+    assert game.name in body
+    assert "Missing Permissions" in body
+    assert f"Réessayer la tâche {task.id}" in body
+
+
+def test_discord_tasks_filter_by_status(admin_client, db_session):
+    task, _ = _discord_task(db_session, status="done", last_error=None)
+    body = admin_client.get("/admin/discord/tasks/?status=failed").data.decode()
+    assert f"Réessayer la tâche {task.id}" not in body
+    # An unknown status falls back to the unfiltered list.
+    assert admin_client.get("/admin/discord/tasks/?status=bogus").status_code == 200
+
+
+def test_discord_task_retry(admin_client, db_session, mock_csrf):
+    task, _ = _discord_task(db_session, attempts=8)
+    response = admin_client.post(
+        f"/admin/discord/tasks/{task.id}/retry",
+        data={"status": "failed", "page": "1"},
+        follow_redirects=True,
+    )
+    assert "Tâche remise en file" in response.data.decode()
+    db_session.refresh(task)
+    assert (task.status, task.attempts) == ("pending", 0)
+
+
+def test_discord_task_cancel(admin_client, db_session, mock_csrf):
+    task, _ = _discord_task(db_session)
+    response = admin_client.post(f"/admin/discord/tasks/{task.id}/cancel", follow_redirects=True)
+    assert "Tâche abandonnée." in response.data.decode()
+    db_session.refresh(task)
+    assert task.status == "cancelled"
+
+
+def test_discord_task_cancel_done_task_flashes_french_message(admin_client, db_session, mock_csrf):
+    task, _ = _discord_task(db_session, status="done", last_error=None)
+    response = admin_client.post(f"/admin/discord/tasks/{task.id}/cancel", follow_redirects=True)
+    assert "Seule une tâche en attente ou en échec" in response.data.decode()
+
+
+def test_discord_tasks_visible_to_delegated_user(test_app, db_session):
+    """A non-admin holding ``discord_task.manage`` can reach the page."""
+    client = _delegated_client(test_app, ["discord_task.manage"])
+    assert client.get("/admin/discord/tasks/").status_code == 200
 
 
 # -- Search & pagination -----------------------------------------------------

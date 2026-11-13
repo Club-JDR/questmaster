@@ -27,6 +27,7 @@ Models define:
 | `Vtt` | A virtual tabletop tool (e.g. Foundry, Roll20) |
 | `AppSetting` | A runtime configuration override (and the managed postable-channel list) |
 | `DiscordMessage` | A message (content, embeds and/or link buttons) sent to Discord from the admin panel |
+| `DiscordTask` | A Discord action waiting in (or done by) the transactional outbox: type, JSON payload of stable ids, game, status, attempts, next attempt, last error |
 | `PermissionGrant` | An RBAC grant: one capability granted to a Discord role or an individual user |
 | `AppLog` | A persisted application log record written by the database log handler |
 | `Infraction` | A moderation entry against a user (note, reminder or warning, by integer severity) |

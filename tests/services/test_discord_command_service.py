@@ -49,6 +49,7 @@ from core.services.discord_command import (
     MSG_UNKNOWN_COMMAND,
     DiscordCommandService,
 )
+from core.services.discord_outbox import DiscordOutboxService
 from core.services.game import GameService
 from core.services.game_session import GameSessionService
 from core.services.user import UserService
@@ -84,7 +85,9 @@ def command_service(mock_discord):
     """DiscordCommandService with mocked Discord + user services."""
     return DiscordCommandService(
         game_service=GameService(discord_service=mock_discord),
-        session_service=GameSessionService(),
+        session_service=GameSessionService(
+            outbox=DiscordOutboxService(discord_service=mock_discord)
+        ),
         discord_service=mock_discord,
         user_service=Mock(spec=UserService),
     )
@@ -291,6 +294,7 @@ class TestAjouterSession:
         assert content == MSG_SESSION_ADDED
         assert len(channel_game.sessions) == 1
         assert channel_game.sessions[0].start == to_utc(datetime(2030, 9, 1, 20, 0))
+        command_service.sessions.outbox.drain()
         mock_discord.send_game_embed.assert_called_once()
         assert mock_discord.send_game_embed.call_args.kwargs["embed_type"] == "add-session"
 
@@ -400,6 +404,7 @@ class TestEditerSession:
         assert content == MSG_SESSION_EDITED
         assert session.start == to_utc(datetime(2030, 9, 2, 20, 0))
         assert session.end == to_utc(datetime(2030, 9, 2, 23, 0))
+        command_service.sessions.outbox.drain()
         mock_discord.send_game_embed.assert_called_once()
         assert mock_discord.send_game_embed.call_args.kwargs["embed_type"] == "edit-session"
 
@@ -486,6 +491,7 @@ class TestSupprimerSession:
 
         assert content == MSG_SESSION_DELETED
         assert len(channel_game.sessions) == 0
+        command_service.sessions.outbox.drain()
         mock_discord.send_game_embed.assert_called_once()
         assert mock_discord.send_game_embed.call_args.kwargs["embed_type"] == "del-session"
 

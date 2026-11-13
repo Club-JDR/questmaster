@@ -1,0 +1,131 @@
+{% extends 'admin/base.html' %}
+{% import 'admin/_macros.html' as ui %}
+
+{% block admin_content %}
+{{ ui.header('Tâches Discord', 'ph-queue') }}
+
+<p class="text-sm text-base-content/70 mb-4 max-w-3xl">
+  Les actions Discord déclenchées par QuestMaster (accès aux salons, messages, nettoyage à
+  l'archivage) sont exécutées en arrière-plan, dans l'ordre, et réessayées en cas d'erreur.
+  Une tâche en <strong>échec</strong> a épuisé ses tentatives ou a été refusée par Discord :
+  corrigez la cause puis réessayez-la, ou abandonnez-la.
+</p>
+
+{% set status_badges = {
+  'pending': 'badge-info',
+  'failed': 'badge-error',
+  'done': 'badge-success',
+  'cancelled': 'badge-ghost'
+} %}
+
+<nav class="flex flex-wrap gap-2 mb-4" aria-label="Filtrer par statut">
+  <a href="{{ url_for('admin.list_discord_tasks') }}"
+     class="btn btn-sm {{ 'btn-primary' if not status else 'btn-ghost' }}"
+     {{ 'aria-current=page' if not status }}>
+    Toutes
+  </a>
+  {% for key, label in status_labels.items() %}
+  <a href="{{ url_for('admin.list_discord_tasks', status=key) }}"
+     class="btn btn-sm gap-2 {{ 'btn-primary' if status == key else 'btn-ghost' }}"
+     {{ 'aria-current=page' if status == key }}>
+    {{ label }}
+    <span class="badge badge-sm {{ status_badges[key] }}">{{ counts.get(key, 0) }}</span>
+  </a>
+  {% endfor %}
+</nav>
+
+<div class="card bg-base-100 shadow-md overflow-x-auto">
+  <table class="table table-zebra table-sm">
+    <thead>
+      <tr>
+        <th scope="col">#</th>
+        <th scope="col">Action</th>
+        <th scope="col">Annonce</th>
+        <th scope="col">Statut</th>
+        <th scope="col">Tentatives</th>
+        <th scope="col">Créée</th>
+        <th scope="col">Prochain essai / fin</th>
+        <th scope="col">Dernière erreur</th>
+        <th scope="col"><span class="sr-only">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for task in pagination.items %}
+      <tr>
+        <td class="font-mono text-xs">{{ task.id }}</td>
+        <td class="text-sm">
+          {{ task_type_labels.get(task.task_type, task.task_type) }}
+          {% if task.task_type == 'game_embed' %}
+          <span class="text-base-content/70">
+            ({{ embed_type_labels.get(task.payload.get('embed_type'), task.payload.get('embed_type')) }})
+          </span>
+          {% endif %}
+          {% if task.payload.get('user_id') %}
+          <span class="block font-mono text-xs text-base-content/70">{{ task.payload.user_id }}</span>
+          {% endif %}
+        </td>
+        <td class="text-sm">
+          {% if task.game %}
+          <a class="link" href="{{ url_for('annonces.get_game_details', slug=task.game.slug) }}">{{ task.game.name }}</a>
+          {% elif task.game_id %}
+          #{{ task.game_id }}
+          {% else %}
+          <span class="text-base-content/70">—</span>
+          {% endif %}
+        </td>
+        <td>
+          <span class="badge badge-sm {{ status_badges.get(task.status, 'badge-outline') }}">
+            {{ status_labels.get(task.status, task.status) }}
+          </span>
+        </td>
+        <td class="text-sm">{{ task.attempts }}</td>
+        <td class="whitespace-nowrap text-xs">{{ task.created_at|format_datetime('%d/%m %H:%M:%S') }}</td>
+        <td class="whitespace-nowrap text-xs">
+          {% if task.status == 'pending' %}
+          {{ task.next_attempt_at|format_datetime('%d/%m %H:%M:%S') }}
+          {% elif task.completed_at %}
+          {{ task.completed_at|format_datetime('%d/%m %H:%M:%S') }}
+          {% endif %}
+        </td>
+        <td class="text-xs break-all max-w-sm">
+          {% if task.last_error %}
+          <span class="line-clamp-2" title="{{ task.last_error }}">{{ task.last_error }}</span>
+          {% else %}
+          <span class="text-base-content/70">—</span>
+          {% endif %}
+        </td>
+        <td class="whitespace-nowrap">
+          {% if task.status != 'done' %}
+          <form method="post" action="{{ url_for('admin.retry_discord_task', task_id=task.id) }}" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="status" value="{{ status }}">
+            <input type="hidden" name="page" value="{{ pagination.page }}">
+            <button type="submit" class="btn btn-ghost btn-xs"
+                    aria-label="Réessayer la tâche {{ task.id }}" title="Réessayer">
+              <i class="ph ph-arrow-clockwise" aria-hidden="true"></i>
+            </button>
+          </form>
+          {% endif %}
+          {% if task.status in ('pending', 'failed') %}
+          <form method="post" action="{{ url_for('admin.cancel_discord_task', task_id=task.id) }}" class="inline"
+                onsubmit="return confirm('Abandonner cette tâche ? Discord ne sera pas mis à jour.');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="status" value="{{ status }}">
+            <input type="hidden" name="page" value="{{ pagination.page }}">
+            <button type="submit" class="btn btn-ghost btn-xs text-error-accent"
+                    aria-label="Abandonner la tâche {{ task.id }}" title="Abandonner">
+              <i class="ph ph-x-circle" aria-hidden="true"></i>
+            </button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}
+      {{ ui.empty_row(9, 'Aucune tâche.') }}
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{{ ui.pager(pagination, extra={'status': status} if status else {}) }}
+{% endblock %}

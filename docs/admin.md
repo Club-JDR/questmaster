@@ -41,6 +41,7 @@ delegated user (— = admins only).
 | Communauté | Badges | `/admin/trophies/` | `trophy.manage` | CRUD for trophy **definitions** |
 | Discord | Catégories (salons) | `/admin/channels/` | `channel.manage` | Manage Discord channel categories — create, auto-provision, reconcile sizes (see below) |
 | Discord | Messages Discord | `/admin/discord/` | `discord.send` | Manage postable channels; compose, send, edit and delete Discord messages (see below) |
+| Discord | Tâches Discord | `/admin/discord/tasks/` | `discord_task.manage` | The Discord outbox queue: pending, failed, done and cancelled tasks; retry or cancel one (see below) |
 | Site | Pages | `/admin/site/pages/` | `site.edit` | Public site pages (one level of sub-pages), with redirections at `/admin/site/redirects/` (see [Public site content](#public-site-content)) |
 | Site | Actualités | `/admin/site/posts/` | `site.edit` | Public site news articles |
 | Site | Médiathèque | `/admin/media/` | `media.upload` | Upload, describe and delete images and PDFs used by the site, systems and VTTs |
@@ -218,6 +219,34 @@ Behaviour and guarantees (implemented in `DiscordMessageService`, which wraps
   already deleted on Discord, keeping the admin list consistent.
 - **Channels are validated.** The target must be one of the configured postable channels;
   a free-typed or unknown channel ID is rejected.
+
+## Discord Tasks
+
+The Discord actions QuestMaster triggers on its own (channel access on registration and
+unregistration, announcement refreshes, session embeds and reminders, channel/role/
+announcement deletion on archive) go through a **transactional outbox**: each one is stored
+as a `discord_task` row in the same database transaction as the change that causes it, then
+executed in the background by the scheduler (every 5 seconds). A change that is rolled back
+leaves no task, and a committed one is always eventually pushed to Discord.
+
+- **Order.** Tasks run oldest first. A game's tasks run strictly in order: while one is
+  waiting for a retry, the game's later tasks wait too (an unregistration never overtakes
+  the registration it follows). Tasks of different games are independent.
+- **Retries.** A failure is retried after 1 min, 5 min, 15 min, 1 h, then every 6 h, up to 8
+  attempts. A request Discord rejects for good (any 4xx other than 408/429, e.g. *Missing
+  Permissions*) is not retried.
+- **Dead letters.** A task out of attempts (or rejected) is **Échec** and logged as an error.
+  It no longer holds back its game's later tasks. Fix the cause, then **Réessayer** (back in
+  the queue, attempts reset) or **Abandonner** it.
+- **Retention.** Done and cancelled tasks are deleted after 7 days by a daily job; failed
+  ones stay until handled.
+- **Not in the outbox (yet).** Publishing still creates the role, channel and announcement
+  during the request (outbox phase B), and the messages a person writes (alerts, player
+  notifications, admin messages) are sent right away so the author gets a real
+  sent/failed answer.
+
+Without a running scheduler (`QM_RUN_SCHEDULER=1`) the queue is not drained;
+`flask drain-discord-outbox` runs it once by hand.
 
 ## Public site content
 

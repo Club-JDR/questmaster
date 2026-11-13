@@ -93,6 +93,12 @@ ADMIN_GROUPS = [
                 "icon": "ph-paper-plane-tilt",
                 "permission": "discord.send",
             },
+            {
+                "endpoint": "admin.list_discord_tasks",
+                "label": "Tâches Discord",
+                "icon": "ph-queue",
+                "permission": "discord_task.manage",
+            },
         ],
     },
     {
@@ -251,6 +257,7 @@ from qm.views.admin import (  # noqa: E402,F401
     brand,
     channels,
     discord_messages,
+    discord_tasks,
     game_events,
     games,
     infractions,

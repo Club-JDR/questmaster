@@ -12,7 +12,6 @@ from config.constants import (
     PLAYER_ROLE_PERMISSION,
 )
 from core.exceptions import (
-    DiscordAPIError,
     DuplicateRegistrationError,
     GameClosedError,
     GameFullError,
@@ -616,6 +615,7 @@ class TestGameService:
         }
 
         game = game_service.update(sample_game.slug, data)
+        game_service.outbox.drain()
 
         assert game.type == "campaign"
         mock_discord.update_channel_parent.assert_called_once_with(
@@ -664,6 +664,7 @@ class TestGameService:
         }
 
         game = game_service.update(sample_game.slug, data)
+        game_service.outbox.drain()
 
         assert game.type == "oneshot"
         mock_discord.update_channel_parent.assert_called_once_with(
@@ -709,6 +710,7 @@ class TestGameService:
         }
 
         game = game_service.update(sample_game.slug, data)
+        game_service.outbox.drain()
 
         assert game.type == "oneshot"
         mock_discord.update_channel_parent.assert_not_called()
@@ -752,6 +754,7 @@ class TestGameService:
         }
 
         game = game_service.update(sample_game.slug, data)
+        game_service.outbox.drain()
 
         assert game.type == "oneshot"
         assert game.special_event_id == event.id
@@ -797,6 +800,7 @@ class TestGameService:
         }
 
         game = game_service.update(sample_game.slug, data)
+        game_service.outbox.drain()
 
         assert game.type == "campaign"
         mock_discord.update_channel_parent.assert_called_once()
@@ -927,8 +931,12 @@ class TestGameService:
         game = game_service.get_by_slug(sample_game.slug)
         assert game.status == "archived"
         assert game.trophies_awarded is False
-        mock_discord.delete_role.assert_called_once()
-        mock_discord.delete_channel.assert_called_once()
+        mock_discord.delete_channel.assert_not_called()  # not before the drain
+
+        game_service.outbox.drain()
+
+        mock_discord.delete_channel.assert_called_once_with("channel_456")
+        mock_discord.delete_role.assert_called_once_with("role_123")
 
     def test_archive_game_persists_trophies_awarded(
         self, db_session, sample_game, mock_discord, game_service
@@ -1169,12 +1177,20 @@ class TestGameService:
     ):
         sample_game.status = "open"
         sample_game.role = "role_123"
+        sample_game.channel = "channel_123"
         db_session.commit()
 
         game = game_service.register_player(sample_game.slug, regular_user.id, force=False)
 
         assert regular_user in game.players
+        mock_discord.add_role_to_user.assert_not_called()  # not before the drain
+
+        game_service.outbox.drain()
+
         mock_discord.add_role_to_user.assert_called_once_with(regular_user.id, "role_123")
+        mock_discord.send_game_embed.assert_called_once_with(
+            game, embed_type="register", player=regular_user.id
+        )
 
     def test_register_player_duplicate(self, db_session, sample_game, regular_user, game_service):
         sample_game.status = "open"
@@ -1368,6 +1384,7 @@ class TestGameService:
         db_session.commit()
 
         game = game_service.unregister_player(sample_game.slug, regular_user.id)
+        game_service.outbox.drain()
 
         assert regular_user not in game.players
         mock_discord.remove_role_from_user.assert_called_once_with(regular_user.id, "role_123")
@@ -1417,50 +1434,6 @@ class TestGameService:
 class TestGameServicePrivateHelpers:
     """Tests for GameService private helper error paths."""
 
-    def test_cleanup_discord_resources_channel_failure_still_deletes_role(
-        self, db_session, sample_game, mock_discord
-    ):
-        """When channel deletion fails, role deletion still proceeds."""
-        mock_discord.delete_channel.side_effect = DiscordAPIError(
-            "Channel not found", status_code=404
-        )
-        mock_channel_service = Mock()
-
-        service = GameService(
-            discord_service=mock_discord,
-            channel_service=mock_channel_service,
-        )
-
-        sample_game.channel = "channel_123"
-        sample_game.role = "role_456"
-
-        # Should not raise — errors are caught and logged
-        service._cleanup_discord_resources(sample_game)
-
-        mock_discord.delete_channel.assert_called_once_with("channel_123")
-        mock_discord.delete_role.assert_called_once_with("role_456")
-
-    def test_cleanup_discord_resources_role_failure_does_not_propagate(
-        self, db_session, sample_game, mock_discord
-    ):
-        """When role deletion fails, no exception propagates."""
-        mock_discord.delete_role.side_effect = DiscordAPIError("Role not found", status_code=404)
-        mock_channel_service = Mock()
-
-        service = GameService(
-            discord_service=mock_discord,
-            channel_service=mock_channel_service,
-        )
-
-        sample_game.channel = "channel_123"
-        sample_game.role = "role_456"
-
-        # Should not raise
-        service._cleanup_discord_resources(sample_game)
-
-        mock_discord.delete_channel.assert_called_once_with("channel_123")
-        mock_discord.delete_role.assert_called_once_with("role_456")
-
     def test_award_game_trophies_skips_on_error(self, db_session, sample_game):
         """A recipient's award failure is logged, not raised, and reported via the return value."""
         mock_trophy_service = Mock()
@@ -1495,34 +1468,6 @@ class TestGameServicePrivateHelpers:
 
         assert result is False
         assert mock_trophy_service.award.call_count == 2
-
-    def test_delete_game_message_logs_on_failure(self, db_session, sample_game, mock_discord):
-        """Discord message deletion failure is logged but doesn't propagate."""
-        mock_discord.delete_message.side_effect = DiscordAPIError(
-            "Message not found", status_code=404
-        )
-
-        service = GameService(discord_service=mock_discord)
-
-        sample_game.msg_id = "msg_to_delete"
-        db_session.commit()
-
-        # Should not raise
-        service._delete_game_message(sample_game)
-
-        mock_discord.delete_message.assert_called_once()
-        # msg_id should NOT be cleared since deletion failed
-        assert sample_game.msg_id == "msg_to_delete"
-
-    def test_delete_game_message_skips_when_no_msg_id(self, db_session, sample_game, mock_discord):
-        """When game has no msg_id, deletion is skipped entirely."""
-        service = GameService(discord_service=mock_discord)
-
-        sample_game.msg_id = None
-
-        service._delete_game_message(sample_game)
-
-        mock_discord.delete_message.assert_not_called()
 
     def test_is_player_true(self, db_session, sample_game, game_service, regular_user):
         """is_player returns True when user is in the players list."""
@@ -1648,6 +1593,7 @@ class TestGameServiceDirectPermissions:
         db_session.commit()
 
         game_service.register_player(sample_game.slug, regular_user.id, force=False)
+        game_service.outbox.drain()
 
         mock_discord.set_channel_permission.assert_called_once_with(
             "channel_123", regular_user.id, PLAYER_ROLE_PERMISSION
@@ -1665,23 +1611,24 @@ class TestGameServiceDirectPermissions:
         db_session.commit()
 
         game_service.unregister_player(sample_game.slug, regular_user.id)
+        game_service.outbox.drain()
 
         mock_discord.delete_channel_permission.assert_called_once_with(
             "channel_123", regular_user.id
         )
         mock_discord.remove_role_from_user.assert_not_called()
 
-    def test_cleanup_skips_role_deletion_when_no_role(self, db_session, sample_game, mock_discord):
-        """Cleanup deletes the channel but no role for direct-permission games."""
-        mock_channel_service = Mock()
-        service = GameService(
-            discord_service=mock_discord,
-            channel_service=mock_channel_service,
-        )
+    def test_archive_skips_role_deletion_when_no_role(
+        self, db_session, sample_game, mock_discord, game_service
+    ):
+        """Archiving a direct-permission game deletes the channel but no role."""
+        sample_game.status = "closed"
         sample_game.channel = "channel_123"
         sample_game.role = None
+        db_session.commit()
 
-        service._cleanup_discord_resources(sample_game)
+        game_service.archive(sample_game.slug, award_trophies=False)
+        game_service.outbox.drain()
 
         mock_discord.delete_channel.assert_called_once_with("channel_123")
         mock_discord.delete_role.assert_not_called()

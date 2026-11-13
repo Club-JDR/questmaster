@@ -5,10 +5,12 @@ from unittest.mock import patch
 
 import pytest
 
+from config.constants import HUMAN_TIMEFORMAT
 from core.exceptions import SessionConflictError, ValidationError
 from core.models import GameSession
+from core.repositories.discord_task import DiscordTaskRepository
 from core.services.game_session import GameSessionService
-from core.utils.timezone import APP_TIMEZONE
+from core.utils.timezone import APP_TIMEZONE, format_local
 
 
 class TestGameSessionService:
@@ -299,23 +301,89 @@ class TestGetSessionsNeedingReminder:
         service = GameSessionService()
         sample_game.status = "open"
         session = self._create_upcoming(service, sample_game)
-        service.mark_reminder_sent(session)
+        session.reminder_sent = True
+        db_session.commit()
 
         due = service.get_sessions_needing_reminder(horizon_hours=self.LOOKAHEAD_HOURS)
 
         assert not any(s.id == session.id for s in due)
 
 
-class TestMarkReminderSent:
-    def test_persists_reminder_sent(self, db_session, sample_game):
+class TestQueueReminders:
+    def test_enqueues_reminder_and_sets_flag_together(self, db_session, sample_game):
+        service = GameSessionService()
+        sample_game.status = "open"
+        sample_game.channel = "channel_123"
+        now = datetime.now(timezone.utc)
+        session = service.create(
+            sample_game, now + timedelta(days=5), now + timedelta(days=5, hours=3)
+        )
+        # Move it inside the reminder horizon without recomputing the flag.
+        session.start = now + timedelta(hours=2)
+        session.end = now + timedelta(hours=5)
+        db_session.commit()
+        assert session.reminder_sent is False
+
+        assert service.queue_reminders() >= 1
+
+        assert db_session.get(GameSession, session.id).reminder_sent is True
+        tasks = DiscordTaskRepository().list_for_game(sample_game.id)
+        assert [(t.task_type, t.payload["embed_type"]) for t in tasks] == [
+            ("game_embed", "session-reminder")
+        ]
+        assert tasks[0].payload["start"] == format_local(session.start, HUMAN_TIMEFORMAT)
+
+    def test_reminder_not_queued_twice(self, db_session, sample_game):
         service = GameSessionService()
         sample_game.status = "open"
         now = datetime.now(timezone.utc)
         session = service.create(
             sample_game, now + timedelta(days=5), now + timedelta(days=5, hours=3)
         )
-        assert session.reminder_sent is False
+        session.start = now + timedelta(hours=2)
+        session.end = now + timedelta(hours=5)
+        db_session.commit()
 
-        service.mark_reminder_sent(session)
+        service.queue_reminders()
+        service.queue_reminders()
 
-        assert db_session.get(GameSession, session.id).reminder_sent is True
+        assert len(DiscordTaskRepository().list_for_game(sample_game.id)) == 1
+
+
+class TestSessionNotifications:
+    """``notify=True`` enqueues the session embed with the change; default stays silent."""
+
+    def test_create_without_notify_enqueues_nothing(self, db_session, sample_game):
+        now = datetime.now(timezone.utc)
+        GameSessionService().create(
+            sample_game, now + timedelta(days=5), now + timedelta(days=5, hours=3)
+        )
+
+        assert DiscordTaskRepository().list_for_game(sample_game.id) == []
+
+    def test_create_update_delete_enqueue_their_embeds(self, db_session, sample_game):
+        service = GameSessionService()
+        now = datetime.now(timezone.utc)
+        start, end = now + timedelta(days=5), now + timedelta(days=5, hours=3)
+
+        session = service.create(sample_game, start, end, notify=True)
+        service.update(session, start + timedelta(hours=1), end + timedelta(hours=1), notify=True)
+        service.delete(session, notify=True)
+
+        tasks = DiscordTaskRepository().list_for_game(sample_game.id)
+        assert [t.payload["embed_type"] for t in tasks] == [
+            "add-session",
+            "edit-session",
+            "del-session",
+        ]
+        edit = tasks[1].payload
+        assert edit["old_start"] == format_local(start, HUMAN_TIMEFORMAT)
+        assert edit["start"] == format_local(start + timedelta(hours=1), HUMAN_TIMEFORMAT)
+
+    def test_rejected_session_enqueues_nothing(self, db_session, sample_game):
+        service = GameSessionService()
+        now = datetime.now(timezone.utc)
+        with pytest.raises(ValidationError):
+            service.create(sample_game, now + timedelta(days=5), now, notify=True)
+
+        assert DiscordTaskRepository().list_for_game(sample_game.id) == []

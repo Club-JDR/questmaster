@@ -81,8 +81,12 @@ def mock_discord_service():
     mock.create_channel.return_value = {"id": "mock_channel_id"}
     mock.send_game_embed.return_value = "mock_msg_id"
 
+    # The outboxes captured their DiscordService at import: point them at the
+    # mock too, so a test draining them never reaches the real bot.
     with (
         patch("qm.views.games.game_service.discord", mock),
+        patch("qm.views.games.game_service.outbox._discord", mock),
+        patch("qm.views.games.session_service.outbox._discord", mock),
         patch("qm.views.games.discord_service", mock),
     ):
         yield mock

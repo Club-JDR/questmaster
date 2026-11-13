@@ -40,44 +40,42 @@ class TestChannelService:
         channel.size = original_size
         db_session.flush()
 
-    def test_adjust_category_size(self, db_session):
+    def test_release_game_channel_deletes_channel_and_frees_slot(self, db_session):
         service = ChannelService()
         channel = db_session.get(Channel, TEST_ONESHOT_CHANNEL_ID)
-        original_size = channel.size
-
-        # Set up a known size
         channel.size = 5
         db_session.commit()
 
-        # Mock the bot to return the channel's parent_id
         mock_bot = MagicMock()
         mock_bot.get_channel.return_value = {"parent_id": channel.id}
 
-        mock_game = MagicMock()
-        mock_game.channel = "fake-discord-channel-id"
-        mock_game.id = 999
+        service.release_game_channel(mock_bot, "fake-discord-channel-id")
 
-        service.adjust_category_size(mock_bot, mock_game)
+        mock_bot.delete_channel.assert_called_once_with("fake-discord-channel-id")
+        assert db_session.get(Channel, channel.id).size == 4
 
-        refreshed = db_session.get(Channel, channel.id)
-        assert refreshed.size == 4
-
-        # Restore
-        channel.size = original_size
-        db_session.commit()
-
-    def test_adjust_category_size_handles_errors(self, db_session):
+    def test_release_game_channel_already_gone_is_a_no_op(self, db_session):
         service = ChannelService()
-
         mock_bot = MagicMock()
-        mock_bot.get_channel.side_effect = Exception("Discord error")
+        mock_bot.get_channel.side_effect = DiscordAPIError("Unknown Channel", status_code=404)
 
-        mock_game = MagicMock()
-        mock_game.channel = "fake-channel"
-        mock_game.id = 999
+        service.release_game_channel(mock_bot, "gone-channel")
 
-        # Should not raise — errors are logged and swallowed
-        service.adjust_category_size(mock_bot, mock_game)
+        mock_bot.delete_channel.assert_not_called()
+
+    def test_release_game_channel_raises_other_errors_for_retry(self, db_session):
+        channel = db_session.get(Channel, TEST_ONESHOT_CHANNEL_ID)
+        channel.size = 5
+        db_session.commit()
+        mock_bot = MagicMock()
+        mock_bot.get_channel.return_value = {"parent_id": channel.id}
+        mock_bot.delete_channel.side_effect = DiscordAPIError("Server error", status_code=500)
+
+        with pytest.raises(DiscordAPIError):
+            ChannelService().release_game_channel(mock_bot, "fake-discord-channel-id")
+
+        # The slot is only freed once the channel is really deleted.
+        assert db_session.get(Channel, channel.id).size == 5
 
 
 class TestReconcileSizes:

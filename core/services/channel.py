@@ -297,21 +297,34 @@ class ChannelService:
             logger.exception(f"Failed to persist category size change for channel {game.channel}")
             raise
 
-    def adjust_category_size(self, discord_service: DiscordService, game: Game) -> None:
-        """Decrement category size when a game channel is deleted.
+    def release_game_channel(self, discord_service: DiscordService, channel_id: str) -> None:
+        """Delete a game's Discord channel and free its slot in the tracked category.
+
+        Outbox executor for an archived game's channel: reads the channel's
+        category, deletes the channel, then decrements that category's tracked
+        size. A channel that is already gone (404) counts as deleted; its slot is
+        left to the daily ``reconcile_sizes``, the category being unknown.
+        Does not commit: the outbox drain commits with the task's status.
 
         Args:
             discord_service: DiscordService instance for API calls.
-            game: Game instance with channel to look up.
+            channel_id: Discord ID of the channel to delete.
+
+        Raises:
+            DiscordAPIError: If reading or deleting the channel fails (other than 404).
         """
         try:
-            discord_channel = discord_service.get_channel(game.channel)
-            parent_id = discord_channel.get("parent_id")
-            if parent_id:
-                category = self.repo.get_by_id(parent_id)
-                if category:
-                    self.repo.decrement_size(category)
-                    db.session.commit()
-                    logger.info(f"Decreased size of category {category.id} to {category.size}")
-        except Exception as e:
-            logger.warning(f"Failed to adjust category size for game {game.id}: {e}")
+            parent_id = discord_service.get_channel(channel_id).get("parent_id")
+        except DiscordAPIError as e:
+            if e.status_code != 404:
+                raise
+            logger.info(f"Channel {channel_id} already deleted")
+            return
+
+        discord_service.delete_channel(channel_id)
+        logger.info(f"Channel {channel_id} deleted")
+
+        category = self.repo.get_by_id(parent_id) if parent_id else None
+        if category:
+            self.repo.decrement_size(category)
+            logger.info(f"Decreased size of category {category.id} to {category.size}")

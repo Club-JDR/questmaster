@@ -3,6 +3,7 @@
 from .app_log import AppLog
 from .channel import Channel
 from .discord_message import DiscordMessage
+from .discord_task import DiscordTask
 from .game import Game
 from .game_event import GameEvent
 from .game_session import GameSession
@@ -26,6 +27,7 @@ __all__ = [
     "AppLog",
     "Channel",
     "DiscordMessage",
+    "DiscordTask",
     "Game",
     "GameEvent",
     "GameSession",

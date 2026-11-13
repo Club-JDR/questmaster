@@ -528,7 +528,7 @@ def add_game_session(slug):
     end_fmt = format_local(end, HUMAN_TIMEFORMAT)
 
     try:
-        session_service.create(game, start, end)
+        session_service.create(game, start, end, notify=True)
         log_game_event(
             "create-session",
             game.id,
@@ -536,9 +536,6 @@ def add_game_session(slug):
             user_id=payload["user_id"],
         )
         logger.info(f"Session {start}/{end} created for Game {game.id}")
-        discord_service.send_game_embed(
-            game, embed_type="add-session", start=start_fmt, end=end_fmt
-        )
         flash("Session ajoutée.", "success")
     except ValidationError:
         flash(
@@ -574,7 +571,7 @@ def edit_game_session(slug, session_id):
     old_end = format_local(session.end, HUMAN_TIMEFORMAT)
 
     try:
-        session_service.update(session, new_start, new_end)
+        session_service.update(session, new_start, new_end, notify=True)
         log_game_event(
             "edit-session",
             game.id,
@@ -584,14 +581,6 @@ def edit_game_session(slug, session_id):
         )
         logger.info(
             f"Session {old_start}/{old_end} of Game {game.slug} updated to {new_start}/{new_end}"
-        )
-        discord_service.send_game_embed(
-            game,
-            embed_type="edit-session",
-            start=format_local(session.start, HUMAN_TIMEFORMAT),
-            end=format_local(session.end, HUMAN_TIMEFORMAT),
-            old_start=old_start,
-            old_end=old_end,
         )
         flash("Session modifiée.", "success")
     except ValidationError:
@@ -620,7 +609,7 @@ def remove_game_session(slug, session_id):
     end = format_local(session.end, HUMAN_TIMEFORMAT)
 
     try:
-        session_service.delete(session)
+        session_service.delete(session, notify=True)
         log_game_event(
             "delete-session",
             game.id,
@@ -628,12 +617,6 @@ def remove_game_session(slug, session_id):
             user_id=payload["user_id"],
         )
         logger.info(f"Session {start}/{end} of Game {game.slug} has been removed")
-        discord_service.send_game_embed(
-            game,
-            embed_type="del-session",
-            start=start,
-            end=end,
-        )
         flash("Session supprimée.", "success")
     except QuestMasterError:
         logger.exception("Failed to delete game session")

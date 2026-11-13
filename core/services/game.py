@@ -18,7 +18,6 @@ from config.constants import (
     PLAYER_ROLE_PERMISSION,
 )
 from core.exceptions import (
-    DiscordAPIError,
     DuplicateRegistrationError,
     GameClosedError,
     GameFullError,
@@ -71,8 +70,10 @@ class GameService:
         discord_service=None,
         settings_service=None,
         viewer_repository=None,
+        outbox=None,
     ):
         from core.services.discord import DiscordService
+        from core.services.discord_outbox import DiscordOutboxService
         from core.services.setting import SettingsService
 
         self.repo = repository or GameRepository()
@@ -83,6 +84,10 @@ class GameService:
         self.discord = discord_service or DiscordService()
         self.settings_service = settings_service or SettingsService()
         self.viewer_repo = viewer_repository or GameViewerRepository()
+        # State-pushing Discord calls go through the outbox (enqueued before
+        # commit, executed by the scheduler); only publish() and the
+        # user-composed messages still call Discord inline.
+        self.outbox = outbox or DiscordOutboxService(discord_service=self.discord)
 
     def list_all(self) -> list[Game]:
         """List all games ordered by date (most recent first).
@@ -559,14 +564,15 @@ class GameService:
             self._validate_img_url(data.get("img"))
             type_changed = self._apply_type_and_name(game, data)
             self._apply_updatable_fields(game, data)
+            self._enqueue_announcement_refresh(game)
+            if type_changed:
+                self.outbox.enqueue("sync_game_type", {"game_id": game.id}, game_id=game.id)
 
             db.session.commit()
             log_game_event(
                 "edit", game.id, "Le contenu de l'annonce a été édité.", user_id=user_id
             )
             logger.info(f"Game {game.id} changes saved")
-
-            self._sync_discord_after_update(game, type_changed)
             return game
 
         except ValidationError:
@@ -650,37 +656,17 @@ class GameService:
         game.restriction_tags = parse_restriction_tags(data)
         game.open_to_viewers = "open_to_viewers" in data
 
-    def _sync_discord_after_update(self, game: Game, type_changed: bool) -> None:
-        """Best-effort Discord sync after an update commit (embed, channel, role).
+    def _enqueue_announcement_refresh(self, game: Game) -> None:
+        """Enqueue a refresh of the game's announcement embed, when it has one.
 
-        Each step is independent: a failure is logged and does not roll back
-        the already-saved changes or block the others.
+        Must be called before the commit carrying the change, so the refresh
+        rides the same transaction.
 
         Args:
-            game: Updated Game instance.
-            type_changed: Whether the game's type changed post-publish,
-                requiring its Discord channel/role to be resynced.
+            game: Game whose announcement reflects the pending change.
         """
         if game.msg_id:
-            try:
-                self.discord.send_game_embed(game, embed_type="annonce")
-                logger.info(f"Embed updated for game {game.id}")
-            except DiscordAPIError as e:
-                logger.warning(f"Failed to update Discord embed for game {game.id}: {e}")
-
-        if not type_changed:
-            return
-
-        try:
-            self.channel_service.move_game_channel(self.discord, game, game.type)
-        except (DiscordAPIError, NotFoundError, SQLAlchemyError) as e:
-            logger.warning(f"Failed to move channel for game {game.id}: {e}")
-
-        if game.role:
-            try:
-                self.discord.update_role_color(game.role, Game.COLORS[game.type])
-            except DiscordAPIError as e:
-                logger.warning(f"Failed to update role color for game {game.id}: {e}")
+            self.outbox.enqueue_game_embed(game, "annonce")
 
     def publish(
         self,
@@ -800,21 +786,13 @@ class GameService:
         """
         game = self.get_by_slug(slug)
         game.status = "closed"
+        self._enqueue_announcement_refresh(game)
 
         db.session.commit()
         log_game_event(
             "edit", game.id, "L'annonce a été fermée aux inscriptions.", user_id=user_id
         )
         logger.info(f"Game status for {game.id} has been updated to closed")
-
-        # Update Discord embed
-        if game.msg_id:
-            try:
-                self.discord.send_game_embed(game, embed_type="annonce")
-                logger.info(f"Embed updated due to status change for game {game.id}")
-            except DiscordAPIError as e:
-                logger.warning(f"Failed to update embed on status change for game {game.id}: {e}")
-
         return game
 
     def reopen(self, slug: str, user_id: str | None = None) -> Game:
@@ -832,21 +810,13 @@ class GameService:
         """
         game = self.get_by_slug(slug)
         game.status = "open"
+        self._enqueue_announcement_refresh(game)
 
         db.session.commit()
         log_game_event(
             "edit", game.id, "L'annonce a été ouverte aux inscriptions.", user_id=user_id
         )
         logger.info(f"Game status for {game.id} has been updated to open")
-
-        # Update Discord embed
-        if game.msg_id:
-            try:
-                self.discord.send_game_embed(game, embed_type="annonce")
-                logger.info(f"Embed updated due to status change for game {game.id}")
-            except DiscordAPIError as e:
-                logger.warning(f"Failed to update embed on status change for game {game.id}: {e}")
-
         return game
 
     def archive(self, slug: str, award_trophies: bool = True, user_id: str | None = None) -> None:
@@ -902,6 +872,7 @@ class GameService:
         # actually been awarded, so a partial failure never lies about what
         # happened.
         game.trophies_awarded = False
+        self._enqueue_discord_cleanup(game)
 
         db.session.commit()
         log_game_event("edit", game.id, "L'annonce a été archivée.", user_id=user_id)
@@ -918,10 +889,6 @@ class GameService:
                 msg += " Échec de la distribution de certains badges."
         else:
             msg += " Badges non-distribués."
-
-        # Clean up Discord resources
-        self._cleanup_discord_resources(game)
-        self._delete_game_message(game)
 
         log_game_event("delete", game.id, msg, user_id=user_id)
 
@@ -1092,28 +1059,32 @@ class GameService:
             except Exception:
                 logger.exception(f"Failed to revoke trophies for game {game.id}")
 
-    def _cleanup_discord_resources(self, game: Game) -> None:
-        """Clean up Discord resources for a game.
+    def _enqueue_discord_cleanup(self, game: Game) -> None:
+        """Enqueue the deletion of an archived game's channel, role and announcement.
+
+        The resource ids are captured now (the resources are being destroyed and
+        nothing recreates them), so the tasks don't depend on the game row.
 
         Args:
-            game: Game instance.
+            game: Game being archived (uncommitted).
         """
-        self.channel_service.adjust_category_size(self.discord, game)
-
-        try:
-            self.discord.delete_channel(game.channel)
-            logger.info(f"Game {game.id} channel {game.channel} has been deleted")
-        except DiscordAPIError as e:
-            logger.warning(f"Failed to delete channel for game {game.id}: {e}")
-
-        # Direct-permission games have no role (per-member overwrites are removed
-        # with the channel), so only delete a role when one exists.
+        if game.channel:
+            self.outbox.enqueue(
+                "delete_game_channel", {"channel_id": game.channel}, game_id=game.id
+            )
+        # Direct-permission games have no role (per-member overwrites go with the channel).
         if game.role:
-            try:
-                self.discord.delete_role(game.role)
-                logger.info(f"Game {game.id} role {game.role} has been deleted")
-            except DiscordAPIError as e:
-                logger.warning(f"Failed to delete role for game {game.id}: {e}")
+            self.outbox.enqueue("delete_role", {"role_id": game.role}, game_id=game.id)
+        if game.msg_id:
+            self.outbox.enqueue(
+                "delete_message",
+                {
+                    "message_id": game.msg_id,
+                    "channel_id": self.settings_service.get("POSTS_CHANNEL_ID"),
+                },
+                game_id=game.id,
+            )
+            game.msg_id = None
 
     def _auto_close_if_full(self, game: Game) -> None:
         """Close the game and update the Discord embed if it has reached capacity.
@@ -1125,12 +1096,7 @@ class GameService:
             return
 
         game.status = "closed"
-        if game.msg_id:
-            try:
-                self.discord.send_game_embed(game, embed_type="annonce")
-                logger.info(f"Embed updated due to status change for game {game.id}")
-            except DiscordAPIError as e:
-                logger.warning(f"Failed to update embed on status change for game {game.id}: {e}")
+        self._enqueue_announcement_refresh(game)
         log_game_event(
             "edit",
             game.id,
@@ -1267,23 +1233,6 @@ class GameService:
         )
         log_game_event("register", game.id, msg, user_id=user.id)
 
-    def _delete_game_message(self, game: Game) -> None:
-        """Delete Discord announcement message.
-
-        Args:
-            game: Game instance.
-        """
-        if not game.msg_id:
-            return
-
-        try:
-            self.discord.delete_message(game.msg_id, self.settings_service.get("POSTS_CHANNEL_ID"))
-            game.msg_id = None
-            db.session.commit()
-            logger.info(f"Discord embed message deleted for archived game {game.id}")
-        except DiscordAPIError as e:
-            logger.warning(f"Failed to delete message for archived game {game.id}: {e}")
-
     def delete(self, slug: str) -> None:
         """Delete a game permanently.
 
@@ -1358,6 +1307,8 @@ class GameService:
 
             locked_game.players.append(user)
             self._auto_close_if_full(locked_game)
+            self.outbox.enqueue_grant_access(locked_game, user.id)
+            self.outbox.enqueue_game_embed(locked_game, "register", player=user.id)
 
             # A player is a stronger relationship than a spectator follow —
             # drop any lingering viewer follow so the user isn't tracked as
@@ -1370,22 +1321,6 @@ class GameService:
 
             self._log_registration_event(locked_game, user, force)
             logger.info(f"User {user.id} registered to Game {locked_game.id}")
-
-            # Grant channel access: dedicated role, or a per-member permission
-            # overwrite when the game runs in direct-permission mode (no role).
-            if locked_game.role:
-                self.discord.add_role_to_user(user.id, locked_game.role)
-                logger.info(f"Role {locked_game.role} added to user {user.id}")
-            elif locked_game.channel:
-                self.discord.set_channel_permission(
-                    locked_game.channel, user.id, PLAYER_ROLE_PERMISSION
-                )
-                logger.info(
-                    f"Channel permission granted to user {user.id} on {locked_game.channel}"
-                )
-
-            # Send registration embed
-            self.discord.send_game_embed(locked_game, embed_type="register", player=user.id)
 
             self._invalidate_dashboard_stats(user.id, locked_game.gm_id)
             return locked_game
@@ -1427,27 +1362,13 @@ class GameService:
             )
 
         game.players.remove(user)
-        reopened = self._auto_reopen_if_space(game)
+        if self._auto_reopen_if_space(game):
+            # Title and register button of the announcement reflect the status.
+            self._enqueue_announcement_refresh(game)
+        self.outbox.enqueue_revoke_access(game, user.id)
 
         db.session.commit()
         logger.info(f"User {user.id} removed from Game {game.id}")
-
-        # Refresh the announcement embed so its title and register button reflect
-        # the reopened status.
-        if reopened and game.msg_id:
-            try:
-                self.discord.send_game_embed(game, embed_type="annonce")
-            except DiscordAPIError as e:
-                logger.warning(f"Failed to update embed on status change for game {game.id}: {e}")
-
-        # Revoke channel access: dedicated role, or the per-member permission
-        # overwrite when the game runs in direct-permission mode (no role).
-        if game.role:
-            self.discord.remove_role_from_user(user.id, game.role)
-            logger.info(f"Role {game.role} removed from Player {user.id}")
-        elif game.channel:
-            self.discord.delete_channel_permission(game.channel, user.id)
-            logger.info(f"Channel permission removed from user {user.id} on {game.channel}")
 
         log_game_event(
             "unregister",

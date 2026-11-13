@@ -8,7 +8,7 @@ from core.client.discord import Discord
 from core.extensions import db, migrate, oauth, seed_trophies, setup_test_db
 from core.utils import get_app_version
 from core.web.app import create_base_app, skip_user_profile_lookups
-from qm.cli import clear_cache, sync_discord_commands
+from qm.cli import clear_cache, drain_discord_outbox_command, sync_discord_commands
 from qm.scheduler import start_scheduler
 from qm.views import register_blueprints, register_filters
 
@@ -96,6 +96,7 @@ def create_app():
     app.cli.add_command(setup_test_db)
     app.cli.add_command(sync_discord_commands)
     app.cli.add_command(clear_cache)
+    app.cli.add_command(drain_discord_outbox_command)
 
     # Create bot instance and store it
     bot_instance = Discord(app.config["DISCORD_GUILD_ID"], app.config["DISCORD_BOT_TOKEN"])

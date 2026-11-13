@@ -321,7 +321,7 @@ class DiscordCommandService:
         start_fmt = format_local(start, HUMAN_TIMEFORMAT)
         end_fmt = format_local(end, HUMAN_TIMEFORMAT)
         try:
-            self.sessions.create(game, start, end)
+            self.sessions.create(game, start, end, notify=True)
         except ValidationError:
             return MSG_INVALID_SESSION_DATES
         except SessionConflictError:
@@ -334,7 +334,6 @@ class DiscordCommandService:
             user_id=user.id,
         )
         logger.info(f"Session {start}/{end} created for Game {game.id} via slash command")
-        self.discord.send_game_embed(game, embed_type="add-session", start=start_fmt, end=end_fmt)
         return MSG_SESSION_ADDED
 
     def _handle_edit_session(self, game: Game, user: User, payload: dict) -> str:
@@ -366,7 +365,7 @@ class DiscordCommandService:
         old_start = format_local(session.start, HUMAN_TIMEFORMAT)
         old_end = format_local(session.end, HUMAN_TIMEFORMAT)
         try:
-            self.sessions.update(session, new_start, new_end)
+            self.sessions.update(session, new_start, new_end, notify=True)
         except ValidationError:
             return MSG_INVALID_SESSION_DATES
         except SessionConflictError:
@@ -382,14 +381,6 @@ class DiscordCommandService:
             user_id=user.id,
         )
         logger.info(f"Session {old_start}/{old_end} of Game {game.id} updated via slash command")
-        self.discord.send_game_embed(
-            game,
-            embed_type="edit-session",
-            start=new_start_fmt,
-            end=new_end_fmt,
-            old_start=old_start,
-            old_end=old_end,
-        )
         return MSG_SESSION_EDITED
 
     def _handle_delete_session(self, game: Game, user: User, payload: dict) -> str:
@@ -407,7 +398,7 @@ class DiscordCommandService:
 
         start_fmt = format_local(session.start, HUMAN_TIMEFORMAT)
         end_fmt = format_local(session.end, HUMAN_TIMEFORMAT)
-        self.sessions.delete(session)
+        self.sessions.delete(session, notify=True)
         log_game_event(
             "delete-session",
             game.id,
@@ -415,7 +406,6 @@ class DiscordCommandService:
             user_id=user.id,
         )
         logger.info(f"Session {start_fmt}/{end_fmt} of Game {game.id} removed via slash command")
-        self.discord.send_game_embed(game, embed_type="del-session", start=start_fmt, end=end_fmt)
         return MSG_SESSION_DELETED
 
     def _handle_register(self, game: Game, user: User, payload: dict) -> str:

@@ -10,6 +10,8 @@ from datetime import datetime, timedelta
 import pytest
 
 from config.constants import GAMES_PER_PAGE
+from core.repositories.discord_task import DiscordTaskRepository
+from qm.views.games import game_service
 from tests.constants import TEST_ADMIN_USER_ID, TEST_GM_USER_ID
 from tests.factories import (
     GameFactory,
@@ -49,8 +51,10 @@ def _purge_leaked_games(test_app):
         return
     # game_event cascades on delete; game_session/game_players do not, so clear
     # the leaked games' children explicitly before removing the games themselves.
+    # Their Discord outbox tasks go too, so no scheduler ever replays them.
     with db.engine.begin() as conn:
         for table, column in (
+            ("discord_task", "game_id"),
             ("game_session", "game_id"),
             ("game_players", "game_id"),
             ("game", "id"),
@@ -1267,6 +1271,31 @@ class TestPlayerRegistration:
         body = response.data.decode()
         assert response.status_code == 200
         assert "Vous êtes inscrit·e." in body
+
+    def test_registration_grants_access_through_the_outbox(
+        self,
+        logged_in_user,
+        regular_user,
+        mock_discord_lookups,
+        mock_csrf,
+        mock_discord_service,
+        db_session,
+        open_game,
+    ):
+        """The request only enqueues the role grant; the drain performs it."""
+        open_game.role = "role_123"
+        open_game.channel = "channel_123"
+        db_session.commit()
+
+        logged_in_user.post(f"/annonces/{open_game.slug}/inscription/")
+
+        tasks = DiscordTaskRepository().list_for_game(open_game.id)
+        assert [t.task_type for t in tasks] == ["grant_game_access", "game_embed"]
+        mock_discord_service.add_role_to_user.assert_not_called()
+
+        game_service.outbox.drain()
+
+        mock_discord_service.add_role_to_user.assert_called_once_with(regular_user.id, "role_123")
 
     def test_gm_cannot_register_own_game(
         self,

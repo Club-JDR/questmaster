@@ -15,6 +15,10 @@ ROLE_MONITOR_FREQUENCY_HOURS = 12
 # Frequent enough that no session starting near the ~24h horizon slips through
 # between two runs, without hammering the DB/Discord API.
 SESSION_REMINDER_CHECK_FREQUENCY = 15
+# How often (seconds) the Discord outbox is drained. Short, because players who
+# register right after a publish expect channel access promptly; an idle drain
+# is a single indexed query.
+OUTBOX_DRAIN_FREQUENCY_SECONDS = 5
 # Per-fire random drift (seconds) applied to the long-running jobs so repeated
 # runs do not realign on the same instant. ±1h.
 DAILY_JOB_JITTER = 3600
@@ -187,47 +191,63 @@ def monitor_category_capacity(app):
 
 
 def send_session_reminders(app):
-    """Post a Discord reminder for sessions starting within the reminder horizon.
+    """Enqueue the Discord reminder of sessions starting within the reminder horizon.
 
-    Each session is handled independently (one Discord failure does not stop
-    the rest) and `GameSession.reminder_sent` is only flipped after a
-    successful send, so a failed one is retried on the next run instead of
-    being silently skipped forever.
+    The reminder is enqueued in the Discord outbox in the same transaction that
+    sets ``GameSession.reminder_sent``, so it is never lost nor posted twice; the
+    outbox drain sends it and retries on failure.
 
     Args:
         app: Flask application instance for context.
     """
-    from config.constants import HUMAN_TIMEFORMAT
-    from core.services.discord import DiscordService
     from core.services.game_session import GameSessionService
-    from core.utils.timezone import format_local
 
     with app.app_context():
-        service = GameSessionService()
-        sessions = service.get_sessions_needing_reminder()
-        if not sessions:
-            app.logger.info("[Scheduler] No sessions due for a reminder")
+        try:
+            queued = GameSessionService().queue_reminders()
+        except Exception as e:
+            app.logger.warning(f"[Scheduler] Failed to queue session reminders: {e}")
             return
+        app.logger.info(f"[Scheduler] Queued {queued} session reminder(s)")
 
-        discord = DiscordService()
-        sent = 0
-        for session in sessions:
-            game = session.game
-            try:
-                discord.send_game_embed(
-                    game,
-                    embed_type="session-reminder",
-                    start=format_local(session.start, HUMAN_TIMEFORMAT),
-                    end=format_local(session.end, HUMAN_TIMEFORMAT),
-                )
-                service.mark_reminder_sent(session)
-                sent += 1
-            except Exception as e:
-                app.logger.warning(
-                    f"[Scheduler] Failed to send session reminder for game {game.id}: {e}"
-                )
 
-        app.logger.info(f"[Scheduler] Sent {sent}/{len(sessions)} session reminders")
+def drain_discord_outbox(app):
+    """Execute the pending Discord outbox tasks that are due.
+
+    Runs on its own single-worker executor: a slow daily job never delays it,
+    and tasks still execute one at a time, in order.
+
+    Args:
+        app: Flask application instance for context.
+    """
+    from core.services.discord_outbox import DiscordOutboxService
+
+    with app.app_context():
+        try:
+            processed = DiscordOutboxService().drain()
+        except Exception as e:
+            app.logger.warning(f"[Scheduler] Discord outbox drain failed: {e}")
+            return
+        if processed:
+            app.logger.info(f"[Scheduler] Executed {processed} Discord task(s)")
+
+
+def prune_discord_tasks(app):
+    """Daily: delete finished Discord outbox tasks older than the retention window.
+
+    Dead-lettered (``failed``) tasks are kept until an admin handles them.
+
+    Args:
+        app: Flask application instance for context.
+    """
+    from core.services.discord_outbox import DiscordOutboxService
+
+    with app.app_context():
+        try:
+            deleted = DiscordOutboxService().prune()
+            app.logger.info(f"[Scheduler] Pruned {deleted} finished Discord task(s)")
+        except Exception as e:
+            app.logger.warning(f"[Scheduler] Discord task pruning failed: {e}")
 
 
 def prune_app_logs(app):
@@ -257,10 +277,25 @@ def start_scheduler(app):
     """
     # A single worker serialises every job, so no two jobs ever run in parallel;
     # coalesce + max_instances=1 also stop a job from stacking up on itself if a
-    # run is delayed.
+    # run is delayed. The Discord outbox gets its own single worker, so a slow
+    # job on the default one never delays a drain.
     scheduler = BackgroundScheduler(
-        executors={"default": ThreadPoolExecutor(max_workers=1)},
+        executors={
+            "default": ThreadPoolExecutor(max_workers=1),
+            "outbox": ThreadPoolExecutor(max_workers=1),
+        },
         job_defaults={"coalesce": True, "max_instances": 1},
+    )
+
+    scheduler.add_job(
+        func=drain_discord_outbox,
+        args=[app],
+        trigger="interval",
+        seconds=OUTBOX_DRAIN_FREQUENCY_SECONDS,
+        executor="outbox",
+        id="drain_discord_outbox",
+        name="drain_discord_outbox",
+        replace_existing=True,
     )
 
     # Passing the function and ``args`` (instead of a ``lambda``) keeps the job's
@@ -293,6 +328,7 @@ def start_scheduler(app):
         ("monitor_role_count", monitor_role_count, ROLE_MONITOR_FREQUENCY_HOURS),
         ("monitor_category_capacity", monitor_category_capacity, 24),
         ("prune_app_logs", prune_app_logs, 24),
+        ("prune_discord_tasks", prune_discord_tasks, 24),
     ]
     for job_id, func, hours in long_jobs:
         scheduler.add_job(

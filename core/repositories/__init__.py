@@ -4,6 +4,7 @@ from core.repositories.app_log import AppLogRepository
 from core.repositories.base import BaseRepository
 from core.repositories.channel import ChannelRepository
 from core.repositories.discord_message import DiscordMessageRepository
+from core.repositories.discord_task import DiscordTaskRepository
 from core.repositories.game import GameRepository
 from core.repositories.game_event import GameEventRepository
 from core.repositories.game_session import GameSessionRepository
@@ -26,6 +27,7 @@ __all__ = [
     "AppLogRepository",
     "BaseRepository",
     "DiscordMessageRepository",
+    "DiscordTaskRepository",
     "SystemRepository",
     "VttRepository",
     "ChannelRepository",

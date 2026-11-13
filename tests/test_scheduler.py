@@ -1,16 +1,18 @@
 """Tests for the background scheduler functions."""
 
-from datetime import datetime, timezone
-from types import SimpleNamespace
 from unittest.mock import patch
 
 from config.constants import DEFAULT_AVATAR
 from qm.scheduler import (
+    OUTBOX_DRAIN_FREQUENCY_SECONDS,
     check_inactive_users,
+    drain_discord_outbox,
     monitor_category_capacity,
     monitor_role_count,
+    prune_discord_tasks,
     refresh_user_profiles,
     send_session_reminders,
+    start_scheduler,
 )
 
 USER_ID = "11111111111111111"
@@ -234,71 +236,61 @@ class TestMonitorCategoryCapacity:
         channels.auto_provision_if_full.assert_not_called()
 
 
-def _make_due_session(session_id=1, game_id=42):
-    """Return a SimpleNamespace mimicking a GameSession due for a reminder."""
-    return SimpleNamespace(
-        id=session_id,
-        start=datetime(2026, 1, 1, 20, 0, tzinfo=timezone.utc),
-        end=datetime(2026, 1, 1, 23, 0, tzinfo=timezone.utc),
-        game=SimpleNamespace(id=game_id),
-    )
-
-
 class TestSendSessionReminders:
-    @patch("core.services.discord.DiscordService")
     @patch("core.services.game_session.GameSessionService")
-    def test_sends_reminder_and_marks_each_due_session(
-        self, mock_service_cls, mock_discord_cls, test_app
-    ):
-        service = mock_service_cls.return_value
-        session = _make_due_session()
-        service.get_sessions_needing_reminder.return_value = [session]
+    def test_queues_reminders_through_the_service(self, mock_service_cls, test_app):
+        mock_service_cls.return_value.queue_reminders.return_value = 2
 
         send_session_reminders(test_app)
 
-        mock_discord_cls.return_value.send_game_embed.assert_called_once()
-        args, kwargs = mock_discord_cls.return_value.send_game_embed.call_args
-        assert args[0] is session.game
-        assert kwargs["embed_type"] == "session-reminder"
-        service.mark_reminder_sent.assert_called_once_with(session)
+        mock_service_cls.return_value.queue_reminders.assert_called_once_with()
 
-    @patch("core.services.discord.DiscordService")
     @patch("core.services.game_session.GameSessionService")
-    def test_no_op_when_no_sessions_due(self, mock_service_cls, mock_discord_cls, test_app):
-        service = mock_service_cls.return_value
-        service.get_sessions_needing_reminder.return_value = []
-
-        send_session_reminders(test_app)
-
-        mock_discord_cls.return_value.send_game_embed.assert_not_called()
-        service.mark_reminder_sent.assert_not_called()
-
-    @patch("core.services.discord.DiscordService")
-    @patch("core.services.game_session.GameSessionService")
-    def test_discord_failure_does_not_mark_sent_and_does_not_raise(
-        self, mock_service_cls, mock_discord_cls, test_app
-    ):
-        service = mock_service_cls.return_value
-        session = _make_due_session()
-        service.get_sessions_needing_reminder.return_value = [session]
-        mock_discord_cls.return_value.send_game_embed.side_effect = Exception("boom")
+    def test_failure_is_logged_not_raised(self, mock_service_cls, test_app):
+        mock_service_cls.return_value.queue_reminders.side_effect = Exception("db down")
 
         # Should not raise.
         send_session_reminders(test_app)
 
-        service.mark_reminder_sent.assert_not_called()
 
-    @patch("core.services.discord.DiscordService")
-    @patch("core.services.game_session.GameSessionService")
-    def test_one_failure_does_not_stop_the_rest(
-        self, mock_service_cls, mock_discord_cls, test_app
-    ):
-        service = mock_service_cls.return_value
-        failing = _make_due_session(session_id=1, game_id=1)
-        succeeding = _make_due_session(session_id=2, game_id=2)
-        service.get_sessions_needing_reminder.return_value = [failing, succeeding]
-        mock_discord_cls.return_value.send_game_embed.side_effect = [Exception("boom"), "msg_id"]
+class TestDrainDiscordOutbox:
+    @patch("core.services.discord_outbox.DiscordOutboxService")
+    def test_drains_the_outbox(self, mock_outbox_cls, test_app):
+        mock_outbox_cls.return_value.drain.return_value = 3
 
-        send_session_reminders(test_app)
+        drain_discord_outbox(test_app)
 
-        service.mark_reminder_sent.assert_called_once_with(succeeding)
+        mock_outbox_cls.return_value.drain.assert_called_once_with()
+
+    @patch("core.services.discord_outbox.DiscordOutboxService")
+    def test_failure_is_logged_not_raised(self, mock_outbox_cls, test_app):
+        mock_outbox_cls.return_value.drain.side_effect = Exception("db down")
+
+        # Should not raise.
+        drain_discord_outbox(test_app)
+
+
+class TestPruneDiscordTasks:
+    @patch("core.services.discord_outbox.DiscordOutboxService")
+    def test_prunes_finished_tasks(self, mock_outbox_cls, test_app):
+        mock_outbox_cls.return_value.prune.return_value = 7
+
+        prune_discord_tasks(test_app)
+
+        mock_outbox_cls.return_value.prune.assert_called_once_with()
+
+
+class TestStartScheduler:
+    @patch("qm.scheduler.BackgroundScheduler")
+    def test_drain_runs_on_its_own_executor(self, mock_scheduler_cls, test_app):
+        start_scheduler(test_app)
+
+        scheduler_kwargs = mock_scheduler_cls.call_args.kwargs
+        assert set(scheduler_kwargs["executors"]) == {"default", "outbox"}
+        jobs = {
+            call.kwargs["id"]: call.kwargs
+            for call in mock_scheduler_cls.return_value.add_job.call_args_list
+        }
+        assert jobs["drain_discord_outbox"]["executor"] == "outbox"
+        assert jobs["drain_discord_outbox"]["seconds"] == OUTBOX_DRAIN_FREQUENCY_SECONDS
+        assert "prune_discord_tasks" in jobs

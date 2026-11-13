@@ -27,6 +27,7 @@ Repositories:
 | `VttRepository` | [`Vtt`](models.md#core.models.Vtt) | Virtual tabletop platform lookups |
 | `SettingRepository` | [`AppSetting`](models.md#core.models.AppSetting) | Runtime config override storage and lookups |
 | `DiscordMessageRepository` | [`DiscordMessage`](models.md#core.models.DiscordMessage) | Admin-sent Discord message queries (search + pagination) |
+| `DiscordTaskRepository` | [`DiscordTask`](models.md#core.models.DiscordTask) | Outbox queries: claim the next due task (`FOR UPDATE SKIP LOCKED`, per-game FIFO), admin list by status, retention pruning |
 | `PermissionGrantRepository` | [`PermissionGrant`](models.md#core.models.PermissionGrant) | RBAC grant lookups and subject (role/user) resolution |
 | `AppLogRepository` | [`AppLog`](models.md#core.models.AppLog) | Application log queries (paginated/filtered, newest-first) and retention pruning |
 | `InfractionRepository` | [`Infraction`](models.md#core.models.Infraction) | Moderation log queries (per user, severity filter, search + pagination) |

@@ -6,6 +6,7 @@ from core.services.content import ContentService
 from core.services.discord import DiscordService
 from core.services.discord_command import DiscordCommandService
 from core.services.discord_message import DiscordMessageService
+from core.services.discord_outbox import DiscordOutboxService
 from core.services.game import GameService
 from core.services.game_event import GameEventService
 from core.services.game_session import GameSessionService
@@ -42,4 +43,5 @@ __all__ = [
     "DiscordService",
     "DiscordCommandService",
     "DiscordMessageService",
+    "DiscordOutboxService",
 ]
