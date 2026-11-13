@@ -3,7 +3,8 @@
 A second Flask app next to QuestMaster (``qm``), sharing the ``core`` domain
 package, the database and Redis. It is read-only on QuestMaster data, has no
 admin, API, slash commands or scheduler, and never runs migrations: QuestMaster
-owns the schema. Its Discord REST client only reads role member counts.
+owns the schema. Its Discord REST client only reads role member counts and the
+server widget's invite, never member profiles.
 """
 
 from datetime import datetime
@@ -13,7 +14,7 @@ from flask import Flask
 from core.bot import set_bot
 from core.client.discord import Discord
 from core.utils.media import media_srcset, media_url
-from core.web.app import create_base_app
+from core.web.app import create_base_app, skip_user_profile_lookups
 from core.web.assets import asset, asset_css
 from core.web.markdown import (
     render_content_markdown,
@@ -31,6 +32,9 @@ def create_app() -> Flask:
         Configured Flask application instance.
     """
     app = create_base_app(__name__)
+    # The site shows stored names (e.g. game masters): its Discord client only
+    # reads role counts and the widget invite, never member profiles.
+    skip_user_profile_lookups(app)
 
     @app.context_processor
     def inject_site_links():

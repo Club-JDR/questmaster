@@ -234,3 +234,14 @@ def test_discord_links_use_the_server_link(site_client):
     html = site_client.get("/page-absente/").get_data(as_text=True)
 
     assert f'<li class="menu-discord"><a href="{DISCORD_URL}">' in html
+
+
+def test_site_requests_never_fetch_discord_profiles(site_app):
+    """Users shown on the site (game masters) keep their stored name."""
+    from core.models import user as user_module
+
+    with site_app.test_request_context("/"):
+        site_app.preprocess_request()
+        assert user_module._profile_lookups_enabled.get() is False
+        site_app.do_teardown_request()
+    assert user_module._profile_lookups_enabled.get() is True
