@@ -141,3 +141,24 @@ class PastDateError(GameError):
         if game_id is not None:
             details["game_id"] = game_id
         super().__init__(message, details=details, **kwargs)
+
+
+class ResourceInUseError(QuestMasterError):
+    """A resource cannot be deleted while other records still reference it.
+
+    Args:
+        message: Description of the conflict.
+        resource_type: Kind of resource (e.g. "System").
+        resource_id: Its identifier.
+    """
+
+    http_status = 409
+
+    def __init__(self, message: str, resource_type=None, resource_id=None, **kwargs):
+        kwargs.setdefault("code", "RESOURCE_IN_USE")
+        details = kwargs.pop("details", {})
+        if resource_type is not None:
+            details["resource_type"] = resource_type
+        if resource_id is not None:
+            details["resource_id"] = resource_id
+        super().__init__(message, details=details, **kwargs)

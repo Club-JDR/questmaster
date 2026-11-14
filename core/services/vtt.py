@@ -117,9 +117,11 @@ class VttService:
             Updated Vtt instance.
 
         Raises:
-            ValidationError: If the icon media is not an image.
+            ValidationError: If the new name is taken or the icon media is not an image.
         """
         vtt = self.repo.get_by_id_or_404(id)
+        if "name" in data and data["name"] != vtt.name and self.repo.get_by_name(data["name"]):
+            raise ValidationError("Vtt name already exists.", field="name")
         self.media.apply_icon_choice(data)
         vtt.update_from_dict(data)
         db.session.commit()

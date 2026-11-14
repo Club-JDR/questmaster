@@ -70,6 +70,7 @@ class TestExceptionPackageExports:
             "DuplicateRegistrationError",
             "SessionConflictError",
             "PastDateError",
+            "ResourceInUseError",
             "ScheduleConflictError",
             "TrophiesAlreadyAwardedError",
             "TrophiesNotAwardedError",

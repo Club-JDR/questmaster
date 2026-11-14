@@ -5,7 +5,7 @@ from flask import flash, redirect, render_template, request, url_for
 
 # Local imports
 from config.constants import ADMIN_PAGE_SIZE
-from core.exceptions import NotFoundError, ValidationError
+from core.exceptions import NotFoundError, ResourceInUseError, ValidationError
 from core.services.media import MediaService
 from core.services.system import SystemService
 from qm.views.admin import admin_bp, get_list_params
@@ -101,6 +101,10 @@ def edit_system(system_id):
 @require_permission("system.manage")
 def delete_system(system_id):
     """Delete a game system."""
-    system_service.delete(system_id)
+    try:
+        system_service.delete(system_id)
+    except ResourceInUseError:
+        flash("Ce système est utilisé par des annonces : il ne peut pas être supprimé.", "danger")
+        return redirect(url_for("admin.list_systems"))
     flash("Système supprimé.", "success")
     return redirect(url_for("admin.list_systems"))

@@ -50,6 +50,12 @@ components:
       required: true
       schema:
         type: integer
+    Id:
+      in: path
+      name: id
+      required: true
+      schema:
+        type: integer
     UserId:
       in: path
       name: userId
@@ -57,6 +63,41 @@ components:
       description: Discord user id
       schema:
         type: string
+
+    TrophyId:
+      in: path
+      name: trophyId
+      required: true
+      schema:
+        type: integer
+
+    InfractionId:
+      in: path
+      name: infractionId
+      required: true
+      schema:
+        type: integer
+
+    MessageId:
+      in: path
+      name: messageId
+      required: true
+      schema:
+        type: integer
+    ChannelId:
+      in: path
+      name: channelId
+      required: true
+      description: Discord channel id
+      schema:
+        type: string
+        pattern: "^[0-9]+$"
+    GrantId:
+      in: path
+      name: grantId
+      required: true
+      schema:
+        type: integer
 
   responses:
     GameDetail:
@@ -74,7 +115,9 @@ components:
     Forbidden:
       description: >-
         Missing/invalid credentials or not allowed (`UNAUTHORIZED`, or a more
-        specific code). The API answers 403, never 401.
+        specific code: `PERMISSION_REQUIRED` with `details.permission` on the admin
+        endpoints, `ADMIN_REQUIRED` on the admin-only ones). The API answers 403,
+        never 401.
       content:
         application/json:
           schema:
@@ -106,6 +149,17 @@ components:
             error: Game is full.
             code: GAME_FULL
             details: {game_id: 412, max_players: 5}
+
+    InUse:
+      description: Still referenced by other records, so it cannot be deleted (`RESOURCE_IN_USE`)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: System is used by games.
+            code: RESOURCE_IN_USE
+            details: {resource_type: System, resource_id: 3}
 
   schemas:
     Game:
@@ -483,6 +537,452 @@ components:
         icon: /static/img/trophies/oneshot.webp
         quantity: 12
 
+    Trophy:
+      type: object
+      description: A badge definition
+      required: [id, name, unique, icon]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        unique:
+          type: boolean
+          description: Held at most once (quantity stays 1)
+        icon:
+          type: [string, "null"]
+      example:
+        id: 1
+        name: Joueur·euse de one-shot
+        unique: false
+        icon: /static/img/trophies/oneshot.webp
+
+    TrophyWrite:
+      type: object
+      description: >-
+        Body of `POST /trophies/` (`name` required) and `PATCH /trophies/{trophyId}/`
+        (any subset).
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        unique:
+          type: boolean
+          default: false
+        icon:
+          type: [string, "null"]
+      example:
+        name: Vétéran·e d'Halloween
+        unique: true
+        icon: /static/img/trophies/halloween.webp
+
+    UserTrophy:
+      type: object
+      description: A badge a user holds
+      required: [trophy, quantity]
+      properties:
+        trophy:
+          $ref: "#/components/schemas/Trophy"
+        quantity:
+          type: integer
+          minimum: 1
+      example:
+        trophy: {id: 1, name: Joueur·euse de one-shot, unique: false, icon: /static/img/trophies/oneshot.webp}
+        quantity: 12
+
+    UserTrophyWrite:
+      type: object
+      required: [quantity]
+      properties:
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 10000
+          description: Forced to 1 for a unique badge
+      example:
+        quantity: 3
+
+    Infraction:
+      type: object
+      description: A moderation infraction issued against a user
+      required: [id, user, admin, severity, rule_article, message_link, reason, created_at]
+      properties:
+        id:
+          type: integer
+        user:
+          $ref: "#/components/schemas/PublicUser"
+        admin:
+          description: The moderator who issued it (null for imported history)
+          oneOf:
+            - $ref: "#/components/schemas/PublicUser"
+            - type: "null"
+        severity:
+          type: integer
+          enum: [0, 1, 2]
+          description: 0 note, 1 reminder (rappel à l'ordre), 2 warning (avertissement)
+        rule_article:
+          type: [string, "null"]
+        message_link:
+          type: [string, "null"]
+          description: Link to the Discord moderation post
+        reason:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      example:
+        id: 18
+        user: {id: "123456789012345678", name: Sasha, avatar: /static/img/default_avatar.png}
+        admin: {id: "234567890123456789", name: Notsag, avatar: /static/img/default_avatar.png}
+        severity: 1
+        rule_article: Article 3 — Respect
+        message_link: https://discord.com/channels/1/2/3
+        reason: Propos déplacés en partie.
+        created_at: "2026-11-02T20:15:00+00:00"
+
+    InfractionWrite:
+      type: object
+      description: >-
+        Body of `POST /users/{userId}/infractions/` (`reason` required) and
+        `PATCH /infractions/{infractionId}/` (any subset). The warned user and the
+        moderator (the caller) are not editable.
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+        severity:
+          type: integer
+          enum: [0, 1, 2]
+          default: 1
+        rule_article:
+          type: [string, "null"]
+        message_link:
+          type: [string, "null"]
+          format: uri
+          description: https URL; blank clears it
+        created_at:
+          type: [string, "null"]
+          format: date-time
+          description: Backfilled issue date (no offset = Europe/Paris); default now
+      example:
+        reason: Propos déplacés en partie.
+        severity: 1
+        rule_article: Article 3 — Respect
+        message_link: https://discord.com/channels/1/2/3
+
+    Embed:
+      type: object
+      description: >-
+        One embed of an admin message. An embed with no title, description,
+        footer or image (a colour alone) is dropped.
+      properties:
+        title:
+          type: [string, "null"]
+          maxLength: 256
+        description:
+          type: [string, "null"]
+          maxLength: 4096
+        color:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 16777215
+        footer:
+          type: [string, "null"]
+          maxLength: 2048
+        image_url:
+          type: [string, "null"]
+          format: uri
+      example:
+        title: Soirée jeux de société
+        description: Rendez-vous vendredi à 20 h.
+        color: 5793266
+        footer: Club JDR
+        image_url: https://club-jdr.fr/media/soiree.webp
+
+    LinkButton:
+      type: object
+      required: [label, url]
+      properties:
+        label:
+          type: string
+        url:
+          type: string
+          format: uri
+      example:
+        label: S'inscrire
+        url: https://questmaster.club-jdr.fr/
+
+    DiscordMessage:
+      type: object
+      description: A message sent from the admin, as recorded
+      required: [id, discord_msg_id, channel_id, channel_label, content, embeds, buttons, sent_at]
+      properties:
+        id:
+          type: integer
+        discord_msg_id:
+          type: string
+        channel_id:
+          type: string
+        channel_label:
+          type: [string, "null"]
+          description: The channel's label when the message was sent
+        content:
+          type: [string, "null"]
+        embeds:
+          type: array
+          items:
+            $ref: "#/components/schemas/Embed"
+        buttons:
+          type: array
+          items:
+            $ref: "#/components/schemas/LinkButton"
+        sent_at:
+          type: [string, "null"]
+          format: date-time
+          description: UTC, no offset
+      example:
+        id: 7
+        discord_msg_id: "1300000000000000000"
+        channel_id: "1200000000000000000"
+        channel_label: annonces
+        content: Bonne semaine à toutes et à tous !
+        embeds: []
+        buttons: []
+        sent_at: "2026-11-10T09:30:00"
+
+    DiscordMessageWrite:
+      type: object
+      description: >-
+        Body of `POST /discord/messages/` and `PUT /discord/messages/{messageId}/`
+        (a full replacement: empty parts are cleared). Needs `content` or at least
+        one embed (`VALIDATION_ERROR`, `details.field = content`); the channel
+        must be one of `/discord/channels/` (`details.field = channel`).
+      required: [channel_id]
+      properties:
+        channel_id:
+          type: string
+          pattern: "^[0-9]+$"
+        content:
+          type: [string, "null"]
+          maxLength: 2000
+        embeds:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/Embed"
+        buttons:
+          type: array
+          items:
+            $ref: "#/components/schemas/LinkButton"
+      example:
+        channel_id: "1200000000000000000"
+        content: Bonne semaine à toutes et à tous !
+        buttons: [{label: Voir les annonces, url: "https://questmaster.club-jdr.fr/"}]
+
+    PostChannel:
+      type: object
+      required: [label, channel_id]
+      properties:
+        label:
+          type: string
+        channel_id:
+          type: string
+      example:
+        label: annonces
+        channel_id: "1200000000000000000"
+
+    PostChannelWrite:
+      type: object
+      required: [channel_id]
+      properties:
+        channel_id:
+          type: string
+          pattern: "^[0-9]+$"
+        label:
+          type: [string, "null"]
+          maxLength: 128
+          description: Defaults to the channel id
+      example:
+        channel_id: "1200000000000000000"
+        label: annonces
+
+    SettingOverride:
+      type: object
+      required: [key, label, group, env_value, override, effective]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        group:
+          type: string
+        env_value:
+          type: [string, "null"]
+          description: Value from the environment (the fallback)
+        override:
+          type: [string, "null"]
+          description: Value stored in the database, if any
+        effective:
+          type: [string, "null"]
+      example:
+        key: POSTS_CHANNEL_ID
+        label: ID du salon des annonces
+        group: Salons Discord
+        env_value: "1200000000000000000"
+        override: null
+        effective: "1200000000000000000"
+
+    OperationalSettings:
+      type: object
+      properties:
+        direct_permissions:
+          type: boolean
+          description: New games get per-player channel permissions instead of a role
+        role_auto_threshold:
+          type: integer
+          minimum: 1
+          description: Guild role count from which direct permissions switch on by themselves
+        dashboard_agenda_limit:
+          type: integer
+          minimum: 1
+        dashboard_open_limit:
+          type: integer
+          minimum: 1
+        games_per_page:
+          type: integer
+          minimum: 1
+        profile_refresh_batch_size:
+          type: integer
+          minimum: 1
+      example:
+        direct_permissions: false
+        role_auto_threshold: 200
+        dashboard_agenda_limit: 5
+        dashboard_open_limit: 6
+        games_per_page: 12
+        profile_refresh_batch_size: 50
+
+    Settings:
+      type: object
+      required: [overrides, operational, limits, cache_targets]
+      properties:
+        overrides:
+          type: array
+          items:
+            $ref: "#/components/schemas/SettingOverride"
+        operational:
+          $ref: "#/components/schemas/OperationalSettings"
+        limits:
+          type: object
+          description: Upper bounds of the operational settings
+          additionalProperties:
+            type: integer
+        cache_targets:
+          type: array
+          items:
+            type: string
+      example:
+        overrides:
+          - {key: POSTS_CHANNEL_ID, label: ID du salon des annonces, group: Salons Discord,
+             env_value: "1200000000000000000", override: null, effective: "1200000000000000000"}
+        operational: {direct_permissions: false, role_auto_threshold: 200, dashboard_agenda_limit: 5,
+                      dashboard_open_limit: 6, games_per_page: 12, profile_refresh_batch_size: 50}
+        limits: {discord_role_limit: 250, dashboard_limit_max: 30, games_per_page_max: 60,
+                 profile_refresh_batch_size_max: 100}
+        cache_targets: [all, systems, vtts, badges]
+
+    SettingsWrite:
+      type: object
+      description: Both parts optional; only the keys sent change
+      properties:
+        overrides:
+          type: object
+          description: Overridable key → value; blank or null falls back to the environment
+          additionalProperties:
+            type: [string, "null"]
+        operational:
+          $ref: "#/components/schemas/OperationalSettings"
+      example:
+        overrides: {POSTS_CHANNEL_ID: "1200000000000000001"}
+        operational: {games_per_page: 24}
+
+    PermissionGrant:
+      type: object
+      required: [id, permission_key, subject_type, subject_id, subject_label, granted_by_id, created_at]
+      properties:
+        id:
+          type: integer
+        permission_key:
+          type: string
+        subject_type:
+          type: string
+          enum: [role, user]
+        subject_id:
+          type: string
+          description: Discord role or user id
+        subject_label:
+          type: string
+          description: Role or user name, or the id when it cannot be resolved
+        granted_by_id:
+          type: [string, "null"]
+        created_at:
+          type: [string, "null"]
+          format: date-time
+      example:
+        id: 4
+        permission_key: moderation.manage
+        subject_type: role
+        subject_id: "1100000000000000000"
+        subject_label: Modération
+        granted_by_id: "234567890123456789"
+        created_at: "2026-10-01T12:00:00"
+
+    PermissionGrantWrite:
+      type: object
+      required: [permission_key, subject_type, subject_id]
+      properties:
+        permission_key:
+          type: string
+          description: A key of the catalog
+        subject_type:
+          type: string
+          enum: [role, user]
+        subject_id:
+          type: string
+          pattern: "^[0-9]+$"
+      example:
+        permission_key: moderation.manage
+        subject_type: role
+        subject_id: "1100000000000000000"
+
+    PermissionCatalog:
+      type: object
+      required: [catalog, grants]
+      properties:
+        catalog:
+          type: array
+          items:
+            type: object
+            required: [key, label]
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+        grants:
+          type: array
+          items:
+            $ref: "#/components/schemas/PermissionGrant"
+      example:
+        catalog: [{key: moderation.manage, label: Gérer la modération}]
+        grants:
+          - {id: 4, permission_key: moderation.manage, subject_type: role,
+             subject_id: "1100000000000000000", subject_label: Modération,
+             granted_by_id: "234567890123456789", created_at: "2026-10-01T12:00:00"}
+
     System:
       type: object
       required: [id, name]
@@ -492,7 +992,10 @@ components:
         name:
           type: string
         icon:
-          type: string
+          type: [string, "null"]
+        icon_media_id:
+          type: [integer, "null"]
+          description: Media library image the icon comes from (`icon` holds its URL)
         description:
           type: string
           nullable: true
@@ -506,6 +1009,7 @@ components:
         id: 3
         name: L'Appel de Cthulhu
         icon: https://club-jdr.fr/media/cthulhu.webp
+        icon_media_id: 42
         description: Enquêtes horrifiques dans l'univers de Lovecraft.
         reference_url: https://www.legrog.org/jeux/appel-de-cthulhu
 
@@ -518,11 +1022,63 @@ components:
         name:
           type: string
         icon:
-          type: string
+          type: [string, "null"]
+        icon_media_id:
+          type: [integer, "null"]
+          description: Media library image the icon comes from (`icon` holds its URL)
       example:
         id: 1
         name: Foundry VTT
         icon: https://club-jdr.fr/media/foundry.webp
+        icon_media_id: 43
+
+    SystemWrite:
+      type: object
+      description: >-
+        Body of `POST /systems/` (`name` required) and `PATCH /systems/{id}/` (any
+        subset). Strings are trimmed; a blank optional string clears the field.
+        `icon_media_id` (an image of the media library) overrides `icon` with its URL.
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        icon:
+          type: [string, "null"]
+          description: Icon path or URL (replaced when `icon_media_id` is set)
+        icon_media_id:
+          type: [integer, "null"]
+        description:
+          type: [string, "null"]
+          description: Markdown
+        reference_url:
+          type: [string, "null"]
+          description: Absolute http(s) URL
+      example:
+        name: L'Appel de Cthulhu
+        icon_media_id: 42
+        description: Enquêtes horrifiques dans l'univers de Lovecraft.
+        reference_url: https://www.legrog.org/jeux/appel-de-cthulhu
+
+    VttWrite:
+      type: object
+      description: >-
+        Body of `POST /vtts/` (`name` required) and `PATCH /vtts/{id}/` (any subset).
+        `icon_media_id` overrides `icon` with the image's URL.
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        icon:
+          type: [string, "null"]
+        icon_media_id:
+          type: [integer, "null"]
+      example:
+        name: Foundry VTT
+        icon_media_id: 43
 
     SpecialEvent:
       type: object
@@ -541,6 +1097,34 @@ components:
           type: boolean
       example:
         id: 2
+        name: Halloween
+        emoji: "🎃"
+        color: 16744448
+        active: true
+
+    SpecialEventWrite:
+      type: object
+      description: >-
+        Body of `POST /special-events/` (`name` required) and
+        `PATCH /special-events/{id}/` (any subset).
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        emoji:
+          type: [string, "null"]
+          maxLength: 32
+        color:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 16777215
+          description: Discord colour as an integer (0xRRGGBB)
+        active:
+          type: boolean
+          default: false
+      example:
         name: Halloween
         emoji: "🎃"
         color: 16744448
@@ -1377,6 +1961,55 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /games/{slug}/trophies/award/:
+    post:
+      summary: Award an archived game's badges after the fact (admin)
+      description: >-
+        For a game archived without its badges (the GM skipped them). Refused
+        with `TROPHIES_ALREADY_AWARDED` (409) when they were, `TROPHY_AWARD_FAILED`
+        (409, retry) when some recipients could not be awarded.
+      tags: [Lifecycle]
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+      responses:
+        "200":
+          $ref: "#/components/responses/GameDetail"
+        "400":
+          description: The game is not archived (`VALIDATION_ERROR`, `details.field = status`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /games/{slug}/trophies/revoke/:
+    post:
+      summary: Take back the badges an archived game awarded (admin)
+      description: Refused with `TROPHIES_NOT_AWARDED` (409) when there is nothing to take back.
+      tags: [Lifecycle]
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+      responses:
+        "200":
+          $ref: "#/components/responses/GameDetail"
+        "400":
+          description: The game is not archived (`VALIDATION_ERROR`, `details.field = status`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
   # ---- Registrations ----
   /games/{slug}/register/:
     post:
@@ -1849,6 +2482,26 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/System"
+    post:
+      summary: Create a system (`system.manage`)
+      tags: [Reference Data]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SystemWrite"
+      responses:
+        "201":
+          description: The created system
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/System"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /systems/{id}/:
     get:
@@ -1869,6 +2522,44 @@ paths:
                 $ref: "#/components/schemas/System"
         "404":
           description: System not found
+    patch:
+      summary: Update a system (`system.manage`)
+      tags: [Reference Data]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SystemWrite"
+      responses:
+        "200":
+          description: The updated system
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/System"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      summary: Delete a system (`system.manage`)
+      tags: [Reference Data]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/InUse"
 
   /systems/{id}/run-history/:
     get:
@@ -1988,6 +2679,26 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Vtt"
+    post:
+      summary: Create a VTT (`vtt.manage`)
+      tags: [Reference Data]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VttWrite"
+      responses:
+        "201":
+          description: The created VTT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vtt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /vtts/{id}/:
     get:
@@ -2008,6 +2719,42 @@ paths:
                 $ref: "#/components/schemas/Vtt"
         "404":
           description: VTT not found
+    patch:
+      summary: Update a VTT (`vtt.manage`)
+      tags: [Reference Data]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VttWrite"
+      responses:
+        "200":
+          description: The updated VTT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vtt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      summary: Delete a VTT (`vtt.manage`)
+      tags: [Reference Data]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /special-events/:
     get:
@@ -2030,6 +2777,26 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/SpecialEvent"
+    post:
+      summary: Create a special event (`special_event.manage`)
+      tags: [Reference Data]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SpecialEventWrite"
+      responses:
+        "201":
+          description: The created special event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SpecialEvent"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /special-events/{id}/:
     get:
@@ -2050,3 +2817,599 @@ paths:
                 $ref: "#/components/schemas/SpecialEvent"
         "404":
           description: Special event not found
+    patch:
+      summary: Update a special event (`special_event.manage`)
+      tags: [Reference Data]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SpecialEventWrite"
+      responses:
+        "200":
+          description: The updated special event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SpecialEvent"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      summary: Delete a special event (`special_event.manage`)
+      tags: [Reference Data]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ---- Trophies (trophy.manage) ----
+  /trophies/:
+    get:
+      summary: List badge definitions (`trophy.manage`)
+      tags: [Trophies]
+      responses:
+        "200":
+          description: Every badge, by name
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Trophy"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Create a badge (`trophy.manage`)
+      tags: [Trophies]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrophyWrite"
+      responses:
+        "201":
+          description: The created badge
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trophy"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /trophies/{trophyId}/:
+    patch:
+      summary: Update a badge (`trophy.manage`)
+      tags: [Trophies]
+      parameters:
+        - $ref: "#/components/parameters/TrophyId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrophyWrite"
+      responses:
+        "200":
+          description: The updated badge
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trophy"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      summary: Delete a badge nobody holds (`trophy.manage`)
+      tags: [Trophies]
+      parameters:
+        - $ref: "#/components/parameters/TrophyId"
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/InUse"
+
+  /users/{userId}/trophies/:
+    get:
+      summary: Badges a user holds (`trophy.manage`)
+      description: The admin view of `/users/{userId}/badges/`, with badge ids.
+      tags: [Trophies]
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      responses:
+        "200":
+          description: The user's badges
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserTrophy"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /users/{userId}/trophies/{trophyId}/:
+    put:
+      summary: Set how many of a badge a user holds (`trophy.manage`)
+      description: Awards the badge if the user does not hold it yet. Idempotent.
+      tags: [Trophies]
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+        - $ref: "#/components/parameters/TrophyId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserTrophyWrite"
+      responses:
+        "200":
+          description: The user's badge
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserTrophy"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      summary: Take a badge away from a user (`trophy.manage`)
+      tags: [Trophies]
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+        - $ref: "#/components/parameters/TrophyId"
+      responses:
+        "204":
+          description: Removed
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ---- Moderation (moderation.manage) ----
+  /infractions/:
+    get:
+      summary: List infractions, newest first (`moderation.manage`)
+      tags: [Moderation]
+      parameters:
+        - in: query
+          name: page
+          schema: {type: integer, minimum: 1, default: 1}
+        - in: query
+          name: per_page
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+        - in: query
+          name: search
+          schema: {type: string}
+          description: Matched against the rule, the reason and the user
+        - in: query
+          name: severity
+          schema: {type: integer, enum: [0, 1, 2]}
+      responses:
+        "200":
+          description: A page of infractions
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Infraction"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /infractions/{infractionId}/:
+    get:
+      summary: Get an infraction (`moderation.manage`)
+      tags: [Moderation]
+      parameters:
+        - $ref: "#/components/parameters/InfractionId"
+      responses:
+        "200":
+          description: The infraction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Infraction"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      summary: Update an infraction (`moderation.manage`)
+      tags: [Moderation]
+      parameters:
+        - $ref: "#/components/parameters/InfractionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InfractionWrite"
+      responses:
+        "200":
+          description: The updated infraction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Infraction"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      summary: Delete an infraction (`moderation.manage`)
+      tags: [Moderation]
+      parameters:
+        - $ref: "#/components/parameters/InfractionId"
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /users/{userId}/infractions/:
+    get:
+      summary: A user's infractions, newest first (`moderation.manage`)
+      tags: [Moderation]
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      responses:
+        "200":
+          description: The user's infractions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Infraction"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      summary: Record an infraction against a user (`moderation.manage`)
+      description: The caller is recorded as the issuing moderator.
+      tags: [Moderation]
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InfractionWrite"
+      responses:
+        "201":
+          description: The recorded infraction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Infraction"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ---- Discord messages (discord.send) ----
+  /discord/messages/:
+    get:
+      summary: Messages sent from the admin, newest first (`discord.send`)
+      tags: [Discord Messages]
+      parameters:
+        - in: query
+          name: page
+          schema: {type: integer, minimum: 1, default: 1}
+        - in: query
+          name: per_page
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+        - in: query
+          name: search
+          schema: {type: string}
+      responses:
+        "200":
+          description: A page of messages
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/DiscordMessage"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Send a message to a configured channel (`discord.send`)
+      tags: [Discord Messages]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DiscordMessageWrite"
+      responses:
+        "201":
+          description: The sent message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiscordMessage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "502":
+          description: Discord refused the request (`DISCORD_API_ERROR`); nothing was recorded
+
+  /discord/messages/{messageId}/:
+    get:
+      summary: Get a sent message (`discord.send`)
+      tags: [Discord Messages]
+      parameters:
+        - $ref: "#/components/parameters/MessageId"
+      responses:
+        "200":
+          description: The message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiscordMessage"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      summary: Replace a sent message (`discord.send`)
+      description: >-
+        Edits it on Discord; another channel re-sends it there and deletes the
+        old one (Discord cannot move a message).
+      tags: [Discord Messages]
+      parameters:
+        - $ref: "#/components/parameters/MessageId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DiscordMessageWrite"
+      responses:
+        "200":
+          description: The updated message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiscordMessage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          description: Discord refused the request (`DISCORD_API_ERROR`); nothing was recorded
+    delete:
+      summary: Delete a sent message (`discord.send`)
+      description: The Discord deletion is best effort; the record goes anyway.
+      tags: [Discord Messages]
+      parameters:
+        - $ref: "#/components/parameters/MessageId"
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /discord/channels/:
+    get:
+      summary: Channels admin messages may be sent to (`discord.send`)
+      tags: [Discord Messages]
+      responses:
+        "200":
+          description: The channels
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PostChannel"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Add a channel (`discord.send`)
+      tags: [Discord Messages]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PostChannelWrite"
+      responses:
+        "201":
+          description: The channel list, with the new one
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PostChannel"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /discord/channels/{channelId}/:
+    delete:
+      summary: Remove a channel from the list (`discord.send`)
+      description: Messages already sent there are kept. Idempotent.
+      tags: [Discord Messages]
+      parameters:
+        - $ref: "#/components/parameters/ChannelId"
+      responses:
+        "204":
+          description: Removed
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  # ---- Settings (admin) ----
+  /settings/:
+    get:
+      summary: Runtime settings (admin)
+      tags: [Settings]
+      responses:
+        "200":
+          description: The settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    patch:
+      summary: Update some settings (admin)
+      description: >-
+        Applied in order (overrides, then each operational value); a refused
+        value (`VALIDATION_ERROR`) leaves the earlier ones applied.
+      tags: [Settings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SettingsWrite"
+      responses:
+        "200":
+          description: The settings after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /settings/cache/clear/:
+    post:
+      summary: Clear a cached surface, or the whole cache (admin)
+      tags: [Settings]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                target:
+                  type: string
+                  default: all
+                  description: "`all` or one of the settings' `cache_targets`"
+              example: {target: systems}
+      responses:
+        "200":
+          description: Cleared
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [target]
+                properties:
+                  target:
+                    type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  # ---- Permissions (permissions.manage) ----
+  /permissions/:
+    get:
+      summary: Capability catalog and current grants (`permissions.manage`)
+      tags: [Permissions]
+      responses:
+        "200":
+          description: Catalog and grants
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PermissionCatalog"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /permissions/grants/:
+    post:
+      summary: Grant a capability to a Discord role or a user (`permissions.manage`)
+      description: Idempotent (an existing grant is answered as is).
+      tags: [Permissions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PermissionGrantWrite"
+      responses:
+        "201":
+          description: The grant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PermissionGrant"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /permissions/grants/{grantId}/:
+    delete:
+      summary: Revoke a grant (`permissions.manage`)
+      description: Idempotent.
+      tags: [Permissions]
+      parameters:
+        - $ref: "#/components/parameters/GrantId"
+      responses:
+        "204":
+          description: Revoked
+        "403":
+          $ref: "#/components/responses/Forbidden"

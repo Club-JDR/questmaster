@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import pytest
 
-from core.exceptions import NotFoundError
+from core.exceptions import NotFoundError, ResourceInUseError
 from core.services.trophy import TrophyService
 from tests.factories import TrophyFactory, UserFactory, UserTrophyFactory
 
@@ -161,3 +161,32 @@ class TestTrophyService:
         service = TrophyService()
         badges = service.get_user_badges("92345678901234575")
         assert badges == []
+
+
+class TestTrophyAdminRules:
+    """Rules behind the admin's badge endpoints."""
+
+    def test_delete_trophy_held_by_a_user_is_refused(self, db_session):
+        user = UserFactory(db_session)
+        trophy = TrophyFactory(db_session)
+        UserTrophyFactory(db_session, user_id=user.id, trophy_id=trophy.id)
+        with pytest.raises(ResourceInUseError):
+            TrophyService().delete_trophy(trophy.id)
+
+    def test_set_user_trophy_creates_then_updates(self, db_session):
+        service = TrophyService()
+        user = UserFactory(db_session)
+        trophy = TrophyFactory(db_session, unique=False)
+        assert service.set_user_trophy(user.id, trophy.id, 3).quantity == 3
+        assert service.set_user_trophy(user.id, trophy.id, 1).quantity == 1
+        assert len(service.list_for_user(user.id)) == 1
+
+    def test_set_user_trophy_forces_unique_to_one(self, db_session):
+        user = UserFactory(db_session)
+        trophy = TrophyFactory(db_session, unique=True)
+        assert TrophyService().set_user_trophy(user.id, trophy.id, 7).quantity == 1
+
+    def test_set_user_trophy_unknown_user(self, db_session):
+        trophy = TrophyFactory(db_session)
+        with pytest.raises(NotFoundError):
+            TrophyService().set_user_trophy("no-such-user", trophy.id, 1)

@@ -6,13 +6,18 @@ from marshmallow import ValidationError as MarshmallowValidationError
 
 from config.constants import (
     AMBIENCES,
+    CACHE_TARGET_LABELS,
     GAME_CHAR,
     GAME_FREQUENCIES,
     GAME_TYPES,
     GAME_XP,
+    INFRACTION_SEVERITY_LABELS,
+    INFRACTION_SEVERITY_REMINDER,
     RESTRICTIONS,
 )
 from core.exceptions import ValidationError
+from core.models.permission_grant import PermissionGrant
+from core.permissions import PERMISSION_KEYS
 
 
 class GameSchema(Schema):
@@ -131,6 +136,242 @@ class PreferencesSchema(Schema):
     game_defaults = fields.Nested(GameDefaultsSchema, required=True)
 
 
+class TrimmedString(fields.String):
+    """A string stripped of surrounding whitespace; blank becomes None when nullable."""
+
+    def _deserialize(self, value, attr, data, **kwargs):
+        text = super()._deserialize(value, attr, data, **kwargs).strip()
+        return (text or None) if self.allow_none else text
+
+    def _validate(self, value):
+        # A blank that cleared a nullable field has nothing left to validate.
+        if value is not None:
+            super()._validate(value)
+
+
+def _icon_media_id() -> fields.Integer:
+    return fields.Integer(allow_none=True, validate=validate.Range(min=1))
+
+
+class SystemSchema(Schema):
+    """A game system (``POST /systems/`` full body, ``PATCH`` partial).
+
+    ``icon_media_id`` picks an image of the media library and overrides
+    ``icon`` (``MediaService.apply_icon_choice``).
+    """
+
+    class Meta:
+        """Ignore unknown keys (e.g. the read-only ``id``)."""
+
+        unknown = EXCLUDE
+
+    name = TrimmedString(required=True, validate=validate.Length(min=1, max=255))
+    icon = TrimmedString(allow_none=True)
+    icon_media_id = _icon_media_id()
+    description = TrimmedString(allow_none=True)
+    reference_url = TrimmedString(allow_none=True)
+
+
+class VttSchema(Schema):
+    """A virtual tabletop (``POST /vtts/`` full body, ``PATCH`` partial)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    name = TrimmedString(required=True, validate=validate.Length(min=1, max=255))
+    icon = TrimmedString(allow_none=True)
+    icon_media_id = _icon_media_id()
+
+
+class SpecialEventSchema(Schema):
+    """A special event (``POST /special-events/`` full body, ``PATCH`` partial)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    name = TrimmedString(required=True, validate=validate.Length(min=1, max=255))
+    emoji = TrimmedString(allow_none=True, validate=validate.Length(max=32))
+    color = fields.Integer(allow_none=True, validate=validate.Range(min=0, max=0xFFFFFF))
+    active = fields.Boolean(load_default=False)
+
+
+class TrophySchema(Schema):
+    """A badge definition (``POST /trophies/`` full body, ``PATCH`` partial)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    name = TrimmedString(required=True, validate=validate.Length(min=1, max=64))
+    unique = fields.Boolean(load_default=False)
+    icon = TrimmedString(allow_none=True)
+
+
+class UserTrophySchema(Schema):
+    """Body of ``PUT /users/<id>/trophies/<trophy_id>/``."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    quantity = fields.Integer(required=True, validate=validate.Range(min=1, max=10000))
+
+
+class InfractionSchema(Schema):
+    """An infraction (``POST /users/<id>/infractions/`` full body, ``PATCH`` partial).
+
+    ``created_at`` backfills the issue date (offset-less = Europe/Paris wall
+    clock); omitted, it is now.
+    """
+
+    class Meta:
+        """Ignore unknown keys (the warned user and moderator are not editable)."""
+
+        unknown = EXCLUDE
+
+    reason = TrimmedString(required=True, validate=validate.Length(min=1))
+    severity = fields.Integer(
+        load_default=INFRACTION_SEVERITY_REMINDER,
+        validate=validate.OneOf(list(INFRACTION_SEVERITY_LABELS)),
+    )
+    rule_article = TrimmedString(allow_none=True)
+    message_link = TrimmedString(allow_none=True, validate=validate.URL(schemes={"https"}))
+    created_at = fields.DateTime(allow_none=True)
+
+
+_DISCORD_ID = validate.Regexp(r"^\d{1,32}$", error="Must be a Discord id (digits).")
+
+
+class EmbedSchema(Schema):
+    """One embed of an admin Discord message (an embed needs more than a colour)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    title = TrimmedString(allow_none=True, validate=validate.Length(max=256))
+    description = TrimmedString(allow_none=True, validate=validate.Length(max=4096))
+    color = fields.Integer(allow_none=True, validate=validate.Range(min=0, max=0xFFFFFF))
+    footer = TrimmedString(allow_none=True, validate=validate.Length(max=2048))
+    image_url = TrimmedString(allow_none=True, validate=validate.URL(schemes={"http", "https"}))
+
+
+class LinkButtonSchema(Schema):
+    """A link button under an admin Discord message."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    label = fields.String(required=True)
+    url = fields.String(required=True)
+
+
+class DiscordMessageSchema(Schema):
+    """An admin Discord message (``POST`` and ``PUT /discord/messages/``).
+
+    Content, embeds and buttons are independent; the service requires content
+    or at least one embed, and checks the buttons and the channel.
+    """
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    channel_id = fields.String(required=True, validate=_DISCORD_ID)
+    content = TrimmedString(allow_none=True, validate=validate.Length(max=2000))
+    embeds = fields.List(fields.Nested(EmbedSchema), load_default=list)
+    buttons = fields.List(fields.Nested(LinkButtonSchema), load_default=list)
+
+
+class PostChannelSchema(Schema):
+    """A channel admin messages may be sent to (``POST /discord/channels/``)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    channel_id = fields.String(required=True, validate=_DISCORD_ID)
+    label = TrimmedString(allow_none=True, validate=validate.Length(max=128))
+
+
+class OperationalSettingsSchema(Schema):
+    """Operational settings (bounds are checked by ``SettingsService``)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    direct_permissions = fields.Boolean()
+    role_auto_threshold = fields.Integer()
+    dashboard_agenda_limit = fields.Integer()
+    dashboard_open_limit = fields.Integer()
+    games_per_page = fields.Integer()
+    profile_refresh_batch_size = fields.Integer()
+
+
+class SettingsSchema(Schema):
+    """Body of ``PATCH /settings/`` (both parts optional)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    overrides = fields.Dict(keys=fields.String(), values=fields.String(allow_none=True))
+    operational = fields.Nested(OperationalSettingsSchema)
+
+
+class CacheClearSchema(Schema):
+    """Body of ``POST /settings/cache/clear/``."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    target = fields.String(
+        load_default="all", validate=validate.OneOf(["all", *CACHE_TARGET_LABELS])
+    )
+
+
+class PermissionGrantSchema(Schema):
+    """Body of ``POST /permissions/grants/``."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    permission_key = fields.String(required=True, validate=validate.OneOf(sorted(PERMISSION_KEYS)))
+    subject_type = fields.String(
+        required=True, validate=validate.OneOf(PermissionGrant.SUBJECT_TYPES)
+    )
+    subject_id = fields.String(required=True, validate=_DISCORD_ID)
+
+
+system_schema = SystemSchema()
+vtt_schema = VttSchema()
+special_event_schema = SpecialEventSchema()
+trophy_schema = TrophySchema()
+user_trophy_schema = UserTrophySchema()
+infraction_schema = InfractionSchema()
+discord_message_schema = DiscordMessageSchema()
+post_channel_schema = PostChannelSchema()
+settings_schema = SettingsSchema()
+cache_clear_schema = CacheClearSchema()
+permission_grant_schema = PermissionGrantSchema()
 session_schema = SessionSchema()
 publish_schema = PublishSchema()
 archive_schema = ArchiveSchema()

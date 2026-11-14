@@ -8,7 +8,7 @@ from config.constants import (
     SYSTEM_INTEREST_ROLE_PLAYER,
     SYSTEM_INTEREST_ROLES,
 )
-from core.exceptions import NotFoundError, ValidationError
+from core.exceptions import NotFoundError, ResourceInUseError, ValidationError
 from core.extensions import cache, db
 from core.models import System, User, UserSystemInterest
 from core.repositories.base import Pagination
@@ -159,10 +159,12 @@ class SystemService:
             Updated System instance.
 
         Raises:
-            ValidationError: If reference_url is set and malformed, or the
-                icon media is not an image.
+            ValidationError: If the new name is taken, reference_url is set and
+                malformed, or the icon media is not an image.
         """
         system = self.repo.get_by_id_or_404(id)
+        if "name" in data and data["name"] != system.name and self.repo.get_by_name(data["name"]):
+            raise ValidationError("System name already exists.", field="name")
         if "reference_url" in data:
             self._validate_reference_url(data["reference_url"])
         self.media.apply_icon_choice(data)
@@ -177,8 +179,15 @@ class SystemService:
 
         Args:
             id: System ID.
+
+        Raises:
+            ResourceInUseError: If a game (draft included) still uses the system.
         """
         system = self.repo.get_by_id_or_404(id)
+        if self.repo.is_in_use(id):
+            raise ResourceInUseError(
+                "System is used by games.", resource_type="System", resource_id=id
+            )
         self.repo.delete(system)
         db.session.commit()
         self.clear_cache()

@@ -727,6 +727,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/games/{slug}/trophies/award/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Award an archived game's badges after the fact (admin)
+         * @description For a game archived without its badges (the GM skipped them). Refused with `TROPHIES_ALREADY_AWARDED` (409) when they were, `TROPHY_AWARD_FAILED` (409, retry) when some recipients could not be awarded.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: components["parameters"]["Slug"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["GameDetail"];
+                /** @description The game is not archived (`VALIDATION_ERROR`, `details.field = status`) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/games/{slug}/trophies/revoke/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take back the badges an archived game awarded (admin)
+         * @description Refused with `TROPHIES_NOT_AWARDED` (409) when there is nothing to take back.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: components["parameters"]["Slug"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["GameDetail"];
+                /** @description The game is not archived (`VALIDATION_ERROR`, `details.field = status`) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/games/{slug}/register/": {
         parameters: {
             query?: never;
@@ -1523,7 +1613,33 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        /** Create a system (`system.manage`) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SystemWrite"];
+                };
+            };
+            responses: {
+                /** @description The created system */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["System"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -1569,10 +1685,62 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete a system (`system.manage`) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InUse"];
+            };
+        };
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update a system (`system.manage`) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SystemWrite"];
+                };
+            };
+            responses: {
+                /** @description The updated system */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["System"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
         trace?: never;
     };
     "/systems/{id}/run-history/": {
@@ -1767,7 +1935,33 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        /** Create a VTT (`vtt.manage`) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VttWrite"];
+                };
+            };
+            responses: {
+                /** @description The created VTT */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Vtt"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -1813,10 +2007,61 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete a VTT (`vtt.manage`) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update a VTT (`vtt.manage`) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VttWrite"];
+                };
+            };
+            responses: {
+                /** @description The updated VTT */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Vtt"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
         trace?: never;
     };
     "/special-events/": {
@@ -1854,7 +2099,33 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        /** Create a special event (`special_event.manage`) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SpecialEventWrite"];
+                };
+            };
+            responses: {
+                /** @description The created special event */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SpecialEvent"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -1900,7 +2171,1039 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        /** Delete a special event (`special_event.manage`) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Update a special event (`special_event.manage`) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SpecialEventWrite"];
+                };
+            };
+            responses: {
+                /** @description The updated special event */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SpecialEvent"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        trace?: never;
+    };
+    "/trophies/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List badge definitions (`trophy.manage`) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Every badge, by name */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Trophy"][];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /** Create a badge (`trophy.manage`) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TrophyWrite"];
+                };
+            };
+            responses: {
+                /** @description The created badge */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Trophy"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trophies/{trophyId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a badge nobody holds (`trophy.manage`) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    trophyId: components["parameters"]["TrophyId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InUse"];
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Update a badge (`trophy.manage`) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    trophyId: components["parameters"]["TrophyId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TrophyWrite"];
+                };
+            };
+            responses: {
+                /** @description The updated badge */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Trophy"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        trace?: never;
+    };
+    "/users/{userId}/trophies/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Badges a user holds (`trophy.manage`)
+         * @description The admin view of `/users/{userId}/badges/`, with badge ids.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Discord user id */
+                    userId: components["parameters"]["UserId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The user's badges */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserTrophy"][];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{userId}/trophies/{trophyId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set how many of a badge a user holds (`trophy.manage`)
+         * @description Awards the badge if the user does not hold it yet. Idempotent.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Discord user id */
+                    userId: components["parameters"]["UserId"];
+                    trophyId: components["parameters"]["TrophyId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UserTrophyWrite"];
+                };
+            };
+            responses: {
+                /** @description The user's badge */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserTrophy"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        post?: never;
+        /** Take a badge away from a user (`trophy.manage`) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Discord user id */
+                    userId: components["parameters"]["UserId"];
+                    trophyId: components["parameters"]["TrophyId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/infractions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List infractions, newest first (`moderation.manage`) */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    per_page?: number;
+                    /** @description Matched against the rule, the reason and the user */
+                    search?: string;
+                    severity?: 0 | 1 | 2;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page of infractions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaginatedResponse"] & {
+                            items?: components["schemas"]["Infraction"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/infractions/{infractionId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an infraction (`moderation.manage`) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    infractionId: components["parameters"]["InfractionId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The infraction */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Infraction"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Delete an infraction (`moderation.manage`) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    infractionId: components["parameters"]["InfractionId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Update an infraction (`moderation.manage`) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    infractionId: components["parameters"]["InfractionId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InfractionWrite"];
+                };
+            };
+            responses: {
+                /** @description The updated infraction */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Infraction"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        trace?: never;
+    };
+    "/users/{userId}/infractions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A user's infractions, newest first (`moderation.manage`) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Discord user id */
+                    userId: components["parameters"]["UserId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The user's infractions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Infraction"][];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        /**
+         * Record an infraction against a user (`moderation.manage`)
+         * @description The caller is recorded as the issuing moderator.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Discord user id */
+                    userId: components["parameters"]["UserId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InfractionWrite"];
+                };
+            };
+            responses: {
+                /** @description The recorded infraction */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Infraction"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/discord/messages/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Messages sent from the admin, newest first (`discord.send`) */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    per_page?: number;
+                    search?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page of messages */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaginatedResponse"] & {
+                            items?: components["schemas"]["DiscordMessage"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /** Send a message to a configured channel (`discord.send`) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DiscordMessageWrite"];
+                };
+            };
+            responses: {
+                /** @description The sent message */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DiscordMessage"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                /** @description Discord refused the request (`DISCORD_API_ERROR`); nothing was recorded */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/discord/messages/{messageId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a sent message (`discord.send`) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    messageId: components["parameters"]["MessageId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The message */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DiscordMessage"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        /**
+         * Replace a sent message (`discord.send`)
+         * @description Edits it on Discord; another channel re-sends it there and deletes the old one (Discord cannot move a message).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    messageId: components["parameters"]["MessageId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DiscordMessageWrite"];
+                };
+            };
+            responses: {
+                /** @description The updated message */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DiscordMessage"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                /** @description Discord refused the request (`DISCORD_API_ERROR`); nothing was recorded */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Delete a sent message (`discord.send`)
+         * @description The Discord deletion is best effort; the record goes anyway.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    messageId: components["parameters"]["MessageId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/discord/channels/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Channels admin messages may be sent to (`discord.send`) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The channels */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PostChannel"][];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /** Add a channel (`discord.send`) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PostChannelWrite"];
+                };
+            };
+            responses: {
+                /** @description The channel list, with the new one */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PostChannel"][];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/discord/channels/{channelId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a channel from the list (`discord.send`)
+         * @description Messages already sent there are kept. Idempotent.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Discord channel id */
+                    channelId: components["parameters"]["ChannelId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Runtime settings (admin) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The settings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Settings"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update some settings (admin)
+         * @description Applied in order (overrides, then each operational value); a refused value (`VALIDATION_ERROR`) leaves the earlier ones applied.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SettingsWrite"];
+                };
+            };
+            responses: {
+                /** @description The settings after the change */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Settings"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        trace?: never;
+    };
+    "/settings/cache/clear/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clear a cached surface, or the whole cache (admin) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @description `all` or one of the settings' `cache_targets`
+                         * @default all
+                         */
+                        target?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Cleared */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            target: string;
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/permissions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Capability catalog and current grants (`permissions.manage`) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Catalog and grants */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PermissionCatalog"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/permissions/grants/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Grant a capability to a Discord role or a user (`permissions.manage`)
+         * @description Idempotent (an existing grant is answered as is).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PermissionGrantWrite"];
+                };
+            };
+            responses: {
+                /** @description The grant */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PermissionGrant"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/permissions/grants/{grantId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a grant (`permissions.manage`)
+         * @description Idempotent.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    grantId: components["parameters"]["GrantId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Revoked */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -2167,10 +3470,396 @@ export interface components {
             quantity?: number;
         };
         /**
+         * @description A badge definition
+         * @example {
+         *       "id": 1,
+         *       "name": "Joueur·euse de one-shot",
+         *       "unique": false,
+         *       "icon": "/static/img/trophies/oneshot.webp"
+         *     }
+         */
+        Trophy: {
+            id: number;
+            name: string;
+            /** @description Held at most once (quantity stays 1) */
+            unique: boolean;
+            icon: string | null;
+        };
+        /**
+         * @description Body of `POST /trophies/` (`name` required) and `PATCH /trophies/{trophyId}/` (any subset).
+         * @example {
+         *       "name": "Vétéran·e d'Halloween",
+         *       "unique": true,
+         *       "icon": "/static/img/trophies/halloween.webp"
+         *     }
+         */
+        TrophyWrite: {
+            name: string;
+            /** @default false */
+            unique: boolean;
+            icon?: string | null;
+        };
+        /**
+         * @description A badge a user holds
+         * @example {
+         *       "trophy": {
+         *         "id": 1,
+         *         "name": "Joueur·euse de one-shot",
+         *         "unique": false,
+         *         "icon": "/static/img/trophies/oneshot.webp"
+         *       },
+         *       "quantity": 12
+         *     }
+         */
+        UserTrophy: {
+            trophy: components["schemas"]["Trophy"];
+            quantity: number;
+        };
+        /**
+         * @example {
+         *       "quantity": 3
+         *     }
+         */
+        UserTrophyWrite: {
+            /** @description Forced to 1 for a unique badge */
+            quantity: number;
+        };
+        /**
+         * @description A moderation infraction issued against a user
+         * @example {
+         *       "id": 18,
+         *       "user": {
+         *         "id": "123456789012345678",
+         *         "name": "Sasha",
+         *         "avatar": "/static/img/default_avatar.png"
+         *       },
+         *       "admin": {
+         *         "id": "234567890123456789",
+         *         "name": "Notsag",
+         *         "avatar": "/static/img/default_avatar.png"
+         *       },
+         *       "severity": 1,
+         *       "rule_article": "Article 3 — Respect",
+         *       "message_link": "https://discord.com/channels/1/2/3",
+         *       "reason": "Propos déplacés en partie.",
+         *       "created_at": "2026-11-02T20:15:00+00:00"
+         *     }
+         */
+        Infraction: {
+            id: number;
+            user: components["schemas"]["PublicUser"];
+            /** @description The moderator who issued it (null for imported history) */
+            admin: components["schemas"]["PublicUser"] | null;
+            /**
+             * @description 0 note, 1 reminder (rappel à l'ordre), 2 warning (avertissement)
+             * @enum {integer}
+             */
+            severity: 0 | 1 | 2;
+            rule_article: string | null;
+            /** @description Link to the Discord moderation post */
+            message_link: string | null;
+            reason: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        /**
+         * @description Body of `POST /users/{userId}/infractions/` (`reason` required) and `PATCH /infractions/{infractionId}/` (any subset). The warned user and the moderator (the caller) are not editable.
+         * @example {
+         *       "reason": "Propos déplacés en partie.",
+         *       "severity": 1,
+         *       "rule_article": "Article 3 — Respect",
+         *       "message_link": "https://discord.com/channels/1/2/3"
+         *     }
+         */
+        InfractionWrite: {
+            reason: string;
+            /**
+             * @default 1
+             * @enum {integer}
+             */
+            severity: 0 | 1 | 2;
+            rule_article?: string | null;
+            /**
+             * Format: uri
+             * @description https URL; blank clears it
+             */
+            message_link?: string | null;
+            /**
+             * Format: date-time
+             * @description Backfilled issue date (no offset = Europe/Paris); default now
+             */
+            created_at?: string | null;
+        };
+        /**
+         * @description One embed of an admin message. An embed with no title, description, footer or image (a colour alone) is dropped.
+         * @example {
+         *       "title": "Soirée jeux de société",
+         *       "description": "Rendez-vous vendredi à 20 h.",
+         *       "color": 5793266,
+         *       "footer": "Club JDR",
+         *       "image_url": "https://club-jdr.fr/media/soiree.webp"
+         *     }
+         */
+        Embed: {
+            title?: string | null;
+            description?: string | null;
+            color?: number | null;
+            footer?: string | null;
+            /** Format: uri */
+            image_url?: string | null;
+        };
+        /**
+         * @example {
+         *       "label": "S'inscrire",
+         *       "url": "https://questmaster.club-jdr.fr/"
+         *     }
+         */
+        LinkButton: {
+            label: string;
+            /** Format: uri */
+            url: string;
+        };
+        /**
+         * @description A message sent from the admin, as recorded
+         * @example {
+         *       "id": 7,
+         *       "discord_msg_id": "1300000000000000000",
+         *       "channel_id": "1200000000000000000",
+         *       "channel_label": "annonces",
+         *       "content": "Bonne semaine à toutes et à tous !",
+         *       "embeds": [],
+         *       "buttons": [],
+         *       "sent_at": "2026-11-10T09:30:00"
+         *     }
+         */
+        DiscordMessage: {
+            id: number;
+            discord_msg_id: string;
+            channel_id: string;
+            /** @description The channel's label when the message was sent */
+            channel_label: string | null;
+            content: string | null;
+            embeds: components["schemas"]["Embed"][];
+            buttons: components["schemas"]["LinkButton"][];
+            /**
+             * Format: date-time
+             * @description UTC, no offset
+             */
+            sent_at: string | null;
+        };
+        /**
+         * @description Body of `POST /discord/messages/` and `PUT /discord/messages/{messageId}/` (a full replacement: empty parts are cleared). Needs `content` or at least one embed (`VALIDATION_ERROR`, `details.field = content`); the channel must be one of `/discord/channels/` (`details.field = channel`).
+         * @example {
+         *       "channel_id": "1200000000000000000",
+         *       "content": "Bonne semaine à toutes et à tous !",
+         *       "buttons": [
+         *         {
+         *           "label": "Voir les annonces",
+         *           "url": "https://questmaster.club-jdr.fr/"
+         *         }
+         *       ]
+         *     }
+         */
+        DiscordMessageWrite: {
+            channel_id: string;
+            content?: string | null;
+            embeds?: components["schemas"]["Embed"][];
+            buttons?: components["schemas"]["LinkButton"][];
+        };
+        /**
+         * @example {
+         *       "label": "annonces",
+         *       "channel_id": "1200000000000000000"
+         *     }
+         */
+        PostChannel: {
+            label: string;
+            channel_id: string;
+        };
+        /**
+         * @example {
+         *       "channel_id": "1200000000000000000",
+         *       "label": "annonces"
+         *     }
+         */
+        PostChannelWrite: {
+            channel_id: string;
+            /** @description Defaults to the channel id */
+            label?: string | null;
+        };
+        /**
+         * @example {
+         *       "key": "POSTS_CHANNEL_ID",
+         *       "label": "ID du salon des annonces",
+         *       "group": "Salons Discord",
+         *       "env_value": "1200000000000000000",
+         *       "override": null,
+         *       "effective": "1200000000000000000"
+         *     }
+         */
+        SettingOverride: {
+            key: string;
+            label: string;
+            group: string;
+            /** @description Value from the environment (the fallback) */
+            env_value: string | null;
+            /** @description Value stored in the database, if any */
+            override: string | null;
+            effective: string | null;
+        };
+        /**
+         * @example {
+         *       "direct_permissions": false,
+         *       "role_auto_threshold": 200,
+         *       "dashboard_agenda_limit": 5,
+         *       "dashboard_open_limit": 6,
+         *       "games_per_page": 12,
+         *       "profile_refresh_batch_size": 50
+         *     }
+         */
+        OperationalSettings: {
+            /** @description New games get per-player channel permissions instead of a role */
+            direct_permissions?: boolean;
+            /** @description Guild role count from which direct permissions switch on by themselves */
+            role_auto_threshold?: number;
+            dashboard_agenda_limit?: number;
+            dashboard_open_limit?: number;
+            games_per_page?: number;
+            profile_refresh_batch_size?: number;
+        };
+        /**
+         * @example {
+         *       "overrides": [
+         *         {
+         *           "key": "POSTS_CHANNEL_ID",
+         *           "label": "ID du salon des annonces",
+         *           "group": "Salons Discord",
+         *           "env_value": "1200000000000000000",
+         *           "override": null,
+         *           "effective": "1200000000000000000"
+         *         }
+         *       ],
+         *       "operational": {
+         *         "direct_permissions": false,
+         *         "role_auto_threshold": 200,
+         *         "dashboard_agenda_limit": 5,
+         *         "dashboard_open_limit": 6,
+         *         "games_per_page": 12,
+         *         "profile_refresh_batch_size": 50
+         *       },
+         *       "limits": {
+         *         "discord_role_limit": 250,
+         *         "dashboard_limit_max": 30,
+         *         "games_per_page_max": 60,
+         *         "profile_refresh_batch_size_max": 100
+         *       },
+         *       "cache_targets": [
+         *         "all",
+         *         "systems",
+         *         "vtts",
+         *         "badges"
+         *       ]
+         *     }
+         */
+        Settings: {
+            overrides: components["schemas"]["SettingOverride"][];
+            operational: components["schemas"]["OperationalSettings"];
+            /** @description Upper bounds of the operational settings */
+            limits: {
+                [key: string]: number;
+            };
+            cache_targets: string[];
+        };
+        /**
+         * @description Both parts optional; only the keys sent change
+         * @example {
+         *       "overrides": {
+         *         "POSTS_CHANNEL_ID": "1200000000000000001"
+         *       },
+         *       "operational": {
+         *         "games_per_page": 24
+         *       }
+         *     }
+         */
+        SettingsWrite: {
+            /** @description Overridable key → value; blank or null falls back to the environment */
+            overrides?: {
+                [key: string]: string | null;
+            };
+            operational?: components["schemas"]["OperationalSettings"];
+        };
+        /**
+         * @example {
+         *       "id": 4,
+         *       "permission_key": "moderation.manage",
+         *       "subject_type": "role",
+         *       "subject_id": "1100000000000000000",
+         *       "subject_label": "Modération",
+         *       "granted_by_id": "234567890123456789",
+         *       "created_at": "2026-10-01T12:00:00"
+         *     }
+         */
+        PermissionGrant: {
+            id: number;
+            permission_key: string;
+            /** @enum {string} */
+            subject_type: "role" | "user";
+            /** @description Discord role or user id */
+            subject_id: string;
+            /** @description Role or user name, or the id when it cannot be resolved */
+            subject_label: string;
+            granted_by_id: string | null;
+            /** Format: date-time */
+            created_at: string | null;
+        };
+        /**
+         * @example {
+         *       "permission_key": "moderation.manage",
+         *       "subject_type": "role",
+         *       "subject_id": "1100000000000000000"
+         *     }
+         */
+        PermissionGrantWrite: {
+            /** @description A key of the catalog */
+            permission_key: string;
+            /** @enum {string} */
+            subject_type: "role" | "user";
+            subject_id: string;
+        };
+        /**
+         * @example {
+         *       "catalog": [
+         *         {
+         *           "key": "moderation.manage",
+         *           "label": "Gérer la modération"
+         *         }
+         *       ],
+         *       "grants": [
+         *         {
+         *           "id": 4,
+         *           "permission_key": "moderation.manage",
+         *           "subject_type": "role",
+         *           "subject_id": "1100000000000000000",
+         *           "subject_label": "Modération",
+         *           "granted_by_id": "234567890123456789",
+         *           "created_at": "2026-10-01T12:00:00"
+         *         }
+         *       ]
+         *     }
+         */
+        PermissionCatalog: {
+            catalog: {
+                key: string;
+                label: string;
+            }[];
+            grants: components["schemas"]["PermissionGrant"][];
+        };
+        /**
          * @example {
          *       "id": 3,
          *       "name": "L'Appel de Cthulhu",
          *       "icon": "https://club-jdr.fr/media/cthulhu.webp",
+         *       "icon_media_id": 42,
          *       "description": "Enquêtes horrifiques dans l'univers de Lovecraft.",
          *       "reference_url": "https://www.legrog.org/jeux/appel-de-cthulhu"
          *     }
@@ -2178,7 +3867,9 @@ export interface components {
         System: {
             id: number;
             name: string;
-            icon?: string;
+            icon?: string | null;
+            /** @description Media library image the icon comes from (`icon` holds its URL) */
+            icon_media_id?: number | null;
             /** @description Markdown blurb rendered on the system's public page */
             description?: string | null;
             /**
@@ -2191,13 +3882,47 @@ export interface components {
          * @example {
          *       "id": 1,
          *       "name": "Foundry VTT",
-         *       "icon": "https://club-jdr.fr/media/foundry.webp"
+         *       "icon": "https://club-jdr.fr/media/foundry.webp",
+         *       "icon_media_id": 43
          *     }
          */
         Vtt: {
             id: number;
             name: string;
-            icon?: string;
+            icon?: string | null;
+            /** @description Media library image the icon comes from (`icon` holds its URL) */
+            icon_media_id?: number | null;
+        };
+        /**
+         * @description Body of `POST /systems/` (`name` required) and `PATCH /systems/{id}/` (any subset). Strings are trimmed; a blank optional string clears the field. `icon_media_id` (an image of the media library) overrides `icon` with its URL.
+         * @example {
+         *       "name": "L'Appel de Cthulhu",
+         *       "icon_media_id": 42,
+         *       "description": "Enquêtes horrifiques dans l'univers de Lovecraft.",
+         *       "reference_url": "https://www.legrog.org/jeux/appel-de-cthulhu"
+         *     }
+         */
+        SystemWrite: {
+            name: string;
+            /** @description Icon path or URL (replaced when `icon_media_id` is set) */
+            icon?: string | null;
+            icon_media_id?: number | null;
+            /** @description Markdown */
+            description?: string | null;
+            /** @description Absolute http(s) URL */
+            reference_url?: string | null;
+        };
+        /**
+         * @description Body of `POST /vtts/` (`name` required) and `PATCH /vtts/{id}/` (any subset). `icon_media_id` overrides `icon` with the image's URL.
+         * @example {
+         *       "name": "Foundry VTT",
+         *       "icon_media_id": 43
+         *     }
+         */
+        VttWrite: {
+            name: string;
+            icon?: string | null;
+            icon_media_id?: number | null;
         };
         /**
          * @example {
@@ -2214,6 +3939,23 @@ export interface components {
             emoji: string | null;
             /** @description Discord colour as an integer (0xRRGGBB) */
             color: number | null;
+            active: boolean;
+        };
+        /**
+         * @description Body of `POST /special-events/` (`name` required) and `PATCH /special-events/{id}/` (any subset).
+         * @example {
+         *       "name": "Halloween",
+         *       "emoji": "🎃",
+         *       "color": 16744448,
+         *       "active": true
+         *     }
+         */
+        SpecialEventWrite: {
+            name: string;
+            emoji?: string | null;
+            /** @description Discord colour as an integer (0xRRGGBB) */
+            color?: number | null;
+            /** @default false */
             active: boolean;
         };
         /**
@@ -2546,7 +4288,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Missing/invalid credentials or not allowed (`UNAUTHORIZED`, or a more specific code). The API answers 403, never 401. */
+        /** @description Missing/invalid credentials or not allowed (`UNAUTHORIZED`, or a more specific code: `PERMISSION_REQUIRED` with `details.permission` on the admin endpoints, `ADMIN_REQUIRED` on the admin-only ones). The API answers 403, never 401. */
         Forbidden: {
             headers: {
                 [name: string]: unknown;
@@ -2602,12 +4344,38 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /** @description Still referenced by other records, so it cannot be deleted (`RESOURCE_IN_USE`) */
+        InUse: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": "System is used by games.",
+                 *       "code": "RESOURCE_IN_USE",
+                 *       "details": {
+                 *         "resource_type": "System",
+                 *         "resource_id": 3
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
     };
     parameters: {
         Slug: string;
         SessionId: number;
+        Id: number;
         /** @description Discord user id */
         UserId: string;
+        TrophyId: number;
+        InfractionId: number;
+        MessageId: number;
+        /** @description Discord channel id */
+        ChannelId: string;
+        GrantId: number;
     };
     requestBodies: never;
     headers: never;

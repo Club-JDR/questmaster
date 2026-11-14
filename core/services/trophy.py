@@ -3,12 +3,13 @@
 import logging
 
 from config.constants import BADGE_CAMPAIGN_GM_ID, BADGE_CAMPAIGN_ID, BADGE_OS_GM_ID, BADGE_OS_ID
-from core.exceptions import NotFoundError, ValidationError
+from core.exceptions import NotFoundError, ResourceInUseError, ValidationError
 from core.extensions import cache, db
 from core.models.trophy import Trophy, UserTrophy
 from core.models.user import User
 from core.repositories.base import Pagination
 from core.repositories.trophy import TrophyRepository
+from core.repositories.user import UserRepository
 from core.utils.logger import sanitize_log_value
 
 logger = logging.getLogger(__name__)
@@ -140,8 +141,16 @@ class TrophyService:
 
         Args:
             trophy_id: Trophy ID.
+
+        Raises:
+            ResourceInUseError: If a user still holds the trophy (remove their
+                badges first, so nobody's count changes by accident).
         """
         trophy = self.repo.get_by_id_or_404(trophy_id)
+        if self.repo.is_owned(trophy_id):
+            raise ResourceInUseError(
+                "Trophy is held by users.", resource_type="Trophy", resource_id=trophy_id
+            )
         self.repo.delete(trophy)
         db.session.commit()
         logger.info("Trophy %s deleted", trophy_id)
@@ -237,6 +246,32 @@ class TrophyService:
             sanitize_log_value(user_id),
         )
         return user_trophy
+
+    def set_user_trophy(self, user_id: str, trophy_id: int, quantity: int) -> UserTrophy:
+        """Give a user a trophy with a given quantity, creating or updating the record.
+
+        The idempotent "set" an API ``PUT`` needs, over the same rules as
+        :meth:`create_user_trophy` / :meth:`update_user_trophy` (unique trophies
+        stay at 1, quantity never below 1).
+
+        Args:
+            user_id: User ID.
+            trophy_id: Trophy ID.
+            quantity: Quantity the user should hold.
+
+        Returns:
+            The created or updated UserTrophy instance.
+
+        Raises:
+            NotFoundError: If the user or the trophy does not exist.
+        """
+        if self.repo.get_user_trophy(user_id, trophy_id) is not None:
+            return self.update_user_trophy(user_id, trophy_id, quantity)
+        if UserRepository().get_by_id(user_id) is None:
+            raise NotFoundError(
+                f"User with id {user_id} not found", resource_type="User", resource_id=user_id
+            )
+        return self.create_user_trophy(user_id, trophy_id, max(1, quantity))
 
     def delete_user_trophy(self, user_id: str, trophy_id: int) -> None:
         """Delete a user/trophy association.

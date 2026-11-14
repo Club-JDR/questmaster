@@ -1,0 +1,307 @@
+"""Tests for the Discord messages, settings and permissions admin endpoints."""
+
+from unittest.mock import patch
+
+import pytest
+
+from core.exceptions import DiscordAPIError
+from core.models import DiscordMessage, PermissionGrant
+from core.services.permission import PermissionService
+from core.services.setting import SettingsService
+from tests.constants import TEST_ADMIN_USER_ID, TEST_REGULAR_USER_ID
+
+CHANNEL_ID = "1200000000000000000"
+OTHER_CHANNEL_ID = "1200000000000000001"
+
+
+@pytest.fixture
+def discord():
+    """The Discord service the message service calls, mocked."""
+    with patch("qm.api.discord_messages.discord_message_service.discord") as mock:
+        mock.create_message.return_value = {"id": "1300000000000000000"}
+        yield mock
+
+
+@pytest.fixture
+def post_channels(db_session):
+    """Two configured channels admin messages may be sent to."""
+    settings = SettingsService()
+    settings.add_post_channel("annonces", CHANNEL_ID)
+    settings.add_post_channel("général", OTHER_CHANNEL_ID)
+
+
+class TestDiscordChannels:
+    """``/discord/channels/``."""
+
+    def test_add_list_remove(self, admin_api):
+        client, headers = admin_api
+        added = client.post(
+            "/api/v1/discord/channels/",
+            json={"channel_id": CHANNEL_ID, "label": " annonces "},
+            headers=headers,
+        )
+        assert added.status_code == 201
+        assert {"label": "annonces", "channel_id": CHANNEL_ID} in added.get_json()
+
+        again = client.post(
+            "/api/v1/discord/channels/", json={"channel_id": CHANNEL_ID}, headers=headers
+        )
+        assert again.status_code == 400
+
+        removed = client.delete(f"/api/v1/discord/channels/{CHANNEL_ID}/", headers=headers)
+        assert removed.status_code == 204
+        listed = client.get("/api/v1/discord/channels/", headers=headers).get_json()
+        assert all(c["channel_id"] != CHANNEL_ID for c in listed)
+
+    def test_channel_id_must_be_a_snowflake(self, admin_api):
+        client, headers = admin_api
+        response = client.post(
+            "/api/v1/discord/channels/", json={"channel_id": "annonces"}, headers=headers
+        )
+        assert response.status_code == 400
+
+    def test_requires_permission(self, api_client, player_headers):
+        response = api_client.get("/api/v1/discord/channels/", headers=player_headers)
+        assert response.status_code == 403
+        assert response.get_json()["details"]["permission"] == "discord.send"
+
+
+class TestDiscordMessages:
+    """``/discord/messages/``."""
+
+    def test_send_records_the_message(self, admin_api, post_channels, discord, db_session):
+        client, headers = admin_api
+        response = client.post(
+            "/api/v1/discord/messages/",
+            json={
+                "channel_id": CHANNEL_ID,
+                "content": "Bonne semaine !",
+                "embeds": [{"title": "Soirée", "color": 0x5865F2}, {"color": 0xFF0000}],
+                "buttons": [{"label": "Voir", "url": "https://questmaster.club-jdr.fr/"}],
+            },
+            headers=headers,
+        )
+        assert response.status_code == 201
+        body = response.get_json()
+        assert body["channel_label"] == "annonces"
+        assert [e["title"] for e in body["embeds"]] == ["Soirée"]
+        assert body["buttons"] == [{"label": "Voir", "url": "https://questmaster.club-jdr.fr/"}]
+        discord.create_message.assert_called_once()
+        assert db_session.get(DiscordMessage, body["id"]).discord_msg_id == "1300000000000000000"
+
+    def test_send_to_unconfigured_channel(self, admin_api, post_channels, discord):
+        client, headers = admin_api
+        response = client.post(
+            "/api/v1/discord/messages/",
+            json={"channel_id": "999", "content": "x"},
+            headers=headers,
+        )
+        assert response.status_code == 400
+        assert response.get_json()["details"]["field"] == "channel"
+        discord.create_message.assert_not_called()
+
+    def test_send_needs_content_or_embed(self, admin_api, post_channels, discord):
+        client, headers = admin_api
+        response = client.post(
+            "/api/v1/discord/messages/",
+            json={"channel_id": CHANNEL_ID, "content": "  ", "embeds": [{"color": 1}]},
+            headers=headers,
+        )
+        assert response.status_code == 400
+        assert response.get_json()["details"]["field"] == "content"
+
+    def test_discord_failure_records_nothing(self, admin_api, post_channels, discord, db_session):
+        client, headers = admin_api
+        discord.create_message.side_effect = DiscordAPIError("boom", status_code=500)
+        before = db_session.query(DiscordMessage).count()
+        response = client.post(
+            "/api/v1/discord/messages/",
+            json={"channel_id": CHANNEL_ID, "content": "x"},
+            headers=headers,
+        )
+        assert response.status_code == 502
+        assert db_session.query(DiscordMessage).count() == before
+
+    def test_edit_moves_and_delete(self, admin_api, post_channels, discord):
+        client, headers = admin_api
+        sent = client.post(
+            "/api/v1/discord/messages/",
+            json={"channel_id": CHANNEL_ID, "content": "Avant"},
+            headers=headers,
+        ).get_json()
+
+        discord.create_message.return_value = {"id": "1300000000000000099"}
+        edited = client.put(
+            f"/api/v1/discord/messages/{sent['id']}/",
+            json={"channel_id": OTHER_CHANNEL_ID, "content": "Après"},
+            headers=headers,
+        )
+        assert edited.status_code == 200
+        body = edited.get_json()
+        assert body["content"] == "Après"
+        assert body["channel_label"] == "général"
+        assert body["discord_msg_id"] == "1300000000000000099"
+        discord.delete_message.assert_called_once_with("1300000000000000000", CHANNEL_ID)
+
+        fetched = client.get(f"/api/v1/discord/messages/{sent['id']}/", headers=headers)
+        assert fetched.get_json()["content"] == "Après"
+
+        listed = client.get("/api/v1/discord/messages/?per_page=100", headers=headers).get_json()
+        assert sent["id"] in {m["id"] for m in listed["items"]}
+
+        deleted = client.delete(f"/api/v1/discord/messages/{sent['id']}/", headers=headers)
+        assert deleted.status_code == 204
+        missing = client.get(f"/api/v1/discord/messages/{sent['id']}/", headers=headers)
+        assert missing.status_code == 404
+
+    def test_rejects_bad_image_url(self, admin_api, post_channels, discord):
+        client, headers = admin_api
+        response = client.post(
+            "/api/v1/discord/messages/",
+            json={"channel_id": CHANNEL_ID, "embeds": [{"title": "x", "image_url": "pas-url"}]},
+            headers=headers,
+        )
+        assert response.status_code == 400
+
+
+class TestSettings:
+    """``/settings/`` and ``/settings/cache/clear/`` (admin only)."""
+
+    def test_get(self, admin_api):
+        client, headers = admin_api
+        response = client.get("/api/v1/settings/", headers=headers)
+        assert response.status_code == 200
+        body = response.get_json()
+        assert "POSTS_CHANNEL_ID" in {o["key"] for o in body["overrides"]}
+        assert body["operational"]["games_per_page"] >= 1
+        assert body["cache_targets"][0] == "all"
+
+    def test_patch_override_and_operational(self, admin_api):
+        client, headers = admin_api
+        response = client.patch(
+            "/api/v1/settings/",
+            json={
+                "overrides": {"POSTS_CHANNEL_ID": "1200000000000000042"},
+                "operational": {"games_per_page": 24, "direct_permissions": True},
+            },
+            headers=headers,
+        )
+        assert response.status_code == 200
+        body = response.get_json()
+        override = next(o for o in body["overrides"] if o["key"] == "POSTS_CHANNEL_ID")
+        assert override["effective"] == "1200000000000000042"
+        assert body["operational"]["games_per_page"] == 24
+        assert body["operational"]["direct_permissions"] is True
+
+        cleared = client.patch(
+            "/api/v1/settings/", json={"overrides": {"POSTS_CHANNEL_ID": None}}, headers=headers
+        ).get_json()
+        override = next(o for o in cleared["overrides"] if o["key"] == "POSTS_CHANNEL_ID")
+        assert override["override"] is None
+
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            {"overrides": {"SECRET_KEY": "x"}},
+            {"operational": {"games_per_page": 0}},
+            {"operational": {"games_per_page": "beaucoup"}},
+        ],
+    )
+    def test_patch_refused(self, admin_api, payload):
+        client, headers = admin_api
+        response = client.patch("/api/v1/settings/", json=payload, headers=headers)
+        assert response.status_code == 400
+
+    def test_clear_cache(self, admin_api):
+        client, headers = admin_api
+        with patch("qm.api.settings.clear_cache_target") as clear:
+            response = client.post(
+                "/api/v1/settings/cache/clear/", json={"target": "systems"}, headers=headers
+            )
+        assert response.status_code == 200
+        clear.assert_called_once_with("systems")
+
+    def test_clear_cache_unknown_target(self, admin_api):
+        client, headers = admin_api
+        response = client.post(
+            "/api/v1/settings/cache/clear/", json={"target": "nope"}, headers=headers
+        )
+        assert response.status_code == 400
+
+    def test_a_grant_does_not_open_settings(self, api_client, player_headers):
+        """Settings have no delegable capability: admins only."""
+        PermissionService().grant("permissions.manage", "user", TEST_REGULAR_USER_ID)
+        response = api_client.get("/api/v1/settings/", headers=player_headers)
+        assert response.status_code == 403
+        assert response.get_json()["code"] == "ADMIN_REQUIRED"
+
+
+class TestPermissions:
+    """``/permissions/`` (``permissions.manage``)."""
+
+    def test_grant_list_revoke(self, admin_api, db_session):
+        client, headers = admin_api
+        granted = client.post(
+            "/api/v1/permissions/grants/",
+            json={
+                "permission_key": "moderation.manage",
+                "subject_type": "user",
+                "subject_id": TEST_REGULAR_USER_ID,
+            },
+            headers=headers,
+        )
+        assert granted.status_code == 201
+        grant = granted.get_json()
+        assert grant["granted_by_id"] == TEST_ADMIN_USER_ID
+        assert grant["subject_label"]
+
+        again = client.post(
+            "/api/v1/permissions/grants/",
+            json={
+                "permission_key": "moderation.manage",
+                "subject_type": "user",
+                "subject_id": TEST_REGULAR_USER_ID,
+            },
+            headers=headers,
+        )
+        assert again.get_json()["id"] == grant["id"]
+
+        listed = client.get("/api/v1/permissions/", headers=headers).get_json()
+        assert "moderation.manage" in {p["key"] for p in listed["catalog"]}
+        assert grant["id"] in {g["id"] for g in listed["grants"]}
+
+        revoked = client.delete(f"/api/v1/permissions/grants/{grant['id']}/", headers=headers)
+        assert revoked.status_code == 204
+        assert db_session.get(PermissionGrant, grant["id"]) is None
+
+    def test_grant_takes_effect_for_the_api(self, admin_api, player_headers):
+        """A user granted moderation by the API can then use the moderation API."""
+        client, headers = admin_api
+        assert client.get("/api/v1/infractions/", headers=player_headers).status_code == 403
+        client.post(
+            "/api/v1/permissions/grants/",
+            json={
+                "permission_key": "moderation.manage",
+                "subject_type": "user",
+                "subject_id": TEST_REGULAR_USER_ID,
+            },
+            headers=headers,
+        )
+        assert client.get("/api/v1/infractions/", headers=player_headers).status_code == 200
+
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            {"permission_key": "nope", "subject_type": "user", "subject_id": "1"},
+            {"permission_key": "users.view", "subject_type": "group", "subject_id": "1"},
+            {"permission_key": "users.view", "subject_type": "user", "subject_id": "abc"},
+        ],
+    )
+    def test_invalid_grant(self, admin_api, payload):
+        client, headers = admin_api
+        response = client.post("/api/v1/permissions/grants/", json=payload, headers=headers)
+        assert response.status_code == 400
+
+    def test_requires_permission(self, api_client, player_headers):
+        response = api_client.get("/api/v1/permissions/", headers=player_headers)
+        assert response.status_code == 403

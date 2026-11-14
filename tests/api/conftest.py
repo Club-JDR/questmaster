@@ -99,3 +99,28 @@ def auth_headers_gm(gm_token):
 def auth_headers_admin(admin_token):
     """Authorization headers for the admin user."""
     return {"Authorization": f"Bearer {admin_token}"}
+
+
+@pytest.fixture
+def admin_api(api_client, auth_headers_admin, db_session, mock_discord_lookups, admin_user):
+    """An API client and the admin's headers, with live roles mocked.
+
+    The admin row exists, for the records that reference the acting user.
+    """
+    return api_client, auth_headers_admin
+
+
+@pytest.fixture
+def player_headers(test_app, db_session, mock_discord_lookups, regular_user):
+    """Headers of a plain player (no admin role), with no cached permission set.
+
+    Grants are rolled back with the test, but the resolved permission set is
+    cached in Redis for minutes: drop it on both sides so a grant made by one
+    test never leaks into the next.
+    """
+    from core.extensions import cache
+    from core.services.permission import _user_cache_key
+
+    cache.delete(_user_cache_key(TEST_REGULAR_USER_ID))
+    yield {"Authorization": f"Bearer {make_jwt_token(test_app, TEST_REGULAR_USER_ID)}"}
+    cache.delete(_user_cache_key(TEST_REGULAR_USER_ID))

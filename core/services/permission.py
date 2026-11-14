@@ -60,13 +60,55 @@ class PermissionService:
             grouped[grant.permission_key].append(grant)
         return grouped
 
+    def subject_labels(self, grants: list[PermissionGrant]) -> dict[int, str]:
+        """Resolve a human label (role or user name) for each grant's subject.
+
+        Role names come from the guild role list (one Discord call, only when a
+        role grant is shown); user names from the cached Discord profile lookup.
+        Any unresolved subject falls back to its raw Discord ID.
+
+        Args:
+            grants: The grants being displayed.
+
+        Returns:
+            Mapping of grant id to a display label.
+        """
+        from core.models.user import get_user_profile
+
+        role_names = self._role_names(grants)
+        labels: dict[int, str] = {}
+        for grant in grants:
+            if grant.subject_type == PermissionGrant.SUBJECT_ROLE:
+                labels[grant.id] = role_names.get(grant.subject_id, grant.subject_id)
+                continue
+            try:
+                labels[grant.id] = get_user_profile(grant.subject_id).get("name") or (
+                    grant.subject_id
+                )
+            except Exception:  # noqa: BLE001 - best-effort name resolution
+                labels[grant.id] = grant.subject_id
+        return labels
+
+    @staticmethod
+    def _role_names(grants: list[PermissionGrant]) -> dict[str, str]:
+        """Map the Discord role IDs of role grants to role names ({} if unreachable)."""
+        if not any(g.subject_type == PermissionGrant.SUBJECT_ROLE for g in grants):
+            return {}
+        from core.exceptions import DiscordAPIError
+        from core.services.discord import DiscordService
+
+        try:
+            return {role["id"]: role["name"] for role in DiscordService().list_roles()}
+        except DiscordAPIError:
+            return {}
+
     def grant(
         self,
         key: str,
         subject_type: str,
         subject_id: str,
         granted_by_id: str | None = None,
-    ) -> None:
+    ) -> PermissionGrant:
         """Grant a capability to a Discord role or an individual user.
 
         Idempotent: granting an existing (key, subject) pair is a no-op.
@@ -76,6 +118,9 @@ class PermissionService:
             subject_type: ``"role"`` or ``"user"``.
             subject_id: Discord role or user ID.
             granted_by_id: Discord ID of the admin performing the change.
+
+        Returns:
+            The new grant, or the existing one for an already-granted pair.
 
         Raises:
             ValidationError: If the key is unknown, the subject type is invalid,
@@ -91,16 +136,18 @@ class PermissionService:
         if not subject_id:
             raise ValidationError("Subject id is required.", field="subject_id")
 
-        if self.repo.get(key, subject_type, subject_id) is not None:
-            return  # already granted — idempotent
+        existing = self.repo.get(key, subject_type, subject_id)
+        if existing is not None:
+            return existing  # already granted — idempotent
 
-        self.repo.add(key, subject_type, subject_id, granted_by_id)
+        grant = self.repo.add(key, subject_type, subject_id, granted_by_id)
         db.session.commit()
         self._invalidate(subject_type, subject_id)
         logger.info(
             f"Permission '{key}' granted to {subject_type} {sanitize_log_value(subject_id)} "
             f"by user {sanitize_log_value(granted_by_id)}"
         )
+        return grant
 
     def revoke(self, grant_id: int) -> None:
         """Remove a grant.

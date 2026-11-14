@@ -33,6 +33,7 @@ from config.constants import (
 )
 from core.client.discord_oauth import DiscordOAuthConfig
 from core.exceptions import UnauthorizedError, ValidationError
+from core.permissions import PERMISSION_KEYS
 from core.services.api_auth import ApiAuthService
 from core.services.user import UserService
 from core.web.refresh_cookie import (
@@ -200,6 +201,67 @@ def load_current_user():
     user = UserService().get_by_id(g.current_user["sub"])
     user.refresh_roles()
     return user
+
+
+def api_permission_required(key: str):
+    """Require a JWT whose user holds an RBAC capability (admins hold every one).
+
+    The API twin of the admin's ``require_permission``: roles and grants are
+    read live (``load_current_user()``), never from the token's claims. The
+    loaded user is kept in ``g.api_user`` for endpoints that record who acted.
+
+    Args:
+        key: Permission key from ``core.permissions.PERMISSIONS``.
+
+    Returns:
+        The endpoint decorator.
+
+    Raises:
+        ValueError: At import time, if ``key`` is not in the catalog.
+    """
+    if key not in PERMISSION_KEYS:
+        raise ValueError(f"Unknown permission key: {key}")
+
+    def decorator(fn):
+        @functools.wraps(fn)
+        def wrapper(*args, **kwargs):
+            _authenticate_request(required=True)
+            user = load_current_user()
+            if not user.has_permission(key):
+                raise UnauthorizedError(
+                    "Permission required.",
+                    action=key,
+                    code="PERMISSION_REQUIRED",
+                    details={"permission": key},
+                )
+            g.api_user = user
+            return fn(*args, **kwargs)
+
+        return wrapper
+
+    return decorator
+
+
+def api_admin_required(fn):
+    """Require a JWT whose user is an admin (live role), for sections no grant unlocks.
+
+    The API twin of the admin's ``admin_only`` (settings, games admin). The
+    loaded user is kept in ``g.api_user``.
+
+    Raises:
+        UnauthorizedError: If the user is not an admin (``ADMIN_REQUIRED``).
+    """
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        _authenticate_request(required=True)
+        user = load_current_user()
+        if not user.is_admin:
+            raise UnauthorizedError("Admin role required.", action="admin", code="ADMIN_REQUIRED")
+        g.api_user = user
+        return fn(*args, **kwargs)
+
+    return wrapper
 
 
 # ---------------------------------------------------------------------------

@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 import pytest
 
-from core.exceptions import NotFoundError, ValidationError
+from core.exceptions import NotFoundError, ResourceInUseError, ValidationError
 from core.models import System
 from core.services.system import SystemService
 from tests.factories import GameFactory, SystemFactory, UserFactory
@@ -84,6 +84,30 @@ class TestSystemService:
         system_id = system.id
         service.delete(system_id)
         assert db_session.get(System, system_id) is None
+
+    def test_update_rejects_taken_name(self, db_session):
+        """Renaming onto another system's name is a validation error, not an IntegrityError."""
+        service = SystemService()
+        service.create(name="TakenSystemName")
+        system = service.create(name="RenamedSystem")
+        with pytest.raises(ValidationError) as exc_info:
+            service.update(system.id, {"name": "TakenSystemName"})
+        assert exc_info.value.field == "name"
+
+    def test_update_keeps_own_name(self, db_session):
+        service = SystemService()
+        system = service.create(name="KeepsItsName")
+        assert service.update(system.id, {"name": "KeepsItsName"}).name == "KeepsItsName"
+
+    def test_delete_refuses_system_in_use(self, db_session):
+        """A system a game uses cannot be deleted (games.system_id is NOT NULL)."""
+        service = SystemService()
+        system = SystemFactory(db_session)
+        gm = UserFactory(db_session)
+        GameFactory(db_session, system_id=system.id, gm_id=gm.id, status="draft")
+        with pytest.raises(ResourceInUseError):
+            service.delete(system.id)
+        assert db_session.get(System, system.id) is not None
 
     def test_clear_cache_uses_class_level_reference(self, db_session):
         """Busts the cache for every SystemService instance, not just the caller's.

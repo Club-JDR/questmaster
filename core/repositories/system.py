@@ -44,6 +44,17 @@ class SystemRepository(BaseRepository[System]):
         """
         return self.session.query(System).filter_by(name=name).first()
 
+    def is_in_use(self, system_id: int) -> bool:
+        """Whether any game (draft included) uses this system.
+
+        Args:
+            system_id: System ID.
+
+        Returns:
+            True if at least one game references the system.
+        """
+        return self.session.query(Game.id).filter(Game.system_id == system_id).first() is not None
+
     def get_gm_history(self, system_id: int) -> list[User]:
         """Return distinct GMs who have run this system, from actual game history.
 

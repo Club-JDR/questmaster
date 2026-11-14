@@ -68,6 +68,20 @@ class TrophyRepository(BaseRepository[Trophy]):
         """
         return self.session.query(func.coalesce(func.sum(UserTrophy.quantity), 0)).scalar()
 
+    def is_owned(self, trophy_id: int) -> bool:
+        """Whether any user holds this trophy.
+
+        Args:
+            trophy_id: Trophy ID.
+
+        Returns:
+            True if at least one user/trophy association references it.
+        """
+        return (
+            self.session.query(UserTrophy.user_id).filter_by(trophy_id=trophy_id).first()
+            is not None
+        )
+
     def get_all_user_trophies(self) -> list[UserTrophy]:
         """Retrieve all user/trophy associations.
 

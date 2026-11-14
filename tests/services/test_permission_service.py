@@ -1,8 +1,10 @@
 """Tests for the PermissionService (RBAC grants + resolution)."""
 
+from unittest.mock import patch
+
 import pytest
 
-from core.exceptions import ValidationError
+from core.exceptions import DiscordAPIError, ValidationError
 from core.extensions import cache
 from core.models import PermissionGrant
 from core.permissions import PERMISSION_KEYS
@@ -103,3 +105,51 @@ class TestRevoke:
         service.revoke(grant.id)
         assert db_session.get(PermissionGrant, grant.id) is None
         assert service.resolve_for("u-5", [], is_admin=False) == set()
+
+
+class TestGrantReturnsTheGrant:
+    def test_new_and_existing_grant_are_returned(self, db_session):
+        service = PermissionService()
+        grant = service.grant("users.view", "user", "42")
+        assert grant.id is not None
+        assert service.grant("users.view", "user", "42").id == grant.id
+
+
+class TestSubjectLabels:
+    def test_role_and_user_names(self, db_session):
+        service = PermissionService()
+        role_grant = service.grant("users.view", "role", "7")
+        user_grant = service.grant("users.view", "user", "42")
+        with (
+            patch(
+                "core.services.discord.DiscordService.list_roles",
+                return_value=[{"id": "7", "name": "Modération"}],
+            ),
+            patch("core.models.user.get_user_profile", return_value={"name": "Sasha"}),
+        ):
+            labels = service.subject_labels([role_grant, user_grant])
+        assert labels == {role_grant.id: "Modération", user_grant.id: "Sasha"}
+
+    def test_falls_back_to_ids(self, db_session):
+        service = PermissionService()
+        role_grant = service.grant("users.view", "role", "7")
+        user_grant = service.grant("users.view", "user", "42")
+        with (
+            patch(
+                "core.services.discord.DiscordService.list_roles",
+                side_effect=DiscordAPIError("down", status_code=503),
+            ),
+            patch("core.models.user.get_user_profile", side_effect=RuntimeError("down")),
+        ):
+            labels = service.subject_labels([role_grant, user_grant])
+        assert labels == {role_grant.id: "7", user_grant.id: "42"}
+
+    def test_no_discord_call_without_role_grants(self, db_session):
+        service = PermissionService()
+        user_grant = service.grant("users.view", "user", "42")
+        with (
+            patch("core.services.discord.DiscordService.list_roles") as list_roles,
+            patch("core.models.user.get_user_profile", return_value={"name": "Sasha"}),
+        ):
+            service.subject_labels([user_grant])
+        list_roles.assert_not_called()

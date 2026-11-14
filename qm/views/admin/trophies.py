@@ -5,7 +5,7 @@ from flask import flash, redirect, render_template, request, url_for
 
 # Local imports
 from config.constants import ADMIN_PAGE_SIZE
-from core.exceptions import NotFoundError, ValidationError
+from core.exceptions import NotFoundError, ResourceInUseError, ValidationError
 from core.services.trophy import TrophyService
 from core.services.user import UserService
 from qm.views.admin import admin_bp, get_list_params
@@ -78,7 +78,11 @@ def edit_trophy(trophy_id):
 @require_permission("trophy.manage")
 def delete_trophy(trophy_id):
     """Delete a trophy definition."""
-    trophy_service.delete_trophy(trophy_id)
+    try:
+        trophy_service.delete_trophy(trophy_id)
+    except ResourceInUseError:
+        flash("Des membres possèdent ce badge : retirez-le-leur avant de le supprimer.", "danger")
+        return redirect(url_for("admin.list_trophies"))
     flash("Badge supprimé.", "success")
     return redirect(url_for("admin.list_trophies"))
 

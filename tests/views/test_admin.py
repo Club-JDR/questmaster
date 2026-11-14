@@ -148,6 +148,16 @@ def test_delete_system(admin_client, db_session, mock_csrf):
     assert db_session.get(System, system.id) is None
 
 
+def test_delete_system_in_use_flashes_french_message(admin_client, db_session, mock_csrf):
+    """A system games still use is kept, with a French explanation."""
+    system = SystemFactory(db_session)
+    GameFactory(db_session, system_id=system.id, gm_id=UserFactory(db_session).id)
+    response = admin_client.post(f"/admin/systems/{system.id}/delete", follow_redirects=True)
+    assert response.status_code == 200
+    assert "utilisé par des annonces" in response.data.decode()
+    assert db_session.get(System, system.id) is not None
+
+
 def test_edit_system_invalid_reference_url_flashes_french_message(
     admin_client, db_session, mock_csrf
 ):
@@ -299,6 +309,14 @@ def test_delete_trophy(admin_client, db_session, mock_csrf):
     trophy = TrophyFactory(db_session)
     admin_client.post(f"/admin/trophies/{trophy.id}/delete")
     assert db_session.get(Trophy, trophy.id) is None
+
+
+def test_delete_held_trophy_flashes_french_message(admin_client, db_session, mock_csrf):
+    trophy = TrophyFactory(db_session)
+    UserTrophyFactory(db_session, user_id=UserFactory(db_session).id, trophy_id=trophy.id)
+    response = admin_client.post(f"/admin/trophies/{trophy.id}/delete", follow_redirects=True)
+    assert "Des membres possèdent ce badge" in response.data.decode()
+    assert db_session.get(Trophy, trophy.id) is not None
 
 
 # -- Special events ----------------------------------------------------------

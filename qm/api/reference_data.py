@@ -1,6 +1,11 @@
-"""Read-only endpoints for reference data (systems, VTTs, special events).
+"""Endpoints for reference data (systems, VTTs, special events).
 
-Systems also expose a small write surface — declaring/withdrawing interest
+Reads are open to any logged-in player (special events to anyone). Writes are
+the admin's: each is gated by the same capability as its admin page
+(``system.manage``, ``vtt.manage``, ``special_event.manage``) and goes through
+the same service, which owns validation, icons and cache invalidation.
+
+Systems also expose a small self-service write — declaring/withdrawing interest
 in playing or running a system — reusing the same ``SystemService`` the
 server-rendered system page calls.
 """
@@ -11,7 +16,8 @@ from core.exceptions import UnauthorizedError
 from core.services.special_event import SpecialEventService
 from core.services.system import SystemService
 from core.services.vtt import VttService
-from qm.api.auth import api_login_optional, api_login_required
+from qm.api.auth import api_login_optional, api_login_required, api_permission_required
+from qm.api.schemas import load_json_body, special_event_schema, system_schema, vtt_schema
 
 reference_data_bp = Blueprint("api_reference_data", __name__)
 
@@ -125,6 +131,55 @@ def toggle_system_interest(id):
     return jsonify({"added": added})
 
 
+@reference_data_bp.route("/systems/", methods=["POST"])
+@api_permission_required("system.manage")
+def create_system():
+    """Create a system (``system.manage``).
+
+    Returns:
+        Tuple of (JSON system, 201).
+
+    Raises:
+        ValidationError: If the body is invalid or the name is taken.
+    """
+    data = load_json_body(system_schema)
+    item = system_service.create(**data)
+    return jsonify(item.to_dict()), 201
+
+
+@reference_data_bp.route("/systems/<int:id>/", methods=["PATCH"])
+@api_permission_required("system.manage")
+def update_system(id):
+    """Update some fields of a system (``system.manage``).
+
+    Args:
+        id: System ID.
+
+    Returns:
+        JSON updated system.
+
+    Raises:
+        ValidationError: If the body is invalid or the new name is taken.
+    """
+    data = load_json_body(system_schema, partial=True)
+    return jsonify(system_service.update(id, data).to_dict())
+
+
+@reference_data_bp.route("/systems/<int:id>/", methods=["DELETE"])
+@api_permission_required("system.manage")
+def delete_system(id):
+    """Delete a system (``system.manage``).
+
+    Args:
+        id: System ID.
+
+    Returns:
+        Empty 204 response.
+    """
+    system_service.delete(id)
+    return "", 204
+
+
 # ---------------------------------------------------------------------------
 # VTTs
 # ---------------------------------------------------------------------------
@@ -158,6 +213,55 @@ def get_vtt(id):
     """
     vtt = vtt_service.get_by_id(id)
     return jsonify(vtt.to_dict())
+
+
+@reference_data_bp.route("/vtts/", methods=["POST"])
+@api_permission_required("vtt.manage")
+def create_vtt():
+    """Create a VTT (``vtt.manage``).
+
+    Returns:
+        Tuple of (JSON VTT, 201).
+
+    Raises:
+        ValidationError: If the body is invalid or the name is taken.
+    """
+    data = load_json_body(vtt_schema)
+    item = vtt_service.create(**data)
+    return jsonify(item.to_dict()), 201
+
+
+@reference_data_bp.route("/vtts/<int:id>/", methods=["PATCH"])
+@api_permission_required("vtt.manage")
+def update_vtt(id):
+    """Update some fields of a VTT (``vtt.manage``).
+
+    Args:
+        id: Vtt ID.
+
+    Returns:
+        JSON updated VTT.
+
+    Raises:
+        ValidationError: If the body is invalid or the new name is taken.
+    """
+    data = load_json_body(vtt_schema, partial=True)
+    return jsonify(vtt_service.update(id, data).to_dict())
+
+
+@reference_data_bp.route("/vtts/<int:id>/", methods=["DELETE"])
+@api_permission_required("vtt.manage")
+def delete_vtt(id):
+    """Delete a VTT (``vtt.manage``).
+
+    Args:
+        id: Vtt ID.
+
+    Returns:
+        Empty 204 response.
+    """
+    vtt_service.delete(id)
+    return "", 204
 
 
 # ---------------------------------------------------------------------------
@@ -200,3 +304,52 @@ def get_special_event(id):
     """
     event = special_event_service.get_by_id(id)
     return jsonify(event.to_dict())
+
+
+@reference_data_bp.route("/special-events/", methods=["POST"])
+@api_permission_required("special_event.manage")
+def create_special_event():
+    """Create a special event (``special_event.manage``).
+
+    Returns:
+        Tuple of (JSON special event, 201).
+
+    Raises:
+        ValidationError: If the body is invalid or the name is taken.
+    """
+    data = load_json_body(special_event_schema)
+    item = special_event_service.create(**data)
+    return jsonify(item.to_dict()), 201
+
+
+@reference_data_bp.route("/special-events/<int:id>/", methods=["PATCH"])
+@api_permission_required("special_event.manage")
+def update_special_event(id):
+    """Update some fields of a special event (``special_event.manage``).
+
+    Args:
+        id: Special event ID.
+
+    Returns:
+        JSON updated special event.
+
+    Raises:
+        ValidationError: If the body is invalid or the new name is taken.
+    """
+    data = load_json_body(special_event_schema, partial=True)
+    return jsonify(special_event_service.update(id, data).to_dict())
+
+
+@reference_data_bp.route("/special-events/<int:id>/", methods=["DELETE"])
+@api_permission_required("special_event.manage")
+def delete_special_event(id):
+    """Delete a special event (``special_event.manage``).
+
+    Args:
+        id: Special event ID.
+
+    Returns:
+        Empty 204 response.
+    """
+    special_event_service.delete(id)
+    return "", 204

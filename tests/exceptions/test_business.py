@@ -6,6 +6,7 @@ from core.exceptions.business import (
     GameClosedError,
     GameError,
     GameFullError,
+    ResourceInUseError,
     ScheduleConflictError,
     SessionConflictError,
 )
@@ -218,6 +219,20 @@ class TestScheduleConflictError:
         assert result["code"] == "SCHEDULE_CONFLICT"
         assert result["details"]["game_id"] == 3
         assert result["details"]["conflicting_game_id"] == 4
+
+
+class TestResourceInUseError:
+    def test_defaults(self):
+        err = ResourceInUseError("System is used by games.", resource_type="System", resource_id=3)
+        assert err.http_status == 409
+        assert err.to_dict() == {
+            "error": "System is used by games.",
+            "code": "RESOURCE_IN_USE",
+            "details": {"resource_type": "System", "resource_id": 3},
+        }
+
+    def test_is_not_a_game_error(self):
+        assert not isinstance(ResourceInUseError("x"), GameError)
 
 
 class TestExceptionHierarchyCatching:

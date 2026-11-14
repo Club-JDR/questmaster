@@ -47,6 +47,14 @@ class TestVttService:
         assert updated.name == "VttUpdated"
         assert updated.icon == "new.png"
 
+    def test_update_rejects_taken_name(self, db_session):
+        """Renaming onto another VTT's name is a validation error, not an IntegrityError."""
+        service = VttService()
+        vtt = service.create(name="VttRenamedOntoFoundry")
+        with pytest.raises(ValidationError) as exc_info:
+            service.update(vtt.id, {"name": "Foundry"})
+        assert exc_info.value.field == "name"
+
     def test_delete(self, db_session):
         service = VttService()
         vtt = service.create(name="VttToDeleteService", icon="del.png")

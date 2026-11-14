@@ -1,0 +1,172 @@
+"""Moderation endpoints: the infractions log (``moderation.manage``).
+
+Thin controllers over ``ModerationService``, which owns the rules (reason
+required, known severity, existing user). The issuing moderator is the
+caller, never a body field.
+"""
+
+from flask import Blueprint, g, jsonify, request
+
+from config.constants import INFRACTION_SEVERITY_LABELS
+from core.models import Infraction
+from core.services.moderation import ModerationService
+from core.services.user import UserService
+from core.utils.timezone import to_utc
+from qm.api.auth import api_permission_required
+from qm.api.pagination import paginated_response, parse_pagination_args
+from qm.api.schemas import infraction_schema, load_json_body
+
+moderation_bp = Blueprint("api_moderation", __name__)
+
+moderation_service = ModerationService()
+user_service = UserService()
+
+_PERMISSION = "moderation.manage"
+
+
+def _infraction_dict(infraction: Infraction) -> dict:
+    """Serialise an infraction (the ``Infraction`` schema).
+
+    Args:
+        infraction: Infraction instance.
+
+    Returns:
+        The infraction, with the warned user and the moderator as public users.
+    """
+    return {
+        "id": infraction.id,
+        "user": infraction.user.to_public_dict(),
+        "admin": infraction.admin.to_public_dict() if infraction.admin else None,
+        "severity": infraction.severity,
+        "rule_article": infraction.rule_article,
+        "message_link": infraction.message_link,
+        "reason": infraction.reason,
+        "created_at": infraction.created_at.isoformat(),
+    }
+
+
+def _service_data(body: dict) -> dict:
+    """Turn a validated body into ``ModerationService`` data (issue date in UTC)."""
+    if body.get("created_at") is not None:
+        body["created_at"] = to_utc(body["created_at"])
+    return body
+
+
+@moderation_bp.route("/infractions/", methods=["GET"])
+@api_permission_required(_PERMISSION)
+def list_infractions():
+    """List infractions, newest first, paginated.
+
+    Query parameters:
+        page, per_page: Pagination.
+        search: Matched against the rule, the reason and the user.
+        severity: Keep one severity level (0 note, 1 reminder, 2 warning).
+
+    Returns:
+        Paginated JSON envelope of infractions.
+    """
+    page, per_page = parse_pagination_args()
+    severity = request.args.get("severity", type=int)
+    if severity not in INFRACTION_SEVERITY_LABELS:
+        severity = None
+    pagination = moderation_service.list_paginated(
+        page=page,
+        per_page=per_page,
+        search=(request.args.get("search") or "").strip() or None,
+        severity=severity,
+    )
+    return paginated_response(
+        [_infraction_dict(i) for i in pagination.items], pagination.total, page, per_page
+    )
+
+
+@moderation_bp.route("/users/<user_id>/infractions/", methods=["GET"])
+@api_permission_required(_PERMISSION)
+def list_user_infractions(user_id):
+    """List every infraction issued against a user, newest first.
+
+    Args:
+        user_id: Discord user ID.
+
+    Returns:
+        JSON array of infractions.
+
+    Raises:
+        NotFoundError: If the user does not exist.
+    """
+    user_service.get_by_id(user_id)
+    return jsonify([_infraction_dict(i) for i in moderation_service.list_for_user(user_id)])
+
+
+@moderation_bp.route("/users/<user_id>/infractions/", methods=["POST"])
+@api_permission_required(_PERMISSION)
+def create_infraction(user_id):
+    """Record an infraction against a user, issued by the caller.
+
+    Args:
+        user_id: Discord user ID of the warned user.
+
+    Returns:
+        Tuple of (JSON infraction, 201).
+
+    Raises:
+        NotFoundError: If the user does not exist.
+        ValidationError: If the body is invalid.
+    """
+    data = _service_data(load_json_body(infraction_schema))
+    infraction = moderation_service.create(user_id, {**data, "admin_id": g.api_user.id})
+    return jsonify(_infraction_dict(infraction)), 201
+
+
+@moderation_bp.route("/infractions/<int:infraction_id>/", methods=["GET"])
+@api_permission_required(_PERMISSION)
+def get_infraction(infraction_id):
+    """Get one infraction.
+
+    Args:
+        infraction_id: Infraction ID.
+
+    Returns:
+        JSON infraction.
+
+    Raises:
+        NotFoundError: If the infraction does not exist.
+    """
+    return jsonify(_infraction_dict(moderation_service.get_by_id(infraction_id)))
+
+
+@moderation_bp.route("/infractions/<int:infraction_id>/", methods=["PATCH"])
+@api_permission_required(_PERMISSION)
+def update_infraction(infraction_id):
+    """Update some fields of an infraction (the warned user and moderator stay).
+
+    Args:
+        infraction_id: Infraction ID.
+
+    Returns:
+        JSON updated infraction.
+
+    Raises:
+        NotFoundError: If the infraction does not exist.
+        ValidationError: If the body is invalid.
+    """
+    data = _service_data(load_json_body(infraction_schema, partial=True))
+    return jsonify(_infraction_dict(moderation_service.update(infraction_id, data)))
+
+
+@moderation_bp.route("/infractions/<int:infraction_id>/", methods=["DELETE"])
+@api_permission_required(_PERMISSION)
+def delete_infraction(infraction_id):
+    """Delete an infraction.
+
+    Args:
+        infraction_id: Infraction ID.
+
+    Returns:
+        Empty 204 response.
+
+    Raises:
+        NotFoundError: If the infraction does not exist.
+    """
+    moderation_service.delete(infraction_id)
+    return "", 204

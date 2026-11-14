@@ -1,14 +1,15 @@
-"""Game lifecycle endpoints: publish, close, reopen, archive.
+"""Game lifecycle endpoints: publish, close, reopen, archive, trophy corrections.
 
-Thin controllers over ``GameService``: the GM of the game or an admin only.
+Thin controllers over ``GameService``: the GM of the game or an admin only
+(an admin only for the after-the-fact trophy award/revoke, as in the admin).
 Every response is the updated game with its relationships.
 """
 
-from flask import Blueprint, jsonify
+from flask import Blueprint, g, jsonify
 
 from core.services.game import GameService
 from qm.api.access import ensure_game_editor
-from qm.api.auth import api_login_required, load_current_user
+from qm.api.auth import api_admin_required, api_login_required, load_current_user
 from qm.api.games import game_detail
 from qm.api.schemas import archive_schema, load_json_body, publish_schema
 
@@ -124,4 +125,47 @@ def archive_game(slug):
     _game, user = _require_game_editor(slug)
     options = load_json_body(archive_schema, optional=True)
     game_service.archive(slug, award_trophies=options["award_trophies"], user_id=user.id)
+    return _game_response(slug)
+
+
+@lifecycle_bp.route("/games/<slug>/trophies/award/", methods=["POST"])
+@api_admin_required
+def award_game_trophies(slug):
+    """Award an archived game's badges that were skipped at archive time (admin).
+
+    Args:
+        slug: Game slug.
+
+    Returns:
+        The game (``trophies_awarded: true``), HTTP 200.
+
+    Raises:
+        UnauthorizedError: If the caller is not an admin (``ADMIN_REQUIRED``).
+        ValidationError: If the game is not archived.
+        TrophiesAlreadyAwardedError: If its badges were already awarded.
+        TrophyAwardFailedError: If some recipients could not be awarded (retry).
+    """
+    game = game_service.get_by_slug(slug)
+    game_service.award_trophies(game.id, user_id=g.api_user.id)
+    return _game_response(slug)
+
+
+@lifecycle_bp.route("/games/<slug>/trophies/revoke/", methods=["POST"])
+@api_admin_required
+def revoke_game_trophies(slug):
+    """Take back the badges an archived game awarded (admin).
+
+    Args:
+        slug: Game slug.
+
+    Returns:
+        The game (``trophies_awarded: false``), HTTP 200.
+
+    Raises:
+        UnauthorizedError: If the caller is not an admin (``ADMIN_REQUIRED``).
+        ValidationError: If the game is not archived.
+        TrophiesNotAwardedError: If its badges were not awarded.
+    """
+    game = game_service.get_by_slug(slug)
+    game_service.revoke_trophies(game.id, user_id=g.api_user.id)
     return _game_response(slug)
