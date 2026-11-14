@@ -43,6 +43,8 @@ EVENT_NAME = "E2E Nuit des Dés"
 SYSTEM_NAME = "E2E Système"
 GAME_SLUG = "e2e-partie-de-l-evenement"
 GAME_NAME = "E2E Partie de l'événement"
+OPEN_GAME_SLUG = "e2e-partie-ouverte"
+OPEN_GAME_NAME = "E2E Partie ouverte"
 BADGES = (  # (user, badge, quantity): who ranks where on the global leaderboards
     (PLAYER, BADGE_OS_ID, 7),
     (GM, BADGE_OS_GM_ID, 5),
@@ -123,6 +125,38 @@ def _ensure_event_game() -> tuple[SpecialEvent, System]:
     return event, system
 
 
+def _ensure_open_game(system: System) -> Game:
+    """An open one-shot outside the event, a month ahead (the game lists' default view).
+
+    Its date moves forward on each seed, so it never falls in the past.
+    """
+    game = db.session.query(Game).filter_by(slug=OPEN_GAME_SLUG).first()
+    if game is None:
+        game = Game(
+            name=OPEN_GAME_NAME,
+            slug=OPEN_GAME_SLUG,
+            type="oneshot",
+            length="4h",
+            gm_id=GM["id"],
+            system_id=system.id,
+            description="Partie ouverte de test (suite E2E).",
+            restriction="16+",
+            restriction_tags="enquête, folie",
+            party_size=5,
+            xp="all",
+            session_length=Decimal("4.0"),
+            characters="pregen",
+            status="open",
+            open_to_viewers=True,
+        )
+        game.players.append(db.session.get(User, PLAYER["id"]))
+        db.session.add(game)
+    game.date = datetime.now(UTC).replace(hour=19, minute=0, second=0, microsecond=0) + timedelta(
+        days=30
+    )
+    return game
+
+
 def _prime_discord_caches() -> None:
     """Make the fixture users players with a name, without asking Discord."""
     player_role = SettingsService().get("DISCORD_PLAYER_ROLE_ID")
@@ -161,6 +195,7 @@ def e2e_seed(sessions: int) -> None:
     db.session.flush()
     _ensure_badges()
     event, system = _ensure_event_game()
+    _ensure_open_game(system)
     # Each suite starts with no declared interest (a scenario toggles one).
     db.session.query(UserSystemInterest).filter(
         UserSystemInterest.user_id.in_([PLAYER["id"], GM["id"]])
@@ -189,6 +224,7 @@ def e2e_seed(sessions: int) -> None:
                 "event": {"id": event.id, "name": EVENT_NAME},
                 "system": {"id": system.id, "name": SYSTEM_NAME},
                 "game": {"slug": GAME_SLUG, "name": GAME_NAME},
+                "openGame": {"slug": OPEN_GAME_SLUG, "name": OPEN_GAME_NAME},
             }
         )
     )

@@ -5,15 +5,17 @@ from marshmallow import ValidationError as MarshmallowValidationError
 
 from core.exceptions import UnauthorizedError, ValidationError
 from core.services.game import GameService
+from core.services.setting import SettingsService
 from qm.api.access import ensure_game_editor
-from qm.api.auth import api_login_required, load_current_user
+from qm.api.auth import api_login_optional, api_login_required, load_current_user
 from qm.api.pagination import paginated_response, parse_pagination_args
 from qm.api.schemas import game_schema
 
 games_bp = Blueprint("api_games", __name__)
 
-# Service instance
+# Service instances
 game_service = GameService()
+settings_service = SettingsService()
 
 
 def game_detail(game, service: GameService) -> dict:
@@ -30,6 +32,31 @@ def game_detail(game, service: GameService) -> dict:
     return {
         **game.to_dict(include_relationships=True),
         "discord_sync": service.discord_sync(game),
+    }
+
+
+def game_card(game) -> dict:
+    """Serialize one game for a list response (the ``GameCard`` schema).
+
+    What a game card shows, readable by anyone: the GM as a public user, the
+    system, VTT and event, the number of players (not who they are) and the
+    date to display.
+
+    Args:
+        game: Game instance.
+
+    Returns:
+        The game's fields plus ``gm``, ``system``, ``vtt``, ``special_event``,
+        ``player_count`` and ``display_date``.
+    """
+    return {
+        **game.to_dict(),
+        "gm": game.gm.to_public_dict(),
+        "system": game.system.to_dict(),
+        "vtt": game.vtt.to_dict() if game.vtt else None,
+        "special_event": game.special_event.to_dict() if game.special_event else None,
+        "player_count": len(game.players),
+        "display_date": game_service.display_date(game).isoformat(),
     }
 
 
@@ -109,9 +136,12 @@ def _clean_to_service_data(clean: dict) -> dict:
 
 
 @games_bp.route("/games/", methods=["GET"])
-@api_login_required
+@api_login_optional
 def list_games():
     """List games with filtering and pagination.
+
+    Public, like the Jinja game list: anonymous callers see the published
+    games (drafts need their GM's or an admin's token).
 
     Query parameters:
         status: One or more statuses (default: open, closed).
@@ -124,12 +154,15 @@ def list_games():
         player_id: Filter by player user ID.
         special_event_id: Filter by special event ID.
         page: Page number (default: 1).
-        per_page: Items per page (default: 20, max: 100).
+        per_page: Items per page (default: the card-grid page size setting,
+            max: 100).
 
     Returns:
-        Paginated list of game objects.
+        Paginated list of game cards.
     """
     page, per_page = parse_pagination_args()
+    if "per_page" not in request.args:
+        per_page = settings_service.get_games_per_page()
 
     filters = {}
 
@@ -164,14 +197,18 @@ def list_games():
         filters["special_event_id"] = request.args.get("special_event_id", type=int)
 
     # Map JWT claims to the user_payload format expected by the repository
-    user_payload = {
-        "user_id": g.current_user["sub"],
-        "is_admin": g.current_user.get("is_admin", False),
-    }
+    user_payload = (
+        {
+            "user_id": g.current_user["sub"],
+            "is_admin": g.current_user.get("is_admin", False),
+        }
+        if g.current_user
+        else None
+    )
 
     result = game_service.search(filters, page, per_page, user_payload)
     return paginated_response(
-        [game.to_dict() for game in result.items], result.total, page, per_page
+        [game_card(game) for game in result.items], result.total, page, per_page
     )
 
 

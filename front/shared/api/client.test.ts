@@ -128,6 +128,12 @@ describe("apiGet query string", () => {
     await apiGet("/users/search/", {}, { q: "ali ce", page: undefined });
     expect(calls[1]?.url).toBe("/api/v1/users/search/?q=ali+ce");
   });
+
+  it("repeats the key of an array value", async () => {
+    mockFetch((url) => (url.endsWith("/auth/refresh/") ? token("a1") : json(200, {})));
+    await apiGet("/games/", {}, { status: ["open", "closed"], page: 2 });
+    expect(calls[1]?.url).toBe("/api/v1/games/?status=open&status=closed&page=2");
+  });
 });
 
 describe("apiPost", () => {

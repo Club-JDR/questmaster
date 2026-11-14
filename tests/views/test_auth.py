@@ -80,9 +80,10 @@ def test_who_clears_session_for_deleted_user(test_app):
 def test_logout_clears_session_and_redirects(client):
     with client.session_transaction() as sess:
         sess["user_id"] = "some_id"
-    response = client.get("/logout/", follow_redirects=True)
-    assert response.status_code == 200
-    assert b"Me connecter" in response.data
+    response = client.get("/logout/")
+    # The game list is a front page: its menu reads the (now closed) API session.
+    assert response.status_code == 302
+    assert response.location == "/annonces/"
     with client.session_transaction() as sess:
         assert "some_id" not in sess
 

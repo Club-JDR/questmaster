@@ -1,6 +1,6 @@
 """Tests for GameService."""
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from unittest.mock import Mock, patch
 
 import pytest
@@ -1803,3 +1803,35 @@ class TestAdminUpdate:
         assert exc_info.value.field == "gm_id"
         db_session.refresh(sample_game)
         assert sample_game.gm_id == original_gm_id
+
+
+class TestDisplayDate:
+    """GameService.display_date: the date a game card shows."""
+
+    NOW = datetime(2026, 11, 14, 12, 0, tzinfo=UTC)
+
+    @staticmethod
+    def _game(date, *starts):
+        return Mock(date=date, sessions=[Mock(start=start) for start in starts])
+
+    def test_next_session(self):
+        """The earliest upcoming session wins over past ones and the announced date."""
+        upcoming = self.NOW + timedelta(days=3)
+        game = self._game(
+            self.NOW - timedelta(days=30),
+            self.NOW - timedelta(days=1),
+            self.NOW + timedelta(days=10),
+            upcoming,
+        )
+        assert GameService.display_date(game, self.NOW) == upcoming
+
+    def test_latest_past_session(self):
+        """With no upcoming session, the most recent past one."""
+        last = self.NOW - timedelta(days=2)
+        game = self._game(self.NOW - timedelta(days=30), self.NOW - timedelta(days=9), last)
+        assert GameService.display_date(game, self.NOW) == last
+
+    def test_announced_date_without_sessions(self):
+        """A game without sessions shows its announced date."""
+        date = self.NOW + timedelta(days=5)
+        assert GameService.display_date(self._game(date), self.NOW) == date

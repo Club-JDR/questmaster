@@ -6,6 +6,7 @@ import { frontConfig } from "@shared/config";
 
 import AppBackdrop from "./components/AppBackdrop.vue";
 import AppHeader from "./components/AppHeader.vue";
+import FlashMessages from "./components/FlashMessages.vue";
 
 const config = frontConfig();
 const announcement = ref("");
@@ -29,6 +30,7 @@ defineExpose({ announce });
     Aller au contenu principal
   </a>
   <AppHeader />
+  <FlashMessages :flashes="config.flashes" />
   <main id="main-content" tabindex="-1" class="container mx-auto p-4 min-h-screen">
     <RouterView />
     <footer class="text-center mt-10 py-4">

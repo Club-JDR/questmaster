@@ -98,10 +98,12 @@ Quelques années plus tard, Jackson Elias, un reporter spécialisé dans les cul
         # The fixed date is in the past; confirm publication past the date guard.
         "confirm_past_date": "1",
     }
-    response = logged_in_user.post("/annonce/", data=data, follow_redirects=True)
-    assert response.status_code == 200
-    assert response.request.path == "/annonces/"
-    assert "Vous devez être MJ pour poster une annonce." in response.data.decode()
+    # Refused: back to the game list (a front page), with the message flashed.
+    response = logged_in_user.post("/annonce/", data=data)
+    assert response.status_code == 302
+    assert response.location == "/annonces/"
+    with logged_in_user.session_transaction() as session:
+        assert ("danger", "Vous devez être MJ pour poster une annonce.") in session["_flashes"]
     response = logged_in_admin.post("/annonce/", data=data, follow_redirects=True)
     assert response.status_code == 200
     slug = response.request.path.strip("/").split("/")[-1]

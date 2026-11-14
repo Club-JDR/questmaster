@@ -7,7 +7,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from config.constants import (
     GAME_DETAILS_ROUTE,
     GAME_STATUS_LABELS,
-    SEARCH_GAMES_ROUTE,
+    GAMES_LIST_PATH,
     STATS_PERIOD_LABELS,
 )
 from core.exceptions import (
@@ -33,7 +33,7 @@ from core.services.stats import StatsService
 from core.services.system import SystemService
 from core.services.user import UserService
 from core.services.vtt import VttService
-from core.utils.game_filters import get_filtered_games, get_filtered_user_games
+from core.utils.game_filters import get_filtered_games
 from core.utils.game_form_defaults import resolve_game_form_defaults
 from core.utils.logger import log_game_event
 from core.utils.timezone import parse_wall_clock_datetime
@@ -45,7 +45,6 @@ logger = logging.getLogger(__name__)
 game_bp = Blueprint("annonces", __name__)
 
 # Configurables
-GAME_LIST_TEMPLATE = "games.j2"
 GAME_FORM_TEMPLATE = "game_form.j2"
 GAME_EDIT_FORM_ROUTE = "annonces.get_game_edit_form"
 
@@ -87,14 +86,6 @@ user_service = UserService()
 def _serialize_games(games):
     """Serialize a list of Game ORM objects to dicts with relationships."""
     return [g.to_dict(include_relationships=True) for g in games]
-
-
-def _serialize_ref_data():
-    """Serialize systems and VTTs for search bar filter dropdowns."""
-    return {
-        "systems": [s.to_dict() for s in system_service.get_all()],
-        "vtts": [v.to_dict() for v in vtt_service.get_all()],
-    }
 
 
 # ---------------------------------------------------------------------------
@@ -143,84 +134,13 @@ def dashboard_panels():
     )
 
 
-@game_bp.route("/annonces/", methods=["GET"])
-def search_games():
-    """Search and list game announcements with filtering and pagination."""
-    games, request_args = get_filtered_games(request.args, who())
-
-    next_url = (
-        url_for(SEARCH_GAMES_ROUTE, page=games.next_num, **request_args)
-        if games.has_next
-        else None
-    )
-    prev_url = (
-        url_for(SEARCH_GAMES_ROUTE, page=games.prev_num, **request_args)
-        if games.has_prev
-        else None
-    )
-
-    return render_template(
-        GAME_LIST_TEMPLATE,
-        games=_serialize_games(games.items),
-        title="Annonces",
-        next_url=next_url,
-        prev_url=prev_url,
-        **_serialize_ref_data(),
-    )
-
-
-@game_bp.route("/annonces/evenement/<int:event_id>/", methods=["GET"])
-def search_games_by_event(event_id):
-    """Search games filtered by a specific special event."""
-    try:
-        event = special_event_service.get_by_id(event_id)
-    except QuestMasterError:
-        flash("L'événement demandé n'existe pas.", "warning")
-        return redirect(url_for(SEARCH_GAMES_ROUTE))
-
-    games, request_args = get_filtered_games(
-        request.args,
-        who(),
-        extra_filters={"special_event_id": event_id},
-        default_status=["open"],
-        default_type=["oneshot"],
-    )
-
-    next_url = (
-        url_for(
-            "annonces.search_games_by_event",
-            event_id=event_id,
-            page=games.next_num,
-            **request_args,
-        )
-        if games.has_next
-        else None
-    )
-    prev_url = (
-        url_for(
-            "annonces.search_games_by_event",
-            event_id=event_id,
-            page=games.prev_num,
-            **request_args,
-        )
-        if games.has_prev
-        else None
-    )
-
-    return render_template(
-        GAME_LIST_TEMPLATE,
-        games=_serialize_games(games.items),
-        title=f"Annonces – {event.name}",
-        next_url=next_url,
-        prev_url=prev_url,
-        special_event=event.to_dict(),
-        **_serialize_ref_data(),
-    )
-
-
 @game_bp.route("/annonces/cards/", methods=["GET"])
 def game_cards():
-    """Return game cards HTML fragment for HTMX partial updates."""
+    """Return the open games' cards as an HTML fragment (the dashboard's live refresh).
+
+    Only the Jinja dashboard (``cards.js``) still uses it: the game lists are the
+    Vue front's (``GET /api/v1/games/``).
+    """
     games, _ = get_filtered_games(request.args, who())
     return render_template("game_cards_container.j2", games=_serialize_games(games.items))
 
@@ -359,7 +279,7 @@ def get_game_form():
     abort_if_not_gm(payload)
     if not payload.get("can_post_games", True):
         flash(_POSTING_BLOCKED_MESSAGE, "danger")
-        return redirect(url_for(SEARCH_GAMES_ROUTE))
+        return redirect(GAMES_LIST_PATH)
     systems = system_service.get_all()
     vtts = vtt_service.get_all()
     user = user_service.get_by_id(payload["user_id"])
@@ -381,7 +301,7 @@ def create_game():
             f"Unauthorized game creation attempt by user: {payload.get('user_id', 'Unknown')}"
         )
         flash("Vous devez être MJ pour poster une annonce.", "danger")
-        return redirect(url_for(SEARCH_GAMES_ROUTE))
+        return redirect(GAMES_LIST_PATH)
 
     data = request.values.to_dict()
     gm_id = _resolve_gm_id(payload, data)
@@ -407,11 +327,11 @@ def create_game():
             msg = f"Annonce {game.name} enregistrée."
     except GamePostingBlockedError:
         flash(_POSTING_BLOCKED_MESSAGE, "danger")
-        return redirect(url_for(SEARCH_GAMES_ROUTE))
+        return redirect(GAMES_LIST_PATH)
     except QuestMasterError:
         logger.exception("Failed to save game")
         flash("Une erreur est survenue pendant la création de l'annonce.", "danger")
-        return redirect(url_for(SEARCH_GAMES_ROUTE))
+        return redirect(GAMES_LIST_PATH)
 
     flash(msg, "success")
     return redirect(url_for(GAME_DETAILS_ROUTE, slug=game.slug))
@@ -884,60 +804,6 @@ def confirm_branch_roster(new_slug, source_slug):
 
     flash("Liste des joueur·euses reportée sur le one-shot.", "success")
     return redirect(url_for(GAME_DETAILS_ROUTE, slug=new_slug))
-
-
-@game_bp.route("/mes_annonces/", methods=["GET"])
-@login_required
-def my_gm_games():
-    """List all games where current user is GM."""
-    payload = who()
-    abort_if_not_gm(payload)
-    games, request_args = get_filtered_user_games(
-        request.args, payload["user_id"], payload, role="gm"
-    )
-    return render_template(
-        GAME_LIST_TEMPLATE,
-        games=_serialize_games(games.items),
-        gm_only=True,
-        title="Mes annonces",
-        next_url=(
-            url_for("annonces.my_gm_games", page=games.next_num, **request_args)
-            if games.has_next
-            else None
-        ),
-        prev_url=(
-            url_for("annonces.my_gm_games", page=games.prev_num, **request_args)
-            if games.has_prev
-            else None
-        ),
-        **_serialize_ref_data(),
-    )
-
-
-@game_bp.route("/mes_parties/", methods=["GET"])
-@login_required
-def my_games():
-    """List all current user non-archived games as player."""
-    payload = who()
-    games, request_args = get_filtered_user_games(
-        request.args, payload["user_id"], payload, role="player"
-    )
-    return render_template(
-        GAME_LIST_TEMPLATE,
-        games=_serialize_games(games.items),
-        title="Mes parties en cours",
-        next_url=(
-            url_for("annonces.my_games", page=games.next_num, **request_args)
-            if games.has_next
-            else None
-        ),
-        prev_url=(
-            url_for("annonces.my_games", page=games.prev_num, **request_args)
-            if games.has_prev
-            else None
-        ),
-        **_serialize_ref_data(),
-    )
 
 
 # ---------------------------------------------------------------------------

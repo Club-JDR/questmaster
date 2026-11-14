@@ -1,15 +1,20 @@
 <script setup lang="ts">
 /** The entries of one menu (desktop dropdown or mobile list). */
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 
 import type { Schemas } from "@shared/api/client";
 
 import { isAllowed, type NavEntry } from "../navigation";
-import { frontPaths } from "../routes";
 
 defineProps<{ entries: NavEntry[]; user: Schemas["User"] | null; withIds?: boolean }>();
 
 const route = useRoute();
+const router = useRouter();
+
+/** Whether the app has this page (links to it stay in the app). */
+function inApp(href: string): boolean {
+  return router.resolve(href).matched.length > 0;
+}
 </script>
 
 <template>
@@ -29,7 +34,7 @@ const route = useRoute();
         >{{ entry.label }}</a
       >
       <RouterLink
-        v-else-if="frontPaths.has(entry.href)"
+        v-else-if="inApp(entry.href)"
         :id="withIds ? entry.id : undefined"
         :to="entry.href"
         >{{ entry.label }}</RouterLink

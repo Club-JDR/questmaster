@@ -1,0 +1,29 @@
+{% extends 'base.j2' %}
+{# The "Générale" guided tour's game list (/demo/), with fake games: the real
+   lists are Vue front pages (GamesPage.vue), where intro.js does not run yet. #}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+
+<h1 class="text-center font-black text-2xl my-4">
+  <i class="ph ph-megaphone"></i> {{ title }}
+</h1>
+
+{% include 'searchbar.j2' %}
+
+{% if games|length == 0 %}
+<div role="alert" class="alert alert-warning mt-4">
+  <i class="ph ph-warning"></i>
+  <span>Aucune annonce correspondant aux filtres sélectionnés !</span>
+</div>
+{% else %}
+<div id="game-cards-container" class="flex overflow-x-auto snap-x snap-mandatory gap-3 mt-4 pb-3 scrollbar-hide sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-3 xl:grid-cols-4">
+  {% include "game_cards_container.j2" %}
+</div>
+<div id="carousel-indicator" class="flex justify-center gap-1.5 mt-2 sm:hidden" aria-hidden="true"></div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}{{ super() }}
+<script src="/static/js/cards.js"></script>
+{% endblock %}

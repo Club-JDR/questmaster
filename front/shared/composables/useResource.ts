@@ -14,6 +14,13 @@ export interface Resource<T> {
   state: Ref<LoadState>;
   /** Run the loader again (after a write, or when the route changes). */
   load: () => Promise<void>;
+  /**
+   * Run the loader again in the background (polling): the state stays as it
+   * is and a failure keeps the current data.
+   *
+   * @returns Whether the data could be refreshed (false when superseded too).
+   */
+  refresh: () => Promise<boolean>;
 }
 
 /**
@@ -49,6 +56,19 @@ export function useResource<T>(
     }
   }
 
+  async function refresh(): Promise<boolean> {
+    const call = ++latest;
+    try {
+      const result = await loader();
+      if (call !== latest) return false;
+      data.value = result;
+      state.value = "ready";
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   if (immediate) void load();
-  return { data, state, load };
+  return { data, state, load, refresh };
 }

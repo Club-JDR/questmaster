@@ -291,7 +291,8 @@ RESTRICTION_LABELS = {
 
 # Routes
 GAME_DETAILS_ROUTE = "annonces.get_game_details"
-SEARCH_GAMES_ROUTE = "annonces.search_games"
+# The game list (a Vue front page: no Flask endpoint to url_for).
+GAMES_LIST_PATH = "/annonces/"
 
 # Time Formats
 DEFAULT_TIMEFORMAT = "%Y-%m-%d %H:%M"

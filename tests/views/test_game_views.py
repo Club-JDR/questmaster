@@ -9,14 +9,12 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from config.constants import GAMES_PER_PAGE
 from core.repositories.discord_task import DiscordTaskRepository
 from qm.views.games import game_service
 from tests.constants import TEST_ADMIN_USER_ID, TEST_GM_USER_ID
 from tests.factories import (
     GameFactory,
     GameSessionFactory,
-    SpecialEventFactory,
     UserFactory,
 )
 
@@ -63,6 +61,12 @@ def _purge_leaked_games(test_app):
                 bindparam("ids", expanding=True)
             )
             conn.execute(stmt, {"ids": leaked})
+
+
+def _flashed(client) -> list[str]:
+    """The messages flashed in the client's session and not shown yet."""
+    with client.session_transaction() as session:
+        return [message for _category, message in session.get("_flashes", [])]
 
 
 def _game_form_data(system_id, vtt_id, **overrides):
@@ -187,10 +191,10 @@ class TestGameCreation:
         default_vtt,
     ):
         data = _game_form_data(default_system.id, default_vtt.id)
-        response = logged_in_user.post("/annonce/", data=data, follow_redirects=True)
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Vous devez être MJ pour poster une annonce." in body
+        response = logged_in_user.post("/annonce/", data=data)
+        # Back to the game list (a front page, shown with the flashed message).
+        assert response.location == "/annonces/"
+        assert "Vous devez être MJ pour poster une annonce." in _flashed(logged_in_user)
 
     def test_blocked_gm_cannot_create_game(
         self,
@@ -207,10 +211,9 @@ class TestGameCreation:
         db_session.flush()
 
         data = _game_form_data(default_system.id, default_vtt.id, action="open")
-        response = logged_in_admin.post("/annonce/", data=data, follow_redirects=True)
-        body = html.unescape(response.data.decode())
-        assert response.status_code == 200
-        assert "n'êtes pas autorisé" in body
+        response = logged_in_admin.post("/annonce/", data=data)
+        assert response.location == "/annonces/"
+        assert any("n'êtes pas autorisé" in message for message in _flashed(logged_in_admin))
         mock_discord_service.create_role.assert_not_called()
 
     def test_create_special_event_game(
@@ -1974,12 +1977,7 @@ class TestGameFormDefaults:
 
 
 class TestGameSearch:
-    """GET /annonces/ — search and filter games."""
-
-    def test_search_no_filters(self, client, mock_discord_lookups, db_session):
-        """Search page renders with no query parameters."""
-        response = client.get("/annonces/")
-        assert response.status_code == 200
+    """GET /annonces/cards/ — the dashboard's open-games fragment (the lists are the front's)."""
 
     def test_search_by_name(self, client, mock_discord_lookups, db_session, open_game):
         """Searching by name matches the open_game's name via ilike filter."""
@@ -2062,81 +2060,6 @@ class TestGameSearch:
         body = response.data.decode()
         assert response.status_code == 200
         assert open_game.name in body
-
-
-class TestSpecialEventGameSearch:
-    """GET /annonces/evenement/<event_id>/ — games filtered by special event."""
-
-    def test_search_by_event_renders(self, client, mock_discord_lookups, db_session):
-        """The event-filtered search page renders and names the event."""
-        event = SpecialEventFactory(db_session, name="Halloween 2026")
-        response = client.get(f"/annonces/evenement/{event.id}/")
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Halloween 2026" in body
-
-    def test_search_by_event_unknown_id_redirects(self, client, mock_discord_lookups, db_session):
-        """An unknown event id redirects back to the general search page."""
-        response = client.get("/annonces/evenement/999999/")
-        assert response.status_code == 302
-        assert response.location.endswith("/annonces/")
-
-    def test_search_by_event_pagination_links(
-        self, client, mock_discord_lookups, db_session, default_system, default_vtt
-    ):
-        """Regression: pagination must not crash with a BuildError.
-
-        The route's next/prev links used to be built with the wrong endpoint
-        prefix ("game.search_games_by_event" instead of
-        "annonces.search_games_by_event"), which raised a BuildError as soon
-        as a second page of results existed.
-        """
-        event = SpecialEventFactory(db_session, name="Overflowing Event")
-        for _ in range(GAMES_PER_PAGE + 1):
-            GameFactory(
-                db_session,
-                status="open",
-                type="oneshot",
-                system_id=default_system.id,
-                vtt_id=default_vtt.id,
-                special_event_id=event.id,
-            )
-
-        response = client.get(f"/annonces/evenement/{event.id}/")
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert f"/annonces/evenement/{event.id}/?page=2" in body
-
-
-# -- My Games / My GM Games -----------------------------------------------
-
-
-class TestMyGames:
-    """GET /mes_annonces/ and /mes_parties/ — personal game lists."""
-
-    def test_admin_can_view_gm_games(self, logged_in_admin, mock_discord_lookups, db_session):
-        response = logged_in_admin.get("/mes_annonces/")
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Mes annonces" in body
-
-    def test_gm_can_view_gm_games(self, logged_in_gm, mock_discord_lookups, db_session):
-        response = logged_in_gm.get("/mes_annonces/")
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Mes annonces" in body
-
-    def test_regular_user_cannot_view_gm_games(
-        self, logged_in_user, mock_discord_lookups, db_session
-    ):
-        response = logged_in_user.get("/mes_annonces/")
-        assert response.status_code == 403
-
-    def test_user_can_view_my_games(self, logged_in_user, mock_discord_lookups, db_session):
-        response = logged_in_user.get("/mes_parties/")
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Mes parties en cours" in body
 
 
 # -- Discord status (asynchronous publish) ------------------------------------

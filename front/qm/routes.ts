@@ -7,7 +7,34 @@
 
 import type { RouteRecordRaw } from "vue-router";
 
+const GamesPage = () => import("./pages/GamesPage.vue");
+
 export const routes: RouteRecordRaw[] = [
+  {
+    path: "/annonces/",
+    name: "games",
+    component: GamesPage,
+    meta: { title: "Annonces", gameList: "all" },
+  },
+  {
+    path: "/annonces/evenement/:id(\\d+)/",
+    name: "event-games",
+    component: GamesPage,
+    // Replaced by "Annonces – <event>" once loaded.
+    meta: { title: "Annonces", gameList: "event" },
+  },
+  {
+    path: "/mes_annonces/",
+    name: "my-gm-games",
+    component: GamesPage,
+    meta: { title: "Mes annonces", requiresAuth: true, gameList: "gm" },
+  },
+  {
+    path: "/mes_parties/",
+    name: "my-games",
+    component: GamesPage,
+    meta: { title: "Mes parties en cours", requiresAuth: true, gameList: "player" },
+  },
   {
     path: "/badges/",
     name: "badges",
@@ -52,6 +79,3 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Virtual TableTops" },
   },
 ];
-
-/** Paths the router handles: links to them stay in the app. */
-export const frontPaths: ReadonlySet<string> = new Set(routes.map((route) => route.path));

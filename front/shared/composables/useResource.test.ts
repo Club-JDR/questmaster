@@ -40,4 +40,23 @@ describe("useResource", () => {
     await flushPromises();
     expect(resource.data.value).toBe("second");
   });
+
+  it("refreshes in the background and keeps the data when that fails", async () => {
+    let next: () => Promise<string> = async () => "v1";
+    const resource = useResource(() => next());
+    await flushPromises();
+
+    next = async () => "v2";
+    const pending = resource.refresh();
+    expect(resource.state.value).toBe("ready"); // no loading flash
+    expect(await pending).toBe(true);
+    expect(resource.data.value).toBe("v2");
+
+    next = async () => {
+      throw new Error("network");
+    };
+    expect(await resource.refresh()).toBe(false);
+    expect(resource.state.value).toBe("ready");
+    expect(resource.data.value).toBe("v2");
+  });
 });

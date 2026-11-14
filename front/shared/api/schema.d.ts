@@ -253,16 +253,19 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List games */
+        /**
+         * List games
+         * @description Public; a Bearer token is optional (an invalid one is still refused). Anonymous callers see published games only, a GM also their own drafts, an admin every draft. `per_page` defaults to the card-grid page size setting (`GAMES_PER_PAGE`).
+         */
         get: {
             parameters: {
                 query?: {
-                    /** @description Filter by status (repeatable) */
-                    status?: string;
+                    /** @description Filter by status (repeatable; default open) */
+                    status?: string[];
                     /** @description Filter by game type (repeatable) */
-                    type?: string;
+                    type?: string[];
                     /** @description Filter by restriction (repeatable) */
-                    restriction?: string;
+                    restriction?: string[];
                     /** @description Free-text name search */
                     name?: string;
                     system_id?: number;
@@ -286,7 +289,7 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["PaginatedResponse"] & {
-                            items?: components["schemas"]["Game"][];
+                            items?: components["schemas"]["GameCard"][];
                         };
                     };
                 };
@@ -2219,7 +2222,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get special event by ID */
+        /**
+         * Get special event by ID
+         * @description Public; a Bearer token is optional (an invalid one is still refused).
+         */
         get: {
             parameters: {
                 query?: never;
@@ -4873,28 +4879,28 @@ export interface components {
             /** @enum {string} */
             status: "draft" | "open" | "closed" | "archived";
             /** @description Free-text expected length ("1 session", "5-10 sessions") */
-            length?: string;
-            gm_id?: string;
-            system_id?: number;
-            vtt_id?: number | null;
-            special_event_id?: number | null;
-            description?: string;
+            length: string;
+            gm_id: string;
+            system_id: number;
+            vtt_id: number | null;
+            special_event_id: number | null;
+            description: string;
             /** @enum {string} */
-            restriction?: "all" | "16+" | "18+";
-            restriction_tags?: string | null;
-            party_size?: number;
+            restriction: "all" | "16+" | "18+";
+            restriction_tags: string | null;
+            party_size: number;
             /** @description The GM picks the players (registrations past capacity allowed) */
-            party_selection?: boolean;
+            party_selection: boolean;
             /** @description Spectators may follow the game */
-            open_to_viewers?: boolean;
+            open_to_viewers: boolean;
             /** @enum {string} */
             xp?: "all" | "beginners" | "seasoned";
             /** Format: date-time */
-            date?: string;
+            date: string;
             /** @description Hours */
             session_length?: number;
             /** @enum {string|null} */
-            frequency?: "weekly" | "bi-weekly" | "monthly" | "other" | null;
+            frequency: "weekly" | "bi-weekly" | "monthly" | "other" | null;
             /** @enum {string} */
             characters?: "with_gm" | "self" | "pregen" | "choice";
             /** @description 0 (absent) to 2 (major) per theme */
@@ -4904,7 +4910,7 @@ export interface components {
             ambience?: ("chill" | "serious" | "comic" | "epic")[] | null;
             complement?: string | null;
             /** Format: uri */
-            img?: string | null;
+            img: string | null;
             /** @description Discord channel id (once published) */
             channel?: string | null;
             /** @description Discord announcement message id */
@@ -4914,6 +4920,81 @@ export interface components {
             trophies_awarded?: boolean;
             /** @description Only in list responses (detail responses embed `players`) */
             player_ids?: string[];
+        };
+        /**
+         * @description A game as the lists show it (`GET /games/`), readable by anyone: the GM as a public user, the system, VTT and event, how many players (not who) and the date to display.
+         * @example {
+         *       "id": 412,
+         *       "slug": "les-masques-de-nyarlathotep-notsag",
+         *       "name": "Les Masques de Nyarlathotep",
+         *       "type": "campaign",
+         *       "status": "open",
+         *       "length": "10+ sessions",
+         *       "gm_id": "123456789012345678",
+         *       "system_id": 3,
+         *       "vtt_id": 1,
+         *       "special_event_id": null,
+         *       "description": "Une campagne d'enquête autour du monde, dans les années 1920.",
+         *       "restriction": "16+",
+         *       "restriction_tags": "gore, folie",
+         *       "party_size": 5,
+         *       "party_selection": false,
+         *       "open_to_viewers": true,
+         *       "xp": "all",
+         *       "date": "2026-12-05T20:30:00+00:00",
+         *       "session_length": 4,
+         *       "frequency": "bi-weekly",
+         *       "characters": "with_gm",
+         *       "classification": {
+         *         "action": 1,
+         *         "investigation": 2,
+         *         "interaction": 1,
+         *         "horror": 2
+         *       },
+         *       "ambience": [
+         *         "serious",
+         *         "epic"
+         *       ],
+         *       "complement": null,
+         *       "img": "https://club-jdr.fr/media/masques.webp",
+         *       "channel": "1180000000000000001",
+         *       "msg_id": "1180000000000000002",
+         *       "role": null,
+         *       "trophies_awarded": false,
+         *       "player_ids": [
+         *         "234567890123456789"
+         *       ],
+         *       "gm": {
+         *         "id": "123456789012345678",
+         *         "name": "Notsag",
+         *         "avatar": "/static/img/avatar.webp"
+         *       },
+         *       "system": {
+         *         "id": 3,
+         *         "name": "L'Appel de Cthulhu",
+         *         "icon": null
+         *       },
+         *       "vtt": {
+         *         "id": 1,
+         *         "name": "Foundry VTT",
+         *         "icon": null
+         *       },
+         *       "special_event": null,
+         *       "player_count": 1,
+         *       "display_date": "2026-12-19T20:30:00+00:00"
+         *     }
+         */
+        GameCard: components["schemas"]["Game"] & {
+            gm: components["schemas"]["PublicUser"];
+            system: components["schemas"]["System"];
+            vtt: components["schemas"]["Vtt"] | null;
+            special_event: components["schemas"]["SpecialEvent"] | null;
+            player_count: number;
+            /**
+             * Format: date-time
+             * @description Start of the next session; without one, of the latest past session; without any session, the announced `date`
+             */
+            display_date: string;
         };
         /** @description Game with nested relationships (no `player_ids`) */
         GameDetail: components["schemas"]["Game"] & {
@@ -6740,11 +6821,11 @@ export interface components {
          *     }
          */
         PaginatedResponse: {
-            items?: unknown[];
-            total?: number;
-            page?: number;
-            per_page?: number;
-            pages?: number;
+            items: unknown[];
+            total: number;
+            page: number;
+            per_page: number;
+            pages: number;
         };
     };
     responses: {

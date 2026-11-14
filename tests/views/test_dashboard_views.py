@@ -106,18 +106,6 @@ class TestDashboardPanels:
         assert "depuis le début" in body
 
 
-class TestOpenGamesBrowser:
-    """GET /annonces/ — full open-games browser stays intact after the split."""
-
-    def test_browser_has_search_bar(self, client, db_session):
-        """The open-games page still renders the advanced search bar."""
-        response = client.get("/annonces/")
-        body = response.data.decode()
-
-        assert response.status_code == 200
-        assert 'id="searchBar"' in body
-
-
 class TestDemoDashboard:
     """GET /demo/tableau-de-bord/ — inline panels from fake data predating periods."""
 

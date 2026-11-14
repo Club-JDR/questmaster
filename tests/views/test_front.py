@@ -45,15 +45,26 @@ class TestServeFront:
         assert response.headers["Cache-Control"] == "no-cache"
         body = response.get_data(as_text=True)
         assert '<div id="app"></div>' in body
-        assert set(_config(body)) == {"version", "siteUrl"}
+        assert set(_config(body)) == {"version", "siteUrl", "flashes"}
 
     def test_anonymous_and_no_session_needed(self, client, built_front):
         """The shell carries no user data: the front reads it from the API."""
         body = client.get(front.FRONT_PATHS[0]).get_data(as_text=True)
         assert "user_id" not in body
 
+    def test_flashed_messages_reach_the_page_once(self, client, built_front):
+        """A Jinja route's flash before redirecting to a front page is shown there, once."""
+        with client.session_transaction() as session:
+            session["_flashes"] = [("success", "Annonce supprimée.")]
+
+        body = client.get("/annonces/").get_data(as_text=True)
+        assert _config(body)["flashes"] == [
+            {"category": "success", "message": "Annonce supprimée."}
+        ]
+        assert _config(client.get("/annonces/").get_data(as_text=True))["flashes"] == []
+
     def test_config_cannot_close_the_script_element(self, test_app, built_front):
-        with test_app.app_context():
+        with test_app.test_request_context():
             test_app.config["SITE_BASE_URL"], saved = (
                 "https://x/</script><script>alert(1)",
                 test_app.config["SITE_BASE_URL"],

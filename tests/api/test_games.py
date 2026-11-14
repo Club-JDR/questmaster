@@ -1,9 +1,12 @@
 """Tests for the game API endpoints."""
 
+from datetime import datetime
 from unittest.mock import MagicMock, patch
+from uuid import uuid4
 
 from core.exceptions import GamePostingBlockedError, NotFoundError
 from core.repositories.base import Pagination
+from tests.factories import GameFactory, GameSessionFactory
 
 VALID_GAME_PAYLOAD = {
     "name": "Test Game",
@@ -59,30 +62,55 @@ def _mock_user(user_id="gm-123", *, is_gm=True, is_admin=False):
 class TestListGames:
     """Tests for GET /api/v1/games/."""
 
-    def test_requires_auth(self, api_client):
-        """Endpoint requires authentication."""
-        response = api_client.get("/api/v1/games/")
-        assert response.status_code == 403
+    def test_public_cards(
+        self, api_client, db_session, default_system, gm_user, regular_user, mock_discord_lookups
+    ):
+        """Anonymous callers get the open games as cards: public GM, player count, date."""
+        name = f"Carte publique {uuid4().hex[:8]}"
+        game = GameFactory(
+            db_session,
+            name=name,
+            gm_id=gm_user.id,
+            system_id=default_system.id,
+            status="open",
+            date=datetime(2031, 3, 1, 20, 0),
+        )
+        game.players.append(regular_user)
+        GameSessionFactory(
+            db_session,
+            game_id=game.id,
+            start=datetime(2031, 3, 8, 20, 0),
+            end=datetime(2031, 3, 8, 23, 0),
+        )
+        GameFactory(
+            db_session,
+            name=f"{name} brouillon",
+            gm_id=gm_user.id,
+            system_id=default_system.id,
+            status="draft",
+        )
+        db_session.flush()
+
+        response = api_client.get(f"/api/v1/games/?name={name}&status=open&status=draft")
+
+        assert response.status_code == 200
+        data = response.get_json()
+        assert [item["slug"] for item in data["items"]] == [game.slug]  # no draft
+        card = data["items"][0]
+        assert set(card["gm"]) == {"id", "name", "avatar"}
+        assert card["system"]["name"] == default_system.name
+        assert card["vtt"] is None
+        assert card["special_event"] is None
+        assert card["player_count"] == 1
+        assert card["display_date"].startswith("2031-03-08")
+        assert "players" not in card
 
     @patch("qm.api.games.game_service")
-    def test_returns_paginated_list(self, mock_service, api_client, auth_headers_user):
-        """Returns paginated list of games."""
-        game = MagicMock()
-        game.to_dict.return_value = {"id": 1, "name": "Test Game", "slug": "test-game"}
-        mock_service.search.return_value = Pagination(items=[game], total=1, page=1, per_page=20)
-
-        response = api_client.get("/api/v1/games/", headers=auth_headers_user)
-        assert response.status_code == 200
-
-        data = response.get_json()
-        assert "items" in data
-        assert "total" in data
-        assert "page" in data
-        assert "per_page" in data
-        assert "pages" in data
-        assert data["total"] == 1
-        assert len(data["items"]) == 1
-        assert data["items"][0]["name"] == "Test Game"
+    def test_anonymous_has_no_user_payload(self, mock_service, api_client):
+        """Without a token the repository gets no payload (published games only)."""
+        mock_service.search.return_value = Pagination(items=[], total=0, page=1, per_page=12)
+        api_client.get("/api/v1/games/")
+        assert mock_service.search.call_args[0][3] is None
 
     @patch("qm.api.games.game_service")
     def test_passes_filters_to_service(self, mock_service, api_client, auth_headers_user):
@@ -101,16 +129,19 @@ class TestListGames:
         assert filters["name"] == "dragon"
         assert filters["system_id"] == 1
 
+    @patch("qm.api.games.settings_service")
     @patch("qm.api.games.game_service")
-    def test_default_pagination(self, mock_service, api_client, auth_headers_user):
-        """Default pagination is page=1, per_page=20."""
-        mock_service.search.return_value = Pagination(items=[], total=0, page=1, per_page=20)
+    def test_default_pagination(self, mock_service, mock_settings, api_client, auth_headers_user):
+        """Default pagination is page 1 of the card-grid page size setting."""
+        mock_settings.get_games_per_page.return_value = 9
+        mock_service.search.return_value = Pagination(items=[], total=0, page=1, per_page=9)
 
-        api_client.get("/api/v1/games/", headers=auth_headers_user)
+        response = api_client.get("/api/v1/games/", headers=auth_headers_user)
 
         call_args = mock_service.search.call_args
         assert call_args[0][1] == 1  # page
-        assert call_args[0][2] == 20  # per_page
+        assert call_args[0][2] == 9  # per_page
+        assert response.get_json()["per_page"] == 9
 
     @patch("qm.api.games.game_service")
     def test_custom_pagination(self, mock_service, api_client, auth_headers_user):

@@ -7,7 +7,7 @@ from urllib.parse import urljoin, urlparse
 import requests as http_requests
 from flask import Blueprint, current_app, redirect, request, session, url_for
 
-from config.constants import MSG_ADMIN_ACCESS_REQUIRED, SEARCH_GAMES_ROUTE
+from config.constants import GAMES_LIST_PATH, MSG_ADMIN_ACCESS_REQUIRED
 from core.exceptions import NotFoundError, UnauthorizedError
 from core.extensions import oauth
 from core.services.api_auth import ApiAuthService
@@ -174,7 +174,7 @@ def require_permission(key):
 def login():
     """Initiate Discord OAuth2 login flow."""
     session.permanent = True
-    next_url = session.get("next_url") or request.referrer or url_for(SEARCH_GAMES_ROUTE)
+    next_url = session.get("next_url") or request.referrer or GAMES_LIST_PATH
     session["next_url"] = next_url
     redirect_uri = current_app.config["DISCORD_REDIRECT_URI"]
     return oauth.discord.authorize_redirect(redirect_uri)
@@ -201,7 +201,7 @@ def logout():
         _revoke_discord_token(access_token)
     # The front's session too (opened by the same login, see ``callback``).
     ApiAuthService().revoke_session(api_family)
-    response = redirect(url_for(SEARCH_GAMES_ROUTE))
+    response = redirect(GAMES_LIST_PATH)
     clear_refresh_cookie(response)
     return response
 
@@ -270,9 +270,9 @@ def callback():
         session["_discord_token"] = dict(token)
         issued = ApiAuthService().open_session_for(user)
         session[API_SESSION_KEY] = issued.family_id
-    redirect_url = session.pop("next_url", url_for(SEARCH_GAMES_ROUTE))
+    redirect_url = session.pop("next_url", GAMES_LIST_PATH)
     if not is_safe_url(redirect_url):
-        redirect_url = url_for(SEARCH_GAMES_ROUTE)
+        redirect_url = GAMES_LIST_PATH
     response = redirect(redirect_url)
     if issued is not None:
         set_refresh_cookie(response, issued.token)

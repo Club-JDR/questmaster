@@ -712,6 +712,25 @@ class GameService:
         status = self.outbox.setup_status(game.id)
         return status if status in ("pending", "failed") else "done"
 
+    @staticmethod
+    def display_date(game: Game, now: datetime | None = None) -> datetime:
+        """The date a game card shows: when the game next plays, or last played.
+
+        Args:
+            game: Game whose sessions are read.
+            now: Reference instant (default: now, UTC).
+
+        Returns:
+            The start of the next session; without one, of the latest past session;
+            without any session (a draft, a game not started), the announced date.
+        """
+        now = now or now_utc()
+        starts = [session.start for session in game.sessions]
+        upcoming = [start for start in starts if start >= now]
+        if upcoming:
+            return min(upcoming)
+        return max(starts) if starts else game.date
+
     def close(self, slug: str, user_id: str | None = None) -> Game:
         """Close a game to new registrations.
 

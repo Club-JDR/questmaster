@@ -245,7 +245,7 @@ def demo_dashboard():
 @demo_bp.route("/demo/", methods=["GET"])
 def demo_general():
     """Render the demo game list page."""
-    return render_template("games.j2", title="Annonces", games=_build_fake_games())
+    return render_template("demo_games.j2", title="Annonces", games=_build_fake_games())
 
 
 def _render_demo_game_details():

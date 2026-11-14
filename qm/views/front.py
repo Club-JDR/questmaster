@@ -7,8 +7,9 @@ site, and ``/api/v1/``, are unchanged. At the cut-over a static container
 behind the proxy takes over and this module goes.
 
 The shell carries the few values Jinja pages get from context processors
-(version, public site URL) in a JSON ``<script>``: no user data, which the front
-only ever reads from the API with its JWT.
+(version, public site URL, the messages flashed by a Jinja route that redirected
+here) in a JSON ``<script>``: no user data, which the front only ever reads from
+the API with its JWT.
 """
 
 import json
@@ -16,7 +17,7 @@ import logging
 import re
 from pathlib import Path
 
-from flask import Blueprint, current_app, make_response
+from flask import Blueprint, current_app, get_flashed_messages, make_response
 
 from core.utils import get_app_version
 
@@ -28,6 +29,10 @@ front_bp = Blueprint("front", __name__)
 # rules. Mirrors the routes of front/qm/routes.ts (tests/views/test_front.py
 # keeps both lists equal); an unknown id is the front's "not found" message.
 FRONT_PATHS = (
+    "/annonces/",
+    "/annonces/evenement/<int:id>/",
+    "/mes_annonces/",
+    "/mes_parties/",
     "/badges/",
     "/badges/classement/",
     "/calendrier/",
@@ -52,9 +57,19 @@ def front_config() -> dict:
     """Runtime values the front shell needs and cannot get from the API.
 
     Returns:
-        JSON-serialisable dict (``version``, ``siteUrl``).
+        JSON-serialisable dict (``version``, ``siteUrl``, and ``flashes``: the
+        messages a Jinja route flashed before redirecting to a front page, e.g.
+        "Annonce supprimée" before ``/annonces/``; consumed, like a Jinja page
+        would). Goes with the Jinja views at the cut-over.
     """
-    return {"version": get_app_version(), "siteUrl": current_app.config["SITE_BASE_URL"]}
+    return {
+        "version": get_app_version(),
+        "siteUrl": current_app.config["SITE_BASE_URL"],
+        "flashes": [
+            {"category": category, "message": message}
+            for category, message in get_flashed_messages(with_categories=True)
+        ],
+    }
 
 
 def render_front_index(index_html: str) -> str:

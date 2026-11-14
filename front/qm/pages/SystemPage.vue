@@ -5,7 +5,7 @@
  * contact feature). Members declare their own interest from here.
  */
 import { computed, ref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { RouterLink, useRoute } from "vue-router";
 
 import { apiGet, apiPost } from "@shared/api/client";
 import { pageTitle } from "@shared/a11y";
@@ -111,9 +111,9 @@ const searchUrl = computed(() => `/annonces/?system=${systemId.value}`);
             </div>
             <div class="min-w-0">
               <h1 class="text-2xl font-black">{{ page.data.value.system.name }}</h1>
-              <a :href="searchUrl" class="link link-primary text-sm">
+              <RouterLink :to="searchUrl" class="link link-primary text-sm">
                 Voir les annonces pour ce système
-              </a>
+              </RouterLink>
             </div>
           </div>
 

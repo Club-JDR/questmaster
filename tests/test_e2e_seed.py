@@ -6,7 +6,8 @@ from core.models import Game
 from core.services.api_auth import ApiAuthService
 from core.services.special_event import SpecialEventService
 from core.services.trophy import TrophyService
-from qm.e2e import GAME_SLUG, GM, OUTPUT_PREFIX, PLAYER, SYSTEM_NAME, e2e_seed
+from core.utils.timezone import now_utc
+from qm.e2e import GAME_SLUG, GM, OPEN_GAME_SLUG, OUTPUT_PREFIX, PLAYER, SYSTEM_NAME, e2e_seed
 
 
 def _seed(test_app, *args: str) -> dict:
@@ -42,6 +43,11 @@ def test_seed_opens_a_player_session_and_ranks_the_fixtures(test_app, db_session
     # One session this month (calendar, stats), not one per run.
     game = db_session.query(Game).filter_by(slug=GAME_SLUG).one()
     assert len(game.sessions) == 1
+    # The game lists' open game: one row, still ahead, the player registered.
+    open_game = db_session.query(Game).filter_by(slug=OPEN_GAME_SLUG).one()
+    assert seeded["openGame"]["slug"] == OPEN_GAME_SLUG
+    assert open_game.status == "open" and open_game.date > now_utc()
+    assert [player.id for player in open_game.players] == [PLAYER["id"]]
     # Rolled back after the test, and ids restart at each run: leave no cached leaderboard.
     TrophyService.clear_leaderboard_cache()
     events.clear_leaderboard_cache()

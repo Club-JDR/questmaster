@@ -342,6 +342,9 @@ class TestGetSpecialEvent:
         assert response.status_code == 200
         assert response.get_json()["name"] == "Halloween"
 
+        # Public, like the event's game list.
+        assert api_client.get("/api/v1/special-events/1/").status_code == 200
+
     @patch("qm.api.reference_data.special_event_service")
     def test_not_found(self, mock_service, api_client, auth_headers_user):
         """Returns 404 for non-existent special event."""

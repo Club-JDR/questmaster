@@ -223,7 +223,26 @@ components:
   schemas:
     Game:
       type: object
-      required: [id, slug, name, type, status]
+      required:
+        - id
+        - slug
+        - name
+        - type
+        - status
+        - length
+        - gm_id
+        - system_id
+        - vtt_id
+        - special_event_id
+        - description
+        - restriction
+        - restriction_tags
+        - party_size
+        - party_selection
+        - open_to_viewers
+        - date
+        - frequency
+        - img
       properties:
         id:
           type: integer
@@ -340,6 +359,74 @@ components:
         role: null
         trophies_awarded: false
         player_ids: ["234567890123456789"]
+
+    GameCard:
+      description: >-
+        A game as the lists show it (`GET /games/`), readable by anyone: the GM as a
+        public user, the system, VTT and event, how many players (not who) and the
+        date to display.
+      allOf:
+        - $ref: "#/components/schemas/Game"
+        - type: object
+          required: [gm, system, vtt, special_event, player_count, display_date]
+          properties:
+            gm:
+              $ref: "#/components/schemas/PublicUser"
+            system:
+              $ref: "#/components/schemas/System"
+            vtt:
+              oneOf:
+                - $ref: "#/components/schemas/Vtt"
+                - type: "null"
+            special_event:
+              oneOf:
+                - $ref: "#/components/schemas/SpecialEvent"
+                - type: "null"
+            player_count:
+              type: integer
+            display_date:
+              type: string
+              format: date-time
+              description: >-
+                Start of the next session; without one, of the latest past session;
+                without any session, the announced `date`
+      example:
+        id: 412
+        slug: les-masques-de-nyarlathotep-notsag
+        name: Les Masques de Nyarlathotep
+        type: campaign
+        status: open
+        length: 10+ sessions
+        gm_id: "123456789012345678"
+        system_id: 3
+        vtt_id: 1
+        special_event_id: null
+        description: Une campagne d'enquête autour du monde, dans les années 1920.
+        restriction: "16+"
+        restriction_tags: gore, folie
+        party_size: 5
+        party_selection: false
+        open_to_viewers: true
+        xp: all
+        date: "2026-12-05T20:30:00+00:00"
+        session_length: 4.0
+        frequency: bi-weekly
+        characters: with_gm
+        classification: {action: 1, investigation: 2, interaction: 1, horror: 2}
+        ambience: [serious, epic]
+        complement: null
+        img: https://club-jdr.fr/media/masques.webp
+        channel: "1180000000000000001"
+        msg_id: "1180000000000000002"
+        role: null
+        trophies_awarded: false
+        player_ids: ["234567890123456789"]
+        gm: {id: "123456789012345678", name: Notsag, avatar: /static/img/avatar.webp}
+        system: {id: 3, name: L'Appel de Cthulhu, icon: null}
+        vtt: {id: 1, name: Foundry VTT, icon: null}
+        special_event: null
+        player_count: 1
+        display_date: "2026-12-19T20:30:00+00:00"
 
     GameDetail:
       description: Game with nested relationships (no `player_ids`)
@@ -2255,6 +2342,7 @@ components:
 
     PaginatedResponse:
       type: object
+      required: [items, total, page, per_page, pages]
       properties:
         items:
           type: array
@@ -2430,21 +2518,39 @@ paths:
     get:
       summary: List games
       tags: [Games]
+      description: >-
+        Public; a Bearer token is optional (an invalid one is still refused).
+        Anonymous callers see published games only, a GM also their own drafts,
+        an admin every draft. `per_page` defaults to the card-grid page size
+        setting (`GAMES_PER_PAGE`).
+      security: [{}, {bearerAuth: []}]
       parameters:
         - in: query
           name: status
           schema:
-            type: string
-          description: Filter by status (repeatable)
+            type: array
+            items:
+              type: string
+          style: form
+          explode: true
+          description: Filter by status (repeatable; default open)
         - in: query
           name: type
           schema:
-            type: string
+            type: array
+            items:
+              type: string
+          style: form
+          explode: true
           description: Filter by game type (repeatable)
         - in: query
           name: restriction
           schema:
-            type: string
+            type: array
+            items:
+              type: string
+          style: form
+          explode: true
           description: Filter by restriction (repeatable)
         - in: query
           name: name
@@ -2492,7 +2598,7 @@ paths:
                       items:
                         type: array
                         items:
-                          $ref: "#/components/schemas/Game"
+                          $ref: "#/components/schemas/GameCard"
 
     post:
       summary: Create a game
@@ -3672,6 +3778,8 @@ paths:
     get:
       summary: Get special event by ID
       tags: [Reference Data]
+      description: Public; a Bearer token is optional (an invalid one is still refused).
+      security: [{}, {bearerAuth: []}]
       parameters:
         - in: path
           name: id

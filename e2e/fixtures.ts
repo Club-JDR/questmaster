@@ -16,6 +16,8 @@ export interface Seed {
   event: { id: number; name: string };
   system: { id: number; name: string };
   game: { slug: string; name: string };
+  /** Open, a month ahead, outside the event; the player is registered. */
+  openGame: { slug: string; name: string };
 }
 
 /** What `flask e2e-seed` created (written by global-setup.ts). */

@@ -134,7 +134,8 @@ function refreshCards() {
     });
 }
 
-if (location.pathname === "/annonces/" || location.pathname === "/") {
+// The dashboard's open games (the game lists are the Vue front's: GameCardGrid.vue).
+if (location.pathname === "/") {
   refreshCards(); // Replace skeleton cards as soon as the script loads
   setInterval(refreshCards, 10000);
 } else {

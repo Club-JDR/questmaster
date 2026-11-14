@@ -54,8 +54,8 @@ type PathParams<P extends string> = P extends `${string}{${infer Name}}${infer R
   ? Record<Name, string | number> & PathParams<Rest>
   : unknown;
 
-/** Query-string values (undefined ones are left out). */
-export type Query = Record<string, string | number | undefined>;
+/** Query-string values (undefined ones are left out, arrays repeat the key). */
+export type Query = Record<string, string | number | readonly string[] | undefined>;
 
 /** A GET's arguments: path parameters (required when the path has some), then the query. */
 type GetArgs<P extends string> = unknown extends PathParams<P>
@@ -143,7 +143,9 @@ function buildUrl(
   });
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
-    if (value !== undefined) search.set(key, String(value));
+    if (value === undefined) continue;
+    if (Array.isArray(value)) for (const item of value) search.append(key, item);
+    else search.set(key, String(value));
   }
   const queryString = search.toString();
   return `${API_ROOT}${filled}${queryString ? `?${queryString}` : ""}`;

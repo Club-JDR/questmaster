@@ -5,7 +5,6 @@ integration tests for the paginated query helpers, which delegate all
 query-building to ``GameRepository.search()``.
 """
 
-import pytest
 from werkzeug.datastructures import MultiDict
 
 from config.constants import (
@@ -15,14 +14,12 @@ from config.constants import (
     GAME_STATUS_OPEN,
     GAME_TYPE_CAMPAIGN,
 )
-from core.exceptions import NotFoundError, ValidationError
 from core.utils.game_filters import (
     get_filtered_games,
-    get_filtered_user_games,
     normalize_search_defaults,
     parse_multi_checkbox_filter,
 )
-from tests.constants import TEST_ADMIN_USER_ID, TEST_REGULAR_USER_ID
+from tests.constants import TEST_ADMIN_USER_ID
 from tests.factories import GameFactory
 
 # ---------------------------------------------------------------------------
@@ -266,64 +263,3 @@ class TestGetFilteredGames:
         )
         names = {g.name for g in games.items}
         assert names == {target.name}
-
-
-# ---------------------------------------------------------------------------
-# get_filtered_user_games (integration — requires db_session)
-# ---------------------------------------------------------------------------
-
-
-class TestGetFilteredUserGames:
-    def test_gm_role_returns_games_as_gm(
-        self, db_session, admin_user, default_system, default_vtt
-    ):
-        GameFactory(
-            db_session,
-            gm_id=admin_user.id,
-            system_id=default_system.id,
-            vtt_id=default_vtt.id,
-            name="GM User Game",
-            status=GAME_STATUS_OPEN,
-        )
-        source = MultiDict({"open": "on"})
-        user_payload = {"user_id": TEST_ADMIN_USER_ID, "is_admin": True}
-        games, _ = get_filtered_user_games(source, TEST_ADMIN_USER_ID, user_payload, role="gm")
-        assert hasattr(games, "items")
-        gm_ids = [g.gm_id for g in games.items]
-        assert all(gm_id == TEST_ADMIN_USER_ID for gm_id in gm_ids)
-
-    def test_player_role_returns_games_as_player(
-        self, db_session, admin_user, regular_user, default_system, default_vtt
-    ):
-        game = GameFactory(
-            db_session,
-            gm_id=admin_user.id,
-            system_id=default_system.id,
-            vtt_id=default_vtt.id,
-            name="Player User Game",
-            status=GAME_STATUS_OPEN,
-        )
-        game.players.append(regular_user)
-        db_session.flush()
-
-        source = MultiDict({"open": "on"})
-        user_payload = {"user_id": TEST_REGULAR_USER_ID, "is_admin": False}
-        games, _ = get_filtered_user_games(
-            source, TEST_REGULAR_USER_ID, user_payload, role="player"
-        )
-        assert hasattr(games, "items")
-        assert any(g.name == "Player User Game" for g in games.items)
-
-    def test_invalid_role_raises_validation_error(self, db_session, admin_user):
-        source = MultiDict({})
-        user_payload = {"user_id": TEST_ADMIN_USER_ID, "is_admin": True}
-        with pytest.raises(ValidationError) as exc_info:
-            get_filtered_user_games(source, TEST_ADMIN_USER_ID, user_payload, role="invalid")
-        assert exc_info.value.field == "role"
-
-    def test_nonexistent_user_raises_not_found(self, db_session):
-        """A missing user raises NotFoundError instead of an unusable ([], {}) shape."""
-        source = MultiDict({})
-        user_payload = {"user_id": "nonexistent", "is_admin": False}
-        with pytest.raises(NotFoundError):
-            get_filtered_user_games(source, "nonexistent_user_999", user_payload, role="gm")

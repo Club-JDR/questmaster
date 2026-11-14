@@ -329,9 +329,11 @@ def list_special_events():
 
 
 @reference_data_bp.route("/special-events/<int:id>/", methods=["GET"])
-@api_login_required
+@api_login_optional
 def get_special_event(id):
     """Get a special event by ID.
+
+    Public, like the event's game list (``/annonces/evenement/<id>/``).
 
     Args:
         id: Special event ID.

@@ -7,7 +7,6 @@ request's checkbox-style args into the ``filters`` dict that
 implementation.
 """
 
-from core.exceptions import ValidationError
 from core.repositories.base import Pagination
 
 
@@ -137,38 +136,3 @@ def get_filtered_games(
     games = GameService().search(filters, page=page, per_page=per_page, user_payload=user_payload)
 
     return games, request_args
-
-
-def get_filtered_user_games(request_args_source, user_id, user_payload, role="gm"):
-    """Build filtered game query scoped to a specific user.
-
-    Args:
-        request_args_source: Flask request.args or similar mapping.
-        user_id: User ID to filter by.
-        user_payload: Auth payload dict with 'user_id' and 'is_admin'.
-        role: Filter role - 'gm' for games as GM, 'player' for games as player.
-
-    Returns:
-        Tuple of (Pagination, request_args dict for URL generation).
-
-    Raises:
-        NotFoundError: If the user does not exist.
-        ValidationError: If role is invalid.
-    """
-    from core.services.user import UserService
-
-    UserService().get_by_id(user_id)
-
-    if role == "gm":
-        extra_filters = {"gm_id": user_id}
-    elif role == "player":
-        extra_filters = {"player_id": user_id}
-    else:
-        raise ValidationError("Invalid role.", field="role")
-
-    return get_filtered_games(
-        request_args_source,
-        user_payload,
-        extra_filters=extra_filters,
-        default_status=["draft", "open", "closed", "archived"],
-    )

@@ -32,7 +32,7 @@ def test_403_gm_required_returns_json(test_app, regular_user):
     with client.session_transaction() as sess:
         sess["user_id"] = regular_user.id
 
-    response = client.get("/mes_annonces/", headers={"Accept": "application/json"})
+    response = client.get("/preferences/", headers={"Accept": "application/json"})
     assert response.status_code == 403
     data = response.get_json()
     assert data["code"] == "UNAUTHORIZED"
