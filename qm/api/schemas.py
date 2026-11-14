@@ -9,6 +9,8 @@ from marshmallow import ValidationError as MarshmallowValidationError
 from config.constants import (
     AMBIENCES,
     CACHE_TARGET_LABELS,
+    CONTENT_STATUS_DRAFT,
+    CONTENT_STATUSES,
     GAME_CHAR,
     GAME_FREQUENCIES,
     GAME_STATUS,
@@ -16,6 +18,7 @@ from config.constants import (
     GAME_XP,
     INFRACTION_SEVERITY_LABELS,
     INFRACTION_SEVERITY_REMINDER,
+    REDIRECT_STATUS_CODES,
     RESTRICTIONS,
 )
 from core.exceptions import ValidationError
@@ -469,6 +472,86 @@ class AdminGameSchema(Schema):
         return data
 
 
+class _ContentSchema(Schema):
+    """Fields shared by pages and news articles (content + SEO), written as a whole.
+
+    ``ContentService`` validates them together (slug from the title when
+    blank, SEO score clamped, images from the media library).
+    """
+
+    class Meta:
+        """Ignore unknown keys (``id``, ``path``, timestamps…)."""
+
+        unknown = EXCLUDE
+
+    title = TrimmedString(required=True, validate=validate.Length(min=1, max=255))
+    slug = TrimmedString(allow_none=True, load_default=None)
+    body_md = fields.String(load_default="")
+    status = fields.String(
+        load_default=CONTENT_STATUS_DRAFT, validate=validate.OneOf(CONTENT_STATUSES)
+    )
+    seo_title = TrimmedString(allow_none=True, load_default=None)
+    meta_description = TrimmedString(allow_none=True, load_default=None)
+    focus_keyphrase = TrimmedString(allow_none=True, load_default=None)
+    noindex = fields.Boolean(load_default=False)
+    seo_score = fields.Integer(allow_none=True, load_default=None)
+    og_image_media_id = fields.Integer(allow_none=True, load_default=None)
+
+
+class PageSchema(_ContentSchema):
+    """Body of ``POST /site/pages/`` and ``PUT /site/pages/<id>/``."""
+
+    position = fields.Integer(load_default=0)
+    show_in_menu = fields.Boolean(load_default=False)
+    menu_label = TrimmedString(allow_none=True, load_default=None)
+    parent_id = fields.Integer(allow_none=True, load_default=None)
+
+
+class PostSchema(_ContentSchema):
+    """Body of ``POST /site/posts/`` and ``PUT /site/posts/<id>/``.
+
+    An offset-less ``published_at`` is Europe/Paris wall clock; a future one
+    schedules the article.
+    """
+
+    excerpt = TrimmedString(allow_none=True, load_default=None)
+    published_at = fields.DateTime(allow_none=True, load_default=None)
+    cover_media_id = fields.Integer(allow_none=True, load_default=None)
+
+    @post_load
+    def _utc_published_at(self, data, **kwargs):
+        if data.get("published_at") is not None:
+            data["published_at"] = to_utc(data["published_at"])
+        return data
+
+
+class RedirectSchema(Schema):
+    """Body of ``POST /site/redirects/`` (paths are checked by ``ContentService``)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    source_path = fields.String(required=True)
+    target_url = fields.String(required=True)
+    status_code = fields.Integer(
+        load_default=301, validate=validate.OneOf(list(REDIRECT_STATUS_CODES))
+    )
+
+
+class MediaDescriptionSchema(Schema):
+    """Body of ``PATCH /media/<id>/`` (the text alternative, as a whole)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    alt_text = fields.String(load_default="", allow_none=True)
+    is_decorative = fields.Boolean(load_default=False)
+
+
 system_schema = SystemSchema()
 vtt_schema = VttSchema()
 special_event_schema = SpecialEventSchema()
@@ -485,6 +568,10 @@ category_update_schema = CategoryUpdateSchema()
 category_settings_schema = CategorySettingsSchema()
 admin_user_schema = AdminUserSchema()
 admin_game_schema = AdminGameSchema()
+page_schema = PageSchema()
+post_schema = PostSchema()
+redirect_schema = RedirectSchema()
+media_description_schema = MediaDescriptionSchema()
 session_schema = SessionSchema()
 publish_schema = PublishSchema()
 archive_schema = ArchiveSchema()

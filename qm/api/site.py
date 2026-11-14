@@ -1,0 +1,339 @@
+"""Public site content: pages, news articles and redirections (``site.edit``).
+
+Thin controllers over ``ContentService``, which owns slugs, nesting, the
+redirection of moved published content and the publish rule: without
+``site.publish`` the status stays as it was (a new content stays a draft) —
+compare the requested status with the answered one to tell the editor.
+Deleting a page or an article needs ``site.publish``, as in the admin.
+
+Pages and articles are written as a whole (``PUT``): the service validates
+every field together (slug from the title, parent rules, SEO).
+"""
+
+from flask import Blueprint, current_app, g, jsonify, request
+
+from config.constants import CONTENT_KIND_PAGE, CONTENT_KIND_POST, CONTENT_STATUS_PUBLISHED
+from core.models import Page, Post, Redirect
+from core.services.content import ContentService, post_path
+from core.utils.preview import make_preview_token
+from qm.api.auth import api_permission_required
+from qm.api.pagination import paginated_response, parse_pagination_args
+from qm.api.schemas import load_json_body, page_schema, post_schema, redirect_schema
+
+site_bp = Blueprint("api_site", __name__, url_prefix="/site")
+
+content_service = ContentService()
+
+_EDIT = "site.edit"
+_PUBLISH = "site.publish"
+
+
+def _can_publish() -> bool:
+    return g.api_user.has_permission(_PUBLISH)
+
+
+def _search_arg() -> str | None:
+    return (request.args.get("search") or "").strip() or None
+
+
+def _content_dict(content: Page | Post, *, detail: bool = False) -> dict:
+    """Serialise a page or an article.
+
+    Args:
+        content: Page or Post instance.
+        detail: Also give the signed preview URL and, once published, the public URL.
+
+    Returns:
+        The content's columns with its public ``path``.
+    """
+    is_page = isinstance(content, Page)
+    path = content.path if is_page else post_path(content.slug)
+    data = {**content.to_dict(), "path": path}
+    if detail:
+        site = current_app.config["SITE_BASE_URL"]
+        kind = CONTENT_KIND_PAGE if is_page else CONTENT_KIND_POST
+        token = make_preview_token(kind, content.id, current_app.config["SITE_PREVIEW_SECRET"])
+        data["preview_url"] = f"{site}/apercu/{token}/"
+        data["public_url"] = (
+            f"{site}{path}" if content.status == CONTENT_STATUS_PUBLISHED else None
+        )
+    return data
+
+
+def _redirect_dict(item: Redirect) -> dict:
+    return item.to_dict()
+
+
+# ---------------------------------------------------------------------------
+# Pages
+# ---------------------------------------------------------------------------
+
+
+@site_bp.route("/pages/", methods=["GET"])
+@api_permission_required(_EDIT)
+def list_pages():
+    """List the site's pages, paginated.
+
+    Query parameters:
+        page, per_page: Pagination.
+        search: Matched against the title and the slug.
+
+    Returns:
+        Paginated JSON envelope of pages.
+    """
+    page, per_page = parse_pagination_args()
+    pagination = content_service.list_pages_paginated(
+        page=page, per_page=per_page, search=_search_arg()
+    )
+    return paginated_response(
+        [_content_dict(p) for p in pagination.items], pagination.total, page, per_page
+    )
+
+
+@site_bp.route("/pages/", methods=["POST"])
+@api_permission_required(_EDIT)
+def create_page():
+    """Create a page (a draft without ``site.publish``).
+
+    Returns:
+        Tuple of (JSON page, 201).
+
+    Raises:
+        ValidationError: If a field is invalid, the slug is taken or reserved,
+            or the parent is not allowed.
+    """
+    data = load_json_body(page_schema)
+    page = content_service.create_page(data, g.api_user.id, _can_publish())
+    return jsonify(_content_dict(page, detail=True)), 201
+
+
+@site_bp.route("/pages/<int:page_id>/", methods=["GET"])
+@api_permission_required(_EDIT)
+def get_page(page_id):
+    """Get a page, whatever its status, with its preview URL.
+
+    Args:
+        page_id: Page ID.
+
+    Returns:
+        JSON page.
+
+    Raises:
+        NotFoundError: If the page does not exist.
+    """
+    return jsonify(_content_dict(content_service.get_page(page_id), detail=True))
+
+
+@site_bp.route("/pages/<int:page_id>/", methods=["PUT"])
+@api_permission_required(_EDIT)
+def update_page(page_id):
+    """Replace a page; moving a published page redirects its old URL.
+
+    Args:
+        page_id: Page ID.
+
+    Returns:
+        JSON page.
+
+    Raises:
+        NotFoundError: If the page does not exist.
+        ValidationError: Same rules as creating.
+    """
+    data = load_json_body(page_schema)
+    page = content_service.update_page(page_id, data, g.api_user.id, _can_publish())
+    return jsonify(_content_dict(page, detail=True))
+
+
+@site_bp.route("/pages/<int:page_id>/", methods=["DELETE"])
+@api_permission_required(_PUBLISH)
+def delete_page(page_id):
+    """Delete a page without sub-pages (``site.publish``).
+
+    Args:
+        page_id: Page ID.
+
+    Returns:
+        Empty 204 response.
+
+    Raises:
+        NotFoundError: If the page does not exist.
+        ValidationError: ``HAS_CHILDREN`` if it still has sub-pages.
+    """
+    content_service.delete_page(page_id)
+    return "", 204
+
+
+@site_bp.route("/pages/parent-choices/", methods=["GET"])
+@api_permission_required(_EDIT)
+def list_parent_choices():
+    """List the pages a page may be filed under (top-level pages).
+
+    Query parameters:
+        exclude: ID of the page being edited (left out).
+
+    Returns:
+        JSON array of pages.
+    """
+    exclude = request.args.get("exclude", type=int)
+    page = content_service.get_page(exclude) if exclude else None
+    return jsonify([_content_dict(p) for p in content_service.list_parent_choices(page)])
+
+
+# ---------------------------------------------------------------------------
+# News articles
+# ---------------------------------------------------------------------------
+
+
+@site_bp.route("/posts/", methods=["GET"])
+@api_permission_required(_EDIT)
+def list_posts():
+    """List the news articles (every status), paginated.
+
+    Query parameters:
+        page, per_page: Pagination.
+        search: Matched against the title and the slug.
+
+    Returns:
+        Paginated JSON envelope of articles.
+    """
+    page, per_page = parse_pagination_args()
+    pagination = content_service.list_posts_paginated(
+        page=page, per_page=per_page, search=_search_arg()
+    )
+    return paginated_response(
+        [_content_dict(p) for p in pagination.items], pagination.total, page, per_page
+    )
+
+
+@site_bp.route("/posts/", methods=["POST"])
+@api_permission_required(_EDIT)
+def create_post():
+    """Create a news article (a published one without a date is dated now).
+
+    Returns:
+        Tuple of (JSON article, 201).
+
+    Raises:
+        ValidationError: If a field is invalid or the slug is taken.
+    """
+    data = load_json_body(post_schema)
+    post = content_service.create_post(data, g.api_user.id, _can_publish())
+    return jsonify(_content_dict(post, detail=True)), 201
+
+
+@site_bp.route("/posts/<int:post_id>/", methods=["GET"])
+@api_permission_required(_EDIT)
+def get_post(post_id):
+    """Get a news article, whatever its status, with its preview URL.
+
+    Args:
+        post_id: Post ID.
+
+    Returns:
+        JSON article.
+
+    Raises:
+        NotFoundError: If the article does not exist.
+    """
+    return jsonify(_content_dict(content_service.get_post(post_id), detail=True))
+
+
+@site_bp.route("/posts/<int:post_id>/", methods=["PUT"])
+@api_permission_required(_EDIT)
+def update_post(post_id):
+    """Replace a news article; renaming a published one redirects its old URL.
+
+    Args:
+        post_id: Post ID.
+
+    Returns:
+        JSON article.
+
+    Raises:
+        NotFoundError: If the article does not exist.
+        ValidationError: Same rules as creating.
+    """
+    data = load_json_body(post_schema)
+    post = content_service.update_post(post_id, data, g.api_user.id, _can_publish())
+    return jsonify(_content_dict(post, detail=True))
+
+
+@site_bp.route("/posts/<int:post_id>/", methods=["DELETE"])
+@api_permission_required(_PUBLISH)
+def delete_post(post_id):
+    """Delete a news article (``site.publish``).
+
+    Args:
+        post_id: Post ID.
+
+    Returns:
+        Empty 204 response.
+
+    Raises:
+        NotFoundError: If the article does not exist.
+    """
+    content_service.delete_post(post_id)
+    return "", 204
+
+
+# ---------------------------------------------------------------------------
+# Redirections
+# ---------------------------------------------------------------------------
+
+
+@site_bp.route("/redirects/", methods=["GET"])
+@api_permission_required(_EDIT)
+def list_redirects():
+    """List the redirections of old public URLs, paginated.
+
+    Query parameters:
+        page, per_page: Pagination.
+        search: Matched against the source and the target.
+
+    Returns:
+        Paginated JSON envelope of redirections.
+    """
+    page, per_page = parse_pagination_args()
+    pagination = content_service.list_redirects_paginated(
+        page=page, per_page=per_page, search=_search_arg()
+    )
+    return paginated_response(
+        [_redirect_dict(r) for r in pagination.items], pagination.total, page, per_page
+    )
+
+
+@site_bp.route("/redirects/", methods=["POST"])
+@api_permission_required(_EDIT)
+def create_redirect():
+    """Redirect an old public path to a path or URL.
+
+    Returns:
+        Tuple of (JSON redirection, 201).
+
+    Raises:
+        ValidationError: If a path is malformed, the source already redirects
+            (``TAKEN``), the code is unsupported or it loops onto itself.
+    """
+    body = load_json_body(redirect_schema)
+    item = content_service.create_redirect(
+        body["source_path"], body["target_url"], body["status_code"]
+    )
+    return jsonify(_redirect_dict(item)), 201
+
+
+@site_bp.route("/redirects/<int:redirect_id>/", methods=["DELETE"])
+@api_permission_required(_EDIT)
+def delete_redirect(redirect_id):
+    """Delete a redirection.
+
+    Args:
+        redirect_id: Redirect ID.
+
+    Returns:
+        Empty 204 response.
+
+    Raises:
+        NotFoundError: If the redirection does not exist.
+    """
+    content_service.delete_redirect(redirect_id)
+    return "", 204

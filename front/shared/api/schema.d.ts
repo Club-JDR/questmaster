@@ -4101,6 +4101,674 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/site/pages/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the site's pages (`site.edit`) */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["Page"];
+                    per_page?: components["parameters"]["PerPage"];
+                    search?: components["parameters"]["Search"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page of pages */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaginatedResponse"] & {
+                            items?: components["schemas"]["SitePage"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /** Create a page (`site.edit`; published only with `site.publish`) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SitePageWrite"];
+                };
+            };
+            responses: {
+                /** @description The created page */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SitePage"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site/pages/{pageId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a page, whatever its status (`site.edit`) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    pageId: components["parameters"]["PageId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SitePage"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        /**
+         * Replace a page (`site.edit`)
+         * @description Moving or renaming a published page redirects its old URL (301).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    pageId: components["parameters"]["PageId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SitePageWrite"];
+                };
+            };
+            responses: {
+                /** @description The page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SitePage"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        post?: never;
+        /** Delete a page (`site.publish`) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    pageId: components["parameters"]["PageId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description The page still has sub-pages (`HAS_CHILDREN`) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site/pages/parent-choices/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pages a page may be filed under (`site.edit`)
+         * @description Top-level pages; sub-pages cannot be parents.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The page being edited */
+                    exclude?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The candidate parents */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SitePage"][];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site/posts/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the site's news articles (`site.edit`) */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["Page"];
+                    per_page?: components["parameters"]["PerPage"];
+                    search?: components["parameters"]["Search"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page of news articles */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaginatedResponse"] & {
+                            items?: components["schemas"]["SitePost"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /** Create a news article (`site.edit`; published only with `site.publish`) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SitePostWrite"];
+                };
+            };
+            responses: {
+                /** @description The created news article */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SitePost"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site/posts/{postId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a news article, whatever its status (`site.edit`) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    postId: components["parameters"]["PostId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The news article */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SitePost"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        /**
+         * Replace a news article (`site.edit`)
+         * @description Moving or renaming a published news article redirects its old URL (301).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    postId: components["parameters"]["PostId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SitePostWrite"];
+                };
+            };
+            responses: {
+                /** @description The news article */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SitePost"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        post?: never;
+        /** Delete a news article (`site.publish`) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    postId: components["parameters"]["PostId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site/redirects/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Redirections of old public URLs (`site.edit`) */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["Page"];
+                    per_page?: components["parameters"]["PerPage"];
+                    search?: components["parameters"]["Search"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page of redirections */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaginatedResponse"] & {
+                            items?: components["schemas"]["SiteRedirect"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /**
+         * Redirect an old public path (`site.edit`)
+         * @description Refused with `TAKEN` when the source already redirects.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SiteRedirectWrite"];
+                };
+            };
+            responses: {
+                /** @description The redirection */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteRedirect"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site/redirects/{redirectId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a redirection (`site.edit`) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    redirectId: components["parameters"]["RedirectId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/media/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The media library, most recent first (`media.upload`) */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["Page"];
+                    per_page?: components["parameters"]["PerPage"];
+                    search?: components["parameters"]["Search"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page of media */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaginatedResponse"] & {
+                            items?: components["schemas"]["Media"][];
+                            /** @description Largest file the upload accepts */
+                            max_upload_bytes?: number;
+                        };
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /**
+         * Upload a file (`media.upload`)
+         * @description JPEG, PNG, WebP, GIF or AVIF (re-encoded to WebP, max 1920 px, with width variants) or PDF. Refused with `TOO_LARGE` above `max_upload_bytes`, and when an informative image has no alt text.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        /** Format: binary */
+                        file: string;
+                        alt_text?: string;
+                        /** @enum {string} */
+                        is_decorative?: "true" | "false";
+                    };
+                };
+            };
+            responses: {
+                /** @description The stored media */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Media"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                /** @description The body exceeds the upload limit */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/media/{mediaId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A media and how many contents use it (`media.upload`) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    mediaId: components["parameters"]["MediaId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The media, with `references` */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Media"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Delete a media and its files (`media.upload`) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    mediaId: components["parameters"]["MediaId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InUse"];
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Change a media's text alternative (`media.upload`) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    mediaId: components["parameters"]["MediaId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MediaDescriptionWrite"];
+                };
+            };
+            responses: {
+                /** @description The media */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Media"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4961,6 +5629,292 @@ export interface components {
             status?: "draft" | "open" | "closed" | "archived";
         };
         /**
+         * @description A page of the public site
+         * @example {
+         *       "id": 12,
+         *       "slug": "nous-rejoindre",
+         *       "parent_id": null,
+         *       "title": "Nous rejoindre",
+         *       "body_md": "## Adhérer\n\nLe club accueille…",
+         *       "status": "published",
+         *       "position": 2,
+         *       "show_in_menu": true,
+         *       "menu_label": "Adhérer",
+         *       "created_at": "2026-11-01T10:00:00",
+         *       "updated_at": "2026-11-12T18:30:00",
+         *       "updated_by_id": "234567890123456789",
+         *       "seo_title": "Rejoindre le Club JDR",
+         *       "meta_description": "Comment rejoindre le club de jeu de rôle.",
+         *       "focus_keyphrase": "club jdr",
+         *       "noindex": false,
+         *       "seo_score": 82,
+         *       "og_image_media_id": null,
+         *       "path": "/nous-rejoindre/",
+         *       "preview_url": "https://club-jdr.fr/apercu/eyJrIjoicGFnZSJ9.abc/",
+         *       "public_url": "https://club-jdr.fr/nous-rejoindre/"
+         *     }
+         */
+        SitePage: {
+            id: number;
+            slug: string;
+            /** @description One level of nesting only */
+            parent_id: number | null;
+            title: string;
+            /** @description Markdown */
+            body_md: string;
+            /** @enum {string} */
+            status: "draft" | "published";
+            /** @description Order in the menu */
+            position: number;
+            show_in_menu: boolean;
+            menu_label?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by_id?: string | null;
+            seo_title?: string | null;
+            meta_description?: string | null;
+            focus_keyphrase?: string | null;
+            noindex?: boolean;
+            seo_score?: number | null;
+            /** @description Sharing image (media library) */
+            og_image_media_id?: number | null;
+            /** @description Public path on the site */
+            path: string;
+            /** @description Signed, expiring preview on the site, drafts included (detail responses only) */
+            preview_url?: string;
+            /** @description Public URL once published (detail responses only) */
+            public_url?: string | null;
+        };
+        /**
+         * @description Body of `POST /site/pages/` and `PUT /site/pages/{pageId}/` (a whole page). A blank slug is made from the title. Without `site.publish` the status is kept (a new page stays a draft): compare it with the answer. Refusals carry a `code`: `SLUG_TAKEN`, `SLUG_RESERVED`, `PARENT_NESTED`, `HAS_CHILDREN`.
+         * @example {
+         *       "title": "Nous rejoindre",
+         *       "body_md": "## Adhérer\n\nLe club accueille…",
+         *       "status": "published",
+         *       "show_in_menu": true,
+         *       "menu_label": "Adhérer"
+         *     }
+         */
+        SitePageWrite: {
+            title: string;
+            slug?: string | null;
+            /** @default  */
+            body_md: string;
+            /**
+             * @default draft
+             * @enum {string}
+             */
+            status: "draft" | "published";
+            /** @default 0 */
+            position: number;
+            /** @default false */
+            show_in_menu: boolean;
+            menu_label?: string | null;
+            parent_id?: number | null;
+            seo_title?: string | null;
+            meta_description?: string | null;
+            focus_keyphrase?: string | null;
+            /** @default false */
+            noindex: boolean;
+            /** @description Clamped to the score range */
+            seo_score?: number | null;
+            /** @description An image of the media library */
+            og_image_media_id?: number | null;
+        };
+        /**
+         * @description A news article of the public site
+         * @example {
+         *       "id": 40,
+         *       "slug": "soiree-halloween-2026",
+         *       "title": "Soirée Halloween 2026",
+         *       "excerpt": "Une nuit de one-shots horrifiques.",
+         *       "body_md": "Rendez-vous le 31 octobre…",
+         *       "status": "published",
+         *       "published_at": "2026-10-20T08:00:00+00:00",
+         *       "cover_media_id": 42,
+         *       "author_id": "234567890123456789",
+         *       "created_at": "2026-10-19T21:00:00",
+         *       "updated_at": "2026-10-20T07:55:00",
+         *       "updated_by_id": "234567890123456789",
+         *       "seo_title": null,
+         *       "meta_description": "Soirée one-shots horrifiques au club.",
+         *       "focus_keyphrase": "halloween jdr",
+         *       "noindex": false,
+         *       "seo_score": 74,
+         *       "og_image_media_id": 42,
+         *       "path": "/actualites/soiree-halloween-2026/",
+         *       "preview_url": "https://club-jdr.fr/apercu/eyJrIjoicG9zdCJ9.def/",
+         *       "public_url": "https://club-jdr.fr/actualites/soiree-halloween-2026/"
+         *     }
+         */
+        SitePost: {
+            id: number;
+            slug: string;
+            title: string;
+            excerpt: string | null;
+            body_md: string;
+            /** @enum {string} */
+            status: "draft" | "published";
+            /**
+             * Format: date-time
+             * @description A future date schedules the article
+             */
+            published_at: string | null;
+            cover_media_id: number | null;
+            author_id?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by_id?: string | null;
+            seo_title?: string | null;
+            meta_description?: string | null;
+            focus_keyphrase?: string | null;
+            noindex?: boolean;
+            seo_score?: number | null;
+            /** @description Sharing image (media library) */
+            og_image_media_id?: number | null;
+            /** @description Public path on the site */
+            path: string;
+            /** @description Signed, expiring preview on the site, drafts included (detail responses only) */
+            preview_url?: string;
+            /** @description Public URL once published (detail responses only) */
+            public_url?: string | null;
+        };
+        /**
+         * @description Body of `POST /site/posts/` and `PUT /site/posts/{postId}/` (a whole article). A published article without a date is dated now; an offset-less date is Europe/Paris wall clock. Same publish rule as pages.
+         * @example {
+         *       "title": "Soirée Halloween 2026",
+         *       "excerpt": "Une nuit de one-shots horrifiques.",
+         *       "body_md": "Rendez-vous le 31 octobre…",
+         *       "status": "published",
+         *       "published_at": "2026-10-20T10:00:00",
+         *       "cover_media_id": 42
+         *     }
+         */
+        SitePostWrite: {
+            title: string;
+            slug?: string | null;
+            excerpt?: string | null;
+            /** @default  */
+            body_md: string;
+            /**
+             * @default draft
+             * @enum {string}
+             */
+            status: "draft" | "published";
+            /** Format: date-time */
+            published_at?: string | null;
+            cover_media_id?: number | null;
+            seo_title?: string | null;
+            meta_description?: string | null;
+            focus_keyphrase?: string | null;
+            /** @default false */
+            noindex: boolean;
+            /** @description Clamped to the score range */
+            seo_score?: number | null;
+            /** @description An image of the media library */
+            og_image_media_id?: number | null;
+        };
+        /**
+         * @example {
+         *       "id": 7,
+         *       "source_path": "/blog/",
+         *       "target_url": "/actualites/",
+         *       "status_code": 301,
+         *       "hits": 128,
+         *       "last_hit_at": "2026-11-13T22:04:00",
+         *       "created_at": "2026-11-01T10:00:00"
+         *     }
+         */
+        SiteRedirect: {
+            id: number;
+            source_path: string;
+            target_url: string;
+            /** @enum {integer} */
+            status_code: 301 | 302;
+            hits: number;
+            /** Format: date-time */
+            last_hit_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        /**
+         * @example {
+         *       "source_path": "/blog/",
+         *       "target_url": "/actualites/"
+         *     }
+         */
+        SiteRedirectWrite: {
+            /** @description Old site path (`https://club-jdr.fr` prefixes are stripped) */
+            source_path: string;
+            /** @description Site path or absolute http(s) URL, different from the source */
+            target_url: string;
+            /**
+             * @default 301
+             * @enum {integer}
+             */
+            status_code: 301 | 302;
+        };
+        /**
+         * @description A file of the media library (image re-encoded to WebP, or PDF)
+         * @example {
+         *       "id": 42,
+         *       "uuid": "3f2a9c1e-6b8d-4e0f-9a51-2c7d8e9f0a1b",
+         *       "original_name": "halloween.jpg",
+         *       "path": "2026/10/3f2a9c1e-6b8d-4e0f-9a51-2c7d8e9f0a1b.webp",
+         *       "mime": "image/webp",
+         *       "kind": "image",
+         *       "size": 184233,
+         *       "width": 1920,
+         *       "height": 1080,
+         *       "alt_text": "Citrouilles et dés sur une table de jeu",
+         *       "is_decorative": false,
+         *       "uploaded_by_id": "234567890123456789",
+         *       "created_at": "2026-10-19T20:50:00",
+         *       "url": "https://club-jdr.fr/media/2026/10/3f2a9c1e-6b8d-4e0f-9a51-2c7d8e9f0a1b.webp",
+         *       "srcset": "https://club-jdr.fr/media/2026/10/3f2a9c1e-6b8d-4e0f-9a51-2c7d8e9f0a1b-320.webp 320w"
+         *     }
+         */
+        Media: {
+            id: number;
+            uuid: string;
+            original_name: string;
+            path: string;
+            mime: string;
+            /** @enum {string} */
+            kind: "image" | "document";
+            /** @description Bytes */
+            size: number;
+            width: number | null;
+            height: number | null;
+            alt_text: string | null;
+            is_decorative: boolean;
+            uploaded_by_id?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: uri */
+            url: string;
+            /** @description Width variants (images only) */
+            srcset: string | null;
+            /** @description Contents, systems and VTTs using it (`GET /media/{mediaId}/` only) */
+            references?: number;
+        };
+        /**
+         * @description An informative image needs alt text; a decorative one none
+         * @example {
+         *       "alt_text": "Citrouilles et dés sur une table de jeu",
+         *       "is_decorative": false
+         *     }
+         */
+        MediaDescriptionWrite: {
+            alt_text?: string | null;
+            /** @default false */
+            is_decorative: boolean;
+        };
+        /**
          * @example {
          *       "id": 3,
          *       "name": "L'Appel de Cthulhu",
@@ -5490,6 +6444,10 @@ export interface components {
         Page: number;
         PerPage: number;
         Search: string;
+        PageId: number;
+        PostId: number;
+        RedirectId: number;
+        MediaId: number;
     };
     requestBodies: never;
     headers: never;

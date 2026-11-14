@@ -1,0 +1,146 @@
+"""Media library endpoints (``media.upload``): images and PDF documents.
+
+Thin controllers over ``MediaService``, which checks and converts uploads
+(images re-encoded to WebP with width variants) and refuses deleting a media
+something still uses. The upload is the API's only ``multipart/form-data``
+endpoint, and the only one allowed bodies up to ``MEDIA_MAX_UPLOAD_BYTES``
+(``UPLOAD_ENDPOINTS`` in ``qm/__init__.py``).
+"""
+
+from flask import Blueprint, current_app, g, jsonify, request
+
+from config.constants import MEDIA_KIND_IMAGE
+from core.exceptions import ValidationError
+from core.models import Media
+from core.services.media import MediaService
+from core.utils.media import media_srcset, media_url
+from qm.api.auth import api_permission_required
+from qm.api.pagination import paginated_response, parse_pagination_args
+from qm.api.schemas import load_json_body, media_description_schema
+
+media_bp = Blueprint("api_media", __name__, url_prefix="/media")
+
+media_service = MediaService()
+
+_PERMISSION = "media.upload"
+
+
+def _media_dict(media: Media) -> dict:
+    """Serialise a media (the ``Media`` schema).
+
+    Args:
+        media: Media instance.
+
+    Returns:
+        Its columns with its public ``url`` and, for an image, its ``srcset``.
+    """
+    return {
+        **media.to_dict(),
+        "url": media_url(media),
+        "srcset": media_srcset(media) if media.kind == MEDIA_KIND_IMAGE else None,
+    }
+
+
+@media_bp.route("/", methods=["GET"])
+@api_permission_required(_PERMISSION)
+def list_media():
+    """List the media library, most recent first, paginated.
+
+    Query parameters:
+        page, per_page: Pagination.
+        search: Matched against the file name and the alt text.
+
+    Returns:
+        Paginated JSON envelope of media, plus ``max_upload_bytes``.
+    """
+    page, per_page = parse_pagination_args()
+    pagination = media_service.list_paginated(
+        page=page, per_page=per_page, search=(request.args.get("search") or "").strip() or None
+    )
+    return paginated_response(
+        [_media_dict(m) for m in pagination.items],
+        pagination.total,
+        page,
+        per_page,
+        max_upload_bytes=current_app.config["MEDIA_MAX_UPLOAD_BYTES"],
+    )
+
+
+@media_bp.route("/", methods=["POST"])
+@api_permission_required(_PERMISSION)
+def upload_media():
+    """Upload a file (``multipart/form-data``: ``file``, ``alt_text``, ``is_decorative``).
+
+    Returns:
+        Tuple of (JSON media, 201).
+
+    Raises:
+        ValidationError: If no file is sent, or it is empty, too large
+            (``TOO_LARGE``), of an unsupported type, or an informative image
+            lacks alt text.
+    """
+    file = request.files.get("file")
+    if file is None or not file.filename:
+        raise ValidationError("A file is required.", field="file")
+    data = {
+        "alt_text": request.form.get("alt_text", ""),
+        "is_decorative": request.form.get("is_decorative", "").lower() in ("1", "true", "on"),
+    }
+    media = media_service.upload(file.read(), file.filename, data, g.api_user.id)
+    return jsonify(_media_dict(media)), 201
+
+
+@media_bp.route("/<int:media_id>/", methods=["GET"])
+@api_permission_required(_PERMISSION)
+def get_media(media_id):
+    """Get a media and how many contents use it.
+
+    Args:
+        media_id: Media ID.
+
+    Returns:
+        JSON media with ``references``.
+
+    Raises:
+        NotFoundError: If the media does not exist.
+    """
+    media = media_service.get(media_id)
+    return jsonify({**_media_dict(media), "references": media_service.count_references(media_id)})
+
+
+@media_bp.route("/<int:media_id>/", methods=["PATCH"])
+@api_permission_required(_PERMISSION)
+def update_media(media_id):
+    """Change a media's text alternative.
+
+    Args:
+        media_id: Media ID.
+
+    Returns:
+        JSON media.
+
+    Raises:
+        NotFoundError: If the media does not exist.
+        ValidationError: If an informative image is left without alt text.
+    """
+    data = load_json_body(media_description_schema)
+    return jsonify(_media_dict(media_service.update_description(media_id, data)))
+
+
+@media_bp.route("/<int:media_id>/", methods=["DELETE"])
+@api_permission_required(_PERMISSION)
+def delete_media(media_id):
+    """Delete a media and its files, unless something still uses it.
+
+    Args:
+        media_id: Media ID.
+
+    Returns:
+        Empty 204 response.
+
+    Raises:
+        NotFoundError: If the media does not exist.
+        ResourceInUseError: If a page, article, system or VTT uses it.
+    """
+    media_service.delete(media_id)
+    return "", 204

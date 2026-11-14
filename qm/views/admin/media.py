@@ -9,7 +9,7 @@ from flask import current_app, flash, redirect, render_template, request, sessio
 
 # Local imports
 from config.constants import ADMIN_PAGE_SIZE
-from core.exceptions import NotFoundError, ValidationError
+from core.exceptions import NotFoundError, ResourceInUseError, ValidationError
 from core.services.media import MediaService
 from qm.views.admin import admin_bp, get_list_params
 from qm.views.auth import require_permission
@@ -121,7 +121,7 @@ def delete_media(media_id: int):
         flash("Média supprimé.", "success")
     except NotFoundError:
         flash("Média introuvable.", "danger")
-    except ValidationError as e:
-        _flash_validation_error(e)
+    except ResourceInUseError:
+        flash(_CODE_MESSAGES["IN_USE"], "danger")
         return redirect(url_for("admin.edit_media", media_id=media_id))
     return redirect(url_for("admin.list_media"))

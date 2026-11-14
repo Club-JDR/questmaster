@@ -28,7 +28,7 @@ def parse_pagination_args() -> tuple[int, int]:
     return page, per_page
 
 
-def paginated_response(items: list, total: int, page: int, per_page: int):
+def paginated_response(items: list, total: int, page: int, per_page: int, **extra):
     """Build a standard paginated JSON response.
 
     Args:
@@ -36,6 +36,7 @@ def paginated_response(items: list, total: int, page: int, per_page: int):
         total: Total number of items across all pages.
         page: Current page number (1-based).
         per_page: Number of items per page.
+        **extra: Additional top-level keys of the envelope.
 
     Returns:
         Flask JSON response with pagination envelope.
@@ -48,5 +49,6 @@ def paginated_response(items: list, total: int, page: int, per_page: int):
             "page": page,
             "per_page": per_page,
             "pages": pages,
+            **extra,
         }
     )

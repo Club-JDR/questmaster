@@ -23,12 +23,14 @@ from qm.api.games import games_bp
 from qm.api.health import health_bp
 from qm.api.leaderboards import leaderboards_bp
 from qm.api.lifecycle import lifecycle_bp
+from qm.api.media import media_bp
 from qm.api.moderation import moderation_bp
 from qm.api.permissions import permissions_bp
 from qm.api.reference_data import reference_data_bp
 from qm.api.registrations import registrations_bp
 from qm.api.sessions import sessions_bp
 from qm.api.settings import settings_bp
+from qm.api.site import site_bp
 from qm.api.stats import stats_bp
 from qm.api.trophies import trophies_bp
 from qm.api.users import users_bp
@@ -52,6 +54,8 @@ SUB_BLUEPRINTS = (
     discord_admin_bp,
     audit_bp,
     admin_games_bp,
+    site_bp,
+    media_bp,
 )
 
 

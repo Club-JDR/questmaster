@@ -6,7 +6,7 @@ import pytest
 from PIL import Image
 
 from config.constants import MEDIA_KIND_DOCUMENT, MEDIA_KIND_IMAGE
-from core.exceptions import ValidationError
+from core.exceptions import ResourceInUseError, ValidationError
 from core.services.media import MediaService
 from core.services.system import SystemService
 from core.utils.media import media_srcset, media_url, variant_path
@@ -149,9 +149,9 @@ def test_delete_refuses_media_in_use(service, db_session):
     media = MediaFactory(db_session)
     PageFactory(db_session, og_image_media_id=media.id)
 
-    with pytest.raises(ValidationError) as excinfo:
+    with pytest.raises(ResourceInUseError) as excinfo:
         service.delete(media.id)
-    assert excinfo.value.code == "IN_USE"
+    assert excinfo.value.code == "RESOURCE_IN_USE"
     assert service.count_references(media.id) == 1
 
 

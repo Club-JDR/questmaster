@@ -19,7 +19,7 @@ from qm.views import register_blueprints, register_filters
 
 # Admin routes receiving media files: the only ones allowed bodies above
 # MAX_CONTENT_LENGTH (see ``create_base_app``).
-UPLOAD_ENDPOINTS = frozenset({"admin.upload_media"})
+UPLOAD_ENDPOINTS = frozenset({"admin.upload_media", "api.api_media.upload_media"})
 
 
 def _is_one_off_cli_command() -> bool:

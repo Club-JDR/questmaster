@@ -15,7 +15,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 from config.constants import MEDIA_IMAGE_WIDTHS, MEDIA_KIND_DOCUMENT, MEDIA_KIND_IMAGE
 from config.settings import Settings
-from core.exceptions import NotFoundError, ValidationError
+from core.exceptions import NotFoundError, ResourceInUseError, ValidationError
 from core.extensions import db
 from core.models import Media
 from core.repositories.base import Pagination
@@ -362,11 +362,13 @@ class MediaService:
             media_id: Media ID.
 
         Raises:
-            ValidationError: If a page, post, system or VTT references the media.
+            ResourceInUseError: If a page, post, system or VTT references the media.
         """
         media = self.get(media_id)
         if self.repo.count_references(media_id):
-            raise ValidationError("Media is in use.", field="media", code="IN_USE")
+            raise ResourceInUseError(
+                "Media is in use.", resource_type="Media", resource_id=media_id
+            )
         self.repo.delete(media)
         db.session.commit()
         self._remove_files(media)

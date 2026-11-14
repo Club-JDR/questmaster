@@ -133,6 +133,31 @@ components:
       name: search
       schema: {type: string}
 
+    PageId:
+      in: path
+      name: pageId
+      required: true
+      schema:
+        type: integer
+    PostId:
+      in: path
+      name: postId
+      required: true
+      schema:
+        type: integer
+    RedirectId:
+      in: path
+      name: redirectId
+      required: true
+      schema:
+        type: integer
+    MediaId:
+      in: path
+      name: mediaId
+      required: true
+      schema:
+        type: integer
+
   responses:
     GameDetail:
       description: The updated game, with its relationships
@@ -1254,6 +1279,260 @@ components:
       example:
         status: closed
         channel: "1160000000000000000"
+
+    SitePage:
+      type: object
+      description: A page of the public site
+      required: [id, slug, parent_id, title, body_md, status, position, show_in_menu, path]
+      properties:
+        id: {type: integer}
+        slug: {type: string}
+        parent_id: {type: [integer, "null"], description: One level of nesting only}
+        title: {type: string}
+        body_md: {type: string, description: Markdown}
+        status: {type: string, enum: [draft, published]}
+        position: {type: integer, description: Order in the menu}
+        show_in_menu: {type: boolean}
+        menu_label: {type: [string, "null"]}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: [string, "null"], format: date-time}
+        updated_by_id: {type: [string, "null"]}
+        seo_title: {type: [string, "null"]}
+        meta_description: {type: [string, "null"]}
+        focus_keyphrase: {type: [string, "null"]}
+        noindex: {type: boolean}
+        seo_score: {type: [integer, "null"]}
+        og_image_media_id: {type: [integer, "null"], description: Sharing image (media library)}
+        path: {type: string, description: Public path on the site}
+        preview_url:
+          type: string
+          description: Signed, expiring preview on the site, drafts included (detail responses only)
+        public_url:
+          type: [string, "null"]
+          description: Public URL once published (detail responses only)
+      example:
+        id: 12
+        slug: nous-rejoindre
+        parent_id: null
+        title: Nous rejoindre
+        body_md: "## Adhérer\n\nLe club accueille…"
+        status: published
+        position: 2
+        show_in_menu: true
+        menu_label: Adhérer
+        created_at: "2026-11-01T10:00:00"
+        updated_at: "2026-11-12T18:30:00"
+        updated_by_id: "234567890123456789"
+        seo_title: Rejoindre le Club JDR
+        meta_description: Comment rejoindre le club de jeu de rôle.
+        focus_keyphrase: club jdr
+        noindex: false
+        seo_score: 82
+        og_image_media_id: null
+        path: /nous-rejoindre/
+        preview_url: https://club-jdr.fr/apercu/eyJrIjoicGFnZSJ9.abc/
+        public_url: https://club-jdr.fr/nous-rejoindre/
+
+    SitePageWrite:
+      type: object
+      description: >-
+        Body of `POST /site/pages/` and `PUT /site/pages/{pageId}/` (a whole page).
+        A blank slug is made from the title. Without `site.publish` the status is
+        kept (a new page stays a draft): compare it with the answer. Refusals
+        carry a `code`: `SLUG_TAKEN`, `SLUG_RESERVED`, `PARENT_NESTED`, `HAS_CHILDREN`.
+      required: [title]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 255}
+        slug: {type: [string, "null"]}
+        body_md: {type: string, default: ""}
+        status: {type: string, enum: [draft, published], default: draft}
+        position: {type: integer, default: 0}
+        show_in_menu: {type: boolean, default: false}
+        menu_label: {type: [string, "null"]}
+        parent_id: {type: [integer, "null"]}
+        seo_title: {type: [string, "null"]}
+        meta_description: {type: [string, "null"]}
+        focus_keyphrase: {type: [string, "null"]}
+        noindex: {type: boolean, default: false}
+        seo_score: {type: [integer, "null"], description: Clamped to the score range}
+        og_image_media_id: {type: [integer, "null"], description: An image of the media library}
+      example:
+        title: Nous rejoindre
+        body_md: "## Adhérer\n\nLe club accueille…"
+        status: published
+        show_in_menu: true
+        menu_label: Adhérer
+
+    SitePost:
+      type: object
+      description: A news article of the public site
+      required: [id, slug, title, excerpt, body_md, status, published_at, cover_media_id, path]
+      properties:
+        id: {type: integer}
+        slug: {type: string}
+        title: {type: string}
+        excerpt: {type: [string, "null"]}
+        body_md: {type: string}
+        status: {type: string, enum: [draft, published]}
+        published_at:
+          type: [string, "null"]
+          format: date-time
+          description: A future date schedules the article
+        cover_media_id: {type: [integer, "null"]}
+        author_id: {type: [string, "null"]}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: [string, "null"], format: date-time}
+        updated_by_id: {type: [string, "null"]}
+        seo_title: {type: [string, "null"]}
+        meta_description: {type: [string, "null"]}
+        focus_keyphrase: {type: [string, "null"]}
+        noindex: {type: boolean}
+        seo_score: {type: [integer, "null"]}
+        og_image_media_id: {type: [integer, "null"], description: Sharing image (media library)}
+        path: {type: string, description: Public path on the site}
+        preview_url:
+          type: string
+          description: Signed, expiring preview on the site, drafts included (detail responses only)
+        public_url:
+          type: [string, "null"]
+          description: Public URL once published (detail responses only)
+      example:
+        id: 40
+        slug: soiree-halloween-2026
+        title: Soirée Halloween 2026
+        excerpt: Une nuit de one-shots horrifiques.
+        body_md: "Rendez-vous le 31 octobre…"
+        status: published
+        published_at: "2026-10-20T08:00:00+00:00"
+        cover_media_id: 42
+        author_id: "234567890123456789"
+        created_at: "2026-10-19T21:00:00"
+        updated_at: "2026-10-20T07:55:00"
+        updated_by_id: "234567890123456789"
+        seo_title: null
+        meta_description: Soirée one-shots horrifiques au club.
+        focus_keyphrase: halloween jdr
+        noindex: false
+        seo_score: 74
+        og_image_media_id: 42
+        path: /actualites/soiree-halloween-2026/
+        preview_url: https://club-jdr.fr/apercu/eyJrIjoicG9zdCJ9.def/
+        public_url: https://club-jdr.fr/actualites/soiree-halloween-2026/
+
+    SitePostWrite:
+      type: object
+      description: >-
+        Body of `POST /site/posts/` and `PUT /site/posts/{postId}/` (a whole
+        article). A published article without a date is dated now; an
+        offset-less date is Europe/Paris wall clock. Same publish rule as pages.
+      required: [title]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 255}
+        slug: {type: [string, "null"]}
+        excerpt: {type: [string, "null"]}
+        body_md: {type: string, default: ""}
+        status: {type: string, enum: [draft, published], default: draft}
+        published_at: {type: [string, "null"], format: date-time}
+        cover_media_id: {type: [integer, "null"]}
+        seo_title: {type: [string, "null"]}
+        meta_description: {type: [string, "null"]}
+        focus_keyphrase: {type: [string, "null"]}
+        noindex: {type: boolean, default: false}
+        seo_score: {type: [integer, "null"], description: Clamped to the score range}
+        og_image_media_id: {type: [integer, "null"], description: An image of the media library}
+      example:
+        title: Soirée Halloween 2026
+        excerpt: Une nuit de one-shots horrifiques.
+        body_md: "Rendez-vous le 31 octobre…"
+        status: published
+        published_at: "2026-10-20T10:00:00"
+        cover_media_id: 42
+
+    SiteRedirect:
+      type: object
+      required: [id, source_path, target_url, status_code, hits, last_hit_at, created_at]
+      properties:
+        id: {type: integer}
+        source_path: {type: string}
+        target_url: {type: string}
+        status_code: {type: integer, enum: [301, 302]}
+        hits: {type: integer}
+        last_hit_at: {type: [string, "null"], format: date-time}
+        created_at: {type: string, format: date-time}
+      example:
+        id: 7
+        source_path: /blog/
+        target_url: /actualites/
+        status_code: 301
+        hits: 128
+        last_hit_at: "2026-11-13T22:04:00"
+        created_at: "2026-11-01T10:00:00"
+
+    SiteRedirectWrite:
+      type: object
+      required: [source_path, target_url]
+      properties:
+        source_path:
+          type: string
+          description: Old site path (`https://club-jdr.fr` prefixes are stripped)
+        target_url:
+          type: string
+          description: Site path or absolute http(s) URL, different from the source
+        status_code: {type: integer, enum: [301, 302], default: 301}
+      example:
+        source_path: /blog/
+        target_url: /actualites/
+
+    Media:
+      type: object
+      description: A file of the media library (image re-encoded to WebP, or PDF)
+      required: [id, uuid, original_name, path, mime, kind, size, width, height, alt_text,
+                 is_decorative, url, srcset]
+      properties:
+        id: {type: integer}
+        uuid: {type: string}
+        original_name: {type: string}
+        path: {type: string}
+        mime: {type: string}
+        kind: {type: string, enum: [image, document]}
+        size: {type: integer, description: Bytes}
+        width: {type: [integer, "null"]}
+        height: {type: [integer, "null"]}
+        alt_text: {type: [string, "null"]}
+        is_decorative: {type: boolean}
+        uploaded_by_id: {type: [string, "null"]}
+        created_at: {type: string, format: date-time}
+        url: {type: string, format: uri}
+        srcset: {type: [string, "null"], description: Width variants (images only)}
+        references:
+          type: integer
+          description: Contents, systems and VTTs using it (`GET /media/{mediaId}/` only)
+      example:
+        id: 42
+        uuid: 3f2a9c1e-6b8d-4e0f-9a51-2c7d8e9f0a1b
+        original_name: halloween.jpg
+        path: 2026/10/3f2a9c1e-6b8d-4e0f-9a51-2c7d8e9f0a1b.webp
+        mime: image/webp
+        kind: image
+        size: 184233
+        width: 1920
+        height: 1080
+        alt_text: Citrouilles et dés sur une table de jeu
+        is_decorative: false
+        uploaded_by_id: "234567890123456789"
+        created_at: "2026-10-19T20:50:00"
+        url: https://club-jdr.fr/media/2026/10/3f2a9c1e-6b8d-4e0f-9a51-2c7d8e9f0a1b.webp
+        srcset: https://club-jdr.fr/media/2026/10/3f2a9c1e-6b8d-4e0f-9a51-2c7d8e9f0a1b-320.webp 320w
+
+    MediaDescriptionWrite:
+      type: object
+      description: An informative image needs alt text; a decorative one none
+      properties:
+        alt_text: {type: [string, "null"]}
+        is_decorative: {type: boolean, default: false}
+      example:
+        alt_text: Citrouilles et dés sur une table de jeu
+        is_decorative: false
 
     System:
       type: object
@@ -4196,3 +4475,415 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  # ---- Public site content (site.edit / site.publish) ----
+  /site/pages/:
+    get:
+      summary: List the site's pages (`site.edit`)
+      tags: [Site]
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Search"
+      responses:
+        "200":
+          description: A page of pages
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/SitePage"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Create a page (`site.edit`; published only with `site.publish`)
+      tags: [Site]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SitePageWrite"
+      responses:
+        "201":
+          description: The created page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SitePage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /site/pages/{pageId}/:
+    get:
+      summary: Get a page, whatever its status (`site.edit`)
+      tags: [Site]
+      parameters:
+        - $ref: "#/components/parameters/PageId"
+      responses:
+        "200":
+          description: The page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SitePage"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      summary: Replace a page (`site.edit`)
+      description: Moving or renaming a published page redirects its old URL (301).
+      tags: [Site]
+      parameters:
+        - $ref: "#/components/parameters/PageId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SitePageWrite"
+      responses:
+        "200":
+          description: The page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SitePage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      summary: Delete a page (`site.publish`)
+      tags: [Site]
+      parameters:
+        - $ref: "#/components/parameters/PageId"
+      responses:
+        "204":
+          description: Deleted
+        "400":
+          description: The page still has sub-pages (`HAS_CHILDREN`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /site/pages/parent-choices/:
+    get:
+      summary: Pages a page may be filed under (`site.edit`)
+      description: Top-level pages; sub-pages cannot be parents.
+      tags: [Site]
+      parameters:
+        - in: query
+          name: exclude
+          description: The page being edited
+          schema: {type: integer}
+      responses:
+        "200":
+          description: The candidate parents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SitePage"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /site/posts/:
+    get:
+      summary: List the site's news articles (`site.edit`)
+      tags: [Site]
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Search"
+      responses:
+        "200":
+          description: A page of news articles
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/SitePost"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Create a news article (`site.edit`; published only with `site.publish`)
+      tags: [Site]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SitePostWrite"
+      responses:
+        "201":
+          description: The created news article
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SitePost"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /site/posts/{postId}/:
+    get:
+      summary: Get a news article, whatever its status (`site.edit`)
+      tags: [Site]
+      parameters:
+        - $ref: "#/components/parameters/PostId"
+      responses:
+        "200":
+          description: The news article
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SitePost"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      summary: Replace a news article (`site.edit`)
+      description: Moving or renaming a published news article redirects its old URL (301).
+      tags: [Site]
+      parameters:
+        - $ref: "#/components/parameters/PostId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SitePostWrite"
+      responses:
+        "200":
+          description: The news article
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SitePost"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      summary: Delete a news article (`site.publish`)
+      tags: [Site]
+      parameters:
+        - $ref: "#/components/parameters/PostId"
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /site/redirects/:
+    get:
+      summary: Redirections of old public URLs (`site.edit`)
+      tags: [Site]
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Search"
+      responses:
+        "200":
+          description: A page of redirections
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/SiteRedirect"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Redirect an old public path (`site.edit`)
+      description: Refused with `TAKEN` when the source already redirects.
+      tags: [Site]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SiteRedirectWrite"
+      responses:
+        "201":
+          description: The redirection
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteRedirect"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /site/redirects/{redirectId}/:
+    delete:
+      summary: Delete a redirection (`site.edit`)
+      tags: [Site]
+      parameters:
+        - $ref: "#/components/parameters/RedirectId"
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ---- Media library (media.upload) ----
+  /media/:
+    get:
+      summary: The media library, most recent first (`media.upload`)
+      tags: [Media]
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Search"
+      responses:
+        "200":
+          description: A page of media
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Media"
+                      max_upload_bytes:
+                        type: integer
+                        description: Largest file the upload accepts
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Upload a file (`media.upload`)
+      description: >-
+        JPEG, PNG, WebP, GIF or AVIF (re-encoded to WebP, max 1920 px, with
+        width variants) or PDF. Refused with `TOO_LARGE` above `max_upload_bytes`,
+        and when an informative image has no alt text.
+      tags: [Media]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                alt_text:
+                  type: string
+                is_decorative:
+                  type: string
+                  enum: ["true", "false"]
+      responses:
+        "201":
+          description: The stored media
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Media"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          description: The body exceeds the upload limit
+
+  /media/{mediaId}/:
+    get:
+      summary: A media and how many contents use it (`media.upload`)
+      tags: [Media]
+      parameters:
+        - $ref: "#/components/parameters/MediaId"
+      responses:
+        "200":
+          description: The media, with `references`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Media"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      summary: Change a media's text alternative (`media.upload`)
+      tags: [Media]
+      parameters:
+        - $ref: "#/components/parameters/MediaId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MediaDescriptionWrite"
+      responses:
+        "200":
+          description: The media
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Media"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      summary: Delete a media and its files (`media.upload`)
+      tags: [Media]
+      parameters:
+        - $ref: "#/components/parameters/MediaId"
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/InUse"
