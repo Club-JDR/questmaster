@@ -184,8 +184,12 @@ Build the frontend assets (requires [Node.js](https://nodejs.org/) 24+):
 
 ```sh
 npm install
-npm run build       # both apps; or watch mode: npm run dev (QuestMaster) / npm run dev:vitrine (public site)
+npm run build       # both apps and the Vue front; or watch mode: npm run dev (QuestMaster) /
+                    # npm run dev:vitrine (public site) / npm run dev:front (Vue front)
 ```
+
+Pages already moved to the Vue front (`front/`, e.g. `/badges/classement/`) answer with a
+"front not built" page until `npm run build` (or `npm run build:front`) has run.
 
 > **Docker Compose users**: skip this step — the Docker build runs `npm ci && npm run build` automatically in a dedicated `frontend-builder` stage.
 

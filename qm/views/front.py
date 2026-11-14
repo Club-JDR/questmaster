@@ -1,0 +1,83 @@
+"""Pages served by the Vue front (``front/qm/``), migrated from Jinja one at a time.
+
+Same origin, no CORS (see ``improvements/CONSOLIDATED_PLAN.md``, "Direction"):
+Flask returns the front's built ``index.html`` for an explicit list of migrated
+paths, and the front reads everything else from ``/api/v1/``. The rest of the
+site, and ``/api/v1/``, are unchanged. At the cut-over a static container
+behind the proxy takes over and this module goes.
+
+The shell carries the few values Jinja pages get from context processors
+(version, public site URL) in a JSON ``<script>``: no user data, which the front
+only ever reads from the API with its JWT.
+"""
+
+import json
+import logging
+from pathlib import Path
+
+from flask import Blueprint, current_app, make_response
+
+from core.utils import get_app_version
+
+logger = logging.getLogger(__name__)
+
+front_bp = Blueprint("front", __name__)
+
+# Paths whose page is now the Vue front's (the Jinja route is gone). Mirrors the
+# routes of front/qm/router.ts: keep both lists in sync.
+FRONT_PATHS = ("/badges/classement/",)
+
+FRONT_INDEX = Path(__file__).resolve().parent.parent / "static" / "front" / "index.html"
+
+# Placeholder in front/qm/index.html replaced by the runtime config.
+CONFIG_PLACEHOLDER = "<!--qm-front-config-->"
+
+_NOT_BUILT = (
+    "<!doctype html><html lang='fr'><meta charset='utf-8'><title>QuestMaster</title>"
+    "<p>Le front n'est pas construit : lancer <code>npm run build</code>.</p></html>"
+)
+
+
+def front_config() -> dict:
+    """Runtime values the front shell needs and cannot get from the API.
+
+    Returns:
+        JSON-serialisable dict (``version``, ``siteUrl``).
+    """
+    return {"version": get_app_version(), "siteUrl": current_app.config["SITE_BASE_URL"]}
+
+
+def render_front_index(index_html: str) -> str:
+    """Inject the runtime config into the built ``index.html``.
+
+    Args:
+        index_html: Contents of the built ``index.html``.
+
+    Returns:
+        The page, with the placeholder replaced by a JSON ``<script>``.
+    """
+    # Escape "<" so a value can never close the <script> element.
+    payload = json.dumps(front_config()).replace("<", "\\u003c")
+    script = f'<script id="qm-front-config" type="application/json">{payload}</script>'
+    return index_html.replace(CONFIG_PLACEHOLDER, script, 1)
+
+
+def serve_front():
+    """Serve the front's shell; the client-side router picks the page.
+
+    Returns:
+        The HTML shell (``no-cache``: it names the hashed bundles of the
+        current build), or a 503 page when the front has not been built.
+    """
+    try:
+        index_html = FRONT_INDEX.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        logger.error("Front not built: %s is missing", FRONT_INDEX)
+        return _NOT_BUILT, 503
+    response = make_response(render_front_index(index_html))
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+for _path in FRONT_PATHS:
+    front_bp.add_url_rule(_path, f"page{_path.replace('/', '_')}", serve_front, methods=["GET"])

@@ -1,0 +1,54 @@
+<script setup lang="ts">
+/** The page shell: base.j2's layout (backdrop, skip link, header, main, footer). */
+import { ref } from "vue";
+
+import { frontConfig } from "@shared/config";
+
+import AppBackdrop from "./components/AppBackdrop.vue";
+import AppHeader from "./components/AppHeader.vue";
+
+const config = frontConfig();
+const announcement = ref("");
+
+/** Write to the polite live region (route changes, see @shared/a11y). */
+function announce(message: string): void {
+  // Clear first so the same message twice is announced twice.
+  announcement.value = "";
+  requestAnimationFrame(() => (announcement.value = message));
+}
+
+defineExpose({ announce });
+</script>
+
+<template>
+  <AppBackdrop />
+  <a
+    href="#main-content"
+    class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] btn btn-primary btn-sm"
+  >
+    Aller au contenu principal
+  </a>
+  <AppHeader />
+  <main id="main-content" tabindex="-1" class="container mx-auto p-4 min-h-screen">
+    <RouterView />
+    <footer class="text-center mt-10 py-4">
+      <p class="text-base-content/70">
+        <strong>QuestMaster {{ config.version }}</strong> ·
+        <a class="link link-hover" :href="`${config.siteUrl}/`"
+          >Club JDR <i class="ph-bold ph-arrow-up-right" aria-hidden="true"></i
+          ><span class="sr-only">(site du club, autre site)</span></a
+        ><br />
+        <a
+          class="link link-hover"
+          href="https://github.com/club-jdr/questmaster"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="QuestMaster sur GitHub (nouvel onglet)"
+        >
+          <i class="ph ph-github-logo" aria-hidden="true"></i>
+        </a>
+      </p>
+    </footer>
+  </main>
+  <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement }}</div>
+</template>

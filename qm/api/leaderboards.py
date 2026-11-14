@@ -1,31 +1,24 @@
-"""Read-only leaderboard endpoint for the QuestMaster API."""
+"""Read-only leaderboard endpoints for the QuestMaster API.
+
+Public, like the leaderboard page: anonymous callers are served too, and users
+appear by public fields only (``User.to_public_dict``).
+"""
 
 from flask import Blueprint, jsonify
 
-from config.constants import BADGE_CAMPAIGN_GM_ID, BADGE_CAMPAIGN_ID, BADGE_OS_GM_ID, BADGE_OS_ID
+from core.services.special_event import SpecialEventService
 from core.services.trophy import TrophyService
-from qm.api.auth import api_login_required
+from qm.api.auth import api_login_optional
 
 leaderboards_bp = Blueprint("api_leaderboards", __name__)
 
-# Service instance
+# Service instances
 trophy_service = TrophyService()
-
-
-def _serialize_leaderboard(entries: list) -> list[dict]:
-    """Serialize leaderboard entries to JSON-compatible dicts.
-
-    Args:
-        entries: List of (User, count) tuples from TrophyService.
-
-    Returns:
-        List of dicts with user and count keys.
-    """
-    return [{"user": user.to_dict(), "count": count} for user, count in entries]
+special_event_service = SpecialEventService()
 
 
 @leaderboards_bp.route("/leaderboards/", methods=["GET"])
-@api_login_required
+@api_login_optional
 def get_leaderboards():
     """Get all trophy leaderboards.
 
@@ -33,19 +26,21 @@ def get_leaderboards():
         JSON object with four leaderboard categories, each containing
         a list of user/count entries.
     """
-    return jsonify(
-        {
-            "oneshot_players": _serialize_leaderboard(
-                trophy_service.get_leaderboard(BADGE_OS_ID, limit=10)
-            ),
-            "campaign_players": _serialize_leaderboard(
-                trophy_service.get_leaderboard(BADGE_CAMPAIGN_ID, limit=10)
-            ),
-            "oneshot_gms": _serialize_leaderboard(
-                trophy_service.get_leaderboard(BADGE_OS_GM_ID, limit=10)
-            ),
-            "campaign_gms": _serialize_leaderboard(
-                trophy_service.get_leaderboard(BADGE_CAMPAIGN_GM_ID, limit=10)
-            ),
-        }
-    )
+    return jsonify(trophy_service.get_badge_leaderboards())
+
+
+@leaderboards_bp.route("/special-events/<int:id>/leaderboard/", methods=["GET"])
+@api_login_optional
+def get_event_leaderboard(id):
+    """Get a special event's player and GM leaderboards (games played/run in it).
+
+    Args:
+        id: Special event ID.
+
+    Returns:
+        JSON object with ``event``, ``players`` and ``gms``.
+
+    Raises:
+        NotFoundError: If special event does not exist.
+    """
+    return jsonify(special_event_service.get_leaderboard_data(id))

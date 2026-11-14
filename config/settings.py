@@ -122,6 +122,10 @@ class Settings:
     # workers never do (see the dedicated `scheduler` docker-compose service).
     RUN_SCHEDULER = os.environ.get("QM_RUN_SCHEDULER", "0") == "1"
 
+    # Browser end-to-end suite (e2e/, docker-compose.e2e.yml): registers the
+    # `flask e2e-seed` fixture command (qm/e2e.py). Never set in production.
+    E2E_MODE = os.environ.get("QM_E2E", "0") == "1"
+
     # JWT settings
     JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY", os.environ.get("FLASK_AUTH_SECRET"))
     JWT_ALGORITHM = "HS256"

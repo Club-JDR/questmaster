@@ -103,6 +103,10 @@ def create_app():
     app.cli.add_command(clear_cache)
     app.cli.add_command(drain_discord_outbox_command)
     app.cli.add_command(reconcile_game_access_command)
+    if app.config["E2E_MODE"]:
+        from qm.e2e import e2e_seed
+
+        app.cli.add_command(e2e_seed)
 
     # Create bot instance and store it
     bot_instance = Discord(app.config["DISCORD_GUILD_ID"], app.config["DISCORD_BOT_TOKEN"])

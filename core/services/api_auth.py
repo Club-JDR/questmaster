@@ -53,10 +53,12 @@ class IssuedRefreshToken:
     Attributes:
         token: Raw opaque token (never stored).
         expires_at: Expiry, also the cookie's lifetime.
+        family_id: The login session the token belongs to (kept by rotations).
     """
 
     token: str
     expires_at: datetime
+    family_id: str
 
 
 def hash_token(raw: str) -> str:
@@ -157,10 +159,25 @@ class ApiAuthService:
         """
         user = self._upsert_user(discord_user)
         self._ensure_player(user)
+        return user, self.open_session_for(user)
+
+    def open_session_for(self, user: User) -> IssuedRefreshToken:
+        """Open a browser session for a user the caller already authenticated.
+
+        For the Jinja login, which runs its own Discord code exchange and player
+        check: while the Jinja pages and the Vue front coexist, one Discord login
+        opens both sessions. Callers must have checked ``user.is_player``.
+
+        Args:
+            user: The logged-in user.
+
+        Returns:
+            Refresh token of the new session (new family).
+        """
         issued = self._issue(user.id, uuid.uuid4().hex)
         db.session.commit()
         logger.info(f"API session opened for user {sanitize_log_value(user.id)}")
-        return user, issued
+        return issued
 
     @staticmethod
     def _ensure_player(user: User) -> None:
@@ -199,7 +216,7 @@ class ApiAuthService:
                 expires_at=expires_at,
             )
         )
-        return IssuedRefreshToken(token=raw, expires_at=expires_at)
+        return IssuedRefreshToken(token=raw, expires_at=expires_at, family_id=family_id)
 
     def rotate(self, raw: str) -> tuple[User, IssuedRefreshToken]:
         """Consume a refresh token and issue its successor in the same family.
@@ -284,6 +301,20 @@ class ApiAuthService:
         self.repo.revoke_family(row.family_id, now_utc())
         db.session.commit()
         logger.info(f"API session {row.family_id} logged out")
+
+    def revoke_session(self, family_id: str | None) -> None:
+        """Log out a session by its family id (the Jinja logout, which never sees the cookie).
+
+        Unknown or already revoked families are ignored (logout always succeeds).
+
+        Args:
+            family_id: ``IssuedRefreshToken.family_id`` kept at login, if any.
+        """
+        if not family_id:
+            return
+        if self.repo.revoke_family(family_id, now_utc()):
+            logger.info(f"API session {sanitize_log_value(family_id)} logged out")
+        db.session.commit()
 
     def revoke_all_for_user(self, user_id: str) -> int:
         """Revoke every API session of a user (all devices) and commit.

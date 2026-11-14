@@ -10,7 +10,7 @@ Provides token encode/decode, the auth decorators, and the auth endpoints:
   for an access token (no refresh token: exchange again once it expires).
 
 The refresh cookie is ``HttpOnly``, ``SameSite=Strict`` and scoped to
-``/api/v1/auth/``. Its endpoints are CSRF-exempt like the rest of the API but
+``/api/v1/auth/`` (``core.web.refresh_cookie``; the Jinja login sets it too). Its endpoints are CSRF-exempt like the rest of the API but
 check the ``Origin`` header instead (``SameSite`` alone does not help:
 club-jdr.fr subdomains are the same site). Refresh-token rules live in
 ``core.services.api_auth``.
@@ -30,14 +30,16 @@ from config.constants import (
     API_LOGIN_STATE_COOKIE_NAME,
     API_LOGIN_STATE_COOKIE_PATH,
     API_LOGIN_STATE_MAX_AGE_SECONDS,
-    API_REFRESH_COOKIE_NAME,
-    API_REFRESH_COOKIE_PATH,
-    API_REFRESH_TOKEN_LIFETIME,
 )
 from core.client.discord_oauth import DiscordOAuthConfig
 from core.exceptions import UnauthorizedError, ValidationError
-from core.services.api_auth import ApiAuthService, IssuedRefreshToken
+from core.services.api_auth import ApiAuthService
 from core.services.user import UserService
+from core.web.refresh_cookie import (
+    clear_refresh_cookie,
+    refresh_cookie_name,
+    set_refresh_cookie,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -205,39 +207,6 @@ def load_current_user():
 # ---------------------------------------------------------------------------
 
 
-def refresh_cookie_name() -> str:
-    """Name of the refresh cookie (``__Secure-`` prefixed when the cookie is Secure).
-
-    Returns:
-        The cookie name.
-    """
-    if current_app.config["API_REFRESH_COOKIE_SECURE"]:
-        return f"__Secure-{API_REFRESH_COOKIE_NAME}"
-    return API_REFRESH_COOKIE_NAME
-
-
-def _set_refresh_cookie(response, issued: IssuedRefreshToken) -> None:
-    response.set_cookie(
-        refresh_cookie_name(),
-        issued.token,
-        max_age=int(API_REFRESH_TOKEN_LIFETIME.total_seconds()),
-        path=API_REFRESH_COOKIE_PATH,
-        secure=current_app.config["API_REFRESH_COOKIE_SECURE"],
-        httponly=True,
-        samesite="Strict",
-    )
-
-
-def _clear_refresh_cookie(response) -> None:
-    response.delete_cookie(
-        refresh_cookie_name(),
-        path=API_REFRESH_COOKIE_PATH,
-        secure=current_app.config["API_REFRESH_COOKIE_SECURE"],
-        httponly=True,
-        samesite="Strict",
-    )
-
-
 def _require_trusted_origin(action: str) -> None:
     """Refuse a cookie-authenticated call whose ``Origin`` is not QuestMaster's.
 
@@ -400,7 +369,7 @@ def discord_callback():
     response = redirect(_with_auth_error(next_url, error) if error else next_url)
     response.delete_cookie(API_LOGIN_STATE_COOKIE_NAME, path=API_LOGIN_STATE_COOKIE_PATH)
     if issued is not None:
-        _set_refresh_cookie(response, issued)
+        set_refresh_cookie(response, issued.token)
     return response
 
 
@@ -429,11 +398,11 @@ def refresh_token():
             raise
         response = jsonify(exc.to_dict())
         response.status_code = exc.http_status
-        _clear_refresh_cookie(response)
+        clear_refresh_cookie(response)
         return response
 
     response = _token_response(user)
-    _set_refresh_cookie(response, issued)
+    set_refresh_cookie(response, issued.token)
     return response
 
 
@@ -453,5 +422,5 @@ def logout():
     _require_trusted_origin("logout")
     auth_service.revoke(request.cookies.get(refresh_cookie_name()))
     response = current_app.response_class(status=204)
-    _clear_refresh_cookie(response)
+    clear_refresh_cookie(response)
     return response

@@ -48,7 +48,7 @@ one of:
 | `systems` | `SystemService.get_all` (the systems list) |
 | `vtts` | `VttService.get_all` (the VTT list) |
 | `club-stats` | `StatsService`'s club statistics behind `/stats/` and `GET /api/v1/stats/` (every period) |
-| `badges` | The badge leaderboards (global + per-event) behind `/badges/classement/` |
+| `badges` | `TrophyService`/`SpecialEventService` badge leaderboards (global + per-event) behind `GET /api/v1/leaderboards/` and `/special-events/<id>/leaderboard/` (the `/badges/classement/` page) |
 | `stats` | `StatsService`'s per-user dashboard stats (all users and periods at once) |
 | `discord` | `DiscordService`'s cached guild role count |
 

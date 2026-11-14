@@ -14,7 +14,7 @@ class TestGetCurrentUser:
         response = api_client.get("/api/v1/users/me/")
         assert response.status_code == 403
 
-    @patch("qm.api.users.user_service")
+    @patch("qm.api.auth.UserService")
     def test_returns_current_user(self, mock_service, api_client, auth_headers_user):
         """Returns the authenticated user's profile."""
         user = MagicMock()
@@ -27,7 +27,7 @@ class TestGetCurrentUser:
             "is_admin": False,
             "is_player": True,
         }
-        mock_service.get_by_id.return_value = user
+        mock_service.return_value.get_by_id.return_value = user
 
         response = api_client.get("/api/v1/users/me/", headers=auth_headers_user)
         assert response.status_code == 200
@@ -35,7 +35,9 @@ class TestGetCurrentUser:
         data = response.get_json()
         assert data["id"] == TEST_REGULAR_USER_ID
         assert data["name"] == "Test User"
-        mock_service.get_by_id.assert_called_once_with(TEST_REGULAR_USER_ID)
+        mock_service.return_value.get_by_id.assert_called_once_with(TEST_REGULAR_USER_ID)
+        # Live roles (Discord role cache), not the JWT claims.
+        user.refresh_roles.assert_called_once_with()
 
 
 class TestGetUser:

@@ -144,6 +144,38 @@ class TestSpecialEventService:
         assert result["player_leaderboard"] == [(regular_user, 1)]
         assert result["gm_leaderboard"] == [(admin_user, 1)]
 
+    def test_get_leaderboard_data_serialises_and_caches(
+        self, db_session, admin_user, regular_user, default_system, mock_discord_lookups
+    ):
+        """The serialised leaderboard is cached until clear_leaderboard_cache()."""
+        service = SpecialEventService()
+        event = SpecialEventFactory(db_session, name="Cached Leaderboard Event")
+        game = GameFactory(
+            db_session,
+            gm_id=admin_user.id,
+            system_id=default_system.id,
+            special_event_id=event.id,
+            status="archived",
+            trophies_awarded=True,
+        )
+        game.players.append(regular_user)
+        db_session.flush()
+        # Ids restart at each run (setup-test-db): drop a stale cached leaderboard.
+        service.clear_leaderboard_cache()
+
+        data = service.get_leaderboard_data(event.id)
+        assert data["event"]["id"] == event.id
+        assert [(e["user"]["id"], e["count"]) for e in data["players"]] == [(regular_user.id, 1)]
+        assert [(e["user"]["id"], e["count"]) for e in data["gms"]] == [(admin_user.id, 1)]
+
+        game.players.remove(regular_user)
+        db_session.flush()
+        assert service.get_leaderboard_data(event.id)["players"] == data["players"]  # cached
+
+        service.clear_leaderboard_cache()
+        assert service.get_leaderboard_data(event.id)["players"] == []
+        service.clear_leaderboard_cache()
+
     def test_get_leaderboard_not_found(self, db_session):
         """Test get_leaderboard raises NotFoundError for nonexistent event."""
         service = SpecialEventService()

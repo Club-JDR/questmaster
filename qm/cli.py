@@ -243,17 +243,22 @@ def _cache_target_handlers() -> dict[str, Callable[[], None]]:
 
     Deferred imports keep this out of the module's import-time footprint
     (mirrors ``sync_discord_commands`` above) and sidestep the circular
-    import that a top-level ``qm.views.misc`` import would create.
+    import a top-level service import could create.
 
     Returns:
         Dict mapping each name in ``CACHE_TARGETS`` to a zero-argument
         callable that clears that surface.
     """
     from core.services.discord import DiscordService
+    from core.services.special_event import SpecialEventService
     from core.services.stats import StatsService
     from core.services.system import SystemService
+    from core.services.trophy import TrophyService
     from core.services.vtt import VttService
-    from qm.views.misc import clear_leaderboard_cache
+
+    def clear_leaderboard_cache() -> None:
+        TrophyService.clear_leaderboard_cache()
+        SpecialEventService().clear_leaderboard_cache()
 
     return {
         "systems": SystemService.clear_cache,

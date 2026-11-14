@@ -1,0 +1,169 @@
+"""Fixtures for the browser end-to-end suite (``e2e/``, Playwright). Never in production.
+
+``flask e2e-seed`` is only registered when ``QM_E2E=1`` (the E2E compose
+override sets it). It writes a small, idempotent data set, makes the fake
+fixture users look like club members to the Discord-backed code paths (role and
+profile caches primed, so no real Discord account is involved), and opens an
+API session for the player: the printed refresh token is the cookie the browser
+would hold after a Discord login, which an automated browser cannot do.
+
+Writes go straight through the models: this is fixture tooling, like
+``core.extensions._seed_test_data``, not a user action.
+"""
+
+import json
+from datetime import UTC, datetime
+from decimal import Decimal
+
+import click
+from flask import current_app
+from flask.cli import with_appcontext
+
+from config.constants import (
+    API_REFRESH_COOKIE_PATH,
+    BADGE_CAMPAIGN_GM_ID,
+    BADGE_OS_GM_ID,
+    BADGE_OS_ID,
+    DEFAULT_AVATAR,
+)
+from core.extensions import cache, db
+from core.models import Game, SpecialEvent, System, User
+from core.models.trophy import UserTrophy
+from core.services.api_auth import ApiAuthService
+from core.services.setting import SettingsService
+from core.services.special_event import SpecialEventService
+from core.services.trophy import TrophyService
+from core.web.refresh_cookie import refresh_cookie_name
+
+# Fake Discord ids, far from real snowflakes' current range.
+PLAYER = {"id": "100000000000000001", "name": "E2E Joueuse", "username": "e2e-joueuse"}
+GM = {"id": "100000000000000002", "name": "E2E Meneur", "username": "e2e-meneur"}
+EVENT_NAME = "E2E Nuit des Dés"
+SYSTEM_NAME = "E2E Système"
+GAME_SLUG = "e2e-partie-de-l-evenement"
+BADGES = (  # (user, badge, quantity): who ranks where on the global leaderboards
+    (PLAYER, BADGE_OS_ID, 7),
+    (GM, BADGE_OS_GM_ID, 5),
+    (GM, BADGE_CAMPAIGN_GM_ID, 2),
+)
+# Prefix of the output line Playwright reads (app logs may share stdout).
+OUTPUT_PREFIX = "E2E_SESSION="
+# Long enough for a CI run; the seed is re-run before each suite anyway.
+CACHE_SECONDS = 6 * 3600
+
+
+def _ensure_user(data: dict) -> User:
+    user = db.session.get(User, data["id"])
+    if user is None:
+        user = User(id=data["id"], name=data["name"], username=data["username"])
+        db.session.add(user)
+    return user
+
+
+def _ensure_badges() -> None:
+    for user, badge_id, quantity in BADGES:
+        row = (
+            db.session.query(UserTrophy).filter_by(user_id=user["id"], trophy_id=badge_id).first()
+        )
+        if row is None:
+            db.session.add(UserTrophy(user_id=user["id"], trophy_id=badge_id, quantity=quantity))
+        else:
+            row.quantity = quantity
+
+
+def _ensure_event_game() -> SpecialEvent:
+    event = db.session.query(SpecialEvent).filter_by(name=EVENT_NAME).first()
+    if event is None:
+        event = SpecialEvent(name=EVENT_NAME, emoji="🎲", color=0x6B4FA3, active=True)
+        db.session.add(event)
+    system = db.session.query(System).filter_by(name=SYSTEM_NAME).first()
+    if system is None:
+        system = System(name=SYSTEM_NAME)
+        db.session.add(system)
+    db.session.flush()
+    if db.session.query(Game).filter_by(slug=GAME_SLUG).first() is None:
+        game = Game(
+            name="E2E Partie de l'événement",
+            slug=GAME_SLUG,
+            type="oneshot",
+            length="3h",
+            gm_id=GM["id"],
+            system_id=system.id,
+            description="Partie de test (suite E2E).",
+            restriction="all",
+            party_size=4,
+            xp="all",
+            date=datetime(2026, 10, 31, 20, 0, tzinfo=UTC),
+            session_length=Decimal("3.0"),
+            characters="self",
+            status="archived",
+            special_event_id=event.id,
+            trophies_awarded=True,
+        )
+        game.players.append(db.session.get(User, PLAYER["id"]))
+        db.session.add(game)
+    return event
+
+
+def _prime_discord_caches() -> None:
+    """Make the fixture users players with a name, without asking Discord."""
+    player_role = SettingsService().get("DISCORD_PLAYER_ROLE_ID")
+    gm_role = SettingsService().get("DISCORD_GM_ROLE_ID")
+    roles = {PLAYER["id"]: [player_role], GM["id"]: [player_role, gm_role]}
+    for data in (PLAYER, GM):
+        cache.set(f"user_roles_{data['id']}", roles[data["id"]], timeout=CACHE_SECONDS)
+        cache.set(
+            f"user_profile_{data['id']}",
+            {"name": data["name"], "avatar": DEFAULT_AVATAR, "username": data["username"]},
+            timeout=CACHE_SECONDS,
+        )
+
+
+@click.command("e2e-seed")
+@click.option(
+    "--sessions",
+    default=1,
+    show_default=True,
+    type=click.IntRange(1, 200),
+    help="Player sessions to open (refresh tokens are single-use: one per test).",
+)
+@with_appcontext
+def e2e_seed(sessions: int) -> None:
+    """Seed the E2E data set and print browser sessions for the player.
+
+    Printed as one ``E2E_SESSION=<json>`` line (cookie name/path, one refresh
+    token per session, fixture users, event id), read by ``e2e/global-setup.ts``.
+
+    Args:
+        sessions: Number of independent player sessions to open.
+    """
+    _prime_discord_caches()  # first: loading a user looks its profile up
+    _ensure_user(PLAYER)
+    _ensure_user(GM)
+    db.session.flush()
+    _ensure_badges()
+    event = _ensure_event_game()
+    db.session.commit()
+
+    TrophyService.clear_leaderboard_cache()
+    SpecialEventService().clear_leaderboard_cache()
+
+    player = db.session.get(User, PLAYER["id"])
+    auth_service = ApiAuthService()
+    tokens = [auth_service.open_session_for(player).token for _ in range(sessions)]
+    click.echo(
+        OUTPUT_PREFIX
+        + json.dumps(
+            {
+                "cookie": {
+                    "name": refresh_cookie_name(),
+                    "path": API_REFRESH_COOKIE_PATH,
+                    "secure": current_app.config["API_REFRESH_COOKIE_SECURE"],
+                },
+                "tokens": tokens,
+                "player": PLAYER,
+                "gm": GM,
+                "event": {"id": event.id, "name": EVENT_NAME},
+            }
+        )
+    )

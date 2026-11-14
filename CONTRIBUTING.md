@@ -81,6 +81,38 @@ Both apps use the same stack (Tailwind v4 + DaisyUI v5) and share, besides the t
 - `assets/brand/components.css`: the club header styles, the `btn-orange` call-to-action and the `nav:` breakpoint (1100px, where the header switches to its hamburger menu);
 - `core/web/templates/club/_header.j2`: the `club_header` macro, the header markup. Each app fills its slots (desktop menu, hamburger menu, actions) and picks its placement (sticky bar for QuestMaster, overlay on the hero for the site). Apps load the shared templates with `register_shared_templates(app)` (`core/web/templates.py`).
 
+### Vue front (`front/`)
+
+QuestMaster is moving page by page from Jinja to a [Vue 3](https://vuejs.org/) + TypeScript front that only talks to the REST API (`/api/v1/`). The badge leaderboard (`/badges/classement/`) is the first page served by it.
+
+```text
+front/
+  shared/          # shared by every front app
+    api/client.ts  #   typed fetch wrapper: access token in memory, renewed by POST /auth/refresh/
+    api/schema.d.ts#   GENERATED from docs/api/openapi.yml (npm run front:types), committed
+    components/    #   ClubHeader.vue (twin of core/web/templates/club/_header.j2)
+    composables/   #   useSession (current user, login/logout URLs)
+    a11y.ts        #   per-route <title>, focus on the new page's h1, live announcement
+  qm/              # QuestMaster: index.html, App.vue (the base.j2 shell), routes.ts, pages/
+```
+
+```sh
+npm run build:front     # types vs the spec (--check), vue-tsc, then Vite → qm/static/front/ (gitignored)
+npm run dev:front       # watch mode
+npm run test:front      # Vitest (unit + component tests, *.test.ts next to the code)
+npm run front:types     # regenerate front/shared/api/schema.d.ts after editing docs/api/openapi.yml
+```
+
+`npm run build` builds the front too. Flask serves the front's `index.html` for the paths in `FRONT_PATHS` (`qm/views/front.py`), which must match `front/qm/routes.ts` (a test checks it); everything else, `/api/v1/` included, is unchanged. Migrating a page:
+
+1. Every call the page makes exists in the API, with tests and `docs/api/openapi.yml` paths (precise response schemas, `required` fields: the TypeScript types come from them).
+   A page anonymous visitors can read in Jinja stays public: the endpoints it calls are `api_login_optional` (documented `security: [{}, {bearerAuth: []}]`), and expose users through `User.to_public_dict()` only.
+2. Add the route to `front/qm/routes.ts` (with `meta.title`) and the path to `FRONT_PATHS`; delete the Jinja route, its template and its scripts.
+3. Reuse the Jinja markup and classes: the front imports `assets/css/main.css`, so tokens, themes and frosted surfaces carry over unchanged. Links to pages not migrated yet stay plain `<a href>`; links between migrated pages are `RouterLink`s (`NavEntries.vue` picks automatically).
+4. Add Vitest tests and a Playwright scenario with an axe check in both themes (`e2e/`).
+
+Login and logout go through the Jinja routes (`/login/`, `/logout/`) while both UIs coexist: the Jinja login also opens the front's API session (refresh cookie), and the Jinja logout closes both. The front never reads the QuestMaster session cookie.
+
 ## Architecture
 
 The codebase follows a layered architecture. When adding or modifying code, respect these boundaries:
@@ -107,6 +139,21 @@ New logic should go in the **service layer**. Views should stay thin.
   uv run pytest tests/ -m "not integration"
   ```
 
+- Front: `npm run test:front` (Vitest, see "Vue front" above)
+
+### Browser end-to-end tests (Playwright)
+
+`e2e/` drives a real browser against the complete stack (Flask, PostgreSQL, Redis, built front) started with `docker-compose.e2e.yml`, an isolated project (`questmaster-e2e`: own containers and a fresh database, app on port 8100). It needs no Discord account: `flask e2e-seed` (only registered with `QM_E2E=1`, see `qm/e2e.py`) creates fixture users with primed role/profile caches and opens their API sessions. See [e2e/README.md](e2e/README.md).
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build --wait app
+npx playwright install chromium   # once
+npm run test:e2e
+docker compose -f docker-compose.yml -f docker-compose.e2e.yml down -v
+```
+
+As pages move to the front, their scenarios move from `tests/views/test_e2e.py` to `e2e/`.
+
 ### Test database lifecycle
 
 Tests run against a real (PostgreSQL) database. Reference data is seeded
@@ -129,8 +176,10 @@ Every pull request is checked by the CI pipeline which runs:
 
 - **Conventional commit check** — all commits must follow the [conventional commits](https://www.conventionalcommits.org/) format.
 - **Linting** — formatting, import ordering, and static analysis with [Ruff](https://docs.astral.sh/ruff/) and docstring lint with [pydoclint](https://github.com/jsh9/pydoclint).
-- **Frontend build** — `npm ci && npm run build` runs in a dedicated Docker stage; built assets are copied into the app image. No Node.js setup is needed in CI.
+- **Frontend build** — `npm ci && npm run build` runs in a dedicated Docker stage; built assets (Jinja bundles and the Vue front) are copied into the app image.
+- **Front tests** — Vitest (`npm run test:front`); the Docker build also checks the generated API types against `docs/api/openapi.yml` and type-checks the front (`vue-tsc`).
 - **Tests and coverage** — pytest runs with coverage reported to [SonarCloud](https://sonarcloud.io/dashboard?id=Club-JDR_questmaster) for code quality analysis.
+- **E2E tests** — after the tests job, Playwright runs against the image it built (`docker-compose.e2e.yml`, no secrets needed). Releases and image pushes wait for it.
 
 On merge to `main`, [release-please](https://github.com/googleapis/release-please) creates or updates a release PR. Merging that PR creates a GitHub release and a version tag automatically, the CI also pushes the Docker image to GHCR.
 

@@ -1,0 +1,104 @@
+<script setup lang="ts">
+/** QuestMaster's header: the club header with the app's menus, theme toggle and user menu. */
+import { computed, onMounted, ref } from "vue";
+
+import { apiGet, type Schemas } from "@shared/api/client";
+import ClubHeader from "@shared/components/ClubHeader.vue";
+import { LOGIN_URL, LOGOUT_URL, useSession } from "@shared/composables/useSession";
+
+import { buildMenus, showsAdmin } from "../navigation";
+import NavEntries from "./NavEntries.vue";
+import ThemeToggle from "./ThemeToggle.vue";
+
+const { session } = useSession();
+const user = computed(() => session.user as Schemas["User"] | null);
+const activeEvents = ref<Schemas["SpecialEvent"][]>([]);
+
+// Active events are listed to everyone, as in base.j2; the menu works without them.
+onMounted(async () => {
+  try {
+    activeEvents.value = (await apiGet("/special-events/")).filter((event) => event.active);
+  } catch {
+    activeEvents.value = [];
+  }
+});
+
+const menus = computed(() => buildMenus(user.value, activeEvents.value));
+const userMenuOpen = ref(false);
+</script>
+
+<template>
+  <ClubHeader home-url="/" dense brand-id="brand">
+    <template #wordmark
+      >Q<span class="wordmark-petit">uest</span>M<span class="wordmark-petit">aster</span></template
+    >
+    <template #nav>
+      <li v-for="menu in menus" :key="menu.id">
+        <details>
+          <summary :id="menu.id">{{ menu.label }}</summary>
+          <ul class="bg-base-100 text-base-content z-50 w-56 p-2">
+            <NavEntries :entries="menu.entries" :user="user" with-ids />
+          </ul>
+        </details>
+      </li>
+      <li v-if="showsAdmin(user)">
+        <a id="adminMenu" href="/admin/" class="font-bold text-error">Admin</a>
+      </li>
+    </template>
+    <template #actions>
+      <ThemeToggle />
+      <div
+        v-if="user"
+        class="dropdown dropdown-end"
+        @focusin="userMenuOpen = true"
+        @focusout="userMenuOpen = false"
+      >
+        <div
+          id="userMenuTrigger"
+          tabindex="0"
+          role="button"
+          aria-haspopup="menu"
+          aria-label="Menu utilisateur"
+          :aria-expanded="userMenuOpen"
+          class="btn btn-ghost btn-circle avatar"
+        >
+          <div class="w-8 rounded-full">
+            <img :alt="user.name" :src="user.avatar" />
+          </div>
+        </div>
+        <ul
+          tabindex="0"
+          class="dropdown-content menu bg-base-100 text-base-content z-50 w-52 p-2"
+        >
+          <li class="menu-title">{{ user.name }}</li>
+          <li v-if="user.is_gm">
+            <a id="preferencesLink" href="/preferences/"
+              ><i class="ph ph-sliders-horizontal" aria-hidden="true"></i> Mes préférences</a
+            >
+          </li>
+          <li><a :href="LOGOUT_URL">Me déconnecter</a></li>
+        </ul>
+      </div>
+      <a
+        v-else-if="session.status === 'anonymous'"
+        id="loginButton"
+        :href="LOGIN_URL"
+        class="btn btn-sm btn-orange"
+        >Me connecter</a
+      >
+    </template>
+    <template #mobile>
+      <li v-for="menu in menus" :key="menu.id">
+        <details>
+          <summary>{{ menu.label }}</summary>
+          <ul>
+            <NavEntries :entries="menu.entries" :user="user" />
+          </ul>
+        </details>
+      </li>
+      <li v-if="showsAdmin(user)">
+        <a href="/admin/" class="font-bold text-error">Admin</a>
+      </li>
+    </template>
+  </ClubHeader>
+</template>

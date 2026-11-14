@@ -3,7 +3,7 @@
 import logging
 
 from core.exceptions import NotFoundError, ValidationError
-from core.extensions import db
+from core.extensions import cache, db
 from core.models import SpecialEvent
 from core.repositories.base import Pagination
 from core.repositories.game import GameRepository
@@ -14,6 +14,8 @@ logger = logging.getLogger(__name__)
 
 # Number of entries shown per leaderboard table.
 _LEADERBOARD_SIZE = 10
+_LEADERBOARD_CACHE_KEY = "event_leaderboard:public:{}"
+_LEADERBOARD_CACHE_TIMEOUT = 3600
 
 
 class SpecialEventService:
@@ -161,6 +163,48 @@ class SpecialEventService:
                 event_id, limit=_LEADERBOARD_SIZE
             ),
         }
+
+    def get_leaderboard_data(self, event_id: int) -> dict:
+        """Get a special event's player and GM leaderboards, serialised.
+
+        Cached for an hour per event as plain dicts (never ORM objects):
+        cleared by ``clear_leaderboard_cache()`` (``flask clear-cache badges``).
+
+        Args:
+            event_id: Special event ID.
+
+        Returns:
+            Dict with keys ``event`` (event dict), ``players`` and ``gms``
+            (each a list of ``{"user": <public user dict>, "count": <game count>}``
+            ordered by count).
+
+        Raises:
+            NotFoundError: If special event doesn't exist.
+        """
+        key = _LEADERBOARD_CACHE_KEY.format(event_id)
+        cached = cache.get(key)
+        if cached is not None:
+            return cached
+        result = self.get_leaderboard(event_id)
+        data = {
+            "event": result["event"].to_dict(),
+            "players": [
+                {"user": user.to_public_dict(), "count": count}
+                for user, count in result["player_leaderboard"]
+            ],
+            "gms": [
+                {"user": user.to_public_dict(), "count": count}
+                for user, count in result["gm_leaderboard"]
+            ],
+        }
+        cache.set(key, data, timeout=_LEADERBOARD_CACHE_TIMEOUT)
+        return data
+
+    def clear_leaderboard_cache(self) -> None:
+        """Drop every event's cached leaderboard (see ``get_leaderboard_data``)."""
+        keys = [_LEADERBOARD_CACHE_KEY.format(event.id) for event in self.get_all()]
+        if keys:
+            cache.delete_many(*keys)
 
     def delete(self, id: int) -> None:
         """Delete special event.

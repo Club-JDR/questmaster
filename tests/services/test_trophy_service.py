@@ -1,5 +1,7 @@
 """Tests for TrophyService."""
 
+from unittest.mock import patch
+
 import pytest
 
 from core.exceptions import NotFoundError
@@ -103,6 +105,27 @@ class TestTrophyService:
         assert len(leaderboard) == 2
         assert leaderboard[0][0].id == user2.id  # Highest first
         assert leaderboard[0][1] == 30
+
+    def test_get_badge_leaderboards_serialises_and_caches(self, db_session, mock_discord_lookups):
+        """The four badge leaderboards are serialised, then cached until cleared."""
+        service = TrophyService()
+        service.clear_leaderboard_cache()
+
+        data = service.get_badge_leaderboards()
+        assert set(data) == {"oneshot_players", "campaign_players", "oneshot_gms", "campaign_gms"}
+        for entries in data.values():
+            assert all(
+                isinstance(e["user"], dict) and isinstance(e["count"], int) for e in entries
+            )
+
+        with patch.object(service, "get_leaderboard") as get_leaderboard:
+            assert service.get_badge_leaderboards() == data
+            get_leaderboard.assert_not_called()  # served from the cache
+
+            service.clear_leaderboard_cache()
+            get_leaderboard.return_value = []
+            assert service.get_badge_leaderboards()["oneshot_players"] == []
+        service.clear_leaderboard_cache()  # don't leave the patched result in Redis
 
     def test_get_leaderboard_nonexistent_trophy(self, db_session):
         """Test get_leaderboard raises NotFoundError for nonexistent trophy."""

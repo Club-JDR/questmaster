@@ -229,10 +229,12 @@ class TestGetVtt:
 class TestListSpecialEvents:
     """Tests for GET /api/v1/special-events/."""
 
-    def test_requires_auth(self, api_client):
-        """Endpoint requires authentication."""
+    @patch("qm.api.reference_data.special_event_service")
+    def test_is_public(self, mock_service, api_client):
+        """Anonymous callers are served (the nav lists active events to everyone)."""
+        mock_service.get_all.return_value = []
         response = api_client.get("/api/v1/special-events/")
-        assert response.status_code == 403
+        assert response.status_code == 200
 
     @patch("qm.api.reference_data.special_event_service")
     def test_returns_all(self, mock_service, api_client, auth_headers_user):

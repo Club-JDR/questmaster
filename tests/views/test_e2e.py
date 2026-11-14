@@ -262,9 +262,8 @@ Quelques années plus tard, Jackson Elias, un reporter spécialisé dans les cul
     assert response.status_code == 200
     assert "Badge Campagne GM" in response.data.decode()
 
-    # Get trophies leaderboard
-    response = logged_in_user.get("/badges/classement/", follow_redirects=True)
-    assert response.status_code == 200
+    # The trophies leaderboard is a Vue front page now: its scenario lives in
+    # e2e/ (Playwright), its shell in tests/views/test_front.py.
 
 
 @patch("flask_wtf.csrf.validate_csrf", return_value=True)

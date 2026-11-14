@@ -312,6 +312,18 @@ class User(db.Model, SerializableMixin):
             rel_value = getattr(self, rel_name, None)
             data[rel_name] = self._serialize_relationship(rel_value)
 
+    def to_public_dict(self) -> dict:
+        """Serialize what anyone may see of a user (public pages such as the leaderboard).
+
+        Returns:
+            Dict with ``id``, ``name`` and ``avatar`` only (no username, roles or permissions).
+        """
+        return {
+            "id": self.id,
+            "name": self.name,
+            "avatar": getattr(self, "avatar", DEFAULT_AVATAR),
+        }
+
     def to_dict(self, include_relationships=False):
         """Serialize the User instance into a Python dict.
 

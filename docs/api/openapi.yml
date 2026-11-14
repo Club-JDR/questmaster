@@ -417,17 +417,30 @@ components:
 
     User:
       type: object
-      required: [id, name]
+      required:
+        - id
+        - name
+        - username
+        - avatar
+        - not_player_as_of
+        - can_post_games
+        - is_gm
+        - is_admin
+        - is_player
+        - permissions
+      description: >-
+        Roles and permissions are live (Discord role cache) on `/users/me/` only;
+        elsewhere they are `false`/empty unless stated.
       properties:
         id:
           type: string
         name:
           type: string
         username:
-          type: string
+          type: [string, "null"]
         avatar:
           type: string
-          format: uri
+          description: Discord avatar URL, or the default avatar's path
         not_player_as_of:
           type: [string, "null"]
           format: date-time
@@ -513,16 +526,17 @@ components:
 
     SpecialEvent:
       type: object
-      required: [id, name]
+      required: [id, name, emoji, color, active]
       properties:
         id:
           type: integer
         name:
           type: string
         emoji:
-          type: string
+          type: [string, "null"]
         color:
-          type: integer
+          type: [integer, "null"]
+          description: Discord colour as an integer (0xRRGGBB)
         active:
           type: boolean
       example:
@@ -532,16 +546,84 @@ components:
         color: 16744448
         active: true
 
+    PublicUser:
+      type: object
+      description: What anyone may see of a user (public pages); no username, roles or permissions
+      required: [id, name, avatar]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        avatar:
+          type: string
+          description: Discord avatar URL, or the default avatar's path
+      example:
+        id: "234567890123456789"
+        name: Jadow
+        avatar: https://cdn.discordapp.com/avatars/234567890123456789/abc.png
+
     LeaderboardEntry:
       type: object
+      required: [user, count]
       properties:
         user:
-          $ref: "#/components/schemas/User"
+          $ref: "#/components/schemas/PublicUser"
         count:
           type: integer
+          description: Badge quantity (badge leaderboards) or game count (event leaderboards)
       example:
-        user: {id: "234567890123456789", name: Jadow, username: jadow}
+        user: {id: "234567890123456789", name: Jadow, avatar: /static/img/avatar.webp}
         count: 7
+
+    BadgeLeaderboards:
+      type: object
+      description: Top 10 per badge, ordered by count (cached for an hour)
+      required: [oneshot_players, campaign_players, oneshot_gms, campaign_gms]
+      properties:
+        oneshot_players:
+          type: array
+          items:
+            $ref: "#/components/schemas/LeaderboardEntry"
+        campaign_players:
+          type: array
+          items:
+            $ref: "#/components/schemas/LeaderboardEntry"
+        oneshot_gms:
+          type: array
+          items:
+            $ref: "#/components/schemas/LeaderboardEntry"
+        campaign_gms:
+          type: array
+          items:
+            $ref: "#/components/schemas/LeaderboardEntry"
+      example:
+        oneshot_players: [{user: {id: "234567890123456789", name: Jadow}, count: 7}]
+        campaign_players: []
+        oneshot_gms: [{user: {id: "123456789012345678", name: Notsag}, count: 31}]
+        campaign_gms: []
+
+    EventLeaderboard:
+      type: object
+      description: >-
+        Top 10 players and GMs of a special event, by number of its games
+        played/run (games whose trophies were awarded; cached for an hour)
+      required: [event, players, gms]
+      properties:
+        event:
+          $ref: "#/components/schemas/SpecialEvent"
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/LeaderboardEntry"
+        gms:
+          type: array
+          items:
+            $ref: "#/components/schemas/LeaderboardEntry"
+      example:
+        event: {id: 2, name: Halloween, emoji: "🎃", color: 16744448, active: true}
+        players: [{user: {id: "234567890123456789", name: Jadow}, count: 3}]
+        gms: [{user: {id: "123456789012345678", name: Notsag}, count: 2}]
 
     CalendarEvent:
       type: object
@@ -738,6 +820,7 @@ components:
 
     TokenResponse:
       type: object
+      required: [access_token, expires_in]
       properties:
         access_token:
           type: string
@@ -1716,30 +1799,41 @@ paths:
     get:
       summary: Trophy leaderboards
       tags: [Leaderboards]
+      description: Public; a Bearer token is optional (an invalid one is still refused).
+      security: [{}, {bearerAuth: []}]
       responses:
         "200":
           description: All leaderboard categories
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  oneshot_players:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/LeaderboardEntry"
-                  campaign_players:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/LeaderboardEntry"
-                  oneshot_gms:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/LeaderboardEntry"
-                  campaign_gms:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/LeaderboardEntry"
+                $ref: "#/components/schemas/BadgeLeaderboards"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /special-events/{id}/leaderboard/:
+    get:
+      summary: Special event leaderboard
+      tags: [Leaderboards]
+      description: Public; a Bearer token is optional (an invalid one is still refused).
+      security: [{}, {bearerAuth: []}]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The event's player and GM leaderboards
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventLeaderboard"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   # ---- Reference Data ----
   /systems/:
@@ -1919,6 +2013,8 @@ paths:
     get:
       summary: List special events
       tags: [Reference Data]
+      description: Public; a Bearer token is optional (an invalid one is still refused).
+      security: [{}, {bearerAuth: []}]
       parameters:
         - in: query
           name: active

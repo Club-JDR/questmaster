@@ -1,0 +1,123 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ApiError, apiGet, refresh, resetSession } from "./client";
+
+type Handler = (url: string, init: RequestInit) => Response;
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+const token = (value: string, expires_in = 900) => json(200, { access_token: value, expires_in });
+
+let calls: { url: string; init: RequestInit }[];
+
+function mockFetch(handler: Handler): void {
+  calls = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init: RequestInit = {}) => {
+      calls.push({ url, init });
+      return handler(url, init);
+    }),
+  );
+}
+
+const authHeader = (index: number) =>
+  (calls[index]?.init.headers as Record<string, string> | undefined)?.Authorization;
+
+beforeEach(() => resetSession());
+afterEach(() => vi.unstubAllGlobals());
+
+describe("refresh", () => {
+  it("gets an access token from the refresh cookie", async () => {
+    mockFetch(() => token("a1"));
+    expect(await refresh()).toBe(true);
+    expect(calls[0]).toMatchObject({
+      url: "/api/v1/auth/refresh/",
+      init: { method: "POST", credentials: "same-origin" },
+    });
+  });
+
+  it("shares one request between concurrent callers (single-use refresh token)", async () => {
+    mockFetch(() => token("a1"));
+    await Promise.all([refresh(), refresh(), refresh()]);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("retries once when another tab rotated the cookie first", async () => {
+    let first = true;
+    mockFetch(() => {
+      if (first) {
+        first = false;
+        return json(403, { error: "rotated", code: "REFRESH_TOKEN_ROTATED" });
+      }
+      return token("a2");
+    });
+    expect(await refresh()).toBe(true);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("reports no session otherwise", async () => {
+    mockFetch(() => json(403, { error: "no", code: "INVALID_REFRESH_TOKEN" }));
+    expect(await refresh()).toBe(false);
+  });
+});
+
+describe("apiGet", () => {
+  it("sends the bearer token and never the cookies", async () => {
+    mockFetch((url) => (url.endsWith("/auth/refresh/") ? token("a1") : json(200, { ok: 1 })));
+    await apiGet("/leaderboards/");
+    expect(calls[1]?.url).toBe("/api/v1/leaderboards/");
+    expect(authHeader(1)).toBe("Bearer a1");
+    expect(calls[1]?.init.credentials).toBe("omit");
+  });
+
+  it("reuses a fresh token without refreshing again", async () => {
+    mockFetch((url) => (url.endsWith("/auth/refresh/") ? token("a1") : json(200, {})));
+    await apiGet("/leaderboards/");
+    await apiGet("/leaderboards/");
+    expect(calls.filter((c) => c.url.endsWith("/auth/refresh/"))).toHaveLength(1);
+  });
+
+  it("renews a token about to expire before using it", async () => {
+    mockFetch((url) => (url.endsWith("/auth/refresh/") ? token("short", 10) : json(200, {})));
+    await apiGet("/leaderboards/");
+    await apiGet("/leaderboards/");
+    expect(calls.filter((c) => c.url.endsWith("/auth/refresh/"))).toHaveLength(2);
+  });
+
+  it("goes anonymous without a session", async () => {
+    mockFetch((url) =>
+      url.endsWith("/auth/refresh/") ? json(403, { code: "INVALID_REFRESH_TOKEN" }) : json(200, []),
+    );
+    await apiGet("/special-events/");
+    expect(authHeader(1)).toBeUndefined();
+  });
+
+  it("refreshes once and retries when the token is refused", async () => {
+    let refreshes = 0;
+    let gets = 0;
+    mockFetch((url) => {
+      if (url.endsWith("/auth/refresh/")) return token(`a${++refreshes}`);
+      return ++gets === 1 ? json(403, { code: "UNAUTHORIZED" }) : json(200, { ok: 1 });
+    });
+    expect(await apiGet("/leaderboards/")).toEqual({ ok: 1 });
+    expect(authHeader(calls.length - 1)).toBe("Bearer a2");
+  });
+
+  it("fills path parameters and raises ApiError with the API's code", async () => {
+    mockFetch((url) =>
+      url.endsWith("/auth/refresh/")
+        ? token("a1")
+        : json(404, { error: "Special event not found", code: "NOT_FOUND" }),
+    );
+    const error = await apiGet("/special-events/{id}/leaderboard/", { id: 42 }).catch((e) => e);
+    expect(calls[1]?.url).toBe("/api/v1/special-events/42/leaderboard/");
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 404, code: "NOT_FOUND" });
+  });
+});

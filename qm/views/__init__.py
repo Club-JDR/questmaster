@@ -11,6 +11,7 @@ from .demo import demo_bp
 from .discord_interactions import discord_bp
 from .errors import error_bp
 from .filters import duration_hours, format_datetime, hex_color, text_color
+from .front import front_bp
 from .games import game_bp
 from .misc import misc_bp
 from .profile import profile_bp
@@ -31,6 +32,7 @@ def register_blueprints(app):
     app.register_blueprint(admin_bp)
     app.register_blueprint(view_as_bp)
     app.register_blueprint(discord_bp)
+    app.register_blueprint(front_bp)
     app.register_blueprint(create_api_blueprint())
 
 

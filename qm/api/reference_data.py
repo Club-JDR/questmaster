@@ -11,7 +11,7 @@ from core.exceptions import UnauthorizedError
 from core.services.special_event import SpecialEventService
 from core.services.system import SystemService
 from core.services.vtt import VttService
-from qm.api.auth import api_login_required
+from qm.api.auth import api_login_optional, api_login_required
 
 reference_data_bp = Blueprint("api_reference_data", __name__)
 
@@ -166,9 +166,12 @@ def get_vtt(id):
 
 
 @reference_data_bp.route("/special-events/", methods=["GET"])
-@api_login_required
+@api_login_optional
 def list_special_events():
     """List special events, optionally filtered by active status.
+
+    Public: the navigation lists active events to anonymous visitors too, and the
+    leaderboard's event picker is on a public page.
 
     Query parameters:
         active: If ``true``, only return active events.

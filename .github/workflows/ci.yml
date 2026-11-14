@@ -79,6 +79,28 @@ jobs:
       - name: Lint with docstrings with pydoclint
         run: uv run --no-sync --no-build pydoclint core/ qm/ vitrine/
 
+  front:
+    name: Front Tests
+    needs: changes
+    if: >-
+      !cancelled() &&
+      (needs.changes.result == 'skipped' || needs.changes.outputs.only-safe != 'true')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies from lockfile
+        run: npm ci --ignore-scripts
+
+      # The Docker build runs the rest (types vs docs/api/openapi.yml, vue-tsc).
+      - name: Run Vitest
+        run: npm run test:front
+
   tests:
     name: Run Tests
     needs: changes
@@ -200,17 +222,95 @@ jobs:
       - name: Shut down containers
         run: docker compose down
 
+  e2e:
+    name: E2E Tests (Playwright)
+    needs: tests
+    if: ${{ !cancelled() && needs.tests.result == 'success' }}
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE: docker compose -f docker-compose.yml -f docker-compose.e2e.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # Throwaway values: the E2E stack never talks to Discord (fixture users
+      # with primed role/profile caches, see qm/e2e.py), so it needs no secret
+      # and runs on pull requests from forks too.
+      - name: Create .env file
+        run: |
+          cat > .env <<'EOF'
+          FLASK_APP=qm
+          FLASK_AUTH_SECRET=e2e-not-a-secret
+          DISCORD_CLIENT_ID=0
+          DISCORD_CLIENT_SECRET=e2e
+          DISCORD_BOT_TOKEN=e2e
+          DISCORD_REDIRECT_URI=http://localhost:8100/callback/
+          DISCORD_GUILD_ID=0
+          DISCORD_GM_ROLE_ID=e2e-gm-role
+          DISCORD_ADMIN_ROLE_ID=e2e-admin-role
+          DISCORD_PLAYER_ROLE_ID=e2e-player-role
+          POSTGRES_USER=clubjdr
+          POSTGRES_PASSWORD=e2e
+          POSTGRES_DB=clubjdr
+          POSTGRES_HOST=db
+          REDIS_HOST=redis
+          EOF
+
+      - name: Download built image
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: app-image
+
+      - name: Load Docker images
+        run: docker load -i app-image.tar
+
+      - name: Start the E2E stack
+        run: $COMPOSE up -d --no-build --wait --wait-timeout 120 app || ($COMPOSE logs app; exit 1)
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies from lockfile
+        run: npm ci --ignore-scripts
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright
+        run: npm run test:e2e
+
+      - name: Upload Playwright report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: e2e-report
+          path: |
+            test-results/e2e-report/
+            test-results/e2e/
+          retention-days: 7
+
+      - name: App logs
+        if: ${{ failure() }}
+        run: $COMPOSE logs app
+
+      - name: Shut down containers
+        if: ${{ always() }}
+        run: $COMPOSE down -v
+
   push-image:
     name: Push Docker Images to GHCR
     runs-on: ubuntu-latest
-    needs: [lint, tests, release]
+    needs: [lint, front, tests, e2e, release]
     # lint/tests transitively depend on the PR-only `changes` job, which is
     # skipped on push events; without always() that skip propagates here and
     # this job is skipped too even though lint/tests/release all succeeded.
     if: >-
       always() &&
       needs.lint.result == 'success' &&
+      needs.front.result == 'success' &&
       needs.tests.result == 'success' &&
+      needs.e2e.result == 'success' &&
       needs.release.result == 'success' &&
       github.ref == 'refs/heads/main' &&
       github.event_name == 'push'
@@ -254,14 +354,16 @@ jobs:
   release:
     name: Semantic Release
     runs-on: ubuntu-latest
-    needs: [lint, tests]
+    needs: [lint, front, tests, e2e]
     # lint/tests transitively depend on the PR-only `changes` job, which is
     # skipped on push events; without always() that skip propagates here and
     # this job is skipped too even though lint/tests both succeeded.
     if: >-
       always() &&
       needs.lint.result == 'success' &&
+      needs.front.result == 'success' &&
       needs.tests.result == 'success' &&
+      needs.e2e.result == 'success' &&
       github.ref == 'refs/heads/main' &&
       github.event_name == 'push'
     permissions:

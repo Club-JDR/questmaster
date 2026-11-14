@@ -1,0 +1,42 @@
+"""Tests for the E2E fixture command (``qm/e2e.py``, ``QM_E2E=1`` only)."""
+
+import json
+
+from core.services.api_auth import ApiAuthService
+from core.services.special_event import SpecialEventService
+from core.services.trophy import TrophyService
+from qm.e2e import GM, OUTPUT_PREFIX, PLAYER, e2e_seed
+
+
+def _seed(test_app, *args: str) -> dict:
+    result = test_app.test_cli_runner().invoke(e2e_seed, list(args))
+    assert result.exit_code == 0, result.output
+    line = next(li for li in result.output.splitlines() if li.startswith(OUTPUT_PREFIX))
+    return json.loads(line.removeprefix(OUTPUT_PREFIX))
+
+
+def test_not_registered_outside_e2e_mode(test_app):
+    assert "e2e-seed" not in test_app.cli.commands
+
+
+def test_seed_opens_a_player_session_and_ranks_the_fixtures(test_app, db_session):
+    first = _seed(test_app)
+    seeded = _seed(test_app, "--sessions", "2")  # idempotent: reuses the same rows
+
+    assert seeded["event"] == first["event"]
+    assert len(seeded["tokens"]) == 2
+    for token in seeded["tokens"]:  # independent sessions
+        user, _issued = ApiAuthService().rotate(token)
+        assert user.id == PLAYER["id"] and user.is_player
+
+    boards = TrophyService().get_badge_leaderboards()
+    assert {"id": PLAYER["id"], "count": 7} in [
+        {"id": e["user"]["id"], "count": e["count"]} for e in boards["oneshot_players"]
+    ]
+    events = SpecialEventService()
+    event = events.get_leaderboard_data(seeded["event"]["id"])
+    assert [e["user"]["name"] for e in event["players"]] == [PLAYER["name"]]
+    assert [e["user"]["name"] for e in event["gms"]] == [GM["name"]]
+    # Rolled back after the test, and ids restart at each run: leave no cached leaderboard.
+    TrophyService.clear_leaderboard_cache()
+    events.clear_leaderboard_cache()

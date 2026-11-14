@@ -2,8 +2,9 @@
 
 import logging
 
+from config.constants import BADGE_CAMPAIGN_GM_ID, BADGE_CAMPAIGN_ID, BADGE_OS_GM_ID, BADGE_OS_ID
 from core.exceptions import NotFoundError, ValidationError
-from core.extensions import db
+from core.extensions import cache, db
 from core.models.trophy import Trophy, UserTrophy
 from core.models.user import User
 from core.repositories.base import Pagination
@@ -11,6 +12,17 @@ from core.repositories.trophy import TrophyRepository
 from core.utils.logger import sanitize_log_value
 
 logger = logging.getLogger(__name__)
+
+# The four badge leaderboards (key in the serialised result → badge id).
+BADGE_LEADERBOARDS = {
+    "oneshot_players": BADGE_OS_ID,
+    "campaign_players": BADGE_CAMPAIGN_ID,
+    "oneshot_gms": BADGE_OS_GM_ID,
+    "campaign_gms": BADGE_CAMPAIGN_GM_ID,
+}
+BADGE_LEADERBOARD_SIZE = 10
+BADGE_LEADERBOARDS_CACHE_KEY = "badge_leaderboards:public"
+BADGE_LEADERBOARDS_CACHE_TIMEOUT = 3600
 
 
 class TrophyService:
@@ -330,6 +342,34 @@ class TrophyService:
         # Verify trophy exists
         self.get_by_id(trophy_id)
         return self.repo.get_leaderboard(trophy_id, limit)
+
+    def get_badge_leaderboards(self) -> dict[str, list[dict]]:
+        """Get the four badge leaderboards (top players/GMs, one-shots/campaigns), serialised.
+
+        Cached for an hour as plain dicts (never ORM objects): cleared by
+        ``clear_leaderboard_cache()`` (``flask clear-cache badges``).
+
+        Returns:
+            Dict keyed like ``BADGE_LEADERBOARDS``, each a list of
+            ``{"user": <public user dict>, "count": <badge quantity>}`` ordered by count.
+        """
+        cached = cache.get(BADGE_LEADERBOARDS_CACHE_KEY)
+        if cached is not None:
+            return cached
+        data = {
+            key: [
+                {"user": user.to_public_dict(), "count": count}
+                for user, count in self.get_leaderboard(trophy_id, limit=BADGE_LEADERBOARD_SIZE)
+            ]
+            for key, trophy_id in BADGE_LEADERBOARDS.items()
+        }
+        cache.set(BADGE_LEADERBOARDS_CACHE_KEY, data, timeout=BADGE_LEADERBOARDS_CACHE_TIMEOUT)
+        return data
+
+    @staticmethod
+    def clear_leaderboard_cache() -> None:
+        """Drop the cached badge leaderboards (see ``get_badge_leaderboards``)."""
+        cache.delete(BADGE_LEADERBOARDS_CACHE_KEY)
 
     def get_user_badges(self, user_id: str) -> list[dict]:
         """Get all trophies/badges for a user.

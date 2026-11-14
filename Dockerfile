@@ -3,7 +3,10 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY assets/ ./assets/
-COPY vite.config.js vite.vitrine.config.js ./
+COPY vite.config.js vite.vitrine.config.js vite.front.config.js ./
+# Vue front (front/): its TypeScript types are checked against the API spec.
+COPY front/ ./front/
+COPY docs/api/openapi.yml ./docs/api/openapi.yml
 # Templates Tailwind scans for classes: both apps + the shared club macros.
 COPY qm/templates/ ./qm/templates/
 COPY vitrine/templates/ ./vitrine/templates/
@@ -63,6 +66,7 @@ COPY --chmod=555 qm/ ./qm
 COPY --chmod=555 wsgi_qm.py ./
 COPY --chmod=555 scheduler_entrypoint.py ./
 COPY --from=frontend-builder --chmod=555 /app/qm/static/dist/ ./qm/static/dist/
+COPY --from=frontend-builder --chmod=555 /app/qm/static/front/ ./qm/static/front/
 
 FROM base AS app-test
 COPY --from=ghcr.io/astral-sh/uv:0.12.7 /uv /bin/uv

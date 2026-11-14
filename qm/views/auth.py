@@ -10,11 +10,17 @@ from flask import Blueprint, current_app, redirect, request, session, url_for
 from config.constants import MSG_ADMIN_ACCESS_REQUIRED, SEARCH_GAMES_ROUTE
 from core.exceptions import NotFoundError, UnauthorizedError
 from core.extensions import oauth
+from core.services.api_auth import ApiAuthService
 from core.services.user import UserService
+from core.web.refresh_cookie import clear_refresh_cookie, set_refresh_cookie
 
 logger = logging.getLogger(__name__)
 
 auth_bp = Blueprint("auth", __name__)
+
+# Session key of the API session (refresh-token family) the Jinja login opened
+# for the Vue front, so the Jinja logout can close it without seeing the cookie.
+API_SESSION_KEY = "_api_refresh_family"
 
 
 def session_fields(user) -> dict:
@@ -183,13 +189,21 @@ def logout():
     admin is logged out, same as it would be for the impersonated user), not
     a restore of the real admin's identity. Use "Return to my account"
     (``view_as.stop``) instead to keep the admin's own session alive.
+
+    Also closes the Vue front's API session the login opened, and clears its
+    refresh cookie.
     """
     token = session.get("_discord_token", {})
     access_token = token.get("access_token")
+    api_family = session.get(API_SESSION_KEY)
     session.clear()
     if access_token:
         _revoke_discord_token(access_token)
-    return redirect(url_for(SEARCH_GAMES_ROUTE))
+    # The front's session too (opened by the same login, see ``callback``).
+    ApiAuthService().revoke_session(api_family)
+    response = redirect(url_for(SEARCH_GAMES_ROUTE))
+    clear_refresh_cookie(response)
+    return response
 
 
 def _revoke_discord_token(access_token: str) -> None:
@@ -231,8 +245,14 @@ def is_safe_url(target):
 
 @auth_bp.route("/callback/", methods=["GET"])
 def callback():
-    """Handle Discord OAuth2 callback and create user session."""
+    """Handle Discord OAuth2 callback and create user session.
+
+    While the Jinja pages and the Vue front coexist, the same login also opens
+    the front's API session (refresh cookie), so moving between a Jinja page
+    and a migrated one never asks to log in again.
+    """
     token = oauth.discord.authorize_access_token()
+    issued = None
     if token:
         resp = oauth.discord.get("users/@me", token=token)
         resp.raise_for_status()
@@ -248,7 +268,12 @@ def callback():
             )
         session.update(session_fields(user))
         session["_discord_token"] = dict(token)
+        issued = ApiAuthService().open_session_for(user)
+        session[API_SESSION_KEY] = issued.family_id
     redirect_url = session.pop("next_url", url_for(SEARCH_GAMES_ROUTE))
     if not is_safe_url(redirect_url):
         redirect_url = url_for(SEARCH_GAMES_ROUTE)
-    return redirect(redirect_url)
+    response = redirect(redirect_url)
+    if issued is not None:
+        set_refresh_cookie(response, issued.token)
+    return response

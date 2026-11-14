@@ -1,0 +1,29 @@
+# Browser end-to-end stack (Playwright suite in e2e/), isolated from the dev
+# stack: own project name, so its own containers and volumes (a fresh
+# database), and no host ports but the app's.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --wait app
+#   npm run test:e2e
+#   docker compose -f docker-compose.yml -f docker-compose.e2e.yml down -v
+#
+# QM_E2E=1 registers `flask e2e-seed` (qm/e2e.py): fixture users, badges and an
+# API session, with no real Discord login.
+name: questmaster-e2e
+
+services:
+  app:
+    ports: !override
+      - "8100:8000"
+    environment:
+      - TAG=${TAG}
+      - POSTGRES_HOST=db
+      - REDIS_HOST=redis
+      - QM_E2E=1
+      # Plain HTTP on localhost: no Secure cookies (named qm_refresh, unprefixed).
+      - QM_SESSION_COOKIE_SECURE=0
+      - QUESTMASTER_BASE_URL=http://localhost:8100
+      - QM_API_TRUSTED_ORIGINS=http://localhost:8100
+  db:
+    ports: !reset []
+  redis:
+    ports: !reset []

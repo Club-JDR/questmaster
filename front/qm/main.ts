@@ -1,0 +1,17 @@
+// Phosphor icon fonts, as on the Jinja pages (assets/js/main.js).
+import "@phosphor-icons/web/regular";
+import "@phosphor-icons/web/bold";
+import "@phosphor-icons/web/fill";
+import "./main.css";
+
+import { createApp } from "vue";
+
+import { installRouteA11y } from "@shared/a11y";
+
+import App from "./App.vue";
+import { makeRouter } from "./router";
+
+const router = makeRouter();
+const app = createApp(App).use(router);
+const shell = app.mount("#app") as unknown as { announce: (message: string) => void };
+installRouteA11y(router, (message) => shell.announce(message));

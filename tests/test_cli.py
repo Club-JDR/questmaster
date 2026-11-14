@@ -22,7 +22,6 @@ class TestClearCacheTarget:
             ("systems", "core.services.system.SystemService.clear_cache"),
             ("vtts", "core.services.vtt.VttService.clear_cache"),
             ("club-stats", "core.services.stats.StatsService.invalidate_club"),
-            ("badges", "qm.views.misc.clear_leaderboard_cache"),
             ("stats", "core.services.stats.StatsService.invalidate_all"),
             ("discord", "core.services.discord.DiscordService.clear_cache"),
         ],
@@ -32,6 +31,17 @@ class TestClearCacheTarget:
         with patch(patch_path) as mock_handler:
             clear_cache_target(target)
         mock_handler.assert_called_once_with()
+
+    def test_badges_clears_global_and_event_leaderboards(self):
+        with (
+            patch("core.services.trophy.TrophyService.clear_leaderboard_cache") as global_lb,
+            patch(
+                "core.services.special_event.SpecialEventService.clear_leaderboard_cache"
+            ) as events,
+        ):
+            clear_cache_target("badges")
+        global_lb.assert_called_once_with()
+        events.assert_called_once_with()
 
     def test_unknown_target_raises_validation_error(self):
         with pytest.raises(ValidationError) as exc_info:

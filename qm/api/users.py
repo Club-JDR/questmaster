@@ -21,13 +21,15 @@ game_service = GameService()
 @users_bp.route("/users/me/", methods=["GET"])
 @api_login_required
 def get_current_user():
-    """Get the current authenticated user's profile.
+    """Get the current authenticated user's profile, with live roles and permissions.
+
+    The front builds its navigation from this (GM/admin menus, "Poster une
+    annonce"): roles come from the Discord role cache, not the JWT claims.
 
     Returns:
         JSON user object.
     """
-    user = user_service.get_by_id(g.current_user["sub"])
-    return jsonify(user.to_dict())
+    return jsonify(load_current_user().to_dict())
 
 
 @users_bp.route("/users/search/", methods=["GET"])
