@@ -85,6 +85,7 @@ user_service = UserService()
 
 def _serialize_games(games):
     """Serialize a list of Game ORM objects to dicts with relationships."""
+    game_service.load_history(games)
     return [g.to_dict(include_relationships=True) for g in games]
 
 

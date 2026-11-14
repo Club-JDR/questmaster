@@ -1681,3 +1681,13 @@ class GameService:
             Pagination of matching games.
         """
         return self.repo.search(filters, page, per_page, user_payload)
+
+    def load_history(self, games: list[Game]) -> None:
+        """Load the history (``events``) of a page of games in one query.
+
+        Call it before serialising games with ``to_dict(include_relationships=True)``.
+
+        Args:
+            games: Games returned by this service in the current request.
+        """
+        self.repo.load_history(games)

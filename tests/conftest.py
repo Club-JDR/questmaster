@@ -10,9 +10,11 @@ from dotenv import load_dotenv
 config = load_dotenv()
 
 import os
+from contextlib import contextmanager
 from unittest.mock import patch
 
 import pytest
+from sqlalchemy import event
 
 from core.client.discord import Discord
 from core.extensions import _setup_test_database, db
@@ -102,6 +104,35 @@ def db_session(test_app):
         db.session.session_factory.kw = original_kw
         transaction.rollback()
         connection.close()
+
+
+@pytest.fixture
+def count_queries(test_app):
+    """Count the SQL statements run inside a block, savepoints aside (N+1 tests).
+
+    Usage: ``with count_queries() as statements: client.get(...)``, then
+    ``len(statements)``.
+
+    Returns:
+        A context manager yielding the list of executed SQL statements.
+    """
+
+    @contextmanager
+    def _count():
+        statements: list[str] = []
+
+        def _record(conn, cursor, statement, *args):
+            # The savepoints are the test transaction's (db_session), not the app's.
+            if "SAVEPOINT" not in statement[:30]:
+                statements.append(statement)
+
+        event.listen(db.engine, "before_cursor_execute", _record)
+        try:
+            yield statements
+        finally:
+            event.remove(db.engine, "before_cursor_execute", _record)
+
+    return _count
 
 
 @pytest.fixture(scope="module")

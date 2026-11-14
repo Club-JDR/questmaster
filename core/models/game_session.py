@@ -18,6 +18,8 @@ class GameSession(db.Model, SerializableMixin):
     """
 
     __tablename__ = "game_session"
+    # The calendar and the reminders select sessions by start date.
+    __table_args__ = (db.Index("ix_game_session_start", "start"),)
 
     _exclude_fields = []
     _relationship_fields = []

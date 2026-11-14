@@ -20,6 +20,8 @@ class GameViewer(db.Model, SerializableMixin):
     """
 
     __tablename__ = "game_viewer"
+    # The primary key leads with game_id; "games I follow" looks up by user_id.
+    __table_args__ = (db.Index("ix_game_viewer_user_id", "user_id"),)
 
     _exclude_fields = []
     _relationship_fields = ["game", "user"]

@@ -3,12 +3,41 @@
 from typing import Optional
 
 from sqlalchemy import and_, case, false, func, or_
-from sqlalchemy.orm import joinedload, subqueryload
+from sqlalchemy.orm import joinedload, selectinload, subqueryload
 
 from config.constants import GAME_STATUS_DRAFT
-from core.models import Game, GameViewer, User
+from core.models import Game, GameEvent, GameViewer, User
 from core.repositories.base import BaseRepository, Pagination, paginate_query
 from core.utils.timezone import now_utc
+
+
+def _card_options() -> tuple:
+    """Eager loads for listing games: what a card and ``to_dict()`` read.
+
+    The GM, system, VTT and special event (one row each) are joined; players
+    and sessions come in one ``SELECT ... IN`` per page, so a list costs the
+    same few queries whatever its length.
+
+    Returns:
+        Loader options for ``Query.options()``.
+    """
+    return (
+        joinedload(Game.gm),
+        joinedload(Game.system),
+        joinedload(Game.vtt),
+        joinedload(Game.special_event),
+        selectinload(Game.players),
+        selectinload(Game.sessions),
+    )
+
+
+def _history_options() -> tuple:
+    """Eager loads for a game's history (``events``) and who did each change.
+
+    Returns:
+        Loader options for ``Query.options()``.
+    """
+    return (selectinload(Game.events).joinedload(GameEvent.user),)
 
 
 class GameRepository(BaseRepository[Game]):
@@ -22,8 +51,13 @@ class GameRepository(BaseRepository[Game]):
     search_columns = [Game.name, Game.slug]
 
     def base_query(self):
-        """Return all games ordered by date (most recent first)."""
-        return self.session.query(Game).order_by(Game.date.desc())
+        """Return all games ordered by date (most recent first), players loaded.
+
+        Feeds the admin list, whose rows serialise ``player_ids``.
+        """
+        return (
+            self.session.query(Game).options(selectinload(Game.players)).order_by(Game.date.desc())
+        )
 
     def find_live_with_channel(self) -> list[Game]:
         """Return the open and closed games that have a Discord channel, players loaded.
@@ -106,9 +140,14 @@ class GameRepository(BaseRepository[Game]):
             gm_id: GM user ID.
 
         Returns:
-            List of games GMed by this user.
+            List of games GMed by this user, players loaded.
         """
-        return self.session.query(Game).filter_by(gm_id=gm_id).all()
+        return (
+            self.session.query(Game)
+            .options(selectinload(Game.players))
+            .filter_by(gm_id=gm_id)
+            .all()
+        )
 
     def find_by_player(self, player_id: str) -> list[Game]:
         """Find all games where user is a player.
@@ -117,9 +156,15 @@ class GameRepository(BaseRepository[Game]):
             player_id: Player user ID.
 
         Returns:
-            List of games where user is registered as player.
+            List of games where user is registered as player, players loaded.
         """
-        return self.session.query(Game).join(Game.players).filter(User.id == player_id).all()
+        return (
+            self.session.query(Game)
+            .join(Game.players)
+            .options(selectinload(Game.players))
+            .filter(User.id == player_id)
+            .all()
+        )
 
     def find_by_viewer(self, user_id: str) -> list[Game]:
         """Find all games a user follows as a viewer (spectator).
@@ -128,11 +173,13 @@ class GameRepository(BaseRepository[Game]):
             user_id: Viewer's user ID.
 
         Returns:
-            List of games this user follows as a spectator, regardless of status.
+            List of games this user follows as a spectator, regardless of status,
+            players loaded.
         """
         return (
             self.session.query(Game)
             .join(GameViewer, GameViewer.game_id == Game.id)
+            .options(selectinload(Game.players))
             .filter(GameViewer.user_id == user_id)
             .all()
         )
@@ -275,9 +322,14 @@ class GameRepository(BaseRepository[Game]):
             event_id: Special event ID.
 
         Returns:
-            List of games linked to this special event.
+            List of games linked to this special event, GM loaded.
         """
-        return self.session.query(Game).filter_by(special_event_id=event_id).all()
+        return (
+            self.session.query(Game)
+            .options(joinedload(Game.gm))
+            .filter_by(special_event_id=event_id)
+            .all()
+        )
 
     def query_by_special_event(self, event_id: int) -> Optional[Game]:
         """Return a query object for games linked to a special event.
@@ -390,6 +442,20 @@ class GameRepository(BaseRepository[Game]):
             .first()
         )
 
+    def load_history(self, games: list[Game]) -> None:
+        """Load the ``events`` (and their users) of already loaded games, in one query.
+
+        For full serialisations of a page of games (``to_dict(include_relationships=True)``),
+        which would otherwise read each game's history with its own query.
+
+        Args:
+            games: Games of the current session.
+        """
+        if games:
+            self.session.query(Game).options(*_history_options()).filter(
+                Game.id.in_([game.id for game in games])
+            ).all()
+
     def delete_by_id(self, game_id: int) -> None:
         """Delete game by ID.
 
@@ -455,10 +521,10 @@ class GameRepository(BaseRepository[Game]):
             user_payload: Optional user auth payload for permission filtering.
 
         Returns:
-            Pagination of matching games.
+            Pagination of matching games, with what a game card reads loaded.
         """
         now = now_utc()
-        query = self.session.query(Game)
+        query = self.session.query(Game).options(*_card_options())
 
         # Status filter with permission check. Every requested status the
         # caller isn't allowed to see (e.g. an anonymous visitor requesting

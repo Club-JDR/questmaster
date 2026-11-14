@@ -48,6 +48,13 @@ class Game(db.Model):
     """
 
     __tablename__ = "game"
+    __table_args__ = (
+        # Game lists filter on the status and sort by date; a GM's lists filter on gm_id.
+        db.Index("ix_game_status_date", "status", "date"),
+        db.Index("ix_game_gm_date", "gm_id", "date"),
+        db.Index("ix_game_system_id", "system_id"),
+        db.Index("ix_game_special_event_id", "special_event_id"),
+    )
     COLORS = {"oneshot": 0x198754, "campaign": 0x0D6EFD}
 
     id = db.Column(db.BigInteger(), primary_key=True)
@@ -55,7 +62,7 @@ class Game(db.Model):
     name = db.Column(db.String(), nullable=False)
     type = db.Column("type", Enum(*GAME_TYPES, name="game_type_enum"), nullable=False)
     length = db.Column(db.String(), nullable=False)
-    gm_id = db.Column(db.String(), db.ForeignKey("user.id"), nullable=False, index=True)
+    gm_id = db.Column(db.String(), db.ForeignKey("user.id"), nullable=False)
     gm = db.relationship("User", back_populates="games_gm", foreign_keys=[gm_id])
     system_id = db.Column(db.Integer(), db.ForeignKey("system.id"), nullable=False)
     vtt_id = db.Column(db.Integer(), db.ForeignKey("vtt.id"), nullable=True)

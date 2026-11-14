@@ -123,6 +123,7 @@ def get_my_games():
     }
 
     result = game_service.search(filters, page, per_page, user_payload)
+    game_service.load_history(result.items)
     return paginated_response(
         [game.to_dict(include_relationships=True) for game in result.items],
         result.total,
@@ -162,6 +163,7 @@ def get_my_gm_games():
     }
 
     result = game_service.search(filters, page, per_page, user_payload)
+    game_service.load_history(result.items)
     return paginated_response(
         [game.to_dict(include_relationships=True) for game in result.items],
         result.total,
