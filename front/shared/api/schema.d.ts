@@ -1214,7 +1214,40 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Edit a member (`users.view`)
+         * @description Display name, posting right, "no longer a player" date.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Discord user id */
+                    userId: components["parameters"]["UserId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AdminUserWrite"];
+                };
+            };
+            responses: {
+                /** @description The updated user */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["User"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
         trace?: never;
     };
     "/users/{userId}/badges/": {
@@ -3209,6 +3242,865 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/discord/categories/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Game categories and their fill level (`channel.manage`) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The tracked categories */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Category"][];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /**
+         * Create a category on Discord for a game type (`channel.manage`)
+         * @description Named from the type's template with the next sequence number.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        type: "oneshot" | "campaign";
+                    };
+                };
+            };
+            responses: {
+                /** @description The created category */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Category"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                /** @description Discord refused the request (`DISCORD_API_ERROR`) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/discord/categories/reconcile/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Re-count each category's channels on Discord (`channel.manage`) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The corrected sizes (empty when all matched) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            corrections: {
+                                id: string;
+                                old: number;
+                                new: number;
+                            }[];
+                        };
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                /** @description Discord refused the request (`DISCORD_API_ERROR`) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/discord/categories/{categoryId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stop tracking a category (`channel.manage`)
+         * @description The Discord category itself is left alone.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Discord category id */
+                    categoryId: components["parameters"]["CategoryId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No longer tracked */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Correct a category's type or size (`channel.manage`) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Discord category id */
+                    categoryId: components["parameters"]["CategoryId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        type?: "oneshot" | "campaign";
+                        size?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description The updated category */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Category"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        trace?: never;
+    };
+    "/discord/category-settings/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Category auto-provisioning settings (`channel.manage`) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The settings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CategorySettings"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update the category auto-provisioning settings (`channel.manage`) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CategorySettingsWrite"];
+                };
+            };
+            responses: {
+                /** @description The settings after the change */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CategorySettings"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        trace?: never;
+    };
+    "/discord/tasks/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Discord outbox tasks, newest first (`discord_task.manage`) */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["Page"];
+                    per_page?: components["parameters"]["PerPage"];
+                    status?: "pending" | "done" | "failed" | "cancelled";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page of tasks */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaginatedResponse"] & {
+                            items?: components["schemas"]["DiscordTask"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/discord/tasks/counts/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Number of outbox tasks per status (`discord_task.manage`) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Every status with its count */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            pending: number;
+                            done: number;
+                            failed: number;
+                            cancelled: number;
+                        };
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/discord/tasks/{taskId}/retry/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Requeue a task to run within seconds (`discord_task.manage`)
+         * @description Attempts are reset. A done task is refused (`VALIDATION_ERROR`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    taskId: components["parameters"]["TaskId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The pending task */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DiscordTask"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/discord/tasks/{taskId}/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give up on a pending or failed task (`discord_task.manage`) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    taskId: components["parameters"]["TaskId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The cancelled task */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DiscordTask"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List members (`users.view`) */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["Page"];
+                    per_page?: components["parameters"]["PerPage"];
+                    search?: components["parameters"]["Search"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page of users */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaginatedResponse"] & {
+                            items?: components["schemas"]["User"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{userId}/games/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A member's games as GM, player and spectator (`users.view`) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Discord user id */
+                    userId: components["parameters"]["UserId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The member's games */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserGames"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-logs/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Application log records, newest first (`app_log.view`) */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["Page"];
+                    per_page?: components["parameters"]["PerPage"];
+                    search?: components["parameters"]["Search"];
+                    /** @description Minimum level */
+                    level?: "DEBUG" | "INFO" | "WARNING" | "ERROR" | "CRITICAL";
+                    /** @description ISO 8601 (no offset = UTC) */
+                    start?: string;
+                    /** @description ISO 8601 (no offset = UTC) */
+                    end?: string;
+                    /** @description Logger name substring */
+                    logger?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page of log records */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaginatedResponse"] & {
+                            items?: components["schemas"]["AppLog"][];
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/game-events/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Game event audit trail across all games, newest first (`game_event.view`) */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["Page"];
+                    per_page?: components["parameters"]["PerPage"];
+                    search?: components["parameters"]["Search"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page of game events */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaginatedResponse"] & {
+                            items?: components["schemas"]["GameEvent"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/games/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every game, drafts included, newest first (admin) */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["Page"];
+                    per_page?: components["parameters"]["PerPage"];
+                    search?: components["parameters"]["Search"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page of games */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaginatedResponse"] & {
+                            items?: components["schemas"]["Game"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/games/{gameId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A game for the raw editor (admin) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Game id (the raw editor addresses games by id, their slug being editable) */
+                    gameId: components["parameters"]["GameId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The game with its spectators */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminGame"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Overwrite some of a game's columns as is (admin) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Game id (the raw editor addresses games by id, their slug being editable) */
+                    gameId: components["parameters"]["GameId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AdminGameWrite"];
+                };
+            };
+            responses: {
+                /** @description The game with its spectators */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminGame"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        trace?: never;
+    };
+    "/admin/games/{gameId}/players/{userId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add a player, archived games included (admin)
+         * @description The trusted add (player role required; capacity, status and schedule bypassed). On an archived game it only corrects the record: no Discord access, no status change, no announcement update. Refused with `NOT_A_PLAYER`, `GM_CANNOT_REGISTER` (400) or `DUPLICATE_REGISTRATION` (409).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Game id (the raw editor addresses games by id, their slug being editable) */
+                    gameId: components["parameters"]["GameId"];
+                    /** @description Discord user id */
+                    userId: components["parameters"]["UserId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The game with its spectators */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminGame"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        post?: never;
+        /**
+         * Remove a player, archived games included (admin)
+         * @description On an archived game it only corrects the record (no Discord change).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Game id (the raw editor addresses games by id, their slug being editable) */
+                    gameId: components["parameters"]["GameId"];
+                    /** @description Discord user id */
+                    userId: components["parameters"]["UserId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The game with its spectators */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminGame"];
+                    };
+                };
+                /** @description Not a player of the game (`NOT_REGISTERED`) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/games/{gameId}/viewers/{userId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a spectator's follow (admin)
+         * @description Idempotent.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Game id (the raw editor addresses games by id, their slug being editable) */
+                    gameId: components["parameters"]["GameId"];
+                    /** @description Discord user id */
+                    userId: components["parameters"]["UserId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3758,10 +4650,13 @@ export interface components {
          *         "systems",
          *         "vtts",
          *         "badges"
-         *       ]
+         *       ],
+         *       "role_count": 187
          *     }
          */
         Settings: {
+            /** @description Current guild role count (Discord, cached an hour), to compare with `limits.discord_role_limit` and `operational.role_auto_threshold`; null when Discord cannot be reached */
+            role_count: number | null;
             overrides: components["schemas"]["SettingOverride"][];
             operational: components["schemas"]["OperationalSettings"];
             /** @description Upper bounds of the operational settings */
@@ -3853,6 +4748,217 @@ export interface components {
                 label: string;
             }[];
             grants: components["schemas"]["PermissionGrant"][];
+        };
+        /**
+         * @description A Discord category game channels are filed under
+         * @example {
+         *       "id": "1150000000000000000",
+         *       "type": "oneshot",
+         *       "size": 37
+         *     }
+         */
+        Category: {
+            /** @description Discord category id */
+            id: string;
+            /** @enum {string} */
+            type: "oneshot" | "campaign";
+            /** @description Game channels it holds (as tracked) */
+            size: number;
+        };
+        /**
+         * @example {
+         *       "auto_threshold": 45,
+         *       "channel_limit": 50,
+         *       "name_templates": {
+         *         "oneshot": "One-shots {n}",
+         *         "campaign": "Campagnes {n}"
+         *       }
+         *     }
+         */
+        CategorySettings: {
+            /** @description Fill level from which a fresh category is created by itself */
+            auto_threshold: number;
+            /** @description Discord's cap of channels per category (read-only) */
+            channel_limit: number;
+            /** @description Game type → category name template (`{n}` = sequence number) */
+            name_templates: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * @description Both optional; templates are merged over the current ones
+         * @example {
+         *       "auto_threshold": 40,
+         *       "name_templates": {
+         *         "campaign": "Campagnes — {n}"
+         *       }
+         *     }
+         */
+        CategorySettingsWrite: {
+            auto_threshold?: number;
+            name_templates?: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * @description One action of the Discord outbox
+         * @example {
+         *       "id": 5120,
+         *       "task_type": "grant_game_access",
+         *       "payload": {
+         *         "game_id": 412,
+         *         "user_id": "234567890123456789"
+         *       },
+         *       "game_id": 412,
+         *       "status": "failed",
+         *       "attempts": 8,
+         *       "next_attempt_at": "2026-11-14T08:15:00+00:00",
+         *       "last_error": "403 Missing Permissions",
+         *       "created_at": "2026-11-14T08:00:00+00:00",
+         *       "completed_at": "2026-11-14T09:40:00+00:00",
+         *       "game": {
+         *         "id": 412,
+         *         "slug": "les-masques-de-nyarlathotep-notsag",
+         *         "name": "Les Masques de Nyarlathotep"
+         *       }
+         *     }
+         */
+        DiscordTask: {
+            id: number;
+            /** @description e.g. `grant_game_access`, `game_embed`, `setup_game_resources` */
+            task_type: string;
+            payload: {
+                [key: string]: unknown;
+            };
+            game_id: number | null;
+            /** @enum {string} */
+            status: "pending" | "done" | "failed" | "cancelled";
+            attempts: number;
+            /** Format: date-time */
+            next_attempt_at: string;
+            last_error: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            completed_at: string | null;
+            game: {
+                id: number;
+                slug: string;
+                name: string;
+            } | null;
+        };
+        /**
+         * @description One application log record
+         * @example {
+         *       "id": 88231,
+         *       "timestamp": "2026-11-14T08:12:44+00:00",
+         *       "level": "WARNING",
+         *       "level_no": 30,
+         *       "logger": "core.services.discord_outbox",
+         *       "message": "Discord task 5120 failed (attempt 8)",
+         *       "trace_id": "0b6f0b7e-8f43-4a0e-9b3c-2c3b4f1d2e10",
+         *       "user_id": null,
+         *       "username": null,
+         *       "endpoint": null,
+         *       "impersonator_id": null,
+         *       "impersonator_username": null,
+         *       "module": "discord_outbox",
+         *       "func": "drain",
+         *       "line": 431
+         *     }
+         */
+        AppLog: {
+            id: number;
+            /** Format: date-time */
+            timestamp: string;
+            level: string;
+            level_no: number;
+            logger: string | null;
+            message: string | null;
+            trace_id?: string | null;
+            user_id?: string | null;
+            username?: string | null;
+            endpoint?: string | null;
+            impersonator_id?: string | null;
+            impersonator_username?: string | null;
+            module?: string | null;
+            func?: string | null;
+            line?: number | null;
+        };
+        /**
+         * @description Body of `PATCH /users/{userId}/` (any subset)
+         * @example {
+         *       "can_post_games": false
+         *     }
+         */
+        AdminUserWrite: {
+            name?: string;
+            can_post_games?: boolean;
+            /**
+             * Format: date-time
+             * @description When the member stopped being a player (no offset = UTC)
+             */
+            not_player_as_of?: string | null;
+        };
+        /**
+         * @example {
+         *       "gm": [],
+         *       "player": [],
+         *       "viewer": []
+         *     }
+         */
+        UserGames: {
+            gm: components["schemas"]["Game"][];
+            player: components["schemas"]["Game"][];
+            viewer: components["schemas"]["Game"][];
+        };
+        /** @description A game for the raw editor */
+        AdminGame: components["schemas"]["GameDetail"] & {
+            viewers: components["schemas"]["PublicUser"][];
+        };
+        /**
+         * @description Body of `PATCH /admin/games/{gameId}/`: any subset of the game's columns, written as is (no slug regeneration, no Discord sync). `classification` and `ambience` are the stored shapes; an offset-less `date` is Europe/Paris wall clock.
+         * @example {
+         *       "status": "closed",
+         *       "channel": "1160000000000000000"
+         *     }
+         */
+        AdminGameWrite: {
+            name?: string;
+            slug?: string;
+            /** @enum {string} */
+            type?: "oneshot" | "campaign";
+            length?: string;
+            gm_id?: string;
+            system_id?: number;
+            vtt_id?: number | null;
+            special_event_id?: number | null;
+            description?: string;
+            restriction?: string;
+            restriction_tags?: string | null;
+            party_size?: number;
+            party_selection?: boolean;
+            open_to_viewers?: boolean;
+            xp?: string | null;
+            /** Format: date-time */
+            date?: string;
+            session_length?: number;
+            frequency?: string | null;
+            characters?: string | null;
+            classification?: {
+                [key: string]: number;
+            } | null;
+            ambience?: string[];
+            complement?: string | null;
+            img?: string | null;
+            /** @description Discord channel id */
+            channel?: string | null;
+            /** @description Discord announcement message id */
+            msg_id?: string | null;
+            /** @description Discord role id */
+            role?: string | null;
+            /** @enum {string} */
+            status?: "draft" | "open" | "closed" | "archived";
         };
         /**
          * @example {
@@ -4376,6 +5482,14 @@ export interface components {
         /** @description Discord channel id */
         ChannelId: string;
         GrantId: number;
+        /** @description Discord category id */
+        CategoryId: string;
+        TaskId: number;
+        /** @description Game id (the raw editor addresses games by id, their slug being editable) */
+        GameId: number;
+        Page: number;
+        PerPage: number;
+        Search: string;
     };
     requestBodies: never;
     headers: never;

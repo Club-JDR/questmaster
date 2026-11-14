@@ -13,7 +13,10 @@ registration in ``qm/views/__init__.py``).
 from flask import Blueprint
 
 from core.extensions import csrf
+from qm.api.admin_games import admin_games_bp
+from qm.api.audit import audit_bp
 from qm.api.auth import auth_bp
+from qm.api.discord_admin import discord_admin_bp
 from qm.api.discord_messages import discord_messages_bp
 from qm.api.errors import register_error_handlers
 from qm.api.games import games_bp
@@ -46,6 +49,9 @@ SUB_BLUEPRINTS = (
     discord_messages_bp,
     settings_bp,
     permissions_bp,
+    discord_admin_bp,
+    audit_bp,
+    admin_games_bp,
 )
 
 

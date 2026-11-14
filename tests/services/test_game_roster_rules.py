@@ -15,6 +15,7 @@ from core.exceptions import (
     GameFullError,
     ValidationError,
 )
+from core.models import DiscordTask
 
 
 @pytest.fixture
@@ -179,6 +180,56 @@ class TestRemovePlayer:
 
         assert exc.value.code == "GAME_ARCHIVED"
         assert regular_user in sample_game.players
+
+
+def _tasks(db_session, game):
+    return db_session.query(DiscordTask).filter_by(game_id=game.id).count()
+
+
+class TestArchivedRosterCorrection:
+    """``allow_archived``: an admin fixes an archived game's roster, record only."""
+
+    def _archive(self, db_session, game, party_size=4):
+        game.status = "archived"
+        game.channel = "deleted_channel"
+        game.role = "deleted_role"
+        game.party_size = party_size
+        db_session.commit()
+
+    def test_add_keeps_it_archived_without_discord(
+        self, db_session, sample_game, regular_user, game_service, player_roles
+    ):
+        self._archive(db_session, sample_game, party_size=1)
+        before = _tasks(db_session, sample_game)
+
+        game = game_service.add_player(sample_game.slug, regular_user.id, allow_archived=True)
+
+        assert regular_user in game.players
+        assert game.status == "archived"  # full, but never auto-closed
+        assert _tasks(db_session, sample_game) == before
+
+    def test_remove_without_discord(
+        self, db_session, sample_game, regular_user, game_service, player_roles
+    ):
+        self._archive(db_session, sample_game)
+        sample_game.players.append(regular_user)
+        db_session.commit()
+        before = _tasks(db_session, sample_game)
+
+        game = game_service.remove_player(sample_game.slug, regular_user.id, allow_archived=True)
+
+        assert regular_user not in game.players
+        assert game.status == "archived"
+        assert _tasks(db_session, sample_game) == before
+
+    def test_other_rules_still_apply(
+        self, db_session, sample_game, regular_user, game_service, player_roles
+    ):
+        self._archive(db_session, sample_game)
+        player_roles.add(regular_user.id)
+        with pytest.raises(ValidationError) as exc:
+            game_service.add_player(sample_game.slug, regular_user.id, allow_archived=True)
+        assert exc.value.code == "NOT_A_PLAYER"
 
 
 class TestStatusGuards:

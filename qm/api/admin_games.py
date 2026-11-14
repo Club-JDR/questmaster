@@ -1,0 +1,155 @@
+"""Games administration (admins only, as the admin's games section).
+
+The raw field editor (``GameService.admin_update``: any column, slug, status and
+Discord ids included, no Discord sync), the roster override (an archived game's
+players too, as a record-only correction) and spectator moderation. Everyday
+game actions stay on ``/games/<slug>/…`` (an admin passes their GM-or-admin
+checks): editing through ``PATCH /games/<slug>/``, deletion through
+``DELETE /games/<slug>/``.
+"""
+
+from flask import Blueprint, jsonify, request
+
+from core.services.game import GameService
+from qm.api.auth import api_admin_required
+from qm.api.games import game_detail
+from qm.api.pagination import paginated_response, parse_pagination_args
+from qm.api.schemas import admin_game_schema, load_json_body
+
+admin_games_bp = Blueprint("api_admin_games", __name__, url_prefix="/admin/games")
+
+game_service = GameService()
+
+
+def _admin_game(game) -> dict:
+    """Serialise a game for the admin editor: its detail plus its spectators.
+
+    Args:
+        game: Game instance.
+
+    Returns:
+        The ``GameDetail`` fields and ``viewers`` (public users).
+    """
+    return {
+        **game_detail(game, game_service),
+        "viewers": [v.user.to_public_dict() for v in game_service.list_viewers(game.id)],
+    }
+
+
+@admin_games_bp.route("/", methods=["GET"])
+@api_admin_required
+def list_games():
+    """List every game (drafts included), newest first, paginated.
+
+    Query parameters:
+        page, per_page: Pagination.
+        search: Matched against the name and the slug.
+
+    Returns:
+        Paginated JSON envelope of games.
+    """
+    page, per_page = parse_pagination_args()
+    pagination = game_service.list_paginated(
+        page=page, per_page=per_page, search=(request.args.get("search") or "").strip() or None
+    )
+    return paginated_response(
+        [game.to_dict() for game in pagination.items], pagination.total, page, per_page
+    )
+
+
+@admin_games_bp.route("/<int:game_id>/", methods=["GET"])
+@api_admin_required
+def get_game(game_id):
+    """Get a game for the raw editor (by id: the slug is editable there).
+
+    Args:
+        game_id: Game ID.
+
+    Returns:
+        JSON game detail with its spectators.
+
+    Raises:
+        NotFoundError: If the game does not exist.
+    """
+    return jsonify(_admin_game(game_service.get_by_id(game_id)))
+
+
+@admin_games_bp.route("/<int:game_id>/", methods=["PATCH"])
+@api_admin_required
+def update_game(game_id):
+    """Overwrite some of a game's columns as is (no slug regeneration, no Discord sync).
+
+    Args:
+        game_id: Game ID.
+
+    Returns:
+        JSON game detail with its spectators.
+
+    Raises:
+        NotFoundError: If the game does not exist.
+        ValidationError: If the body is invalid or ``gm_id`` is an unknown user.
+    """
+    data = load_json_body(admin_game_schema, partial=True)
+    return jsonify(_admin_game(game_service.admin_update(game_id, data)))
+
+
+@admin_games_bp.route("/<int:game_id>/players/<user_id>/", methods=["PUT"])
+@api_admin_required
+def add_player(game_id, user_id):
+    """Add a player (trusted add, archived games included: record only, no Discord access).
+
+    Args:
+        game_id: Game ID.
+        user_id: Discord user ID (a user row is created for an unknown id).
+
+    Returns:
+        JSON game detail with its spectators.
+
+    Raises:
+        NotFoundError: If the game does not exist.
+        ValidationError: ``NOT_A_PLAYER`` or ``GM_CANNOT_REGISTER``.
+        DuplicateRegistrationError: If the user is already registered.
+    """
+    game = game_service.get_by_id(game_id)
+    return jsonify(_admin_game(game_service.add_player(game.slug, user_id, allow_archived=True)))
+
+
+@admin_games_bp.route("/<int:game_id>/players/<user_id>/", methods=["DELETE"])
+@api_admin_required
+def remove_player(game_id, user_id):
+    """Remove a player (archived games included: record only, no Discord access change).
+
+    Args:
+        game_id: Game ID.
+        user_id: Discord user ID.
+
+    Returns:
+        JSON game detail with its spectators.
+
+    Raises:
+        NotFoundError: If the game does not exist.
+        ValidationError: ``NOT_REGISTERED`` if the user is not a player.
+    """
+    game = game_service.get_by_id(game_id)
+    return jsonify(
+        _admin_game(game_service.remove_player(game.slug, user_id, allow_archived=True))
+    )
+
+
+@admin_games_bp.route("/<int:game_id>/viewers/<user_id>/", methods=["DELETE"])
+@api_admin_required
+def remove_viewer(game_id, user_id):
+    """Remove a spectator's follow (idempotent).
+
+    Args:
+        game_id: Game ID.
+        user_id: Discord user ID of the spectator.
+
+    Returns:
+        Empty 204 response.
+
+    Raises:
+        NotFoundError: If the game does not exist.
+    """
+    game_service.unfollow(game_service.get_by_id(game_id).slug, user_id)
+    return "", 204

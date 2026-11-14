@@ -99,6 +99,40 @@ components:
       schema:
         type: integer
 
+    CategoryId:
+      in: path
+      name: categoryId
+      required: true
+      description: Discord category id
+      schema:
+        type: string
+        pattern: "^[0-9]+$"
+    TaskId:
+      in: path
+      name: taskId
+      required: true
+      schema:
+        type: integer
+    GameId:
+      in: path
+      name: gameId
+      required: true
+      description: Game id (the raw editor addresses games by id, their slug being editable)
+      schema:
+        type: integer
+    Page:
+      in: query
+      name: page
+      schema: {type: integer, minimum: 1, default: 1}
+    PerPage:
+      in: query
+      name: per_page
+      schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+    Search:
+      in: query
+      name: search
+      schema: {type: string}
+
   responses:
     GameDetail:
       description: The updated game, with its relationships
@@ -867,8 +901,14 @@ components:
 
     Settings:
       type: object
-      required: [overrides, operational, limits, cache_targets]
+      required: [overrides, operational, limits, cache_targets, role_count]
       properties:
+        role_count:
+          type: [integer, "null"]
+          description: >-
+            Current guild role count (Discord, cached an hour), to compare with
+            `limits.discord_role_limit` and `operational.role_auto_threshold`;
+            null when Discord cannot be reached
         overrides:
           type: array
           items:
@@ -893,6 +933,7 @@ components:
         limits: {discord_role_limit: 250, dashboard_limit_max: 30, games_per_page_max: 60,
                  profile_refresh_batch_size_max: 100}
         cache_targets: [all, systems, vtts, badges]
+        role_count: 187
 
     SettingsWrite:
       type: object
@@ -982,6 +1023,237 @@ components:
           - {id: 4, permission_key: moderation.manage, subject_type: role,
              subject_id: "1100000000000000000", subject_label: Modération,
              granted_by_id: "234567890123456789", created_at: "2026-10-01T12:00:00"}
+
+    Category:
+      type: object
+      description: A Discord category game channels are filed under
+      required: [id, type, size]
+      properties:
+        id:
+          type: string
+          description: Discord category id
+        type:
+          type: string
+          enum: [oneshot, campaign]
+        size:
+          type: integer
+          description: Game channels it holds (as tracked)
+      example:
+        id: "1150000000000000000"
+        type: oneshot
+        size: 37
+
+    CategorySettings:
+      type: object
+      required: [auto_threshold, channel_limit, name_templates]
+      properties:
+        auto_threshold:
+          type: integer
+          description: Fill level from which a fresh category is created by itself
+        channel_limit:
+          type: integer
+          description: Discord's cap of channels per category (read-only)
+        name_templates:
+          type: object
+          description: Game type → category name template (`{n}` = sequence number)
+          additionalProperties:
+            type: string
+      example:
+        auto_threshold: 45
+        channel_limit: 50
+        name_templates: {oneshot: "One-shots {n}", campaign: "Campagnes {n}"}
+
+    CategorySettingsWrite:
+      type: object
+      description: Both optional; templates are merged over the current ones
+      properties:
+        auto_threshold:
+          type: integer
+          minimum: 1
+        name_templates:
+          type: object
+          additionalProperties:
+            type: string
+      example:
+        auto_threshold: 40
+        name_templates: {campaign: "Campagnes — {n}"}
+
+    DiscordTask:
+      type: object
+      description: One action of the Discord outbox
+      required: [id, task_type, payload, game_id, status, attempts, next_attempt_at, last_error,
+                 created_at, completed_at, game]
+      properties:
+        id:
+          type: integer
+        task_type:
+          type: string
+          description: e.g. `grant_game_access`, `game_embed`, `setup_game_resources`
+        payload:
+          type: object
+          additionalProperties: true
+        game_id:
+          type: [integer, "null"]
+        status:
+          type: string
+          enum: [pending, done, failed, cancelled]
+        attempts:
+          type: integer
+        next_attempt_at:
+          type: string
+          format: date-time
+        last_error:
+          type: [string, "null"]
+        created_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: [string, "null"]
+          format: date-time
+        game:
+          oneOf:
+            - type: object
+              required: [id, slug, name]
+              properties:
+                id: {type: integer}
+                slug: {type: string}
+                name: {type: string}
+            - type: "null"
+      example:
+        id: 5120
+        task_type: grant_game_access
+        payload: {game_id: 412, user_id: "234567890123456789"}
+        game_id: 412
+        status: failed
+        attempts: 8
+        next_attempt_at: "2026-11-14T08:15:00+00:00"
+        last_error: "403 Missing Permissions"
+        created_at: "2026-11-14T08:00:00+00:00"
+        completed_at: "2026-11-14T09:40:00+00:00"
+        game: {id: 412, slug: les-masques-de-nyarlathotep-notsag, name: Les Masques de Nyarlathotep}
+
+    AppLog:
+      type: object
+      description: One application log record
+      required: [id, timestamp, level, level_no, logger, message]
+      properties:
+        id: {type: integer}
+        timestamp: {type: string, format: date-time}
+        level: {type: string}
+        level_no: {type: integer}
+        logger: {type: [string, "null"]}
+        message: {type: [string, "null"]}
+        trace_id: {type: [string, "null"]}
+        user_id: {type: [string, "null"]}
+        username: {type: [string, "null"]}
+        endpoint: {type: [string, "null"]}
+        impersonator_id: {type: [string, "null"]}
+        impersonator_username: {type: [string, "null"]}
+        module: {type: [string, "null"]}
+        func: {type: [string, "null"]}
+        line: {type: [integer, "null"]}
+      example:
+        id: 88231
+        timestamp: "2026-11-14T08:12:44+00:00"
+        level: WARNING
+        level_no: 30
+        logger: core.services.discord_outbox
+        message: Discord task 5120 failed (attempt 8)
+        trace_id: 0b6f0b7e-8f43-4a0e-9b3c-2c3b4f1d2e10
+        user_id: null
+        username: null
+        endpoint: null
+        impersonator_id: null
+        impersonator_username: null
+        module: discord_outbox
+        func: drain
+        line: 431
+
+    AdminUserWrite:
+      type: object
+      description: Body of `PATCH /users/{userId}/` (any subset)
+      properties:
+        name:
+          type: string
+          minLength: 1
+        can_post_games:
+          type: boolean
+        not_player_as_of:
+          type: [string, "null"]
+          format: date-time
+          description: When the member stopped being a player (no offset = UTC)
+      example:
+        can_post_games: false
+
+    UserGames:
+      type: object
+      required: [gm, player, viewer]
+      properties:
+        gm:
+          type: array
+          items: {$ref: "#/components/schemas/Game"}
+        player:
+          type: array
+          items: {$ref: "#/components/schemas/Game"}
+        viewer:
+          type: array
+          items: {$ref: "#/components/schemas/Game"}
+      example: {gm: [], player: [], viewer: []}
+
+    AdminGame:
+      description: A game for the raw editor
+      allOf:
+        - $ref: "#/components/schemas/GameDetail"
+        - type: object
+          required: [viewers]
+          properties:
+            viewers:
+              type: array
+              items:
+                $ref: "#/components/schemas/PublicUser"
+
+    AdminGameWrite:
+      type: object
+      description: >-
+        Body of `PATCH /admin/games/{gameId}/`: any subset of the game's columns,
+        written as is (no slug regeneration, no Discord sync). `classification`
+        and `ambience` are the stored shapes; an offset-less `date` is
+        Europe/Paris wall clock.
+      properties:
+        name: {type: string}
+        slug: {type: string, pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$"}
+        type: {type: string, enum: [oneshot, campaign]}
+        length: {type: string}
+        gm_id: {type: string, pattern: "^[0-9]+$"}
+        system_id: {type: integer}
+        vtt_id: {type: [integer, "null"]}
+        special_event_id: {type: [integer, "null"]}
+        description: {type: string}
+        restriction: {type: string}
+        restriction_tags: {type: [string, "null"]}
+        party_size: {type: integer, minimum: 1}
+        party_selection: {type: boolean}
+        open_to_viewers: {type: boolean}
+        xp: {type: [string, "null"]}
+        date: {type: string, format: date-time}
+        session_length: {type: number}
+        frequency: {type: [string, "null"]}
+        characters: {type: [string, "null"]}
+        classification:
+          type: [object, "null"]
+          additionalProperties: {type: integer}
+        ambience:
+          type: array
+          items: {type: string}
+        complement: {type: [string, "null"]}
+        img: {type: [string, "null"]}
+        channel: {type: [string, "null"], description: Discord channel id}
+        msg_id: {type: [string, "null"], description: Discord announcement message id}
+        role: {type: [string, "null"], description: Discord role id}
+        status: {type: string, enum: [draft, open, closed, archived]}
+      example:
+        status: closed
+        channel: "1160000000000000000"
 
     System:
       type: object
@@ -2222,6 +2494,31 @@ paths:
                 $ref: "#/components/schemas/User"
         "404":
           description: User not found
+    patch:
+      summary: Edit a member (`users.view`)
+      description: Display name, posting right, "no longer a player" date.
+      tags: [Users]
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminUserWrite"
+      responses:
+        "200":
+          description: The updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /users/{userId}/badges/:
     get:
@@ -3413,3 +3710,489 @@ paths:
           description: Revoked
         "403":
           $ref: "#/components/responses/Forbidden"
+
+  # ---- Discord categories (channel.manage) and outbox (discord_task.manage) ----
+  /discord/categories/:
+    get:
+      summary: Game categories and their fill level (`channel.manage`)
+      tags: [Discord Admin]
+      responses:
+        "200":
+          description: The tracked categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Create a category on Discord for a game type (`channel.manage`)
+      description: Named from the type's template with the next sequence number.
+      tags: [Discord Admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type]
+              properties:
+                type: {type: string, enum: [oneshot, campaign]}
+              example: {type: oneshot}
+      responses:
+        "201":
+          description: The created category
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "502":
+          description: Discord refused the request (`DISCORD_API_ERROR`)
+
+  /discord/categories/reconcile/:
+    post:
+      summary: Re-count each category's channels on Discord (`channel.manage`)
+      tags: [Discord Admin]
+      responses:
+        "200":
+          description: The corrected sizes (empty when all matched)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [corrections]
+                properties:
+                  corrections:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, old, new]
+                      properties:
+                        id: {type: string}
+                        old: {type: integer}
+                        new: {type: integer}
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "502":
+          description: Discord refused the request (`DISCORD_API_ERROR`)
+
+  /discord/categories/{categoryId}/:
+    patch:
+      summary: Correct a category's type or size (`channel.manage`)
+      tags: [Discord Admin]
+      parameters:
+        - $ref: "#/components/parameters/CategoryId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                type: {type: string, enum: [oneshot, campaign]}
+                size: {type: integer, minimum: 0}
+              example: {size: 12}
+      responses:
+        "200":
+          description: The updated category
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      summary: Stop tracking a category (`channel.manage`)
+      description: The Discord category itself is left alone.
+      tags: [Discord Admin]
+      parameters:
+        - $ref: "#/components/parameters/CategoryId"
+      responses:
+        "204":
+          description: No longer tracked
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /discord/category-settings/:
+    get:
+      summary: Category auto-provisioning settings (`channel.manage`)
+      tags: [Discord Admin]
+      responses:
+        "200":
+          description: The settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategorySettings"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    patch:
+      summary: Update the category auto-provisioning settings (`channel.manage`)
+      tags: [Discord Admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategorySettingsWrite"
+      responses:
+        "200":
+          description: The settings after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategorySettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /discord/tasks/:
+    get:
+      summary: Discord outbox tasks, newest first (`discord_task.manage`)
+      tags: [Discord Admin]
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - in: query
+          name: status
+          schema: {type: string, enum: [pending, done, failed, cancelled]}
+      responses:
+        "200":
+          description: A page of tasks
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/DiscordTask"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /discord/tasks/counts/:
+    get:
+      summary: Number of outbox tasks per status (`discord_task.manage`)
+      tags: [Discord Admin]
+      responses:
+        "200":
+          description: Every status with its count
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pending, done, failed, cancelled]
+                properties:
+                  pending: {type: integer}
+                  done: {type: integer}
+                  failed: {type: integer}
+                  cancelled: {type: integer}
+                example: {pending: 2, done: 15203, failed: 1, cancelled: 4}
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /discord/tasks/{taskId}/retry/:
+    post:
+      summary: Requeue a task to run within seconds (`discord_task.manage`)
+      description: Attempts are reset. A done task is refused (`VALIDATION_ERROR`).
+      tags: [Discord Admin]
+      parameters:
+        - $ref: "#/components/parameters/TaskId"
+      responses:
+        "200":
+          description: The pending task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiscordTask"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /discord/tasks/{taskId}/cancel/:
+    post:
+      summary: Give up on a pending or failed task (`discord_task.manage`)
+      tags: [Discord Admin]
+      parameters:
+        - $ref: "#/components/parameters/TaskId"
+      responses:
+        "200":
+          description: The cancelled task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiscordTask"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ---- Users administration (users.view) ----
+  /users/:
+    get:
+      summary: List members (`users.view`)
+      tags: [Users]
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Search"
+      responses:
+        "200":
+          description: A page of users
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/User"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /users/{userId}/games/:
+    get:
+      summary: A member's games as GM, player and spectator (`users.view`)
+      tags: [Users]
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      responses:
+        "200":
+          description: The member's games
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserGames"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ---- Audit (app_log.view, game_event.view) ----
+  /app-logs/:
+    get:
+      summary: Application log records, newest first (`app_log.view`)
+      tags: [Audit]
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Search"
+        - in: query
+          name: level
+          description: Minimum level
+          schema: {type: string, enum: [DEBUG, INFO, WARNING, ERROR, CRITICAL]}
+        - in: query
+          name: start
+          description: ISO 8601 (no offset = UTC)
+          schema: {type: string, format: date-time}
+        - in: query
+          name: end
+          description: ISO 8601 (no offset = UTC)
+          schema: {type: string, format: date-time}
+        - in: query
+          name: logger
+          description: Logger name substring
+          schema: {type: string}
+      responses:
+        "200":
+          description: A page of log records
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/AppLog"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /game-events/:
+    get:
+      summary: Game event audit trail across all games, newest first (`game_event.view`)
+      tags: [Audit]
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Search"
+      responses:
+        "200":
+          description: A page of game events
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/GameEvent"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  # ---- Games administration (admin) ----
+  /admin/games/:
+    get:
+      summary: Every game, drafts included, newest first (admin)
+      tags: [Games Admin]
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Search"
+      responses:
+        "200":
+          description: A page of games
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Game"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /admin/games/{gameId}/:
+    get:
+      summary: A game for the raw editor (admin)
+      tags: [Games Admin]
+      parameters:
+        - $ref: "#/components/parameters/GameId"
+      responses:
+        "200":
+          description: The game with its spectators
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminGame"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      summary: Overwrite some of a game's columns as is (admin)
+      tags: [Games Admin]
+      parameters:
+        - $ref: "#/components/parameters/GameId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminGameWrite"
+      responses:
+        "200":
+          description: The game with its spectators
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminGame"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /admin/games/{gameId}/players/{userId}/:
+    put:
+      summary: Add a player, archived games included (admin)
+      description: >-
+        The trusted add (player role required; capacity, status and schedule
+        bypassed). On an archived game it only corrects the record: no Discord
+        access, no status change, no announcement update. Refused with
+        `NOT_A_PLAYER`, `GM_CANNOT_REGISTER` (400) or `DUPLICATE_REGISTRATION` (409).
+      tags: [Games Admin]
+      parameters:
+        - $ref: "#/components/parameters/GameId"
+        - $ref: "#/components/parameters/UserId"
+      responses:
+        "200":
+          description: The game with its spectators
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminGame"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      summary: Remove a player, archived games included (admin)
+      description: On an archived game it only corrects the record (no Discord change).
+      tags: [Games Admin]
+      parameters:
+        - $ref: "#/components/parameters/GameId"
+        - $ref: "#/components/parameters/UserId"
+      responses:
+        "200":
+          description: The game with its spectators
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminGame"
+        "400":
+          description: Not a player of the game (`NOT_REGISTERED`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /admin/games/{gameId}/viewers/{userId}/:
+    delete:
+      summary: Remove a spectator's follow (admin)
+      description: Idempotent.
+      tags: [Games Admin]
+      parameters:
+        - $ref: "#/components/parameters/GameId"
+        - $ref: "#/components/parameters/UserId"
+      responses:
+        "204":
+          description: Removed
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"

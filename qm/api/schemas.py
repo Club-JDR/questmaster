@@ -1,7 +1,9 @@
 """Marshmallow schemas for validating API request bodies."""
 
+from datetime import timezone
+
 from flask import request
-from marshmallow import EXCLUDE, Schema, fields, validate
+from marshmallow import EXCLUDE, Schema, fields, post_load, validate
 from marshmallow import ValidationError as MarshmallowValidationError
 
 from config.constants import (
@@ -9,6 +11,7 @@ from config.constants import (
     CACHE_TARGET_LABELS,
     GAME_CHAR,
     GAME_FREQUENCIES,
+    GAME_STATUS,
     GAME_TYPES,
     GAME_XP,
     INFRACTION_SEVERITY_LABELS,
@@ -18,6 +21,7 @@ from config.constants import (
 from core.exceptions import ValidationError
 from core.models.permission_grant import PermissionGrant
 from core.permissions import PERMISSION_KEYS
+from core.utils.timezone import to_utc
 
 
 class GameSchema(Schema):
@@ -361,6 +365,110 @@ class PermissionGrantSchema(Schema):
     subject_id = fields.String(required=True, validate=_DISCORD_ID)
 
 
+class CategoryCreateSchema(Schema):
+    """Body of ``POST /discord/categories/``."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    type = fields.String(required=True, validate=validate.OneOf(GAME_TYPES))
+
+
+class CategoryUpdateSchema(Schema):
+    """Body of ``PATCH /discord/categories/<id>/`` (a manual correction)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    type = fields.String(validate=validate.OneOf(GAME_TYPES))
+    size = fields.Integer(validate=validate.Range(min=0))
+
+
+class CategorySettingsSchema(Schema):
+    """Body of ``PATCH /discord/category-settings/`` (both optional)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    auto_threshold = fields.Integer()
+    name_templates = fields.Dict(keys=fields.String(), values=fields.String())
+
+
+class AdminUserSchema(Schema):
+    """Body of ``PATCH /users/<id>/`` (``users.view``)."""
+
+    class Meta:
+        """Ignore unknown keys (roles, username and avatar come from Discord)."""
+
+        unknown = EXCLUDE
+
+    name = TrimmedString(validate=validate.Length(min=1, max=255))
+    can_post_games = fields.Boolean()
+    not_player_as_of = fields.DateTime(allow_none=True)
+
+    @post_load
+    def _naive_utc(self, data, **kwargs):
+        # ``not_player_as_of`` is a naive UTC column.
+        value = data.get("not_player_as_of")
+        if value is not None and value.tzinfo is not None:
+            data["not_player_as_of"] = value.astimezone(timezone.utc).replace(tzinfo=None)
+        return data
+
+
+class AdminGameSchema(Schema):
+    """Body of ``PATCH /admin/games/<id>/``: raw columns, written as is.
+
+    Unlike ``GameSchema``, no form translation: ``classification`` and
+    ``ambience`` are the stored shapes, and the slug, status and Discord ids
+    are editable. An offset-less ``date`` is Europe/Paris wall clock.
+    """
+
+    class Meta:
+        """Ignore unknown keys (relationships, ``id``, ``trophies_awarded``)."""
+
+        unknown = EXCLUDE
+
+    name = TrimmedString(validate=validate.Length(min=1, max=255))
+    slug = fields.String(validate=validate.Regexp(r"^[a-z0-9]+(?:-[a-z0-9]+)*$"))
+    type = fields.String(validate=validate.OneOf(GAME_TYPES))
+    length = TrimmedString(validate=validate.Length(min=1))
+    gm_id = fields.String(validate=_DISCORD_ID)
+    system_id = fields.Integer()
+    vtt_id = fields.Integer(allow_none=True)
+    special_event_id = fields.Integer(allow_none=True)
+    description = fields.String(validate=validate.Length(min=1))
+    restriction = fields.String(validate=validate.OneOf(RESTRICTIONS))
+    restriction_tags = TrimmedString(allow_none=True)
+    party_size = fields.Integer(validate=validate.Range(min=1))
+    party_selection = fields.Boolean()
+    open_to_viewers = fields.Boolean()
+    xp = fields.String(allow_none=True, validate=validate.OneOf(GAME_XP))
+    date = fields.DateTime()
+    session_length = fields.Decimal(places=1, validate=validate.Range(min=0))
+    frequency = fields.String(allow_none=True, validate=validate.OneOf(GAME_FREQUENCIES))
+    characters = fields.String(allow_none=True, validate=validate.OneOf(GAME_CHAR))
+    classification = fields.Dict(keys=fields.String(), values=fields.Integer(), allow_none=True)
+    ambience = fields.List(fields.String(validate=validate.OneOf(AMBIENCES)))
+    complement = TrimmedString(allow_none=True)
+    img = TrimmedString(allow_none=True)
+    channel = TrimmedString(allow_none=True)
+    msg_id = TrimmedString(allow_none=True)
+    role = TrimmedString(allow_none=True)
+    status = fields.String(validate=validate.OneOf(GAME_STATUS))
+
+    @post_load
+    def _utc_date(self, data, **kwargs):
+        if "date" in data:
+            data["date"] = to_utc(data["date"])
+        return data
+
+
 system_schema = SystemSchema()
 vtt_schema = VttSchema()
 special_event_schema = SpecialEventSchema()
@@ -372,6 +480,11 @@ post_channel_schema = PostChannelSchema()
 settings_schema = SettingsSchema()
 cache_clear_schema = CacheClearSchema()
 permission_grant_schema = PermissionGrantSchema()
+category_create_schema = CategoryCreateSchema()
+category_update_schema = CategoryUpdateSchema()
+category_settings_schema = CategorySettingsSchema()
+admin_user_schema = AdminUserSchema()
+admin_game_schema = AdminGameSchema()
 session_schema = SessionSchema()
 publish_schema = PublishSchema()
 archive_schema = ArchiveSchema()

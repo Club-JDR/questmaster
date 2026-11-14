@@ -24,7 +24,6 @@ from core.exceptions import (
 from core.services.game import GameService
 from core.services.special_event import SpecialEventService
 from core.services.system import SystemService
-from core.services.user import UserService
 from core.services.vtt import VttService
 from core.utils.form_parsers import get_ambience, get_classification, parse_restriction_tags
 from qm.views.admin import admin_bp, get_list_params
@@ -33,7 +32,6 @@ from qm.views.auth import admin_only
 game_service = GameService()
 system_service = SystemService()
 vtt_service = VttService()
-user_service = UserService()
 special_event_service = SpecialEventService()
 
 _GAME_NOT_FOUND_MESSAGE = "Annonce introuvable."
@@ -43,6 +41,10 @@ _VALIDATION_MESSAGES_BY_FIELD = {
     "user_id": "Cette personne n'est pas inscrite à cette partie.",
     "gm_id": "Cette personne n'existe pas.",
 }
+_VALIDATION_MESSAGES_BY_CODE = {
+    "NOT_A_PLAYER": "Cette personne n'est pas un·e joueur·euse sur le Discord.",
+    "GM_CANNOT_REGISTER": "Le ou la MJ ne peut pas s'inscrire à sa propre partie.",
+}
 
 
 def _flash_validation_error(error: ValidationError) -> None:
@@ -51,7 +53,7 @@ def _flash_validation_error(error: ValidationError) -> None:
     Args:
         error: The English domain exception raised by the service.
     """
-    message = _VALIDATION_MESSAGES_BY_FIELD.get(
+    message = _VALIDATION_MESSAGES_BY_CODE.get(error.code) or _VALIDATION_MESSAGES_BY_FIELD.get(
         error.field, "Les informations saisies sont invalides."
     )
     flash(message, "danger")
@@ -151,9 +153,9 @@ def edit_game(game_id):
 def add_game_player(game_id):
     """Add a player to a game by Discord ID (admin roster management).
 
-    Mirrors the public "Gérer" modal's add-player flow: the target must hold
-    the Discord player role. The registration is forced (bypasses
-    capacity/status/schedule checks), the trusted admin override.
+    The trusted add of the public "Gérer" modal (player role required;
+    capacity, status and schedule bypassed), also on an archived game, where it
+    only corrects the record (``GameService.add_player(allow_archived=True)``).
     """
     uid = request.form.get("discord_id", "").strip()
     if not uid:
@@ -162,12 +164,7 @@ def add_game_player(game_id):
 
     try:
         game = game_service.get_by_id(game_id)
-        user, _created = user_service.get_or_create(uid)
-        user.refresh_roles()
-        if not user.is_player:
-            flash("Cette personne n'est pas un·e joueur·euse sur le Discord.", "danger")
-            return redirect(url_for(_EDIT_GAME_ENDPOINT, game_id=game_id))
-        game_service.register_player(game.slug, user.id, force=True, skip_schedule_check=True)
+        game_service.add_player(game.slug, uid, allow_archived=True)
         flash("Joueur·euse ajouté·e.", "success")
     except NotFoundError:
         flash(_GAME_NOT_FOUND_MESSAGE, "danger")
@@ -181,10 +178,10 @@ def add_game_player(game_id):
 @admin_bp.route("/games/<int:game_id>/players/<user_id>/remove", methods=["POST"])
 @admin_only
 def remove_game_player(game_id, user_id):
-    """Remove a registered player from a game (admin roster management)."""
+    """Remove a registered player from a game (admin roster management, archived included)."""
     try:
         game = game_service.get_by_id(game_id)
-        game_service.unregister_player(game.slug, user_id)
+        game_service.remove_player(game.slug, user_id, allow_archived=True)
         flash("Joueur·euse retiré·e.", "success")
     except NotFoundError:
         flash(_GAME_NOT_FOUND_MESSAGE, "danger")

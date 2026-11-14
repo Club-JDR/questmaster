@@ -1283,9 +1283,12 @@ class GameService:
             self._validate_registration(locked_game, user, force, skip_schedule_check)
 
             locked_game.players.append(user)
-            self._auto_close_if_full(locked_game)
-            self.outbox.enqueue_grant_access(locked_game, user.id)
-            self.outbox.enqueue_game_embed(locked_game, "register", player=user.id)
+            # An archived game's Discord resources are gone and its status is
+            # final: an admin's after-the-fact roster fix only corrects the record.
+            if locked_game.status != "archived":
+                self._auto_close_if_full(locked_game)
+                self.outbox.enqueue_grant_access(locked_game, user.id)
+                self.outbox.enqueue_game_embed(locked_game, "register", player=user.id)
 
             # A player is a stronger relationship than a spectator follow —
             # drop any lingering viewer follow so the user isn't tracked as
@@ -1340,10 +1343,12 @@ class GameService:
             )
 
         game.players.remove(user)
-        if self._auto_reopen_if_space(game):
-            # Title and register button of the announcement reflect the status.
-            self._enqueue_announcement_refresh(game)
-        self.outbox.enqueue_revoke_access(game, user.id)
+        # Archived: record-only correction (see ``register_player``).
+        if game.status != "archived":
+            if self._auto_reopen_if_space(game):
+                # Title and register button of the announcement reflect the status.
+                self._enqueue_announcement_refresh(game)
+            self.outbox.enqueue_revoke_access(game, user.id)
 
         db.session.commit()
         logger.info(f"User {user.id} removed from Game {game.id}")
@@ -1393,7 +1398,7 @@ class GameService:
             raise GameClosedError("Game is not open for registration.", game_id=game.id)
         return self.register_player(slug, user_id, force=game.party_selection)
 
-    def add_player(self, slug: str, user_id: str) -> Game:
+    def add_player(self, slug: str, user_id: str, allow_archived: bool = False) -> Game:
         """Add a member to a game on behalf of its GM or an admin (trusted add).
 
         The caller's authorization (GM of the game, or admin) is checked by the
@@ -1404,18 +1409,22 @@ class GameService:
         Args:
             slug: Game slug.
             user_id: Discord id of the member to add.
+            allow_archived: Admin override: also correct an archived game's
+                roster (record only: no Discord access, no status change).
 
         Returns:
             Updated Game instance.
 
         Raises:
             NotFoundError: If the game doesn't exist.
-            ValidationError: Code ``GAME_ARCHIVED``, ``GM_CANNOT_REGISTER`` (the
-                game's own GM) or ``NOT_A_PLAYER`` (no Discord player role).
+            ValidationError: Code ``GAME_ARCHIVED`` (unless ``allow_archived``),
+                ``GM_CANNOT_REGISTER`` (the game's own GM) or ``NOT_A_PLAYER`` (no
+                Discord player role).
             DuplicateRegistrationError: If the member is already registered.
         """
         game = self.get_by_slug(slug)
-        self._ensure_not_archived(game)
+        if not allow_archived:
+            self._ensure_not_archived(game)
         if game.gm_id == user_id:
             raise ValidationError(
                 "The GM cannot register to their own game.",
@@ -1434,12 +1443,14 @@ class GameService:
             )
         return self.register_player(slug, user.id, force=True, skip_schedule_check=True)
 
-    def remove_player(self, slug: str, user_id: str) -> Game:
+    def remove_player(self, slug: str, user_id: str, allow_archived: bool = False) -> Game:
         """Remove a player from a game (self-unregistration or a GM/admin removal).
 
         Args:
             slug: Game slug.
             user_id: The player to remove.
+            allow_archived: Admin override: also correct an archived game's
+                roster (record only: no Discord access change).
 
         Returns:
             Updated Game instance.
@@ -1447,9 +1458,10 @@ class GameService:
         Raises:
             NotFoundError: If the game or user doesn't exist.
             ValidationError: Code ``GAME_ARCHIVED`` (the roster of an archived game
-                is final), or if the user is not registered.
+                is final, unless ``allow_archived``), or if the user is not registered.
         """
-        self._ensure_not_archived(self.get_by_slug(slug))
+        if not allow_archived:
+            self._ensure_not_archived(self.get_by_slug(slug))
         return self.unregister_player(slug, user_id)
 
     @staticmethod

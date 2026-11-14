@@ -905,6 +905,41 @@ def test_admin_add_game_player(
     assert target in game.players
 
 
+def test_admin_add_player_to_archived_game(
+    admin_client, db_session, mock_csrf, mock_discord_lookups, default_system
+):
+    """The admin can still correct an archived game's roster."""
+    game = GameFactory(db_session, system_id=default_system.id, status="archived")
+    target = UserFactory(db_session)
+
+    response = admin_client.post(
+        f"/admin/games/{game.id}/players/add",
+        data={"discord_id": target.id},
+        follow_redirects=True,
+    )
+
+    assert "Joueur·euse ajouté·e." in response.get_data(as_text=True)
+    db_session.refresh(game)
+    assert target in game.players
+    assert game.status == "archived"
+
+
+def test_admin_add_non_player_flashes_french_message(
+    admin_client, db_session, mock_csrf, mock_discord_lookups, default_system
+):
+    game = GameFactory(db_session, system_id=default_system.id, status="open")
+    target = UserFactory(db_session)
+    mock_discord_lookups[target.id] = []
+
+    response = admin_client.post(
+        f"/admin/games/{game.id}/players/add",
+        data={"discord_id": target.id},
+        follow_redirects=True,
+    )
+
+    assert "joueur·euse sur le Discord" in response.get_data(as_text=True)
+
+
 def test_admin_remove_game_player(admin_client, db_session, mock_csrf, default_system):
     game = GameFactory(db_session, system_id=default_system.id, status="open")
     player = UserFactory(db_session)

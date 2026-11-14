@@ -6,6 +6,8 @@ page sizes) and the cache panel (``qm.cli.clear_cache_target``, the dispatch
 ``flask clear-cache`` uses).
 """
 
+import logging
+
 from flask import Blueprint, g, jsonify
 
 from config.constants import (
@@ -15,6 +17,8 @@ from config.constants import (
     GAMES_PER_PAGE_MAX,
     PROFILE_REFRESH_BATCH_SIZE_MAX,
 )
+from core.exceptions import DiscordAPIError
+from core.services.discord import DiscordService
 from core.services.setting import SettingsService
 from qm.api.auth import api_admin_required
 from qm.api.schemas import cache_clear_schema, load_json_body, settings_schema
@@ -22,7 +26,10 @@ from qm.cli import clear_cache_target
 
 settings_bp = Blueprint("api_settings", __name__)
 
+logger = logging.getLogger(__name__)
+
 settings_service = SettingsService()
+discord_service = DiscordService()
 
 # Operational setting → name of its SettingsService setter (looked up at call
 # time, so tests can patch the module's ``settings_service``).
@@ -36,11 +43,21 @@ _OPERATIONAL_SETTERS = {
 }
 
 
+def _role_count() -> int | None:
+    """Guild role count (cached an hour by ``DiscordService``), or None if Discord fails."""
+    try:
+        return discord_service.count_roles_cached()
+    except (DiscordAPIError, RuntimeError) as exc:
+        logger.warning(f"Could not fetch guild role count: {exc}")
+        return None
+
+
 def _settings_payload() -> dict:
     """Build the ``Settings`` response.
 
     Returns:
-        The overrides, the operational values with their bounds, and the cache targets.
+        The overrides, the operational values with their bounds, the cache
+        targets and the current guild role count (null when Discord fails).
     """
     return {
         "overrides": settings_service.get_effective(),
@@ -59,6 +76,7 @@ def _settings_payload() -> dict:
             "profile_refresh_batch_size_max": PROFILE_REFRESH_BATCH_SIZE_MAX,
         },
         "cache_targets": ["all", *CACHE_TARGET_LABELS],
+        "role_count": _role_count(),
     }
 
 

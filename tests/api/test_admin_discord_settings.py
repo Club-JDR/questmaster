@@ -176,6 +176,21 @@ class TestSettings:
         assert body["operational"]["games_per_page"] >= 1
         assert body["cache_targets"][0] == "all"
 
+    def test_role_count(self, admin_api):
+        client, headers = admin_api
+        with patch("qm.api.settings.discord_service.count_roles_cached", return_value=187):
+            assert client.get("/api/v1/settings/", headers=headers).get_json()["role_count"] == 187
+
+    def test_role_count_when_discord_fails(self, admin_api):
+        client, headers = admin_api
+        with patch(
+            "qm.api.settings.discord_service.count_roles_cached",
+            side_effect=DiscordAPIError("down", status_code=503),
+        ):
+            response = client.get("/api/v1/settings/", headers=headers)
+        assert response.status_code == 200
+        assert response.get_json()["role_count"] is None
+
     def test_patch_override_and_operational(self, admin_api):
         client, headers = admin_api
         response = client.patch(

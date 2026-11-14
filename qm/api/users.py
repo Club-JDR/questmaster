@@ -1,4 +1,8 @@
-"""User endpoints for the QuestMaster API (profiles, my games, my preferences)."""
+"""User endpoints for the QuestMaster API (profiles, my games, my preferences).
+
+The user administration (list, edit, a member's games) is gated by
+``users.view``, as its admin page.
+"""
 
 from flask import Blueprint, g, jsonify, request
 
@@ -6,9 +10,9 @@ from core.services.game import GameService
 from core.services.trophy import TrophyService
 from core.services.user import UserService
 from qm.api.access import ensure_gm
-from qm.api.auth import api_login_required, load_current_user
+from qm.api.auth import api_login_required, api_permission_required, load_current_user
 from qm.api.pagination import paginated_response, parse_pagination_args
-from qm.api.schemas import load_json_body, preferences_schema
+from qm.api.schemas import admin_user_schema, load_json_body, preferences_schema
 
 users_bp = Blueprint("api_users", __name__)
 
@@ -213,3 +217,72 @@ def update_my_preferences():
     clean = load_json_body(preferences_schema)["game_defaults"]
     data = {_DEFAULTS_FROM_API.get(k, k): v for k, v in clean.items() if v is not None}
     return _defaults_response(user_service.update_game_defaults(user.id, data))
+
+
+# ---------------------------------------------------------------------------
+# Administration (users.view)
+# ---------------------------------------------------------------------------
+
+
+@users_bp.route("/users/", methods=["GET"])
+@api_permission_required("users.view")
+def list_users():
+    """List the members, paginated (``users.view``).
+
+    Query parameters:
+        page, per_page: Pagination.
+        search: Matched against the Discord id and the name.
+
+    Returns:
+        Paginated JSON envelope of users.
+    """
+    page, per_page = parse_pagination_args()
+    pagination = user_service.list_paginated(
+        page=page, per_page=per_page, search=(request.args.get("search") or "").strip() or None
+    )
+    return paginated_response(
+        [user.to_dict() for user in pagination.items], pagination.total, page, per_page
+    )
+
+
+@users_bp.route("/users/<user_id>/", methods=["PATCH"])
+@api_permission_required("users.view")
+def update_user(user_id):
+    """Edit a member's display name, posting right or "no longer a player" date.
+
+    Args:
+        user_id: Discord user ID.
+
+    Returns:
+        JSON updated user.
+
+    Raises:
+        NotFoundError: If the user does not exist.
+        ValidationError: If the body is invalid.
+    """
+    data = load_json_body(admin_user_schema, partial=True)
+    return jsonify(user_service.update(user_id, data).to_dict())
+
+
+@users_bp.route("/users/<user_id>/games/", methods=["GET"])
+@api_permission_required("users.view")
+def get_user_games(user_id):
+    """List a member's games: run as GM, played, followed as a spectator.
+
+    Args:
+        user_id: Discord user ID.
+
+    Returns:
+        JSON ``{"gm": [...], "player": [...], "viewer": [...]}`` of games.
+
+    Raises:
+        NotFoundError: If the user does not exist.
+    """
+    user_service.get_by_id(user_id)
+    return jsonify(
+        {
+            "gm": [game.to_dict() for game in game_service.list_by_gm(user_id)],
+            "player": [game.to_dict() for game in game_service.list_by_player(user_id)],
+            "viewer": [game.to_dict() for game in game_service.list_by_viewer(user_id)],
+        }
+    )
