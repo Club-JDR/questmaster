@@ -1,5 +1,6 @@
 """Repository layer for data access operations."""
 
+from core.repositories.api_refresh_token import ApiRefreshTokenRepository
 from core.repositories.app_log import AppLogRepository
 from core.repositories.base import BaseRepository
 from core.repositories.channel import ChannelRepository
@@ -24,6 +25,7 @@ from core.repositories.user_system_interest import UserSystemInterestRepository
 from core.repositories.vtt import VttRepository
 
 __all__ = [
+    "ApiRefreshTokenRepository",
     "AppLogRepository",
     "BaseRepository",
     "DiscordMessageRepository",

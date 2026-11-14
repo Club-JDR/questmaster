@@ -318,21 +318,13 @@ class DiscordCommandService:
         except _CommandInputError as exc:
             return exc.message
 
-        start_fmt = format_local(start, HUMAN_TIMEFORMAT)
-        end_fmt = format_local(end, HUMAN_TIMEFORMAT)
         try:
-            self.sessions.create(game, start, end, notify=True)
+            self.sessions.create(game, start, end, notify=True, actor_id=user.id)
         except ValidationError:
             return MSG_INVALID_SESSION_DATES
         except SessionConflictError:
             return MSG_SESSION_CONFLICT
 
-        log_game_event(
-            "create-session",
-            game.id,
-            f"Une session a été créée du {start_fmt} au {end_fmt}.",
-            user_id=user.id,
-        )
         logger.info(f"Session {start}/{end} created for Game {game.id} via slash command")
         return MSG_SESSION_ADDED
 
@@ -362,25 +354,14 @@ class DiscordCommandService:
         except _CommandInputError as exc:
             return exc.message
 
-        old_start = format_local(session.start, HUMAN_TIMEFORMAT)
-        old_end = format_local(session.end, HUMAN_TIMEFORMAT)
         try:
-            self.sessions.update(session, new_start, new_end, notify=True)
+            self.sessions.update(session, new_start, new_end, notify=True, actor_id=user.id)
         except ValidationError:
             return MSG_INVALID_SESSION_DATES
         except SessionConflictError:
             return MSG_SESSION_CONFLICT
 
-        new_start_fmt = format_local(session.start, HUMAN_TIMEFORMAT)
-        new_end_fmt = format_local(session.end, HUMAN_TIMEFORMAT)
-        log_game_event(
-            "edit-session",
-            game.id,
-            f"Une session a été éditée : {old_start} → {old_end}, "
-            f"remplacée par {new_start_fmt} → {new_end_fmt}.",
-            user_id=user.id,
-        )
-        logger.info(f"Session {old_start}/{old_end} of Game {game.id} updated via slash command")
+        logger.info(f"Session {session.id} of Game {game.id} updated via slash command")
         return MSG_SESSION_EDITED
 
     def _handle_delete_session(self, game: Game, user: User, payload: dict) -> str:
@@ -396,39 +377,34 @@ class DiscordCommandService:
         if session is None:
             return MSG_SESSION_NOT_FOUND
 
-        start_fmt = format_local(session.start, HUMAN_TIMEFORMAT)
-        end_fmt = format_local(session.end, HUMAN_TIMEFORMAT)
-        self.sessions.delete(session, notify=True)
-        log_game_event(
-            "delete-session",
-            game.id,
-            f"Une session a été supprimée du {start_fmt} au {end_fmt}.",
-            user_id=user.id,
-        )
-        logger.info(f"Session {start_fmt}/{end_fmt} of Game {game.id} removed via slash command")
+        session_id = session.id
+        self.sessions.delete(session, notify=True, actor_id=user.id)
+        logger.info(f"Session {session_id} of Game {game.id} removed via slash command")
         return MSG_SESSION_DELETED
 
     def _handle_register(self, game: Game, user: User, payload: dict) -> str:
         """``/inscrire <membre>`` — GM/admin registers a member to the game.
 
-        Mirrors the web "add player" management flow: the target must hold the
-        Discord player role, and the GM/admin registration is forced (bypasses
-        capacity/status checks), exactly as on the website.
+        The web "add player" flow (``GameService.add_player``): the target must
+        hold the Discord player role, and the GM/admin registration bypasses
+        capacity, status and schedule checks, exactly as on the website.
         """
         if not self._is_gm_or_admin(game, user):
             return MSG_NOT_GM
-        target = self._resolve_target_member(payload)
-        if target.id == game.gm_id:
-            return MSG_GM_CANNOT_REGISTER
-        if not target.is_player:
-            return MSG_NOT_A_PLAYER
+        target_id = str(self._option(payload, "membre") or "")
         try:
-            # A GM/admin manually registering a member is the trusted override
-            # case: skip the schedule-conflict check (it's meant to stop players
-            # double-booking themselves, not to block a GM's call).
-            self.games.register_player(game.slug, target.id, force=True, skip_schedule_check=True)
+            self.games.add_player(game.slug, target_id)
         except DuplicateRegistrationError:
             return MSG_PLAYER_ALREADY_REGISTERED
+        except ValidationError as e:
+            # GAME_ARCHIVED cannot happen here: an archived game has no channel left.
+            messages = {
+                "GM_CANNOT_REGISTER": MSG_GM_CANNOT_REGISTER,
+                "NOT_A_PLAYER": MSG_NOT_A_PLAYER,
+            }
+            if e.code not in messages:
+                raise
+            return messages[e.code]
         return MSG_PLAYER_REGISTERED
 
     def _handle_unregister(self, game: Game, user: User, payload: dict) -> str:

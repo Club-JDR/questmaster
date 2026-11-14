@@ -3,7 +3,7 @@
 from unittest.mock import MagicMock, patch
 
 from core.exceptions import NotFoundError
-from tests.constants import TEST_REGULAR_USER_ID
+from tests.constants import TEST_ADMIN_USER_ID, TEST_REGULAR_USER_ID
 
 
 class TestGetCurrentUser:
@@ -131,3 +131,88 @@ class TestGetUserBadges:
         )
         response = api_client.get("/api/v1/users/999/badges/", headers=auth_headers_user)
         assert response.status_code == 404
+
+
+def _search_result(*games):
+    """A stand-in for ``GameService.search``'s paginated result."""
+    result = MagicMock()
+    result.items = list(games)
+    result.total = len(games)
+    return result
+
+
+class TestMyGames:
+    """Tests for GET /api/v1/users/me/games/ (games the caller plays in)."""
+
+    def test_requires_auth(self, api_client):
+        """Endpoint requires authentication."""
+        assert api_client.get("/api/v1/users/me/games/").status_code == 403
+
+    @patch("qm.api.users.game_service")
+    def test_filters_on_the_caller_as_player(self, mock_service, api_client, auth_headers_user):
+        """Searches the caller's games, forwarding status/type and pagination."""
+        game = MagicMock()
+        game.to_dict.return_value = {"slug": "a-game"}
+        mock_service.search.return_value = _search_result(game)
+
+        response = api_client.get(
+            "/api/v1/users/me/games/?status=open&type=campaign&page=2&per_page=5",
+            headers=auth_headers_user,
+        )
+
+        assert response.status_code == 200
+        data = response.get_json()
+        assert data["items"] == [{"slug": "a-game"}]
+        assert (data["total"], data["page"], data["per_page"]) == (1, 2, 5)
+        filters, page, per_page, payload = mock_service.search.call_args.args
+        assert filters == {
+            "player_id": TEST_REGULAR_USER_ID,
+            "status": ["open"],
+            "game_type": ["campaign"],
+        }
+        assert (page, per_page) == (2, 5)
+        assert payload == {"user_id": TEST_REGULAR_USER_ID, "is_admin": False}
+        game.to_dict.assert_called_once_with(include_relationships=True)
+
+    @patch("qm.api.users.game_service")
+    def test_defaults_leave_status_to_the_service(
+        self, mock_service, api_client, auth_headers_user
+    ):
+        """Without filters only the player filter is sent (service applies defaults)."""
+        mock_service.search.return_value = _search_result()
+
+        response = api_client.get("/api/v1/users/me/games/", headers=auth_headers_user)
+
+        assert response.status_code == 200
+        assert response.get_json()["items"] == []
+        assert mock_service.search.call_args.args[0] == {"player_id": TEST_REGULAR_USER_ID}
+
+
+class TestMyGmGames:
+    """Tests for GET /api/v1/users/me/games/gm/ (games the caller runs)."""
+
+    def test_requires_auth(self, api_client):
+        """Endpoint requires authentication."""
+        assert api_client.get("/api/v1/users/me/games/gm/").status_code == 403
+
+    @patch("qm.api.users.game_service")
+    def test_filters_on_the_caller_as_gm(self, mock_service, api_client, auth_headers_admin):
+        """Searches the caller's GM games; the admin claim is forwarded."""
+        game = MagicMock()
+        game.to_dict.return_value = {"slug": "my-game"}
+        mock_service.search.return_value = _search_result(game)
+
+        response = api_client.get(
+            "/api/v1/users/me/games/gm/?status=draft&status=open&type=oneshot",
+            headers=auth_headers_admin,
+        )
+
+        assert response.status_code == 200
+        assert response.get_json()["items"] == [{"slug": "my-game"}]
+        filters, _page, _per_page, payload = mock_service.search.call_args.args
+        assert filters == {
+            "gm_id": TEST_ADMIN_USER_ID,
+            "status": ["draft", "open"],
+            "game_type": ["oneshot"],
+        }
+        assert payload == {"user_id": TEST_ADMIN_USER_ID, "is_admin": True}

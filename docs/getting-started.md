@@ -57,6 +57,19 @@ secrets.token_urlsafe(64)
 
 If `JWT_SECRET_KEY` is not set, it falls back to `FLASK_AUTH_SECRET`. Using a dedicated key is recommended in production.
 
+### API browser login (optional)
+
+The REST API has its own server-side Discord login for the upcoming frontend
+(`/api/v1/auth/discord/login/`, see the API Reference). Its callback must be registered as a
+second redirect URI of the Discord application, next to the Jinja one:
+
+```ini
+QUESTMASTER_BASE_URL="http://localhost:8000"
+DISCORD_API_REDIRECT_URI="http://localhost:8000/api/v1/auth/discord/callback/"  # default: QUESTMASTER_BASE_URL + that path
+QM_API_TRUSTED_ORIGINS="http://localhost:8000"   # Origins allowed to call /auth/refresh/ and /auth/logout/
+QM_SESSION_COOKIE_SECURE="0"                     # plain HTTP only: also drops the refresh cookie's Secure flag
+```
+
 ### Public site and media library (optional)
 
 The public site (`vitrine/`, served on port 8002 by Docker Compose) and the admin media

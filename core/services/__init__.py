@@ -1,5 +1,6 @@
 """Service layer for business logic and transaction management."""
 
+from core.services.api_auth import ApiAuthService
 from core.services.app_log import AppLogService
 from core.services.channel import ChannelService
 from core.services.content import ContentService
@@ -23,6 +24,7 @@ from core.services.user import UserService
 from core.services.vtt import VttService
 
 __all__ = [
+    "ApiAuthService",
     "AppLogService",
     "SystemService",
     "VttService",

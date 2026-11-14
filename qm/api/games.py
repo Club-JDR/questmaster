@@ -5,6 +5,7 @@ from marshmallow import ValidationError as MarshmallowValidationError
 
 from core.exceptions import UnauthorizedError, ValidationError
 from core.services.game import GameService
+from qm.api.access import ensure_game_editor
 from qm.api.auth import api_login_required, load_current_user
 from qm.api.pagination import paginated_response, parse_pagination_args
 from qm.api.schemas import game_schema
@@ -229,11 +230,7 @@ def _require_game_editor(slug):
     """
     user = load_current_user()
     game = game_service.get_by_slug(slug)
-    if game.gm_id != user.id and not user.is_admin:
-        raise UnauthorizedError(
-            "Only the game's GM or an admin can modify this game.",
-            action="modify_game",
-        )
+    ensure_game_editor(game, user)
     return game, user
 
 

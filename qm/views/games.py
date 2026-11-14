@@ -7,7 +7,6 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from config.constants import (
     GAME_DETAILS_ROUTE,
     GAME_STATUS_LABELS,
-    HUMAN_TIMEFORMAT,
     SEARCH_GAMES_ROUTE,
     STATS_PERIOD_LABELS,
 )
@@ -37,7 +36,7 @@ from core.services.vtt import VttService
 from core.utils.game_filters import get_filtered_games, get_filtered_user_games
 from core.utils.game_form_defaults import resolve_game_form_defaults
 from core.utils.logger import log_game_event
-from core.utils.timezone import format_local, parse_wall_clock_datetime
+from core.utils.timezone import parse_wall_clock_datetime
 from qm.views.auth import abort_if_not_gm, login_required, who
 from qm.views.stats import requested_period
 
@@ -519,35 +518,26 @@ def add_game_session(slug):
     payload = who()
     game = _get_game_if_authorized(payload, slug)
 
-    # Drafts have no Discord channel yet; sessions are created when the game is
-    # published. Block adding sessions until then.
-    if game.status == "draft":
-        flash(
-            "Impossible d'ajouter une session à un brouillon. Publiez d'abord l'annonce.",
-            "warning",
-        )
-        return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
-
     try:
         start = parse_wall_clock_datetime(request.values.get("date_start", ""))
         end = parse_wall_clock_datetime(request.values.get("date_end", ""))
     except ValueError:
         flash("Dates de session invalides.", "danger")
         return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
-    start_fmt = format_local(start, HUMAN_TIMEFORMAT)
-    end_fmt = format_local(end, HUMAN_TIMEFORMAT)
 
     try:
-        session_service.create(game, start, end, notify=True)
-        log_game_event(
-            "create-session",
-            game.id,
-            f"Une session a été créée du {start_fmt} au {end_fmt}.",
-            user_id=payload["user_id"],
-        )
+        session_service.create(game, start, end, notify=True, actor_id=payload["user_id"])
         logger.info(f"Session {start}/{end} created for Game {game.id}")
         flash("Session ajoutée.", "success")
-    except ValidationError:
+    except ValidationError as e:
+        if e.code == "GAME_DRAFT":
+            # Drafts have no Discord channel yet; their first session is created
+            # when the game is published.
+            flash(
+                "Impossible d'ajouter une session à un brouillon. Publiez d'abord l'annonce.",
+                "warning",
+            )
+            return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
         flash(
             "Dates de session invalides : la fin doit suivre le début "
             "et la session ne peut excéder 24 heures.",
@@ -577,21 +567,11 @@ def edit_game_session(slug, session_id):
         flash("Dates de session invalides.", "danger")
         return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
 
-    old_start = format_local(session.start, HUMAN_TIMEFORMAT)
-    old_end = format_local(session.end, HUMAN_TIMEFORMAT)
-
     try:
-        session_service.update(session, new_start, new_end, notify=True)
-        log_game_event(
-            "edit-session",
-            game.id,
-            f"Une session a été éditée : {old_start} → {old_end}, "
-            f"remplacée par {new_start} → {new_end}.",
-            user_id=payload["user_id"],
+        session_service.update(
+            session, new_start, new_end, notify=True, actor_id=payload["user_id"]
         )
-        logger.info(
-            f"Session {old_start}/{old_end} of Game {game.slug} updated to {new_start}/{new_end}"
-        )
+        logger.info(f"Session {session.id} of Game {game.slug} updated to {new_start}/{new_end}")
         flash("Session modifiée.", "success")
     except ValidationError:
         flash(
@@ -615,18 +595,11 @@ def remove_game_session(slug, session_id):
     payload = who()
     game = _get_game_if_authorized(payload, slug)
     session = _get_session_for_game_or_404(game, session_id)
-    start = format_local(session.start, HUMAN_TIMEFORMAT)
-    end = format_local(session.end, HUMAN_TIMEFORMAT)
+    session_id = session.id
 
     try:
-        session_service.delete(session, notify=True)
-        log_game_event(
-            "delete-session",
-            game.id,
-            f"Une session a été supprimée du {start} au {end}.",
-            user_id=payload["user_id"],
-        )
-        logger.info(f"Session {start}/{end} of Game {game.slug} has been removed")
+        session_service.delete(session, notify=True, actor_id=payload["user_id"])
+        logger.info(f"Session {session_id} of Game {game.slug} has been removed")
         flash("Session supprimée.", "success")
     except QuestMasterError:
         logger.exception("Failed to delete game session")
@@ -639,16 +612,13 @@ def remove_game_session(slug, session_id):
 def register_game(slug):
     """Register a player to a game."""
     payload = who()
-    user_id = payload["user_id"]
-    game = game_service.get_by_slug_or_404(slug)
-
-    if game.gm_id == user_id:
-        flash("Vous ne pouvez pas vous inscrire à votre propre partie.", "warning")
-        return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
+    game_service.get_by_slug_or_404(slug)
 
     try:
-        game_service.register_player(slug, user_id, force=game.party_selection)
+        game_service.register_self(slug, payload["user_id"])
         flash("Vous êtes inscrit·e.", "success")
+    except ValidationError:  # GM_CANNOT_REGISTER, the only one register_self raises
+        flash("Vous ne pouvez pas vous inscrire à votre propre partie.", "warning")
     except DuplicateRegistrationError:
         flash("Vous êtes déjà inscrit·e à cette partie.", "warning")
     except GameFullError:
@@ -697,9 +667,6 @@ def manage_game_registration(slug):
     user_id = payload["user_id"]
     game = game_service.get_by_slug_or_404(slug)
 
-    if game.status == "archived":
-        flash("Impossible de gérer les joueur·euses d'une partie archivée.", "danger")
-        return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
     if game.gm_id != user_id and not payload["is_admin"]:
         flash("Vous n'êtes pas autorisé·e à faire cette action.", "danger")
         return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
@@ -711,10 +678,18 @@ def manage_game_registration(slug):
         if action == "manage":
             _handle_remove_players(game, data)
         elif action == "add":
-            _handle_add_player(game, slug, data, payload)
+            error = _handle_add_player(slug, data)
+            if error:
+                flash(error, "danger")
+                return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
         else:
             flash("Action demandée non gérée.", "danger")
             return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
+    except ValidationError as e:
+        if e.code != "GAME_ARCHIVED":
+            raise
+        flash("Impossible de gérer les joueur·euses d'une partie archivée.", "danger")
+        return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
     except QuestMasterError as e:
         logger.exception("Error during game registration management")
         flash(f"Erreur pendant l'inscription: {e}.", "danger")
@@ -1020,27 +995,38 @@ def _handle_remove_players(game, data):
         p for p in game.players if str(p.id) in known_ids and str(p.id) not in data
     ]
     for player in players_to_remove:
-        game_service.unregister_player(game.slug, player.id)
+        game_service.remove_player(game.slug, player.id)
 
 
-def _handle_add_player(game, slug, data, payload):
-    """Add a new player to the game by Discord ID via service."""
+_ADD_PLAYER_ERRORS = {
+    "NOT_A_PLAYER": "Cette personne n'est pas un·e joueur·euse sur le Discord",
+    "GM_CANNOT_REGISTER": "Le·a MJ ne peut pas s'inscrire à sa propre partie.",
+}
+
+
+def _handle_add_player(slug, data):
+    """Add a member to the game by Discord ID (GM/admin add, checked by the caller).
+
+    Args:
+        slug: Game slug.
+        data: Submitted form data (``discord_id``).
+
+    Returns:
+        A French error message to flash, or None once the player is added.
+
+    Raises:
+        ValidationError: ``GAME_ARCHIVED``, handled by the caller.
+    """
     uid = data.get("discord_id")
     if not uid:
-        flash("Identifiant Discord manquant.", "danger")
-        return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
-
-    user, created = user_service.get_or_create(str(uid))
-    if created:
-        logger.info(f"User {uid} created in database")
-
-    user.refresh_roles()
-    if not user.is_player:
-        flash("Cette personne n'est pas un·e joueur·euse sur le Discord", "danger")
-        return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
-
-    force = payload["user_id"] == game.gm_id or payload.get("is_admin", False)
-    game_service.register_player(slug, user.id, force=force, skip_schedule_check=force)
+        return "Identifiant Discord manquant."
+    try:
+        game_service.add_player(slug, str(uid))
+    except ValidationError as e:
+        if e.code not in _ADD_PLAYER_ERRORS:
+            raise
+        return _ADD_PLAYER_ERRORS[e.code]
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -1073,11 +1059,8 @@ def _get_game_if_authorized(payload, slug):
 def _get_session_for_game_or_404(game, session_id):
     """Return the session if it belongs to ``game``, else 404.
 
-    Being authorized on ``game`` (GM/admin) only grants control over that
-    game's own sessions — without this check, a foreign ``session_id`` in
-    the URL would let a GM edit or delete another game's session (IDOR).
-    404, not 403: from the caller's perspective a foreign session simply
-    doesn't exist under this game.
+    The ownership rule (no IDOR through a foreign session id) lives in
+    ``GameSessionService.get_for_game``; its ``NotFoundError`` renders the 404 page.
 
     Args:
         game: The (already-authorized) game the session must belong to.
@@ -1086,10 +1069,11 @@ def _get_session_for_game_or_404(game, session_id):
     Returns:
         The GameSession instance.
     """
-    session = session_service.get_by_id_or_404(session_id)
-    if session.game_id != game.id:
+    try:
+        session_id = int(session_id)
+    except TypeError, ValueError:
         abort(404)
-    return session
+    return session_service.get_for_game(game, session_id)
 
 
 def _redirect_unless_branchable(game, slug):

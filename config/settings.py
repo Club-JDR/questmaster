@@ -125,5 +125,24 @@ class Settings:
     # JWT settings
     JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY", os.environ.get("FLASK_AUTH_SECRET"))
     JWT_ALGORITHM = "HS256"
-    JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=1)
-    JWT_REFRESH_WINDOW = timedelta(hours=24)
+    # The access token lives in the front's memory only, hence short-lived; the
+    # browser renews it with the rotating refresh token of its HttpOnly cookie
+    # (POST /api/v1/auth/refresh/, see core/services/api_auth.py).
+    JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=15)
+
+    # API browser sessions (server-side Discord login, refresh cookie). The
+    # callback URL must be registered in the Discord application's OAuth2
+    # redirects, next to DISCORD_REDIRECT_URI (the Jinja login's).
+    DISCORD_API_REDIRECT_URI = os.environ.get(
+        "DISCORD_API_REDIRECT_URI", f"{QUESTMASTER_BASE_URL}/api/v1/auth/discord/callback/"
+    )
+    # Origins allowed to call the cookie-authenticated refresh/logout endpoints
+    # (their CSRF guard). Comma-separated; defaults to QuestMaster's own origin.
+    API_TRUSTED_ORIGINS = [
+        origin.strip().rstrip("/")
+        for origin in os.environ.get("QM_API_TRUSTED_ORIGINS", QUESTMASTER_BASE_URL).split(",")
+        if origin.strip()
+    ]
+    # Same switch as the session cookie: plain-HTTP local dev opts out, which
+    # also drops the cookie's ``__Secure-`` prefix (browsers require Secure for it).
+    API_REFRESH_COOKIE_SECURE = SESSION_COOKIE_SECURE

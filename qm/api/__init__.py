@@ -2,23 +2,41 @@
 
 Creates the ``/api/v1/`` blueprint, registers sub-blueprints, and
 exempts the API from CSRF protection (Bearer tokens are used instead
-of cookies).
+of cookies; the cookie-authenticated refresh/logout endpoints check
+``Origin`` instead, see ``qm.api.auth``).
 
-JSON error handling is centralized in ``qm.views.errors`` and
-automatically returns JSON for any request whose path starts with
-``/api/``.
+JSON error handling lives in ``qm.api.errors``, registered on this
+blueprint: ``qm/api`` never imports ``qm.views`` (and vice versa, except the
+registration in ``qm/views/__init__.py``).
 """
 
 from flask import Blueprint
 
 from core.extensions import csrf
-from qm.api.auth import auth_bp, exchange_token, refresh_token
-from qm.api.games import create_game, delete_game, games_bp, update_game
+from qm.api.auth import auth_bp
+from qm.api.errors import register_error_handlers
+from qm.api.games import games_bp
 from qm.api.health import health_bp
 from qm.api.leaderboards import leaderboards_bp
-from qm.api.reference_data import reference_data_bp, toggle_system_interest
+from qm.api.lifecycle import lifecycle_bp
+from qm.api.reference_data import reference_data_bp
+from qm.api.registrations import registrations_bp
+from qm.api.sessions import sessions_bp
 from qm.api.stats import stats_bp
 from qm.api.users import users_bp
+
+SUB_BLUEPRINTS = (
+    health_bp,
+    auth_bp,
+    games_bp,
+    lifecycle_bp,
+    registrations_bp,
+    sessions_bp,
+    users_bp,
+    stats_bp,
+    leaderboards_bp,
+    reference_data_bp,
+)
 
 
 def create_api_blueprint() -> Blueprint:
@@ -28,25 +46,14 @@ def create_api_blueprint() -> Blueprint:
         Configured Flask Blueprint mounted at ``/api/v1``.
     """
     api_bp = Blueprint("api", __name__, url_prefix="/api/v1")
+    register_error_handlers(api_bp)
 
-    # Sub-blueprints
-    api_bp.register_blueprint(health_bp)
-    api_bp.register_blueprint(auth_bp)
-    api_bp.register_blueprint(games_bp)
-    api_bp.register_blueprint(users_bp)
-    api_bp.register_blueprint(stats_bp)
-    api_bp.register_blueprint(leaderboards_bp)
-    api_bp.register_blueprint(reference_data_bp)
-
-    # The API is JWT-only (``_authenticate_request`` never reads the session
-    # cookie), so it needs no CSRF token — exempt POST views from CSRF.
-    # Blueprint-level csrf.exempt() does not propagate to nested blueprints,
-    # so we exempt each view function individually.
-    csrf.exempt(exchange_token)
-    csrf.exempt(refresh_token)
-    csrf.exempt(create_game)
-    csrf.exempt(update_game)
-    csrf.exempt(delete_game)
-    csrf.exempt(toggle_system_interest)
+    for sub_blueprint in SUB_BLUEPRINTS:
+        api_bp.register_blueprint(sub_blueprint)
+        # The API is JWT-only (``_authenticate_request`` never reads the session
+        # cookie), so it needs no CSRF token. Exempting the parent blueprint does
+        # not cover its nested ones (Flask-WTF matches ``request.blueprint``, the
+        # nested blueprint's dotted name), so each sub-blueprint is exempted.
+        csrf.exempt(sub_blueprint)
 
     return api_bp

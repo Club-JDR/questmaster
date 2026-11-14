@@ -285,6 +285,7 @@ class TestSessionNotifications:
         assert DiscordTaskRepository().list_for_game(sample_game.id) == []
 
     def test_create_update_delete_enqueue_their_embeds(self, db_session, sample_game):
+        sample_game.status = "open"
         service = GameSessionService()
         now = datetime.now(timezone.utc)
         start, end = now + timedelta(days=5), now + timedelta(days=5, hours=3)
@@ -304,9 +305,59 @@ class TestSessionNotifications:
         assert edit["start"] == format_local(start + timedelta(hours=1), HUMAN_TIMEFORMAT)
 
     def test_rejected_session_enqueues_nothing(self, db_session, sample_game):
+        sample_game.status = "open"
         service = GameSessionService()
         now = datetime.now(timezone.utc)
         with pytest.raises(ValidationError):
             service.create(sample_game, now + timedelta(days=5), now, notify=True)
 
         assert DiscordTaskRepository().list_for_game(sample_game.id) == []
+
+    def test_announced_session_on_a_draft_is_refused(self, db_session, sample_game):
+        """A draft has no channel: its first session comes with ``publish()``."""
+        now = datetime.now(timezone.utc)
+        with pytest.raises(ValidationError) as exc:
+            GameSessionService().create(
+                sample_game, now + timedelta(days=5), now + timedelta(days=5, hours=3), notify=True
+            )
+        assert exc.value.code == "GAME_DRAFT"
+        assert sample_game.sessions == []
+
+
+class TestSessionEventLog:
+    """``actor_id`` records the change in the game's event log; without it nothing is logged."""
+
+    def _events(self, db_session, game):
+        from core.models import GameEvent
+
+        return (
+            db_session.query(GameEvent)
+            .filter(GameEvent.game_id == game.id)
+            .order_by(GameEvent.id)
+            .all()
+        )
+
+    def test_actor_changes_are_logged(self, db_session, sample_game, regular_user):
+        sample_game.status = "open"
+        service = GameSessionService()
+        now = datetime.now(timezone.utc)
+        start, end = now + timedelta(days=5), now + timedelta(days=5, hours=3)
+
+        session = service.create(sample_game, start, end, actor_id=regular_user.id)
+        service.update(
+            session, start + timedelta(hours=1), end + timedelta(hours=1), actor_id=regular_user.id
+        )
+        service.delete(session, actor_id=regular_user.id)
+
+        events = self._events(db_session, sample_game)
+        assert [e.action for e in events] == ["create-session", "edit-session", "delete-session"]
+        assert {e.user_id for e in events} == {regular_user.id}
+        assert format_local(start, HUMAN_TIMEFORMAT) in events[0].description
+        assert "remplacée par" in events[1].description
+
+    def test_system_changes_are_not_logged(self, db_session, sample_game):
+        now = datetime.now(timezone.utc)
+        GameSessionService().create(
+            sample_game, now + timedelta(days=5), now + timedelta(days=5, hours=3)
+        )
+        assert self._events(db_session, sample_game) == []

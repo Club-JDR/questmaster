@@ -1,5 +1,6 @@
 """SQLAlchemy model definitions for QuestMaster."""
 
+from .api_refresh_token import ApiRefreshToken
 from .app_log import AppLog
 from .channel import Channel
 from .discord_message import DiscordMessage
@@ -24,6 +25,7 @@ from .user_system_interest import UserSystemInterest
 from .vtt import Vtt
 
 __all__ = [
+    "ApiRefreshToken",
     "AppLog",
     "Channel",
     "DiscordMessage",

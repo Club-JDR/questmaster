@@ -11,55 +11,10 @@ import pytest
 from core.models import User
 from tests.constants import (
     TEST_ADMIN_USER_ID,
-    TEST_ADMIN_USER_NAME,
     TEST_GM_USER_ID,
-    TEST_GM_USER_NAME,
     TEST_REGULAR_USER_ID,
-    TEST_REGULAR_USER_NAME,
 )
 from tests.factories import GameFactory
-
-
-@pytest.fixture
-def mock_discord_lookups(test_app):
-    """Patch Discord API lookups so views work without live credentials.
-
-    Yields a mutable ``role_map`` dict keyed by user ID.  Tests can add
-    entries to grant custom role sets to dynamically-created users.
-
-    Default mappings:
-        * Admin user (Notsag)  -> GM + admin + player roles
-        * GM user (Jadow)     -> GM + player roles (not admin)
-        * All others           -> player role only
-    """
-    gm_role = test_app.config["DISCORD_GM_ROLE_ID"]
-    admin_role = test_app.config["DISCORD_ADMIN_ROLE_ID"]
-    player_role = test_app.config["DISCORD_PLAYER_ROLE_ID"]
-
-    role_map = {
-        TEST_ADMIN_USER_ID: [gm_role, admin_role, player_role],
-        TEST_GM_USER_ID: [gm_role, player_role],
-    }
-
-    def fake_get_user_roles(user_id):
-        return role_map.get(user_id, [player_role])
-
-    def fake_get_user_profile(user_id, force_refresh=False):
-        names = {
-            TEST_ADMIN_USER_ID: TEST_ADMIN_USER_NAME,
-            TEST_GM_USER_ID: TEST_GM_USER_NAME,
-            TEST_REGULAR_USER_ID: TEST_REGULAR_USER_NAME,
-        }
-        return {
-            "name": names.get(user_id, "TestUser"),
-            "avatar": "/static/img/default_avatar.png",
-        }
-
-    with (
-        patch("core.models.user.get_user_roles", side_effect=fake_get_user_roles),
-        patch("core.models.user.get_user_profile", side_effect=fake_get_user_profile),
-    ):
-        yield role_map
 
 
 @pytest.fixture

@@ -786,10 +786,17 @@ class GameService:
         Returns:
             Updated Game instance.
 
+        Idempotent: closing a closed game changes nothing.
+
         Raises:
             NotFoundError: If game doesn't exist.
+            ValidationError: If the game is a draft (publish it instead) or archived
+                (code ``INVALID_STATUS``).
         """
         game = self.get_by_slug(slug)
+        self._ensure_published(game, "close")
+        if game.status == "closed":
+            return game
         game.status = "closed"
         self._enqueue_announcement_refresh(game)
 
@@ -810,10 +817,17 @@ class GameService:
         Returns:
             Updated Game instance.
 
+        Idempotent: reopening an open game changes nothing.
+
         Raises:
             NotFoundError: If game doesn't exist.
+            ValidationError: If the game is a draft (publish it instead) or archived
+                (code ``INVALID_STATUS``).
         """
         game = self.get_by_slug(slug)
+        self._ensure_published(game, "reopen")
+        if game.status == "open":
+            return game
         game.status = "open"
         self._enqueue_announcement_refresh(game)
 
@@ -823,6 +837,28 @@ class GameService:
         )
         logger.info(f"Game status for {game.id} has been updated to open")
         return game
+
+    @staticmethod
+    def _ensure_published(game: Game, action: str) -> None:
+        """Refuse a registration-status change on a draft or an archived game.
+
+        A draft is opened by ``publish()`` (which creates its Discord resources),
+        never by flipping its status; an archived game is final.
+
+        Args:
+            game: The game.
+            action: The attempted action, for the error message.
+
+        Raises:
+            ValidationError: Code ``INVALID_STATUS``.
+        """
+        if game.status in ("draft", "archived"):
+            raise ValidationError(
+                f"Cannot {action} a game that is {game.status}.",
+                field="status",
+                code="INVALID_STATUS",
+                details={"status": game.status},
+            )
 
     def archive(self, slug: str, award_trophies: bool = True, user_id: str | None = None) -> None:
         """Archive a game and clean up Discord resources.
@@ -1355,7 +1391,7 @@ class GameService:
 
         Raises:
             NotFoundError: If game or user doesn't exist.
-            ValidationError: If user is not registered.
+            ValidationError: If user is not registered (code ``NOT_REGISTERED``).
         """
         game = self.get_by_slug(slug)
         user = self.user_service.get_by_id(user_id)
@@ -1364,6 +1400,7 @@ class GameService:
             raise ValidationError(
                 "User is not registered for this game.",
                 field="user_id",
+                code="NOT_REGISTERED",
             )
 
         game.players.remove(user)
@@ -1384,6 +1421,110 @@ class GameService:
 
         self._invalidate_dashboard_stats(user.id, game.gm_id)
         return game
+
+    def register_self(self, slug: str, user_id: str) -> Game:
+        """Register the caller to a game (a player signing up on their own).
+
+        The rules of a self-registration, shared by the website and the API:
+        only a published, not archived game; never its own GM; capacity and
+        status are bypassed when the GM picks the players (``party_selection``);
+        the schedule-conflict check always applies.
+
+        Args:
+            slug: Game slug.
+            user_id: The registering user.
+
+        Returns:
+            Updated Game instance.
+
+        Raises:
+            NotFoundError: If the game or user doesn't exist.
+            ValidationError: Code ``GM_CANNOT_REGISTER`` for the game's own GM.
+            GameClosedError: If the game is a draft or archived, or closed (unless
+                ``party_selection``).
+            GameFullError: If the game is full (unless ``party_selection``).
+            DuplicateRegistrationError: If the user is already registered.
+            ScheduleConflictError: If the user has another game at an overlapping time.
+        """
+        game = self.get_by_slug(slug)
+        if game.gm_id == user_id:
+            raise ValidationError(
+                "The GM cannot register to their own game.",
+                field="user_id",
+                code="GM_CANNOT_REGISTER",
+            )
+        if game.status in ("draft", "archived"):
+            raise GameClosedError("Game is not open for registration.", game_id=game.id)
+        return self.register_player(slug, user_id, force=game.party_selection)
+
+    def add_player(self, slug: str, user_id: str) -> Game:
+        """Add a member to a game on behalf of its GM or an admin (trusted add).
+
+        The caller's authorization (GM of the game, or admin) is checked by the
+        presentation layer. Capacity, status and schedule checks are bypassed;
+        the member must hold the Discord player role. Unknown Discord ids get a
+        user row on the fly.
+
+        Args:
+            slug: Game slug.
+            user_id: Discord id of the member to add.
+
+        Returns:
+            Updated Game instance.
+
+        Raises:
+            NotFoundError: If the game doesn't exist.
+            ValidationError: Code ``GAME_ARCHIVED``, ``GM_CANNOT_REGISTER`` (the
+                game's own GM) or ``NOT_A_PLAYER`` (no Discord player role).
+            DuplicateRegistrationError: If the member is already registered.
+        """
+        game = self.get_by_slug(slug)
+        self._ensure_not_archived(game)
+        if game.gm_id == user_id:
+            raise ValidationError(
+                "The GM cannot register to their own game.",
+                field="user_id",
+                code="GM_CANNOT_REGISTER",
+            )
+        user, created = self.user_service.get_or_create(str(user_id))
+        if created:
+            logger.info(f"User {user.id} created in database")
+        user.refresh_roles()
+        if not user.is_player:
+            raise ValidationError(
+                "This member is not a player on the Discord server.",
+                field="user_id",
+                code="NOT_A_PLAYER",
+            )
+        return self.register_player(slug, user.id, force=True, skip_schedule_check=True)
+
+    def remove_player(self, slug: str, user_id: str) -> Game:
+        """Remove a player from a game (self-unregistration or a GM/admin removal).
+
+        Args:
+            slug: Game slug.
+            user_id: The player to remove.
+
+        Returns:
+            Updated Game instance.
+
+        Raises:
+            NotFoundError: If the game or user doesn't exist.
+            ValidationError: Code ``GAME_ARCHIVED`` (the roster of an archived game
+                is final), or if the user is not registered.
+        """
+        self._ensure_not_archived(self.get_by_slug(slug))
+        return self.unregister_player(slug, user_id)
+
+    @staticmethod
+    def _ensure_not_archived(game: Game) -> None:
+        """Refuse a roster change on an archived game (code ``GAME_ARCHIVED``)."""
+        if game.status == "archived":
+            raise ValidationError(
+                "The players of an archived game cannot change.",
+                field="status",
+                code="GAME_ARCHIVED",
+            )
 
     def notify_players(self, slug: str, message: str, user_id: str | None = None) -> Game:
         """Notify a game's players by posting a message in its Discord channel.

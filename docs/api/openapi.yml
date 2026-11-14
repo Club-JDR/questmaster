@@ -19,21 +19,104 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: >-
-        QuestMaster JWT from `/auth/token/` (Discord OAuth2 exchange), renewed
-        through `/auth/refresh/`. The only credential the API accepts: the
-        QuestMaster session cookie is ignored, so an endpoint open to
-        anonymous callers serves a cookie-only request as anonymous.
+        QuestMaster JWT access token (15 minutes). Browsers get it from
+        `POST /auth/refresh/` (refresh cookie, after `/auth/discord/login/`) and
+        keep it in memory; non-browser clients from `POST /auth/token/`. The
+        only credential the API accepts: the QuestMaster session cookie is
+        ignored, so an endpoint open to anonymous callers serves a cookie-only
+        request as anonymous.
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: __Secure-qm_refresh
+      description: >-
+        Opaque, single-use refresh token set by `/auth/discord/callback/` and
+        rotated by `/auth/refresh/` (`HttpOnly`, `Secure`, `SameSite=Strict`,
+        `Path=/api/v1/auth/`). Only the refresh and logout endpoints read it, and
+        they also require QuestMaster's `Origin`. Named `qm_refresh` (no prefix)
+        on plain-HTTP local development.
+
+  parameters:
+    Slug:
+      in: path
+      name: slug
+      required: true
+      schema:
+        type: string
+        example: les-masques-de-nyarlathotep-notsag
+    SessionId:
+      in: path
+      name: sessionId
+      required: true
+      schema:
+        type: integer
+    UserId:
+      in: path
+      name: userId
+      required: true
+      description: Discord user id
+      schema:
+        type: string
+
+  responses:
+    GameDetail:
+      description: The updated game, with its relationships
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/GameDetail"
+    BadRequest:
+      description: Invalid body or parameters (`VALIDATION_ERROR`, with per-field `details`)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: >-
+        Missing/invalid credentials or not allowed (`UNAUTHORIZED`, or a more
+        specific code). The API answers 403, never 401.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: Only the game's GM or an admin can modify this game.
+            code: UNAUTHORIZED
+            details: {action: modify_game}
+    NotFound:
+      description: No such resource (`NOT_FOUND`)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: Game not found
+            code: NOT_FOUND
+            details: {resource_type: Game, resource_id: unknown-slug}
+    Conflict:
+      description: >-
+        A game rule refused the change (`GAME_FULL`, `GAME_CLOSED`,
+        `DUPLICATE_REGISTRATION`, `SCHEDULE_CONFLICT`, `SESSION_CONFLICT`,
+        `PAST_DATE`, ...)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: Game is full.
+            code: GAME_FULL
+            details: {game_id: 412, max_players: 5}
 
   schemas:
     Game:
       type: object
-      required: [id, name, type, status]
+      required: [id, slug, name, type, status]
       properties:
         id:
           type: integer
-        name:
-          type: string
         slug:
+          type: string
+        name:
           type: string
         type:
           type: string
@@ -41,34 +124,112 @@ components:
         status:
           type: string
           enum: [draft, open, closed, archived]
+        length:
+          type: string
+          description: Free-text expected length ("1 session", "5-10 sessions")
         gm_id:
           type: string
         system_id:
           type: integer
         vtt_id:
-          type: integer
-        party_size:
-          type: integer
-        date:
-          type: string
-          format: date-time
-        img:
-          type: string
-          format: uri
+          type: [integer, "null"]
+        special_event_id:
+          type: [integer, "null"]
         description:
           type: string
         restriction:
           type: string
           enum: [all, "16+", "18+"]
+        restriction_tags:
+          type: [string, "null"]
+        party_size:
+          type: integer
+        party_selection:
+          type: boolean
+          description: The GM picks the players (registrations past capacity allowed)
+        open_to_viewers:
+          type: boolean
+          description: Spectators may follow the game
+        xp:
+          type: string
+          enum: [all, beginners, seasoned]
+        date:
+          type: string
+          format: date-time
         session_length:
           type: number
-        player_ids:
-          type: array
+          description: Hours
+        frequency:
+          type: [string, "null"]
+          enum: [weekly, bi-weekly, monthly, other, null]
+        characters:
+          type: string
+          enum: [with_gm, self, pregen, choice]
+        classification:
+          type: [object, "null"]
+          description: 0 (absent) to 2 (major) per theme
+          additionalProperties:
+            type: integer
+        ambience:
+          type: [array, "null"]
           items:
             type: string
+            enum: [chill, serious, comic, epic]
+        complement:
+          type: [string, "null"]
+        img:
+          type: [string, "null"]
+          format: uri
+        channel:
+          type: [string, "null"]
+          description: Discord channel id (once published)
+        msg_id:
+          type: [string, "null"]
+          description: Discord announcement message id
+        role:
+          type: [string, "null"]
+          description: Discord player role id (role mode only)
+        trophies_awarded:
+          type: boolean
+        player_ids:
+          type: array
+          description: Only in list responses (detail responses embed `players`)
+          items:
+            type: string
+      example:
+        id: 412
+        slug: les-masques-de-nyarlathotep-notsag
+        name: Les Masques de Nyarlathotep
+        type: campaign
+        status: open
+        length: 10+ sessions
+        gm_id: "123456789012345678"
+        system_id: 3
+        vtt_id: 1
+        special_event_id: null
+        description: Une campagne d'enquête autour du monde, dans les années 1920.
+        restriction: "16+"
+        restriction_tags: gore, folie
+        party_size: 5
+        party_selection: false
+        open_to_viewers: true
+        xp: all
+        date: "2026-12-05T20:30:00+00:00"
+        session_length: 4.0
+        frequency: bi-weekly
+        characters: with_gm
+        classification: {action: 1, investigation: 2, interaction: 1, horror: 2}
+        ambience: [serious, epic]
+        complement: null
+        img: https://club-jdr.fr/media/masques.webp
+        channel: "1180000000000000001"
+        msg_id: "1180000000000000002"
+        role: null
+        trophies_awarded: false
+        player_ids: ["234567890123456789"]
 
     GameDetail:
-      description: Game with nested relationships
+      description: Game with nested relationships (no `player_ids`)
       allOf:
         - $ref: "#/components/schemas/Game"
         - type: object
@@ -90,18 +251,103 @@ components:
             special_event:
               $ref: "#/components/schemas/SpecialEvent"
 
-    GameCreate:
+    GameWrite:
+      description: >-
+        Body of `POST /games/` (all required fields) and `PATCH /games/{slug}/`
+        (any subset; omitted fields keep their value). Unknown keys are ignored.
+        A special-event game is a `oneshot` with `special_event_id` set.
       type: object
-      required: [name, type]
+      required:
+        - name
+        - type
+        - system_id
+        - description
+        - restriction
+        - party_size
+        - xp
+        - date
+        - length
+        - session_length
+        - characters
       properties:
         name:
           type: string
+          minLength: 1
+          maxLength: 255
         type:
           type: string
+          enum: [oneshot, campaign]
+        special_event_id:
+          type: [integer, "null"]
         system_id:
           type: integer
         vtt_id:
+          type: [integer, "null"]
+        description:
+          type: string
+          minLength: 1
+        restriction:
+          type: string
+          enum: [all, "16+", "18+"]
+        restriction_tags:
+          type: [string, "null"]
+        party_size:
           type: integer
+          minimum: 1
+        party_selection:
+          type: boolean
+          default: false
+        open_to_viewers:
+          type: boolean
+          default: false
+        xp:
+          type: string
+          enum: [all, beginners, seasoned]
+        date:
+          type: string
+          format: date-time
+          description: An offset-less value is Europe/Paris wall-clock time
+        length:
+          type: string
+          minLength: 1
+        session_length:
+          type: number
+          minimum: 0
+        frequency:
+          type: [string, "null"]
+          enum: [weekly, bi-weekly, monthly, other, null]
+        characters:
+          type: string
+          enum: [with_gm, self, pregen, choice]
+        classification:
+          type: object
+          additionalProperties:
+            type: integer
+        ambience:
+          type: array
+          items:
+            type: string
+            enum: [chill, serious, comic, epic]
+        complement:
+          type: [string, "null"]
+        img:
+          type: [string, "null"]
+      example:
+        name: Les Masques de Nyarlathotep
+        type: campaign
+        system_id: 3
+        vtt_id: 1
+        description: Une campagne d'enquête autour du monde, dans les années 1920.
+        restriction: "16+"
+        party_size: 5
+        xp: all
+        date: "2026-12-05T21:30:00"
+        length: 10+ sessions
+        session_length: 4
+        frequency: bi-weekly
+        characters: with_gm
+        classification: {action: 1, investigation: 2, interaction: 1, horror: 2}
+        ambience: [serious, epic]
 
     GameSession:
       type: object
@@ -109,12 +355,22 @@ components:
       properties:
         id:
           type: integer
+        game_id:
+          type: integer
         start:
           type: string
           format: date-time
         end:
           type: string
           format: date-time
+        reminder_sent:
+          type: boolean
+      example:
+        id: 1873
+        game_id: 412
+        start: "2026-12-05T20:30:00+00:00"
+        end: "2026-12-06T00:30:00+00:00"
+        reminder_sent: false
 
     GameEvent:
       type: object
@@ -126,12 +382,29 @@ components:
           format: date-time
         action:
           type: string
+          enum:
+            - create
+            - edit
+            - delete
+            - create-session
+            - edit-session
+            - delete-session
+            - register
+            - unregister
+            - alert
         game_id:
           type: integer
         description:
           type: string
         user_id:
-          type: string
+          type: [string, "null"]
+      example:
+        id: 9051
+        timestamp: "2026-11-14T08:12:44+00:00"
+        action: register
+        game_id: 412
+        description: Inscription de Jadow.
+        user_id: "234567890123456789"
 
     User:
       type: object
@@ -146,12 +419,33 @@ components:
         avatar:
           type: string
           format: uri
+        not_player_as_of:
+          type: [string, "null"]
+          format: date-time
+          description: When the user lost the Discord player role (null while a player)
+        can_post_games:
+          type: boolean
         is_gm:
           type: boolean
         is_admin:
           type: boolean
         is_player:
           type: boolean
+        permissions:
+          type: array
+          items:
+            type: string
+      example:
+        id: "234567890123456789"
+        name: Jadow
+        username: jadow
+        avatar: https://cdn.discordapp.com/avatars/234567890123456789/abc.png
+        not_player_as_of: null
+        can_post_games: true
+        is_gm: true
+        is_admin: false
+        is_player: true
+        permissions: []
 
     UserBadge:
       type: object
@@ -162,6 +456,10 @@ components:
           type: string
         quantity:
           type: integer
+      example:
+        name: Joueur·euse de one-shot
+        icon: /static/img/trophies/oneshot.webp
+        quantity: 12
 
     System:
       type: object
@@ -182,6 +480,12 @@ components:
           format: uri
           nullable: true
           description: Canonical external reference page (legrog.org, official site, etc.)
+      example:
+        id: 3
+        name: L'Appel de Cthulhu
+        icon: https://club-jdr.fr/media/cthulhu.webp
+        description: Enquêtes horrifiques dans l'univers de Lovecraft.
+        reference_url: https://www.legrog.org/jeux/appel-de-cthulhu
 
     Vtt:
       type: object
@@ -193,6 +497,10 @@ components:
           type: string
         icon:
           type: string
+      example:
+        id: 1
+        name: Foundry VTT
+        icon: https://club-jdr.fr/media/foundry.webp
 
     SpecialEvent:
       type: object
@@ -208,6 +516,12 @@ components:
           type: integer
         active:
           type: boolean
+      example:
+        id: 2
+        name: Halloween
+        emoji: "🎃"
+        color: 16744448
+        active: true
 
     LeaderboardEntry:
       type: object
@@ -216,6 +530,9 @@ components:
           $ref: "#/components/schemas/User"
         count:
           type: integer
+      example:
+        user: {id: "234567890123456789", name: Jadow, username: jadow}
+        count: 7
 
     CalendarEvent:
       type: object
@@ -237,6 +554,14 @@ components:
           enum: [oneshot, campaign]
         game_slug:
           type: string
+      example:
+        id: 1873
+        title: Les Masques de Nyarlathotep
+        start: "2026-12-05T20:30:00+00:00"
+        end: "2026-12-06T00:30:00+00:00"
+        color: "#3a6ea5"
+        type: campaign
+        game_slug: les-masques-de-nyarlathotep-notsag
 
     StatsResponse:
       type: object
@@ -296,16 +621,101 @@ components:
             `type` and `role` repartition (% by `sessions` and `parties`),
             `top_systems`/`top_vtts` (`all`/`oneshot`/`campaign` rankings),
             `rythme` (per-bucket series) and `restriction` (age-rating split)
+      example:
+        period:
+          key: year
+          description: sur les 12 derniers mois
+          bucket: month
+          start: "2025-11-30T23:00:00+00:00"
+          end: "2026-11-30T23:00:00+00:00"
+        counts: {oneshot: 214, campaign: 38, total: 252}
+        oneshot_games: null
+        campaign_games: null
+        gm_leaderboard: [{name: Notsag, count: 31}, {name: Jadow, count: 22}]
+        overview: {}
+
+    SessionWrite:
+      description: >-
+        Session times; offset-less values are Europe/Paris wall-clock time. At
+        most 24 hours, end after start. Both required on `POST`, either on `PATCH`.
+      type: object
+      required: [start, end]
+      properties:
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+      example:
+        start: "2026-12-05T21:30"
+        end: "2026-12-06T01:30"
+
+    Preferences:
+      type: object
+      required: [game_defaults]
+      properties:
+        game_defaults:
+          type: object
+          description: Prefill of the GM's game form
+          properties:
+            type:
+              type: string
+              enum: [oneshot, campaign]
+            system_id:
+              type: integer
+            vtt_id:
+              type: integer
+            session_length:
+              type: number
+            party_size:
+              type: integer
+            party_selection:
+              type: boolean
+            xp:
+              type: string
+              enum: [all, beginners, seasoned]
+            characters:
+              type: string
+              enum: [with_gm, self, pregen, choice]
+            ambience:
+              type: array
+              items:
+                type: string
+                enum: [chill, serious, comic, epic]
+            description:
+              type: string
+            complement:
+              type: string
+      example:
+        game_defaults:
+          type: campaign
+          system_id: 3
+          party_size: 5
+          session_length: 4
+          ambience: [serious]
 
     Error:
       type: object
+      required: [error, code]
       properties:
         error:
           type: string
+          description: English, developer-facing message (not shown to users as is)
         code:
           type: string
+          description: >-
+            Machine-readable code (`VALIDATION_ERROR`, `NOT_FOUND`, `UNAUTHORIZED`,
+            `GAME_FULL`, `METHOD_NOT_ALLOWED`, ...)
         details:
           type: object
+          description: Context, e.g. `fields` (per-field messages) for an invalid body
+      example:
+        error: Invalid game data.
+        code: VALIDATION_ERROR
+        details:
+          fields:
+            party_size: ["Must be greater than or equal to 1."]
 
     TokenRequest:
       type: object
@@ -314,6 +724,8 @@ components:
         discord_access_token:
           type: string
           description: OAuth2 access token obtained from Discord
+      example:
+        discord_access_token: k1Xb-redacted-Q9
 
     TokenResponse:
       type: object
@@ -324,21 +736,36 @@ components:
         expires_in:
           type: integer
           description: Token lifetime in seconds
+      example:
+        access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyMzQ1In0.sig
+        expires_in: 900
 
     HealthResponse:
       type: object
       properties:
         status:
           type: string
+          enum: [ok, error]
         version:
           type: string
         database:
           type: string
+          enum: [ok, error]
+        cache:
+          type: string
+          enum: [ok, error]
         uptime:
           type: string
         timestamp:
           type: string
           format: date-time
+      example:
+        status: ok
+        version: 1.8.2
+        database: ok
+        cache: ok
+        uptime: 3d 4h 12m 9s
+        timestamp: "2026-11-14T08:15:00+00:00"
 
     PaginatedResponse:
       type: object
@@ -354,6 +781,12 @@ components:
           type: integer
         pages:
           type: integer
+      example:
+        items: []
+        total: 42
+        page: 1
+        per_page: 20
+        pages: 3
 
 paths:
   # ---- Health ----
@@ -371,9 +804,123 @@ paths:
                 $ref: "#/components/schemas/HealthResponse"
 
   # ---- Auth ----
+  /auth/discord/login/:
+    get:
+      summary: Start a browser login (Discord, server-side)
+      description: >-
+        Redirects to Discord's consent page and leaves a signed, short-lived
+        state cookie (`qm_login_state`, `SameSite=Lax`). Discord then redirects
+        the browser to `/auth/discord/callback/`. Navigate to it (full page
+        load), never `fetch` it.
+      security: []
+      tags: [Auth]
+      parameters:
+        - in: query
+          name: next
+          schema:
+            type: string
+            example: /annonces/les-masques-de-nyarlathotep-notsag/
+          description: Local path to land on after login (anything else falls back to `/`)
+      responses:
+        "302":
+          description: Redirect to `https://discord.com/oauth2/authorize`
+
+  /auth/discord/callback/:
+    get:
+      summary: Finish a browser login
+      description: >-
+        Called by Discord. Exchanges the code server-side, opens a session
+        (refresh token in the `__Secure-qm_refresh` cookie: `HttpOnly`, `Secure`,
+        `SameSite=Strict`, `Path=/api/v1/auth/`, 30-day idle lifetime) and
+        redirects to the login's `next` path. On failure the redirect carries
+        `?auth_error=` `access_denied` (cancelled on Discord), `invalid_state`,
+        `NOT_A_PLAYER` (not on the club's Discord) or `DISCORD_CODE_REJECTED`.
+        The front then calls `POST /auth/refresh/` for its first access token.
+      security: []
+      tags: [Auth]
+      parameters:
+        - in: query
+          name: code
+          schema:
+            type: string
+        - in: query
+          name: state
+          schema:
+            type: string
+        - in: query
+          name: error
+          schema:
+            type: string
+      responses:
+        "302":
+          description: >-
+            Redirect to the `next` path (with `auth_error` on failure); sets the
+            refresh cookie on success
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: >-
+                  __Secure-qm_refresh=Tq3...; Max-Age=2592000; Path=/api/v1/auth/;
+                  Secure; HttpOnly; SameSite=Strict
+
+  /auth/refresh/:
+    post:
+      summary: Get an access token from the refresh cookie (rotates it)
+      description: >-
+        Authenticated by the refresh cookie alone; the `Origin` header must be
+        QuestMaster's (CSRF guard). Each call consumes the refresh token and sets
+        its successor. Error codes: `INVALID_REFRESH_TOKEN` (missing, unknown,
+        expired, revoked: log in again), `REFRESH_TOKEN_REUSED` (an old token was
+        replayed: the session is revoked), `NOT_A_PLAYER` (left the club's
+        Discord: the session is revoked), `REFRESH_TOKEN_ROTATED` (another tab
+        refreshed at the same time: retry once, the cookie is kept),
+        `BAD_ORIGIN`. Every error but `REFRESH_TOKEN_ROTATED` clears the cookie.
+      security:
+        - refreshCookie: []
+      tags: [Auth]
+      responses:
+        "200":
+          description: New access token, plus the rotated refresh cookie
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /auth/logout/:
+    post:
+      summary: End the browser session
+      description: >-
+        Revokes the session's refresh tokens (this device only) and clears the
+        cookie. Succeeds without a cookie. Access tokens already minted stay
+        valid until they expire (15 minutes at most). `Origin` must be
+        QuestMaster's.
+      security:
+        - refreshCookie: []
+      tags: [Auth]
+      responses:
+        "204":
+          description: Logged out
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
   /auth/token/:
     post:
-      summary: Exchange Discord token for JWT
+      summary: Exchange a Discord token for a JWT (non-browser clients)
+      description: >-
+        For scripts and bots holding a Discord OAuth2 access token. Opens no
+        refresh-token session: exchange again when the access token expires.
+        Browsers use `/auth/discord/login/` instead.
       security: []
       tags: [Auth]
       requestBody:
@@ -390,29 +937,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/TokenResponse"
         "400":
-          description: Invalid or missing Discord token
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
-  /auth/refresh/:
-    post:
-      summary: Refresh an expired JWT
-      tags: [Auth]
-      responses:
-        "200":
-          description: New JWT access token
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TokenResponse"
-        "403":
-          description: Token too old to refresh
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+          $ref: "#/components/responses/BadRequest"
 
   # ---- Games ----
   /games/:
@@ -491,7 +1016,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/GameCreate"
+              $ref: "#/components/schemas/GameWrite"
       responses:
         "201":
           description: Game created
@@ -537,7 +1062,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/GameCreate"
+              $ref: "#/components/schemas/GameWrite"
       responses:
         "200":
           description: Game updated
@@ -577,6 +1102,306 @@ paths:
         "404":
           description: Game not found
 
+    post:
+      summary: Schedule a session (GM of the game or admin)
+      description: >-
+        Announced in the game channel and recorded in the game's event log.
+        Refused for a draft (`GAME_DRAFT`): its first session is created when it
+        is published.
+      tags: [Sessions]
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SessionWrite"
+      responses:
+        "201":
+          description: Session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameSession"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /games/{slug}/sessions/{sessionId}/:
+    patch:
+      summary: Reschedule a session (GM of the game or admin)
+      description: An omitted `start` or `end` keeps its current value.
+      tags: [Sessions]
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+        - $ref: "#/components/parameters/SessionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SessionWrite"
+      responses:
+        "200":
+          description: Session updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameSession"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      summary: Cancel a session (GM of the game or admin)
+      tags: [Sessions]
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+        - $ref: "#/components/parameters/SessionId"
+      responses:
+        "204":
+          description: Session deleted
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ---- Game lifecycle ----
+  /games/{slug}/publish/:
+    post:
+      summary: Publish a draft (GM of the game or admin)
+      description: >-
+        Creates the game's Discord channel (and role in role mode) and its first
+        session, then posts the announcement, unless `silent` (opens the game as
+        `closed`, no announcement). A start date already past needs
+        `allow_past_date` (otherwise `PAST_DATE`, 409). A GM blocked from posting
+        gets `GAME_POSTING_BLOCKED` (403); a Discord failure answers 502.
+      tags: [Lifecycle]
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                silent:
+                  type: boolean
+                  default: false
+                allow_past_date:
+                  type: boolean
+                  default: false
+              example: {silent: false, allow_past_date: false}
+      responses:
+        "200":
+          $ref: "#/components/responses/GameDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          description: Discord API error (`DISCORD_API_ERROR`)
+
+  /games/{slug}/close/:
+    post:
+      summary: Close a game to registrations (GM of the game or admin)
+      description: No-op when already closed; `INVALID_STATUS` for a draft or an archived game.
+      tags: [Lifecycle]
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+      responses:
+        "200":
+          $ref: "#/components/responses/GameDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /games/{slug}/reopen/:
+    post:
+      summary: Reopen a game to registrations (GM of the game or admin)
+      description: No-op when already open; `INVALID_STATUS` for a draft or an archived game.
+      tags: [Lifecycle]
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+      responses:
+        "200":
+          $ref: "#/components/responses/GameDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /games/{slug}/archive/:
+    post:
+      summary: Archive a game (GM of the game or admin)
+      description: >-
+        Removes its Discord resources and, with `award_trophies` (default),
+        awards the participants' trophies; never for a draft or a game that had
+        no session. `trophies_awarded` in the response tells what happened.
+        Idempotent.
+      tags: [Lifecycle]
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                award_trophies:
+                  type: boolean
+                  default: true
+              example: {award_trophies: true}
+      responses:
+        "200":
+          $ref: "#/components/responses/GameDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ---- Registrations ----
+  /games/{slug}/register/:
+    post:
+      summary: Register to a game
+      description: >-
+        The caller signs up. Refused for the game's GM (`GM_CANNOT_REGISTER`,
+        400), a draft, archived or closed game (`GAME_CLOSED`), a full game
+        (`GAME_FULL`; both bypassed when the GM picks the players), a duplicate
+        (`DUPLICATE_REGISTRATION`) or another game at an overlapping time
+        (`SCHEDULE_CONFLICT`), all 409. Any spectator follow is dropped.
+      tags: [Registrations]
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+      responses:
+        "200":
+          $ref: "#/components/responses/GameDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /games/{slug}/unregister/:
+    post:
+      summary: Unregister from a game
+      description: >-
+        `NOT_REGISTERED` if the caller is not a player, `GAME_ARCHIVED` once the
+        game is archived (its roster is final).
+      tags: [Registrations]
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+      responses:
+        "200":
+          $ref: "#/components/responses/GameDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /games/{slug}/follow/:
+    post:
+      summary: Follow a game as a spectator
+      description: >-
+        Personal agenda only: never notifies the GM nor grants channel access.
+        Idempotent. Refused when the game is not open to viewers, or for its GM
+        and players.
+      tags: [Registrations]
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+      responses:
+        "200":
+          $ref: "#/components/responses/GameDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /games/{slug}/unfollow/:
+    post:
+      summary: Stop following a game as a spectator
+      description: Idempotent.
+      tags: [Registrations]
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+      responses:
+        "200":
+          $ref: "#/components/responses/GameDetail"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /games/{slug}/players/{userId}/:
+    put:
+      summary: Add a member to the players (GM of the game or admin)
+      description: >-
+        Bypasses capacity, status and schedule checks, as on the website. The
+        member must hold the Discord player role (`NOT_A_PLAYER`); refused for
+        the game's GM (`GM_CANNOT_REGISTER`) and once archived (`GAME_ARCHIVED`).
+        An unknown Discord id gets a user on the fly.
+      tags: [Registrations]
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+        - $ref: "#/components/parameters/UserId"
+      responses:
+        "200":
+          $ref: "#/components/responses/GameDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      summary: Remove a player (GM of the game or admin)
+      description: "`NOT_REGISTERED` or `GAME_ARCHIVED` (400)."
+      tags: [Registrations]
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+        - $ref: "#/components/parameters/UserId"
+      responses:
+        "200":
+          $ref: "#/components/responses/GameDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /games/{slug}/events/:
     get:
       summary: Game audit trail
@@ -611,6 +1436,45 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/User"
+
+  /users/me/preferences/:
+    get:
+      summary: My game-form defaults (GMs)
+      description: Only the fields that are set. GM role required, as on the website.
+      tags: [Users]
+      responses:
+        "200":
+          description: Saved defaults
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Preferences"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    put:
+      summary: Replace my game-form defaults (GMs)
+      description: >-
+        Replaces the whole set: a field left out, empty or invalid (unknown
+        enum value, out-of-range number) is cleared rather than refused; a
+        value of the wrong JSON type is a 400.
+      tags: [Users]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Preferences"
+      responses:
+        "200":
+          description: Defaults as saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Preferences"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /users/{userId}/:
     get:

@@ -11,10 +11,11 @@ from config.constants import (
     MAX_SESSION_DURATION_HOURS,
     SESSION_REMINDER_HORIZON_HOURS,
 )
-from core.exceptions import SessionConflictError, ValidationError
+from core.exceptions import NotFoundError, SessionConflictError, ValidationError
 from core.extensions import db
 from core.models import GameSession
 from core.repositories.game_session import GameSessionRepository
+from core.utils.logger import log_game_event
 from core.utils.scheduling import intervals_overlap
 from core.utils.timezone import format_local, now_utc, to_utc
 
@@ -29,7 +30,9 @@ class GameSessionService:
 
     Handles session creation, deletion, updates, and conflict detection.
     With ``notify=True``, the session embed posted in the game channel is
-    enqueued in the Discord outbox, in the same transaction as the change.
+    enqueued in the Discord outbox, in the same transaction as the change. With
+    ``actor_id``, the change is a person's action (website, API, slash command)
+    and is recorded in the game's event log under their id.
     """
 
     def __repr__(self) -> str:
@@ -42,7 +45,13 @@ class GameSessionService:
         self.outbox = outbox or DiscordOutboxService()
 
     def create(
-        self, game: Game, start: datetime, end: datetime, *, notify: bool = False
+        self,
+        game: Game,
+        start: datetime,
+        end: datetime,
+        *,
+        notify: bool = False,
+        actor_id: str | None = None,
     ) -> GameSession:
         """Create a new game session.
 
@@ -50,15 +59,25 @@ class GameSessionService:
             game: Game instance to add the session to.
             start: Session start datetime.
             end: Session end datetime.
-            notify: Announce the session in the game channel (``add-session`` embed).
+            notify: Announce the session in the game channel (``add-session``
+                embed). Refused for a draft: it has no channel yet, its first
+                session is created when it is published.
+            actor_id: User adding the session, recorded in the event log.
 
         Returns:
             Created GameSession instance.
 
         Raises:
-            ValidationError: If start >= end.
+            ValidationError: If start >= end, the session is too long, or (code
+                ``GAME_DRAFT``) a draft gets an announced session.
             SessionConflictError: If the session overlaps with an existing one.
         """
+        if notify and game.status == "draft":
+            raise ValidationError(
+                "Cannot add a session to a draft; publish the game first.",
+                field="status",
+                code="GAME_DRAFT",
+            )
         self._validate_times(start, end)
 
         if self._has_conflict(game, start, end):
@@ -77,15 +96,25 @@ class GameSessionService:
             )
         db.session.commit()
         logger.info(f"Session added for game {game.id} from {start} to {end}")
+        if actor_id is not None:
+            log_game_event(
+                "create-session",
+                game.id,
+                f"Une session a été créée du {_human(start)} au {_human(end)}.",
+                user_id=actor_id,
+            )
         self._invalidate_stats(game)
         return session
 
-    def delete(self, session: GameSession, *, notify: bool = False) -> None:
+    def delete(
+        self, session: GameSession, *, notify: bool = False, actor_id: str | None = None
+    ) -> None:
         """Delete a game session.
 
         Args:
             session: GameSession instance to delete.
             notify: Announce the cancellation in the game channel (``del-session`` embed).
+            actor_id: User deleting the session, recorded in the event log.
         """
         game = session.game
         game_id = session.game_id
@@ -98,6 +127,13 @@ class GameSessionService:
             )
         db.session.commit()
         logger.info(f"Session removed for game {game_id} from {start} to {end}")
+        if actor_id is not None:
+            log_game_event(
+                "delete-session",
+                game_id,
+                f"Une session a été supprimée du {_human(start)} au {_human(end)}.",
+                user_id=actor_id,
+            )
         self._invalidate_stats(game)
 
     def update(
@@ -107,6 +143,7 @@ class GameSessionService:
         new_end: datetime,
         *,
         notify: bool = False,
+        actor_id: str | None = None,
     ) -> GameSession:
         """Update a session's start/end times.
 
@@ -118,6 +155,7 @@ class GameSessionService:
             new_start: New start datetime.
             new_end: New end datetime.
             notify: Announce the new times in the game channel (``edit-session`` embed).
+            actor_id: User rescheduling the session, recorded in the event log.
 
         Returns:
             Updated GameSession instance.
@@ -149,6 +187,14 @@ class GameSessionService:
             )
         db.session.commit()
         logger.info(f"Session {session.id} updated to {new_start} - {new_end}")
+        if actor_id is not None:
+            log_game_event(
+                "edit-session",
+                game.id,
+                f"Une session a été éditée : {_human(old_start)} → {_human(old_end)}, "
+                f"remplacée par {_human(new_start)} → {_human(new_end)}.",
+                user_id=actor_id,
+            )
         self._invalidate_stats(game)
         return session
 
@@ -218,6 +264,32 @@ class GameSessionService:
             NotFound: Flask 404 error.
         """
         return self.repo.get_by_id_or_404(session_id)
+
+    def get_for_game(self, game: Game, session_id: int) -> GameSession:
+        """Get a session of a given game.
+
+        Being allowed to manage a game only grants control over its own
+        sessions: a foreign session id is reported as missing, never returned
+        (no IDOR through the session id).
+
+        Args:
+            game: The game the session must belong to.
+            session_id: Session ID.
+
+        Returns:
+            The GameSession instance.
+
+        Raises:
+            NotFoundError: If no such session exists under this game.
+        """
+        session = self.repo.get_by_id(session_id)
+        if session is None or session.game_id != game.id:
+            raise NotFoundError(
+                "Session not found for this game.",
+                resource_type="GameSession",
+                resource_id=session_id,
+            )
+        return session
 
     def find_in_range(self, start: datetime, end: datetime) -> list[GameSession]:
         """Find all sessions within a date range.

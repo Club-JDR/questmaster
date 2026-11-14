@@ -1,23 +1,49 @@
 """JWT authentication for the QuestMaster API.
 
-Provides token encode/decode, auth decorators, and token exchange endpoints.
+Provides token encode/decode, the auth decorators, and the auth endpoints:
+
+* browser sessions (the frontend): ``GET /auth/discord/login/`` → Discord →
+  ``GET /auth/discord/callback/`` sets the refresh-token cookie and redirects to
+  the front, which then calls ``POST /auth/refresh/`` for an access token (kept
+  in memory) whenever it needs one; ``POST /auth/logout/`` ends the session;
+* non-browser clients: ``POST /auth/token/`` exchanges a Discord access token
+  for an access token (no refresh token: exchange again once it expires).
+
+The refresh cookie is ``HttpOnly``, ``SameSite=Strict`` and scoped to
+``/api/v1/auth/``. Its endpoints are CSRF-exempt like the rest of the API but
+check the ``Origin`` header instead (``SameSite`` alone does not help:
+club-jdr.fr subdomains are the same site). Refresh-token rules live in
+``core.services.api_auth``.
 """
 
 import functools
 import logging
+import secrets
 from datetime import datetime, timezone
+from urllib.parse import urlencode
 
 import jwt
-import requests
-from flask import Blueprint, current_app, g, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, redirect, request
+from itsdangerous import BadSignature, URLSafeTimedSerializer
 
-from config.constants import DISCORD_API_BASE_URL, USER_PLACEHOLDER_NAME
+from config.constants import (
+    API_LOGIN_STATE_COOKIE_NAME,
+    API_LOGIN_STATE_COOKIE_PATH,
+    API_LOGIN_STATE_MAX_AGE_SECONDS,
+    API_REFRESH_COOKIE_NAME,
+    API_REFRESH_COOKIE_PATH,
+    API_REFRESH_TOKEN_LIFETIME,
+)
+from core.client.discord_oauth import DiscordOAuthConfig
 from core.exceptions import UnauthorizedError, ValidationError
+from core.services.api_auth import ApiAuthService, IssuedRefreshToken
 from core.services.user import UserService
 
 logger = logging.getLogger(__name__)
 
 auth_bp = Blueprint("api_auth", __name__, url_prefix="/auth")
+
+auth_service = ApiAuthService()
 
 
 # ---------------------------------------------------------------------------
@@ -41,12 +67,11 @@ def encode_token(payload: dict) -> str:
     )
 
 
-def decode_token(token: str, *, allow_expired: bool = False) -> dict:
+def decode_token(token: str) -> dict:
     """Decode and verify a JWT token.
 
     Args:
         token: Encoded JWT string.
-        allow_expired: If True, accept expired tokens (for refresh flow).
 
     Returns:
         Decoded payload dictionary.
@@ -54,15 +79,11 @@ def decode_token(token: str, *, allow_expired: bool = False) -> dict:
     Raises:
         UnauthorizedError: If token is invalid or expired.
     """
-    options = {}
-    if allow_expired:
-        options["verify_exp"] = False
     try:
         return jwt.decode(
             token,
             current_app.config["JWT_SECRET_KEY"],
             algorithms=[current_app.config["JWT_ALGORITHM"]],
-            options=options,
         )
     except jwt.ExpiredSignatureError:
         raise UnauthorizedError("Token has expired", action="decode_token")
@@ -74,10 +95,9 @@ def _mint_token(user) -> dict:
     """Mint a JWT access token for the given user.
 
     Roles are included in the token for client-side convenience (e.g. UI
-    decisions), but are **not** trusted for server-side authorization.
-    Role-gated decorators verify roles live against the 5-minute Discord
-    cache via ``refresh_roles()`` / ``get_user_roles()``, matching the
-    monolith behaviour.
+    decisions), but are **not** trusted for server-side authorization: views
+    needing a role or ownership check load the user with live roles
+    (``load_current_user()``).
 
     Args:
         user: User ORM instance (must have refresh_roles called beforehand).
@@ -160,33 +180,14 @@ def api_login_optional(fn):
     return wrapper
 
 
-def _load_and_refresh_user():
-    """Load the full User from DB and refresh roles via the 5-min cache.
-
-    Calls ``user.refresh_roles()`` which delegates to
-    ``get_user_roles()`` — a function that caches Discord role data for
-    5 minutes in Redis.  Within the cache window this is effectively
-    free; only after expiry does it hit the Discord API.
-
-    Returns:
-        User ORM instance with up-to-date roles.
-
-    Raises:
-        UnauthorizedError: If the user no longer exists.
-    """
-    user_service = UserService()
-    user = user_service.get_by_id(g.current_user["sub"])
-    user.refresh_roles()
-    return user
-
-
 def load_current_user():
     """Load the authenticated user with live (cache-backed) roles.
 
     Requires that ``g.current_user`` has already been populated by
     ``@api_login_required`` (or ``@api_login_optional``). Use this in view
-    functions that need ownership or role checks beyond what the simple
-    decorators provide (e.g. "GM or admin", "owner or admin").
+    functions that need ownership or role checks (e.g. "GM or admin", "owner or
+    admin"): ``refresh_roles()`` reads the 5-minute Discord role cache, so role
+    changes are picked up even if the JWT carries stale claims.
 
     Returns:
         User ORM instance with up-to-date roles.
@@ -194,82 +195,126 @@ def load_current_user():
     Raises:
         UnauthorizedError: If the user no longer exists.
     """
-    return _load_and_refresh_user()
-
-
-def require_gm(fn):
-    """Require the authenticated user to have the GM role.
-
-    Must be applied **after** ``@api_login_required``.  Performs a live
-    role check using ``refresh_roles()`` (backed by a 5-minute Redis
-    cache), so role changes are picked up even if the JWT has stale claims.
-
-    Raises:
-        UnauthorizedError: If the user is not a GM.
-    """
-
-    @functools.wraps(fn)
-    def wrapper(*args, **kwargs):
-        user = _load_and_refresh_user()
-        if not user.is_gm:
-            raise UnauthorizedError("GM role required", action="require_gm")
-        g.current_user_obj = user
-        return fn(*args, **kwargs)
-
-    return wrapper
-
-
-def require_admin(fn):
-    """Require the authenticated user to have the admin role.
-
-    Must be applied **after** ``@api_login_required``.  Performs a live
-    role check using ``refresh_roles()`` (backed by a 5-minute Redis
-    cache), so role changes are picked up even if the JWT has stale claims.
-
-    Raises:
-        UnauthorizedError: If the user is not an admin.
-    """
-
-    @functools.wraps(fn)
-    def wrapper(*args, **kwargs):
-        user = _load_and_refresh_user()
-        if not user.is_admin:
-            raise UnauthorizedError("Admin role required", action="require_admin")
-        g.current_user_obj = user
-        return fn(*args, **kwargs)
-
-    return wrapper
+    user = UserService().get_by_id(g.current_user["sub"])
+    user.refresh_roles()
+    return user
 
 
 # ---------------------------------------------------------------------------
-# Discord user lookup
+# Cookies, Origin check, login state
 # ---------------------------------------------------------------------------
 
 
-def _fetch_discord_user(discord_access_token: str) -> dict:
-    """Fetch the current user from the Discord API using an OAuth2 token.
-
-    Args:
-        discord_access_token: OAuth2 access token obtained by the client.
+def refresh_cookie_name() -> str:
+    """Name of the refresh cookie (``__Secure-`` prefixed when the cookie is Secure).
 
     Returns:
-        Discord user object dict (id, username, global_name, avatar, ...).
+        The cookie name.
+    """
+    if current_app.config["API_REFRESH_COOKIE_SECURE"]:
+        return f"__Secure-{API_REFRESH_COOKIE_NAME}"
+    return API_REFRESH_COOKIE_NAME
+
+
+def _set_refresh_cookie(response, issued: IssuedRefreshToken) -> None:
+    response.set_cookie(
+        refresh_cookie_name(),
+        issued.token,
+        max_age=int(API_REFRESH_TOKEN_LIFETIME.total_seconds()),
+        path=API_REFRESH_COOKIE_PATH,
+        secure=current_app.config["API_REFRESH_COOKIE_SECURE"],
+        httponly=True,
+        samesite="Strict",
+    )
+
+
+def _clear_refresh_cookie(response) -> None:
+    response.delete_cookie(
+        refresh_cookie_name(),
+        path=API_REFRESH_COOKIE_PATH,
+        secure=current_app.config["API_REFRESH_COOKIE_SECURE"],
+        httponly=True,
+        samesite="Strict",
+    )
+
+
+def _require_trusted_origin(action: str) -> None:
+    """Refuse a cookie-authenticated call whose ``Origin`` is not QuestMaster's.
+
+    Browsers send ``Origin`` on every ``POST``; its absence means a non-browser
+    caller, which has no business with the refresh cookie either.
+
+    Args:
+        action: Endpoint name, for the error details.
 
     Raises:
-        ValidationError: If the Discord API rejects the token.
+        UnauthorizedError: If ``Origin`` is missing or not trusted.
     """
-    resp = requests.get(
-        f"{DISCORD_API_BASE_URL}/users/@me",
-        headers={"Authorization": f"Bearer {discord_access_token}"},
-        timeout=10,
+    origin = (request.headers.get("Origin") or "").rstrip("/")
+    if origin not in current_app.config["API_TRUSTED_ORIGINS"]:
+        raise UnauthorizedError("Untrusted or missing Origin.", action=action, code="BAD_ORIGIN")
+
+
+def _login_state_serializer() -> URLSafeTimedSerializer:
+    return URLSafeTimedSerializer(current_app.config["SECRET_KEY"], salt="qm-api-discord-login")
+
+
+def _safe_next(target: str | None) -> str:
+    """Keep a post-login redirect target only if it is a local absolute path.
+
+    Args:
+        target: Requested target (``next`` query parameter).
+
+    Returns:
+        The target, or ``/`` when missing or pointing elsewhere.
+    """
+    if not target or not target.startswith("/") or target.startswith("//") or "\\" in target:
+        return "/"
+    return target
+
+
+def _with_auth_error(target: str, code: str) -> str:
+    separator = "&" if "?" in target else "?"
+    return f"{target}{separator}{urlencode({'auth_error': code})}"
+
+
+def _discord_oauth_config() -> DiscordOAuthConfig:
+    return DiscordOAuthConfig(
+        client_id=current_app.config["DISCORD_CLIENT_ID"],
+        client_secret=current_app.config["DISCORD_CLIENT_SECRET"],
+        redirect_uri=current_app.config["DISCORD_API_REDIRECT_URI"],
     )
-    if resp.status_code != 200:
-        raise ValidationError(
-            "Invalid Discord access token",
-            field="discord_access_token",
-            details={"discord_status": resp.status_code},
-        )
-    return resp.json()
+
+
+def _token_response(user):
+    response = jsonify(_mint_token(user))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def _read_login_state() -> dict | None:
+    """The signed ``{state, next}`` the login step left in its cookie, if valid."""
+    cookie = request.cookies.get(API_LOGIN_STATE_COOKIE_NAME)
+    if not cookie:
+        return None
+    try:
+        data = _login_state_serializer().loads(cookie, max_age=API_LOGIN_STATE_MAX_AGE_SECONDS)
+    except BadSignature:  # also covers SignatureExpired
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _callback_error(login_state: dict | None) -> str | None:
+    """Why the callback cannot proceed (``access_denied``, ``invalid_state``), if so."""
+    if request.args.get("error"):
+        return "access_denied"
+    expected = str((login_state or {}).get("state", ""))
+    received = request.args.get("state", "")
+    if not expected or not secrets.compare_digest(expected, received):
+        return "invalid_state"
+    if not request.args.get("code"):
+        return "invalid_state"
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -279,9 +324,10 @@ def _fetch_discord_user(discord_access_token: str) -> dict:
 
 @auth_bp.route("/token/", methods=["POST"])
 def exchange_token():
-    """Exchange a Discord OAuth2 access token for a QuestMaster JWT.
+    """Exchange a Discord OAuth2 access token for a QuestMaster JWT (non-browser clients).
 
-    Expects JSON body: ``{"discord_access_token": "..."}``
+    Expects JSON body: ``{"discord_access_token": "..."}``. Opens no refresh-token
+    session: exchange again once the access token expires.
 
     Returns:
         JSON ``{"access_token": "<jwt>", "expires_in": <seconds>}``
@@ -294,49 +340,118 @@ def exchange_token():
     if not discord_access_token:
         raise ValidationError("Missing discord_access_token", field="discord_access_token")
 
-    discord_user = _fetch_discord_user(discord_access_token)
+    user = auth_service.user_from_discord_token(discord_access_token)
+    return _token_response(user)
 
-    user_service = UserService()
-    user, _ = user_service.get_or_create(
-        user_id=str(discord_user["id"]),
-        name=discord_user.get("global_name")
-        or discord_user.get("username", USER_PLACEHOLDER_NAME),
-        username=discord_user.get("username"),
+
+@auth_bp.route("/discord/login/", methods=["GET"])
+def discord_login():
+    """Start a browser login: redirect to Discord's consent page.
+
+    Query parameters:
+        next: Local path to land on after login (default ``/``).
+
+    Returns:
+        Redirect to Discord, with a signed state cookie bound to this browser.
+    """
+    state = secrets.token_urlsafe(24)
+    next_url = _safe_next(request.args.get("next"))
+    signed = _login_state_serializer().dumps({"state": state, "next": next_url})
+    response = redirect(auth_service.discord_authorize_url(_discord_oauth_config(), state))
+    # Lax, not Strict: the callback is a top-level navigation coming from discord.com.
+    response.set_cookie(
+        API_LOGIN_STATE_COOKIE_NAME,
+        signed,
+        max_age=API_LOGIN_STATE_MAX_AGE_SECONDS,
+        path=API_LOGIN_STATE_COOKIE_PATH,
+        secure=current_app.config["API_REFRESH_COOKIE_SECURE"],
+        httponly=True,
+        samesite="Lax",
     )
-    user.refresh_roles()
+    return response
 
-    return jsonify(_mint_token(user)), 200
+
+@auth_bp.route("/discord/callback/", methods=["GET"])
+def discord_callback():
+    """Finish a browser login: Discord redirects here with ``code`` and ``state``.
+
+    On success sets the refresh cookie and redirects to the ``next`` path given
+    to the login step. On failure redirects there with ``?auth_error=<code>``
+    (``access_denied``, ``invalid_state``, ``NOT_A_PLAYER``,
+    ``DISCORD_CODE_REJECTED``), so the front can explain it.
+
+    Returns:
+        Redirect to the front.
+    """
+    login_state = _read_login_state()
+    next_url = _safe_next((login_state or {}).get("next"))
+    error = _callback_error(login_state)
+
+    issued = None
+    if error is None:
+        try:
+            _user, issued = auth_service.login_with_discord_code(
+                _discord_oauth_config(), request.args["code"]
+            )
+        except (UnauthorizedError, ValidationError) as exc:
+            logger.info("API Discord login refused: %s", exc.code)
+            error = exc.code
+
+    response = redirect(_with_auth_error(next_url, error) if error else next_url)
+    response.delete_cookie(API_LOGIN_STATE_COOKIE_NAME, path=API_LOGIN_STATE_COOKIE_PATH)
+    if issued is not None:
+        _set_refresh_cookie(response, issued)
+    return response
 
 
 @auth_bp.route("/refresh/", methods=["POST"])
 def refresh_token():
-    """Refresh an expired JWT (within the configured refresh window).
+    """Rotate the refresh cookie and return a new access token.
 
-    Expects a Bearer token in the Authorization header. The token may be
-    expired but must have been issued within ``JWT_REFRESH_WINDOW``.
+    Authenticated by the refresh cookie alone (no body, no Bearer). A
+    ``REFRESH_TOKEN_ROTATED`` error means a concurrent request (another tab)
+    rotated it first: retry once, the browser now holds the new cookie.
 
     Returns:
-        JSON ``{"access_token": "<jwt>", "expires_in": <seconds>}``
+        JSON ``{"access_token": "<jwt>", "expires_in": <seconds>}`` and a new
+        refresh cookie; or the error, with the cookie cleared unless the error
+        is ``REFRESH_TOKEN_ROTATED``.
 
     Raises:
-        UnauthorizedError: If the token is outside the refresh window.
+        UnauthorizedError: If the Origin is not trusted, or on
+            ``REFRESH_TOKEN_ROTATED`` (the cookie is kept).
     """
-    auth_header = request.headers.get("Authorization", "")
-    if not auth_header.startswith("Bearer "):
-        raise UnauthorizedError("Missing or invalid Authorization header", action="refresh")
+    _require_trusted_origin("refresh")
+    try:
+        user, issued = auth_service.rotate(request.cookies.get(refresh_cookie_name(), ""))
+    except UnauthorizedError as exc:
+        if exc.code == "REFRESH_TOKEN_ROTATED":
+            raise
+        response = jsonify(exc.to_dict())
+        response.status_code = exc.http_status
+        _clear_refresh_cookie(response)
+        return response
 
-    token = auth_header[7:]
-    payload = decode_token(token, allow_expired=True)
+    response = _token_response(user)
+    _set_refresh_cookie(response, issued)
+    return response
 
-    issued_at = datetime.fromtimestamp(payload["iat"], tz=timezone.utc)
-    now = datetime.now(timezone.utc)
-    refresh_window = current_app.config["JWT_REFRESH_WINDOW"]
 
-    if now - issued_at > refresh_window:
-        raise UnauthorizedError("Token is too old to refresh", action="refresh")
+@auth_bp.route("/logout/", methods=["POST"])
+def logout():
+    """End the browser session: revoke its refresh tokens and clear the cookie.
 
-    user_service = UserService()
-    user = user_service.get_by_id(payload["sub"])
-    user.refresh_roles()
+    Always succeeds (no cookie, or an unknown one, is fine). Access tokens
+    already minted stay valid until they expire (15 minutes at most).
 
-    return jsonify(_mint_token(user)), 200
+    Returns:
+        Empty body, HTTP 204.
+
+    Raises:
+        UnauthorizedError: If the Origin is not trusted.
+    """
+    _require_trusted_origin("logout")
+    auth_service.revoke(request.cookies.get(refresh_cookie_name()))
+    response = current_app.response_class(status=204)
+    _clear_refresh_cookie(response)
+    return response

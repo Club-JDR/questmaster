@@ -1,0 +1,206 @@
+"""Tests for the GameService rules shared by the website, the API and slash commands.
+
+``register_self`` (a player signing up), ``add_player`` / ``remove_player``
+(GM/admin roster management, self-unregistration) and the status guards of
+``close`` / ``reopen``.
+"""
+
+from unittest.mock import patch
+
+import pytest
+
+from core.exceptions import (
+    DuplicateRegistrationError,
+    GameClosedError,
+    GameFullError,
+    ValidationError,
+)
+
+
+@pytest.fixture
+def player_roles(test_app):
+    """Every user looked up holds the Discord player role, unless listed in ``non_players``."""
+    player_role = test_app.config["DISCORD_PLAYER_ROLE_ID"]
+    non_players: set[str] = set()
+    with (
+        patch(
+            "core.models.user.get_user_roles",
+            side_effect=lambda uid: [] if uid in non_players else [player_role],
+        ),
+        patch(
+            "core.models.user.get_user_profile",
+            return_value={"name": "Someone", "avatar": "/a.webp", "username": "someone"},
+        ),
+    ):
+        yield non_players
+
+
+def _publish(db_session, game, status="open"):
+    game.status = status
+    game.channel = "channel_123"
+    db_session.commit()
+
+
+class TestRegisterSelf:
+    def test_registers_the_caller(self, db_session, sample_game, regular_user, game_service):
+        _publish(db_session, sample_game)
+
+        game = game_service.register_self(sample_game.slug, regular_user.id)
+
+        assert regular_user in game.players
+
+    def test_gm_cannot_register(self, db_session, sample_game, game_service):
+        _publish(db_session, sample_game)
+        with pytest.raises(ValidationError) as exc:
+            game_service.register_self(sample_game.slug, sample_game.gm_id)
+        assert exc.value.code == "GM_CANNOT_REGISTER"
+
+    @pytest.mark.parametrize("status", ["draft", "archived"])
+    def test_unpublished_or_archived_game_is_refused(
+        self, db_session, sample_game, regular_user, game_service, status
+    ):
+        sample_game.status = status
+        sample_game.party_selection = True  # would otherwise bypass the status check
+        db_session.commit()
+
+        with pytest.raises(GameClosedError):
+            game_service.register_self(sample_game.slug, regular_user.id)
+
+    def test_closed_game_is_refused(self, db_session, sample_game, regular_user, game_service):
+        _publish(db_session, sample_game, status="closed")
+        with pytest.raises(GameClosedError):
+            game_service.register_self(sample_game.slug, regular_user.id)
+
+    def test_party_selection_bypasses_capacity(
+        self, db_session, sample_game, regular_user, gm_user, game_service
+    ):
+        _publish(db_session, sample_game)
+        sample_game.party_size = 1
+        sample_game.players.append(gm_user)
+        sample_game.party_selection = True
+        db_session.commit()
+
+        game = game_service.register_self(sample_game.slug, regular_user.id)
+
+        assert regular_user in game.players
+
+    def test_full_game_is_refused(
+        self, db_session, sample_game, regular_user, gm_user, game_service
+    ):
+        _publish(db_session, sample_game)
+        sample_game.party_size = 1
+        sample_game.players.append(gm_user)
+        db_session.commit()
+
+        with pytest.raises(GameFullError):
+            game_service.register_self(sample_game.slug, regular_user.id)
+
+
+class TestAddPlayer:
+    def test_adds_past_capacity_and_closed_status(
+        self, db_session, sample_game, regular_user, gm_user, game_service, player_roles
+    ):
+        _publish(db_session, sample_game, status="closed")
+        sample_game.party_size = 1
+        sample_game.players.append(gm_user)
+        db_session.commit()
+
+        game = game_service.add_player(sample_game.slug, regular_user.id)
+
+        assert regular_user in game.players
+
+    def test_unknown_member_gets_a_user_row(
+        self, db_session, sample_game, game_service, player_roles
+    ):
+        _publish(db_session, sample_game)
+
+        game = game_service.add_player(sample_game.slug, "999000000000000001")
+
+        assert "999000000000000001" in {p.id for p in game.players}
+
+    def test_non_player_is_refused(
+        self, db_session, sample_game, regular_user, game_service, player_roles
+    ):
+        _publish(db_session, sample_game)
+        player_roles.add(regular_user.id)
+
+        with pytest.raises(ValidationError) as exc:
+            game_service.add_player(sample_game.slug, regular_user.id)
+        assert exc.value.code == "NOT_A_PLAYER"
+
+    def test_gm_is_refused(self, db_session, sample_game, game_service, player_roles):
+        _publish(db_session, sample_game)
+        with pytest.raises(ValidationError) as exc:
+            game_service.add_player(sample_game.slug, sample_game.gm_id)
+        assert exc.value.code == "GM_CANNOT_REGISTER"
+
+    def test_archived_game_is_refused(
+        self, db_session, sample_game, regular_user, game_service, player_roles
+    ):
+        sample_game.status = "archived"
+        db_session.commit()
+        with pytest.raises(ValidationError) as exc:
+            game_service.add_player(sample_game.slug, regular_user.id)
+        assert exc.value.code == "GAME_ARCHIVED"
+
+    def test_duplicate_is_refused(
+        self, db_session, sample_game, regular_user, game_service, player_roles
+    ):
+        _publish(db_session, sample_game)
+        sample_game.players.append(regular_user)
+        db_session.commit()
+        with pytest.raises(DuplicateRegistrationError):
+            game_service.add_player(sample_game.slug, regular_user.id)
+
+
+class TestRemovePlayer:
+    def test_removes_the_player(self, db_session, sample_game, regular_user, game_service):
+        _publish(db_session, sample_game)
+        sample_game.players.append(regular_user)
+        db_session.commit()
+
+        game = game_service.remove_player(sample_game.slug, regular_user.id)
+
+        assert regular_user not in game.players
+
+    def test_not_registered(self, db_session, sample_game, regular_user, game_service):
+        _publish(db_session, sample_game)
+        with pytest.raises(ValidationError) as exc:
+            game_service.remove_player(sample_game.slug, regular_user.id)
+        assert exc.value.code == "NOT_REGISTERED"
+
+    def test_archived_roster_is_final(self, db_session, sample_game, regular_user, game_service):
+        sample_game.status = "archived"
+        sample_game.players.append(regular_user)
+        db_session.commit()
+
+        with pytest.raises(ValidationError) as exc:
+            game_service.remove_player(sample_game.slug, regular_user.id)
+
+        assert exc.value.code == "GAME_ARCHIVED"
+        assert regular_user in sample_game.players
+
+
+class TestStatusGuards:
+    @pytest.mark.parametrize("action", ["close", "reopen"])
+    @pytest.mark.parametrize("status", ["draft", "archived"])
+    def test_draft_and_archived_are_refused(
+        self, db_session, sample_game, game_service, action, status
+    ):
+        sample_game.status = status
+        db_session.commit()
+
+        with pytest.raises(ValidationError) as exc:
+            getattr(game_service, action)(sample_game.slug)
+
+        assert exc.value.code == "INVALID_STATUS"
+        assert sample_game.status == status
+
+    @pytest.mark.parametrize(("action", "status"), [("close", "closed"), ("reopen", "open")])
+    def test_same_status_is_a_no_op(self, db_session, sample_game, game_service, action, status):
+        _publish(db_session, sample_game, status=status)
+
+        game = getattr(game_service, action)(sample_game.slug)
+
+        assert game.status == status
+        assert game_service.outbox.drain() == 0  # no announcement refresh enqueued

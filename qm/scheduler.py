@@ -269,6 +269,22 @@ def prune_app_logs(app):
             app.logger.warning(f"[Scheduler] Application log pruning failed: {e}")
 
 
+def prune_api_refresh_tokens(app):
+    """Daily: delete API refresh tokens expired or revoked past the retention window.
+
+    Args:
+        app: Flask application instance for context.
+    """
+    from core.services.api_auth import ApiAuthService
+
+    with app.app_context():
+        try:
+            deleted = ApiAuthService().prune()
+            app.logger.info(f"[Scheduler] Pruned {deleted} stale API refresh token(s)")
+        except Exception as e:
+            app.logger.warning(f"[Scheduler] API refresh token pruning failed: {e}")
+
+
 def start_scheduler(app):
     """Initialize and start the APScheduler background scheduler.
 
@@ -329,6 +345,7 @@ def start_scheduler(app):
         ("monitor_category_capacity", monitor_category_capacity, 24),
         ("prune_app_logs", prune_app_logs, 24),
         ("prune_discord_tasks", prune_discord_tasks, 24),
+        ("prune_api_refresh_tokens", prune_api_refresh_tokens, 24),
     ]
     for job_id, func, hours in long_jobs:
         scheduler.add_job(

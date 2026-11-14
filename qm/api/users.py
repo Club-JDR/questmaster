@@ -1,12 +1,14 @@
-"""Read-only user endpoints for the QuestMaster API."""
+"""User endpoints for the QuestMaster API (profiles, my games, my preferences)."""
 
 from flask import Blueprint, g, jsonify, request
 
 from core.services.game import GameService
 from core.services.trophy import TrophyService
 from core.services.user import UserService
-from qm.api.auth import api_login_required
+from qm.api.access import ensure_gm
+from qm.api.auth import api_login_required, load_current_user
 from qm.api.pagination import paginated_response, parse_pagination_args
+from qm.api.schemas import load_json_body, preferences_schema
 
 users_bp = Blueprint("api_users", __name__)
 
@@ -160,3 +162,52 @@ def get_my_gm_games():
         page,
         per_page,
     )
+
+
+# Stored game-form defaults use the form's names; the API uses the clean ones.
+_DEFAULTS_TO_API = {"system": "system_id", "vtt": "vtt_id"}
+_DEFAULTS_FROM_API = {v: k for k, v in _DEFAULTS_TO_API.items()}
+
+
+def _defaults_response(user):
+    stored = user.game_defaults or {}
+    return jsonify({"game_defaults": {_DEFAULTS_TO_API.get(k, k): v for k, v in stored.items()}})
+
+
+@users_bp.route("/users/me/preferences/", methods=["GET"])
+@api_login_required
+def get_my_preferences():
+    """Get the caller's game-form defaults (GM only, as on the website).
+
+    Returns:
+        JSON ``{"game_defaults": {...}}``: only the fields that are set.
+
+    Raises:
+        UnauthorizedError: If the caller is not a GM.
+    """
+    user = load_current_user()
+    ensure_gm(user)
+    return _defaults_response(user)
+
+
+@users_bp.route("/users/me/preferences/", methods=["PUT"])
+@api_login_required
+def update_my_preferences():
+    """Replace the caller's game-form defaults (GM only).
+
+    Body: ``{"game_defaults": {...}}``. A field left out, empty or invalid is
+    cleared (``UserService.update_game_defaults`` whitelists and validates).
+
+    Returns:
+        JSON ``{"game_defaults": {...}}`` as saved.
+
+    Raises:
+        UnauthorizedError: If the caller is not a GM.
+        ValidationError: If the body is not ``{"game_defaults": {...}}`` or a
+            value has the wrong type.
+    """
+    user = load_current_user()
+    ensure_gm(user)
+    clean = load_json_body(preferences_schema)["game_defaults"]
+    data = {_DEFAULTS_FROM_API.get(k, k): v for k, v in clean.items() if v is not None}
+    return _defaults_response(user_service.update_game_defaults(user.id, data))

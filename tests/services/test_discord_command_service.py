@@ -527,13 +527,12 @@ class TestInscrireDesinscrire:
         assert any(p.id == regular_user.id for p in channel_game.players)
 
     def test_inscrire_refuses_non_player_target(
-        self, db_session, command_service, channel_game, regular_user
+        self, db_session, command_service, channel_game, regular_user, mock_discord_lookups
     ):
-        target = _make_user(regular_user.id)
-        target.is_player = False
+        # The target's roles are resolved by GameService.add_player (real user service).
+        mock_discord_lookups[regular_user.id] = []
         command_service.users.get_or_create.side_effect = [
             (_make_user(channel_game.gm_id), False),
-            (target, False),
         ]
         payload = _payload(
             "inscrire", channel_game.channel, options=[_opt("membre", regular_user.id)]

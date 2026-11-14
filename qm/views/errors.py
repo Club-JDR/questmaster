@@ -1,4 +1,10 @@
-"""Error handlers for HTTP and domain-specific exceptions."""
+"""Error handlers for HTTP and domain-specific exceptions (server-rendered pages).
+
+These app-wide handlers render the HTML error pages, or JSON when a Jinja
+page's script asks for it (``Accept: application/json``). The REST API under
+``/api/`` has its own JSON handlers, scoped to its blueprint
+(``qm.api.errors``), which take precedence there.
+"""
 
 import logging
 
@@ -21,8 +27,8 @@ error_bp = Blueprint("errors", __name__)
 
 
 def _wants_json():
-    """Check if the client prefers a JSON response."""
-    return request.path.startswith("/api/") or (
+    """Check if the client (a Jinja page's script) prefers a JSON response."""
+    return (
         request.accept_mimetypes.best_match(["application/json", "text/html"])
         == "application/json"
     )
