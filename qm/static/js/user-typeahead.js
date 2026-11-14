@@ -4,13 +4,13 @@
  * backend is unchanged. A raw Discord ID typed by hand is still accepted as a
  * fallback.
  *
- * Markup contract (see game_details.j2, trophies.j2, admin/games/edit.html):
+ * Markup contract (see game_details.j2, admin/games/edit.html; the Vue front's twin
+ * is front/shared/components/UserTypeahead.vue):
  *   [data-user-typeahead]
  *     input[role=combobox]            visible search box
  *     ul[role=listbox]                suggestions dropdown
  *     input[type=hidden]              carries the resolved user id (any name —
- *                                     "discord_id" for add-player, "user_id"
- *                                     for the badges lookup, "gm_id" for the
+ *                                     "discord_id" for add-player, "gm_id" for the
  *                                     admin game editor)
  *     button[type=submit]             optional, scoped to the widget: submits
  *                                     the enclosing form (used by small

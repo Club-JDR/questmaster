@@ -1,10 +1,10 @@
 {# Reusable, CSS-only statistics chart macros (no charting dependency).
 
-   Shared by the dashboard's per-user panel (dashboard_panels.j2) and the
-   app-wide /stats page (stats.j2). Every chart is keyboard-neutral and exposes
-   a text fallback (ranked lists / titled bars) plus role="img" + aria-label for
-   WCAG 2.2 AA. The Sessions/Annonces toggle is wired client-side by switching
-   the `data-statpane` panes (dashboard.js / stats.js).
+   Used by the dashboard's per-user panel (dashboard_panels.j2); the /stats
+   page is on the Vue front now (front/qm/components/stats/). Every chart is
+   keyboard-neutral and exposes a text fallback (ranked lists / titled bars)
+   plus role="img" + aria-label for WCAG 2.2 AA. The Sessions/Annonces toggle is wired client-side by switching
+   the `data-statpane` panes (dashboard.js).
 
    Calendar colours: blue = campagne/MJ, green = one shot/joueur·euse.
    Club JDR design tokens (assets/brand/tokens.json), like the color-*
@@ -100,24 +100,5 @@
   <h3 class="text-sm font-bold mb-1 text-center">{{ title }}</h3>
   {{ _ranked(sessions_rows, "sessions", False) }}
   {{ _ranked(parties_rows, "parties", True) }}
-</div>
-{% endmacro %}
-
-{# Standalone ranked list (single basis, no sessions/annonces toggle).
-   Same visual layout as the dashboard's top lists. #}
-{% macro ranked_list(title, rows) %}
-<div>
-  <h3 class="text-sm font-bold mb-1 text-center">{{ title }}</h3>
-  <ol class="space-y-1 max-w-xs mx-auto">
-    {% for r in rows %}
-    <li class="flex items-start gap-2 text-xs">
-      <span class="w-4 shrink-0 text-center font-black text-base-content/70">{{ loop.index }}</span>
-      <span class="flex-1 leading-tight break-words" title="{{ r.name }}">{{ r.name }}</span>
-      <span class="shrink-0 font-mono text-[0.7rem] text-base-content/70">{{ r.n }}</span>
-    </li>
-    {% else %}
-    <li class="text-xs text-base-content/70 text-center italic">—</li>
-    {% endfor %}
-  </ol>
 </div>
 {% endmacro %}

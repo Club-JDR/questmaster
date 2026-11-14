@@ -13,18 +13,6 @@ import pytest
 from tests.api.conftest import make_jwt_token
 from tests.constants import TEST_GM_USER_ID
 
-CLUB_STATS = {
-    "period": {"key": "all"},
-    **{key: {} for key in ("catalogue", "play", "type", "role", "top_systems", "top_vtts")},
-    **{key: {} for key in ("rythme", "restriction")},
-    "breakdown": {
-        "counts": {},
-        "oneshot_games": None,
-        "campaign_games": None,
-        "gm_leaderboard": [],
-    },
-}
-
 
 @pytest.fixture
 def session_client_user(test_app, regular_user):
@@ -48,12 +36,12 @@ def session_client_gm(test_app, gm_user):
 class TestSessionCookieIgnored:
     """A session cookie alone never authenticates an API call."""
 
-    @patch("qm.api.stats.stats_service")
+    @patch("qm.api.reference_data.system_service")
     def test_cookie_only_get_rejected(self, mock_service, session_client_user):
         """A cookie-only GET on a login-required endpoint is refused."""
-        response = session_client_user.get("/api/v1/stats/")
+        response = session_client_user.get("/api/v1/systems/1/run-history/")
         assert response.status_code == 403
-        mock_service.get_club_stats.assert_not_called()
+        mock_service.get_run_history.assert_not_called()
 
     @patch("qm.api.users.user_service")
     def test_cookie_only_user_search_rejected(self, mock_service, session_client_user):
@@ -96,14 +84,14 @@ class TestSessionCookieIgnored:
 class TestJwtAuth:
     """The same cookie-carrying clients succeed once they send a JWT."""
 
-    @patch("qm.api.stats.stats_service")
+    @patch("qm.api.reference_data.system_service")
     def test_get_with_jwt_accepted(self, mock_service, test_app, session_client_user):
         """The JWT identifies the caller, whatever the cookie says."""
-        mock_service.get_club_stats.return_value = CLUB_STATS
+        mock_service.get_run_history.return_value = []
         jwt_token = make_jwt_token(test_app, TEST_GM_USER_ID, is_gm=True)
 
         response = session_client_user.get(
-            "/api/v1/stats/", headers={"Authorization": f"Bearer {jwt_token}"}
+            "/api/v1/systems/1/run-history/", headers={"Authorization": f"Bearer {jwt_token}"}
         )
         assert response.status_code == 200
 
@@ -139,7 +127,7 @@ class TestJwtAuth:
 
     def test_no_auth_returns_403(self, api_client):
         """Unauthenticated client gets 403 on a login-required endpoint."""
-        response = api_client.get("/api/v1/stats/")
+        response = api_client.get("/api/v1/systems/1/run-history/")
         assert response.status_code == 403
 
 

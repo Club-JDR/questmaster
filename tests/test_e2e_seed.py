@@ -2,10 +2,11 @@
 
 import json
 
+from core.models import Game
 from core.services.api_auth import ApiAuthService
 from core.services.special_event import SpecialEventService
 from core.services.trophy import TrophyService
-from qm.e2e import GM, OUTPUT_PREFIX, PLAYER, e2e_seed
+from qm.e2e import GAME_SLUG, GM, OUTPUT_PREFIX, PLAYER, SYSTEM_NAME, e2e_seed
 
 
 def _seed(test_app, *args: str) -> dict:
@@ -24,6 +25,7 @@ def test_seed_opens_a_player_session_and_ranks_the_fixtures(test_app, db_session
     seeded = _seed(test_app, "--sessions", "2")  # idempotent: reuses the same rows
 
     assert seeded["event"] == first["event"]
+    assert seeded["system"] == {**first["system"], "name": SYSTEM_NAME}
     assert len(seeded["tokens"]) == 2
     for token in seeded["tokens"]:  # independent sessions
         user, _issued = ApiAuthService().rotate(token)
@@ -37,6 +39,9 @@ def test_seed_opens_a_player_session_and_ranks_the_fixtures(test_app, db_session
     event = events.get_leaderboard_data(seeded["event"]["id"])
     assert [e["user"]["name"] for e in event["players"]] == [PLAYER["name"]]
     assert [e["user"]["name"] for e in event["gms"]] == [GM["name"]]
+    # One session this month (calendar, stats), not one per run.
+    game = db_session.query(Game).filter_by(slug=GAME_SLUG).one()
+    assert len(game.sessions) == 1
     # Rolled back after the test, and ids restart at each run: leave no cached leaderboard.
     TrophyService.clear_leaderboard_cache()
     events.clear_leaderboard_cache()

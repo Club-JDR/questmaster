@@ -1,6 +1,6 @@
 """Tests for the reference data API endpoints (systems, VTTs, special events)."""
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from core.exceptions import NotFoundError
 
@@ -8,10 +8,12 @@ from core.exceptions import NotFoundError
 class TestListSystems:
     """Tests for GET /api/v1/systems/."""
 
-    def test_requires_auth(self, api_client):
-        """Endpoint requires authentication."""
+    @patch("qm.api.reference_data.system_service")
+    def test_is_public(self, mock_service, api_client):
+        """Anonymous callers get the list, as on the public /systemes/ page."""
+        mock_service.get_all.return_value = []
         response = api_client.get("/api/v1/systems/")
-        assert response.status_code == 403
+        assert response.status_code == 200
 
     @patch("qm.api.reference_data.system_service")
     def test_returns_list(self, mock_service, api_client, auth_headers_user):
@@ -41,25 +43,31 @@ class TestListSystems:
 class TestGetSystem:
     """Tests for GET /api/v1/systems/<id>/."""
 
-    def test_requires_auth(self, api_client):
-        """Endpoint requires authentication."""
-        response = api_client.get("/api/v1/systems/1/")
-        assert response.status_code == 403
-
     @patch("qm.api.reference_data.system_service")
-    def test_returns_system(self, mock_service, api_client, auth_headers_user):
-        """Returns a single system by ID."""
-        from unittest.mock import MagicMock
-
-        system = MagicMock()
+    def test_returns_system(self, mock_service, api_client):
+        """Returns a single system by ID, to anonymous callers too."""
+        system = MagicMock(description=None)
         system.to_dict.return_value = {"id": 1, "name": "D&D 5e", "icon": None}
         mock_service.get_by_id.return_value = system
 
-        response = api_client.get("/api/v1/systems/1/", headers=auth_headers_user)
+        response = api_client.get("/api/v1/systems/1/")
         assert response.status_code == 200
         data = response.get_json()
         assert data["id"] == 1
+        assert data["description_html"] is None
         mock_service.get_by_id.assert_called_once_with(1)
+
+    @patch("qm.api.reference_data.system_service")
+    def test_renders_the_description(self, mock_service, api_client):
+        """The Markdown description comes rendered and sanitized, as on the Jinja page."""
+        source = "Enquêtes **horrifiques** <script>alert(1)</script>"
+        system = MagicMock(description=source)
+        system.to_dict.return_value = {"id": 1, "name": "CoC", "description": source}
+        mock_service.get_by_id.return_value = system
+
+        html = api_client.get("/api/v1/systems/1/").get_json()["description_html"]
+        assert "<strong>horrifiques</strong>" in html
+        assert "<script>" not in html
 
     @patch("qm.api.reference_data.system_service")
     def test_not_found(self, mock_service, api_client, auth_headers_user):
@@ -69,6 +77,63 @@ class TestGetSystem:
         )
         response = api_client.get("/api/v1/systems/999/", headers=auth_headers_user)
         assert response.status_code == 404
+
+
+class TestGetSystemMatchmaking:
+    """Tests for GET /api/v1/systems/<id>/matchmaking/ (the system page's lists)."""
+
+    @staticmethod
+    def _user(name):
+        user = MagicMock()
+        user.to_public_dict.return_value = {"id": name, "name": name, "avatar": "/a.webp"}
+        return user
+
+    @patch("qm.api.reference_data.system_service")
+    def test_anonymous_gets_public_users(self, mock_service, api_client):
+        """Lists carry public user fields; an anonymous caller has no interests."""
+        mock_service.get_public_page.return_value = {
+            "system": MagicMock(),
+            "gm_history": [self._user("Notsag")],
+            "gms_interested": [],
+            "players_interested": [MagicMock(user=self._user("Jadow"))],
+            "my_interests": {},
+        }
+
+        response = api_client.get("/api/v1/systems/3/matchmaking/")
+
+        assert response.status_code == 200
+        assert response.get_json() == {
+            "gm_history": [{"id": "Notsag", "name": "Notsag", "avatar": "/a.webp"}],
+            "gms_interested": [],
+            "players_interested": [{"id": "Jadow", "name": "Jadow", "avatar": "/a.webp"}],
+            "my_interests": {"player": False, "gm": False},
+        }
+        mock_service.get_public_page.assert_called_once_with(3, None)
+
+    @patch("qm.api.reference_data.system_service")
+    def test_caller_interests(self, mock_service, api_client, auth_headers_user):
+        """A logged-in caller gets their own declared interests."""
+        mock_service.get_public_page.return_value = {
+            "system": MagicMock(),
+            "gm_history": [],
+            "gms_interested": [],
+            "players_interested": [],
+            "my_interests": {"player": True, "gm": False},
+        }
+
+        data = api_client.get(
+            "/api/v1/systems/3/matchmaking/", headers=auth_headers_user
+        ).get_json()
+
+        assert data["my_interests"] == {"player": True, "gm": False}
+        assert mock_service.get_public_page.call_args.args[1] is not None
+
+    @patch("qm.api.reference_data.system_service")
+    def test_not_found(self, mock_service, api_client):
+        mock_service.get_public_page.side_effect = NotFoundError(
+            "System not found", resource_type="System", resource_id=9
+        )
+        assert api_client.get("/api/v1/systems/9/matchmaking/").status_code == 404
 
 
 class TestGetSystemRunHistory:
@@ -186,10 +251,12 @@ class TestToggleSystemInterest:
 class TestListVtts:
     """Tests for GET /api/v1/vtts/."""
 
-    def test_requires_auth(self, api_client):
-        """Endpoint requires authentication."""
+    @patch("qm.api.reference_data.vtt_service")
+    def test_is_public(self, mock_service, api_client):
+        """Anonymous callers get the list, as on the public /vtts/ page."""
+        mock_service.get_all.return_value = []
         response = api_client.get("/api/v1/vtts/")
-        assert response.status_code == 403
+        assert response.status_code == 200
 
     @patch("qm.api.reference_data.vtt_service")
     def test_returns_list(self, mock_service, api_client, auth_headers_user):

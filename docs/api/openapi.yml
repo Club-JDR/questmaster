@@ -584,6 +584,7 @@ components:
 
     UserBadge:
       type: object
+      required: [name, icon, quantity]
       properties:
         name:
           type: string
@@ -1583,6 +1584,58 @@ components:
         icon: https://club-jdr.fr/media/foundry.webp
         icon_media_id: 43
 
+    SystemDetail:
+      description: A system with its description rendered for display.
+      allOf:
+        - $ref: "#/components/schemas/System"
+        - type: object
+          required: [description_html]
+          properties:
+            description_html:
+              type: [string, "null"]
+              description: >-
+                `description` rendered to sanitized HTML (member-authored Markdown
+                profile: no raw HTML, no images); null when there is no description
+      example:
+        id: 3
+        name: L'Appel de Cthulhu
+        icon: https://club-jdr.fr/media/cthulhu.webp
+        icon_media_id: 42
+        description: Enquêtes **horrifiques**.
+        description_html: "<p>Enquêtes <strong>horrifiques</strong>.</p>"
+        reference_url: https://www.legrog.org/jeux/appel-de-cthulhu
+
+    SystemMatchmaking:
+      type: object
+      required: [gm_history, gms_interested, players_interested, my_interests]
+      properties:
+        gm_history:
+          type: array
+          description: GMs of non-draft games with this system
+          items:
+            $ref: "#/components/schemas/PublicUser"
+        gms_interested:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicUser"
+        players_interested:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicUser"
+        my_interests:
+          type: object
+          required: [player, gm]
+          properties:
+            player:
+              type: boolean
+            gm:
+              type: boolean
+      example:
+        gm_history: [{id: "123456789012345678", name: Notsag, avatar: /static/img/avatar.webp}]
+        gms_interested: []
+        players_interested: [{id: "223456789012345678", name: Jadow, avatar: /static/img/avatar.webp}]
+        my_interests: {player: true, gm: false}
+
     SystemWrite:
       type: object
       description: >-
@@ -1762,6 +1815,7 @@ components:
 
     CalendarEvent:
       type: object
+      required: [id, title, start, end, color, type, game_slug]
       properties:
         id:
           type: integer
@@ -1789,32 +1843,231 @@ components:
         type: campaign
         game_slug: les-masques-de-nyarlathotep-notsag
 
+    StatsPeriod:
+      type: object
+      required: [key, description, bucket, start, end]
+      properties:
+        key:
+          type: string
+          enum: [month, year, all]
+        description:
+          type: string
+          description: French phrase, e.g. "en novembre 2026"
+        bucket:
+          type: string
+          enum: [day, month, year]
+          description: Granularity of `overview.rythme`
+        start:
+          type: [string, "null"]
+          format: date-time
+          description: Inclusive window start (null for `all`)
+        end:
+          type: [string, "null"]
+          format: date-time
+          description: Exclusive window end (null for `all`)
+      example:
+        key: year
+        description: sur les 12 derniers mois
+        bucket: month
+        start: "2025-11-30T23:00:00+00:00"
+        end: "2026-11-30T23:00:00+00:00"
+
+    StatsRatio:
+      type: object
+      description: Share (%) of the first category, by sessions and by games ("parties")
+      required: [sessions, parties]
+      properties:
+        sessions:
+          type: integer
+        parties:
+          type: integer
+      example: {sessions: 62, parties: 71}
+
+    StatsRanked:
+      type: array
+      items:
+        type: object
+        required: [name, n]
+        properties:
+          name:
+            type: string
+          n:
+            type: integer
+      example: [{name: "Donjons & Dragons 5e", n: 41}, {name: L'Appel de Cthulhu, n: 18}]
+
+    StatsTypeSeries:
+      type: object
+      required: [oneshot, campaign]
+      properties:
+        oneshot:
+          type: array
+          items:
+            type: integer
+        campaign:
+          type: array
+          items:
+            type: integer
+      example: {oneshot: [3, 5], campaign: [1, 2]}
+
+    StatsGameRow:
+      type: object
+      required: [name, gm, count]
+      properties:
+        name:
+          type: string
+        gm:
+          type: string
+        count:
+          type: integer
+          description: Sessions in the period
+      example: {name: La Nuit des Masques, gm: Notsag, count: 2}
+
+    StatsGamesBySystem:
+      type: [object, "null"]
+      description: >-
+        `{system name: {game slug: StatsGameRow}}`; null unless the period is a month
+      additionalProperties:
+        type: object
+        additionalProperties:
+          $ref: "#/components/schemas/StatsGameRow"
+      example:
+        L'Appel de Cthulhu:
+          la-nuit-des-masques-notsag: {name: La Nuit des Masques, gm: Notsag, count: 2}
+
+    StatsOverview:
+      type: object
+      description: The `/stats/` page figures besides the session breakdown.
+      required: [catalogue, play, type, role, top_systems, top_vtts, rythme, restriction]
+      properties:
+        catalogue:
+          type: object
+          description: Games and sessions of the period; members, systems, VTTs and badges are totals
+          required: [games, sessions, users, systems, vtts, trophies]
+          properties:
+            games:
+              type: integer
+            sessions:
+              type: integer
+            users:
+              type: integer
+            systems:
+              type: integer
+            vtts:
+              type: integer
+            trophies:
+              type: integer
+              description: Badges awarded
+        play:
+          type: object
+          required: [hours, sessions]
+          properties:
+            hours:
+              type: integer
+              description: Hours of the period's ended sessions
+            sessions:
+              type: integer
+        type:
+          allOf: [{$ref: "#/components/schemas/StatsRatio"}]
+          description: One-shot share
+        role:
+          allOf: [{$ref: "#/components/schemas/StatsRatio"}]
+          description: GM share of the seats
+        top_systems:
+          type: object
+          required: [all, oneshot, campaign]
+          properties:
+            all: {$ref: "#/components/schemas/StatsRanked"}
+            oneshot: {$ref: "#/components/schemas/StatsRanked"}
+            campaign: {$ref: "#/components/schemas/StatsRanked"}
+        top_vtts:
+          type: object
+          required: [all, oneshot, campaign]
+          properties:
+            all: {$ref: "#/components/schemas/StatsRanked"}
+            oneshot: {$ref: "#/components/schemas/StatsRanked"}
+            campaign: {$ref: "#/components/schemas/StatsRanked"}
+        rythme:
+          type: object
+          description: Per-bucket series (days, months or years, see `period.bucket`)
+          required: [labels, sessions, parties, by_type]
+          properties:
+            labels:
+              type: array
+              items:
+                type: string
+            sessions:
+              type: array
+              items:
+                type: integer
+            parties:
+              type: array
+              items:
+                type: integer
+            by_type:
+              type: object
+              required: [sessions, parties]
+              properties:
+                sessions: {$ref: "#/components/schemas/StatsTypeSeries"}
+                parties: {$ref: "#/components/schemas/StatsTypeSeries"}
+        restriction:
+          type: object
+          description: Age-rating split of the period's games
+          required: [rows, total]
+          properties:
+            rows:
+              type: array
+              items:
+                type: object
+                required: [value, label, n, pct]
+                properties:
+                  value:
+                    type: string
+                    enum: [all, 16+, 18+]
+                  label:
+                    type: string
+                  n:
+                    type: integer
+                  pct:
+                    type: integer
+            total:
+              type: integer
+      example:
+        catalogue: {games: 120, sessions: 252, users: 310, systems: 64, vtts: 9, trophies: 840}
+        play: {hours: 980, sessions: 240}
+        type: {sessions: 62, parties: 71}
+        role: {sessions: 18, parties: 20}
+        top_systems:
+          all: [{name: "Donjons & Dragons 5e", n: 41}]
+          oneshot: [{name: "Donjons & Dragons 5e", n: 30}]
+          campaign: [{name: L'Appel de Cthulhu, n: 6}]
+        top_vtts:
+          all: [{name: Foundry VTT, n: 80}]
+          oneshot: [{name: Foundry VTT, n: 60}]
+          campaign: [{name: Foundry VTT, n: 20}]
+        rythme:
+          labels: [nov., déc.]
+          sessions: [20, 24]
+          parties: [12, 15]
+          by_type:
+            sessions: {oneshot: [15, 18], campaign: [5, 6]}
+            parties: {oneshot: [10, 12], campaign: [2, 3]}
+        restriction:
+          rows:
+            - {value: all, label: Tout public, n: 90, pct: 75}
+            - {value: 16+, label: 16 ans et +, n: 24, pct: 20}
+            - {value: 18+, label: 18 ans et +, n: 6, pct: 5}
+          total: 120
+
     StatsResponse:
       type: object
+      required: [period, counts, oneshot_games, campaign_games, gm_leaderboard, overview]
       properties:
         period:
-          type: object
-          properties:
-            key:
-              type: string
-              enum: [month, year, all]
-            description:
-              type: string
-              description: French phrase, e.g. "en novembre 2026"
-            bucket:
-              type: string
-              enum: [day, month, year]
-              description: Granularity of `overview.rythme`
-            start:
-              type: [string, "null"]
-              format: date-time
-              description: Inclusive window start (null for `all`)
-            end:
-              type: [string, "null"]
-              format: date-time
-              description: Exclusive window end (null for `all`)
+          $ref: "#/components/schemas/StatsPeriod"
         counts:
           type: object
+          description: Sessions of the period per game type
+          required: [oneshot, campaign, total]
           properties:
             oneshot:
               type: integer
@@ -1823,30 +2076,22 @@ components:
             total:
               type: integer
         oneshot_games:
-          type: [object, "null"]
-          description: >-
-            Per-system breakdown of oneshot games (`{system: {slug: {name, gm,
-            count}}}`); null unless the period is a month
+          $ref: "#/components/schemas/StatsGamesBySystem"
         campaign_games:
-          type: [object, "null"]
-          description: Per-system breakdown of campaign games; null unless the period is a month
+          $ref: "#/components/schemas/StatsGamesBySystem"
         gm_leaderboard:
           type: array
+          description: GMs by sessions run in the period, most first
           items:
             type: object
+            required: [name, count]
             properties:
               name:
                 type: string
               count:
                 type: integer
         overview:
-          type: object
-          description: >-
-            The `/stats/` page figures: `catalogue` (games/sessions for the period,
-            members/systems/VTTs/badges as totals), `play` (hours of ended sessions),
-            `type` and `role` repartition (% by `sessions` and `parties`),
-            `top_systems`/`top_vtts` (`all`/`oneshot`/`campaign` rankings),
-            `rythme` (per-bucket series) and `restriction` (age-rating split)
+          $ref: "#/components/schemas/StatsOverview"
       example:
         period:
           key: year
@@ -1858,7 +2103,21 @@ components:
         oneshot_games: null
         campaign_games: null
         gm_leaderboard: [{name: Notsag, count: 31}, {name: Jadow, count: 22}]
-        overview: {}
+        overview:
+          catalogue: {games: 120, sessions: 252, users: 310, systems: 64, vtts: 9, trophies: 840}
+          play: {hours: 980, sessions: 240}
+          type: {sessions: 62, parties: 71}
+          role: {sessions: 18, parties: 20}
+          top_systems: {all: [], oneshot: [], campaign: []}
+          top_vtts: {all: [], oneshot: [], campaign: []}
+          rythme:
+            labels: [nov.]
+            sessions: [20]
+            parties: [12]
+            by_type:
+              sessions: {oneshot: [15], campaign: [5]}
+              parties: {oneshot: [10], campaign: [2]}
+          restriction: {rows: [], total: 0}
 
     SessionWrite:
       description: >-
@@ -2841,13 +3100,14 @@ paths:
                 type: array
                 items:
                   type: object
+                  required: [id, name, username, avatar]
                   properties:
                     id:
                       type: string
                     name:
                       type: string
                     username:
-                      type: string
+                      type: [string, "null"]
                     avatar:
                       type: string
                       format: uri
@@ -2935,8 +3195,10 @@ paths:
       description: >-
         Same figures as the `/stats/` page. A session counts toward a period when
         its start falls in the window (Europe/Paris calendar). The per-system game
-        lists are only returned for a month (null otherwise).
+        lists are only returned for a month (null otherwise). Public; a Bearer
+        token is optional (an invalid one is still refused).
       tags: [Stats]
+      security: [{}, {bearerAuth: []}]
       parameters:
         - in: query
           name: period
@@ -3049,6 +3311,8 @@ paths:
     get:
       summary: List game systems
       tags: [Reference Data]
+      description: Public; a Bearer token is optional (an invalid one is still refused).
+      security: [{}, {bearerAuth: []}]
       responses:
         "200":
           description: List of systems
@@ -3083,6 +3347,8 @@ paths:
     get:
       summary: Get system by ID
       tags: [Reference Data]
+      description: Public; a Bearer token is optional (an invalid one is still refused).
+      security: [{}, {bearerAuth: []}]
       parameters:
         - in: path
           name: id
@@ -3095,9 +3361,11 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/System"
+                $ref: "#/components/schemas/SystemDetail"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
-          description: System not found
+          $ref: "#/components/responses/NotFound"
     patch:
       summary: Update a system (`system.manage`)
       tags: [Reference Data]
@@ -3136,6 +3404,30 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/InUse"
+
+  /systems/{id}/matchmaking/:
+    get:
+      summary: A system's matchmaking lists
+      description: >-
+        What the system's public page lists: GMs who ran it, GMs and players who
+        declared an interest, and the caller's own interests (all false when
+        anonymous). Users carry their public fields only. Public; a Bearer token
+        is optional (an invalid one is still refused).
+      tags: [Reference Data]
+      security: [{}, {bearerAuth: []}]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: The matchmaking lists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SystemMatchmaking"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /systems/{id}/run-history/:
     get:
@@ -3246,6 +3538,8 @@ paths:
     get:
       summary: List virtual tabletops
       tags: [Reference Data]
+      description: Public; a Bearer token is optional (an invalid one is still refused).
+      security: [{}, {bearerAuth: []}]
       responses:
         "200":
           description: List of VTTs

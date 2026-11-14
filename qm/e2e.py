@@ -12,7 +12,7 @@ Writes go straight through the models: this is fixture tooling, like
 """
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import click
@@ -27,11 +27,12 @@ from config.constants import (
     DEFAULT_AVATAR,
 )
 from core.extensions import cache, db
-from core.models import Game, SpecialEvent, System, User
+from core.models import Game, GameSession, SpecialEvent, System, User, UserSystemInterest
 from core.models.trophy import UserTrophy
 from core.services.api_auth import ApiAuthService
 from core.services.setting import SettingsService
 from core.services.special_event import SpecialEventService
+from core.services.stats import StatsService
 from core.services.trophy import TrophyService
 from core.web.refresh_cookie import refresh_cookie_name
 
@@ -41,6 +42,7 @@ GM = {"id": "100000000000000002", "name": "E2E Meneur", "username": "e2e-meneur"
 EVENT_NAME = "E2E Nuit des Dés"
 SYSTEM_NAME = "E2E Système"
 GAME_SLUG = "e2e-partie-de-l-evenement"
+GAME_NAME = "E2E Partie de l'événement"
 BADGES = (  # (user, badge, quantity): who ranks where on the global leaderboards
     (PLAYER, BADGE_OS_ID, 7),
     (GM, BADGE_OS_GM_ID, 5),
@@ -71,7 +73,20 @@ def _ensure_badges() -> None:
             row.quantity = quantity
 
 
-def _ensure_event_game() -> SpecialEvent:
+def _ensure_session_this_month(game: Game) -> None:
+    """A session of the game in the current month (calendar and stats pages).
+
+    Noon UTC of today: the same calendar day in Europe/Paris, whatever the hour.
+    """
+    now = datetime.now(UTC)
+    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    if any(session.start >= month_start for session in game.sessions):
+        return
+    start = now.replace(hour=12, minute=0, second=0, microsecond=0)
+    db.session.add(GameSession(game_id=game.id, start=start, end=start + timedelta(hours=3)))
+
+
+def _ensure_event_game() -> tuple[SpecialEvent, System]:
     event = db.session.query(SpecialEvent).filter_by(name=EVENT_NAME).first()
     if event is None:
         event = SpecialEvent(name=EVENT_NAME, emoji="🎲", color=0x6B4FA3, active=True)
@@ -81,9 +96,10 @@ def _ensure_event_game() -> SpecialEvent:
         system = System(name=SYSTEM_NAME)
         db.session.add(system)
     db.session.flush()
-    if db.session.query(Game).filter_by(slug=GAME_SLUG).first() is None:
+    game = db.session.query(Game).filter_by(slug=GAME_SLUG).first()
+    if game is None:
         game = Game(
-            name="E2E Partie de l'événement",
+            name=GAME_NAME,
             slug=GAME_SLUG,
             type="oneshot",
             length="3h",
@@ -102,7 +118,9 @@ def _ensure_event_game() -> SpecialEvent:
         )
         game.players.append(db.session.get(User, PLAYER["id"]))
         db.session.add(game)
-    return event
+        db.session.flush()
+    _ensure_session_this_month(game)
+    return event, system
 
 
 def _prime_discord_caches() -> None:
@@ -142,11 +160,16 @@ def e2e_seed(sessions: int) -> None:
     _ensure_user(GM)
     db.session.flush()
     _ensure_badges()
-    event = _ensure_event_game()
+    event, system = _ensure_event_game()
+    # Each suite starts with no declared interest (a scenario toggles one).
+    db.session.query(UserSystemInterest).filter(
+        UserSystemInterest.user_id.in_([PLAYER["id"], GM["id"]])
+    ).delete(synchronize_session=False)
     db.session.commit()
 
     TrophyService.clear_leaderboard_cache()
     SpecialEventService().clear_leaderboard_cache()
+    StatsService.invalidate_club()
 
     player = db.session.get(User, PLAYER["id"])
     auth_service = ApiAuthService()
@@ -164,6 +187,8 @@ def e2e_seed(sessions: int) -> None:
                 "player": PLAYER,
                 "gm": GM,
                 "event": {"id": event.id, "name": EVENT_NAME},
+                "system": {"id": system.id, "name": SYSTEM_NAME},
+                "game": {"slug": GAME_SLUG, "name": GAME_NAME},
             }
         )
     )

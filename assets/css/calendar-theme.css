@@ -6,4 +6,19 @@
   --fc-classic-button-foreground: var(--color-primary-content);
   --fc-classic-button-strong: color-mix(in oklab, var(--color-primary) 80%, var(--color-base-content));
   --fc-classic-button-strong-border: color-mix(in oklab, var(--color-primary) 80%, var(--color-base-content));
+
+  /* Neutral palette from the DaisyUI theme (the stock one is fixed white/grey:
+     a white calendar in the dark theme, and day numbers of the adjacent months
+     at 2.5:1). Opaque mixes over base-100, so contrast does not depend on what
+     is behind; secondary text at the /70 floor (WCAG 1.4.3). The fallbacks are
+     the embeddable widget's, which loads no DaisyUI theme. */
+  --fc-classic-background: var(--color-base-100, #fff);
+  --fc-classic-foreground: var(--color-base-content, #030712);
+  --fc-classic-muted-foreground: color-mix(in oklab, var(--color-base-content, #030712) 70%, var(--color-base-100, #fff));
+  --fc-classic-faint-foreground: color-mix(in oklab, var(--color-base-content, #030712) 70%, var(--color-base-100, #fff));
+  --fc-classic-faint: color-mix(in oklab, var(--color-base-content, #030712) 4%, var(--color-base-100, #fff));
+  --fc-classic-muted: color-mix(in oklab, var(--color-base-content, #030712) 8%, var(--color-base-100, #fff));
+  --fc-classic-strong: color-mix(in oklab, var(--color-base-content, #030712) 14%, var(--color-base-100, #fff));
+  --fc-classic-border: color-mix(in oklab, var(--color-base-content, #030712) 20%, var(--color-base-100, #fff));
+  --fc-classic-strong-border: color-mix(in oklab, var(--color-base-content, #030712) 40%, var(--color-base-100, #fff));
 }

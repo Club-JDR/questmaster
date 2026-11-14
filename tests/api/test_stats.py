@@ -35,10 +35,12 @@ def _club_stats(**breakdown):
 class TestGetStats:
     """Tests for GET /api/v1/stats/."""
 
-    def test_requires_auth(self, api_client):
-        """Endpoint requires authentication."""
+    @patch("qm.api.stats.stats_service")
+    def test_is_public(self, mock_service, api_client):
+        """Anonymous callers get the stats, as on the public /stats/ page."""
+        mock_service.get_club_stats.return_value = _club_stats()
         response = api_client.get("/api/v1/stats/")
-        assert response.status_code == 403
+        assert response.status_code == 200
 
     @patch("qm.api.stats.stats_service")
     def test_defaults_to_all_time(self, mock_service, api_client, auth_headers_user):

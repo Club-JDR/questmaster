@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, apiGet, refresh, resetSession } from "./client";
+import { ApiError, apiGet, apiPost, refresh, resetSession } from "./client";
 
 type Handler = (url: string, init: RequestInit) => Response;
 
@@ -119,5 +119,40 @@ describe("apiGet", () => {
     expect(calls[1]?.url).toBe("/api/v1/special-events/42/leaderboard/");
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status: 404, code: "NOT_FOUND" });
+  });
+});
+
+describe("apiGet query string", () => {
+  it("appends the defined query values", async () => {
+    mockFetch((url) => (url.endsWith("/auth/refresh/") ? token("a1") : json(200, [])));
+    await apiGet("/users/search/", {}, { q: "ali ce", page: undefined });
+    expect(calls[1]?.url).toBe("/api/v1/users/search/?q=ali+ce");
+  });
+});
+
+describe("apiPost", () => {
+  it("sends the JSON body with the bearer token", async () => {
+    mockFetch((url) => (url.endsWith("/auth/refresh/") ? token("a1") : json(200, { added: true })));
+    const answer = await apiPost("/systems/{id}/interests/", { id: 3 }, { role: "player" });
+    expect(answer).toEqual({ added: true });
+    expect(calls[1]).toMatchObject({
+      url: "/api/v1/systems/3/interests/",
+      init: { method: "POST", body: '{"role":"player"}', credentials: "omit" },
+    });
+    expect(authHeader(1)).toBe("Bearer a1");
+    const headers = calls[1]?.init.headers as Record<string, string>;
+    expect(headers["Content-Type"]).toBe("application/json");
+  });
+
+  it("raises ApiError when the write is refused", async () => {
+    mockFetch((url) =>
+      url.endsWith("/auth/refresh/")
+        ? json(403, { code: "INVALID_REFRESH_TOKEN" })
+        : json(403, { error: "GM access required.", code: "UNAUTHORIZED" }),
+    );
+    const error = await apiPost("/systems/{id}/interests/", { id: 3 }, { role: "gm" }).catch(
+      (e) => e,
+    );
+    expect(error).toMatchObject({ status: 403, code: "UNAUTHORIZED" });
   });
 });

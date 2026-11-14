@@ -1325,11 +1325,11 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            id?: string;
-                            name?: string;
-                            username?: string;
+                            id: string;
+                            name: string;
+                            username: string | null;
                             /** Format: uri */
-                            avatar?: string;
+                            avatar: string;
                         }[];
                     };
                 };
@@ -1442,7 +1442,7 @@ export interface paths {
         };
         /**
          * Club statistics for a period
-         * @description Same figures as the `/stats/` page. A session counts toward a period when its start falls in the window (Europe/Paris calendar). The per-system game lists are only returned for a month (null otherwise).
+         * @description Same figures as the `/stats/` page. A session counts toward a period when its start falls in the window (Europe/Paris calendar). The per-system game lists are only returned for a month (null otherwise). Public; a Bearer token is optional (an invalid one is still refused).
          */
         get: {
             parameters: {
@@ -1624,7 +1624,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List game systems */
+        /**
+         * List game systems
+         * @description Public; a Bearer token is optional (an invalid one is still refused).
+         */
         get: {
             parameters: {
                 query?: never;
@@ -1686,7 +1689,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get system by ID */
+        /**
+         * Get system by ID
+         * @description Public; a Bearer token is optional (an invalid one is still refused).
+         */
         get: {
             parameters: {
                 query?: never;
@@ -1704,16 +1710,11 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["System"];
+                        "application/json": components["schemas"]["SystemDetail"];
                     };
                 };
-                /** @description System not found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
             };
         };
         put?: never;
@@ -1774,6 +1775,49 @@ export interface paths {
                 404: components["responses"]["NotFound"];
             };
         };
+        trace?: never;
+    };
+    "/systems/{id}/matchmaking/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A system's matchmaking lists
+         * @description What the system's public page lists: GMs who ran it, GMs and players who declared an interest, and the caller's own interests (all false when anonymous). Users carry their public fields only. Public; a Bearer token is optional (an invalid one is still refused).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The matchmaking lists */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SystemMatchmaking"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/systems/{id}/run-history/": {
@@ -1946,7 +1990,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List virtual tabletops */
+        /**
+         * List virtual tabletops
+         * @description Public; a Bearer token is optional (an invalid one is still refused).
+         */
         get: {
             parameters: {
                 query?: never;
@@ -5025,9 +5072,9 @@ export interface components {
          *     }
          */
         UserBadge: {
-            name?: string;
-            icon?: string;
-            quantity?: number;
+            name: string;
+            icon: string;
+            quantity: number;
         };
         /**
          * @description A badge definition
@@ -5954,6 +6001,55 @@ export interface components {
             icon_media_id?: number | null;
         };
         /**
+         * @description A system with its description rendered for display.
+         * @example {
+         *       "id": 3,
+         *       "name": "L'Appel de Cthulhu",
+         *       "icon": "https://club-jdr.fr/media/cthulhu.webp",
+         *       "icon_media_id": 42,
+         *       "description": "Enquêtes **horrifiques**.",
+         *       "description_html": "<p>Enquêtes <strong>horrifiques</strong>.</p>",
+         *       "reference_url": "https://www.legrog.org/jeux/appel-de-cthulhu"
+         *     }
+         */
+        SystemDetail: components["schemas"]["System"] & {
+            /** @description `description` rendered to sanitized HTML (member-authored Markdown profile: no raw HTML, no images); null when there is no description */
+            description_html: string | null;
+        };
+        /**
+         * @example {
+         *       "gm_history": [
+         *         {
+         *           "id": "123456789012345678",
+         *           "name": "Notsag",
+         *           "avatar": "/static/img/avatar.webp"
+         *         }
+         *       ],
+         *       "gms_interested": [],
+         *       "players_interested": [
+         *         {
+         *           "id": "223456789012345678",
+         *           "name": "Jadow",
+         *           "avatar": "/static/img/avatar.webp"
+         *         }
+         *       ],
+         *       "my_interests": {
+         *         "player": true,
+         *         "gm": false
+         *       }
+         *     }
+         */
+        SystemMatchmaking: {
+            /** @description GMs of non-draft games with this system */
+            gm_history: components["schemas"]["PublicUser"][];
+            gms_interested: components["schemas"]["PublicUser"][];
+            players_interested: components["schemas"]["PublicUser"][];
+            my_interests: {
+                player: boolean;
+                gm: boolean;
+            };
+        };
+        /**
          * @description Body of `POST /systems/` (`name` required) and `PATCH /systems/{id}/` (any subset). Strings are trimmed; a blank optional string clears the field. `icon_media_id` (an image of the media library) overrides `icon` with its URL.
          * @example {
          *       "name": "L'Appel de Cthulhu",
@@ -6125,16 +6221,295 @@ export interface components {
          *     }
          */
         CalendarEvent: {
-            id?: number;
-            title?: string;
+            id: number;
+            title: string;
             /** Format: date-time */
-            start?: string;
+            start: string;
             /** Format: date-time */
-            end?: string;
-            color?: string;
+            end: string;
+            color: string;
             /** @enum {string} */
-            type?: "oneshot" | "campaign";
-            game_slug?: string;
+            type: "oneshot" | "campaign";
+            game_slug: string;
+        };
+        /**
+         * @example {
+         *       "key": "year",
+         *       "description": "sur les 12 derniers mois",
+         *       "bucket": "month",
+         *       "start": "2025-11-30T23:00:00+00:00",
+         *       "end": "2026-11-30T23:00:00+00:00"
+         *     }
+         */
+        StatsPeriod: {
+            /** @enum {string} */
+            key: "month" | "year" | "all";
+            /** @description French phrase, e.g. "en novembre 2026" */
+            description: string;
+            /**
+             * @description Granularity of `overview.rythme`
+             * @enum {string}
+             */
+            bucket: "day" | "month" | "year";
+            /**
+             * Format: date-time
+             * @description Inclusive window start (null for `all`)
+             */
+            start: string | null;
+            /**
+             * Format: date-time
+             * @description Exclusive window end (null for `all`)
+             */
+            end: string | null;
+        };
+        /**
+         * @description Share (%) of the first category, by sessions and by games ("parties")
+         * @example {
+         *       "sessions": 62,
+         *       "parties": 71
+         *     }
+         */
+        StatsRatio: {
+            sessions: number;
+            parties: number;
+        };
+        /**
+         * @example [
+         *       {
+         *         "name": "Donjons & Dragons 5e",
+         *         "n": 41
+         *       },
+         *       {
+         *         "name": "L'Appel de Cthulhu",
+         *         "n": 18
+         *       }
+         *     ]
+         */
+        StatsRanked: {
+            name: string;
+            n: number;
+        }[];
+        /**
+         * @example {
+         *       "oneshot": [
+         *         3,
+         *         5
+         *       ],
+         *       "campaign": [
+         *         1,
+         *         2
+         *       ]
+         *     }
+         */
+        StatsTypeSeries: {
+            oneshot: number[];
+            campaign: number[];
+        };
+        /**
+         * @example {
+         *       "name": "La Nuit des Masques",
+         *       "gm": "Notsag",
+         *       "count": 2
+         *     }
+         */
+        StatsGameRow: {
+            name: string;
+            gm: string;
+            /** @description Sessions in the period */
+            count: number;
+        };
+        /**
+         * @description `{system name: {game slug: StatsGameRow}}`; null unless the period is a month
+         * @example {
+         *       "L'Appel de Cthulhu": {
+         *         "la-nuit-des-masques-notsag": {
+         *           "name": "La Nuit des Masques",
+         *           "gm": "Notsag",
+         *           "count": 2
+         *         }
+         *       }
+         *     }
+         */
+        StatsGamesBySystem: {
+            [key: string]: {
+                [key: string]: components["schemas"]["StatsGameRow"];
+            };
+        } | null;
+        /**
+         * @description The `/stats/` page figures besides the session breakdown.
+         * @example {
+         *       "catalogue": {
+         *         "games": 120,
+         *         "sessions": 252,
+         *         "users": 310,
+         *         "systems": 64,
+         *         "vtts": 9,
+         *         "trophies": 840
+         *       },
+         *       "play": {
+         *         "hours": 980,
+         *         "sessions": 240
+         *       },
+         *       "type": {
+         *         "sessions": 62,
+         *         "parties": 71
+         *       },
+         *       "role": {
+         *         "sessions": 18,
+         *         "parties": 20
+         *       },
+         *       "top_systems": {
+         *         "all": [
+         *           {
+         *             "name": "Donjons & Dragons 5e",
+         *             "n": 41
+         *           }
+         *         ],
+         *         "oneshot": [
+         *           {
+         *             "name": "Donjons & Dragons 5e",
+         *             "n": 30
+         *           }
+         *         ],
+         *         "campaign": [
+         *           {
+         *             "name": "L'Appel de Cthulhu",
+         *             "n": 6
+         *           }
+         *         ]
+         *       },
+         *       "top_vtts": {
+         *         "all": [
+         *           {
+         *             "name": "Foundry VTT",
+         *             "n": 80
+         *           }
+         *         ],
+         *         "oneshot": [
+         *           {
+         *             "name": "Foundry VTT",
+         *             "n": 60
+         *           }
+         *         ],
+         *         "campaign": [
+         *           {
+         *             "name": "Foundry VTT",
+         *             "n": 20
+         *           }
+         *         ]
+         *       },
+         *       "rythme": {
+         *         "labels": [
+         *           "nov.",
+         *           "déc."
+         *         ],
+         *         "sessions": [
+         *           20,
+         *           24
+         *         ],
+         *         "parties": [
+         *           12,
+         *           15
+         *         ],
+         *         "by_type": {
+         *           "sessions": {
+         *             "oneshot": [
+         *               15,
+         *               18
+         *             ],
+         *             "campaign": [
+         *               5,
+         *               6
+         *             ]
+         *           },
+         *           "parties": {
+         *             "oneshot": [
+         *               10,
+         *               12
+         *             ],
+         *             "campaign": [
+         *               2,
+         *               3
+         *             ]
+         *           }
+         *         }
+         *       },
+         *       "restriction": {
+         *         "rows": [
+         *           {
+         *             "value": "all",
+         *             "label": "Tout public",
+         *             "n": 90,
+         *             "pct": 75
+         *           },
+         *           {
+         *             "value": "16+",
+         *             "label": "16 ans et +",
+         *             "n": 24,
+         *             "pct": 20
+         *           },
+         *           {
+         *             "value": "18+",
+         *             "label": "18 ans et +",
+         *             "n": 6,
+         *             "pct": 5
+         *           }
+         *         ],
+         *         "total": 120
+         *       }
+         *     }
+         */
+        StatsOverview: {
+            /** @description Games and sessions of the period; members, systems, VTTs and badges are totals */
+            catalogue: {
+                games: number;
+                sessions: number;
+                users: number;
+                systems: number;
+                vtts: number;
+                /** @description Badges awarded */
+                trophies: number;
+            };
+            play: {
+                /** @description Hours of the period's ended sessions */
+                hours: number;
+                sessions: number;
+            };
+            /** @description One-shot share */
+            type: components["schemas"]["StatsRatio"];
+            /** @description GM share of the seats */
+            role: components["schemas"]["StatsRatio"];
+            top_systems: {
+                all: components["schemas"]["StatsRanked"];
+                oneshot: components["schemas"]["StatsRanked"];
+                campaign: components["schemas"]["StatsRanked"];
+            };
+            top_vtts: {
+                all: components["schemas"]["StatsRanked"];
+                oneshot: components["schemas"]["StatsRanked"];
+                campaign: components["schemas"]["StatsRanked"];
+            };
+            /** @description Per-bucket series (days, months or years, see `period.bucket`) */
+            rythme: {
+                labels: string[];
+                sessions: number[];
+                parties: number[];
+                by_type: {
+                    sessions: components["schemas"]["StatsTypeSeries"];
+                    parties: components["schemas"]["StatsTypeSeries"];
+                };
+            };
+            /** @description Age-rating split of the period's games */
+            restriction: {
+                rows: {
+                    /** @enum {string} */
+                    value: "all" | "16+" | "18+";
+                    label: string;
+                    n: number;
+                    pct: number;
+                }[];
+                total: number;
+            };
         };
         /**
          * @example {
@@ -6162,46 +6537,89 @@ export interface components {
          *           "count": 22
          *         }
          *       ],
-         *       "overview": {}
+         *       "overview": {
+         *         "catalogue": {
+         *           "games": 120,
+         *           "sessions": 252,
+         *           "users": 310,
+         *           "systems": 64,
+         *           "vtts": 9,
+         *           "trophies": 840
+         *         },
+         *         "play": {
+         *           "hours": 980,
+         *           "sessions": 240
+         *         },
+         *         "type": {
+         *           "sessions": 62,
+         *           "parties": 71
+         *         },
+         *         "role": {
+         *           "sessions": 18,
+         *           "parties": 20
+         *         },
+         *         "top_systems": {
+         *           "all": [],
+         *           "oneshot": [],
+         *           "campaign": []
+         *         },
+         *         "top_vtts": {
+         *           "all": [],
+         *           "oneshot": [],
+         *           "campaign": []
+         *         },
+         *         "rythme": {
+         *           "labels": [
+         *             "nov."
+         *           ],
+         *           "sessions": [
+         *             20
+         *           ],
+         *           "parties": [
+         *             12
+         *           ],
+         *           "by_type": {
+         *             "sessions": {
+         *               "oneshot": [
+         *                 15
+         *               ],
+         *               "campaign": [
+         *                 5
+         *               ]
+         *             },
+         *             "parties": {
+         *               "oneshot": [
+         *                 10
+         *               ],
+         *               "campaign": [
+         *                 2
+         *               ]
+         *             }
+         *           }
+         *         },
+         *         "restriction": {
+         *           "rows": [],
+         *           "total": 0
+         *         }
+         *       }
          *     }
          */
         StatsResponse: {
-            period?: {
-                /** @enum {string} */
-                key?: "month" | "year" | "all";
-                /** @description French phrase, e.g. "en novembre 2026" */
-                description?: string;
-                /**
-                 * @description Granularity of `overview.rythme`
-                 * @enum {string}
-                 */
-                bucket?: "day" | "month" | "year";
-                /**
-                 * Format: date-time
-                 * @description Inclusive window start (null for `all`)
-                 */
-                start?: string | null;
-                /**
-                 * Format: date-time
-                 * @description Exclusive window end (null for `all`)
-                 */
-                end?: string | null;
+            period: components["schemas"]["StatsPeriod"];
+            /** @description Sessions of the period per game type */
+            counts: {
+                oneshot: number;
+                campaign: number;
+                total: number;
             };
-            counts?: {
-                oneshot?: number;
-                campaign?: number;
-                total?: number;
-            };
-            /** @description Per-system breakdown of oneshot games (`{system: {slug: {name, gm, count}}}`); null unless the period is a month */
-            oneshot_games?: Record<string, never> | null;
-            /** @description Per-system breakdown of campaign games; null unless the period is a month */
-            campaign_games?: Record<string, never> | null;
-            gm_leaderboard?: {
-                name?: string;
-                count?: number;
+            oneshot_games: components["schemas"]["StatsGamesBySystem"];
+            campaign_games: components["schemas"]["StatsGamesBySystem"];
+            /** @description GMs by sessions run in the period, most first */
+            gm_leaderboard: {
+                name: string;
+                count: number;
             }[];
-            /** @description The `/stats/` page figures: `catalogue` (games/sessions for the period, members/systems/VTTs/badges as totals), `play` (hours of ended sessions), `type` and `role` repartition (% by `sessions` and `parties`), `top_systems`/`top_vtts` (`all`/`oneshot`/`campaign` rankings), `rythme` (per-bucket series) and `restriction` (age-rating split) */
-            overview?: Record<string, never>;
+            overview: components["schemas"]["StatsOverview"];
         };
         /**
          * @description Session times; offset-less values are Europe/Paris wall-clock time. At most 24 hours, end after start. Both required on `POST`, either on `PATCH`.

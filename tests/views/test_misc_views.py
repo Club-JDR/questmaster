@@ -1,7 +1,7 @@
-"""Tests for non-game view endpoints (calendar, demo pages, Discord commands help).
+"""Tests for non-game view endpoints (demo pages, Discord commands help).
 
-The demo views serve static fake data and require no authentication.
-The calendar view requires a logged-in user.
+The demo views serve static fake data and require no authentication. The
+calendar page is on the Vue front now (``tests/views/test_front.py``, ``e2e/``).
 """
 
 import html
@@ -21,20 +21,6 @@ class TestDiscordCommandsHelp:
         response = client.get("/aide/commandes-discord/")
         assert response.status_code == 200
         assert "/mon-agenda" in response.get_data(as_text=True)
-
-
-# -- Calendar --------------------------------------------------------------
-
-
-class TestCalendar:
-    """GET /calendrier/ — club calendar page."""
-
-    def test_calendar_renders(self, logged_in_user, mock_discord_lookups, db_session):
-        """Authenticated user can access the calendar page."""
-        response = logged_in_user.get("/calendrier/")
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Le Calendrier du Club" in body
 
 
 # -- Demo Pages ------------------------------------------------------------

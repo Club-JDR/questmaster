@@ -31,10 +31,15 @@ def _config(body: str) -> dict:
     return json.loads(match.group(1))
 
 
+def _example(rule: str) -> str:
+    """A concrete URL for a Flask rule (``<int:id>`` → ``1``)."""
+    return re.sub(r"<int:\w+>", "1", rule)
+
+
 class TestServeFront:
-    @pytest.mark.parametrize("path", front.FRONT_PATHS)
-    def test_migrated_path_serves_the_shell(self, client, built_front, path):
-        response = client.get(path)
+    @pytest.mark.parametrize("rule", front.FRONT_PATHS)
+    def test_migrated_path_serves_the_shell(self, client, built_front, rule):
+        response = client.get(_example(rule))
 
         assert response.status_code == 200
         assert response.headers["Cache-Control"] == "no-cache"
@@ -69,5 +74,14 @@ class TestServeFront:
 def test_front_paths_match_the_front_router():
     """Flask serves the shell for exactly the paths the Vue router handles."""
     routes = (ROOT / "front" / "qm" / "routes.ts").read_text(encoding="utf-8")
-    router_paths = set(re.findall(r'path:\s*"([^"]+)"', routes))
+    # Vue's digits-only `:id(...)` is Flask's `<int:id>`.
+    router_paths = {
+        re.sub(r":(\w+)\([^)]*\)", r"<int:\1>", path)
+        for path in re.findall(r'path:\s*"([^"]+)"', routes)
+    }
     assert router_paths == set(front.FRONT_PATHS)
+
+
+def test_non_numeric_id_is_not_a_front_page(client, built_front):
+    """``<int:id>`` rules match digits only, like the router: other paths stay 404."""
+    assert client.get("/systemes/abc/").status_code == 404

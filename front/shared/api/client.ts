@@ -30,10 +30,37 @@ export type GetResponse<P extends GetPath> = paths[P] extends {
   ? JsonOf<R>
   : never;
 
+/** Paths that answer a POST with a JSON body. */
+type PostPath = {
+  [P in keyof paths]: paths[P] extends { post: { responses: { 200: unknown } } } ? P : never;
+}[keyof paths];
+
+/** JSON body of a path's `200` POST response. */
+export type PostResponse<P extends PostPath> = paths[P] extends {
+  post: { responses: { 200: infer R } };
+}
+  ? JsonOf<R>
+  : never;
+
+/** JSON request body of a path's POST. */
+export type PostBody<P extends PostPath> = paths[P] extends {
+  post: { requestBody: { content: { "application/json": infer B } } };
+}
+  ? B
+  : never;
+
 /** `{name}` placeholders of a path template. */
 type PathParams<P extends string> = P extends `${string}{${infer Name}}${infer Rest}`
   ? Record<Name, string | number> & PathParams<Rest>
   : unknown;
+
+/** Query-string values (undefined ones are left out). */
+export type Query = Record<string, string | number | undefined>;
+
+/** A GET's arguments: path parameters (required when the path has some), then the query. */
+type GetArgs<P extends string> = unknown extends PathParams<P>
+  ? [params?: Record<string, never>, query?: Query]
+  : [params: PathParams<P>, query?: Query];
 
 /** An API error, with the `code` of the JSON error body (`api/errors.py`). */
 export class ApiError extends Error {
@@ -104,40 +131,85 @@ function hasFreshToken(): boolean {
   return accessToken !== null && Date.now() < expiresAt - EXPIRY_MARGIN_MS;
 }
 
-function buildUrl(path: string, params: Record<string, string | number> = {}): string {
+function buildUrl(
+  path: string,
+  params: Record<string, string | number> = {},
+  query: Query = {},
+): string {
   const filled = path.replace(/\{(\w+)\}/g, (_, name: string) => {
     const value = params[name];
     if (value === undefined) throw new Error(`Missing path parameter "${name}" for ${path}`);
     return encodeURIComponent(String(value));
   });
-  return `${API_ROOT}${filled}`;
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined) search.set(key, String(value));
+  }
+  const queryString = search.toString();
+  return `${API_ROOT}${filled}${queryString ? `?${queryString}` : ""}`;
 }
 
-async function send(url: string): Promise<Response> {
+async function send(url: string, init: { method?: string; body?: unknown } = {}): Promise<Response> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-  return fetch(url, { headers, credentials: "omit" });
+  if (init.body !== undefined) headers["Content-Type"] = "application/json";
+  return fetch(url, {
+    method: init.method ?? "GET",
+    headers,
+    credentials: "omit",
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  });
+}
+
+/** Send with a fresh token; renew it once and retry if it died in flight or was revoked. */
+async function authorizedSend(
+  url: string,
+  init: { method?: string; body?: unknown } = {},
+): Promise<Response> {
+  if (!hasFreshToken()) await refresh();
+  let response = await send(url, init);
+  if (response.status === 403 && accessToken && (await refresh())) response = await send(url, init);
+  if (!response.ok) throw await readError(response);
+  return response;
 }
 
 /**
  * GET an API path, authenticated when the browser holds a session.
  *
  * @param path - Path template from the spec, e.g. `/special-events/{id}/leaderboard/`.
- * @param params - Values of the template's `{placeholders}`.
+ * @param args - Values of the template's `{placeholders}` (`{}` when it has none),
+ *   then the query string's.
  * @returns The parsed JSON body.
  * @throws {ApiError} On a non-2xx answer.
  */
 export async function apiGet<P extends GetPath>(
   path: P,
-  ...params: unknown extends PathParams<P> ? [] : [PathParams<P>]
+  ...args: GetArgs<P>
 ): Promise<GetResponse<P>> {
-  const url = buildUrl(path, params[0] as Record<string, string | number> | undefined);
-  if (!hasFreshToken()) await refresh();
-  let response = await send(url);
-  // The token died in flight, or was revoked: renew it once and retry.
-  if (response.status === 403 && accessToken && (await refresh())) response = await send(url);
-  if (!response.ok) throw await readError(response);
+  const [params, query] = args as [Record<string, string | number> | undefined, Query?];
+  const url = buildUrl(path, params, query);
+  const response = await authorizedSend(url);
   return (await response.json()) as GetResponse<P>;
+}
+
+/**
+ * POST a JSON body to an API path (the action needs a session: the API
+ * answers 403 to anonymous writes).
+ *
+ * @param path - Path template from the spec, e.g. `/systems/{id}/interests/`.
+ * @param params - Values of the template's `{placeholders}`.
+ * @param body - The JSON request body.
+ * @returns The parsed JSON body of the answer.
+ * @throws {ApiError} On a non-2xx answer.
+ */
+export async function apiPost<P extends PostPath>(
+  path: P,
+  params: PathParams<P>,
+  body: PostBody<P>,
+): Promise<PostResponse<P>> {
+  const url = buildUrl(path, params as Record<string, string | number>);
+  const response = await authorizedSend(url, { method: "POST", body });
+  return (await response.json()) as PostResponse<P>;
 }
 
 /** Forget the in-memory token (tests, logout). */

@@ -13,6 +13,7 @@ only ever reads from the API with its JWT.
 
 import json
 import logging
+import re
 from pathlib import Path
 
 from flask import Blueprint, current_app, make_response
@@ -23,9 +24,18 @@ logger = logging.getLogger(__name__)
 
 front_bp = Blueprint("front", __name__)
 
-# Paths whose page is now the Vue front's (the Jinja route is gone). Mirrors the
-# routes of front/qm/router.ts: keep both lists in sync.
-FRONT_PATHS = ("/badges/classement/",)
+# Paths whose page is now the Vue front's (the Jinja route is gone), as Flask
+# rules. Mirrors the routes of front/qm/routes.ts (tests/views/test_front.py
+# keeps both lists equal); an unknown id is the front's "not found" message.
+FRONT_PATHS = (
+    "/badges/",
+    "/badges/classement/",
+    "/calendrier/",
+    "/stats/",
+    "/systemes/",
+    "/systemes/<int:id>/",
+    "/vtts/",
+)
 
 FRONT_INDEX = Path(__file__).resolve().parent.parent / "static" / "front" / "index.html"
 
@@ -62,8 +72,12 @@ def render_front_index(index_html: str) -> str:
     return index_html.replace(CONFIG_PLACEHOLDER, script, 1)
 
 
-def serve_front():
+def serve_front(**_path_params):
     """Serve the front's shell; the client-side router picks the page.
+
+    Args:
+        **_path_params: The rule's parameters (e.g. ``id``): the front reads
+            them from the URL.
 
     Returns:
         The HTML shell (``no-cache``: it names the hashed bundles of the
@@ -80,4 +94,4 @@ def serve_front():
 
 
 for _path in FRONT_PATHS:
-    front_bp.add_url_rule(_path, f"page{_path.replace('/', '_')}", serve_front, methods=["GET"])
+    front_bp.add_url_rule(_path, f"page{re.sub(r'\W', '_', _path)}", serve_front, methods=["GET"])

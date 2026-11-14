@@ -22,6 +22,7 @@ import pytest
 
 from core.extensions import cache
 from qm.views.games import game_service
+from tests.api.conftest import make_jwt_token
 
 pytestmark = pytest.mark.integration
 
@@ -56,6 +57,7 @@ def _find_session_id(html: str, start: str) -> str:
 @patch("flask_wtf.csrf.validate_csrf", return_value=True)
 def test_e2e_scenario_1(
     mock_csrf,
+    test_app,
     logged_in_admin,
     logged_in_user,
     admin_user,
@@ -151,16 +153,16 @@ Quelques années plus tard, Jackson Elias, un reporter spécialisé dans les cul
     assert 'data-start-date="2025-07-08"' in response.data.decode()
     assert 'data-end-date="2025-07-08"' in response.data.decode()
 
-    # Get stats with two sessions (all-time view: the July 2025 sessions count in it)
-    response = logged_in_user.get("/stats/?period=all")
+    # Get stats with two sessions (all-time view: the July 2025 sessions count in it).
+    # The /stats/ page is a Vue front page now (e2e/info-pages.spec.ts): check its data.
+    response = logged_in_user.get("/api/v1/stats/?period=all")
     assert response.status_code == 200
-    body = response.data.decode()
-    assert "Statistiques" in body
-    assert "Temps de jeu" in body
-    assert "Sessions depuis le début" in body
-    assert "Classement des MJs" in body
+    stats = response.get_json()
+    assert stats["period"]["description"] == "depuis le début"
+    assert stats["counts"]["total"] >= 2
+    assert stats["gm_leaderboard"]
     # The per-game lists are a month-only view.
-    assert "Liste des campagnes" not in body
+    assert stats["campaign_games"] is None
 
     # Get calendar info
     response = logged_in_user.get(
@@ -252,18 +254,17 @@ Quelques années plus tard, Jackson Elias, un reporter spécialisé dans les cul
     assert f"Annonce {title} archivée." in response.data.decode()
     assert "Annonce archivée. Badges distribués." in response.data.decode()
 
-    # Get trophies
-    response = logged_in_user.get("/badges/", follow_redirects=True)
+    # The badges and the leaderboard are Vue front pages now (e2e/, Playwright; their
+    # shell in tests/views/test_front.py): check the badges archiving awarded, by API.
+    headers = {"Authorization": f"Bearer {make_jwt_token(test_app, regular_user.id)}"}
+    response = logged_in_user.get(f"/api/v1/users/{regular_user.id}/badges/", headers=headers)
     assert response.status_code == 200
-    assert "Badge Campagne" in response.data.decode()
+    assert "Badge Campagne" in {badge["name"] for badge in response.get_json()}
 
-    # Get trophies someone else's trophies
-    response = logged_in_user.get(f"/badges/?user_id={admin_user.id}", follow_redirects=True)
+    # Someone else's badges
+    response = logged_in_user.get(f"/api/v1/users/{admin_user.id}/badges/", headers=headers)
     assert response.status_code == 200
-    assert "Badge Campagne GM" in response.data.decode()
-
-    # The trophies leaderboard is a Vue front page now: its scenario lives in
-    # e2e/ (Playwright), its shell in tests/views/test_front.py.
+    assert "Badge Campagne GM" in {badge["name"] for badge in response.get_json()}
 
 
 @patch("flask_wtf.csrf.validate_csrf", return_value=True)

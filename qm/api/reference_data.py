@@ -1,6 +1,8 @@
 """Endpoints for reference data (systems, VTTs, special events).
 
-Reads are open to any logged-in player (special events to anyone). Writes are
+The reads the public pages make (system and VTT lists, a system's page and its
+matchmaking lists, special events) are open to anonymous callers, as those
+pages are; the other reads need a logged-in player. Writes are
 the admin's: each is gated by the same capability as its admin page
 (``system.manage``, ``vtt.manage``, ``special_event.manage``) and goes through
 the same service, which owns validation, icons and cache invalidation.
@@ -16,6 +18,7 @@ from core.exceptions import UnauthorizedError
 from core.services.special_event import SpecialEventService
 from core.services.system import SystemService
 from core.services.vtt import VttService
+from core.web.markdown import render_markdown
 from qm.api.auth import api_login_optional, api_login_required, api_permission_required
 from qm.api.schemas import load_json_body, special_event_schema, system_schema, vtt_schema
 
@@ -33,7 +36,7 @@ special_event_service = SpecialEventService()
 
 
 @reference_data_bp.route("/systems/", methods=["GET"])
-@api_login_required
+@api_login_optional
 def list_systems():
     """List all game systems.
 
@@ -45,7 +48,7 @@ def list_systems():
 
 
 @reference_data_bp.route("/systems/<int:id>/", methods=["GET"])
-@api_login_required
+@api_login_optional
 def get_system(id):
     """Get a game system by ID.
 
@@ -53,13 +56,50 @@ def get_system(id):
         id: System ID.
 
     Returns:
-        JSON system object.
+        JSON system object, with its Markdown description also rendered to
+        sanitized HTML (``description_html``, same rendering as the Jinja pages).
 
     Raises:
         NotFoundError: If system does not exist.
     """
     system = system_service.get_by_id(id)
-    return jsonify(system.to_dict())
+    return jsonify({**system.to_dict(), "description_html": _html(system.description)})
+
+
+def _html(markdown: str | None) -> str | None:
+    """Member-authored Markdown as sanitized HTML, or None when empty."""
+    return str(render_markdown(markdown)) if markdown else None
+
+
+@reference_data_bp.route("/systems/<int:id>/matchmaking/", methods=["GET"])
+@api_login_optional
+def get_system_matchmaking(id):
+    """Who ran a system and who wants to play or run it (the system page's lists).
+
+    Users are serialised with their public fields only: the page is public.
+
+    Args:
+        id: System ID.
+
+    Returns:
+        JSON object: ``gm_history``, ``gms_interested``, ``players_interested``
+        (arrays of public users) and ``my_interests`` (the caller's declared
+        interests per role, all false when anonymous).
+
+    Raises:
+        NotFoundError: If system does not exist.
+    """
+    user_id = g.current_user["sub"] if g.current_user else None
+    page = system_service.get_public_page(id, user_id)
+    mine = page["my_interests"]
+    return jsonify(
+        {
+            "gm_history": [u.to_public_dict() for u in page["gm_history"]],
+            "gms_interested": [i.user.to_public_dict() for i in page["gms_interested"]],
+            "players_interested": [i.user.to_public_dict() for i in page["players_interested"]],
+            "my_interests": {"player": mine.get("player", False), "gm": mine.get("gm", False)},
+        }
+    )
 
 
 @reference_data_bp.route("/systems/<int:id>/run-history/", methods=["GET"])
@@ -186,7 +226,7 @@ def delete_system(id):
 
 
 @reference_data_bp.route("/vtts/", methods=["GET"])
-@api_login_required
+@api_login_optional
 def list_vtts():
     """List all virtual tabletops.
 

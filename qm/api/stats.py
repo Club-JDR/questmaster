@@ -7,7 +7,7 @@ from core.exceptions import ValidationError
 from core.services.game_session import GameSessionService
 from core.services.stats import StatsService
 from core.utils.timezone import to_local, to_utc
-from qm.api.auth import api_login_optional, api_login_required
+from qm.api.auth import api_login_optional
 
 stats_bp = Blueprint("api_stats", __name__)
 
@@ -29,7 +29,7 @@ _OVERVIEW_KEYS = (
 
 
 @stats_bp.route("/stats/", methods=["GET"])
-@api_login_required
+@api_login_optional
 def get_stats():
     """Get the club statistics of a period.
 

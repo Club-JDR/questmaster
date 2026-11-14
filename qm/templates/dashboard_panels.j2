@@ -1,7 +1,7 @@
 {# Agenda + stats panels. Rendered inline (demo) or fetched as a fragment
 (real dashboard, lazy-loaded by dashboard.js). The chart macros (donut,
-rythme, top_list) live in the shared _stats_charts.j2 partial, also used by
-the app-wide /stats page; the agenda-specific session_row stays here. #}
+rythme, top_list) live in the _stats_charts.j2 partial (the /stats page's
+Vue twins: front/qm/components/stats/); the agenda-specific session_row stays here. #}
 
 {% from '_stats_charts.j2' import donut, rythme, top_list, RYTHME_CAPTIONS, C_BLUE, C_GREEN with context %}
 {# Demo data predates periods: no `period` info and no switcher. #}

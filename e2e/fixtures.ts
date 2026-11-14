@@ -14,6 +14,8 @@ export interface Seed {
   player: { id: string; name: string };
   gm: { id: string; name: string };
   event: { id: number; name: string };
+  system: { id: number; name: string };
+  game: { slug: string; name: string };
 }
 
 /** What `flask e2e-seed` created (written by global-setup.ts). */
