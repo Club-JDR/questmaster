@@ -65,6 +65,8 @@ def create_app():
             "is_gm": session.get("is_gm"),
             "is_admin": session.get("is_admin"),
             "is_player": session.get("is_player"),
+            # base.j2 disables "Poster une annonce" for GMs an admin barred from posting.
+            "can_post_games": session.get("can_post_games", True),
             "permissions": session.get("permissions", []),
             "active_events": active_events,
         }

@@ -1,0 +1,193 @@
+{
+  "_comment": "Expected QuestMaster menus per profile, checked against both shells: front/qm/navigation.parity.test.ts (Vue) and tests/views/test_nav_parity.py (base.j2). Change a menu here, then in both shells. Entries: [\"link\", label, href, enabled], [\"title\", label], [\"separator\"]. Active events and the admin menu are not covered (data-driven; the admin is a plain link on the front until it migrates).",
+  "profiles": {
+    "anonymous": {
+      "user": null,
+      "menus": [
+        {
+          "id": "annoncesMenu",
+          "label": "Annonces",
+          "entries": [
+            ["title", "Joueur·euses"],
+            ["link", "Annonces ouvertes", "/annonces/", true],
+            ["link", "Mes parties", "/mes_parties/", false],
+            ["separator"],
+            ["title", "MJs"],
+            ["link", "Mes annonces", "/mes_annonces/", false],
+            ["link", "Poster une annonce", "/annonce/", false]
+          ]
+        },
+        {
+          "id": "infoMenu",
+          "label": "Informations",
+          "entries": [
+            ["link", "Badges", "/badges/", false],
+            ["link", "Classement", "/badges/classement/", true],
+            ["link", "Calendrier", "/calendrier/", true],
+            ["link", "Statistiques", "/stats/", true],
+            ["link", "Systèmes", "/systemes/", true],
+            ["link", "VTTs", "/vtts/", true]
+          ]
+        },
+        {
+          "id": "demoMenu",
+          "label": "Aide",
+          "entries": [
+            ["link", "Générale", "/demo/", true],
+            ["link", "Tableau de bord", "/demo/tableau-de-bord/", true],
+            ["link", "M'inscrire", "/demo/inscription/", true],
+            ["title", "MJs"],
+            ["link", "Poster une annonce", "/demo/poster/", false],
+            ["link", "Gérer une annonce", "/demo/gerer/", false],
+            ["separator"],
+            ["link", "Commandes Discord", "/aide/commandes-discord/", true]
+          ]
+        }
+      ]
+    },
+    "player": {
+      "user": {
+        "is_gm": false,
+        "can_post_games": true
+      },
+      "menus": [
+        {
+          "id": "annoncesMenu",
+          "label": "Annonces",
+          "entries": [
+            ["link", "Tableau de bord", "/", true],
+            ["title", "Joueur·euses"],
+            ["link", "Annonces ouvertes", "/annonces/", true],
+            ["link", "Mes parties", "/mes_parties/", true],
+            ["separator"],
+            ["title", "MJs"],
+            ["link", "Mes annonces", "/mes_annonces/", false],
+            ["link", "Poster une annonce", "/annonce/", false]
+          ]
+        },
+        {
+          "id": "infoMenu",
+          "label": "Informations",
+          "entries": [
+            ["link", "Badges", "/badges/", true],
+            ["link", "Classement", "/badges/classement/", true],
+            ["link", "Calendrier", "/calendrier/", true],
+            ["link", "Statistiques", "/stats/", true],
+            ["link", "Systèmes", "/systemes/", true],
+            ["link", "VTTs", "/vtts/", true]
+          ]
+        },
+        {
+          "id": "demoMenu",
+          "label": "Aide",
+          "entries": [
+            ["link", "Générale", "/demo/", true],
+            ["link", "Tableau de bord", "/demo/tableau-de-bord/", true],
+            ["link", "M'inscrire", "/demo/inscription/", true],
+            ["title", "MJs"],
+            ["link", "Poster une annonce", "/demo/poster/", false],
+            ["link", "Gérer une annonce", "/demo/gerer/", false],
+            ["separator"],
+            ["link", "Commandes Discord", "/aide/commandes-discord/", true]
+          ]
+        }
+      ]
+    },
+    "gm": {
+      "user": {
+        "is_gm": true,
+        "can_post_games": true
+      },
+      "menus": [
+        {
+          "id": "annoncesMenu",
+          "label": "Annonces",
+          "entries": [
+            ["link", "Tableau de bord", "/", true],
+            ["title", "Joueur·euses"],
+            ["link", "Annonces ouvertes", "/annonces/", true],
+            ["link", "Mes parties", "/mes_parties/", true],
+            ["separator"],
+            ["title", "MJs"],
+            ["link", "Mes annonces", "/mes_annonces/", true],
+            ["link", "Poster une annonce", "/annonce/", true]
+          ]
+        },
+        {
+          "id": "infoMenu",
+          "label": "Informations",
+          "entries": [
+            ["link", "Badges", "/badges/", true],
+            ["link", "Classement", "/badges/classement/", true],
+            ["link", "Calendrier", "/calendrier/", true],
+            ["link", "Statistiques", "/stats/", true],
+            ["link", "Systèmes", "/systemes/", true],
+            ["link", "VTTs", "/vtts/", true]
+          ]
+        },
+        {
+          "id": "demoMenu",
+          "label": "Aide",
+          "entries": [
+            ["link", "Générale", "/demo/", true],
+            ["link", "Tableau de bord", "/demo/tableau-de-bord/", true],
+            ["link", "M'inscrire", "/demo/inscription/", true],
+            ["title", "MJs"],
+            ["link", "Poster une annonce", "/demo/poster/", true],
+            ["link", "Gérer une annonce", "/demo/gerer/", true],
+            ["separator"],
+            ["link", "Commandes Discord", "/aide/commandes-discord/", true]
+          ]
+        }
+      ]
+    },
+    "gm_cannot_post": {
+      "user": {
+        "is_gm": true,
+        "can_post_games": false
+      },
+      "menus": [
+        {
+          "id": "annoncesMenu",
+          "label": "Annonces",
+          "entries": [
+            ["link", "Tableau de bord", "/", true],
+            ["title", "Joueur·euses"],
+            ["link", "Annonces ouvertes", "/annonces/", true],
+            ["link", "Mes parties", "/mes_parties/", true],
+            ["separator"],
+            ["title", "MJs"],
+            ["link", "Mes annonces", "/mes_annonces/", true],
+            ["link", "Poster une annonce", "/annonce/", false]
+          ]
+        },
+        {
+          "id": "infoMenu",
+          "label": "Informations",
+          "entries": [
+            ["link", "Badges", "/badges/", true],
+            ["link", "Classement", "/badges/classement/", true],
+            ["link", "Calendrier", "/calendrier/", true],
+            ["link", "Statistiques", "/stats/", true],
+            ["link", "Systèmes", "/systemes/", true],
+            ["link", "VTTs", "/vtts/", true]
+          ]
+        },
+        {
+          "id": "demoMenu",
+          "label": "Aide",
+          "entries": [
+            ["link", "Générale", "/demo/", true],
+            ["link", "Tableau de bord", "/demo/tableau-de-bord/", true],
+            ["link", "M'inscrire", "/demo/inscription/", true],
+            ["title", "MJs"],
+            ["link", "Poster une annonce", "/demo/poster/", true],
+            ["link", "Gérer une annonce", "/demo/gerer/", true],
+            ["separator"],
+            ["link", "Commandes Discord", "/aide/commandes-discord/", true]
+          ]
+        }
+      ]
+    }
+  }
+}
