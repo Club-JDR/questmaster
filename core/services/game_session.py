@@ -52,6 +52,7 @@ class GameSessionService:
         *,
         notify: bool = False,
         actor_id: str | None = None,
+        commit: bool = True,
     ) -> GameSession:
         """Create a new game session.
 
@@ -63,6 +64,9 @@ class GameSessionService:
                 embed). Refused for a draft: it has no channel yet, its first
                 session is created when it is published.
             actor_id: User adding the session, recorded in the event log.
+            commit: Commit (default). False only flushes, for a caller owning
+                the transaction (``GameService.publish``): it then commits,
+                logs and invalidates the stats itself.
 
         Returns:
             Created GameSession instance.
@@ -94,6 +98,9 @@ class GameSessionService:
             self.outbox.enqueue_game_embed(
                 game, "add-session", start=_human(start), end=_human(end)
             )
+        if not commit:
+            db.session.flush()
+            return session
         db.session.commit()
         logger.info(f"Session added for game {game.id} from {start} to {end}")
         if actor_id is not None:
@@ -103,7 +110,7 @@ class GameSessionService:
                 f"Une session a été créée du {_human(start)} au {_human(end)}.",
                 user_id=actor_id,
             )
-        self._invalidate_stats(game)
+        self.invalidate_stats(game)
         return session
 
     def delete(
@@ -134,7 +141,7 @@ class GameSessionService:
                 f"Une session a été supprimée du {_human(start)} au {_human(end)}.",
                 user_id=actor_id,
             )
-        self._invalidate_stats(game)
+        self.invalidate_stats(game)
 
     def update(
         self,
@@ -195,7 +202,7 @@ class GameSessionService:
                 f"remplacée par {_human(new_start)} → {_human(new_end)}.",
                 user_id=actor_id,
             )
-        self._invalidate_stats(game)
+        self.invalidate_stats(game)
         return session
 
     def get_sessions_needing_reminder(
@@ -304,7 +311,7 @@ class GameSessionService:
         return self.repo.find_in_range(start, end)
 
     @staticmethod
-    def _invalidate_stats(game) -> None:
+    def invalidate_stats(game) -> None:
         """Invalidate the cached stats a session change affects.
 
         A session change shifts the GM's and players' agendas, play hours,

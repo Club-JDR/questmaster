@@ -317,3 +317,23 @@ def drain_discord_outbox_command(batch_size: int):
 
     processed = DiscordOutboxService().drain(batch_size=batch_size)
     click.echo(f"Discord tasks executed: {processed}.")
+
+
+@click.command("reconcile-game-access")
+@with_appcontext
+def reconcile_game_access_command():
+    """Compare live games' players with Discord now and queue the missing grants.
+
+    Same check as the daily scheduler job; the grants are executed by the next
+    outbox drain (``flask drain-discord-outbox`` without a scheduler).
+    """
+    from core.services.discord_reconcile import DiscordReconcileService
+
+    report = DiscordReconcileService().reconcile_game_access()
+    for line in report.details:
+        click.echo(line)
+    click.echo(
+        f"Games checked: {report.checked}, grants queued: {report.granted}, "
+        f"unexplained overwrites: {report.extra}, skipped: {report.skipped}, "
+        f"errors: {report.errors}."
+    )

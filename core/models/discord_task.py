@@ -10,6 +10,8 @@ from core.models.base import SerializableMixin
 #: Task lifecycle states. ``failed`` is the dead-letter state (retries exhausted
 #: or a permanent Discord error); ``cancelled`` is an admin's "Abandonner".
 DISCORD_TASK_STATUSES = ("pending", "done", "failed", "cancelled")
+#: Task type of a publish's Discord work (role, channel, pinned details, announcement).
+SETUP_GAME_RESOURCES_TASK = "setup_game_resources"
 
 
 def _utcnow() -> datetime:

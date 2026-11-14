@@ -8,6 +8,10 @@ shortly after, retrying with backoff. See CONSOLIDATED_PLAN item L.
 Payloads hold stable identifiers only (game, user, message ids). Executors
 resolve a game's *current* role/channel at drain time, and treat a game that
 vanished meanwhile as "nothing left to do".
+
+``setup_game_resources`` (publish, Phase B) is the one multi-step task: it
+commits a checkpoint after each Discord step (on the game row, or in the task's
+``payload["progress"]``), so a retry resumes where the last attempt stopped.
 """
 
 from __future__ import annotations
@@ -21,6 +25,7 @@ from config.constants import PLAYER_ROLE_PERMISSION
 from core.exceptions import DiscordAPIError, NotFoundError, ValidationError
 from core.extensions import db
 from core.models import DiscordTask, Game
+from core.models.discord_task import SETUP_GAME_RESOURCES_TASK
 from core.repositories.base import Pagination
 from core.repositories.discord_task import DiscordTaskRepository
 from core.utils.timezone import now_utc
@@ -52,6 +57,8 @@ _CHANNEL_EMBEDS = frozenset(
 )
 #: Keyword arguments a ``game_embed`` task may carry to ``send_game_embed``.
 _EMBED_KWARGS = ("player", "start", "end", "old_start", "old_end")
+#: Saves a resumable task's progress and commits (``None``: commit the game row only).
+Checkpoint = Callable[[dict | None], None]
 
 
 # ---------------------------------------------------------------------------
@@ -161,7 +168,89 @@ def _delete_message(discord: DiscordService, payload: dict) -> None:
     logger.info(f"Message {payload['message_id']} deleted")
 
 
-TASK_REGISTRY: dict[str, Callable[[DiscordService, dict], None]] = {
+def _create_game_role(discord: DiscordService, game: Game) -> None:
+    """Create the game's player role (setup step 1)."""
+    game.role = discord.create_role(
+        name="PJ_" + game.slug,
+        permissions=PLAYER_ROLE_PERMISSION,
+        color=Game.COLORS[game.type],
+    )["id"]
+    logger.info(f"Role {game.role} created for game {game.id}")
+
+
+def _create_game_channel(discord: DiscordService, game: Game) -> None:
+    """Create the game channel in the smallest category of its type (setup step 2)."""
+    from core.services.channel import ChannelService
+
+    channels = ChannelService()
+    category = channels.get_category(game.type)
+    game.channel = discord.create_channel(
+        name=game.slug.lower(),
+        parent_id=category.id,
+        role_id=game.role,
+        gm_id=game.gm_id,
+    )["id"]
+    channels.increment_size(category)
+    logger.info(f"Channel {game.channel} created for game {game.id} under {category.id}")
+
+
+def _pin_game_details(
+    discord: DiscordService, game: Game, progress: dict, checkpoint: Checkpoint
+) -> None:
+    """Post and pin the ``annonce_details`` embed in the channel (setup step 3).
+
+    The game row has no column for this message, so its id is checkpointed in
+    the task's progress: a retry after a failed pin pins it instead of reposting.
+    """
+    if not progress.get("details_msg_id"):
+        progress["details_msg_id"] = discord.send_game_embed(game, embed_type="annonce_details")
+        checkpoint(progress)
+    discord.pin_message(progress["details_msg_id"], game.channel)
+    progress["details_pinned"] = True
+    checkpoint(progress)
+    logger.info(f"Details message pinned in channel {game.channel}")
+
+
+def _setup_game_resources(discord: DiscordService, payload: dict, checkpoint: Checkpoint) -> None:
+    """Publish's Discord side: role, channel, pinned details, then the announcement.
+
+    Each step is skipped when already done (``game.role``/``game.channel``/
+    ``game.msg_id`` on the row, the pin in ``payload["progress"]``) and
+    checkpointed once done, so a retry resumes exactly where it stopped. The
+    role is skipped in direct-permission mode (resolved now: players then get
+    per-member overwrites) and whenever the channel already exists. Payload:
+    ``game_id``, ``setup`` (create the resources), ``announce`` (post the
+    announcement), ``progress`` (checkpoints).
+    """
+    from core.services.setting import SettingsService
+
+    game = _load_game(payload)
+    if game is None:
+        return
+    if game.status not in ("open", "closed"):
+        logger.info(f"Game {game.id} is {game.status}; publish setup skipped")
+        return
+    if payload.get("setup"):
+        if (
+            not game.role
+            and not game.channel
+            and not SettingsService().is_direct_permissions_enabled()
+        ):
+            _create_game_role(discord, game)
+            checkpoint(None)
+        if not game.channel:
+            _create_game_channel(discord, game)
+            checkpoint(None)
+        progress = dict(payload.get("progress") or {})
+        if not progress.get("details_pinned"):
+            _pin_game_details(discord, game, progress, checkpoint)
+    if payload.get("announce") and not game.msg_id:
+        game.msg_id = discord.send_game_embed(game, embed_type="annonce")
+        logger.info(f"Announcement {game.msg_id} posted for game {game.id}")
+
+
+#: Executors: ``(discord, payload)``, plus a ``checkpoint`` for the resumable ones.
+TASK_REGISTRY: dict[str, Callable[..., None]] = {
     "grant_game_access": _grant_game_access,
     "revoke_game_access": _revoke_game_access,
     "game_embed": _send_game_embed,
@@ -169,7 +258,10 @@ TASK_REGISTRY: dict[str, Callable[[DiscordService, dict], None]] = {
     "delete_game_channel": _delete_game_channel,
     "delete_role": _delete_role,
     "delete_message": _delete_message,
+    SETUP_GAME_RESOURCES_TASK: _setup_game_resources,
 }
+#: Task types whose executor also takes a ``checkpoint`` (multi-step, resumable).
+_RESUMABLE_TASKS = frozenset({SETUP_GAME_RESOURCES_TASK})
 
 
 def _is_permanent(exc: Exception) -> bool:
@@ -273,6 +365,32 @@ class DiscordOutboxService:
         payload = {"game_id": game.id, "user_id": user_id}
         return self.enqueue("revoke_game_access", payload, game_id=game.id)
 
+    def enqueue_game_setup(self, game: Game, *, setup: bool, announce: bool) -> DiscordTask:
+        """Enqueue a publish's Discord work as one resumable task.
+
+        Args:
+            game: Game being published.
+            setup: Create the role, channel and pinned details message.
+            announce: Post the announcement (its id is written to ``game.msg_id``).
+
+        Returns:
+            The pending DiscordTask.
+        """
+        payload = {"game_id": game.id, "setup": setup, "announce": announce, "progress": {}}
+        return self.enqueue(SETUP_GAME_RESOURCES_TASK, payload, game_id=game.id)
+
+    def setup_status(self, game_id: int) -> str | None:
+        """Status of a game's latest publish setup task.
+
+        Args:
+            game_id: Game primary key.
+
+        Returns:
+            ``pending``, ``done``, ``failed`` or ``cancelled``; None if it never had one.
+        """
+        task = self.repo.latest_for_game(game_id, SETUP_GAME_RESOURCES_TASK)
+        return task.status if task else None
+
     # -- Drain (scheduler) ----------------------------------------------------
 
     def drain(self, batch_size: int = DRAIN_BATCH_SIZE) -> int:
@@ -301,8 +419,14 @@ class DiscordOutboxService:
             task: Locked pending task.
         """
         task_id, task_type, payload = task.id, task.task_type, dict(task.payload)
+        executor = TASK_REGISTRY[task_type]
         try:
-            TASK_REGISTRY[task_type](self.discord, payload)
+            if task_type in _RESUMABLE_TASKS:
+                executor(
+                    self.discord, payload, lambda progress: self._checkpoint(task_id, progress)
+                )
+            else:
+                executor(self.discord, payload)
         except Exception as exc:  # any failure (bug included) is recorded on the task, never lost
             db.session.rollback()  # drop the executor's partial DB work
             task = self.repo.get_by_id(task_id)
@@ -313,6 +437,19 @@ class DiscordOutboxService:
             task.last_error = None
             task.completed_at = now_utc()
         db.session.commit()
+
+    def _checkpoint(self, task_id: int, progress: dict | None) -> None:
+        """Commit a resumable task's work so far, then re-lock its row.
+
+        Args:
+            task_id: Task being executed.
+            progress: New ``payload["progress"]``, or None to keep it.
+        """
+        if progress is not None:
+            task = self.repo.get_by_id(task_id)
+            task.payload = {**task.payload, "progress": dict(progress)}
+        db.session.commit()
+        self.repo.lock(task_id)  # the commit released the claim's row lock
 
     def _record_failure(self, task: DiscordTask, exc: Exception) -> None:
         """Schedule a retry with backoff, or dead-letter the task.

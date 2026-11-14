@@ -351,3 +351,197 @@ class TestAdminOperations:
         outbox.prune()
 
         assert [db_session.get(DiscordTask, i) is not None for i in ids] == [False, True, True]
+
+
+# ---------------------------------------------------------------------------
+# Phase B: asynchronous, checkpointed publish
+# ---------------------------------------------------------------------------
+
+
+def _make_due(task):
+    """Let a task waiting for its backoff run on the next drain."""
+    task.next_attempt_at = now_utc()
+    db.session.commit()
+
+
+def _setup_task(game):
+    return next(t for t in _tasks(game) if t.task_type == "setup_game_resources")
+
+
+@pytest.fixture
+def publish_service(mock_discord, oneshot_channel, isolated_channel_categories):
+    """GameService publishing with the mocked Discord, in role mode."""
+    from core.services.game import GameService
+
+    with patch(
+        "core.services.setting.SettingsService.is_direct_permissions_enabled",
+        return_value=False,
+    ):
+        yield GameService(discord_service=mock_discord)
+
+
+class TestAsyncPublish:
+    def test_publish_commits_transition_session_and_task_together(
+        self, db_session, publish_service, sample_game, mock_discord
+    ):
+        game = publish_service.publish(sample_game.slug, allow_past_date=True)
+
+        assert game.status == "open"
+        assert len(game.sessions) == 1
+        task = _setup_task(game)
+        assert task.payload == {
+            "game_id": game.id,
+            "setup": True,
+            "announce": True,
+            "progress": {},
+        }
+        mock_discord.create_role.assert_not_called()
+
+    def test_failed_publish_commit_leaves_draft_without_session_or_task(
+        self, db_session, publish_service, sample_game
+    ):
+        db_session.commit()  # the draft exists before the failed publish
+        with (
+            patch.object(db.session, "commit", side_effect=SQLAlchemyError("db down")),
+            pytest.raises(SQLAlchemyError),
+        ):
+            publish_service.publish(sample_game.slug, allow_past_date=True)
+
+        db_session.expire_all()
+        assert sample_game.status == "draft"
+        assert sample_game.sessions == []
+        assert _tasks(sample_game) == []
+
+    @pytest.mark.parametrize(
+        "failing_call", ["create_role", "create_channel", "pin_message", "announce"]
+    )
+    def test_retry_resumes_after_the_failed_step_exactly_once(
+        self, db_session, publish_service, sample_game, mock_discord, failing_call
+    ):
+        """Resume matrix: whichever step fails, the retry completes the rest once."""
+        error = DiscordAPIError("Bad gateway", 502)
+        mock_discord.send_game_embed.side_effect = ["details_msg", "annonce_msg"]
+        if failing_call == "announce":
+            mock_discord.send_game_embed.side_effect = ["details_msg", error, "annonce_msg"]
+        elif failing_call == "create_role":
+            mock_discord.create_role.side_effect = [error, {"id": "mock_role_id"}]
+        elif failing_call == "create_channel":
+            mock_discord.create_channel.side_effect = [error, {"id": "mock_channel_id"}]
+        else:
+            mock_discord.pin_message.side_effect = [error, None]
+        game = publish_service.publish(sample_game.slug, allow_past_date=True)
+
+        publish_service.outbox.drain()
+        task = _setup_task(game)
+        assert task.status == "pending"
+        assert task.attempts == 1
+        _make_due(task)
+        publish_service.outbox.drain()
+
+        db_session.expire_all()
+        assert _setup_task(game).status == "done"
+        assert game.role == "mock_role_id"
+        assert game.channel == "mock_channel_id"
+        assert game.msg_id == "annonce_msg"
+        # Only the failed call is repeated: nothing done before it runs twice.
+        assert mock_discord.create_role.call_count == (2 if failing_call == "create_role" else 1)
+        assert mock_discord.create_channel.call_count == (
+            2 if failing_call == "create_channel" else 1
+        )
+        embed_types = [c.kwargs["embed_type"] for c in mock_discord.send_game_embed.call_args_list]
+        assert embed_types.count("annonce_details") == 1
+        assert mock_discord.pin_message.call_args.args == ("details_msg", "mock_channel_id")
+
+    def test_silent_publish_creates_resources_without_announcement(
+        self, db_session, publish_service, sample_game, mock_discord
+    ):
+        game = publish_service.publish(sample_game.slug, silent=True, allow_past_date=True)
+        publish_service.outbox.drain()
+
+        assert game.status == "closed"
+        assert game.channel == "mock_channel_id"
+        assert game.msg_id is None
+        mock_discord.send_game_embed.assert_called_once_with(game, embed_type="annonce_details")
+
+    def test_republish_after_silent_only_announces(
+        self, db_session, publish_service, sample_game, mock_discord
+    ):
+        publish_service.publish(sample_game.slug, silent=True, allow_past_date=True)
+        publish_service.outbox.drain()
+        mock_discord.send_game_embed.return_value = "annonce_msg"
+
+        game = publish_service.publish(sample_game.slug)
+        latest = _tasks(game)[-1]
+        assert latest.payload["setup"] is False
+        assert latest.payload["announce"] is True
+        publish_service.outbox.drain()
+
+        assert game.msg_id == "annonce_msg"
+        mock_discord.create_channel.assert_called_once()
+        assert len(game.sessions) == 1  # no second "first session"
+
+    def test_duplicate_publish_is_refused_while_setup_pending(
+        self, db_session, publish_service, sample_game
+    ):
+        publish_service.publish(sample_game.slug, silent=True, allow_past_date=True)
+
+        with pytest.raises(ValidationError) as exc_info:
+            publish_service.publish(sample_game.slug)
+
+        assert exc_info.value.code == "PUBLISH_PENDING"
+        assert len(_tasks(sample_game)) == 1
+
+    def test_registration_during_pending_setup_drains_after_it(
+        self, db_session, publish_service, sample_game, regular_user, mock_discord
+    ):
+        game = publish_service.publish(sample_game.slug, allow_past_date=True)
+        publish_service.register_player(game.slug, regular_user.id)
+        assert [t.task_type for t in _tasks(game)] == [
+            "setup_game_resources",
+            "grant_game_access",
+            "game_embed",
+        ]
+
+        publish_service.outbox.drain()
+
+        # The grant found the role the setup had just created.
+        mock_discord.add_role_to_user.assert_called_once_with(regular_user.id, "mock_role_id")
+        assert all(t.status == "done" for t in _tasks(game))
+
+    def test_dead_lettered_setup_blocks_grants_until_admin_retry(
+        self, db_session, publish_service, sample_game, regular_user, mock_discord
+    ):
+        mock_discord.create_role.side_effect = DiscordAPIError("Missing Permissions", 403)
+        game = publish_service.publish(sample_game.slug, allow_past_date=True)
+        publish_service.register_player(game.slug, regular_user.id)
+
+        publish_service.outbox.drain()
+
+        setup = _setup_task(game)
+        assert setup.status == "failed"
+        assert publish_service.discord_sync(game) == "failed"
+        # The grant waits for the channel instead of completing as a no-op.
+        assert [t.status for t in _tasks(game)[1:]] == ["pending", "pending"]
+        mock_discord.add_role_to_user.assert_not_called()
+
+        mock_discord.create_role.side_effect = None
+        publish_service.outbox.retry(setup.id)
+        publish_service.outbox.drain()
+
+        assert publish_service.discord_sync(game) == "done"
+        mock_discord.add_role_to_user.assert_called_once_with(regular_user.id, "mock_role_id")
+
+    def test_archived_before_drain_skips_setup(
+        self, db_session, publish_service, sample_game, mock_discord
+    ):
+        game = publish_service.publish(sample_game.slug, allow_past_date=True)
+        game.status = "archived"
+        db_session.commit()
+
+        publish_service.outbox.drain()
+
+        assert _setup_task(game).status == "done"
+        mock_discord.create_channel.assert_not_called()
+
+    def test_discord_sync_is_none_for_a_draft(self, db_session, publish_service, sample_game):
+        assert publish_service.discord_sync(sample_game) is None

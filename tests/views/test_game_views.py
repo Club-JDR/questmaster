@@ -150,6 +150,12 @@ class TestGameCreation:
         data = _game_form_data(default_system.id, default_vtt.id, action="open")
         response = logged_in_admin.post("/annonce/", data=data, follow_redirects=True)
         assert response.status_code == 200
+        # Publish only queues the Discord setup: the page shows it as pending.
+        assert "Salon Discord en cours de création" in response.data.decode()
+        mock_discord_service.create_channel.assert_not_called()
+
+        game_service.outbox.drain()
+
         mock_discord_service.create_role.assert_called_once()
         mock_discord_service.create_channel.assert_called_once()
 
@@ -677,7 +683,9 @@ class TestGameStatus:
         )
         body = response.data.decode()
         assert response.status_code == 200
-        assert "Annonce publiée avec succès." in body
+        assert (
+            "Annonce publiée. Le salon Discord et l&#39;annonce sont en cours de création." in body
+        )
 
     def test_publish_draft_game_blocked_by_can_post_games(
         self,
@@ -1044,6 +1052,7 @@ class TestGameBranch:
         body = response.data.decode()
         assert response.status_code == 200
         assert "créé" in body
+        game_service.outbox.drain()
         mock_discord_service.create_role.assert_called_once()
         mock_discord_service.create_channel.assert_called_once()
         # Silent publish: no public announcement sent.
@@ -2128,3 +2137,70 @@ class TestMyGames:
         body = response.data.decode()
         assert response.status_code == 200
         assert "Mes parties en cours" in body
+
+
+# -- Discord status (asynchronous publish) ------------------------------------
+
+
+class TestDiscordStatus:
+    """The game page's channel link while the publish's Discord setup is queued."""
+
+    @staticmethod
+    def _queue_setup(db_session, game):
+        from core.services.discord_outbox import DiscordOutboxService
+
+        game.channel = None
+        DiscordOutboxService().enqueue_game_setup(game, setup=True, announce=True)
+        db_session.commit()
+
+    def test_pending_setup_shows_polled_placeholder(
+        self, logged_in_admin, mock_discord_lookups, db_session, open_game
+    ):
+        self._queue_setup(db_session, open_game)
+
+        body = logged_in_admin.get(f"/annonces/{open_game.slug}/").data.decode()
+
+        assert "Salon Discord en cours de création" in body
+        assert f'data-src="/annonces/{open_game.slug}/statut-discord/"' in body
+        assert 'aria-live="polite"' in body
+        assert 'id="channel-btn"' not in body
+        # Rendered hidden, revealed by discord-status.js once the setup is done.
+        assert "hidden data-needs-channel" in body  # Notifier
+        assert "hidden data-needs-unannounced" in body  # Publier
+
+    def test_done_setup_shows_channel_link(
+        self, logged_in_admin, mock_discord_lookups, db_session, open_game
+    ):
+        open_game.channel = "123456789012345678"
+        db_session.commit()
+
+        body = logged_in_admin.get(f"/annonces/{open_game.slug}/").data.decode()
+
+        assert 'id="channel-btn"' in body
+        assert "123456789012345678" in body
+        assert "statut-discord" not in body
+
+    def test_fragment_reports_pending_then_link(
+        self, logged_in_admin, mock_discord_lookups, db_session, open_game
+    ):
+        self._queue_setup(db_session, open_game)
+        url = f"/annonces/{open_game.slug}/statut-discord/"
+
+        assert 'data-discord-sync="pending"' in logged_in_admin.get(url).data.decode()
+
+        from core.models import DiscordTask
+
+        for task in db_session.query(DiscordTask).filter_by(game_id=open_game.id):
+            task.status = "done"
+        open_game.channel = "123456789012345678"
+        db_session.commit()
+        body = logged_in_admin.get(url).data.decode()
+
+        assert 'data-discord-sync="done"' in body
+        assert 'id="channel-btn"' in body
+
+    def test_fragment_refused_to_non_member(
+        self, logged_in_gm, mock_discord_lookups, db_session, open_game
+    ):
+        response = logged_in_gm.get(f"/annonces/{open_game.slug}/statut-discord/")
+        assert response.status_code == 403

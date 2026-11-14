@@ -28,6 +28,7 @@ TASK_TYPE_LABELS = {
     "delete_game_channel": "Suppression du salon",
     "delete_role": "Suppression du rôle",
     "delete_message": "Suppression de l'annonce",
+    "setup_game_resources": "Publication (rôle, salon, annonce)",
 }
 
 EMBED_TYPE_LABELS = {

@@ -1,0 +1,29 @@
+{# Discord state of a published game: the channel link once its setup task is done,
+a placeholder while the outbox creates it (publish is asynchronous), a warning when
+the setup is dead-lettered. Rendered inside #discord-status on the game page and
+re-fetched from /annonces/<slug>/statut-discord/ by discord-status.js while pending.
+Once done, data-has-channel / data-announced tell the script which hidden controls
+(Notifier, Publier) to reveal.
+Context: game (dict), discord_sync ("pending" | "failed" | "done"). #}
+{% if discord_sync == 'pending' %}
+<div class="flex flex-1 items-center gap-2 rounded-box border border-base-300 px-3 py-2 text-sm"
+  data-discord-sync="pending">
+  <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+  <span>Salon Discord en cours de création…</span>
+</div>
+{% elif discord_sync == 'failed' %}
+<div class="alert alert-warning flex-1 text-sm" data-discord-sync="failed">
+  <i class="ph ph-warning" aria-hidden="true"></i>
+  <span>La création du salon Discord a échoué. Un·e administrateur·rice doit la relancer.</span>
+</div>
+{% elif game.channel %}
+<a id="channel-btn" href="https://discord.com/channels/{{ DISCORD_GUILD_ID }}/{{ game.channel }}"
+  class="btn btn-primary flex-1 gap-2" data-discord-sync="done" data-has-channel
+  {% if game.msg_id %}data-announced{% endif %}>
+  <i class="ph ph-discord-logo" aria-hidden="true"></i> Discuter
+</a>
+{% else %}
+<p class="flex flex-1 items-center text-sm text-base-content/70" data-discord-sync="done">
+  Pas de salon Discord pour cette annonce.
+</p>
+{% endif %}

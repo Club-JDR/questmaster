@@ -11,8 +11,9 @@ Services:
 - Never access Flask `request` or `session` directly
 - Never call Discord after `commit()` to push state: enqueue the action in the
   [Discord outbox](../admin.md#discord-tasks) before committing
-  (`self.outbox.enqueue_game_embed(...)`, `enqueue_grant_access(...)`, ...). Only reads,
-  `publish()` (outbox phase B) and person-composed messages call Discord inline
+  (`self.outbox.enqueue_game_embed(...)`, `enqueue_grant_access(...)`, ...). Only reads and
+  person-composed messages call Discord inline; `publish()` enqueues one resumable
+  `setup_game_resources` task (see `GameService.discord_sync`)
 
 ## Overview
 

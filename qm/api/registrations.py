@@ -10,6 +10,7 @@ from flask import Blueprint, g, jsonify
 from core.services.game import GameService
 from qm.api.access import ensure_game_editor
 from qm.api.auth import api_login_required, load_current_user
+from qm.api.games import game_detail
 
 registrations_bp = Blueprint("api_registrations", __name__)
 
@@ -17,7 +18,7 @@ game_service = GameService()
 
 
 def _game_response(game):
-    return jsonify(game.to_dict(include_relationships=True))
+    return jsonify(game_detail(game, game_service))
 
 
 @registrations_bp.route("/games/<slug>/register/", methods=["POST"])

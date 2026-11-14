@@ -93,7 +93,8 @@ MSG_GAME_CLOSED_OK = "Annonce fermée aux inscriptions."
 MSG_NOT_CLOSED = "Cette annonce n'est pas fermée aux inscriptions."
 MSG_NOT_OPEN = "Cette annonce n'est pas ouverte aux inscriptions."
 MSG_ALREADY_PUBLISHED = "Cette annonce est déjà publiée."
-MSG_GAME_PUBLISHED = "Annonce publiée."
+MSG_GAME_PUBLISHED = "Annonce publiée : elle sera postée dans quelques secondes."
+MSG_PUBLISH_PENDING = "La publication de cette annonce est déjà en cours."
 MSG_PAST_DATE = (
     "La date de la partie est dans le passé. Modifiez la date ou publiez "
     "depuis le site pour confirmer."
@@ -449,6 +450,8 @@ class DiscordCommandService:
         except PastDateError:
             return MSG_PAST_DATE
         except ValidationError as exc:
+            if exc.code == "PUBLISH_PENDING":
+                return MSG_PUBLISH_PENDING
             return MSG_GAME_FULL if exc.field == "party_size" else MSG_ALREADY_PUBLISHED
         return MSG_GAME_PUBLISHED
 

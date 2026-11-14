@@ -174,7 +174,7 @@ class TestGameService:
             "characters": "self",
         }
 
-        game = game_service.create(data, admin_user.id, status="draft", create_resources=False)
+        game = game_service.create(data, admin_user.id, status="draft")
 
         assert game is not None
         assert game.slug == f"new-draft-game-par-{admin_user.username}"
@@ -215,49 +215,9 @@ class TestGameService:
             "open_to_viewers": "on",  # HTML checkbox: presence means checked
         }
 
-        game = game_service.create(data, admin_user.id, status="draft", create_resources=False)
+        game = game_service.create(data, admin_user.id, status="draft")
 
         assert game.open_to_viewers is True
-
-    @patch("core.utils.form_parsers.get_classification")
-    @patch("core.utils.form_parsers.get_ambience")
-    @patch("core.utils.form_parsers.parse_restriction_tags")
-    def test_create_with_resources(
-        self,
-        mock_tags,
-        mock_ambience,
-        mock_class,
-        db_session,
-        admin_user,
-        default_system,
-        oneshot_channel,
-        mock_discord,
-        game_service,
-    ):
-        mock_class.return_value = {}
-        mock_ambience.return_value = []
-        mock_tags.return_value = None
-
-        data = {
-            "name": "Game With Resources",
-            "type": "oneshot",
-            "length": "3h",
-            "system": default_system.id,
-            "description": "Test",
-            "restriction": "all",
-            "party_size": 4,
-            "xp": "all",
-            "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
-            "session_length": 3.0,
-            "characters": "self",
-        }
-
-        game = game_service.create(data, admin_user.id, status="open", create_resources=True)
-
-        assert game.role == "mock_role_id"
-        assert game.channel == "mock_channel_id"
-        mock_discord.create_role.assert_called_once()
-        mock_discord.create_channel.assert_called_once()
 
     @patch("core.utils.form_parsers.get_classification")
     @patch("core.utils.form_parsers.get_ambience")
@@ -813,16 +773,32 @@ class TestGameService:
 
         game = game_service.publish(sample_game.slug, silent=False, allow_past_date=True)
 
+        # The transition and first session commit at once; Discord follows on drain.
         assert game.status == "open"
+        assert len(game.sessions) == 1
+        assert game.channel is None
+        assert game.msg_id is None
+        assert game_service.discord_sync(game) == "pending"
+        mock_discord.create_channel.assert_not_called()
+
+        game_service.outbox.drain()
+
+        assert game.role == "mock_role_id"
+        assert game.channel == "mock_channel_id"
         assert game.msg_id == "msg_123456"
-        mock_discord.send_game_embed.assert_called()
+        assert game_service.discord_sync(game) == "done"
+        embed_types = [c.kwargs["embed_type"] for c in mock_discord.send_game_embed.call_args_list]
+        assert embed_types == ["annonce_details", "annonce"]
+        mock_discord.pin_message.assert_called_once_with("msg_123456", "mock_channel_id")
 
     def test_publish_game_silent(
         self, db_session, sample_game, mock_discord, game_service, oneshot_channel
     ):
         game = game_service.publish(sample_game.slug, silent=True, allow_past_date=True)
+        game_service.outbox.drain()
 
         assert game.status == "closed"
+        assert game.channel == "mock_channel_id"
         assert game.msg_id is None
         mock_discord.send_game_embed.assert_called_once_with(game, embed_type="annonce_details")
 
@@ -857,6 +833,7 @@ class TestGameService:
         mock_discord.send_game_embed.return_value = "msg_past"
 
         game = game_service.publish(sample_game.slug, silent=False, allow_past_date=True)
+        game_service.outbox.drain()
 
         assert game.status == "open"
         assert game.msg_id == "msg_past"
@@ -870,6 +847,7 @@ class TestGameService:
         mock_discord.send_game_embed.return_value = "msg_future"
 
         game = game_service.publish(sample_game.slug, silent=False)
+        game_service.outbox.drain()
 
         assert game.status == "open"
         assert game.msg_id == "msg_future"
@@ -902,7 +880,6 @@ class TestGameService:
         game = game_service.publish(sample_game.slug, silent=False)
 
         assert game.status == "open"
-        assert game.msg_id == "msg_boundary"
 
     def test_close_game(self, db_session, sample_game, game_service):
         sample_game.status = "open"
@@ -1484,18 +1461,6 @@ class TestGameServicePrivateHelpers:
         """is_player returns False when game has no players."""
         assert game_service.is_player(sample_game, "nonexistent_id") is False
 
-    def test_rollback_discord_resources_cleans_up(self, db_session, sample_game, mock_discord):
-        """Rollback deletes both channel and role when both exist."""
-        service = GameService(discord_service=mock_discord)
-
-        sample_game.channel = "channel_123"
-        sample_game.role = "role_456"
-
-        service._rollback_discord_resources(sample_game)
-
-        mock_discord.delete_channel.assert_called_once_with("channel_123")
-        mock_discord.delete_role.assert_called_once_with("role_456")
-
 
 class TestGameServiceDirectPermissions:
     """Tests for direct per-player channel permission mode (no per-game role)."""
@@ -1507,42 +1472,18 @@ class TestGameServiceDirectPermissions:
         settings.is_direct_permissions_enabled.return_value = True
         return settings
 
-    @patch("core.utils.form_parsers.get_classification")
-    @patch("core.utils.form_parsers.get_ambience")
-    @patch("core.utils.form_parsers.parse_restriction_tags")
     def test_setup_resources_skips_role_in_direct_mode(
-        self,
-        mock_tags,
-        mock_ambience,
-        mock_class,
-        db_session,
-        admin_user,
-        default_system,
-        oneshot_channel,
-        mock_discord,
-        direct_settings,
+        self, db_session, sample_game, mock_discord, direct_settings, oneshot_channel
     ):
         """Direct mode creates no role and a channel without a role overwrite."""
-        mock_class.return_value = {}
-        mock_ambience.return_value = []
-        mock_tags.return_value = None
-
         service = GameService(discord_service=mock_discord, settings_service=direct_settings)
-        data = {
-            "name": "Direct Mode Game",
-            "type": "oneshot",
-            "length": "3h",
-            "system": default_system.id,
-            "description": "Test",
-            "restriction": "all",
-            "party_size": 4,
-            "xp": "all",
-            "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
-            "session_length": 3.0,
-            "characters": "self",
-        }
 
-        game = service.create(data, admin_user.id, status="open", create_resources=True)
+        with patch(
+            "core.services.setting.SettingsService.is_direct_permissions_enabled",
+            return_value=True,
+        ):
+            game = service.publish(sample_game.slug, silent=False, allow_past_date=True)
+            service.outbox.drain()
 
         assert game.role is None
         assert game.channel == "mock_channel_id"
@@ -1564,7 +1505,12 @@ class TestGameServiceDirectPermissions:
         service = GameService(discord_service=mock_discord, settings_service=direct_settings)
 
         # First publish: open silently -> creates session + channel, no role.
-        game = service.publish(sample_game.slug, silent=True, allow_past_date=True)
+        with patch(
+            "core.services.setting.SettingsService.is_direct_permissions_enabled",
+            return_value=True,
+        ):
+            game = service.publish(sample_game.slug, silent=True, allow_past_date=True)
+            service.outbox.drain()
         channel_after_silent = game.channel
         assert channel_after_silent == "mock_channel_id"
         assert game.role is None
@@ -1574,6 +1520,7 @@ class TestGameServiceDirectPermissions:
         # Second publish: open for real. Must reuse the existing resources.
         mock_discord.send_game_embed.return_value = "announce_msg"
         game = service.publish(sample_game.slug, silent=False)
+        service.outbox.drain()
 
         assert game.status == "open"
         assert game.channel == channel_after_silent

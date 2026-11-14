@@ -15,7 +15,6 @@ from config.constants import (
     BADGE_OS_ID,
     DISCORD_MESSAGE_MAX_LENGTH,
     MAX_SLUG_LENGTH,
-    PLAYER_ROLE_PERMISSION,
 )
 from core.exceptions import (
     DuplicateRegistrationError,
@@ -35,7 +34,6 @@ from core.models import Game, GameViewer, User
 from core.repositories.base import Pagination
 from core.repositories.game import GameRepository
 from core.repositories.game_viewer import GameViewerRepository
-from core.services.channel import ChannelService
 from core.services.game_session import GameSessionService
 from core.services.trophy import TrophyService
 from core.services.user import UserService
@@ -64,7 +62,6 @@ class GameService:
         self,
         repository=None,
         user_service=None,
-        channel_service=None,
         session_service=None,
         trophy_service=None,
         discord_service=None,
@@ -78,15 +75,14 @@ class GameService:
 
         self.repo = repository or GameRepository()
         self.user_service = user_service or UserService()
-        self.channel_service = channel_service or ChannelService()
         self.session_service = session_service or GameSessionService()
         self.trophy_service = trophy_service or TrophyService()
         self.discord = discord_service or DiscordService()
         self.settings_service = settings_service or SettingsService()
         self.viewer_repo = viewer_repository or GameViewerRepository()
         # State-pushing Discord calls go through the outbox (enqueued before
-        # commit, executed by the scheduler); only publish() and the
-        # user-composed messages still call Discord inline.
+        # commit, executed by the scheduler), publish() included; only reads
+        # and the user-composed messages still call Discord inline.
         self.outbox = outbox or DiscordOutboxService(discord_service=self.discord)
 
     def list_all(self) -> list[Game]:
@@ -391,15 +387,14 @@ class GameService:
         data: dict,
         gm_id: str,
         status: str = "draft",
-        create_resources: bool = False,
     ) -> Game:
         """Create a new game.
 
         Args:
             data: Game data dictionary from form.
             gm_id: GM user ID.
-            status: Initial status (draft, open, closed).
-            create_resources: Whether to create Discord resources (role, channel).
+            status: Initial status (draft, open, closed). Discord resources are
+                only created by :meth:`publish`.
 
         Returns:
             Created Game instance.
@@ -407,7 +402,6 @@ class GameService:
         Raises:
             ValidationError: If data is invalid.
             GamePostingBlockedError: If the GM is blocked from posting games.
-            DiscordAPIError: If Discord resource creation fails.
         """
         from core.utils.form_parsers import (
             get_ambience,
@@ -460,11 +454,6 @@ class GameService:
 
             logger.info(f"Game object created: {game.name} with slug {game.slug}")
 
-            # Create Discord resources if requested
-            if create_resources:
-                self._setup_game_resources(game)
-                logger.info("Game post-creation setup completed.")
-
             db.session.commit()
             log_game_event(
                 "create",
@@ -483,70 +472,7 @@ class GameService:
         except Exception:
             db.session.rollback()
             logger.exception("Failed to create game")
-            # Rollback Discord resources if they were created
-            if create_resources and hasattr(game, "role"):
-                self._rollback_discord_resources(game)
             raise
-
-    def _setup_game_resources(self, game: Game) -> None:
-        """Set up Discord resources for a game (role, channel, session, channel message).
-
-        Args:
-            game: Game instance.
-
-        Raises:
-            DiscordAPIError: If Discord operations fail.
-        """
-        # Create initial game session
-        self.session_service.create(
-            game,
-            game.date,
-            game.date + timedelta(hours=float(game.session_length)),
-        )
-        logger.info("Initial game session created.")
-
-        # In direct-permission mode, skip role creation: players are granted channel
-        # access via per-member permission overwrites instead of a dedicated role.
-        direct_permissions = self.settings_service.is_direct_permissions_enabled()
-        if direct_permissions:
-            logger.info("Direct-permission mode: skipping role creation for game.")
-        else:
-            game.role = self.discord.create_role(
-                name="PJ_" + game.slug,
-                permissions=PLAYER_ROLE_PERMISSION,
-                color=Game.COLORS[game.type],
-            )["id"]
-            logger.info(f"Role created with ID: {game.role}")
-
-        # Create Discord channel (without a player-role overwrite in direct mode)
-        category = self.channel_service.get_category(game.type)
-        game.channel = self.discord.create_channel(
-            name=game.slug.lower(),
-            parent_id=category.id,
-            role_id=game.role,
-            gm_id=game.gm_id,
-        )["id"]
-        logger.info(f"Channel created with ID: {game.channel} under category: {category.id}")
-
-        self.channel_service.increment_size(category)
-
-        # Post and pin initial message in the game channel
-        msg_id = self.discord.send_game_embed(game, embed_type="annonce_details")
-        self.discord.pin_message(msg_id, game.channel)
-        logger.info("Initial channel message posted and pinned.")
-
-    def _rollback_discord_resources(self, game: Game) -> None:
-        """Rollback Discord resources on error.
-
-        Args:
-            game: Game instance with potentially created resources.
-        """
-        if game.channel:
-            self.discord.delete_channel(game.channel)
-            logger.info(f"Channel {game.channel} deleted")
-        if game.role:
-            self.discord.delete_role(game.role)
-            logger.info(f"Role {game.role} deleted")
 
     def update(self, slug: str, data: dict, user_id: str | None = None) -> Game:
         """Update an existing game.
@@ -680,7 +606,15 @@ class GameService:
         user_id: str | None = None,
         allow_past_date: bool = False,
     ) -> Game:
-        """Publish a draft game to Discord.
+        """Publish a game; its Discord side follows asynchronously, through the outbox.
+
+        Validation and the state change are synchronous: the status, the first
+        session (when publishing a draft) and one resumable
+        ``setup_game_resources`` task commit together. The drain job then
+        creates the role and channel, pins the details and posts the
+        announcement (unless silent), retrying until done: once accepted, a
+        publish eventually fully happens (see :meth:`discord_sync`). A silently
+        published game can be published again to post its announcement.
 
         Args:
             slug: Game slug.
@@ -690,15 +624,16 @@ class GameService:
                 the past (its first session would be created in the past).
 
         Returns:
-            Published Game instance.
+            Published Game instance (its channel/role/announcement still pending).
 
         Raises:
             NotFoundError: If game doesn't exist.
-            ValidationError: If game is already published or is full.
+            ValidationError: If the game is already published, full, or its
+                previous publish is still being set up on Discord (code
+                ``PUBLISH_PENDING``).
             GamePostingBlockedError: If the game's GM is blocked from posting.
             PastDateError: If the game's start date is in the past and
                 ``allow_past_date`` is False.
-            DiscordAPIError: If Discord operations fail.
         """
         game = self.get_by_slug(slug)
 
@@ -707,74 +642,75 @@ class GameService:
         if game.msg_id:
             raise ValidationError("Game is already published.", field="status")
 
+        # Accepted publishes are not repeated: the pending (or dead-lettered,
+        # awaiting an admin) setup task is the publish in progress.
+        if self.outbox.setup_status(game.id) in ("pending", "failed"):
+            raise ValidationError(
+                "Game publication is still in progress.", field="status", code="PUBLISH_PENDING"
+            )
+
         if len(game.players) >= game.party_size:
             raise ValidationError("Cannot publish a full game.", field="party_size")
 
-        # Resources may already exist from an earlier silent publish. In
-        # direct-permission mode game.role stays None by design, so the channel
-        # (always created by _setup_game_resources) is the only reliable marker
-        # of whether setup has already run.
-        resources_preexist = bool(game.channel)
-
-        # A fresh setup creates the first session at game.date. Refuse to place it
-        # in the past unless the caller has explicitly confirmed. Skip the check
-        # when resources already exist (the session was created on the prior
-        # silent publish, so nothing new is scheduled in the past here).
-        if not resources_preexist and not allow_past_date and game.date < now_utc():
-            raise PastDateError(
-                "Game start date is in the past.",
-                game_id=game.id,
-            )
-
-        created_channel = None
-        created_role = None
+        # Publishing a draft creates the first session at game.date: refuse to
+        # place it in the past unless the caller has explicitly confirmed. A
+        # re-publish (after a silent one) schedules nothing new.
+        first_publish = game.status == "draft"
+        if first_publish and not allow_past_date and game.date < now_utc():
+            raise PastDateError("Game start date is in the past.", game_id=game.id)
 
         try:
             game.status = "closed" if silent else "open"
-
-            # Set up resources if not already created
-            if not resources_preexist:
-                self._setup_game_resources(game)
-                # Remember the freshly created IDs: db.session.rollback() in the
-                # error path expires these attributes back to their (empty)
-                # committed values, so we must capture them to undo the Discord
-                # side-effects afterwards.
-                created_channel = game.channel
-                created_role = game.role
-
-            # Send Discord announcement if not silent
-            if not silent:
-                game.msg_id = self.discord.send_game_embed(game, embed_type="annonce")
-                logger.info(f"Discord embed sent with message ID: {game.msg_id}")
-
+            if first_publish:
+                self.session_service.create(
+                    game,
+                    game.date,
+                    game.date + timedelta(hours=float(game.session_length)),
+                    commit=False,
+                )
+            # Resources exist after an earlier (silent) publish; in direct-permission
+            # mode game.role stays None by design, so the channel is the marker.
+            setup = not game.channel
+            if setup or not silent:
+                self.outbox.enqueue_game_setup(game, setup=setup, announce=not silent)
             db.session.commit()
-            log_game_event(
-                "edit",
-                game.id,
-                (
-                    "L'annonce a été publiée et ouverte."
-                    if not silent
-                    else "L'annonce a été ouverte silencieusement."
-                ),
-                user_id=user_id,
-            )
-            logger.info(
-                f"Game {game.id} published and {'opened' if not silent else 'opened silently'}."
-            )
-
-            return game
-
         except Exception:
             db.session.rollback()
             logger.exception(f"Failed to publish game {game.id}")
-            # Only undo Discord resources created during THIS publish. Resources
-            # from a prior silent publish must survive a failed re-publish —
-            # deleting them here is what previously wiped users' game channels.
-            if created_channel:
-                self.discord.delete_channel(created_channel)
-            if created_role:
-                self.discord.delete_role(created_role)
             raise
+
+        if first_publish:
+            self.session_service.invalidate_stats(game)
+        log_game_event(
+            "edit",
+            game.id,
+            (
+                "L'annonce a été publiée et ouverte."
+                if not silent
+                else "L'annonce a été ouverte silencieusement."
+            ),
+            user_id=user_id,
+        )
+        logger.info(
+            f"Game {game.id} published{' silently' if silent else ''}; Discord setup queued."
+        )
+        return game
+
+    def discord_sync(self, game: Game) -> str | None:
+        """State of a published game's Discord setup (channel, role, announcement).
+
+        Args:
+            game: Game to check.
+
+        Returns:
+            None for a draft; ``pending`` while the publish's setup task is queued
+            or being retried, ``failed`` once it is dead-lettered (an admin must
+            retry it), ``done`` otherwise.
+        """
+        if game.status == "draft":
+            return None
+        status = self.outbox.setup_status(game.id)
+        return status if status in ("pending", "failed") else "done"
 
     def close(self, slug: str, user_id: str | None = None) -> Game:
         """Close a game to new registrations.

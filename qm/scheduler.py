@@ -232,6 +232,30 @@ def drain_discord_outbox(app):
             app.logger.info(f"[Scheduler] Executed {processed} Discord task(s)")
 
 
+def reconcile_game_access(app):
+    """Daily: re-grant channel access to players Discord lost track of.
+
+    Compares each open/closed game's players with the role members or channel
+    overwrites on Discord, and enqueues the missing grants in the outbox.
+
+    Args:
+        app: Flask application instance for context.
+    """
+    from core.services.discord_reconcile import DiscordReconcileService
+
+    with app.app_context():
+        try:
+            report = DiscordReconcileService().reconcile_game_access()
+        except Exception as e:
+            app.logger.warning(f"[Scheduler] Game access reconcile failed: {e}")
+            return
+        app.logger.info(
+            f"[Scheduler] Reconciled {report.checked} game(s): {report.granted} grant(s) "
+            f"queued, {report.extra} unexplained overwrite(s), {report.skipped} skipped, "
+            f"{report.errors} error(s)"
+        )
+
+
 def prune_discord_tasks(app):
     """Daily: delete finished Discord outbox tasks older than the retention window.
 
@@ -345,6 +369,7 @@ def start_scheduler(app):
         ("monitor_category_capacity", monitor_category_capacity, 24),
         ("prune_app_logs", prune_app_logs, 24),
         ("prune_discord_tasks", prune_discord_tasks, 24),
+        ("reconcile_game_access", reconcile_game_access, 24),
         ("prune_api_refresh_tokens", prune_api_refresh_tokens, 24),
     ]
     for job_id, func, hours in long_jobs:

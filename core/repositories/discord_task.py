@@ -2,11 +2,15 @@
 
 from datetime import datetime
 
-from sqlalchemy import exists, func
+from sqlalchemy import and_, exists, func, or_
 from sqlalchemy.orm import aliased
 
 from core.models import DiscordTask
+from core.models.discord_task import SETUP_GAME_RESOURCES_TASK
 from core.repositories.base import BaseRepository, Pagination, paginate_query
+
+#: Task types whose dead letter holds back the later tasks of their game.
+BLOCKING_WHEN_FAILED = (SETUP_GAME_RESOURCES_TASK,)
 
 
 class DiscordTaskRepository(BaseRepository[DiscordTask]):
@@ -43,7 +47,10 @@ class DiscordTaskRepository(BaseRepository[DiscordTask]):
         *older* pending task of the same game is still waiting (per-game FIFO:
         e.g. an unregistration never overtakes the registration it follows while
         that one is being retried). Tasks without a game are independent.
-        Dead-lettered tasks do not block their game's later tasks.
+        Dead-lettered tasks do not block their game's later tasks, except a
+        publish setup (``BLOCKING_WHEN_FAILED``): access grants and channel
+        embeds need the channel it creates, so they wait for an admin to retry
+        or cancel it.
 
         Args:
             now: Current UTC time.
@@ -54,7 +61,13 @@ class DiscordTaskRepository(BaseRepository[DiscordTask]):
         earlier = aliased(DiscordTask)
         blocked = exists().where(
             earlier.game_id == DiscordTask.game_id,
-            earlier.status == "pending",
+            or_(
+                earlier.status == "pending",
+                and_(
+                    earlier.status == "failed",
+                    earlier.task_type.in_(BLOCKING_WHEN_FAILED),
+                ),
+            ),
             earlier.id < DiscordTask.id,
         )
         return (
@@ -69,6 +82,56 @@ class DiscordTaskRepository(BaseRepository[DiscordTask]):
             .with_for_update(skip_locked=True, of=DiscordTask)
             .one_or_none()
         )
+
+    def lock(self, task_id: int) -> DiscordTask | None:
+        """Lock a task row (``FOR UPDATE``) in the current transaction.
+
+        Args:
+            task_id: Task primary key.
+
+        Returns:
+            The locked task, or None if it does not exist.
+        """
+        return (
+            self.session.query(DiscordTask)
+            .filter(DiscordTask.id == task_id)
+            .with_for_update()
+            .one_or_none()
+        )
+
+    def latest_for_game(self, game_id: int, task_type: str) -> DiscordTask | None:
+        """Return a game's most recent task of a given type.
+
+        Args:
+            game_id: Game primary key.
+            task_type: Task type to look for.
+
+        Returns:
+            The newest matching task, or None.
+        """
+        return (
+            self.session.query(DiscordTask)
+            .filter(DiscordTask.game_id == game_id, DiscordTask.task_type == task_type)
+            .order_by(DiscordTask.id.desc())
+            .first()
+        )
+
+    def game_ids_with_unfinished_tasks(self) -> set[int]:
+        """Return the ids of games that still have a pending or failed task.
+
+        Returns:
+            Set of game ids.
+        """
+        rows = (
+            self.session.query(DiscordTask.game_id)
+            .filter(
+                DiscordTask.game_id.isnot(None),
+                DiscordTask.status.in_(("pending", "failed")),
+            )
+            .distinct()
+            .all()
+        )
+        return {row[0] for row in rows}
 
     def count_by_status(self) -> dict[str, int]:
         """Count tasks per status.

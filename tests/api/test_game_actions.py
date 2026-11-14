@@ -126,6 +126,7 @@ class TestLifecycle:
         mock_service.get_by_slug.return_value = MagicMock(
             gm_id=TEST_GM_USER_ID, to_dict=MagicMock(return_value={"status": "closed"})
         )
+        mock_service.discord_sync.return_value = "pending"
 
         response = api_client.post(
             "/api/v1/games/draft-game/publish/",
@@ -137,6 +138,7 @@ class TestLifecycle:
         mock_service.publish.assert_called_once_with(
             "draft-game", silent=True, user_id=TEST_GM_USER_ID, allow_past_date=True
         )
+        assert response.get_json()["discord_sync"] == "pending"
 
     @patch("qm.api.lifecycle.game_service")
     @patch("qm.api.lifecycle.load_current_user")
@@ -145,6 +147,7 @@ class TestLifecycle:
         mock_service.get_by_slug.return_value = MagicMock(
             gm_id=TEST_GM_USER_ID, to_dict=MagicMock(return_value={})
         )
+        mock_service.discord_sync.return_value = "pending"
 
         response = api_client.post("/api/v1/games/draft-game/publish/", headers=auth_headers_gm)
 

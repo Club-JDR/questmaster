@@ -25,6 +25,20 @@ class GameRepository(BaseRepository[Game]):
         """Return all games ordered by date (most recent first)."""
         return self.session.query(Game).order_by(Game.date.desc())
 
+    def find_live_with_channel(self) -> list[Game]:
+        """Return the open and closed games that have a Discord channel, players loaded.
+
+        Returns:
+            List of Game instances, oldest id first.
+        """
+        return (
+            self.session.query(Game)
+            .options(subqueryload(Game.players))
+            .filter(Game.status.in_(("open", "closed")), Game.channel.isnot(None))
+            .order_by(Game.id)
+            .all()
+        )
+
     def get_all_ordered(self) -> list[Game]:
         """Retrieve all games ordered by date (most recent first).
 

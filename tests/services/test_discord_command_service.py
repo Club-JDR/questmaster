@@ -637,7 +637,11 @@ class TestPublier:
             MSG_GAME_PUBLISHED
         )
         assert channel_game.status == "open"
+        assert channel_game.msg_id is None  # posted by the outbox
+        command_service.games.outbox.drain()
         assert channel_game.msg_id == "mock_msg_id"
+        # The channel exists already: only the announcement is posted.
+        mock_discord.create_channel.assert_not_called()
         assert mock_discord.send_game_embed.call_args.kwargs["embed_type"] == "annonce"
 
     def test_publier_already_published_returns_notice(

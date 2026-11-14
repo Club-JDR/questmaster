@@ -157,6 +157,7 @@ class TestGetGame:
             "sessions": [],
         }
         mock_service.get_by_slug.return_value = game
+        mock_service.discord_sync.return_value = "done"
 
         response = api_client.get("/api/v1/games/test-game/", headers=auth_headers_user)
         assert response.status_code == 200
@@ -164,6 +165,7 @@ class TestGetGame:
         data = response.get_json()
         assert data["name"] == "Test Game"
         assert "gm" in data
+        assert data["discord_sync"] == "done"
         game.to_dict.assert_called_once_with(include_relationships=True)
 
     @patch("qm.api.games.game_service")
@@ -263,6 +265,7 @@ class TestCreateGame:
         created = MagicMock()
         created.to_dict.return_value = {"id": 1, "slug": "test-game", "name": "Test Game"}
         mock_service.create.return_value = created
+        mock_service.discord_sync.return_value = "done"
 
         response = api_client.post(
             "/api/v1/games/", json=VALID_GAME_PAYLOAD, headers=auth_headers_gm
@@ -300,6 +303,7 @@ class TestCreateGame:
         """special_event_id is encoded into the service 'type' field."""
         mock_load_user.return_value = _mock_user(is_gm=True)
         mock_service.create.return_value = MagicMock(to_dict=MagicMock(return_value={"id": 1}))
+        mock_service.discord_sync.return_value = "done"
 
         payload = {**VALID_GAME_PAYLOAD, "special_event_id": 7}
         response = api_client.post("/api/v1/games/", json=payload, headers=auth_headers_gm)
@@ -316,6 +320,7 @@ class TestCreateGame:
         """Nested classification/ambience map to form-shaped keys."""
         mock_load_user.return_value = _mock_user(is_gm=True)
         mock_service.create.return_value = MagicMock(to_dict=MagicMock(return_value={"id": 1}))
+        mock_service.discord_sync.return_value = "done"
 
         payload = {
             **VALID_GAME_PAYLOAD,
@@ -341,6 +346,7 @@ class TestCreateGame:
         """open_to_viewers only appears in the service payload when truthy."""
         mock_load_user.return_value = _mock_user(is_gm=True)
         mock_service.create.return_value = MagicMock(to_dict=MagicMock(return_value={"id": 1}))
+        mock_service.discord_sync.return_value = "done"
 
         payload = {**VALID_GAME_PAYLOAD, "open_to_viewers": True}
         response = api_client.post("/api/v1/games/", json=payload, headers=auth_headers_gm)
@@ -356,6 +362,7 @@ class TestCreateGame:
     ):
         mock_load_user.return_value = _mock_user(is_gm=True)
         mock_service.create.return_value = MagicMock(to_dict=MagicMock(return_value={"id": 1}))
+        mock_service.discord_sync.return_value = "done"
 
         response = api_client.post(
             "/api/v1/games/", json=VALID_GAME_PAYLOAD, headers=auth_headers_gm
@@ -410,6 +417,7 @@ class TestUpdateGame:
         updated = MagicMock()
         updated.to_dict.return_value = {"id": 1, "name": "New Name"}
         mock_service.update.return_value = updated
+        mock_service.discord_sync.return_value = "done"
 
         response = api_client.patch(
             "/api/v1/games/existing-game/", json={"name": "New Name"}, headers=auth_headers_gm
@@ -452,6 +460,7 @@ class TestUpdateGame:
         game.to_dict.return_value = dict(FULL_GAME_DICT)
         mock_service.get_by_slug.return_value = game
         mock_service.update.return_value = MagicMock(to_dict=MagicMock(return_value={"id": 1}))
+        mock_service.discord_sync.return_value = "done"
 
         response = api_client.patch(
             "/api/v1/games/existing-game/", json={"party_size": 6}, headers=auth_headers_admin

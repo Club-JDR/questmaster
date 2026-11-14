@@ -236,17 +236,29 @@ leaves no task, and a committed one is always eventually pushed to Discord.
   attempts. A request Discord rejects for good (any 4xx other than 408/429, e.g. *Missing
   Permissions*) is not retried.
 - **Dead letters.** A task out of attempts (or rejected) is **Échec** and logged as an error.
-  It no longer holds back its game's later tasks. Fix the cause, then **Réessayer** (back in
-  the queue, attempts reset) or **Abandonner** it.
+  It no longer holds back its game's later tasks, except a failed **Publication**: the access
+  grants and channel messages of that game wait for it, since they need its channel. Fix the
+  cause, then **Réessayer** (back in the queue, attempts reset; a publication resumes from the
+  last step it completed) or **Abandonner** it.
 - **Retention.** Done and cancelled tasks are deleted after 7 days by a daily job; failed
   ones stay until handled.
-- **Not in the outbox (yet).** Publishing still creates the role, channel and announcement
-  during the request (outbox phase B), and the messages a person writes (alerts, player
-  notifications, admin messages) are sent right away so the author gets a real
-  sent/failed answer.
+- **Publishing.** Publishing a game opens it at once and queues one **Publication** task
+  (role, channel, pinned details, then the announcement unless silent). The game page shows
+  "Salon Discord en cours de création…" until it is done, then the channel link appears on
+  its own. While it is queued or failed, publishing the game again is refused.
+- **Not in the outbox.** The messages a person writes (alerts, player notifications, admin
+  messages) are sent right away so the author gets a real sent/failed answer.
 
 Without a running scheduler (`QM_RUN_SCHEDULER=1`) the queue is not drained;
 `flask drain-discord-outbox` runs it once by hand.
+
+**Daily access check.** A daily job (`reconcile_game_access`, by hand:
+`flask reconcile-game-access`) compares the players of every open/closed game with Discord:
+the role holders in role mode, the channel's member overwrites in direct mode. A player
+missing access gets an *Accès au salon* task queued (a role removed by hand, an abandoned
+task...). A member overwrite for someone who is neither player nor GM is only logged as a
+warning, never removed (an admin may have added them on purpose). Games that still have a
+pending or failed task are skipped: the outbox is still handling them.
 
 ## Public site content
 

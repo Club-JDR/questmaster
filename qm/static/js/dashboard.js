@@ -64,14 +64,9 @@
    * so keyboard and screen-reader users keep their place.
    */
   function loadPanels(url, focusPeriod) {
-    panels.setAttribute("aria-busy", "true");
-    return fetch(url)
-      .then(function (response) {
-        if (!response.ok) throw new Error("HTTP " + response.status);
-        return response.text();
-      })
-      .then(function (html) {
-        panels.innerHTML = html;
+    return window.qmFragment
+      .swap(panels, url)
+      .then(function () {
         initStats(panels);
         if (focusPeriod) {
           const button = panels.querySelector(
@@ -85,9 +80,6 @@
           '<div role="alert" class="alert alert-warning">' +
           '<i class="ph ph-warning"></i>' +
           "<span>Impossible de charger vos statistiques pour le moment.</span></div>";
-      })
-      .finally(function () {
-        panels.removeAttribute("aria-busy");
       });
   }
 

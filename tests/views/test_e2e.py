@@ -21,6 +21,7 @@ from unittest.mock import patch
 import pytest
 
 from core.extensions import cache
+from qm.views.games import game_service
 
 pytestmark = pytest.mark.integration
 
@@ -103,6 +104,8 @@ Quelques années plus tard, Jackson Elias, un reporter spécialisé dans les cul
     assert response.status_code == 200
     slug = response.request.path.strip("/").split("/")[-1]
     assert slug == f"les-masques-de-nyarlathotep-{suffix}-par-notsag"
+    # Publishing is asynchronous: run the Discord setup the scheduler would run.
+    game_service.outbox.drain()
     assert all(
         text in response.data.decode()
         for text in [
@@ -359,13 +362,16 @@ def test_e2e_scenario_2(
     assert response.status_code == 200
     assert "Annonce modifiée et ouverte." in response.data.decode()
     assert "Scénario mortel pour les PJs." in response.data.decode()
+    # Publishing is asynchronous: run the Discord setup the scheduler would run.
+    game_service.outbox.drain()
 
     # Post game afterwards
     response = logged_in_admin.post(
         f"/annonces/{slug}/statut/", data={"status": "publish"}, follow_redirects=True
     )
     assert response.status_code == 200
-    assert "Annonce publiée avec succès." in response.data.decode()
+    assert "Annonce publiée." in response.data.decode()
+    game_service.outbox.drain()
 
     # Archive Game
     response = logged_in_admin.post(

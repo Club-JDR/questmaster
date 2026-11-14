@@ -264,6 +264,7 @@ def _render_demo_game_details():
         game=game,
         is_player=False,
         is_viewer=False,
+        discord_sync="done",
         gm_system_stats=["4 OS", "2 campagnes", "38 sessions jouées"],
         player_system_stats={
             player["id"]: ["1 OS", "0 campagne", "3 sessions jouées"]

@@ -602,10 +602,10 @@
     {% if (game.gm.id == payload['user_id'] or payload['is_admin'] or is_player) and game.status not in
     ["archived", "draft"] %}
     <div class="flex gap-2">
-      <a id="channel-btn" href="https://discord.com/channels/{{ DISCORD_GUILD_ID }}/{{ game.channel }}"
-        class="btn btn-primary flex-1 gap-2">
-        <i class="ph ph-discord-logo"></i> Discuter
-      </a>
+      <div id="discord-status" class="flex flex-1" aria-live="polite" {% if discord_sync == 'pending' %}
+        data-src="{{ url_for('annonces.game_discord_status', slug=game.slug) }}" {% endif %}>
+        {% include "_discord_status.j2" %}
+      </div>
       <button id="alert-btn" class="btn btn-warning btn-alert gap-2"
         onclick="document.getElementById('alertModal').showModal()" aria-label="Signaler">
         <i class="ph ph-bell"></i>
@@ -639,9 +639,10 @@
       </div>
       {% endif %}
 
-      {# Notify players in the game channel #}
-      {% if game.channel and game.status not in ['archived', 'draft'] %}
+      {# Notify players in the game channel (hidden until discord-status.js sees the channel) #}
+      {% if (game.channel or discord_sync == 'pending') and game.status not in ['archived', 'draft'] %}
       <button id="notifyButton" type="button" class="btn btn-primary btn-sm btn-block gap-1"
+        {% if not game.channel %}hidden data-needs-channel{% endif %}
         onclick="document.getElementById('notifyModal').showModal()">
         <i class="ph ph-megaphone"></i> Notifier les joueur·euses
       </button>
@@ -658,8 +659,12 @@
 
       {% if game.status != 'archived' %}
       {# Publish / Open / Close #}
-      {% if game.status != 'draft' and not game.msg_id and game.players|length < game.party_size %} <button
-        id="publishButton" type="submit" name="status" value="publish" class="btn btn-primary btn-sm btn-block gap-1">
+      {# While the setup is pending it is hidden; discord-status.js reveals it if the
+      setup ends without an announcement (silent publish). #}
+      {% if game.status != 'draft' and not game.msg_id and discord_sync in ['done', 'pending']
+      and game.players|length < game.party_size %} <button
+        id="publishButton" type="submit" name="status" value="publish" class="btn btn-primary btn-sm btn-block gap-1"
+        {% if discord_sync == 'pending' %}hidden data-needs-unannounced{% endif %}>
         <i class="ph ph-paper-plane-tilt"></i> Publier
         </button>
         {% endif %}
@@ -999,7 +1004,7 @@
 
 {# ── Notify players ── #}
 {% if (payload.get('user_id') == game.gm.id or payload.get('is_admin'))
-and game.channel and game.status not in ['archived', 'draft'] %}
+and (game.channel or discord_sync == 'pending') and game.status not in ['archived', 'draft'] %}
 <dialog id="notifyModal" class="modal" aria-modal="true">
   <div class="modal-box">
     <h3 class="text-lg font-bold"><i class="ph ph-megaphone text-primary"></i> Notifier les joueur·euses</h3>
@@ -1027,6 +1032,8 @@ and game.channel and game.status not in ['archived', 'draft'] %}
 {{ super() }}
 <script src="https://cdn.jsdelivr.net/npm/add-to-calendar-button@2.6.16/dist/atcb.min.js"></script>
 <script src="/static/js/game-events.js"></script>
+<script src="/static/js/fragment.js"></script>
+<script src="/static/js/discord-status.js"></script>
 <script src="/static/js/user-typeahead.js" defer></script>
 <script>
   function openCalendar(btn) {

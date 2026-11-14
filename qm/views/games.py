@@ -59,6 +59,13 @@ _PAST_DATE_MESSAGE = (
 _POSTING_BLOCKED_MESSAGE = (
     "Vous n'êtes pas autorisé·e à poster des annonces. Contactez un·e administrateur·rice."
 )
+# Publish only commits the transition: the Discord side follows within seconds.
+_PUBLISHED_PENDING_SUFFIX = " Le salon Discord et l'annonce sont en cours de création."
+_PUBLISH_ERROR_MESSAGES = {
+    "PUBLISH_PENDING": "La publication de cette annonce est déjà en cours sur Discord.",
+    "party_size": "Impossible de publier une annonce complète.",
+    "status": "Cette annonce est déjà publiée.",
+}
 
 # Service instances
 game_service = GameService()
@@ -234,6 +241,7 @@ def get_game_details(slug):
         game=game_data,
         is_player=is_player,
         is_viewer=is_viewer,
+        discord_sync=game_service.discord_sync(game),
         gm_system_stats=_system_stats_lines(
             system_service.get_gm_stats(game.system_id, game.gm_id, exclude_game_id=game.id)
         ),
@@ -244,6 +252,26 @@ def get_game_details(slug):
             ).items()
         },
         branch_roster=_resolve_branch_roster(payload, game),
+    )
+
+
+@game_bp.route("/annonces/<slug>/statut-discord/", methods=["GET"])
+@login_required
+def game_discord_status(slug):
+    """Fragment: the game's Discord channel link, or its pending/failed setup state.
+
+    Polled by the game page (``discord-status.js``) while a publish's setup task
+    is pending. Visible to the same people as the channel link: GM, admins, players.
+    """
+    payload = who()
+    game = game_service.get_by_slug_or_404(slug)
+    user_id = payload["user_id"]
+    if not (
+        payload.get("is_admin") or game.gm_id == user_id or game_service.is_player(game, user_id)
+    ):
+        abort(403)
+    return render_template(
+        "_discord_status.j2", game=game.to_dict(), discord_sync=game_service.discord_sync(game)
     )
 
 
@@ -374,7 +402,7 @@ def create_game():
                 # The draft is saved; send the GM back to fix the date or confirm.
                 flash(_PAST_DATE_MESSAGE, "warning")
                 return redirect(url_for(GAME_EDIT_FORM_ROUTE, slug=game.slug))
-            msg = f"Annonce {game.name} postée."
+            msg = f"Annonce {game.name} postée.{_PUBLISHED_PENDING_SUFFIX}"
         else:
             msg = f"Annonce {game.name} enregistrée."
     except GamePostingBlockedError:
@@ -415,7 +443,7 @@ def edit_game(slug):
                 "Annonce modifiée et ouverte."
                 if action == "open-silent"
                 else "Annonce modifiée et postée."
-            )
+            ) + _PUBLISHED_PENDING_SUFFIX
     except PastDateError:
         # Edits are saved (still a draft); send the GM back to fix the date or confirm.
         flash(_PAST_DATE_MESSAGE, "warning")
@@ -817,14 +845,6 @@ def create_branch_game(slug):
         # The draft is already saved; send the GM back to fix the date or confirm.
         flash(_PAST_DATE_MESSAGE, "warning")
         return redirect(url_for(GAME_EDIT_FORM_ROUTE, slug=new_game.slug))
-    except DiscordAPIError:
-        logger.exception(f"Failed to set up resources for branched game {new_game.slug}")
-        flash(
-            "Le one-shot a été créé en brouillon, mais la mise en place a échoué. "
-            "Réessayez de le publier depuis sa page.",
-            "warning",
-        )
-        return redirect(url_for(GAME_DETAILS_ROUTE, slug=new_game.slug))
 
     flash(f"One-shot « {new_game.name} » créé.", "success")
     return redirect(url_for(GAME_DETAILS_ROUTE, slug=new_game.slug, branch_from=slug))
@@ -940,16 +960,14 @@ def _handle_publish(slug, user_id=None):
     """Publish a draft game and redirect to its detail page."""
     try:
         game_service.publish(slug, user_id=user_id)
-        flash("Annonce publiée avec succès.", "success")
+        flash(f"Annonce publiée.{_PUBLISHED_PENDING_SUFFIX}", "success")
     except PastDateError:
         flash(_PAST_DATE_MESSAGE, "warning")
     except GamePostingBlockedError:
         flash(_POSTING_BLOCKED_MESSAGE, "danger")
     except ValidationError as e:
-        flash(e.message, "danger")
-    except DiscordAPIError:
-        logger.exception(f"Failed to publish game {slug}")
-        flash("Une erreur est survenue pendant la publication.", "danger")
+        message = _PUBLISH_ERROR_MESSAGES.get(e.code) or _PUBLISH_ERROR_MESSAGES.get(e.field)
+        flash(message or "Impossible de publier cette annonce.", "danger")
     return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
 
 

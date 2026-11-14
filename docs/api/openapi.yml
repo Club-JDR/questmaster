@@ -250,6 +250,15 @@ components:
                 $ref: "#/components/schemas/GameSession"
             special_event:
               $ref: "#/components/schemas/SpecialEvent"
+            discord_sync:
+              type: [string, "null"]
+              enum: [pending, done, failed, null]
+              description: >-
+                Single-game responses only. State of the Discord setup a publish
+                starts asynchronously (channel, role, pinned details, announcement):
+                `pending` until it is done (poll `GET /games/{slug}/` every few
+                seconds), `failed` when it needs an admin, `null` for a draft.
+              example: pending
 
     GameWrite:
       description: >-
@@ -1181,11 +1190,15 @@ paths:
     post:
       summary: Publish a draft (GM of the game or admin)
       description: >-
-        Creates the game's Discord channel (and role in role mode) and its first
-        session, then posts the announcement, unless `silent` (opens the game as
-        `closed`, no announcement). A start date already past needs
-        `allow_past_date` (otherwise `PAST_DATE`, 409). A GM blocked from posting
-        gets `GAME_POSTING_BLOCKED` (403); a Discord failure answers 502.
+        Opens the game and creates its first session at once; its Discord channel
+        (and role in role mode) and the announcement, unless `silent` (opens the
+        game as `closed`, no announcement), are created asynchronously: the
+        response has `discord_sync: pending` and `channel`/`msg_id` fill in once
+        the setup is done. A silently published game can be published again to
+        post its announcement. A start date already past needs `allow_past_date`
+        (otherwise `PAST_DATE`, 409). A GM blocked from posting gets
+        `GAME_POSTING_BLOCKED` (403); a publish still being set up answers
+        `PUBLISH_PENDING` (400).
       tags: [Lifecycle]
       parameters:
         - $ref: "#/components/parameters/Slug"
@@ -1214,8 +1227,6 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
-        "502":
-          description: Discord API error (`DISCORD_API_ERROR`)
 
   /games/{slug}/close/:
     post:

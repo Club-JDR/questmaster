@@ -16,6 +16,23 @@ games_bp = Blueprint("api_games", __name__)
 game_service = GameService()
 
 
+def game_detail(game, service: GameService) -> dict:
+    """Serialize one game for a detail response (the ``GameDetail`` schema).
+
+    Args:
+        game: Game instance.
+        service: The calling module's GameService (computes ``discord_sync``).
+
+    Returns:
+        The game with its relationships and ``discord_sync`` (state of the
+        asynchronous Discord setup a publish starts; poll it until ``done``).
+    """
+    return {
+        **game.to_dict(include_relationships=True),
+        "discord_sync": service.discord_sync(game),
+    }
+
+
 def _validate_game_payload(*, partial: bool) -> dict:
     """Validate the JSON request body against the game schema.
 
@@ -173,7 +190,7 @@ def get_game(slug):
         NotFoundError: If game does not exist.
     """
     game = game_service.get_by_slug(slug)
-    return jsonify(game.to_dict(include_relationships=True))
+    return jsonify(game_detail(game, game_service))
 
 
 @games_bp.route("/games/<slug>/sessions/", methods=["GET"])
@@ -259,7 +276,7 @@ def create_game():
     service_data = _clean_to_service_data(validated)
 
     game = game_service.create(service_data, user.id)
-    return jsonify(game.to_dict(include_relationships=True)), 201
+    return jsonify(game_detail(game, game_service)), 201
 
 
 @games_bp.route("/games/<slug>/", methods=["PATCH"])
@@ -289,7 +306,7 @@ def update_game(slug):
     service_data = _clean_to_service_data({**current, **validated})
 
     updated = game_service.update(slug, service_data, user_id=user.id)
-    return jsonify(updated.to_dict(include_relationships=True)), 200
+    return jsonify(game_detail(updated, game_service)), 200
 
 
 @games_bp.route("/games/<slug>/", methods=["DELETE"])

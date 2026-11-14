@@ -294,3 +294,4 @@ class TestStartScheduler:
         assert jobs["drain_discord_outbox"]["executor"] == "outbox"
         assert jobs["drain_discord_outbox"]["seconds"] == OUTBOX_DRAIN_FREQUENCY_SECONDS
         assert "prune_discord_tasks" in jobs
+        assert jobs["reconcile_game_access"]["hours"] == 24
