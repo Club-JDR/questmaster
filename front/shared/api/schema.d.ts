@@ -1674,6 +1674,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/open-games/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The dashboard's open games
+         * @description The latest open games, as many as the `dashboard_open_limit` setting, and how many more are open. Public, like the dashboard; a Bearer token is optional (an invalid one is still refused).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The open games' preview */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DashboardOpenGames"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me/dashboard/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's agenda and statistics
+         * @description "Mon agenda" (the latest past sessions and the next ones, as GM, player or viewer) and "Mes statistiques" for a period. Cached per user and period for a few minutes.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    period?: "month" | "year" | "all";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Agenda and statistics */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DashboardResponse"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/calendar/events/": {
         parameters: {
             query?: never;
@@ -6544,6 +6626,324 @@ export interface components {
             active: boolean;
         };
         /**
+         * @description The dashboard's open games (the latest, capped by the `dashboard_open_limit` setting)
+         * @example {
+         *       "items": [],
+         *       "hidden": 3
+         *     }
+         */
+        DashboardOpenGames: {
+            items: components["schemas"]["GameCard"][];
+            /** @description Open games beyond `items` */
+            hidden: number;
+        };
+        /**
+         * @description One session of the caller's agenda, its date already in Europe/Paris and French
+         * @example {
+         *       "dow": "ven.",
+         *       "day": "04",
+         *       "month": "janv.",
+         *       "time": "20h00",
+         *       "name": "La Nuit des Masques",
+         *       "slug": "la-nuit-des-masques-notsag",
+         *       "meta": "L'Appel de Cthulhu · Foundry VTT",
+         *       "role": "Joueur·euse",
+         *       "type": "oneshot"
+         *     }
+         */
+        AgendaRow: {
+            /** @description Abbreviated weekday, e.g. "ven." */
+            dow: string;
+            /** @description Two-digit day of the month */
+            day: string;
+            /** @description Abbreviated month, e.g. "janv." */
+            month: string;
+            /** @description Start time, e.g. "20h00" */
+            time: string;
+            /** @description The game's name */
+            name: string;
+            slug: string;
+            /** @description The system, then the VTT when there is one ("Cthulhu v7 · Foundry") */
+            meta: string;
+            /** @enum {string} */
+            role: "MJ" | "Joueur·euse" | "Spectateur";
+            /** @enum {string} */
+            type: "oneshot" | "campaign";
+        };
+        /**
+         * @description Someone the caller played with, and in how many games
+         * @example {
+         *       "name": "Jadow",
+         *       "avatar": "https://cdn.discordapp.com/avatars/1/abc.png",
+         *       "n": 4
+         *     }
+         */
+        NetworkPerson: {
+            name: string;
+            avatar: string;
+            n: number;
+        };
+        /**
+         * @description The caller's statistics for a period. Badges and `network` are always all-time. Ratios: `role` is the GM share, `type` the one-shot share.
+         * @example {
+         *       "period": {
+         *         "key": "all",
+         *         "description": "depuis le début",
+         *         "bucket": "year",
+         *         "start": null,
+         *         "end": null
+         *       },
+         *       "play_hours_total": 42,
+         *       "play_hours_gm": 12,
+         *       "play_hours_player": 30,
+         *       "badges": 7,
+         *       "games_count": 9,
+         *       "sessions_count": 14,
+         *       "role": {
+         *         "sessions": 30,
+         *         "parties": 33
+         *       },
+         *       "type": {
+         *         "sessions": 60,
+         *         "parties": 70
+         *       },
+         *       "rythme": {
+         *         "labels": [
+         *           "2025",
+         *           "2026"
+         *         ],
+         *         "sessions": [
+         *           6,
+         *           8
+         *         ],
+         *         "parties": [
+         *           4,
+         *           5
+         *         ],
+         *         "by_type": {
+         *           "sessions": {
+         *             "oneshot": [
+         *               4,
+         *               5
+         *             ],
+         *             "campaign": [
+         *               2,
+         *               3
+         *             ]
+         *           },
+         *           "parties": {
+         *             "oneshot": [
+         *               3,
+         *               4
+         *             ],
+         *             "campaign": [
+         *               1,
+         *               1
+         *             ]
+         *           }
+         *         }
+         *       },
+         *       "top_systems": {
+         *         "player": {
+         *           "sessions": [
+         *             {
+         *               "name": "Donjons & Dragons 5e",
+         *               "n": 6
+         *             }
+         *           ],
+         *           "parties": [
+         *             {
+         *               "name": "Donjons & Dragons 5e",
+         *               "n": 3
+         *             }
+         *           ]
+         *         },
+         *         "gm": {
+         *           "sessions": [
+         *             {
+         *               "name": "L'Appel de Cthulhu",
+         *               "n": 4
+         *             }
+         *           ],
+         *           "parties": [
+         *             {
+         *               "name": "L'Appel de Cthulhu",
+         *               "n": 2
+         *             }
+         *           ]
+         *         }
+         *       },
+         *       "network": {
+         *         "gm_count": 1,
+         *         "player_count": 1,
+         *         "gms": [
+         *           {
+         *             "name": "Notsag",
+         *             "avatar": "/static/img/default-avatar.png",
+         *             "n": 3
+         *           }
+         *         ],
+         *         "players": [
+         *           {
+         *             "name": "Jadow",
+         *             "avatar": "/static/img/default-avatar.png",
+         *             "n": 2
+         *           }
+         *         ]
+         *       }
+         *     }
+         */
+        DashboardStats: {
+            period: components["schemas"]["StatsPeriod"];
+            play_hours_total: number;
+            play_hours_gm: number;
+            play_hours_player: number;
+            badges: number;
+            games_count: number;
+            sessions_count: number;
+            role: components["schemas"]["StatsRatio"];
+            type: components["schemas"]["StatsRatio"];
+            rythme: components["schemas"]["StatsRythme"];
+            top_systems: {
+                player: components["schemas"]["StatsRankedByBasis"];
+                gm: components["schemas"]["StatsRankedByBasis"];
+            };
+            network: {
+                gm_count: number;
+                player_count: number;
+                gms: components["schemas"]["NetworkPerson"][];
+                players: components["schemas"]["NetworkPerson"][];
+            };
+        };
+        /**
+         * @description A top list counted by sessions and by games ("parties")
+         * @example {
+         *       "sessions": [
+         *         {
+         *           "name": "L'Appel de Cthulhu",
+         *           "n": 4
+         *         }
+         *       ],
+         *       "parties": [
+         *         {
+         *           "name": "L'Appel de Cthulhu",
+         *           "n": 2
+         *         }
+         *       ]
+         *     }
+         */
+        StatsRankedByBasis: {
+            sessions: components["schemas"]["StatsRanked"];
+            parties: components["schemas"]["StatsRanked"];
+        };
+        /**
+         * @example {
+         *       "agenda": {
+         *         "past": [],
+         *         "upcoming": [
+         *           {
+         *             "dow": "ven.",
+         *             "day": "04",
+         *             "month": "janv.",
+         *             "time": "20h00",
+         *             "name": "La Nuit des Masques",
+         *             "slug": "la-nuit-des-masques-notsag",
+         *             "meta": "L'Appel de Cthulhu · Foundry VTT",
+         *             "role": "Joueur·euse",
+         *             "type": "oneshot"
+         *           }
+         *         ]
+         *       },
+         *       "stats": {
+         *         "period": {
+         *           "key": "all",
+         *           "description": "depuis le début",
+         *           "bucket": "year",
+         *           "start": null,
+         *           "end": null
+         *         },
+         *         "play_hours_total": 0,
+         *         "play_hours_gm": 0,
+         *         "play_hours_player": 0,
+         *         "badges": 0,
+         *         "games_count": 1,
+         *         "sessions_count": 1,
+         *         "role": {
+         *           "sessions": 0,
+         *           "parties": 0
+         *         },
+         *         "type": {
+         *           "sessions": 100,
+         *           "parties": 100
+         *         },
+         *         "rythme": {
+         *           "labels": [
+         *             "2026"
+         *           ],
+         *           "sessions": [
+         *             1
+         *           ],
+         *           "parties": [
+         *             1
+         *           ],
+         *           "by_type": {
+         *             "sessions": {
+         *               "oneshot": [
+         *                 1
+         *               ],
+         *               "campaign": [
+         *                 0
+         *               ]
+         *             },
+         *             "parties": {
+         *               "oneshot": [
+         *                 1
+         *               ],
+         *               "campaign": [
+         *                 0
+         *               ]
+         *             }
+         *           }
+         *         },
+         *         "top_systems": {
+         *           "player": {
+         *             "sessions": [
+         *               {
+         *                 "name": "L'Appel de Cthulhu",
+         *                 "n": 1
+         *               }
+         *             ],
+         *             "parties": [
+         *               {
+         *                 "name": "L'Appel de Cthulhu",
+         *                 "n": 1
+         *               }
+         *             ]
+         *           },
+         *           "gm": {
+         *             "sessions": [],
+         *             "parties": []
+         *           }
+         *         },
+         *         "network": {
+         *           "gm_count": 1,
+         *           "player_count": 0,
+         *           "gms": [],
+         *           "players": []
+         *         }
+         *       }
+         *     }
+         */
+        DashboardResponse: {
+            agenda: {
+                /** @description The latest past sessions, oldest first */
+                past: components["schemas"]["AgendaRow"][];
+                /** @description The next sessions, soonest first (at most the `dashboard_agenda_limit` setting) */
+                upcoming: components["schemas"]["AgendaRow"][];
+            };
+            stats: components["schemas"]["DashboardStats"];
+        };
+        /**
          * @description What anyone may see of a user (public pages); no username, roles or permissions
          * @example {
          *       "id": "234567890123456789",
@@ -6765,6 +7165,54 @@ export interface components {
             };
         } | null;
         /**
+         * @description Per-bucket series (days, months or years, see `period.bucket`)
+         * @example {
+         *       "labels": [
+         *         "nov.",
+         *         "déc."
+         *       ],
+         *       "sessions": [
+         *         20,
+         *         24
+         *       ],
+         *       "parties": [
+         *         12,
+         *         15
+         *       ],
+         *       "by_type": {
+         *         "sessions": {
+         *           "oneshot": [
+         *             15,
+         *             18
+         *           ],
+         *           "campaign": [
+         *             5,
+         *             6
+         *           ]
+         *         },
+         *         "parties": {
+         *           "oneshot": [
+         *             10,
+         *             12
+         *           ],
+         *           "campaign": [
+         *             2,
+         *             3
+         *           ]
+         *         }
+         *       }
+         *     }
+         */
+        StatsRythme: {
+            labels: string[];
+            sessions: number[];
+            parties: number[];
+            by_type: {
+                sessions: components["schemas"]["StatsTypeSeries"];
+                parties: components["schemas"]["StatsTypeSeries"];
+            };
+        };
+        /**
          * @description The `/stats/` page figures besides the session breakdown.
          * @example {
          *       "catalogue": {
@@ -6918,16 +7366,7 @@ export interface components {
                 oneshot: components["schemas"]["StatsRanked"];
                 campaign: components["schemas"]["StatsRanked"];
             };
-            /** @description Per-bucket series (days, months or years, see `period.bucket`) */
-            rythme: {
-                labels: string[];
-                sessions: number[];
-                parties: number[];
-                by_type: {
-                    sessions: components["schemas"]["StatsTypeSeries"];
-                    parties: components["schemas"]["StatsTypeSeries"];
-                };
-            };
+            rythme: components["schemas"]["StatsRythme"];
             /** @description Age-rating split of the period's games */
             restriction: {
                 rows: {

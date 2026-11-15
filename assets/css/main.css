@@ -80,6 +80,10 @@
   background-color: color-mix(in oklab, var(--cj-campaign) 10%, transparent);
 }
 
+@utility bg-oneshot-soft {
+  background-color: color-mix(in oklab, var(--cj-oneshot) 10%, transparent);
+}
+
 /* ── Accessible accent TEXT colors (WCAG 1.4.3 contrast) ──────────────────────
    Readable variants of the brand/semantic colors for COLORED TEXT on a base
    background. The vibrant tokens (text-oneshot/text-campaign, text-success/

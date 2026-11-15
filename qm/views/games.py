@@ -8,7 +8,6 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from config.constants import (
     GAME_DETAILS_PATH,
     GAMES_LIST_PATH,
-    STATS_PERIOD_LABELS,
 )
 from core.exceptions import (
     DiscordAPIError,
@@ -18,15 +17,11 @@ from core.exceptions import (
     UnauthorizedError,
 )
 from core.services.game import GameService
-from core.services.setting import SettingsService
-from core.services.stats import StatsService
 from core.services.system import SystemService
 from core.services.user import UserService
 from core.services.vtt import VttService
-from core.utils.game_filters import get_filtered_games
 from core.utils.game_form_defaults import resolve_game_form_defaults
 from qm.views.auth import abort_if_not_gm, login_required, who
-from qm.views.stats import requested_period
 
 logger = logging.getLogger(__name__)
 
@@ -53,77 +48,12 @@ _PUBLISHED_PENDING_SUFFIX = " Le salon Discord et l'annonce sont en cours de cr√
 game_service = GameService()
 system_service = SystemService()
 vtt_service = VttService()
-stats_service = StatsService()
-settings_service = SettingsService()
 user_service = UserService()
-
-
-# ---------------------------------------------------------------------------
-# Serialization helpers
-# ---------------------------------------------------------------------------
-
-
-def _serialize_games(games):
-    """Serialize a list of Game ORM objects to dicts with relationships."""
-    game_service.load_history(games)
-    return [g.to_dict(include_relationships=True) for g in games]
 
 
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
-
-
-@game_bp.route("/", methods=["GET"])
-def dashboard():
-    """Personalised landing dashboard.
-
-    Renders fast: only the open-games preview is computed here. For members, the
-    agenda + stats panels (heavier, cached queries) are lazy-loaded client-side
-    from :func:`dashboard_panels`. Anonymous visitors see the open games only.
-    """
-    preview = game_service.get_open_preview(who())
-    return render_template(
-        "dashboard.j2",
-        open_games=_serialize_games(preview["open_games"]),
-        open_hidden=preview["open_hidden"],
-        agenda=None,
-        stats=None,
-    )
-
-
-@game_bp.route("/tableau-de-bord/panneaux/", methods=["GET"])
-@login_required
-def dashboard_panels():
-    """Lazy-loaded fragment: the member's agenda + statistics panels.
-
-    Computes the per-user dashboard data for the requested ``?period=``
-    (memoised by ``StatsService`` for a few minutes) and renders just the panels
-    markup for client-side injection; the period buttons re-fetch it.
-    """
-    payload = who()
-    period = requested_period()
-    data = stats_service.get_dashboard_stats(
-        payload["user_id"], settings_service.get_dashboard_agenda_limit(), period
-    )
-    return render_template(
-        "dashboard_panels.j2",
-        agenda=data["agenda"],
-        stats=data["stats"],
-        period=period,
-        period_labels=STATS_PERIOD_LABELS,
-    )
-
-
-@game_bp.route("/annonces/cards/", methods=["GET"])
-def game_cards():
-    """Return the open games' cards as an HTML fragment (the dashboard's live refresh).
-
-    Only the Jinja dashboard (``cards.js``) still uses it: the game lists are the
-    Vue front's (``GET /api/v1/games/``).
-    """
-    games, _ = get_filtered_games(request.args, who())
-    return render_template("game_cards_container.j2", games=_serialize_games(games.items))
 
 
 def _resolve_gm_id(payload, data):

@@ -69,6 +69,7 @@ def _query_count(client, count_queries, url: str, headers: dict) -> int:
         ("/api/v1/admin/games/?search={tag}", False),
         (f"/api/v1/users/{TEST_ADMIN_USER_ID}/games/", True),
         ("/api/v1/calendar/events/?start=2041-03-01&end=2041-03-02", False),
+        ("/api/v1/dashboard/open-games/", False),
     ],
 )
 def test_list_queries_do_not_grow_with_games(admin_api, db_session, count_queries, url, as_gm):

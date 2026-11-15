@@ -234,7 +234,7 @@ _DEMO_STATS = {
 def demo_dashboard():
     """Render the demo dashboard page (the personalised landing) with fake data."""
     return render_template(
-        "dashboard.j2",
+        "demo_dashboard.j2",
         agenda=_DEMO_AGENDA,
         stats=_DEMO_STATS,
         open_games=_build_fake_games(),

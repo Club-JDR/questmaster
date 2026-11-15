@@ -16,6 +16,7 @@ from core.extensions import csrf
 from qm.api.admin_games import admin_games_bp
 from qm.api.audit import audit_bp
 from qm.api.auth import auth_bp
+from qm.api.dashboard import dashboard_bp
 from qm.api.discord_admin import discord_admin_bp
 from qm.api.discord_messages import discord_messages_bp
 from qm.api.errors import register_error_handlers
@@ -41,6 +42,7 @@ SUB_BLUEPRINTS = (
     auth_bp,
     games_bp,
     game_page_bp,
+    dashboard_bp,
     lifecycle_bp,
     registrations_bp,
     sessions_bp,

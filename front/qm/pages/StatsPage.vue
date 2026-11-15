@@ -22,14 +22,8 @@ import {
 import RankedList from "../components/stats/RankedList.vue";
 import StatsDonut from "../components/stats/StatsDonut.vue";
 import StatsRythme from "../components/stats/StatsRythme.vue";
+import { PERIODS, parsePeriod } from "../periods";
 
-type Period = "month" | "year" | "all";
-
-const PERIODS: { key: Period; label: string }[] = [
-  { key: "month", label: "Mois" },
-  { key: "year", label: "Année" },
-  { key: "all", label: "Depuis le début" },
-];
 const TOP_TYPES = [
   { key: "all", label: "Toutes les annonces" },
   { key: "oneshot", label: "One shots" },
@@ -38,11 +32,7 @@ const TOP_TYPES = [
 const MEDALS = ["🥇", "🥈", "🥉"];
 
 const route = useRoute();
-// An unknown period falls back to the default, as on the Jinja page.
-const period = computed<Period>(() => {
-  const requested = route.query.period;
-  return PERIODS.some((p) => p.key === requested) ? (requested as Period) : "all";
-});
+const period = computed(() => parsePeriod(route.query));
 
 const stats = useResource(() => apiGet("/stats/", {}, { period: period.value }), {
   immediate: false,

@@ -290,6 +290,7 @@ RESTRICTION_LABELS = {
 }
 
 # Routes: Vue front pages, with no Flask endpoint to url_for.
+DASHBOARD_PATH = "/"
 GAMES_LIST_PATH = "/annonces/"
 # A game's page: GAME_DETAILS_PATH.format(slug=...).
 GAME_DETAILS_PATH = "/annonces/{slug}/"

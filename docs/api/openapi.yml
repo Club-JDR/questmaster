@@ -1990,6 +1990,239 @@ components:
         color: 16744448
         active: true
 
+    DashboardOpenGames:
+      type: object
+      description: The dashboard's open games (the latest, capped by the `dashboard_open_limit` setting)
+      required: [items, hidden]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GameCard"
+        hidden:
+          type: integer
+          description: Open games beyond `items`
+      example:
+        items: []
+        hidden: 3
+
+    AgendaRow:
+      type: object
+      description: One session of the caller's agenda, its date already in Europe/Paris and French
+      required: [dow, day, month, time, name, slug, meta, role, type]
+      properties:
+        dow:
+          type: string
+          description: Abbreviated weekday, e.g. "ven."
+        day:
+          type: string
+          description: Two-digit day of the month
+        month:
+          type: string
+          description: Abbreviated month, e.g. "janv."
+        time:
+          type: string
+          description: Start time, e.g. "20h00"
+        name:
+          type: string
+          description: The game's name
+        slug:
+          type: string
+        meta:
+          type: string
+          description: The system, then the VTT when there is one ("Cthulhu v7 · Foundry")
+        role:
+          type: string
+          enum: [MJ, Joueur·euse, Spectateur]
+        type:
+          type: string
+          enum: [oneshot, campaign]
+      example:
+        dow: ven.
+        day: "04"
+        month: janv.
+        time: 20h00
+        name: La Nuit des Masques
+        slug: la-nuit-des-masques-notsag
+        meta: L'Appel de Cthulhu · Foundry VTT
+        role: Joueur·euse
+        type: oneshot
+
+    NetworkPerson:
+      type: object
+      description: Someone the caller played with, and in how many games
+      required: [name, avatar, "n"]
+      properties:
+        name:
+          type: string
+        avatar:
+          type: string
+        "n":
+          type: integer
+      example: {name: Jadow, avatar: "https://cdn.discordapp.com/avatars/1/abc.png", "n": 4}
+
+    DashboardStats:
+      type: object
+      description: >-
+        The caller's statistics for a period. Badges and `network` are always all-time.
+        Ratios: `role` is the GM share, `type` the one-shot share.
+      required:
+        - period
+        - play_hours_total
+        - play_hours_gm
+        - play_hours_player
+        - badges
+        - games_count
+        - sessions_count
+        - role
+        - type
+        - rythme
+        - top_systems
+        - network
+      properties:
+        period:
+          $ref: "#/components/schemas/StatsPeriod"
+        play_hours_total:
+          type: integer
+        play_hours_gm:
+          type: integer
+        play_hours_player:
+          type: integer
+        badges:
+          type: integer
+        games_count:
+          type: integer
+        sessions_count:
+          type: integer
+        role:
+          $ref: "#/components/schemas/StatsRatio"
+        type:
+          $ref: "#/components/schemas/StatsRatio"
+        rythme:
+          $ref: "#/components/schemas/StatsRythme"
+        top_systems:
+          type: object
+          required: [player, gm]
+          properties:
+            player:
+              $ref: "#/components/schemas/StatsRankedByBasis"
+            gm:
+              $ref: "#/components/schemas/StatsRankedByBasis"
+        network:
+          type: object
+          required: [gm_count, player_count, gms, players]
+          properties:
+            gm_count:
+              type: integer
+            player_count:
+              type: integer
+            gms:
+              type: array
+              items:
+                $ref: "#/components/schemas/NetworkPerson"
+            players:
+              type: array
+              items:
+                $ref: "#/components/schemas/NetworkPerson"
+      example:
+        period: {key: all, description: depuis le début, bucket: year, start: null, end: null}
+        play_hours_total: 42
+        play_hours_gm: 12
+        play_hours_player: 30
+        badges: 7
+        games_count: 9
+        sessions_count: 14
+        role: {sessions: 30, parties: 33}
+        type: {sessions: 60, parties: 70}
+        rythme:
+          labels: ["2025", "2026"]
+          sessions: [6, 8]
+          parties: [4, 5]
+          by_type:
+            sessions: {oneshot: [4, 5], campaign: [2, 3]}
+            parties: {oneshot: [3, 4], campaign: [1, 1]}
+        top_systems:
+          player:
+            sessions: [{name: "Donjons & Dragons 5e", "n": 6}]
+            parties: [{name: "Donjons & Dragons 5e", "n": 3}]
+          gm:
+            sessions: [{name: L'Appel de Cthulhu, "n": 4}]
+            parties: [{name: L'Appel de Cthulhu, "n": 2}]
+        network:
+          gm_count: 1
+          player_count: 1
+          gms: [{name: Notsag, avatar: /static/img/default-avatar.png, "n": 3}]
+          players: [{name: Jadow, avatar: /static/img/default-avatar.png, "n": 2}]
+
+    StatsRankedByBasis:
+      type: object
+      description: A top list counted by sessions and by games ("parties")
+      required: [sessions, parties]
+      properties:
+        sessions: {$ref: "#/components/schemas/StatsRanked"}
+        parties: {$ref: "#/components/schemas/StatsRanked"}
+      example:
+        sessions: [{name: L'Appel de Cthulhu, "n": 4}]
+        parties: [{name: L'Appel de Cthulhu, "n": 2}]
+
+    DashboardResponse:
+      type: object
+      required: [agenda, stats]
+      properties:
+        agenda:
+          type: object
+          required: [past, upcoming]
+          properties:
+            past:
+              type: array
+              description: The latest past sessions, oldest first
+              items:
+                $ref: "#/components/schemas/AgendaRow"
+            upcoming:
+              type: array
+              description: >-
+                The next sessions, soonest first (at most the `dashboard_agenda_limit` setting)
+              items:
+                $ref: "#/components/schemas/AgendaRow"
+        stats:
+          $ref: "#/components/schemas/DashboardStats"
+      example:
+        agenda:
+          past: []
+          upcoming:
+            - dow: ven.
+              day: "04"
+              month: janv.
+              time: 20h00
+              name: La Nuit des Masques
+              slug: la-nuit-des-masques-notsag
+              meta: L'Appel de Cthulhu · Foundry VTT
+              role: Joueur·euse
+              type: oneshot
+        stats:
+          period: {key: all, description: depuis le début, bucket: year, start: null, end: null}
+          play_hours_total: 0
+          play_hours_gm: 0
+          play_hours_player: 0
+          badges: 0
+          games_count: 1
+          sessions_count: 1
+          role: {sessions: 0, parties: 0}
+          type: {sessions: 100, parties: 100}
+          rythme:
+            labels: ["2026"]
+            sessions: [1]
+            parties: [1]
+            by_type:
+              sessions: {oneshot: [1], campaign: [0]}
+              parties: {oneshot: [1], campaign: [0]}
+          top_systems:
+            player:
+              sessions: [{name: L'Appel de Cthulhu, "n": 1}]
+              parties: [{name: L'Appel de Cthulhu, "n": 1}]
+            gm: {sessions: [], parties: []}
+          network: {gm_count: 1, player_count: 0, gms: [], players: []}
+
     PublicUser:
       type: object
       description: What anyone may see of a user (public pages); no username, roles or permissions
@@ -2190,6 +2423,37 @@ components:
         L'Appel de Cthulhu:
           la-nuit-des-masques-notsag: {name: La Nuit des Masques, gm: Notsag, count: 2}
 
+    StatsRythme:
+      type: object
+      description: Per-bucket series (days, months or years, see `period.bucket`)
+      required: [labels, sessions, parties, by_type]
+      properties:
+        labels:
+          type: array
+          items:
+            type: string
+        sessions:
+          type: array
+          items:
+            type: integer
+        parties:
+          type: array
+          items:
+            type: integer
+        by_type:
+          type: object
+          required: [sessions, parties]
+          properties:
+            sessions: {$ref: "#/components/schemas/StatsTypeSeries"}
+            parties: {$ref: "#/components/schemas/StatsTypeSeries"}
+      example:
+        labels: [nov., déc.]
+        sessions: [20, 24]
+        parties: [12, 15]
+        by_type:
+          sessions: {oneshot: [15, 18], campaign: [5, 6]}
+          parties: {oneshot: [10, 12], campaign: [2, 3]}
+
     StatsOverview:
       type: object
       description: The `/stats/` page figures besides the session breakdown.
@@ -2243,28 +2507,7 @@ components:
             oneshot: {$ref: "#/components/schemas/StatsRanked"}
             campaign: {$ref: "#/components/schemas/StatsRanked"}
         rythme:
-          type: object
-          description: Per-bucket series (days, months or years, see `period.bucket`)
-          required: [labels, sessions, parties, by_type]
-          properties:
-            labels:
-              type: array
-              items:
-                type: string
-            sessions:
-              type: array
-              items:
-                type: integer
-            parties:
-              type: array
-              items:
-                type: integer
-            by_type:
-              type: object
-              required: [sessions, parties]
-              properties:
-                sessions: {$ref: "#/components/schemas/StatsTypeSeries"}
-                parties: {$ref: "#/components/schemas/StatsTypeSeries"}
+          $ref: "#/components/schemas/StatsRythme"
         restriction:
           type: object
           description: Age-rating split of the period's games
@@ -3608,6 +3851,51 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
+  # ---- Dashboard ----
+  /dashboard/open-games/:
+    get:
+      summary: The dashboard's open games
+      description: >-
+        The latest open games, as many as the `dashboard_open_limit` setting, and
+        how many more are open. Public, like the dashboard; a Bearer token is
+        optional (an invalid one is still refused).
+      tags: [Dashboard]
+      security: [{}, {bearerAuth: []}]
+      responses:
+        "200":
+          description: The open games' preview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardOpenGames"
+
+  /users/me/dashboard/:
+    get:
+      summary: The caller's agenda and statistics
+      description: >-
+        "Mon agenda" (the latest past sessions and the next ones, as GM, player
+        or viewer) and "Mes statistiques" for a period. Cached per user and
+        period for a few minutes.
+      tags: [Dashboard]
+      parameters:
+        - in: query
+          name: period
+          schema:
+            type: string
+            enum: [month, year, all]
+            default: all
+      responses:
+        "200":
+          description: Agenda and statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   # ---- Calendar ----
   /calendar/events/:

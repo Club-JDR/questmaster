@@ -29,6 +29,7 @@ front_bp = Blueprint("front", __name__)
 # rules. Mirrors the routes of front/qm/routes.ts (tests/views/test_front.py
 # keeps both lists equal); an unknown id is the front's "not found" message.
 FRONT_PATHS = (
+    "/",
     "/annonces/",
     "/annonces/evenement/<int:id>/",
     "/annonces/<slug>/",

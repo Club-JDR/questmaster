@@ -11,6 +11,12 @@ const GamesPage = () => import("./pages/GamesPage.vue");
 
 export const routes: RouteRecordRaw[] = [
   {
+    path: "/",
+    name: "dashboard",
+    component: () => import("./pages/DashboardPage.vue"),
+    meta: { title: "Tableau de bord" },
+  },
+  {
     path: "/annonces/",
     name: "games",
     component: GamesPage,

@@ -113,8 +113,9 @@ def test_stop_restores_the_real_admin(real_admin_client, mock_csrf, mock_discord
 
 
 def test_stop_without_active_impersonation_is_harmless(real_admin_client, mock_csrf):
-    response = real_admin_client.post("/admin/view-as/stop/", follow_redirects=True)
-    assert response.status_code == 200
+    response = real_admin_client.post("/admin/view-as/stop/")
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/"  # the dashboard, a front page
     with real_admin_client.session_transaction() as sess:
         assert sess["user_id"] == TEST_ADMIN_USER_ID
 
@@ -136,14 +137,14 @@ def test_logout_clears_impersonation_flag(real_admin_client, mock_csrf, mock_dis
 
 
 def test_banner_hidden_without_impersonation(logged_in_admin):
-    response = logged_in_admin.get("/")
+    response = logged_in_admin.get("/demo/")
     assert "Revenir à mon compte" not in response.get_data(as_text=True)
 
 
 def test_banner_shown_while_impersonating(real_admin_client, mock_csrf, mock_discord_lookups):
     real_admin_client.post(f"/admin/view-as/{TEST_REGULAR_USER_ID}/")
 
-    response = real_admin_client.get("/")
+    response = real_admin_client.get("/demo/")
 
     body = response.get_data(as_text=True)
     assert "Revenir à mon compte" in body
