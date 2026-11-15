@@ -1,0 +1,146 @@
+/**
+ * A game's page on the Vue front: public, a player's view, and its GM's panel
+ * (sessions, registrations). The GM scenario works on its own campaign, reset
+ * by each seed, so no other scenario sees what it changes. Every state is
+ * checked against WCAG 2.2 AA in both themes, dialogs included.
+ */
+import { expect, expectAccessible, seed, test, useTheme, type Page } from "./fixtures";
+
+async function loaded(page: Page): Promise<void> {
+  await expect(page.getByRole("status").filter({ hasText: "Chargement" })).toHaveCount(0);
+}
+
+test.describe("anonymous visitor", () => {
+  test("reads a game and is offered to log in to sign up", async ({ page }) => {
+    const { openGame, gm } = seed();
+    await page.goto(`/annonces/${openGame.slug}/`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(openGame.name);
+    await expect(page).toHaveTitle(`QuestMaster - ${openGame.name}`);
+    await expect(page.getByText(gm.name).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Connectez-vous pour vous inscrire" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Actions MJ" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Activité" })).toHaveCount(0);
+  });
+
+  test("opens a game from the list, in the app", async ({ page }) => {
+    const { openGame } = seed();
+    await page.goto("/annonces/");
+    await loaded(page);
+    await page.locator(`a[href="/annonces/${openGame.slug}/"]`).click();
+
+    await expect(page).toHaveURL(`/annonces/${openGame.slug}/`);
+    await expect(page.getByRole("heading", { level: 1, name: openGame.name })).toBeFocused();
+  });
+
+  test("is told an unknown game does not exist", async ({ page }) => {
+    await page.goto("/annonces/e2e-pas-de-partie/");
+    await expect(page.getByRole("alert")).toContainText("Annonce introuvable.");
+  });
+});
+
+test.describe("registered player", () => {
+  test.use({ loggedIn: true });
+
+  test("can report a problem, from a dialog that gives focus back", async ({ page }) => {
+    const { openGame } = seed();
+    await page.goto(`/annonces/${openGame.slug}/`);
+    await loaded(page);
+    await expect(page.getByRole("button", { name: "S'inscrire" })).toHaveCount(0);
+    await expect(page.getByText("Pas de salon Discord pour cette annonce.")).toBeVisible();
+
+    const report = page.getByRole("button", { name: "Signaler" });
+    await report.click();
+    const dialog = page.getByRole("dialog", { name: "Signalement" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("textbox", { name: "Décrivez les faits :" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(report).toBeFocused();
+  });
+});
+
+test.describe("the game's GM", () => {
+  test.use({ asGm: true });
+
+  test("schedules and cancels a session, closes and reopens registrations", async ({ page }) => {
+    const { gmGame } = seed();
+    await page.goto(`/annonces/${gmGame.slug}/`);
+    await loaded(page);
+    await expect(page.getByRole("heading", { name: "Actions MJ" })).toBeVisible();
+    await expect(page.getByText("Aucune session planifiée")).toBeVisible();
+
+    await page.getByRole("button", { name: "Ajouter une session" }).click();
+    const dialog = page.getByRole("dialog", { name: "Ajouter une session" });
+    await expect(dialog.getByLabel("Début")).not.toHaveValue("");
+    await dialog.getByRole("button", { name: "Ajouter" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Session ajoutée." })).toBeVisible();
+    await expect(page.getByText("1/3 sessions renseignées — pensez à planifier")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Activité" })).toBeVisible();
+    await expect(page.getByText("Session ajoutée", { exact: true }).last()).toBeVisible();
+
+    await page.getByRole("button", { name: "Supprimer la session 1" }).click();
+    await page
+      .getByRole("dialog", { name: "Supprimer la session 1" })
+      .getByRole("button", { name: "Supprimer" })
+      .click();
+    await expect(page.getByRole("status").filter({ hasText: "Session supprimée." })).toBeVisible();
+    await expect(page.getByText("Aucune session planifiée")).toBeVisible();
+
+    await page.getByRole("button", { name: "Fermer les inscriptions" }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: `Annonce ${gmGame.name} fermée.` }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Ouvrir les inscriptions" }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: `Annonce ${gmGame.name} ouverte.` }),
+    ).toBeVisible();
+  });
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test.describe(`accessibility (${theme})`, () => {
+    test("a game's public page", async ({ page }) => {
+      const { openGame } = seed();
+      await useTheme(page, theme);
+      await page.goto(`/annonces/${openGame.slug}/`);
+      await loaded(page);
+      await expectAccessible(page);
+    });
+
+    test.describe("as a player", () => {
+      test.use({ loggedIn: true });
+
+      test("the report dialog", async ({ page }) => {
+        const { openGame } = seed();
+        await useTheme(page, theme);
+        await page.goto(`/annonces/${openGame.slug}/`);
+        await loaded(page);
+        await page.getByRole("button", { name: "Signaler" }).click();
+        await expect(page.getByRole("dialog", { name: "Signalement" })).toBeVisible();
+        await expectAccessible(page);
+      });
+    });
+
+    test.describe("as the GM", () => {
+      test.use({ asGm: true });
+
+      test("the GM's panel and its dialogs", async ({ page }) => {
+        const { gmGame } = seed();
+        await useTheme(page, theme);
+        await page.goto(`/annonces/${gmGame.slug}/`);
+        await loaded(page);
+        await expect(page.getByRole("heading", { name: "Activité" })).toBeVisible();
+        await expectAccessible(page);
+
+        await page.getByRole("button", { name: "Gérer" }).click();
+        await expect(page.getByRole("dialog", { name: "Gérer les joueur·euses" })).toBeVisible();
+        await expectAccessible(page);
+        await page.keyboard.press("Escape");
+
+        await page.getByRole("button", { name: "Archiver" }).click();
+        await expect(page.getByRole("dialog", { name: "Partie terminée ?" })).toBeVisible();
+        await expectAccessible(page);
+      });
+    });
+  });
+}

@@ -1,0 +1,199 @@
+{% extends "base.j2" %}
+{# The "M'inscrire" (mode "register") and "Gérer" (mode "manage") guided tours'
+   game page, with a fake game: the real page is the Vue front's (GamePage.vue),
+   where intro.js does not run yet. Static: no form posts anywhere, and only the
+   elements the tours point at (assets/js/intro-manager.js) are kept.
+   Context: game (dict from demo._build_fake_games), mode, gm_system_stats,
+   player_system_stats (lines by player id). #}
+
+{% block title %}{{ game.name }}{% endblock %}
+{% block main_class %}container mx-auto px-4 pb-16 min-h-screen{% endblock %}
+{% block main_id %}game-details-container{% endblock %}
+
+{% macro stats_tip(system_name, lines, title=none, align="") %}
+{% set align_classes = {"start": "left-0 [--tt-trans:0]", "end": "left-auto right-0 [--tt-trans:0]"} %}
+<div class="tooltip-content text-left {{ align_classes.get(align, '') }}">
+  {% if title %}<span class="block font-semibold" aria-hidden="true">{{ title }}</span>{% endif %}
+  <span class="block">Sur {{ system_name }} :</span>
+  {% for line in lines %}<span class="block">· {{ line }}</span>{% endfor %}
+</div>
+{% endmacro %}
+
+{% block content %}
+{% set manage = mode == "manage" %}
+
+<section class="relative rounded-2xl overflow-hidden mt-4 mb-4 shadow-2xl">
+  <img src="{{ game.img }}" alt="" class="absolute inset-0 w-full h-full object-cover"
+    onerror="this.onerror=null;this.src='/static/img/placeholder.jpeg'" />
+  <div class="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/60 to-transparent pointer-events-none"></div>
+  <div class="absolute top-3 right-3 sm:top-4 sm:right-4 z-10">
+    <div class="inline-flex items-center gap-2 color-oneshot rounded-full px-4 py-1.5 shadow border">
+      <div class="w-2 h-2 rounded-full bg-current"></div>
+      <span class="text-sm font-bold">Ouverte</span>
+    </div>
+  </div>
+  <div class="absolute top-3 left-3 sm:top-4 sm:left-4 z-10">
+    <div class="inline-flex items-center gap-2 color-campaign rounded-full px-4 py-1.5 shadow border">
+      <i class="ph ph-books" aria-hidden="true"></i>
+      <span class="text-sm font-bold">Campagne</span>
+    </div>
+  </div>
+  <div class="relative flex flex-col">
+    <div class="h-32 sm:h-44 md:h-52"></div>
+    <div class="bg-gradient-to-b from-transparent via-black/60 to-black/80 px-4 sm:px-6 pt-8 pb-3">
+      <h1 class="text-2xl sm:text-3xl md:text-4xl font-black leading-tight text-white drop-shadow-lg">{{ game.name }}</h1>
+    </div>
+    <div class="bg-black/75 backdrop-blur-sm px-4 sm:px-6 py-3">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-white font-semibold">
+        <div class="tooltip">
+          <span tabindex="0">{{ game.gm.name }}</span>
+          {{ stats_tip(game.system.name, gm_system_stats, align="start") }}
+        </div>
+        <span>{{ game.system.name }} / {{ game.vtt.name }}</span>
+        <span><i class="ph ph-calendar-dots" aria-hidden="true"></i>
+          {{ game.date|format_datetime('%a %d/%m · %Hh%M') }} · {{ game.length }}×{{ game.session_length }}h</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="flex flex-col lg:flex-row gap-4">
+  <div class="flex-1 min-w-0 space-y-4">
+    <div class="card bg-base-100 shadow-md">
+      <div class="card-body p-4">
+        <div class="prose prose-sm max-w-none leading-relaxed">{{ game.description | markdown }}</div>
+        <details class="mt-3" open>
+          <summary class="text-sm font-semibold text-base-content/70 cursor-pointer">
+            <i class="ph ph-info" aria-hidden="true"></i> Informations complémentaires
+          </summary>
+          <div class="prose prose-sm max-w-none text-base-content/70 mt-2">{{ game.complement | markdown }}</div>
+        </details>
+      </div>
+    </div>
+
+    <div class="flex flex-col lg:flex-row gap-4">
+      <div class="card bg-base-100 shadow-md flex-1 min-w-0">
+        <div class="card-body p-4">
+          <h2 class="card-title text-sm font-bold uppercase tracking-wider text-base-content/70">
+            <i class="ph ph-calendar-dots" aria-hidden="true"></i> Sessions
+          </h2>
+          <div class="space-y-2" id="sessions-list">
+            {% for session in game.sessions %}
+            <div class="flex items-center gap-3 rounded-lg px-3 py-2.5 border border-base-200">
+              <div class="text-lg font-black text-primary w-8 h-8 flex items-center justify-center rounded-full bg-primary/10 shrink-0">
+                {{ loop.index }}</div>
+              <div class="min-w-0">
+                <div class="font-semibold leading-tight">{{ session.start|format_datetime('%A %d/%m/%Y') }}</div>
+                <div class="text-xs text-base-content/70">{{ session.start|format_datetime('%H:%M') }} — {{
+                  session.end|format_datetime('%H:%M') }}</div>
+              </div>
+              <div class="ml-auto flex items-center gap-1 shrink-0">
+                <button type="button" class="btn btn-xs btn-square" {% if loop.first %}id="calendarTriggerBtn" {% endif %}
+                  aria-label="Ajouter à mon agenda"><i class="ph ph-calendar-plus text-sm" aria-hidden="true"></i></button>
+                {% if manage %}
+                <button type="button" class="btn btn-xs btn-square" aria-label="Éditer"><i class="ph ph-pencil-simple text-sm" aria-hidden="true"></i></button>
+                <button type="button" class="btn btn-xs btn-square text-error-accent" aria-label="Supprimer"><i class="ph ph-trash text-sm" aria-hidden="true"></i></button>
+                {% endif %}
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      {% if manage %}
+      <div class="card bg-base-100 shadow-md flex-1 min-w-0">
+        <div class="card-body p-4" id="event-list">
+          <h2 class="card-title text-sm font-bold uppercase tracking-wider text-base-content/70">
+            <i class="ph ph-notebook" aria-hidden="true"></i> Activité
+          </h2>
+          <ul class="timeline timeline-vertical timeline-compact">
+            <li>
+              <div class="timeline-middle"><i class="ph ph-user-plus text-success-accent" aria-hidden="true"></i></div>
+              <div class="timeline-end timeline-box border-base-200 py-2 px-3">
+                <div class="font-semibold text-sm">Inscription</div>
+                <p class="text-xs text-base-content/70 mt-0.5">joueur·euse : Fifi</p>
+              </div>
+              <hr />
+            </li>
+            <li>
+              <hr />
+              <div class="timeline-middle"><i class="ph ph-plus-circle text-success-accent" aria-hidden="true"></i></div>
+              <div class="timeline-end timeline-box border-base-200 py-2 px-3">
+                <div class="font-semibold text-sm">Création</div>
+                <p class="text-xs text-base-content/70 mt-0.5">par {{ game.gm.name }}</p>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="w-full lg:w-72 xl:w-80 flex-shrink-0 space-y-4">
+    <div id="playerListCard" class="card bg-base-100 shadow-md">
+      <div class="card-body p-0">
+        <div class="bg-base-200 rounded-t-box p-4 text-center">
+          <div class="text-3xl font-black text-primary">{{ game.players|length }}<span class="text-base-content/70">/</span>{{ game.party_size }}</div>
+          <div class="text-sm font-semibold text-base-content/70">Joueur·euses · sur sélection</div>
+        </div>
+        <div class="p-4 grid grid-cols-4 gap-2">
+          {% for player in game.players %}
+          <div class="flex flex-col items-center">
+            <div class="tooltip">
+              <div class="avatar" tabindex="0">
+                <div class="w-10 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2"><img src="{{ player.avatar }}" alt="" /></div>
+              </div>
+              {{ stats_tip(game.system.name, player_system_stats[player.id], title=player.name, align="start" if loop.first else "") }}
+            </div>
+            <div class="text-[0.6rem] mt-0.5 truncate w-full text-center leading-tight">{{ player.name }}</div>
+          </div>
+          {% endfor %}
+          {% for _ in range(game.party_size - game.players|length) %}
+          <div class="flex flex-col items-center">
+            <i class="ph ph-user stat-icon text-[1.3rem]" aria-hidden="true"></i>
+            <div class="text-[0.6rem] mt-0.5 leading-tight text-base-content/70">Libre</div>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="bg-base-200 rounded-b-box px-4 py-3 text-center text-xs text-base-content/70">
+          <div>Débutants bienvenus</div>
+          <div>Personnages à faire avec le·a MJ</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="space-y-2 sticky top-24">
+      {% if not manage %}
+      <button type="button" id="signup-btn" class="btn btn-success btn-block gap-2">
+        <i class="ph ph-check-circle" aria-hidden="true"></i> S'inscrire
+      </button>
+      {% endif %}
+      <div class="flex gap-2">
+        <a id="channel-btn" href="#" class="btn btn-primary flex-1 gap-2">
+          <i class="ph ph-discord-logo" aria-hidden="true"></i> Discuter
+        </a>
+        <button type="button" id="alert-btn" class="btn btn-warning gap-2" aria-label="Signaler">
+          <i class="ph ph-bell" aria-hidden="true"></i><span class="hidden sm:inline" aria-hidden="true">Signaler</span>
+        </button>
+      </div>
+
+      {% if manage %}
+      <div id="actionsPanel" class="space-y-2">
+        <div class="divider text-xs text-base-content/70">Actions MJ</div>
+        <div class="flex gap-2">
+          <a href="#" id="editButton" class="btn btn-primary btn-sm flex-1 gap-1"><i class="ph ph-note-pencil" aria-hidden="true"></i> Éditer</a>
+          <button type="button" id="manageButton" class="btn btn-primary btn-sm flex-1 gap-1"><i class="ph ph-users" aria-hidden="true"></i> Gérer</button>
+        </div>
+        <button type="button" id="addSessionButton" class="btn btn-primary btn-sm btn-block gap-1"><i class="ph ph-plus-circle" aria-hidden="true"></i> Ajouter une session</button>
+        <button type="button" id="publishButton" class="btn btn-primary btn-sm btn-block gap-1"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> Publier</button>
+        <button type="button" id="statusButton" class="btn btn-primary btn-sm btn-block gap-1"><i class="ph ph-lock" aria-hidden="true"></i> Fermer les inscriptions</button>
+        <button type="button" id="archiveButton" class="btn btn-sm btn-block btn-error gap-1"><i class="ph ph-archive" aria-hidden="true"></i> Archiver</button>
+        <a href="#" id="cloneButton" class="btn btn-sm btn-block gap-1"><i class="ph ph-copy" aria-hidden="true"></i> Cloner</a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

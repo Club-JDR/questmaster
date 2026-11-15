@@ -2,14 +2,15 @@
 
 These tests exercise full game lifecycles (create → edit → register →
 archive) through the Flask test client **without** mocking the Discord
-service layer.  They are marked as integration tests and require valid
-Discord credentials to run.
+service layer (the game forms through their Jinja routes, the game page's
+actions through the API: the page is the Vue front's).  They are marked as
+integration tests and require valid Discord credentials to run.
 
 For focused, mocked tests of individual endpoints see test_game_views.py.
 
 These scenarios must stay idempotent against a non-empty database: game
 names carry a per-run suffix (slugs would otherwise collide with existing
-games by the same GM), session ids are parsed from the rendered page
+games by the same GM), session ids are read from the API's answers
 (PostgreSQL sequences never roll back, so ids cannot be hardcoded), and
 stats assertions avoid absolute counts that depend on pre-existing data.
 """
@@ -39,18 +40,11 @@ def _clean_cache(test_app):
     cache.clear()
 
 
-def _find_session_id(html: str, start: str) -> str:
-    """Return the id of the session whose edit button carries ``data-start``.
-
-    Args:
-        html: Rendered game details page.
-        start: Session start in ``%Y-%m-%dT%H:%M`` format.
-
-    Returns:
-        The session id as a string.
-    """
-    match = re.search(rf'data-session-id="(\d+)"[^>]*data-start="{re.escape(start)}"', html)
-    assert match, f"no session starting at {start} found in page"
+def _redirected_slug(response) -> str:
+    """The slug of the game page (a Vue front page) a Jinja form redirected to."""
+    assert response.status_code == 302
+    match = re.fullmatch(r"/annonces/([^/?]+)/(\?.*)?", response.location)
+    assert match, response.location
     return match.group(1)
 
 
@@ -104,56 +98,39 @@ Quelques années plus tard, Jackson Elias, un reporter spécialisé dans les cul
     assert response.location == "/annonces/"
     with logged_in_user.session_transaction() as session:
         assert ("danger", "Vous devez être MJ pour poster une annonce.") in session["_flashes"]
-    response = logged_in_admin.post("/annonce/", data=data, follow_redirects=True)
-    assert response.status_code == 200
-    slug = response.request.path.strip("/").split("/")[-1]
+    response = logged_in_admin.post("/annonce/", data=data)
+    slug = _redirected_slug(response)
     assert slug == f"les-masques-de-nyarlathotep-{suffix}-par-notsag"
     # Publishing is asynchronous: run the Discord setup the scheduler would run.
     game_service.outbox.drain()
-    assert all(
-        text in response.data.decode()
-        for text in [
-            title,
-            "editButton",
-            "Libre",
-            "statusButton",
-            "archiveButton",
-            # A live (non-draft, non-archived) campaign offers "Créer un
-            # one-shot" instead of "Cloner" — see TestGameBranch.
-            "branchButton",
-        ]
-    )
+
+    # The game page is a Vue front page now (e2e/game-page.spec.ts): its data and
+    # actions go through the API, with the GM's and the player's tokens.
+    admin = {"Authorization": f"Bearer {make_jwt_token(test_app, admin_user.id, is_admin=True)}"}
+    user = {"Authorization": f"Bearer {make_jwt_token(test_app, regular_user.id)}"}
+    api = f"/api/v1/games/{slug}"
+    page = logged_in_admin.get(f"{api}/page/", headers=admin).get_json()
+    assert (page["name"], page["status"], page["discord_sync"]) == (title, "open", "done")
+    assert page["channel_url"]
 
     # Add session
-    data = {"date_start": "2025-07-07 23:00", "date_end": "2025-07-07 20:00"}
-    response = logged_in_admin.post(
-        f"/annonces/{slug}/sessions/ajouter/", data=data, follow_redirects=True
-    )
-    assert response.status_code == 200
-    assert "Dates de session invalides" in response.data.decode()
-    data = {"date_start": "2025-07-07 20:00", "date_end": "2025-07-07 23:00"}
-    response = logged_in_admin.post(
-        f"/annonces/{slug}/sessions/ajouter/", data=data, follow_redirects=True
-    )
-    assert response.status_code == 200
-    assert 'data-start-date="2025-07-07"' in response.data.decode()
-    assert 'data-end-date="2025-07-07"' in response.data.decode()
-    session_id = _find_session_id(response.data.decode(), "2025-07-07T20:00")
+    bad = {"start": "2025-07-07T23:00", "end": "2025-07-07T20:00"}
+    response = logged_in_admin.post(f"{api}/sessions/", json=bad, headers=admin)
+    assert response.status_code == 400
+    good = {"start": "2025-07-07T20:00", "end": "2025-07-07T23:00"}
+    response = logged_in_admin.post(f"{api}/sessions/", json=good, headers=admin)
+    assert response.status_code == 201
+    session_id = response.get_json()["id"]
 
     # Edit session
-    data = {"date_start": "2025-07-07 23:00", "date_end": "2025-07-07 20:00"}
-    response = logged_in_admin.post(
-        f"/annonces/{slug}/sessions/{session_id}/editer/", data=data, follow_redirects=True
+    path = f"{api}/sessions/{session_id}/"
+    response = logged_in_admin.patch(path, json=bad, headers=admin)
+    assert response.status_code == 400
+    response = logged_in_admin.patch(
+        path, json={"start": "2025-07-08T20:00", "end": "2025-07-08T23:00"}, headers=admin
     )
     assert response.status_code == 200
-    assert "Dates de session invalides" in response.data.decode()
-    data = {"date_start": "2025-07-08 20:00", "date_end": "2025-07-08 23:00"}
-    response = logged_in_admin.post(
-        f"/annonces/{slug}/sessions/{session_id}/editer/", data=data, follow_redirects=True
-    )
-    assert response.status_code == 200
-    assert 'data-start-date="2025-07-08"' in response.data.decode()
-    assert 'data-end-date="2025-07-08"' in response.data.decode()
+    assert response.get_json()["start"].startswith("2025-07-08T18:00")  # 20:00 in Paris
 
     # Get stats with two sessions (all-time view: the July 2025 sessions count in it).
     # The /stats/ page is a Vue front page now (e2e/info-pages.spec.ts): check its data.
@@ -175,96 +152,55 @@ Quelques années plus tard, Jackson Elias, un reporter spécialisé dans les cul
     assert f'"title":"{title}"' in response.data.decode()
 
     # Remove session
-    data = {"date_start": "2025-07-08 20:00", "date_end": "2025-07-08 23:00"}
-    response = logged_in_admin.post(
-        f"/annonces/{slug}/sessions/{session_id}/supprimer/", data=data, follow_redirects=True
-    )
-    assert response.status_code == 200
-    assert 'data-start-date="2025-07-08"' not in response.data.decode()
+    response = logged_in_admin.delete(path, headers=admin)
+    assert response.status_code == 204
+    page = logged_in_user.get(f"{api}/page/", headers=user).get_json()
+    assert session_id not in [s["id"] for s in page["sessions"]]
+    # Not a player yet: no channel link.
+    assert (page["players"], page["channel_url"]) == ([], None)
 
-    # User do not see any actions but can register
-    response = logged_in_user.get(f"/annonces/{slug}/")
-    assert response.status_code == 200
-    assert all(
-        text not in response.data.decode()
-        for text in [
-            "editButton",
-            "statusButton",
-            "archiveButton",
-            "Cloner",
-            "branchButton",
-        ]
-    )
-    assert response.data.decode().count("Libre") == 1
-    assert "S'inscrire" in response.data.decode()
-
-    # Close Game
-    response = logged_in_admin.post(
-        f"/annonces/{slug}/statut/", data={"status": "closed"}, follow_redirects=True
-    )
-    assert response.status_code == 200
-    assert "Complet" in response.data.decode()
-    assert f"Annonce {title} fermée." in response.data.decode()
-    assert "Ouvrir" in response.data.decode()
-
-    # User cannot register a closed game
-    response = logged_in_user.post(f"/annonces/{slug}/inscription/", follow_redirects=True)
-    assert response.status_code == 200
-    assert response.data.decode().count("Libre") == 1
-    assert "La partie est fermée aux inscriptions." in response.data.decode()
+    # Close Game; a player cannot register then
+    response = logged_in_admin.post(f"{api}/close/", headers=admin)
+    assert response.get_json()["status"] == "closed"
+    response = logged_in_user.post(f"{api}/register/", headers=user)
+    assert (response.status_code, response.get_json()["code"]) == (409, "GAME_CLOSED")
 
     # Open Game
-    response = logged_in_admin.post(
-        f"/annonces/{slug}/statut/", data={"status": "open"}, follow_redirects=True
-    )
-    assert response.status_code == 200
-    assert "Complet" not in response.data.decode()
-    assert f"Annonce {title} ouverte." in response.data.decode()
-    assert "Fermer les inscriptions" in response.data.decode()
+    response = logged_in_admin.post(f"{api}/reopen/", headers=admin)
+    assert response.get_json()["status"] == "open"
 
     # GM cannot register to its own game
-    response = logged_in_admin.post(f"/annonces/{slug}/inscription/", follow_redirects=True)
-    assert response.status_code == 200
-    assert "Vous ne pouvez pas vous inscrire à votre propre partie." in response.data.decode()
+    response = logged_in_admin.post(f"{api}/register/", headers=admin)
+    assert response.get_json()["code"] == "GM_CANNOT_REGISTER"
 
     # User can register, Game is full -> closed
-    response = logged_in_user.post(f"/annonces/{slug}/inscription/", follow_redirects=True)
+    response = logged_in_user.post(f"{api}/register/", headers=user)
     assert response.status_code == 200
-    assert response.data.decode().count("Libre") == 0
-    assert "Vous êtes inscrit·e." in response.data.decode()
-    assert "Complet" in response.data.decode()
+    assert response.get_json()["status"] == "closed"
+    assert [p["id"] for p in response.get_json()["players"]] == [regular_user.id]
 
     # User can signal something on the game
-    data = {"alertMessage": "Le MJ ne vient plus."}
-    response = logged_in_user.post(f"/annonces/{slug}/alert/", follow_redirects=True, data=data)
-    assert response.status_code == 200
-    assert "Signalement effectué." in response.data.decode()
+    response = logged_in_user.post(
+        f"{api}/alert/", json={"message": "Le MJ ne vient plus."}, headers=user
+    )
+    assert response.status_code == 204
 
     # Archive Game
     response = logged_in_admin.post(
-        f"/annonces/{slug}/statut/",
-        data={"status": "archived", "award_trophies": "on"},
-        follow_redirects=True,
+        f"{api}/archive/", json={"award_trophies": True}, headers=admin
     )
     assert response.status_code == 200
-    assert all(
-        text not in response.data.decode()
-        for text in ["editButton", "manageButton", "statusButton", "archiveButton"]
-    )
-    assert "Cloner" in response.data.decode()
-    assert "Archivée" in response.data.decode()
-    assert f"Annonce {title} archivée." in response.data.decode()
-    assert "Annonce archivée. Badges distribués." in response.data.decode()
+    assert response.get_json()["status"] == "archived"
+    assert response.get_json()["trophies_awarded"] is True
 
     # The badges and the leaderboard are Vue front pages now (e2e/, Playwright; their
     # shell in tests/views/test_front.py): check the badges archiving awarded, by API.
-    headers = {"Authorization": f"Bearer {make_jwt_token(test_app, regular_user.id)}"}
-    response = logged_in_user.get(f"/api/v1/users/{regular_user.id}/badges/", headers=headers)
+    response = logged_in_user.get(f"/api/v1/users/{regular_user.id}/badges/", headers=user)
     assert response.status_code == 200
     assert "Badge Campagne" in {badge["name"] for badge in response.get_json()}
 
     # Someone else's badges
-    response = logged_in_user.get(f"/api/v1/users/{admin_user.id}/badges/", headers=headers)
+    response = logged_in_user.get(f"/api/v1/users/{admin_user.id}/badges/", headers=user)
     assert response.status_code == 200
     assert "Badge Campagne GM" in {badge["name"] for badge in response.get_json()}
 
@@ -272,6 +208,7 @@ Quelques années plus tard, Jackson Elias, un reporter spécialisé dans les cul
 @patch("flask_wtf.csrf.validate_csrf", return_value=True)
 def test_e2e_scenario_2(
     mock_csrf,
+    test_app,
     logged_in_admin,
     logged_in_user,
     admin_user,
@@ -308,21 +245,14 @@ def test_e2e_scenario_2(
         "date": "2025-07-10 20:30",
         "session_length": "3.5",
     }
-    response = logged_in_admin.post("/annonce/", data=data, follow_redirects=True)
-    assert response.status_code == 200
-    slug = response.request.path.strip("/").split("/")[-1]
+    response = logged_in_admin.post("/annonce/", data=data)
+    slug = _redirected_slug(response)
     base_slug = f"la-necropole-{suffix}-par-notsag"
     assert slug == base_slug
-    assert all(
-        text in response.data.decode()
-        for text in [
-            title,
-            "editButton",
-            "Libre",
-            "Brouillon",
-            "archiveButton",
-        ]
-    )
+    admin = {"Authorization": f"Bearer {make_jwt_token(test_app, admin_user.id, is_admin=True)}"}
+    api = f"/api/v1/games/{slug}"
+    page = logged_in_admin.get(f"{api}/page/", headers=admin).get_json()
+    assert (page["name"], page["status"]) == (title, "draft")
 
     # Get edit form
     response = logged_in_admin.get(f"/annonces/{slug}/editer/")
@@ -333,60 +263,36 @@ def test_e2e_scenario_2(
 
     # Edit draft Game
     data["complement"] = "Scénario mortel pour les PJs."
-    response = logged_in_admin.post(f"/annonces/{slug}/editer/", data=data, follow_redirects=True)
-    assert response.status_code == 200
-    assert "Annonce modifiée." in response.data.decode()
-    assert "Scénario mortel pour les PJs." in response.data.decode()
+    response = logged_in_admin.post(f"/annonces/{slug}/editer/", data=data)
+    assert _redirected_slug(response) == slug
+    page = logged_in_admin.get(f"{api}/page/", headers=admin).get_json()
+    assert page["complement"] == "Scénario mortel pour les PJs."
 
-    # GM add a player
-    response = logged_in_admin.post(
-        f"/annonces/{slug}/gerer/",
-        data={"action": "add", "discord_id": regular_user.id},
-        follow_redirects=True,
-    )
-    assert response.status_code == 200
-    assert response.data.decode().count("Libre") == 3
-
-    # GM clears players (snapshot lists the shown player, left unchecked)
-    response = logged_in_admin.post(
-        f"/annonces/{slug}/gerer/",
-        data={"action": "manage", "known_players": str(regular_user.id)},
-        follow_redirects=True,
-    )
-    assert response.status_code == 200
-    assert response.data.decode().count("Libre") == 4
+    # GM adds a player, then removes them
+    response = logged_in_admin.put(f"{api}/players/{regular_user.id}/", headers=admin)
+    assert [p["id"] for p in response.get_json()["players"]] == [regular_user.id]
+    response = logged_in_admin.delete(f"{api}/players/{regular_user.id}/", headers=admin)
+    assert response.get_json()["players"] == []
 
     # Open Game without posting
     data["action"] = "open-silent"
     # The fixed date is in the past; confirm publication past the date guard.
     data["confirm_past_date"] = "1"
-    response = logged_in_admin.post(f"/annonces/{slug}/editer/", data=data, follow_redirects=True)
-    assert response.status_code == 200
-    assert "Annonce modifiée et ouverte." in response.data.decode()
-    assert "Scénario mortel pour les PJs." in response.data.decode()
+    response = logged_in_admin.post(f"/annonces/{slug}/editer/", data=data)
+    assert _redirected_slug(response) == slug
     # Publishing is asynchronous: run the Discord setup the scheduler would run.
     game_service.outbox.drain()
 
     # Post game afterwards
-    response = logged_in_admin.post(
-        f"/annonces/{slug}/statut/", data={"status": "publish"}, follow_redirects=True
-    )
+    response = logged_in_admin.post(f"{api}/publish/", json={}, headers=admin)
     assert response.status_code == 200
-    assert "Annonce publiée." in response.data.decode()
     game_service.outbox.drain()
 
     # Archive Game
     response = logged_in_admin.post(
-        f"/annonces/{slug}/statut/", data={"status": "archived"}, follow_redirects=True
+        f"{api}/archive/", json={"award_trophies": False}, headers=admin
     )
-    assert response.status_code == 200
-    assert all(
-        text not in response.data.decode()
-        for text in ["editButton", "manageButton", "statusButton", "archiveButton"]
-    )
-    assert "Cloner" in response.data.decode()
-    assert "Archivée" in response.data.decode()
-    assert f"Annonce {title} archivée." in response.data.decode()
+    assert response.get_json()["status"] == "archived"
 
     # Get clone Game form
     response = logged_in_admin.get(f"/annonces/{slug}/cloner/")
@@ -398,15 +304,11 @@ def test_e2e_scenario_2(
     # Clone Game in draft
     data["action"] = "draft"
     data["type"] = "specialevent-1000"
-    response = logged_in_admin.post("/annonce/", data=data, follow_redirects=True)
-    assert response.status_code == 200
-    slug = response.request.path.strip("/").split("/")[-1]
+    response = logged_in_admin.post("/annonce/", data=data)
+    slug = _redirected_slug(response)
     assert slug == f"{base_slug}-2"
-    assert all(
-        text in response.data.decode()
-        for text in [title, "editButton", "Libre", "archiveButton", "CthulhuFest"]
-    )
+    page = logged_in_admin.get(f"/api/v1/games/{slug}/page/", headers=admin).get_json()
+    assert page["special_event"]["name"] == "CthulhuFest"
     # Delete draft
-    logged_in_admin.post(
-        f"/annonces/{slug}/statut/", data={"status": "deleted"}, follow_redirects=True
-    )
+    response = logged_in_admin.delete(f"/api/v1/games/{slug}/", headers=admin)
+    assert response.status_code == 204

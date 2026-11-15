@@ -251,19 +251,23 @@ def list_game_sessions(slug):
 @games_bp.route("/games/<slug>/events/", methods=["GET"])
 @api_login_required
 def list_game_events(slug):
-    """List audit events for a game.
+    """List a game's activity, newest first (its GM and admins, as on the game page).
 
     Args:
         slug: URL-safe game identifier.
 
     Returns:
-        JSON array of game event objects.
+        JSON array of game events, each with ``user`` (a public user, or null).
 
     Raises:
         NotFoundError: If game does not exist.
+        UnauthorizedError: If the caller is neither the GM nor an admin.
     """
-    game = game_service.get_by_slug(slug)
-    return jsonify([e.to_dict() for e in game.events])
+    game, _user = _require_game_editor(slug)
+    events = sorted(game.events, key=lambda e: e.timestamp, reverse=True)
+    return jsonify(
+        [{**e.to_dict(), "user": e.user.to_public_dict() if e.user else None} for e in events]
+    )
 
 
 def _require_game_editor(slug):

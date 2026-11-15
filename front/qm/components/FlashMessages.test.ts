@@ -2,6 +2,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 
+import { flashOnNextPage } from "../flash";
 import FlashMessages from "./FlashMessages.vue";
 
 const Empty = { template: "<div />" };
@@ -45,5 +46,15 @@ describe("FlashMessages", () => {
     expect(wrapper.findAll('[role="alert"]')).toHaveLength(1);
     await router.push("/stats/");
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  });
+
+  it("shows the front's own messages after the next navigation", async () => {
+    const { wrapper, router } = await mountWith([]);
+    flashOnNextPage({ category: "success", message: "Annonce supprimée avec succès." });
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+
+    await router.push("/stats/");
+
+    expect(wrapper.get('[role="alert"]').text()).toBe("Annonce supprimée avec succès.");
   });
 });

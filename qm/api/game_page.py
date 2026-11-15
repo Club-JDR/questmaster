@@ -1,0 +1,181 @@
+"""The game page's endpoints: its public read model, the report and the GM's notification.
+
+``GET /games/<slug>/page/`` is what the game details page shows, readable by
+anyone like the Jinja page was: users as public users, the Markdown rendered
+server-side, each person's experience with the game's system, and the Discord
+channel link for the people who may open it. Drafts stay their GM's and the
+admins'. ``GameDetail`` (``GET /games/<slug>/``) stays the full, members-only
+representation the write endpoints answer with.
+"""
+
+from flask import Blueprint, g, jsonify
+
+from core.exceptions import NotFoundError
+from core.models import Game, User
+from core.services.game import GameService
+from core.services.setting import SettingsService
+from core.services.system import SystemService
+from core.web.markdown import render_markdown
+from qm.api.access import (
+    can_manage_game,
+    ensure_game_editor,
+    ensure_game_participant,
+    is_game_participant,
+)
+from qm.api.auth import api_login_optional, api_login_required, load_current_user
+from qm.api.games import game_detail
+from qm.api.schemas import carry_over_schema, game_message_schema, load_json_body
+
+game_page_bp = Blueprint("api_game_page", __name__)
+
+game_service = GameService()
+system_service = SystemService()
+settings_service = SettingsService()
+
+
+def _markdown_html(text: str | None) -> str | None:
+    return str(render_markdown(text)) if text else None
+
+
+def _channel_url(game: Game) -> str | None:
+    guild_id = settings_service.get("DISCORD_GUILD_ID")
+    if not (game.channel and guild_id):
+        return None
+    return f"https://discord.com/channels/{guild_id}/{game.channel}"
+
+
+def _system_stats(game: Game) -> dict:
+    """Experience of the GM and of each player with the game's system, this game left out."""
+    players = system_service.get_players_stats(
+        game.system_id, [p.id for p in game.players], exclude_game_id=game.id
+    )
+    return {
+        "gm": system_service.get_gm_stats(game.system_id, game.gm_id, exclude_game_id=game.id),
+        "players": players,
+    }
+
+
+def game_page(game: Game, user: User | None) -> dict:
+    """Serialize a game for its details page (the ``GamePage`` schema).
+
+    Args:
+        game: The game.
+        user: The caller with live roles, or None (anonymous).
+
+    Returns:
+        The game's fields, its relationships with public users, the rendered
+        Markdown, ``discord_sync``, ``channel_url`` (GM, admins and players
+        only, else null) and ``system_stats``.
+    """
+    viewers = game_service.list_viewers(game.id)
+    return {
+        **game.to_dict(),
+        "gm": game.gm.to_public_dict(),
+        "system": game.system.to_dict(),
+        "vtt": game.vtt.to_dict() if game.vtt else None,
+        "special_event": game.special_event.to_dict() if game.special_event else None,
+        "players": [player.to_public_dict() for player in game.players],
+        "viewers": [viewer.user.to_public_dict() for viewer in viewers],
+        "sessions": [s.to_dict() for s in sorted(game.sessions, key=lambda s: s.start)],
+        "description_html": _markdown_html(game.description),
+        "complement_html": _markdown_html(game.complement),
+        "discord_sync": game_service.discord_sync(game),
+        "channel_url": _channel_url(game) if is_game_participant(game, user) else None,
+        "system_stats": _system_stats(game),
+    }
+
+
+@game_page_bp.route("/games/<slug>/page/", methods=["GET"])
+@api_login_optional
+def get_game_page(slug):
+    """What the game details page shows; public, but a draft is its GM's and the admins'.
+
+    Args:
+        slug: Game slug.
+
+    Returns:
+        The ``GamePage`` object.
+
+    Raises:
+        NotFoundError: No such game, or a draft the caller may not manage.
+    """
+    user = load_current_user() if g.current_user else None
+    game = game_service.get_by_slug(slug)
+    if game.status == "draft" and not can_manage_game(game, user):
+        raise NotFoundError("Game not found", resource_type="Game", resource_id=slug)
+    return jsonify(game_page(game, user))
+
+
+@game_page_bp.route("/games/<slug>/alert/", methods=["POST"])
+@api_login_required
+def send_alert(slug):
+    """Report a problem on a game to the admins (GM, admins and players).
+
+    Body: ``{"message": "..."}``. The GM only sees that a report was made.
+
+    Args:
+        slug: Game slug.
+
+    Returns:
+        Empty body, HTTP 204.
+
+    Raises:
+        UnauthorizedError: If the caller does not take part in the game.
+        ValidationError: Empty message.
+        DiscordAPIError: The report could not be posted (502).
+    """
+    user = load_current_user()
+    ensure_game_participant(game_service.get_by_slug(slug), user)
+    body = load_json_body(game_message_schema)
+    game_service.send_alert(slug, body["message"], user.id)
+    return "", 204
+
+
+@game_page_bp.route("/games/<slug>/notify/", methods=["POST"])
+@api_login_required
+def notify_players(slug):
+    """Post the GM's message in the game channel, mentioning its players.
+
+    Body: ``{"message": "..."}``.
+
+    Args:
+        slug: Game slug.
+
+    Returns:
+        Empty body, HTTP 204.
+
+    Raises:
+        UnauthorizedError: If the caller is neither the GM nor an admin.
+        ValidationError: Empty message, no channel (``field: channel``) or
+            ``MESSAGE_TOO_LONG`` once the mentions are added (``details.overflow``).
+        DiscordAPIError: The message could not be posted (502).
+    """
+    user = load_current_user()
+    ensure_game_editor(game_service.get_by_slug(slug), user)
+    body = load_json_body(game_message_schema)
+    game_service.notify_players(slug, body["message"], user_id=user.id)
+    return "", 204
+
+
+@game_page_bp.route("/games/<slug>/players/carry-over/", methods=["POST"])
+@api_login_required
+def carry_over_players(slug):
+    """Register some of a campaign's players on the one-shot branched off it.
+
+    Body: ``{"source_slug": "...", "player_ids": ["..."]}``; ids that are not the
+    source game's players are ignored.
+
+    Args:
+        slug: Slug of the new one-shot.
+
+    Returns:
+        The one-shot (``GameDetail``), HTTP 200.
+
+    Raises:
+        UnauthorizedError: If the caller is neither the one-shot's GM nor an admin.
+        NotFoundError: Either game does not exist.
+    """
+    ensure_game_editor(game_service.get_by_slug(slug), load_current_user())
+    body = load_json_body(carry_over_schema)
+    game = game_service.carry_over_players(slug, body["source_slug"], body["player_ids"])
+    return jsonify(game_detail(game, game_service))

@@ -248,36 +248,32 @@ def demo_general():
     return render_template("demo_games.j2", title="Annonces", games=_build_fake_games())
 
 
-def _render_demo_game_details():
-    """Render ``game_details.j2`` for the first fake game, with the context the real view passes.
+def _render_demo_game_details(mode: str):
+    """Render the tours' fake game page (``demo_game_details.j2``).
 
-    Mirrors ``qm.views.games.get_game_details`` (the system-stats tooltips of the
-    GM and each player, spectator and branch-roster state) so the template
-    renders the same way.
+    Args:
+        mode: "register" (the sign-up tour) or "manage" (the GM's tour).
 
     Returns:
         The rendered page.
     """
     game = _build_fake_games()[0]
     return render_template(
-        "game_details.j2",
+        "demo_game_details.j2",
         game=game,
-        is_player=False,
-        is_viewer=False,
-        discord_sync="done",
+        mode=mode,
         gm_system_stats=["4 OS", "2 campagnes", "38 sessions jouées"],
         player_system_stats={
             player["id"]: ["1 OS", "0 campagne", "3 sessions jouées"]
             for player in game.get("players", [])
         },
-        branch_roster=None,
     )
 
 
 @demo_bp.route("/demo/inscription/", methods=["GET"])
 def demo_register():
     """Render the demo registration page."""
-    return _render_demo_game_details()
+    return _render_demo_game_details("register")
 
 
 @demo_bp.route("/demo/poster/", methods=["GET"])
@@ -289,4 +285,4 @@ def demo_post():
 @demo_bp.route("/demo/gerer/", methods=["GET"])
 def demo_manage():
     """Render the demo game management page."""
-    return _render_demo_game_details()
+    return _render_demo_game_details("manage")

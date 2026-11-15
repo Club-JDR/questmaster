@@ -3,8 +3,8 @@
 ``flask e2e-seed`` is only registered when ``QM_E2E=1`` (the E2E compose
 override sets it). It writes a small, idempotent data set, makes the fake
 fixture users look like club members to the Discord-backed code paths (role and
-profile caches primed, so no real Discord account is involved), and opens an
-API session for the player: the printed refresh token is the cookie the browser
+profile caches primed, so no real Discord account is involved), and opens API
+sessions for the player and the GM: the printed refresh token is the cookie the browser
 would hold after a Discord login, which an automated browser cannot do.
 
 Writes go straight through the models: this is fixture tooling, like
@@ -45,11 +45,15 @@ GAME_SLUG = "e2e-partie-de-l-evenement"
 GAME_NAME = "E2E Partie de l'événement"
 OPEN_GAME_SLUG = "e2e-partie-ouverte"
 OPEN_GAME_NAME = "E2E Partie ouverte"
+GM_GAME_SLUG = "e2e-campagne-du-meneur"
+GM_GAME_NAME = "E2E Campagne du meneur"
 BADGES = (  # (user, badge, quantity): who ranks where on the global leaderboards
     (PLAYER, BADGE_OS_ID, 7),
     (GM, BADGE_OS_GM_ID, 5),
     (GM, BADGE_CAMPAIGN_GM_ID, 2),
 )
+# The GM's sessions (the game page scenarios logged in as the GM).
+GM_SESSIONS = 8
 # Prefix of the output line Playwright reads (app logs may share stdout).
 OUTPUT_PREFIX = "E2E_SESSION="
 # Long enough for a CI run; the seed is re-run before each suite anyway.
@@ -157,6 +161,41 @@ def _ensure_open_game(system: System) -> Game:
     return game
 
 
+def _ensure_gm_game(system: System) -> Game:
+    """The GM's campaign the game page scenario manages, reset on each seed.
+
+    Open, with no player and no session, a fortnight ahead: the scenario adds
+    and removes a session and closes/reopens registrations on it, and no other
+    scenario reads it.
+    """
+    game = db.session.query(Game).filter_by(slug=GM_GAME_SLUG).first()
+    if game is None:
+        game = Game(
+            name=GM_GAME_NAME,
+            slug=GM_GAME_SLUG,
+            type="campaign",
+            length="3 sessions",
+            gm_id=GM["id"],
+            system_id=system.id,
+            description="Campagne de test (suite E2E), gérée par **le meneur**.",
+            restriction="all",
+            party_size=4,
+            xp="all",
+            session_length=Decimal("3.0"),
+            frequency="weekly",
+            characters="with_gm",
+        )
+        db.session.add(game)
+    game.status = "open"
+    game.players = []
+    for session in list(game.sessions):
+        db.session.delete(session)
+    game.date = datetime.now(UTC).replace(hour=19, minute=0, second=0, microsecond=0) + timedelta(
+        days=14
+    )
+    return game
+
+
 def _prime_discord_caches() -> None:
     """Make the fixture users players with a name, without asking Discord."""
     player_role = SettingsService().get("DISCORD_PLAYER_ROLE_ID")
@@ -181,10 +220,11 @@ def _prime_discord_caches() -> None:
 )
 @with_appcontext
 def e2e_seed(sessions: int) -> None:
-    """Seed the E2E data set and print browser sessions for the player.
+    """Seed the E2E data set and print browser sessions for the player and the GM.
 
     Printed as one ``E2E_SESSION=<json>`` line (cookie name/path, one refresh
-    token per session, fixture users, event id), read by ``e2e/global-setup.ts``.
+    token per session, ``GM_SESSIONS`` more for the GM, fixture users, event
+    id), read by ``e2e/global-setup.ts``.
 
     Args:
         sessions: Number of independent player sessions to open.
@@ -196,6 +236,7 @@ def e2e_seed(sessions: int) -> None:
     _ensure_badges()
     event, system = _ensure_event_game()
     _ensure_open_game(system)
+    _ensure_gm_game(system)
     # Each suite starts with no declared interest (a scenario toggles one).
     db.session.query(UserSystemInterest).filter(
         UserSystemInterest.user_id.in_([PLAYER["id"], GM["id"]])
@@ -206,9 +247,11 @@ def e2e_seed(sessions: int) -> None:
     SpecialEventService().clear_leaderboard_cache()
     StatsService.invalidate_club()
 
-    player = db.session.get(User, PLAYER["id"])
     auth_service = ApiAuthService()
+    player = db.session.get(User, PLAYER["id"])
     tokens = [auth_service.open_session_for(player).token for _ in range(sessions)]
+    gm = db.session.get(User, GM["id"])
+    gm_tokens = [auth_service.open_session_for(gm).token for _ in range(GM_SESSIONS)]
     click.echo(
         OUTPUT_PREFIX
         + json.dumps(
@@ -219,12 +262,14 @@ def e2e_seed(sessions: int) -> None:
                     "secure": current_app.config["API_REFRESH_COOKIE_SECURE"],
                 },
                 "tokens": tokens,
+                "gmTokens": gm_tokens,
                 "player": PLAYER,
                 "gm": GM,
                 "event": {"id": event.id, "name": EVENT_NAME},
                 "system": {"id": system.id, "name": SYSTEM_NAME},
                 "game": {"slug": GAME_SLUG, "name": GAME_NAME},
                 "openGame": {"slug": OPEN_GAME_SLUG, "name": OPEN_GAME_NAME},
+                "gmGame": {"slug": GM_GAME_SLUG, "name": GM_GAME_NAME},
             }
         )
     )

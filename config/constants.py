@@ -289,10 +289,10 @@ RESTRICTION_LABELS = {
     RESTRICTION_18_PLUS: "18 ans et +",
 }
 
-# Routes
-GAME_DETAILS_ROUTE = "annonces.get_game_details"
-# The game list (a Vue front page: no Flask endpoint to url_for).
+# Routes: Vue front pages, with no Flask endpoint to url_for.
 GAMES_LIST_PATH = "/annonces/"
+# A game's page: GAME_DETAILS_PATH.format(slug=...).
+GAME_DETAILS_PATH = "/annonces/{slug}/"
 
 # Time Formats
 DEFAULT_TIMEFORMAT = "%Y-%m-%d %H:%M"

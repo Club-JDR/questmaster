@@ -4,18 +4,16 @@ Each test exercises a single action with mocked Discord and factory data.
 For end-to-end scenarios with real Discord, see test_e2e.py.
 """
 
-import html
+import re
 from datetime import datetime, timedelta
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from core.repositories.discord_task import DiscordTaskRepository
 from qm.views.games import game_service
 from tests.constants import TEST_ADMIN_USER_ID, TEST_GM_USER_ID
 from tests.factories import (
     GameFactory,
-    GameSessionFactory,
-    UserFactory,
 )
 
 pytestmark = pytest.mark.integration
@@ -69,6 +67,14 @@ def _flashed(client) -> list[str]:
         return [message for _category, message in session.get("_flashes", [])]
 
 
+def _redirected_game(response):
+    """The game whose page (a Vue front page) a response redirected to."""
+    assert response.status_code == 302
+    match = re.fullmatch(r"/annonces/([^/]+)/", urlsplit(response.location).path)
+    assert match, response.location
+    return game_service.get_by_slug(match.group(1))
+
+
 def _game_form_data(system_id, vtt_id, **overrides):
     """Build form data dict for game creation/edit POST."""
     data = {
@@ -118,10 +124,9 @@ class TestGameCreation:
         default_vtt,
     ):
         data = _game_form_data(default_system.id, default_vtt.id, action="draft")
-        response = logged_in_admin.post("/annonce/", data=data, follow_redirects=True)
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Brouillon" in body
+        response = logged_in_admin.post("/annonce/", data=data)
+        assert _redirected_game(response).status == "draft"
+        assert "Annonce Test Game enregistrée." in _flashed(logged_in_admin)
 
     def test_create_game_missing_action_defaults_to_draft(
         self,
@@ -136,10 +141,9 @@ class TestGameCreation:
         """A malformed submission missing the `action` field doesn't 500."""
         data = _game_form_data(default_system.id, default_vtt.id)
         del data["action"]
-        response = logged_in_admin.post("/annonce/", data=data, follow_redirects=True)
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Brouillon" in body
+        response = logged_in_admin.post("/annonce/", data=data)
+        assert _redirected_game(response).status == "draft"
+        assert "Annonce Test Game enregistrée." in _flashed(logged_in_admin)
 
     def test_create_and_publish_game(
         self,
@@ -152,10 +156,9 @@ class TestGameCreation:
         default_vtt,
     ):
         data = _game_form_data(default_system.id, default_vtt.id, action="open")
-        response = logged_in_admin.post("/annonce/", data=data, follow_redirects=True)
-        assert response.status_code == 200
+        response = logged_in_admin.post("/annonce/", data=data)
         # Publish only queues the Discord setup: the page shows it as pending.
-        assert "Salon Discord en cours de création" in response.data.decode()
+        assert game_service.discord_sync(_redirected_game(response)) == "pending"
         mock_discord_service.create_channel.assert_not_called()
 
         game_service.outbox.drain()
@@ -176,10 +179,9 @@ class TestGameCreation:
         data = _game_form_data(
             default_system.id, default_vtt.id, gm_id=TEST_GM_USER_ID, action="draft"
         )
-        response = logged_in_gm.post("/annonce/", data=data, follow_redirects=True)
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Brouillon" in body
+        response = logged_in_gm.post("/annonce/", data=data)
+        game = _redirected_game(response)
+        assert (game.status, game.gm_id) == ("draft", TEST_GM_USER_ID)
 
     def test_non_gm_cannot_create_game(
         self,
@@ -229,10 +231,8 @@ class TestGameCreation:
         data = _game_form_data(
             default_system.id, default_vtt.id, type="specialevent-1000", action="draft"
         )
-        response = logged_in_admin.post("/annonce/", data=data, follow_redirects=True)
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "CthulhuFest" in body
+        response = logged_in_admin.post("/annonce/", data=data)
+        assert _redirected_game(response).special_event_id == 1000
 
     def test_gm_cannot_spoof_gm_id(
         self,
@@ -310,462 +310,7 @@ class TestGameCreation:
 # -- Game Details ----------------------------------------------------------
 
 
-class TestGameDetails:
-    """GET /annonces/<slug>/ — view game detail page."""
-
-    def test_anonymous_can_view(self, client, mock_discord_lookups, db_session, open_game):
-        response = client.get(f"/annonces/{open_game.slug}/")
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert open_game.name in body
-
-    def test_gm_sees_action_buttons(
-        self, logged_in_admin, mock_discord_lookups, db_session, open_game
-    ):
-        response = logged_in_admin.get(f"/annonces/{open_game.slug}/")
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "editButton" in body
-        assert "statusButton" in body
-
-    def test_player_sees_register_button(
-        self, logged_in_user, mock_discord_lookups, db_session, open_game
-    ):
-        response = logged_in_user.get(f"/annonces/{open_game.slug}/")
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "S'inscrire" in body
-
-    def test_non_owner_gm_cannot_see_actions(
-        self, logged_in_gm, mock_discord_lookups, db_session, open_game
-    ):
-        """GM user who is NOT the game's GM should not see edit/status buttons."""
-        response = logged_in_gm.get(f"/annonces/{open_game.slug}/")
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "editButton" not in body
-        assert "statusButton" not in body
-
-    def test_gm_authored_name_is_escaped(
-        self, client, mock_discord_lookups, db_session, open_game
-    ):
-        """.j2 templates must autoescape: a GM-chosen name is not raw HTML."""
-        open_game.name = "<script>alert('xss')</script>"
-        open_game.restriction_tags = "<img src=x onerror=alert(1)>"
-        db_session.flush()
-
-        response = client.get(f"/annonces/{open_game.slug}/")
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "<script>alert(" not in body
-        assert "<img src=x onerror" not in body
-        assert "&lt;script&gt;" in body
-
-    def test_description_renders_markdown(
-        self, client, mock_discord_lookups, db_session, default_system, default_vtt
-    ):
-        """Markdown in description/complement is rendered to HTML, not shown raw."""
-        game = GameFactory(
-            db_session,
-            status="open",
-            system_id=default_system.id,
-            vtt_id=default_vtt.id,
-            description="**Bold** scenario",
-            complement="Some *complement* info",
-        )
-        response = client.get(f"/annonces/{game.slug}/")
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "<strong>Bold</strong>" in body
-        assert "<em>complement</em>" in body
-
-    def test_description_xss_attempt_is_neutralized(
-        self, client, mock_discord_lookups, db_session, default_system, default_vtt
-    ):
-        """A script-tag XSS attempt in description is rendered inert, not executed."""
-        game = GameFactory(
-            db_session,
-            status="open",
-            system_id=default_system.id,
-            vtt_id=default_vtt.id,
-            description="<script>alert(1)</script>",
-        )
-        response = client.get(f"/annonces/{game.slug}/")
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "<script>alert(1)</script>" not in body
-
-    def test_open_to_viewers_badge_shown(
-        self, client, mock_discord_lookups, db_session, open_game
-    ):
-        open_game.open_to_viewers = True
-        db_session.flush()
-        response = client.get(f"/annonces/{open_game.slug}/")
-        body = response.data.decode()
-        assert "Ouverte aux spectateur·ices" in body
-
-    def test_open_to_viewers_badge_hidden_by_default(
-        self, client, mock_discord_lookups, db_session, open_game
-    ):
-        response = client.get(f"/annonces/{open_game.slug}/")
-        body = response.data.decode()
-        assert "Ouverte aux spectateur·ices" not in body
-
-    def test_gm_avatar_tooltip_shows_system_stats(
-        self, client, mock_discord_lookups, db_session, open_game
-    ):
-        """The GM tooltip tallies their other games on this system, not the one viewed."""
-        # A fresh GM: the shared test GM accumulates games from committing e2e tests.
-        gm = UserFactory(db_session)
-        open_game.gm_id = gm.id
-        GameFactory(
-            db_session,
-            gm_id=gm.id,
-            system_id=open_game.system_id,
-            vtt_id=open_game.vtt_id,
-            type="campaign",
-            status="closed",
-        )
-        response = client.get(f"/annonces/{open_game.slug}/")
-        body = response.data.decode()
-        tip = body[body.index("tooltip-content") :]
-        assert f"Sur {open_game.system.name} :" in tip
-        for line in ("· 0 OS", "· 1 campagne", "· 0 session jouée"):
-            assert line in tip
-
-    def test_player_avatar_tooltip_shows_system_stats(
-        self, client, mock_discord_lookups, db_session, open_game
-    ):
-        """A registered player's tooltip tallies their other games on this system."""
-        player = UserFactory(db_session)
-        other = GameFactory(
-            db_session,
-            system_id=open_game.system_id,
-            vtt_id=open_game.vtt_id,
-            type="oneshot",
-            status="open",
-        )
-        other.players.append(player)
-        open_game.players.append(player)
-        db_session.flush()
-        response = client.get(f"/annonces/{open_game.slug}/")
-        body = response.data.decode()
-        tip = body[body.index(f'aria-hidden="true">{player.name}</span>') :]
-        for line in ("· 1 OS", "· 0 campagne", "· 0 session jouée"):
-            assert line in tip
-
-    def test_follow_button_shown_to_non_participant(
-        self, logged_in_user, mock_discord_lookups, db_session, open_game
-    ):
-        open_game.open_to_viewers = True
-        db_session.flush()
-        response = logged_in_user.get(f"/annonces/{open_game.slug}/")
-        body = response.data.decode()
-        assert "Suivre en tant que spectateur" in body
-
-    def test_follow_button_hidden_when_flag_off(
-        self, logged_in_user, mock_discord_lookups, db_session, open_game
-    ):
-        response = logged_in_user.get(f"/annonces/{open_game.slug}/")
-        body = response.data.decode()
-        assert "Suivre en tant que spectateur" not in body
-
-    def test_follow_button_hidden_for_gm(
-        self, logged_in_admin, mock_discord_lookups, db_session, open_game
-    ):
-        open_game.open_to_viewers = True
-        db_session.flush()
-        response = logged_in_admin.get(f"/annonces/{open_game.slug}/")
-        body = response.data.decode()
-        assert "Suivre en tant que spectateur" not in body
-
-    def test_follow_button_hidden_for_registered_player(
-        self, logged_in_user, mock_discord_lookups, db_session, open_game, regular_user
-    ):
-        open_game.open_to_viewers = True
-        open_game.players.append(regular_user)
-        db_session.flush()
-        response = logged_in_user.get(f"/annonces/{open_game.slug}/")
-        body = response.data.decode()
-        assert "Suivre en tant que spectateur" not in body
-
-
 # -- Game Status -----------------------------------------------------------
-
-
-class TestGameStatus:
-    """POST /annonces/<slug>/statut/ — change game status."""
-
-    def test_close_game(
-        self,
-        logged_in_admin,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-    ):
-        response = logged_in_admin.post(
-            f"/annonces/{open_game.slug}/statut/",
-            data={"status": "closed"},
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Complet" in body
-        assert f"Annonce {open_game.name} fermée." in body
-
-    def test_gm_notifies_players(
-        self,
-        logged_in_admin,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-    ):
-        """The game's GM can post a notification to the channel."""
-        open_game.role = "role_123"
-        open_game.channel = "channel_123"
-        db_session.commit()
-
-        response = logged_in_admin.post(
-            f"/annonces/{open_game.slug}/notifier/",
-            data={"notifyMessage": "Rendez-vous ce soir !"},
-            follow_redirects=True,
-        )
-
-        assert response.status_code == 200
-        assert "Joueur·euses notifié·es." in response.data.decode()
-        mock_discord_service.send_message.assert_called_once()
-
-    def test_notify_without_channel_flashes_specific_error(
-        self,
-        logged_in_admin,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-    ):
-        """Notifying a game with no Discord channel gives its own message.
-
-        Regression test: this ``ValidationError`` (field="channel") used to
-        be indistinguishable from an empty message and always flashed "Le
-        message de notification est vide.", which was misleading here.
-        """
-        assert open_game.channel is None
-
-        response = logged_in_admin.post(
-            f"/annonces/{open_game.slug}/notifier/",
-            data={"notifyMessage": "Rendez-vous ce soir !"},
-            follow_redirects=True,
-        )
-
-        assert response.status_code == 200
-        body = html.unescape(response.data.decode())
-        assert "n'a pas de salon Discord associé" in body
-        assert "Le message de notification est vide." not in body
-
-    def test_non_owner_cannot_notify(
-        self,
-        logged_in_gm,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-    ):
-        """A GM who does not own the game cannot notify its players."""
-        open_game.channel = "channel_123"
-        db_session.commit()
-
-        response = logged_in_gm.post(
-            f"/annonces/{open_game.slug}/notifier/",
-            data={"notifyMessage": "Coucou"},
-        )
-
-        assert response.status_code == 403
-        mock_discord_service.send_message.assert_not_called()
-
-    def test_reopen_game(
-        self,
-        logged_in_admin,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        closed_game,
-    ):
-        response = logged_in_admin.post(
-            f"/annonces/{closed_game.slug}/statut/",
-            data={"status": "open"},
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert f"Annonce {closed_game.name} ouverte." in body
-
-    def test_archive_game_with_trophies(
-        self,
-        logged_in_admin,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-    ):
-        # A published game with no session held yet has award_trophies forced
-        # off (see GameService.archive) — give it one so this "with trophies"
-        # case actually exercises the awarding path.
-        GameSessionFactory(db_session, game_id=open_game.id)
-
-        response = logged_in_admin.post(
-            f"/annonces/{open_game.slug}/statut/",
-            data={"status": "archived", "award_trophies": "on"},
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Archivée" in body
-        assert "Badges distribués." in body
-
-    def test_archive_game_without_trophies(
-        self,
-        logged_in_admin,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-    ):
-        response = logged_in_admin.post(
-            f"/annonces/{open_game.slug}/statut/",
-            data={"status": "archived"},
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Archivée" in body
-        assert "Badges non-distribués." in body
-
-    def test_delete_draft_game(
-        self,
-        logged_in_admin,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        draft_game,
-    ):
-        response = logged_in_admin.post(
-            f"/annonces/{draft_game.slug}/statut/",
-            data={"status": "deleted"},
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Annonce supprimée avec succès." in body
-
-    def test_publish_draft_game(
-        self,
-        logged_in_admin,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        draft_game,
-    ):
-        # Give the draft a future date so the past-date publish guard doesn't fire.
-        draft_game.date = datetime.now() + timedelta(days=30)
-        db_session.commit()
-        response = logged_in_admin.post(
-            f"/annonces/{draft_game.slug}/statut/",
-            data={"status": "publish"},
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert (
-            "Annonce publiée. Le salon Discord et l&#39;annonce sont en cours de création." in body
-        )
-
-    def test_publish_draft_game_blocked_by_can_post_games(
-        self,
-        logged_in_admin,
-        admin_user,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        draft_game,
-    ):
-        """Publishing via the status-change route flashes, not 500s, when blocked.
-
-        Regression test: unlike the other ``publish()`` call sites in this
-        module, ``_handle_publish`` didn't used to catch
-        ``GamePostingBlockedError``, so this specific route (draft → open via
-        POST /annonces/<slug>/statut/) would 500 instead of flashing the
-        usual French message.
-        """
-        admin_user.can_post_games = False
-        draft_game.date = datetime.now() + timedelta(days=30)
-        db_session.commit()
-
-        response = logged_in_admin.post(
-            f"/annonces/{draft_game.slug}/statut/",
-            data={"status": "publish"},
-            follow_redirects=True,
-        )
-        body = html.unescape(response.data.decode())
-        assert response.status_code == 200
-        assert "n'êtes pas autorisé" in body
-        db_session.refresh(draft_game)
-        assert draft_game.status == "draft"
-
-    def test_gm_can_close_own_game(
-        self,
-        logged_in_gm,
-        gm_user,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        default_system,
-        default_vtt,
-    ):
-        """A GM (non-admin) can change the status of their own game."""
-        game = GameFactory(
-            db_session,
-            status="open",
-            gm_id=gm_user.id,
-            system_id=default_system.id,
-            vtt_id=default_vtt.id,
-        )
-        response = logged_in_gm.post(
-            f"/annonces/{game.slug}/statut/",
-            data={"status": "closed"},
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert f"Annonce {game.name} fermée." in body
-
-    def test_gm_cannot_close_others_game(
-        self,
-        logged_in_gm,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-    ):
-        """A GM (non-admin) cannot change the status of another GM's game."""
-        response = logged_in_gm.post(
-            f"/annonces/{open_game.slug}/statut/",
-            data={"status": "closed"},
-        )
-        assert response.status_code == 403
 
 
 # -- Game Edit -------------------------------------------------------------
@@ -803,15 +348,9 @@ class TestGameEdit:
             name=draft_game.name,
             complement="New complement text",
         )
-        response = logged_in_admin.post(
-            f"/annonces/{draft_game.slug}/editer/",
-            data=data,
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Annonce modifiée." in body
-        assert "New complement text" in body
+        response = logged_in_admin.post(f"/annonces/{draft_game.slug}/editer/", data=data)
+        assert _redirected_game(response).complement == "New complement text"
+        assert "Annonce modifiée." in _flashed(logged_in_admin)
 
     def test_edit_sets_open_to_viewers(
         self,
@@ -855,14 +394,9 @@ class TestGameEdit:
             name=draft_game.name,
             action="open-silent",
         )
-        response = logged_in_admin.post(
-            f"/annonces/{draft_game.slug}/editer/",
-            data=data,
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Annonce modifiée et ouverte." in body
+        response = logged_in_admin.post(f"/annonces/{draft_game.slug}/editer/", data=data)
+        assert _redirected_game(response).status == "closed"
+        assert any(m.startswith("Annonce modifiée et ouverte.") for m in _flashed(logged_in_admin))
 
     def test_non_owner_gm_cannot_edit_game(
         self,
@@ -903,38 +437,6 @@ class TestGameEdit:
 
 class TestGameBranch:
     """GET/POST /annonces/<slug>/brancher/ — branch a campaign into a one-shot."""
-
-    def test_branch_link_shown_for_open_campaign(
-        self, logged_in_admin, mock_discord_lookups, db_session, open_campaign
-    ):
-        response = logged_in_admin.get(f"/annonces/{open_campaign.slug}/")
-        body = response.data.decode()
-        assert "branchButton" in body
-        assert "One-shot ponctuel" in body
-        assert "cloneButton" not in body
-
-    def test_branch_link_hidden_for_oneshot(
-        self, logged_in_admin, mock_discord_lookups, db_session, open_game
-    ):
-        response = logged_in_admin.get(f"/annonces/{open_game.slug}/")
-        body = response.data.decode()
-        assert "branchButton" not in body
-        assert "cloneButton" in body
-
-    def test_branch_link_hidden_for_draft_campaign(
-        self, logged_in_admin, mock_discord_lookups, db_session, default_system, default_vtt
-    ):
-        draft_campaign = GameFactory(
-            db_session,
-            type="campaign",
-            status="draft",
-            system_id=default_system.id,
-            vtt_id=default_vtt.id,
-        )
-        response = logged_in_admin.get(f"/annonces/{draft_campaign.slug}/")
-        body = response.data.decode()
-        assert "branchButton" not in body
-        assert "cloneButton" in body
 
     def test_get_branch_form(
         self, logged_in_admin, mock_discord_lookups, db_session, open_campaign
@@ -990,12 +492,11 @@ class TestGameBranch:
     def test_get_branch_form_rejects_oneshot(
         self, logged_in_admin, mock_discord_lookups, db_session, open_game
     ):
-        response = logged_in_admin.get(
-            f"/annonces/{open_game.slug}/brancher/", follow_redirects=True
+        response = logged_in_admin.get(f"/annonces/{open_game.slug}/brancher/")
+        assert response.location == f"/annonces/{open_game.slug}/"
+        assert "Seule une campagne publiée peut être branchée en one-shot." in _flashed(
+            logged_in_admin
         )
-        body = html.unescape(response.data.decode())
-        assert response.status_code == 200
-        assert "Seule une campagne publiée peut être branchée en one-shot." in body
 
     def test_get_branch_form_rejects_draft_campaign(
         self, logged_in_admin, mock_discord_lookups, db_session, default_system, default_vtt
@@ -1007,11 +508,11 @@ class TestGameBranch:
             system_id=default_system.id,
             vtt_id=default_vtt.id,
         )
-        response = logged_in_admin.get(
-            f"/annonces/{draft_campaign.slug}/brancher/", follow_redirects=True
+        response = logged_in_admin.get(f"/annonces/{draft_campaign.slug}/brancher/")
+        assert response.location == f"/annonces/{draft_campaign.slug}/"
+        assert "Seule une campagne publiée peut être branchée en one-shot." in _flashed(
+            logged_in_admin
         )
-        body = html.unescape(response.data.decode())
-        assert "Seule une campagne publiée peut être branchée en one-shot." in body
 
     def test_get_branch_form_rejects_archived_campaign(
         self, logged_in_admin, mock_discord_lookups, db_session, default_system, default_vtt
@@ -1023,11 +524,11 @@ class TestGameBranch:
             system_id=default_system.id,
             vtt_id=default_vtt.id,
         )
-        response = logged_in_admin.get(
-            f"/annonces/{archived_campaign.slug}/brancher/", follow_redirects=True
+        response = logged_in_admin.get(f"/annonces/{archived_campaign.slug}/brancher/")
+        assert response.location == f"/annonces/{archived_campaign.slug}/"
+        assert "Seule une campagne publiée peut être branchée en one-shot." in _flashed(
+            logged_in_admin
         )
-        body = html.unescape(response.data.decode())
-        assert "Seule une campagne publiée peut être branchée en one-shot." in body
 
     def test_branch_creates_closed_oneshot_with_resources(
         self,
@@ -1047,14 +548,12 @@ class TestGameBranch:
             type="oneshot",
             gm_id=TEST_ADMIN_USER_ID,
         )
-        response = logged_in_admin.post(
-            f"/annonces/{open_campaign.slug}/brancher/",
-            data=data,
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "créé" in body
+        response = logged_in_admin.post(f"/annonces/{open_campaign.slug}/brancher/", data=data)
+        new_game = _redirected_game(response)
+        # The page then offers to carry the campaign's players over.
+        assert parse_qs(urlsplit(response.location).query) == {"branch_from": [open_campaign.slug]}
+        assert new_game.status == "closed"
+        assert "One-shot « Session de rattrapage » créé." in _flashed(logged_in_admin)
         game_service.outbox.drain()
         mock_discord_service.create_role.assert_called_once()
         mock_discord_service.create_channel.assert_called_once()
@@ -1076,13 +575,11 @@ class TestGameBranch:
         default_vtt,
     ):
         data = _game_form_data(default_system.id, default_vtt.id, type="oneshot")
-        response = logged_in_admin.post(
-            f"/annonces/{open_game.slug}/brancher/",
-            data=data,
-            follow_redirects=True,
+        response = logged_in_admin.post(f"/annonces/{open_game.slug}/brancher/", data=data)
+        assert response.location == f"/annonces/{open_game.slug}/"
+        assert "Seule une campagne publiée peut être branchée en one-shot." in _flashed(
+            logged_in_admin
         )
-        body = html.unescape(response.data.decode())
-        assert "Seule une campagne publiée peut être branchée en one-shot." in body
 
     def test_branch_gm_only(
         self,
@@ -1139,774 +636,20 @@ class TestGameBranch:
         game = db_session.query(Game).filter_by(name="Spoofed Branch").one()
         assert game.gm_id == TEST_GM_USER_ID
 
-    def test_branch_roster_modal_shown_after_creation(
-        self,
-        logged_in_admin,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_campaign,
-        regular_user,
-        default_system,
-        default_vtt,
-    ):
-        open_campaign.players.append(regular_user)
-        db_session.flush()
-
-        data = _game_form_data(
-            default_system.id,
-            default_vtt.id,
-            name="Session de rattrapage",
-            type="oneshot",
-            gm_id=TEST_ADMIN_USER_ID,
-        )
-        response = logged_in_admin.post(
-            f"/annonces/{open_campaign.slug}/brancher/",
-            data=data,
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert '<dialog id="branchRosterModal"' in body
-        assert "Reporter les joueur" in body
-        assert regular_user.name in body
-
-    def test_branch_roster_not_shown_for_other_visitors(
-        self, logged_in_user, mock_discord_lookups, db_session, open_game
-    ):
-        """The ?branch_from= query param is ignored for anyone but the game's GM/admin."""
-        response = logged_in_user.get(f"/annonces/{open_game.slug}/?branch_from={open_game.slug}")
-        body = response.data.decode()
-        # The auto-open script is always present (harmless no-op via getElementById);
-        # what must be absent is the modal's own markup.
-        assert '<dialog id="branchRosterModal"' not in body
-
-    def test_confirm_branch_roster_carries_checked_players(
-        self,
-        logged_in_admin,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_campaign,
-        regular_user,
-        default_system,
-        default_vtt,
-    ):
-        open_campaign.players.append(regular_user)
-        db_session.flush()
-
-        new_game = GameFactory(
-            db_session,
-            type="oneshot",
-            status="closed",
-            gm_id=TEST_ADMIN_USER_ID,
-            system_id=default_system.id,
-            vtt_id=default_vtt.id,
-            channel="mock_channel_id",
-        )
-
-        response = logged_in_admin.post(
-            f"/annonces/{new_game.slug}/brancher/roster/{open_campaign.slug}/",
-            data={
-                "csrf_token": "test",
-                "known_players": regular_user.id,
-                regular_user.id: "on",
-            },
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "reportée" in body
-        db_session.refresh(new_game)
-        assert regular_user in new_game.players
-
-    def test_confirm_branch_roster_skips_unchecked_players(
-        self,
-        logged_in_admin,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_campaign,
-        regular_user,
-        default_system,
-        default_vtt,
-    ):
-        open_campaign.players.append(regular_user)
-        db_session.flush()
-
-        new_game = GameFactory(
-            db_session,
-            type="oneshot",
-            status="closed",
-            gm_id=TEST_ADMIN_USER_ID,
-            system_id=default_system.id,
-            vtt_id=default_vtt.id,
-            channel="mock_channel_id",
-        )
-
-        response = logged_in_admin.post(
-            f"/annonces/{new_game.slug}/brancher/roster/{open_campaign.slug}/",
-            data={
-                "csrf_token": "test",
-                "known_players": regular_user.id,
-                # regular_user's checkbox intentionally omitted (unchecked).
-            },
-            follow_redirects=True,
-        )
-        assert response.status_code == 200
-        db_session.refresh(new_game)
-        assert regular_user not in new_game.players
-
 
 # -- Player Registration --------------------------------------------------
-
-
-class TestPlayerRegistration:
-    """POST /annonces/<slug>/inscription/ — player self-registration."""
-
-    def test_player_registers(
-        self,
-        logged_in_user,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-    ):
-        response = logged_in_user.post(
-            f"/annonces/{open_game.slug}/inscription/",
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Vous êtes inscrit·e." in body
-
-    def test_registration_grants_access_through_the_outbox(
-        self,
-        logged_in_user,
-        regular_user,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-    ):
-        """The request only enqueues the role grant; the drain performs it."""
-        open_game.role = "role_123"
-        open_game.channel = "channel_123"
-        db_session.commit()
-
-        logged_in_user.post(f"/annonces/{open_game.slug}/inscription/")
-
-        tasks = DiscordTaskRepository().list_for_game(open_game.id)
-        assert [t.task_type for t in tasks] == ["grant_game_access", "game_embed"]
-        mock_discord_service.add_role_to_user.assert_not_called()
-
-        game_service.outbox.drain()
-
-        mock_discord_service.add_role_to_user.assert_called_once_with(regular_user.id, "role_123")
-
-    def test_gm_cannot_register_own_game(
-        self,
-        logged_in_admin,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-    ):
-        response = logged_in_admin.post(
-            f"/annonces/{open_game.slug}/inscription/",
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Vous ne pouvez pas vous inscrire à votre propre partie." in body
-
-    def test_cannot_register_closed_game(
-        self,
-        logged_in_user,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        closed_game,
-    ):
-        # Commit to release the savepoint so the service-level rollback
-        # (on GameClosedError) cannot undo the factory-created game.
-        db_session.commit()
-        response = logged_in_user.post(
-            f"/annonces/{closed_game.slug}/inscription/",
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "La partie est fermée aux inscriptions." in body
-
-    def test_cannot_register_with_schedule_conflict(
-        self,
-        logged_in_user,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-        default_system,
-        default_vtt,
-        regular_user,
-        admin_user,
-    ):
-        other_game = GameFactory(
-            db_session,
-            gm_id=admin_user.id,
-            system_id=default_system.id,
-            vtt_id=default_vtt.id,
-            status="open",
-        )
-        other_game.players.append(regular_user)
-        # Commit to release the savepoint so the service-level rollback
-        # (on ScheduleConflictError) cannot undo the factory-created game.
-        db_session.commit()
-
-        response = logged_in_user.post(
-            f"/annonces/{open_game.slug}/inscription/",
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Vous avez déjà une partie prévue à cette date et heure." in body
-
-    def test_cannot_register_with_schedule_conflict_via_gm_game(
-        self,
-        logged_in_user,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-        default_system,
-        default_vtt,
-        regular_user,
-    ):
-        # regular_user GMs another game overlapping open_game's schedule — this
-        # must be caught too, not just games they're already a player in.
-        GameFactory(
-            db_session,
-            gm_id=regular_user.id,
-            system_id=default_system.id,
-            vtt_id=default_vtt.id,
-            status="open",
-        )
-        # Commit to release the savepoint so the service-level rollback
-        # (on ScheduleConflictError) cannot undo the factory-created game.
-        db_session.commit()
-
-        response = logged_in_user.post(
-            f"/annonces/{open_game.slug}/inscription/",
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Vous avez déjà une partie prévue à cette date et heure." in body
-
-    def test_registration_auto_closes_full_game(
-        self,
-        logged_in_user,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        default_system,
-        default_vtt,
-    ):
-        game = GameFactory(
-            db_session,
-            status="open",
-            party_size=1,
-            system_id=default_system.id,
-            vtt_id=default_vtt.id,
-        )
-        response = logged_in_user.post(
-            f"/annonces/{game.slug}/inscription/",
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Vous êtes inscrit·e." in body
-        assert "Complet" in body
 
 
 # -- GM Player Management -------------------------------------------------
 
 
-class TestGMPlayerManagement:
-    """POST /annonces/<slug>/gerer/ — GM adds/removes players."""
-
-    def test_gm_adds_player(
-        self,
-        logged_in_admin,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-        regular_user,
-    ):
-        response = logged_in_admin.post(
-            f"/annonces/{open_game.slug}/gerer/",
-            data={"action": "add", "discord_id": regular_user.id},
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Liste des joueur·euses mise à jour." in body
-
-    def test_gm_removes_all_players(
-        self,
-        logged_in_admin,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-        regular_user,
-    ):
-        open_game.players.append(regular_user)
-        db_session.flush()
-
-        response = logged_in_admin.post(
-            f"/annonces/{open_game.slug}/gerer/",
-            data={"action": "manage", "known_players": str(regular_user.id)},
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert body.count("Libre") == open_game.party_size
-
-    def test_gm_removes_unchecked_known_player(
-        self,
-        logged_in_admin,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-        regular_user,
-    ):
-        """A shown player left unchecked is unregistered."""
-        open_game.players.append(regular_user)
-        db_session.flush()
-
-        # known_players lists the player, but no checkbox came back for them.
-        logged_in_admin.post(
-            f"/annonces/{open_game.slug}/gerer/",
-            data={"action": "manage", "known_players": str(regular_user.id)},
-            follow_redirects=True,
-        )
-        assert regular_user not in open_game.players
-
-    def test_manage_does_not_remove_player_registered_after_modal_opened(
-        self,
-        logged_in_admin,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-        regular_user,
-        admin_user,
-    ):
-        """A player absent from the modal snapshot is never unregistered.
-
-        Simulates the race: the GM's modal only knew about ``regular_user`` (kept
-        checked), while ``admin_user`` registered afterwards and so is absent from
-        ``known_players``. ``admin_user`` must survive the submission.
-        """
-        open_game.players.append(regular_user)
-        open_game.players.append(admin_user)
-        db_session.flush()
-
-        logged_in_admin.post(
-            f"/annonces/{open_game.slug}/gerer/",
-            data={
-                "action": "manage",
-                "known_players": str(regular_user.id),
-                str(regular_user.id): "on",
-            },
-            follow_redirects=True,
-        )
-
-        assert regular_user in open_game.players
-        assert admin_user in open_game.players
-
-    def test_non_owner_gm_cannot_manage_players(
-        self,
-        logged_in_gm,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-    ):
-        """A GM who is not the game owner (and not admin) cannot manage players."""
-        response = logged_in_gm.post(
-            f"/annonces/{open_game.slug}/gerer/",
-            data={"action": "manage"},
-            follow_redirects=True,
-        )
-        body = html.unescape(response.data.decode())
-        assert response.status_code == 200
-        assert "Vous n'êtes pas autorisé·e à faire cette action." in body
-
-
 # -- Game Sessions ---------------------------------------------------------
-
-
-class TestGameSessions:
-    """Session CRUD on games."""
-
-    def test_add_session(
-        self,
-        logged_in_admin,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-    ):
-        response = logged_in_admin.post(
-            f"/annonces/{open_game.slug}/sessions/ajouter/",
-            data={"date_start": "2025-07-07 20:00", "date_end": "2025-07-07 23:00"},
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert 'data-start-date="2025-07-07"' in body
-
-    def test_add_session_rejects_invalid_dates(
-        self,
-        logged_in_admin,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-    ):
-        response = logged_in_admin.post(
-            f"/annonces/{open_game.slug}/sessions/ajouter/",
-            data={"date_start": "2025-07-07 23:00", "date_end": "2025-07-07 20:00"},
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Dates de session invalides" in body
-
-    def test_add_session_rejects_malformed_date(
-        self,
-        logged_in_admin,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-    ):
-        """A malformed date string doesn't 500 — it flashes and redirects."""
-        response = logged_in_admin.post(
-            f"/annonces/{open_game.slug}/sessions/ajouter/",
-            data={"date_start": "not-a-date", "date_end": "2025-07-07 23:00"},
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Dates de session invalides" in body
-        assert [s for s in db_session.get(type(open_game), open_game.id).sessions] == []
-
-    def test_add_session_rejects_over_max_duration(
-        self,
-        logged_in_admin,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-    ):
-        """A session longer than 24h (e.g. an end-date typo) is rejected and not stored."""
-        response = logged_in_admin.post(
-            f"/annonces/{open_game.slug}/sessions/ajouter/",
-            # 48h span — mimics a wrong end day/year.
-            data={"date_start": "2025-07-07 20:00", "date_end": "2025-07-09 20:00"},
-            follow_redirects=True,
-        )
-        assert response.status_code == 200
-        assert "Dates de session invalides" in response.data.decode()
-        # Nothing must have been persisted for this game.
-        assert [s for s in db_session.get(type(open_game), open_game.id).sessions] == []
-
-    def test_edit_session(
-        self,
-        logged_in_admin,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-    ):
-        gs = GameSessionFactory(db_session, game_id=open_game.id)
-        response = logged_in_admin.post(
-            f"/annonces/{open_game.slug}/sessions/{gs.id}/editer/",
-            data={"date_start": "2025-08-01 20:00", "date_end": "2025-08-01 23:00"},
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert 'data-start-date="2025-08-01"' in body
-
-    def test_edit_session_rejects_invalid_dates(
-        self,
-        logged_in_admin,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-    ):
-        gs = GameSessionFactory(db_session, game_id=open_game.id)
-        response = logged_in_admin.post(
-            f"/annonces/{open_game.slug}/sessions/{gs.id}/editer/",
-            data={"date_start": "2025-08-01 23:00", "date_end": "2025-08-01 20:00"},
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Dates de session invalides" in body
-
-    def test_edit_session_rejects_malformed_date(
-        self,
-        logged_in_admin,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-    ):
-        """A malformed date string doesn't 500 — it flashes and redirects."""
-        gs = GameSessionFactory(db_session, game_id=open_game.id)
-        original_start = gs.start
-        response = logged_in_admin.post(
-            f"/annonces/{open_game.slug}/sessions/{gs.id}/editer/",
-            data={"date_start": "not-a-date", "date_end": "2025-08-01 23:00"},
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Dates de session invalides" in body
-        db_session.refresh(gs)
-        assert gs.start == original_start
-
-    def test_remove_session(
-        self,
-        logged_in_admin,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-    ):
-        gs = GameSessionFactory(db_session, game_id=open_game.id)
-        response = logged_in_admin.post(
-            f"/annonces/{open_game.slug}/sessions/{gs.id}/supprimer/",
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Session supprimée." in body
-
-    def test_non_owner_gm_cannot_edit_session(
-        self,
-        logged_in_gm,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-    ):
-        """A GM (non-admin, non-owner) cannot edit another GM's game session."""
-        gs = GameSessionFactory(db_session, game_id=open_game.id)
-        original_start = gs.start
-        response = logged_in_gm.post(
-            f"/annonces/{open_game.slug}/sessions/{gs.id}/editer/",
-            data={"date_start": "2025-08-01 20:00", "date_end": "2025-08-01 23:00"},
-        )
-        assert response.status_code == 403
-        db_session.refresh(gs)
-        assert gs.start == original_start
-
-    def test_non_owner_gm_cannot_remove_session(
-        self,
-        logged_in_gm,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-    ):
-        """A GM (non-admin, non-owner) cannot remove another GM's game session."""
-        gs = GameSessionFactory(db_session, game_id=open_game.id)
-        response = logged_in_gm.post(
-            f"/annonces/{open_game.slug}/sessions/{gs.id}/supprimer/",
-        )
-        assert response.status_code == 403
-        assert db_session.get(type(gs), gs.id) is not None
-
-    def test_cannot_edit_another_games_session_via_own_slug(
-        self,
-        logged_in_gm,
-        gm_user,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-        default_system,
-        default_vtt,
-    ):
-        """A GM authorized on their own game can't edit another game's session (IDOR).
-
-        Even though the GM is authorized on ``own_game``, passing the
-        ``session_id`` of a session belonging to ``open_game`` (someone
-        else's game) must 404, not silently edit it.
-        """
-        own_game = GameFactory(
-            db_session,
-            status="open",
-            gm_id=gm_user.id,
-            system_id=default_system.id,
-            vtt_id=default_vtt.id,
-        )
-        foreign_gs = GameSessionFactory(db_session, game_id=open_game.id)
-        original_start = foreign_gs.start
-
-        response = logged_in_gm.post(
-            f"/annonces/{own_game.slug}/sessions/{foreign_gs.id}/editer/",
-            data={"date_start": "2025-08-01 20:00", "date_end": "2025-08-01 23:00"},
-        )
-        assert response.status_code == 404
-        db_session.refresh(foreign_gs)
-        assert foreign_gs.start == original_start
-
-    def test_cannot_remove_another_games_session_via_own_slug(
-        self,
-        logged_in_gm,
-        gm_user,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-        default_system,
-        default_vtt,
-    ):
-        """A GM authorized on their own game can't delete another game's session (IDOR)."""
-        own_game = GameFactory(
-            db_session,
-            status="open",
-            gm_id=gm_user.id,
-            system_id=default_system.id,
-            vtt_id=default_vtt.id,
-        )
-        foreign_gs = GameSessionFactory(db_session, game_id=open_game.id)
-
-        response = logged_in_gm.post(
-            f"/annonces/{own_game.slug}/sessions/{foreign_gs.id}/supprimer/",
-        )
-        assert response.status_code == 404
-        assert db_session.get(type(foreign_gs), foreign_gs.id) is not None
 
 
 # -- Game Alert ------------------------------------------------------------
 
 
-class TestGameAlert:
-    """POST /annonces/<slug>/alert/ — report/alert on a game."""
-
-    def test_registered_player_sends_alert(
-        self,
-        logged_in_user,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-        regular_user,
-    ):
-        open_game.players.append(regular_user)
-        db_session.flush()
-
-        response = logged_in_user.post(
-            f"/annonces/{open_game.slug}/alert/",
-            data={"alertMessage": "Le MJ ne vient plus."},
-            follow_redirects=True,
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Signalement effectué." in body
-
-    def test_unrelated_user_cannot_alert(
-        self,
-        logged_in_user,
-        mock_discord_lookups,
-        mock_csrf,
-        mock_discord_service,
-        db_session,
-        open_game,
-    ):
-        response = logged_in_user.post(
-            f"/annonces/{open_game.slug}/alert/",
-            data={"alertMessage": "Spam alert"},
-        )
-        assert response.status_code == 403
-
-
 # -- Follow as viewer -------------------------------------------------------
-
-
-class TestFollowGame:
-    """POST /annonces/<slug>/suivre/ — follow/unfollow a game as a viewer."""
-
-    def test_requires_login(self, client, mock_csrf, db_session, open_game):
-        open_game.open_to_viewers = True
-        db_session.flush()
-        response = client.post(f"/annonces/{open_game.slug}/suivre/")
-        assert response.status_code in (302, 303)
-
-    def test_user_can_follow_then_unfollow(
-        self, logged_in_user, mock_discord_lookups, mock_csrf, db_session, open_game
-    ):
-        open_game.open_to_viewers = True
-        db_session.flush()
-
-        follow_response = logged_in_user.post(
-            f"/annonces/{open_game.slug}/suivre/", follow_redirects=True
-        )
-        assert "Vous suivez maintenant cette annonce." in follow_response.data.decode()
-
-        unfollow_response = logged_in_user.post(
-            f"/annonces/{open_game.slug}/suivre/", follow_redirects=True
-        )
-        assert "Vous ne suivez plus cette annonce." in unfollow_response.data.decode()
-
-    def test_cannot_follow_when_not_open_to_viewers(
-        self, logged_in_user, mock_discord_lookups, mock_csrf, db_session, open_game
-    ):
-        response = logged_in_user.post(
-            f"/annonces/{open_game.slug}/suivre/", follow_redirects=True
-        )
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Impossible de suivre cette annonce." in body
 
 
 # -- Game Form Access ------------------------------------------------------
@@ -2063,67 +806,3 @@ class TestGameSearch:
 
 
 # -- Discord status (asynchronous publish) ------------------------------------
-
-
-class TestDiscordStatus:
-    """The game page's channel link while the publish's Discord setup is queued."""
-
-    @staticmethod
-    def _queue_setup(db_session, game):
-        from core.services.discord_outbox import DiscordOutboxService
-
-        game.channel = None
-        DiscordOutboxService().enqueue_game_setup(game, setup=True, announce=True)
-        db_session.commit()
-
-    def test_pending_setup_shows_polled_placeholder(
-        self, logged_in_admin, mock_discord_lookups, db_session, open_game
-    ):
-        self._queue_setup(db_session, open_game)
-
-        body = logged_in_admin.get(f"/annonces/{open_game.slug}/").data.decode()
-
-        assert "Salon Discord en cours de création" in body
-        assert f'data-src="/annonces/{open_game.slug}/statut-discord/"' in body
-        assert 'aria-live="polite"' in body
-        assert 'id="channel-btn"' not in body
-        # Rendered hidden, revealed by discord-status.js once the setup is done.
-        assert "hidden data-needs-channel" in body  # Notifier
-        assert "hidden data-needs-unannounced" in body  # Publier
-
-    def test_done_setup_shows_channel_link(
-        self, logged_in_admin, mock_discord_lookups, db_session, open_game
-    ):
-        open_game.channel = "123456789012345678"
-        db_session.commit()
-
-        body = logged_in_admin.get(f"/annonces/{open_game.slug}/").data.decode()
-
-        assert 'id="channel-btn"' in body
-        assert "123456789012345678" in body
-        assert "statut-discord" not in body
-
-    def test_fragment_reports_pending_then_link(
-        self, logged_in_admin, mock_discord_lookups, db_session, open_game
-    ):
-        self._queue_setup(db_session, open_game)
-        url = f"/annonces/{open_game.slug}/statut-discord/"
-
-        assert 'data-discord-sync="pending"' in logged_in_admin.get(url).data.decode()
-
-        from core.models import DiscordTask
-
-        for task in db_session.query(DiscordTask).filter_by(game_id=open_game.id):
-            task.status = "done"
-        open_game.channel = "123456789012345678"
-        db_session.commit()
-        body = logged_in_admin.get(url).data.decode()
-
-        assert 'data-discord-sync="done"' in body
-        assert 'id="channel-btn"' in body
-
-    def test_fragment_refused_to_non_member(
-        self, logged_in_gm, mock_discord_lookups, db_session, open_game
-    ):
-        response = logged_in_gm.get(f"/annonces/{open_game.slug}/statut-discord/")
-        assert response.status_code == 403

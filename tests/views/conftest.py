@@ -28,8 +28,8 @@ def mock_csrf():
 def mock_discord_service():
     """Mock all DiscordService interactions in game views.
 
-    Patches the game_service singleton's discord attribute and the
-    module-level discord_service singleton used by view functions.
+    Patches the game_service singleton's discord attribute and the outboxes
+    it reaches (its own and its session service's).
     """
     mock = MagicMock()
     mock.create_role.return_value = {"id": "mock_role_id"}
@@ -41,8 +41,7 @@ def mock_discord_service():
     with (
         patch("qm.views.games.game_service.discord", mock),
         patch("qm.views.games.game_service.outbox._discord", mock),
-        patch("qm.views.games.session_service.outbox._discord", mock),
-        patch("qm.views.games.discord_service", mock),
+        patch("qm.views.games.game_service.session_service.outbox._discord", mock),
     ):
         yield mock
 

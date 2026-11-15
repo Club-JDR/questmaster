@@ -1,6 +1,6 @@
 /**
- * Fetch-and-swap of server-rendered Jinja fragments (dashboard panels, a game's
- * Discord status). Exposes window.qmFragment.
+ * Fetch-and-swap of server-rendered Jinja fragments (the dashboard panels).
+ * Exposes window.qmFragment.
  */
 (function () {
   /**

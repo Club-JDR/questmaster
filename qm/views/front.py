@@ -31,6 +31,7 @@ front_bp = Blueprint("front", __name__)
 FRONT_PATHS = (
     "/annonces/",
     "/annonces/evenement/<int:id>/",
+    "/annonces/<slug>/",
     "/mes_annonces/",
     "/mes_parties/",
     "/badges/",

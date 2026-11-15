@@ -11,6 +11,8 @@ export const SESSIONS = 40;
 export interface Seed {
   cookie: { name: string; path: string; secure: boolean };
   tokens: string[];
+  /** The GM's sessions (`asGm` tests): `GM_SESSIONS` in qm/e2e.py. */
+  gmTokens: string[];
   player: { id: string; name: string };
   gm: { id: string; name: string };
   event: { id: number; name: string };
@@ -18,6 +20,8 @@ export interface Seed {
   game: { slug: string; name: string };
   /** Open, a month ahead, outside the event; the player is registered. */
   openGame: { slug: string; name: string };
+  /** The GM's open campaign, no player nor session, reset on each seed (game page). */
+  gmGame: { slug: string; name: string };
 }
 
 /** What `flask e2e-seed` created (written by global-setup.ts). */
@@ -26,29 +30,35 @@ export function seed(): Seed {
 }
 
 /** Take a session no other test has used (exclusive-create claim files: safe across workers). */
-function claimToken(data: Seed): string {
-  mkdirSync(`${STATE_DIR}/claims`, { recursive: true });
-  for (const [index, token] of data.tokens.entries()) {
+function claimToken(tokens: string[], kind: "player" | "gm"): string {
+  mkdirSync(`${STATE_DIR}/claims/${kind}`, { recursive: true });
+  for (const [index, token] of tokens.entries()) {
     try {
-      closeSync(openSync(`${STATE_DIR}/claims/${index}`, "wx"));
+      closeSync(openSync(`${STATE_DIR}/claims/${kind}/${index}`, "wx"));
       return token;
     } catch {
       // Taken by another test: try the next one.
     }
   }
-  throw new Error(`All ${data.tokens.length} E2E sessions are used: raise SESSIONS in fixtures.ts`);
+  throw new Error(
+    `All ${tokens.length} E2E ${kind} sessions are used: raise SESSIONS (fixtures.ts) or GM_SESSIONS (qm/e2e.py)`,
+  );
 }
 
-/** `loggedIn` tests start with the player's refresh cookie, as after a Discord login. */
-export const test = base.extend<{ loggedIn: boolean }>({
+/**
+ * `loggedIn` tests start with the player's refresh cookie, as after a Discord
+ * login; `asGm` ones with the GM's.
+ */
+export const test = base.extend<{ loggedIn: boolean; asGm: boolean }>({
   loggedIn: [false, { option: true }],
-  context: async ({ context, loggedIn, baseURL }, use) => {
-    if (loggedIn) {
+  asGm: [false, { option: true }],
+  context: async ({ context, loggedIn, asGm, baseURL }, use) => {
+    if (loggedIn || asGm) {
       const data = seed();
       await context.addCookies([
         {
           name: data.cookie.name,
-          value: claimToken(data),
+          value: asGm ? claimToken(data.gmTokens, "gm") : claimToken(data.tokens, "player"),
           domain: new URL(baseURL ?? "http://localhost:8100").hostname,
           path: data.cookie.path,
           httpOnly: true,

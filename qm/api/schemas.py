@@ -107,6 +107,32 @@ class ArchiveSchema(Schema):
     award_trophies = fields.Boolean(load_default=True)
 
 
+class GameMessageSchema(Schema):
+    """Body of ``POST /games/<slug>/alert/`` and ``/notify/``: a free-text message.
+
+    Emptiness after trimming and the Discord length limit are the service's.
+    """
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    message = fields.String(required=True, validate=validate.Length(max=4000))
+
+
+class CarryOverSchema(Schema):
+    """Body of ``POST /games/<slug>/players/carry-over/``."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    source_slug = fields.String(required=True, validate=validate.Length(min=1))
+    player_ids = fields.List(fields.String(), required=True)
+
+
 class GameDefaultsSchema(Schema):
     """A GM's game-form defaults (``PUT /users/me/preferences/``).
 
@@ -575,6 +601,8 @@ media_description_schema = MediaDescriptionSchema()
 session_schema = SessionSchema()
 publish_schema = PublishSchema()
 archive_schema = ArchiveSchema()
+game_message_schema = GameMessageSchema()
+carry_over_schema = CarryOverSchema()
 preferences_schema = PreferencesSchema()
 
 

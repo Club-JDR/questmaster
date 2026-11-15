@@ -24,6 +24,13 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Annonces", gameList: "event" },
   },
   {
+    path: "/annonces/:slug/",
+    name: "game",
+    component: () => import("./pages/GamePage.vue"),
+    // Replaced by the game's name once loaded.
+    meta: { title: "Annonce" },
+  },
+  {
     path: "/mes_annonces/",
     name: "my-gm-games",
     component: GamesPage,

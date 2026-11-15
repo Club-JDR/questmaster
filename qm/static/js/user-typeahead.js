@@ -4,7 +4,7 @@
  * backend is unchanged. A raw Discord ID typed by hand is still accepted as a
  * fallback.
  *
- * Markup contract (see game_details.j2, admin/games/edit.html; the Vue front's twin
+ * Markup contract (see admin/games/edit.html; the Vue front's twin
  * is front/shared/components/UserTypeahead.vue):
  *   [data-user-typeahead]
  *     input[role=combobox]            visible search box

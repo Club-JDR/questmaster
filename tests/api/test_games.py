@@ -241,29 +241,6 @@ class TestListGameSessions:
         assert response.status_code == 404
 
 
-class TestListGameEvents:
-    """Tests for GET /api/v1/games/<slug>/events/."""
-
-    @patch("qm.api.games.game_service")
-    def test_returns_events(self, mock_service, api_client, auth_headers_user):
-        """Returns audit trail for a game."""
-        event = MagicMock()
-        event.to_dict.return_value = {
-            "id": 1,
-            "action": "create",
-            "description": "Game created",
-        }
-        game = MagicMock()
-        game.events = [event]
-        mock_service.get_by_slug.return_value = game
-
-        response = api_client.get("/api/v1/games/test-game/events/", headers=auth_headers_user)
-        assert response.status_code == 200
-        data = response.get_json()
-        assert len(data) == 1
-        assert data[0]["action"] == "create"
-
-
 class TestCreateGame:
     """Tests for POST /api/v1/games/."""
 

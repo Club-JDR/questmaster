@@ -68,6 +68,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    /** The error body's `details` (e.g. `field`, `overflow`), `{}` when absent. */
+    readonly details: Record<string, unknown> = {},
   ) {
     super(message);
     this.name = "ApiError";
@@ -81,14 +83,20 @@ let pendingRefresh: Promise<boolean> | null = null;
 async function readError(response: Response): Promise<ApiError> {
   let code = "HTTP_ERROR";
   let message = response.statusText;
+  let details: Record<string, unknown> = {};
   try {
-    const body = (await response.json()) as { code?: string; error?: string };
+    const body = (await response.json()) as {
+      code?: string;
+      error?: string;
+      details?: Record<string, unknown>;
+    };
     code = body.code ?? code;
     message = body.error ?? message;
+    details = body.details ?? details;
   } catch {
     // Not a JSON error body (proxy page, network error page...): keep the status.
   }
-  return new ApiError(response.status, code, message);
+  return new ApiError(response.status, code, message, details);
 }
 
 async function requestRefresh(): Promise<Response> {
@@ -212,6 +220,57 @@ export async function apiPost<P extends PostPath>(
   const url = buildUrl(path, params as Record<string, string | number>);
   const response = await authorizedSend(url, { method: "POST", body });
   return (await response.json()) as PostResponse<P>;
+}
+
+/** A writing HTTP method, as the generated `paths` name them. */
+export type WriteMethod = "post" | "put" | "patch" | "delete";
+
+/** Paths that answer a given writing method. */
+export type WritePath<M extends WriteMethod> = {
+  [P in keyof paths]: paths[P] extends { [K in M]: { responses: unknown } } ? P : never;
+}[keyof paths];
+
+type Operation<P extends keyof paths, M extends WriteMethod> = paths[P] extends {
+  [K in M]: infer O;
+}
+  ? O
+  : never;
+
+/** JSON body of a write's `200`/`201` answer; `void` for a `204`. */
+export type WriteResponse<P extends keyof paths, M extends WriteMethod> =
+  Operation<P, M> extends { responses: { 200: infer R } }
+    ? JsonOf<R>
+    : Operation<P, M> extends { responses: { 201: infer R } }
+      ? JsonOf<R>
+      : void;
+
+/** JSON request body of a write (`undefined` when it takes none). */
+export type WriteBody<P extends keyof paths, M extends WriteMethod> =
+  Operation<P, M> extends { requestBody?: { content: { "application/json": infer B } } }
+    ? B
+    : undefined;
+
+/**
+ * Send a write to an API path (needs a session: the API answers 403 to
+ * anonymous writes).
+ *
+ * @param method - "post", "put", "patch" or "delete".
+ * @param path - Path template from the spec, e.g. `/games/{slug}/sessions/`.
+ * @param params - Values of the template's `{placeholders}`.
+ * @param body - The JSON request body, when the operation takes one.
+ * @returns The parsed JSON answer, or nothing for a `204`.
+ * @throws {ApiError} On a non-2xx answer.
+ */
+export async function apiSend<M extends WriteMethod, P extends WritePath<M>>(
+  method: M,
+  path: P,
+  params: PathParams<P>,
+  body?: WriteBody<P, M>,
+): Promise<WriteResponse<P, M>> {
+  const url = buildUrl(path, params as Record<string, string | number>);
+  const response = await authorizedSend(url, { method: method.toUpperCase(), body });
+  if (response.status === 204) return undefined as WriteResponse<P, M>;
+  return (await response.json()) as WriteResponse<P, M>;
 }
 
 /** Forget the in-memory token (tests, logout). */

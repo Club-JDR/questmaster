@@ -1032,13 +1032,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Game audit trail */
+        /** A game's activity, newest first (GM of the game or admin) */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
-                    slug: string;
+                    slug: components["parameters"]["Slug"];
                 };
                 cookie?: never;
             };
@@ -1053,8 +1053,100 @@ export interface paths {
                         "application/json": components["schemas"]["GameEvent"][];
                     };
                 };
-                /** @description Game not found */
-                404: {
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/games/{slug}/page/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the game details page shows (public)
+         * @description A Bearer token is optional. A draft answers 404 to anyone but its GM and the admins; `channel_url` is only filled in for the GM, admins and players.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: components["parameters"]["Slug"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The game page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GamePage"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/games/{slug}/alert/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a problem to the admins (GM, admins and players of the game)
+         * @description Posted to the admins on Discord; the game's activity records that a report was made, not by whom. An empty message is `VALIDATION_ERROR`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: components["parameters"]["Slug"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["GameMessage"];
+                };
+            };
+            responses: {
+                /** @description Reported */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                /** @description Discord refused the message (`DISCORD_API_ERROR`) */
+                502: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1062,8 +1154,99 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/games/{slug}/notify/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Notify the players in the game channel (GM of the game or admin)
+         * @description Mentions the players. `VALIDATION_ERROR` with `field: channel` when the game has no channel, `MESSAGE_TOO_LONG` (with `details.overflow`) once the mentions are added.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: components["parameters"]["Slug"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["GameMessage"];
+                };
+            };
+            responses: {
+                /** @description Posted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                /** @description Discord refused the message (`DISCORD_API_ERROR`) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/games/{slug}/players/carry-over/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Carry a campaign's players over to the one-shot branched off it (GM or admin)
+         * @description The roster step of "One-shot ponctuel". Only the source game's players are registered (other ids are ignored), past the capacity, status and schedule checks; someone already registered is skipped.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: components["parameters"]["Slug"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CarryOver"];
+                };
+            };
+            responses: {
+                200: components["responses"]["GameDetail"];
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -5100,18 +5283,183 @@ export interface components {
          *       "action": "register",
          *       "game_id": 412,
          *       "description": "Inscription de Jadow.",
-         *       "user_id": "234567890123456789"
+         *       "user_id": "234567890123456789",
+         *       "user": {
+         *         "id": "234567890123456789",
+         *         "name": "Jadow",
+         *         "avatar": "/static/img/avatar.webp"
+         *       }
          *     }
          */
         GameEvent: {
-            id?: number;
+            id: number;
             /** Format: date-time */
-            timestamp?: string;
+            timestamp: string;
             /** @enum {string} */
-            action?: "create" | "edit" | "delete" | "create-session" | "edit-session" | "delete-session" | "register" | "unregister" | "alert";
-            game_id?: number;
-            description?: string;
-            user_id?: string | null;
+            action: "create" | "edit" | "delete" | "create-session" | "edit-session" | "delete-session" | "register" | "unregister" | "alert";
+            game_id: number;
+            description: string | null;
+            user_id: string | null;
+            /** @description Who acted (for a registration, who registered); null for a report */
+            user: components["schemas"]["PublicUser"] | null;
+        };
+        /**
+         * @description Someone's experience with a system, the game being viewed left out
+         * @example {
+         *       "oneshots": 3,
+         *       "campaigns": 1,
+         *       "sessions": 12
+         *     }
+         */
+        SystemTally: {
+            oneshots: number;
+            campaigns: number;
+            /** @description Sessions played (or run, for the GM) */
+            sessions: number;
+        };
+        /**
+         * @description What the game details page shows (`GET /games/{slug}/page/`), readable by anyone: users as public users, sessions by start, the Markdown rendered and sanitized server-side, and each person's experience with the system.
+         * @example {
+         *       "id": 412,
+         *       "slug": "les-masques-de-nyarlathotep-notsag",
+         *       "name": "Les Masques de Nyarlathotep",
+         *       "type": "campaign",
+         *       "status": "open",
+         *       "length": "10+ sessions",
+         *       "gm_id": "123456789012345678",
+         *       "system_id": 3,
+         *       "vtt_id": 1,
+         *       "special_event_id": null,
+         *       "description": "Une campagne d'enquête **autour du monde**.",
+         *       "restriction": "16+",
+         *       "restriction_tags": "gore, folie",
+         *       "party_size": 5,
+         *       "party_selection": false,
+         *       "open_to_viewers": true,
+         *       "xp": "all",
+         *       "date": "2026-12-05T20:30:00+00:00",
+         *       "session_length": 4,
+         *       "frequency": "bi-weekly",
+         *       "characters": "with_gm",
+         *       "classification": {
+         *         "action": 1,
+         *         "investigation": 2,
+         *         "interaction": 1,
+         *         "horror": 2
+         *       },
+         *       "ambience": [
+         *         "serious",
+         *         "epic"
+         *       ],
+         *       "complement": null,
+         *       "img": "https://club-jdr.fr/media/masques.webp",
+         *       "channel": "1180000000000000001",
+         *       "msg_id": "1180000000000000002",
+         *       "role": null,
+         *       "trophies_awarded": false,
+         *       "player_ids": [
+         *         "234567890123456789"
+         *       ],
+         *       "gm": {
+         *         "id": "123456789012345678",
+         *         "name": "Notsag",
+         *         "avatar": "/static/img/avatar.webp"
+         *       },
+         *       "system": {
+         *         "id": 3,
+         *         "name": "L'Appel de Cthulhu",
+         *         "icon": null
+         *       },
+         *       "vtt": {
+         *         "id": 1,
+         *         "name": "Foundry VTT",
+         *         "icon": null
+         *       },
+         *       "special_event": null,
+         *       "players": [
+         *         {
+         *           "id": "234567890123456789",
+         *           "name": "Jadow",
+         *           "avatar": "/static/img/avatar.webp"
+         *         }
+         *       ],
+         *       "viewers": [],
+         *       "sessions": [
+         *         {
+         *           "id": 1873,
+         *           "game_id": 412,
+         *           "start": "2026-12-05T20:30:00+00:00",
+         *           "end": "2026-12-06T00:30:00+00:00",
+         *           "reminder_sent": false
+         *         }
+         *       ],
+         *       "description_html": "<p>Une campagne d'enquête <strong>autour du monde</strong>.</p>",
+         *       "complement_html": null,
+         *       "discord_sync": "done",
+         *       "channel_url": "https://discord.com/channels/111/1180000000000000001",
+         *       "system_stats": {
+         *         "gm": {
+         *           "oneshots": 3,
+         *           "campaigns": 1,
+         *           "sessions": 12
+         *         },
+         *         "players": {
+         *           "234567890123456789": {
+         *             "oneshots": 0,
+         *             "campaigns": 0,
+         *             "sessions": 0
+         *           }
+         *         }
+         *       }
+         *     }
+         */
+        GamePage: components["schemas"]["Game"] & {
+            gm: components["schemas"]["PublicUser"];
+            system: components["schemas"]["System"];
+            vtt: components["schemas"]["Vtt"] | null;
+            special_event: components["schemas"]["SpecialEvent"] | null;
+            players: components["schemas"]["PublicUser"][];
+            /** @description The members following the game as spectators */
+            viewers: components["schemas"]["PublicUser"][];
+            sessions: components["schemas"]["GameSession"][];
+            description_html: string | null;
+            complement_html: string | null;
+            /**
+             * @description As in `GameDetail`; poll this page while `pending`
+             * @enum {string|null}
+             */
+            discord_sync: "pending" | "done" | "failed" | null;
+            /** @description The game's Discord channel, for its GM, the admins and its players only (null for everyone else, and while there is none) */
+            channel_url: string | null;
+            system_stats: {
+                gm: components["schemas"]["SystemTally"];
+                /** @description Keyed by player id */
+                players: {
+                    [key: string]: components["schemas"]["SystemTally"];
+                };
+            };
+        };
+        /**
+         * @description A free-text message (a report, or the GM's notification)
+         * @example {
+         *       "message": "La session de ce soir est décalée à 21 h."
+         *     }
+         */
+        GameMessage: {
+            message: string;
+        };
+        /**
+         * @description Body of `POST /games/{slug}/players/carry-over/`
+         * @example {
+         *       "source_slug": "les-masques-de-nyarlathotep-notsag",
+         *       "player_ids": [
+         *         "234567890123456789"
+         *       ]
+         *     }
+         */
+        CarryOver: {
+            source_slug: string;
+            player_ids: string[];
         };
         /**
          * @description Roles and permissions are live (Discord role cache) on `/users/me/` only; elsewhere they are `false`/empty unless stated.

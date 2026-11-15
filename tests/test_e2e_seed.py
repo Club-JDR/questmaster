@@ -7,7 +7,17 @@ from core.services.api_auth import ApiAuthService
 from core.services.special_event import SpecialEventService
 from core.services.trophy import TrophyService
 from core.utils.timezone import now_utc
-from qm.e2e import GAME_SLUG, GM, OPEN_GAME_SLUG, OUTPUT_PREFIX, PLAYER, SYSTEM_NAME, e2e_seed
+from qm.e2e import (
+    GAME_SLUG,
+    GM,
+    GM_GAME_SLUG,
+    GM_SESSIONS,
+    OPEN_GAME_SLUG,
+    OUTPUT_PREFIX,
+    PLAYER,
+    SYSTEM_NAME,
+    e2e_seed,
+)
 
 
 def _seed(test_app, *args: str) -> dict:
@@ -48,6 +58,14 @@ def test_seed_opens_a_player_session_and_ranks_the_fixtures(test_app, db_session
     assert seeded["openGame"]["slug"] == OPEN_GAME_SLUG
     assert open_game.status == "open" and open_game.date > now_utc()
     assert [player.id for player in open_game.players] == [PLAYER["id"]]
+    # The GM's campaign (game page scenario): reset to open, empty, ahead, on each seed.
+    assert seeded["gmGame"]["slug"] == GM_GAME_SLUG
+    gm_game = db_session.query(Game).filter_by(slug=GM_GAME_SLUG).one()
+    assert (gm_game.status, gm_game.gm_id, gm_game.sessions) == ("open", GM["id"], [])
+    assert gm_game.date > now_utc()
+    assert len(seeded["gmTokens"]) == GM_SESSIONS
+    user, _issued = ApiAuthService().rotate(seeded["gmTokens"][0])
+    assert user.id == GM["id"] and user.is_gm
     # Rolled back after the test, and ids restart at each run: leave no cached leaderboard.
     TrophyService.clear_leaderboard_cache()
     events.clear_leaderboard_cache()

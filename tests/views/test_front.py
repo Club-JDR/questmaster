@@ -85,9 +85,9 @@ class TestServeFront:
 def test_front_paths_match_the_front_router():
     """Flask serves the shell for exactly the paths the Vue router handles."""
     routes = (ROOT / "front" / "qm" / "routes.ts").read_text(encoding="utf-8")
-    # Vue's digits-only `:id(...)` is Flask's `<int:id>`.
+    # Vue's digits-only `:id(...)` is Flask's `<int:id>`, a plain `:slug` its `<slug>`.
     router_paths = {
-        re.sub(r":(\w+)\([^)]*\)", r"<int:\1>", path)
+        re.sub(r":(\w+)(?=/)", r"<\1>", re.sub(r":(\w+)\([^)]*\)", r"<int:\1>", path))
         for path in re.findall(r'path:\s*"([^"]+)"', routes)
     }
     assert router_paths == set(front.FRONT_PATHS)

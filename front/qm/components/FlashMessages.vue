@@ -2,12 +2,15 @@
 /**
  * The messages a Jinja route flashed before redirecting here (base.j2's flash
  * block): shown on the page the redirect landed on, dismissible, gone once the
- * visitor moves to another page.
+ * visitor moves to another page. The front's own (`flashOnNextPage`) show up
+ * after the next navigation.
  */
 import { onBeforeUnmount, ref } from "vue";
 import { START_LOCATION, useRouter } from "vue-router";
 
 import type { Flash } from "@shared/config";
+
+import { takePendingFlashes } from "../flash";
 
 const props = defineProps<{ flashes: Flash[] }>();
 
@@ -18,13 +21,16 @@ const STYLES: Record<string, { alert: string; icon: string }> = {
 };
 const INFO = { alert: "alert-info", icon: "ph-info" };
 
-const shown = ref(
-  props.flashes.map((flash, id) => ({ ...flash, id, ...(STYLES[flash.category] ?? INFO) })),
-);
+let nextId = 0;
+function styled(flashes: Flash[]) {
+  return flashes.map((flash) => ({ ...flash, id: nextId++, ...(STYLES[flash.category] ?? INFO) }));
+}
+
+const shown = ref(styled(props.flashes));
 
 // The first navigation is the page load the messages are for (the app mounts before it).
 const stop = useRouter().afterEach((to, from) => {
-  if (from !== START_LOCATION && to.path !== from.path) shown.value = [];
+  if (from !== START_LOCATION && to.path !== from.path) shown.value = styled(takePendingFlashes());
 });
 onBeforeUnmount(stop);
 

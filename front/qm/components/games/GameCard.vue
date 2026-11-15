@@ -6,6 +6,7 @@
  * its badge with the event's colour.
  */
 import { computed, ref } from "vue";
+import { RouterLink } from "vue-router";
 
 import type { Schemas } from "@shared/api/client";
 import { formatCardDate, hexColor, textColorOn } from "@shared/format";
@@ -67,8 +68,8 @@ function useFallbackImage(): void {
     class="col [perspective:1200px] [aspect-ratio:63/88] self-start shrink-0 w-[85vw] snap-start sm:w-auto"
     :data-game-id="game.slug"
   >
-    <a
-      :href="`/annonces/${game.slug}/`"
+    <RouterLink
+      :to="`/annonces/${game.slug}/`"
       class="block no-underline overflow-hidden h-full rounded-2xl border-4 game-card shiny [transform-style:preserve-3d] shadow-md relative"
       :class="campaign ? 'border-campaign' : 'border-oneshot'"
       :style="eventColor ? { borderColor: eventColor } : undefined"
@@ -238,6 +239,6 @@ function useFallbackImage(): void {
           </div>
         </div>
       </div>
-    </a>
+    </RouterLink>
   </div>
 </template>

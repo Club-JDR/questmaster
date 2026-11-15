@@ -23,6 +23,7 @@ from core.exceptions import (
     GamePostingBlockedError,
     NotFoundError,
     PastDateError,
+    QuestMasterError,
     ScheduleConflictError,
     TrophiesAlreadyAwardedError,
     TrophiesNotAwardedError,
@@ -1548,6 +1549,71 @@ class GameService:
         )
 
         return game
+
+    def send_alert(self, slug: str, message: str, user_id: str) -> Game:
+        """Report a problem on a game to the admins (the "Signaler" button).
+
+        Posts the alert embed to the admins (a person-composed message, sent
+        inline) and records an anonymous ``alert`` event on the game: its GM only
+        learns that a report was made. Who may report (the game's GM, an admin or
+        a registered player) is checked by the caller.
+
+        Args:
+            slug: Game slug.
+            message: What happened, written by the reporter.
+            user_id: ID of the reporter.
+
+        Returns:
+            The Game instance.
+
+        Raises:
+            NotFoundError: If the game doesn't exist.
+            ValidationError: If the message is empty.
+            DiscordAPIError: If the Discord request fails.
+        """
+        game = self.get_by_slug(slug)
+        cleaned = (message or "").strip()
+        if not cleaned:
+            raise ValidationError("Alert message is required.", field="message")
+        self.discord.send_game_embed(
+            game, embed_type="alert", alert_message=cleaned, player=user_id
+        )
+        log_game_event("alert", game.id, "Un signalement a été fait.")
+        return game
+
+    def carry_over_players(self, slug: str, source_slug: str, user_ids: list[str]) -> Game:
+        """Register some of a campaign's players on the one-shot branched off it.
+
+        The roster step of "One-shot ponctuel": only the source game's current
+        players are carried over (any other id is ignored), past the capacity,
+        status and schedule checks (a GM-curated table, like ``add_player``).
+        Someone already registered is skipped; a failure for one player is
+        logged and does not stop the others. The caller checks that the user
+        may manage the new game.
+
+        Args:
+            slug: Slug of the new one-shot.
+            source_slug: Slug of the campaign it was branched from.
+            user_ids: The players to carry over.
+
+        Returns:
+            The updated one-shot.
+
+        Raises:
+            NotFoundError: If either game doesn't exist.
+        """
+        source = self.get_by_slug(source_slug)
+        source_player_ids = {player.id for player in source.players}
+        for user_id in dict.fromkeys(user_ids):
+            if user_id not in source_player_ids:
+                continue
+            try:
+                self.register_player(slug, user_id, force=True, skip_schedule_check=True)
+            except DuplicateRegistrationError:
+                continue
+            except QuestMasterError as e:
+                logger.warning(f"Failed to carry over player {user_id} to {slug}: {e}")
+        return self.get_by_slug(slug)
 
     def clone(self, slug: str) -> dict:
         """Clone a game (return data dict for form prefill).

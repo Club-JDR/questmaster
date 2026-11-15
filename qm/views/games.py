@@ -1,42 +1,30 @@
 """Game announcement views."""
 
 import logging
+from urllib.parse import urlencode
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from config.constants import (
-    GAME_DETAILS_ROUTE,
-    GAME_STATUS_LABELS,
+    GAME_DETAILS_PATH,
     GAMES_LIST_PATH,
     STATS_PERIOD_LABELS,
 )
 from core.exceptions import (
     DiscordAPIError,
-    DuplicateRegistrationError,
-    GameClosedError,
-    GameFullError,
     GamePostingBlockedError,
-    NotFoundError,
     PastDateError,
     QuestMasterError,
-    ScheduleConflictError,
-    SessionConflictError,
     UnauthorizedError,
-    ValidationError,
 )
-from core.services import DiscordService
 from core.services.game import GameService
-from core.services.game_session import GameSessionService
 from core.services.setting import SettingsService
-from core.services.special_event import SpecialEventService
 from core.services.stats import StatsService
 from core.services.system import SystemService
 from core.services.user import UserService
 from core.services.vtt import VttService
 from core.utils.game_filters import get_filtered_games
 from core.utils.game_form_defaults import resolve_game_form_defaults
-from core.utils.logger import log_game_event
-from core.utils.timezone import parse_wall_clock_datetime
 from qm.views.auth import abort_if_not_gm, login_required, who
 from qm.views.stats import requested_period
 
@@ -60,17 +48,9 @@ _POSTING_BLOCKED_MESSAGE = (
 )
 # Publish only commits the transition: the Discord side follows within seconds.
 _PUBLISHED_PENDING_SUFFIX = " Le salon Discord et l'annonce sont en cours de création."
-_PUBLISH_ERROR_MESSAGES = {
-    "PUBLISH_PENDING": "La publication de cette annonce est déjà en cours sur Discord.",
-    "party_size": "Impossible de publier une annonce complète.",
-    "status": "Cette annonce est déjà publiée.",
-}
 
 # Service instances
 game_service = GameService()
-session_service = GameSessionService()
-discord_service = DiscordService()
-special_event_service = SpecialEventService()
 system_service = SystemService()
 vtt_service = VttService()
 stats_service = StatsService()
@@ -144,109 +124,6 @@ def game_cards():
     """
     games, _ = get_filtered_games(request.args, who())
     return render_template("game_cards_container.j2", games=_serialize_games(games.items))
-
-
-@game_bp.route("/annonces/<slug>/", methods=["GET"])
-def get_game_details(slug):
-    """Display game detail page."""
-    payload = who()
-    game = game_service.get_by_slug_or_404(slug)
-    is_player = "user_id" in payload and game_service.is_player(game, payload["user_id"])
-    is_viewer = "user_id" in payload and game_service.is_viewer(game, payload["user_id"])
-
-    game_data = game.to_dict(include_relationships=True)
-    game_data["viewers"] = [gv.user.to_dict() for gv in game_service.list_viewers(game.id)]
-
-    return render_template(
-        "game_details.j2",
-        game=game_data,
-        is_player=is_player,
-        is_viewer=is_viewer,
-        discord_sync=game_service.discord_sync(game),
-        gm_system_stats=_system_stats_lines(
-            system_service.get_gm_stats(game.system_id, game.gm_id, exclude_game_id=game.id)
-        ),
-        player_system_stats={
-            player_id: _system_stats_lines(stats)
-            for player_id, stats in system_service.get_players_stats(
-                game.system_id, [p.id for p in game.players], exclude_game_id=game.id
-            ).items()
-        },
-        branch_roster=_resolve_branch_roster(payload, game),
-    )
-
-
-@game_bp.route("/annonces/<slug>/statut-discord/", methods=["GET"])
-@login_required
-def game_discord_status(slug):
-    """Fragment: the game's Discord channel link, or its pending/failed setup state.
-
-    Polled by the game page (``discord-status.js``) while a publish's setup task
-    is pending. Visible to the same people as the channel link: GM, admins, players.
-    """
-    payload = who()
-    game = game_service.get_by_slug_or_404(slug)
-    user_id = payload["user_id"]
-    if not (
-        payload.get("is_admin") or game.gm_id == user_id or game_service.is_player(game, user_id)
-    ):
-        abort(403)
-    return render_template(
-        "_discord_status.j2", game=game.to_dict(), discord_sync=game_service.discord_sync(game)
-    )
-
-
-def _system_stats_lines(stats: dict) -> list[str]:
-    """Format a user's oneshot/campaign/session tally for a system as tooltip lines.
-
-    Args:
-        stats: Dict with "oneshots", "campaigns" and "sessions" counts, as
-            returned by ``SystemService.get_gm_stats``/``get_players_stats``.
-
-    Returns:
-        One label per count, e.g. ["3 OS", "1 campagne", "12 sessions jouées"].
-    """
-    campaigns, sessions = stats["campaigns"], stats["sessions"]
-    plural = "s" if sessions > 1 else ""
-    return [
-        f"{stats['oneshots']} OS",
-        f"{campaigns} campagne{'s' if campaigns > 1 else ''}",
-        f"{sessions} session{plural} jouée{plural}",
-    ]
-
-
-def _resolve_branch_roster(payload, game):
-    """Build the roster carry-over modal context after branching a one-shot.
-
-    Triggered by a ``?branch_from=<source_slug>`` query param on the new
-    one-shot's own details page — set by ``create_branch_game``'s redirect,
-    read here rather than threaded through as an extra route so landing on
-    this page is otherwise indistinguishable from any other game details
-    view. Silently ignored for anyone but the new game's GM/admin, or when
-    the source game can no longer be resolved, so a stray/forged query
-    param never surfaces someone else's roster.
-
-    Args:
-        payload: Auth payload (from ``who()``).
-        game: The (new) game whose details page is being rendered.
-
-    Returns:
-        Dict with ``source_slug`` and ``players`` (dicts) for the modal, or
-        None if the checklist shouldn't be shown.
-    """
-    source_slug = request.args.get("branch_from")
-    if not source_slug:
-        return None
-    if game.gm_id != payload.get("user_id") and not payload.get("is_admin"):
-        return None
-    try:
-        source_game = game_service.get_by_slug(source_slug)
-    except NotFoundError:
-        return None
-    return {
-        "source_slug": source_slug,
-        "players": [p.to_dict() for p in source_game.players],
-    }
 
 
 def _resolve_gm_id(payload, data):
@@ -335,7 +212,7 @@ def create_game():
         return redirect(GAMES_LIST_PATH)
 
     flash(msg, "success")
-    return redirect(url_for(GAME_DETAILS_ROUTE, slug=game.slug))
+    return redirect(GAME_DETAILS_PATH.format(slug=game.slug))
 
 
 @game_bp.route("/annonces/<slug>/editer/", methods=["POST"])
@@ -372,280 +249,18 @@ def edit_game(slug):
     except GamePostingBlockedError:
         # Edits are saved (still a draft); only the publish step was blocked.
         flash(_POSTING_BLOCKED_MESSAGE, "danger")
-        return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
+        return redirect(GAME_DETAILS_PATH.format(slug=slug))
     except DiscordAPIError:
         logger.exception(f"Discord error while editing game {slug}")
         flash("Une erreur est survenue pendant l'enregistrement.", "danger")
-        return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
+        return redirect(GAME_DETAILS_PATH.format(slug=slug))
     except QuestMasterError:
         logger.exception(f"Failed to edit game {slug}")
         flash("Une erreur est survenue pendant l'enregistrement.", "danger")
-        return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
+        return redirect(GAME_DETAILS_PATH.format(slug=slug))
 
     flash(msg, "success")
-    return redirect(url_for(GAME_DETAILS_ROUTE, slug=game.slug))
-
-
-@game_bp.route("/annonces/<slug>/statut/", methods=["POST"])
-@login_required
-def change_game_status(slug):
-    """Change game status and redirect to the game details."""
-    payload = who()
-    game = _get_game_if_authorized(payload, slug)
-    status = request.values.get("status")
-    award_trophies = "award_trophies" in request.form
-
-    if status == "deleted":
-        return _handle_delete(slug)
-
-    if status == "publish":
-        return _handle_publish(slug, user_id=payload["user_id"])
-
-    return _handle_status_transition(
-        slug, game, status, award_trophies, user_id=payload["user_id"]
-    )
-
-
-@game_bp.route("/annonces/<slug>/alert/", methods=["POST"])
-@login_required
-def send_alert(slug):
-    """Send an alert message to the Discord channel and register a game event."""
-    payload = who()
-    game = _get_game_if_participant(payload, slug)
-
-    alert_message = request.form.get("alertMessage")
-    try:
-        discord_service.send_game_embed(
-            game,
-            embed_type="alert",
-            alert_message=alert_message,
-            player=payload["user_id"],
-        )
-        flash("Signalement effectué.", "success")
-        log_game_event("alert", game.id, "Un signalement a été fait.")
-    except DiscordAPIError:
-        flash("Une erreur est survenue lors du signalement.", "danger")
-        logger.exception("Failed to send alert")
-
-    return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
-
-
-@game_bp.route("/annonces/<slug>/notifier/", methods=["POST"])
-@login_required
-def notify_players(slug):
-    """Notify a game's players by posting a message in its Discord channel."""
-    payload = who()
-    _get_game_if_authorized(payload, slug)
-
-    message = request.form.get("notifyMessage")
-    try:
-        game_service.notify_players(slug, message, user_id=payload["user_id"])
-        flash("Joueur·euses notifié·es.", "success")
-    except ValidationError as e:
-        if e.code == "MESSAGE_TOO_LONG":
-            overflow = e.details.get("overflow", 0)
-            flash(
-                f"Le message est trop long de {overflow} caractères une fois les mentions "
-                "des joueur·euses ajoutées. Raccourcissez-le et réessayez.",
-                "danger",
-            )
-        elif e.field == "channel":
-            flash("Cette annonce n'a pas de salon Discord associé.", "danger")
-        else:
-            flash("Le message de notification est vide.", "danger")
-    except DiscordAPIError:
-        flash("Une erreur est survenue lors de la notification.", "danger")
-        logger.exception(f"Failed to notify players for game {slug}")
-
-    return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
-
-
-@game_bp.route("/annonces/<slug>/sessions/ajouter/", methods=["POST"])
-@login_required
-def add_game_session(slug):
-    """Add session to a game and redirect to the game details."""
-    payload = who()
-    game = _get_game_if_authorized(payload, slug)
-
-    try:
-        start = parse_wall_clock_datetime(request.values.get("date_start", ""))
-        end = parse_wall_clock_datetime(request.values.get("date_end", ""))
-    except ValueError:
-        flash("Dates de session invalides.", "danger")
-        return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
-
-    try:
-        session_service.create(game, start, end, notify=True, actor_id=payload["user_id"])
-        logger.info(f"Session {start}/{end} created for Game {game.id}")
-        flash("Session ajoutée.", "success")
-    except ValidationError as e:
-        if e.code == "GAME_DRAFT":
-            # Drafts have no Discord channel yet; their first session is created
-            # when the game is published.
-            flash(
-                "Impossible d'ajouter une session à un brouillon. Publiez d'abord l'annonce.",
-                "warning",
-            )
-            return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
-        flash(
-            "Dates de session invalides : la fin doit suivre le début "
-            "et la session ne peut excéder 24 heures.",
-            "danger",
-        )
-    except SessionConflictError as e:
-        flash(str(e), "danger")
-    except QuestMasterError:
-        logger.exception("Failed to create game session")
-        flash("Une erreur est survenue pendant la création de la session.", "danger")
-
-    return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
-
-
-@game_bp.route("/annonces/<slug>/sessions/<session_id>/editer/", methods=["POST"])
-@login_required
-def edit_game_session(slug, session_id):
-    """Edit game session and redirect to the game details."""
-    payload = who()
-    game = _get_game_if_authorized(payload, slug)
-    session = _get_session_for_game_or_404(game, session_id)
-
-    try:
-        new_start = parse_wall_clock_datetime(request.values.get("date_start", ""))
-        new_end = parse_wall_clock_datetime(request.values.get("date_end", ""))
-    except ValueError:
-        flash("Dates de session invalides.", "danger")
-        return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
-
-    try:
-        session_service.update(
-            session, new_start, new_end, notify=True, actor_id=payload["user_id"]
-        )
-        logger.info(f"Session {session.id} of Game {game.slug} updated to {new_start}/{new_end}")
-        flash("Session modifiée.", "success")
-    except ValidationError:
-        flash(
-            "Dates de session invalides : la fin doit suivre le début "
-            "et la session ne peut excéder 24 heures.",
-            "danger",
-        )
-    except SessionConflictError as e:
-        flash(str(e), "danger")
-    except QuestMasterError:
-        logger.exception("Failed to edit game session")
-        flash("Erreur lors de la modification de la session.", "danger")
-
-    return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
-
-
-@game_bp.route("/annonces/<slug>/sessions/<session_id>/supprimer/", methods=["POST"])
-@login_required
-def remove_game_session(slug, session_id):
-    """Remove session from a game and redirect to the game details."""
-    payload = who()
-    game = _get_game_if_authorized(payload, slug)
-    session = _get_session_for_game_or_404(game, session_id)
-    session_id = session.id
-
-    try:
-        session_service.delete(session, notify=True, actor_id=payload["user_id"])
-        logger.info(f"Session {session_id} of Game {game.slug} has been removed")
-        flash("Session supprimée.", "success")
-    except QuestMasterError:
-        logger.exception("Failed to delete game session")
-        flash("Erreur lors de la suppression de la session.", "danger")
-    return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
-
-
-@game_bp.route("/annonces/<slug>/inscription/", methods=["POST"])
-@login_required
-def register_game(slug):
-    """Register a player to a game."""
-    payload = who()
-    game_service.get_by_slug_or_404(slug)
-
-    try:
-        game_service.register_self(slug, payload["user_id"])
-        flash("Vous êtes inscrit·e.", "success")
-    except ValidationError:  # GM_CANNOT_REGISTER, the only one register_self raises
-        flash("Vous ne pouvez pas vous inscrire à votre propre partie.", "warning")
-    except DuplicateRegistrationError:
-        flash("Vous êtes déjà inscrit·e à cette partie.", "warning")
-    except GameFullError:
-        flash("La partie est complète.", "danger")
-    except GameClosedError:
-        flash("La partie est fermée aux inscriptions.", "warning")
-    except ScheduleConflictError:
-        flash("Vous avez déjà une partie prévue à cette date et heure.", "warning")
-    except QuestMasterError:
-        logger.exception("Registration failed")
-        flash("Une erreur est survenue pendant l'inscription.", "danger")
-
-    return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
-
-
-@game_bp.route("/annonces/<slug>/suivre/", methods=["POST"])
-@login_required
-def toggle_follow_game(slug):
-    """Follow/unfollow a game as a viewer (spectator agenda-only signal).
-
-    Purely a personal-agenda toggle: it never notifies the GM nor adds the
-    user to the game's roster, role, or channel.
-    """
-    payload = who()
-    user_id = payload["user_id"]
-    game = game_service.get_by_slug_or_404(slug)
-
-    try:
-        if game_service.is_viewer(game, user_id):
-            game_service.unfollow(slug, user_id)
-            flash("Vous ne suivez plus cette annonce.", "success")
-        else:
-            game_service.follow(slug, user_id)
-            flash("Vous suivez maintenant cette annonce.", "success")
-    except ValidationError:
-        flash("Impossible de suivre cette annonce.", "danger")
-
-    return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
-
-
-@game_bp.route("/annonces/<slug>/gerer/", methods=["POST"])
-@login_required
-def manage_game_registration(slug):
-    """Manage player registration for a game."""
-    payload = who()
-    user_id = payload["user_id"]
-    game = game_service.get_by_slug_or_404(slug)
-
-    if game.gm_id != user_id and not payload["is_admin"]:
-        flash("Vous n'êtes pas autorisé·e à faire cette action.", "danger")
-        return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
-
-    data = request.values.to_dict()
-    action = data.get("action")
-
-    try:
-        if action == "manage":
-            _handle_remove_players(game, data)
-        elif action == "add":
-            error = _handle_add_player(slug, data)
-            if error:
-                flash(error, "danger")
-                return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
-        else:
-            flash("Action demandée non gérée.", "danger")
-            return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
-    except ValidationError as e:
-        if e.code != "GAME_ARCHIVED":
-            raise
-        flash("Impossible de gérer les joueur·euses d'une partie archivée.", "danger")
-        return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
-    except QuestMasterError as e:
-        logger.exception("Error during game registration management")
-        flash(f"Erreur pendant l'inscription: {e}.", "danger")
-        return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
-
-    flash("Liste des joueur·euses mise à jour.", "success")
-    return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
+    return redirect(GAME_DETAILS_PATH.format(slug=game.slug))
 
 
 @game_bp.route("/annonces/<slug>/cloner/", methods=["GET"])
@@ -749,11 +364,11 @@ def create_branch_game(slug):
         new_game = game_service.create(data, gm_id)
     except GamePostingBlockedError:
         flash(_POSTING_BLOCKED_MESSAGE, "danger")
-        return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
+        return redirect(GAME_DETAILS_PATH.format(slug=slug))
     except QuestMasterError:
         logger.exception(f"Failed to branch game {slug} into a one-shot")
         flash("Une erreur est survenue pendant la création du one-shot.", "danger")
-        return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
+        return redirect(GAME_DETAILS_PATH.format(slug=slug))
 
     try:
         game_service.publish(
@@ -768,150 +383,9 @@ def create_branch_game(slug):
         return redirect(url_for(GAME_EDIT_FORM_ROUTE, slug=new_game.slug))
 
     flash(f"One-shot « {new_game.name} » créé.", "success")
-    return redirect(url_for(GAME_DETAILS_ROUTE, slug=new_game.slug, branch_from=slug))
-
-
-@game_bp.route("/annonces/<new_slug>/brancher/roster/<source_slug>/", methods=["POST"])
-@login_required
-def confirm_branch_roster(new_slug, source_slug):
-    """Carry over the checked source-game players onto the new one-shot.
-
-    Only players present in the submitted ``known_players`` snapshot are
-    considered — mirrors ``_handle_remove_players``'s race-avoidance rule,
-    reversed here: a checkbox absent from the submission is treated as
-    unchecked (skipped), not as "unknown, ignore".
-
-    Args:
-        new_slug: Slug of the freshly created one-shot.
-        source_slug: Slug of the source campaign the roster was copied from
-            (kept in the URL only to mirror the modal's origin; not otherwise
-            used — the checklist itself is entirely driven by the submitted
-            checkboxes).
-    """
-    payload = who()
-    _get_game_if_authorized(payload, new_slug)
-
-    data = request.values.to_dict()
-    known_ids = {pid for pid in data.get("known_players", "").split(",") if pid}
-    kept_ids = [pid for pid in known_ids if pid in data]
-
-    for user_id in kept_ids:
-        try:
-            game_service.register_player(new_slug, user_id, force=True, skip_schedule_check=True)
-        except DuplicateRegistrationError:
-            continue
-        except QuestMasterError as e:
-            logger.warning(f"Failed to carry over player {user_id} to {new_slug}: {e}")
-
-    flash("Liste des joueur·euses reportée sur le one-shot.", "success")
-    return redirect(url_for(GAME_DETAILS_ROUTE, slug=new_slug))
-
-
-# ---------------------------------------------------------------------------
-# Status change helpers (extracted to reduce cognitive complexity)
-# ---------------------------------------------------------------------------
-
-
-def _handle_delete(slug):
-    """Delete a game and redirect to home."""
-    try:
-        game_service.delete(slug)
-        flash("Annonce supprimée avec succès.", "success")
-    except QuestMasterError:
-        logger.exception("Failed to delete game")
-        flash("Une erreur est survenue pendant la suppression.", "danger")
-    return redirect("/")
-
-
-def _handle_publish(slug, user_id=None):
-    """Publish a draft game and redirect to its detail page."""
-    try:
-        game_service.publish(slug, user_id=user_id)
-        flash(f"Annonce publiée.{_PUBLISHED_PENDING_SUFFIX}", "success")
-    except PastDateError:
-        flash(_PAST_DATE_MESSAGE, "warning")
-    except GamePostingBlockedError:
-        flash(_POSTING_BLOCKED_MESSAGE, "danger")
-    except ValidationError as e:
-        message = _PUBLISH_ERROR_MESSAGES.get(e.code) or _PUBLISH_ERROR_MESSAGES.get(e.field)
-        flash(message or "Impossible de publier cette annonce.", "danger")
-    return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
-
-
-def _handle_status_transition(slug, game, status, award_trophies, user_id=None):
-    """Apply a status transition (close/reopen/archive) and redirect."""
-    if status not in GAME_STATUS_LABELS:
-        flash("Statut demandé non géré.", "danger")
-        return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
-
-    try:
-        if status == "closed":
-            game_service.close(slug, user_id=user_id)
-        elif status == "open":
-            game_service.reopen(slug, user_id=user_id)
-        else:
-            game_service.archive(slug, award_trophies=award_trophies, user_id=user_id)
-        flash(f"Annonce {game.name} {GAME_STATUS_LABELS[status]}.", "success")
-    except QuestMasterError:
-        logger.exception("Failed to change game status")
-        flash("Une erreur est survenue pendant la modification de statut.", "danger")
-
-    return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
-
-
-# ---------------------------------------------------------------------------
-# Registration helpers
-# ---------------------------------------------------------------------------
-
-
-def _handle_remove_players(game, data):
-    """Remove players that were shown in the modal but came back unchecked.
-
-    Only players present in the submitted ``known_players`` snapshot are eligible
-    for removal, so anyone who registered after the modal was opened is never
-    touched (avoids a race with concurrent registrations).
-
-    Args:
-        game: Game whose players are being managed.
-        data: Submitted form data (checkbox names + ``known_players`` snapshot).
-    """
-    known_ids = {pid for pid in data.get("known_players", "").split(",") if pid}
-    players_to_remove = [
-        p for p in game.players if str(p.id) in known_ids and str(p.id) not in data
-    ]
-    for player in players_to_remove:
-        game_service.remove_player(game.slug, player.id)
-
-
-_ADD_PLAYER_ERRORS = {
-    "NOT_A_PLAYER": "Cette personne n'est pas un·e joueur·euse sur le Discord",
-    "GM_CANNOT_REGISTER": "Le·a MJ ne peut pas s'inscrire à sa propre partie.",
-}
-
-
-def _handle_add_player(slug, data):
-    """Add a member to the game by Discord ID (GM/admin add, checked by the caller).
-
-    Args:
-        slug: Game slug.
-        data: Submitted form data (``discord_id``).
-
-    Returns:
-        A French error message to flash, or None once the player is added.
-
-    Raises:
-        ValidationError: ``GAME_ARCHIVED``, handled by the caller.
-    """
-    uid = data.get("discord_id")
-    if not uid:
-        return "Identifiant Discord manquant."
-    try:
-        game_service.add_player(slug, str(uid))
-    except ValidationError as e:
-        if e.code not in _ADD_PLAYER_ERRORS:
-            raise
-        return _ADD_PLAYER_ERRORS[e.code]
-    return None
+    return redirect(
+        f"{GAME_DETAILS_PATH.format(slug=new_game.slug)}?{urlencode({'branch_from': slug})}"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -941,26 +415,6 @@ def _get_game_if_authorized(payload, slug):
     return game
 
 
-def _get_session_for_game_or_404(game, session_id):
-    """Return the session if it belongs to ``game``, else 404.
-
-    The ownership rule (no IDOR through a foreign session id) lives in
-    ``GameSessionService.get_for_game``; its ``NotFoundError`` renders the 404 page.
-
-    Args:
-        game: The (already-authorized) game the session must belong to.
-        session_id: Session ID from the route.
-
-    Returns:
-        The GameSession instance.
-    """
-    try:
-        session_id = int(session_id)
-    except TypeError, ValueError:
-        abort(404)
-    return session_service.get_for_game(game, session_id)
-
-
 def _redirect_unless_branchable(game, slug):
     """Redirect to the game details page unless the game may be branched.
 
@@ -979,35 +433,5 @@ def _redirect_unless_branchable(game, slug):
     """
     if game.type != "campaign" or game.status in ("draft", "archived"):
         flash("Seule une campagne publiée peut être branchée en one-shot.", "danger")
-        return redirect(url_for(GAME_DETAILS_ROUTE, slug=slug))
+        return redirect(GAME_DETAILS_PATH.format(slug=slug))
     return None
-
-
-def _get_game_if_participant(payload, slug):
-    """Return game if user is GM, admin, or a registered player, else raise.
-
-    Unlike ``_get_game_if_authorized`` (GM/admin only), this also grants
-    access to players registered for the game.
-
-    Args:
-        payload: Auth payload (from ``who()``).
-        slug: Slug of the game to load.
-
-    Returns:
-        The authorized Game instance.
-
-    Raises:
-        UnauthorizedError: If the caller is neither the game's GM/an admin
-            nor a registered player.
-    """
-    game = game_service.get_by_slug_or_404(slug)
-    if (
-        game.gm_id != payload["user_id"]
-        and not payload["is_admin"]
-        and not game_service.is_player(game, payload["user_id"])
-    ):
-        raise UnauthorizedError(
-            "Only the game's GM, an admin, or a registered player may perform this operation.",
-            action="game_participant",
-        )
-    return game
