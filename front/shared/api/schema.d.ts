@@ -1025,6 +1025,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/games/{slug}/branch-defaults/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Starting values of a one-shot branched off a campaign (GM of the game or admin)
+         * @description "One-shot ponctuel": the one-shot is then created with `POST /games/`, published silently, and the campaign's players carried over with `POST /games/{slug}/players/carry-over/`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: components["parameters"]["Slug"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The campaign and the form's starting values */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BranchDefaults"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                /** @description Not a published campaign (`GAME_NOT_BRANCHABLE`) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/games/{slug}/events/": {
         parameters: {
             query?: never;
@@ -1279,6 +1331,46 @@ export interface paths {
                         "application/json": components["schemas"]["User"];
                     };
                 };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me/game-form-defaults/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Starting values of my game form (GMs)
+         * @description My saved preferences where set and still valid, else the application's defaults: every field has a value. GM role required.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The new game form's starting values */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GameFormDefaults"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
             };
         };
         put?: never;
@@ -7501,6 +7593,71 @@ export interface components {
             start: string;
             /** Format: date-time */
             end: string;
+        };
+        /**
+         * @description Starting values of the game form, under the `GameWrite` names: the GM's saved preferences where set and still valid, else the application's. Every field has a value (`system_id`/`vtt_id` may be null: no app default).
+         * @example {
+         *       "type": "oneshot",
+         *       "system_id": 3,
+         *       "vtt_id": null,
+         *       "session_length": 3.5,
+         *       "party_size": 4,
+         *       "party_selection": false,
+         *       "xp": "all",
+         *       "characters": "with_gm",
+         *       "ambience": [
+         *         "serious"
+         *       ],
+         *       "description": "## Pitch\n## Ce qu'il faut savoir",
+         *       "complement": ""
+         *     }
+         */
+        GameFormDefaults: {
+            /** @enum {string} */
+            type: "oneshot" | "campaign";
+            system_id: number | null;
+            vtt_id: number | null;
+            /** @description Hours */
+            session_length: number;
+            party_size: number;
+            party_selection: boolean;
+            /** @enum {string} */
+            xp: "all" | "beginners" | "seasoned";
+            /** @enum {string} */
+            characters: "with_gm" | "self" | "pregen" | "choice";
+            ambience: ("chill" | "serious" | "comic" | "epic")[];
+            /** @description A description outline (Markdown), empty when none */
+            description: string;
+            complement: string;
+        };
+        /**
+         * @description Starting values of "One-shot ponctuel" (a one-shot branched off a campaign): like a new game, with the campaign's system and VTT, a one-shot on selection, as many seats as it has players.
+         * @example {
+         *       "source": {
+         *         "slug": "les-masques-de-nyarlathotep-notsag",
+         *         "name": "Les Masques de Nyarlathotep"
+         *       },
+         *       "defaults": {
+         *         "type": "oneshot",
+         *         "system_id": 3,
+         *         "vtt_id": 1,
+         *         "session_length": 3.5,
+         *         "party_size": 3,
+         *         "party_selection": true,
+         *         "xp": "all",
+         *         "characters": "with_gm",
+         *         "ambience": [],
+         *         "description": "",
+         *         "complement": ""
+         *       }
+         *     }
+         */
+        BranchDefaults: {
+            source: {
+                slug: string;
+                name: string;
+            };
+            defaults: components["schemas"]["GameFormDefaults"];
         };
         /**
          * @example {

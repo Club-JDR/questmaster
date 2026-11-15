@@ -279,7 +279,7 @@ def demo_register():
 @demo_bp.route("/demo/poster/", methods=["GET"])
 def demo_post():
     """Render the demo game creation form."""
-    return render_template("game_form.j2", defaults=resolve_game_form_defaults())
+    return render_template("demo_game_form.j2", defaults=resolve_game_form_defaults())
 
 
 @demo_bp.route("/demo/gerer/", methods=["GET"])

@@ -1,5 +1,6 @@
 import "vue-router";
 
+import type { GameFormMode } from "./gameForm";
 import type { GameListKind } from "./games";
 
 declare module "vue-router" {
@@ -10,5 +11,7 @@ declare module "vue-router" {
     requiresAuth?: boolean;
     /** Which game list the page shows (`GamesPage`). */
     gameList?: GameListKind;
+    /** Which game form the page shows (`GameFormPage`). */
+    gameForm?: GameFormMode;
   }
 }

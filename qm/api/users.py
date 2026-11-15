@@ -11,6 +11,7 @@ from core.services.trophy import TrophyService
 from core.services.user import UserService
 from qm.api.access import ensure_gm
 from qm.api.auth import api_login_required, api_permission_required, load_current_user
+from qm.api.games import form_defaults_json
 from qm.api.pagination import paginated_response, parse_pagination_args
 from qm.api.schemas import admin_user_schema, load_json_body, preferences_schema
 
@@ -219,6 +220,25 @@ def update_my_preferences():
     clean = load_json_body(preferences_schema)["game_defaults"]
     data = {_DEFAULTS_FROM_API.get(k, k): v for k, v in clean.items() if v is not None}
     return _defaults_response(user_service.update_game_defaults(user.id, data))
+
+
+@users_bp.route("/users/me/game-form-defaults/", methods=["GET"])
+@api_login_required
+def get_my_game_form_defaults():
+    """The game form's starting values for a new game by the caller (GM only).
+
+    Their saved preferences where set and still valid, else the application's
+    defaults: unlike ``/users/me/preferences/``, every field has a value.
+
+    Returns:
+        JSON ``GameFormDefaults``.
+
+    Raises:
+        UnauthorizedError: If the caller is not a GM.
+    """
+    user = load_current_user()
+    ensure_gm(user)
+    return jsonify(form_defaults_json(game_service.new_game_defaults(user.id)))
 
 
 # ---------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** QuestMaster's header: the club header with the app's menus, theme toggle and user menu. */
 import { computed, onMounted, ref } from "vue";
+import { RouterLink } from "vue-router";
 
 import { apiGet, type Schemas } from "@shared/api/client";
 import ClubHeader from "@shared/components/ClubHeader.vue";
@@ -72,8 +73,8 @@ const userMenuOpen = ref(false);
         >
           <li class="menu-title">{{ user.name }}</li>
           <li v-if="user.is_gm">
-            <a id="preferencesLink" href="/preferences/"
-              ><i class="ph ph-sliders-horizontal" aria-hidden="true"></i> Mes préférences</a
+            <RouterLink id="preferencesLink" to="/preferences/"
+              ><i class="ph ph-sliders-horizontal" aria-hidden="true"></i> Mes préférences</RouterLink
             >
           </li>
           <li><a :href="LOGOUT_URL">Me déconnecter</a></li>

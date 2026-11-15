@@ -60,6 +60,31 @@ def game_card(game) -> dict:
     }
 
 
+def form_defaults_json(defaults: dict) -> dict:
+    """Serialize the game form's starting values (the ``GameFormDefaults`` schema).
+
+    Args:
+        defaults: Resolved defaults, under the form's names
+            (``GameService.new_game_defaults`` / ``.branch_defaults``).
+
+    Returns:
+        Every field under the API's names (``system_id``, ``vtt_id``), typed.
+    """
+    return {
+        "type": defaults["type"],
+        "system_id": defaults["system"],
+        "vtt_id": defaults["vtt"],
+        "session_length": float(defaults["session_length"]),
+        "party_size": int(defaults["party_size"]),
+        "party_selection": bool(defaults["party_selection"]),
+        "xp": defaults["xp"],
+        "characters": defaults["characters"],
+        "ambience": list(defaults["ambience"] or []),
+        "description": defaults["description"] or "",
+        "complement": defaults["complement"] or "",
+    }
+
+
 def _validate_game_payload(*, partial: bool) -> dict:
     """Validate the JSON request body against the game schema.
 
@@ -348,6 +373,36 @@ def update_game(slug):
 
     updated = game_service.update(slug, service_data, user_id=user.id)
     return jsonify(game_detail(updated, game_service)), 200
+
+
+@games_bp.route("/games/<slug>/branch-defaults/", methods=["GET"])
+@api_login_required
+def get_branch_defaults(slug):
+    """Starting values of "One-shot ponctuel": a one-shot branched off a campaign.
+
+    The game's GM or an admin. The one-shot itself is created with
+    ``POST /games/`` and published silently; its players are then carried over
+    with ``POST /games/<new slug>/players/carry-over/``.
+
+    Args:
+        slug: The campaign's slug.
+
+    Returns:
+        JSON ``{"source": {"slug", "name"}, "defaults": GameFormDefaults}``.
+
+    Raises:
+        NotFoundError: If the game does not exist.
+        UnauthorizedError: If the user is neither the GM nor an admin.
+        GameNotBranchableError: If it is not a published campaign (409).
+    """
+    game, user = _require_game_editor(slug)
+    defaults = game_service.branch_defaults(slug, user.id)
+    return jsonify(
+        {
+            "source": {"slug": game.slug, "name": game.name},
+            "defaults": form_defaults_json(defaults),
+        }
+    )
 
 
 @games_bp.route("/games/<slug>/", methods=["DELETE"])

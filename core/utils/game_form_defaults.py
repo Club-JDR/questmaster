@@ -1,22 +1,20 @@
 """Resolve game-form field values and validate per-user defaults.
 
-Centralizes the "what value should this field start with?" logic for
-``game_form.j2`` (previously scattered as inline ``{% if game %}`` checks
-throughout the template) behind a single precedence rule: an existing or
-cloned game's own value always wins; otherwise a user's saved default is used
-if the field is whitelisted and one was saved; otherwise an application-wide
-default is used.
+The game form's starting values (``GameService.new_game_defaults`` /
+``.branch_defaults``, served to the Vue form by the API) follow one precedence
+rule for a new game: a user's saved default if the field is whitelisted and one
+was saved, otherwise an application-wide default. An existing or cloned game
+starts from its own values (the front's ``valuesFromGame``), never from these.
 
 Only fields in :data:`USER_DEFAULT_FIELDS` are resolved by this module at
 all — that whitelist is the single source of truth for both what's read
-from/written to ``User.game_defaults`` and what the template consults
-``defaults`` for. Everything else (``name``, ``date``, ``length``,
-``classification``, ``restriction``, ``restriction_tags``, ``img``) has no
-default concept and stays read directly off ``game`` in the template, exactly
-as before. ``frequency`` is a borderline case — only meaningful for
-campaigns, so a default for it would need to apply conditionally on the
-(also-resolved) ``type`` default rather than as a flat whitelist entry — not
-implemented here.
+from/written to ``User.game_defaults`` and what the form starts with.
+Everything else (``name``, ``date``, ``length``, ``classification``,
+``restriction``, ``restriction_tags``, ``img``) has no default concept: the
+form starts it empty or from the game. ``frequency`` is a borderline case —
+only meaningful for campaigns, so a default for it would need to apply
+conditionally on the (also-resolved) ``type`` default rather than as a flat
+whitelist entry — not implemented here.
 """
 
 from config.constants import AMBIENCES, GAME_CHAR, GAME_TYPES, GAME_XP
@@ -164,8 +162,8 @@ USER_DEFAULT_FIELDS = {
 ALL_FIELDS = tuple(USER_DEFAULT_FIELDS)
 
 # Application-wide fallback for each field. Fields not listed here (system,
-# vtt) have no app-wide default: they stay unset unless an existing/cloned
-# game or a user default supplies a value.
+# vtt) have no app-wide default: they stay unset unless a user default supplies
+# a value.
 APP_DEFAULTS = {
     "type": "oneshot",
     "session_length": "3.5",
@@ -177,9 +175,6 @@ APP_DEFAULTS = {
     "description": "",
     "complement": "",
 }
-
-# Game model attributes that don't share the form field's name.
-_FIELD_ATTR_OVERRIDES = {"system": "system_id", "vtt": "vtt_id"}
 
 # Whitelisted fields whose value is a foreign key that may go stale (the
 # referenced System/Vtt gets deleted after being saved as a default).
@@ -209,39 +204,14 @@ def sanitize_user_defaults(data: dict) -> dict:
     return cleaned
 
 
-def _game_field_value(game, field: str):
-    """Read a form field's value off an existing/cloned game.
-
-    Args:
-        game: Game instance to read from.
-        field: Form field name (see :data:`ALL_FIELDS`).
-
-    Returns:
-        The value to prefill the field with. ``type`` is always plain
-        ``game.type`` ("oneshot"/"campaign") here, matching the
-        USER_DEFAULT_FIELDS "type" validator's contract — the template
-        reads ``game.special_event_id`` directly for the special-event radio,
-        never through ``defaults``.
-    """
-    if field == "ambience":
-        return list(game.ambience) if game.ambience else []
-    if field == "complement":
-        return game.complement or ""
-    attr = _FIELD_ATTR_OVERRIDES.get(field, field)
-    return getattr(game, attr, None)
-
-
-def resolve_game_form_defaults(game=None, user=None, systems=None, vtts=None) -> dict:
+def resolve_game_form_defaults(user=None, systems=None, vtts=None) -> dict:
     """Resolve every whitelisted game-form field to its starting value.
 
-    Precedence: an existing/cloned ``game``'s own value always wins; otherwise
-    a whitelisted default saved on ``user.game_defaults`` is used; otherwise
-    the application-wide default. User defaults are only ever consulted for a
-    brand-new game — they must never override an existing or cloned game's
-    values.
+    Precedence: a whitelisted default saved on ``user.game_defaults``, else
+    the application-wide default. Only for a brand-new game: an existing or
+    cloned game keeps its own values.
 
     Args:
-        game: Existing Game instance when editing or cloning, else None.
         user: User instance whose saved defaults may prefill a new game.
         systems: Currently available System instances/dicts (with an ``id``),
             used to drop a saved system default that no longer exists.
@@ -249,12 +219,9 @@ def resolve_game_form_defaults(game=None, user=None, systems=None, vtts=None) ->
             to drop a saved VTT default that no longer exists.
 
     Returns:
-        Dict covering every field in :data:`ALL_FIELDS`, ready to plug into
-        ``game_form.j2`` as e.g. ``defaults.description``.
+        Dict covering every field in :data:`ALL_FIELDS`, under the form's names
+        (``system``, ``vtt``).
     """
-    if game is not None:
-        return {field: _game_field_value(game, field) for field in ALL_FIELDS}
-
     resolved = {field: APP_DEFAULTS.get(field) for field in ALL_FIELDS}
     valid_ids = _valid_fk_ids(systems, vtts)
     user_defaults = getattr(user, "game_defaults", None) or {} if user is not None else {}

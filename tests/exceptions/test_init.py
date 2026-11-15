@@ -67,6 +67,7 @@ class TestExceptionPackageExports:
             "GameFullError",
             "GameClosedError",
             "GamePostingBlockedError",
+            "GameNotBranchableError",
             "DuplicateRegistrationError",
             "SessionConflictError",
             "PastDateError",

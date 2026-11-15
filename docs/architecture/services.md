@@ -45,38 +45,34 @@ Services:
 
 A GM whose campaign is paused (one player unavailable) can create a quick
 replacement table for the rest of the group instead of retyping a new
-announcement and the roster by hand. This is a GM-facing workflow on the
-game detail page (`qm/views/games.py`), not a new service method — it
-composes existing `GameService` calls:
+announcement and the roster by hand ("One-shot ponctuel"). It composes
+`GameService` calls, driven by the Vue front's game form and game page:
 
-1. **Entry point**: the game detail page's "Cloner" action is replaced by
-   "One-shot ponctuel" for a published (non-draft, non-archived) campaign —
-   see `_redirect_unless_branchable`. A one-shot never shows it (branching a
-   one-shot into another one-shot is just "Cloner" with extra steps).
-2. **Minimal form**: `get_branch_form` renders `game_form.j2` in "new game"
-   mode (`game` is *not* passed) — so it does **not** reuse the campaign's
-   own content, unlike "Cloner". Only structural defaults are seeded onto
-   `resolve_game_form_defaults()`'s result: `type="oneshot"`, the campaign's
-   `system`/`vtt`, `party_selection=True` (GM-curated, not open
-   self-registration), and `party_size` defaulted to the campaign's current
-   headcount (falling back to the normal default when it has none).
-3. **Creation**: `create_branch_game` calls `GameService.create()` (draft)
-   then immediately `GameService.publish(..., silent=True)` — resources
-   (channel, role, first session) exist, but nothing is posted to the public
+1. **Entry point**: the game page's "Cloner" action is replaced by
+   "One-shot ponctuel" for a published (non-draft, non-archived) campaign:
+   `GameService.ensure_branchable` (`GameNotBranchableError`, 409, otherwise).
+   Branching a one-shot into another one-shot is just "Cloner".
+2. **Minimal form**: `GET /games/<slug>/branch-defaults/` serves
+   `GameService.branch_defaults`: the caller's new-game defaults
+   (`new_game_defaults`), **not** the campaign's own content, unlike "Cloner",
+   seeded with `type="oneshot"`, the campaign's `system`/`vtt`,
+   `party_selection=True` (GM-curated, not open self-registration), and
+   `party_size` = the campaign's current headcount (the normal default when
+   it has none).
+3. **Creation**: the form calls `POST /games/` (draft) then
+   `POST /games/<slug>/publish/` with `silent: true`: resources (channel,
+   role, first session) are set up, nothing is posted to the public
    announcements channel and the game lands `closed` to registration. The
    GM decides when to actually open/announce it.
-4. **Roster carry-over**: the redirect appends `?branch_from=<source_slug>`
-   to the new game's own detail-page URL. `get_game_details` resolves that
-   (GM/admin only, via `_resolve_branch_roster`) into a `branch_roster`
-   context consumed by `game_details.j2` to auto-open a checklist modal —
-   the same avatar/checkbox pattern as "Gérer" — pre-checked with the
-   campaign's current players. Confirming calls `register_player(...,
-   force=True, skip_schedule_check=True)` for each kept player; resources
-   already exist at this point, so they get real Discord channel access,
-   not just a database record.
+4. **Roster carry-over**: the form lands on the new game's page with
+   `?branch_from=<source_slug>`, which opens a checklist dialog for the GM,
+   pre-checked with the campaign's current players. Confirming calls
+   `POST /games/<new slug>/players/carry-over/` (`carry_over_players`:
+   `register_player(..., force=True, skip_schedule_check=True)` for each kept
+   player); resources already exist at this point, so they get real Discord
+   channel access, not just a database record.
 
-No new model, migration, or service method — see
-`improvements/CONSOLIDATED_PLAN.md` (item I) for the original design notes.
+See `improvements/CONSOLIDATED_PLAN.md` (item I) for the original design notes.
 
 ## API Reference
 

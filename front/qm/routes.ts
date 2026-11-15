@@ -8,6 +8,7 @@
 import type { RouteRecordRaw } from "vue-router";
 
 const GamesPage = () => import("./pages/GamesPage.vue");
+const GameFormPage = () => import("./pages/GameFormPage.vue");
 
 export const routes: RouteRecordRaw[] = [
   {
@@ -30,6 +31,30 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Annonces", gameList: "event" },
   },
   {
+    path: "/annonce/",
+    name: "new-game",
+    component: GameFormPage,
+    meta: { title: "Nouvelle annonce", requiresAuth: true, gameForm: "new" },
+  },
+  {
+    path: "/annonces/:slug/editer/",
+    name: "edit-game",
+    component: GameFormPage,
+    meta: { title: "Éditer l'annonce", requiresAuth: true, gameForm: "edit" },
+  },
+  {
+    path: "/annonces/:slug/cloner/",
+    name: "clone-game",
+    component: GameFormPage,
+    meta: { title: "Cloner l'annonce", requiresAuth: true, gameForm: "clone" },
+  },
+  {
+    path: "/annonces/:slug/brancher/",
+    name: "branch-game",
+    component: GameFormPage,
+    meta: { title: "One-shot ponctuel", requiresAuth: true, gameForm: "branch" },
+  },
+  {
     path: "/annonces/:slug/",
     name: "game",
     component: () => import("./pages/GamePage.vue"),
@@ -47,6 +72,12 @@ export const routes: RouteRecordRaw[] = [
     name: "my-games",
     component: GamesPage,
     meta: { title: "Mes parties en cours", requiresAuth: true, gameList: "player" },
+  },
+  {
+    path: "/preferences/",
+    name: "preferences",
+    component: () => import("./pages/PreferencesPage.vue"),
+    meta: { title: "Mes préférences", requiresAuth: true },
   },
   {
     path: "/badges/",

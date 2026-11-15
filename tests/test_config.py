@@ -69,7 +69,7 @@ class TestMaxContentLength:
     def test_oversized_request_is_rejected(self, client):
         oversized = b"x" * (Settings.MAX_CONTENT_LENGTH + 1)
         response = client.post(
-            "/annonce/",
+            "/admin/view-as/stop/",
             data=oversized,
             content_type="application/x-www-form-urlencoded",
         )

@@ -30,6 +30,7 @@ from core.extensions import cache, db
 from core.models import Game, GameSession, SpecialEvent, System, User, UserSystemInterest
 from core.models.trophy import UserTrophy
 from core.services.api_auth import ApiAuthService
+from core.services.game import GameService
 from core.services.setting import SettingsService
 from core.services.special_event import SpecialEventService
 from core.services.stats import StatsService
@@ -47,13 +48,15 @@ OPEN_GAME_SLUG = "e2e-partie-ouverte"
 OPEN_GAME_NAME = "E2E Partie ouverte"
 GM_GAME_SLUG = "e2e-campagne-du-meneur"
 GM_GAME_NAME = "E2E Campagne du meneur"
+# Games the game form scenario creates (e2e/game-form.spec.ts), deleted on each seed.
+FORM_GAME_PREFIX = "E2E Annonce "
 BADGES = (  # (user, badge, quantity): who ranks where on the global leaderboards
     (PLAYER, BADGE_OS_ID, 7),
     (GM, BADGE_OS_GM_ID, 5),
     (GM, BADGE_CAMPAIGN_GM_ID, 2),
 )
 # The GM's sessions (the game page scenarios logged in as the GM).
-GM_SESSIONS = 8
+GM_SESSIONS = 16
 # Prefix of the output line Playwright reads (app logs may share stdout).
 OUTPUT_PREFIX = "E2E_SESSION="
 # Long enough for a CI run; the seed is re-run before each suite anyway.
@@ -196,6 +199,17 @@ def _ensure_gm_game(system: System) -> Game:
     return game
 
 
+def _reset_gm_forms(gm: User) -> None:
+    """Forget what the game form scenario left: its games and the GM's preferences."""
+    gm.game_defaults = None
+    service = GameService()
+    leftovers = db.session.query(Game).filter(
+        Game.gm_id == gm.id, Game.name.startswith(FORM_GAME_PREFIX)
+    )
+    for game in leftovers.all():
+        service.delete(game.slug)
+
+
 def _prime_discord_caches() -> None:
     """Make the fixture users players with a name, without asking Discord."""
     player_role = SettingsService().get("DISCORD_PLAYER_ROLE_ID")
@@ -237,6 +251,7 @@ def e2e_seed(sessions: int) -> None:
     event, system = _ensure_event_game()
     _ensure_open_game(system)
     _ensure_gm_game(system)
+    _reset_gm_forms(db.session.get(User, GM["id"]))
     # Each suite starts with no declared interest (a scenario toggles one).
     db.session.query(UserSystemInterest).filter(
         UserSystemInterest.user_id.in_([PLAYER["id"], GM["id"]])

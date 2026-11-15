@@ -15,6 +15,7 @@ from core.exceptions import (
     DuplicateRegistrationError,
     GameClosedError,
     GameFullError,
+    GameNotBranchableError,
     GamePostingBlockedError,
     NotFoundError,
     PastDateError,
@@ -1835,3 +1836,72 @@ class TestDisplayDate:
         """A game without sessions shows its announced date."""
         date = self.NOW + timedelta(days=5)
         assert GameService.display_date(self._game(date), self.NOW) == date
+
+
+class TestFormDefaults:
+    """The game form's starting values: new game (user defaults) and "One-shot ponctuel"."""
+
+    @pytest.fixture
+    def campaign(self, db_session, default_system, default_vtt, gm_user):
+        return GameFactory(
+            db_session,
+            type="campaign",
+            status="open",
+            gm_id=gm_user.id,
+            system_id=default_system.id,
+            vtt_id=default_vtt.id,
+            party_size=6,
+            party_selection=False,
+            description="Une description très spécifique à la campagne",
+        )
+
+    def test_new_game_uses_saved_defaults(self, db_session, game_service, gm_user):
+        gm_user.game_defaults = {"description": "Ma trame habituelle", "party_size": 5}
+        db_session.flush()
+
+        defaults = game_service.new_game_defaults(gm_user.id)
+
+        assert defaults["description"] == "Ma trame habituelle"
+        assert defaults["party_size"] == 5
+        assert defaults["type"] == "oneshot"  # app default
+
+    def test_new_game_drops_a_deleted_system(self, db_session, game_service, gm_user):
+        gm_user.game_defaults = {"system": 999999}
+        db_session.flush()
+
+        assert game_service.new_game_defaults(gm_user.id)["system"] is None
+
+    def test_branch_carries_only_the_structure(
+        self, db_session, game_service, gm_user, campaign, default_system, default_vtt
+    ):
+        defaults = game_service.branch_defaults(campaign.slug, gm_user.id)
+
+        assert defaults["type"] == "oneshot"
+        assert defaults["system"] == default_system.id
+        assert defaults["vtt"] == default_vtt.id
+        assert defaults["party_selection"] is True
+        assert defaults["description"] == ""
+
+    def test_branch_without_players_keeps_the_default_party_size(
+        self, db_session, game_service, gm_user, campaign
+    ):
+        assert game_service.branch_defaults(campaign.slug, gm_user.id)["party_size"] == 4
+
+    def test_branch_seats_the_campaign_headcount(
+        self, db_session, game_service, gm_user, campaign, regular_user
+    ):
+        campaign.players.append(regular_user)
+        db_session.flush()
+
+        assert game_service.branch_defaults(campaign.slug, gm_user.id)["party_size"] == 1
+
+    @pytest.mark.parametrize(
+        ("game_type", "status"),
+        [("oneshot", "open"), ("campaign", "draft"), ("campaign", "archived")],
+    )
+    def test_only_a_published_campaign_branches(
+        self, db_session, game_service, gm_user, default_system, game_type, status
+    ):
+        game = GameFactory(db_session, type=game_type, status=status, system_id=default_system.id)
+        with pytest.raises(GameNotBranchableError):
+            game_service.branch_defaults(game.slug, gm_user.id)

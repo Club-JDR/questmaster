@@ -10,25 +10,6 @@ from core.utils.game_form_defaults import (
 )
 
 
-def _fake_game(**overrides):
-    """Build a lightweight stand-in for a Game ORM instance."""
-    base = dict(
-        type="campaign",
-        system_id=7,
-        vtt_id=3,
-        session_length=4.0,
-        party_size=6,
-        party_selection=True,
-        xp="seasoned",
-        characters="pregen",
-        ambience=["epic", "serious"],
-        description="Existing description",
-        complement="Existing complement",
-    )
-    base.update(overrides)
-    return SimpleNamespace(**base)
-
-
 class TestSanitizeUserDefaults:
     def test_keeps_only_whitelisted_fields(self):
         data = {"description": "Hi", "classification": {"action": 2}, "restriction": "18+"}
@@ -77,7 +58,7 @@ class TestSanitizeUserDefaults:
         assert sanitize_user_defaults({"vtt": "3"}) == {"vtt": 3}
 
 
-class TestResolveGameFormDefaultsNoGame:
+class TestResolveGameFormDefaults:
     def test_no_user_uses_pure_app_defaults(self):
         resolved = resolve_game_form_defaults()
         assert resolved == {field: APP_DEFAULTS.get(field) for field in ALL_FIELDS}
@@ -117,36 +98,3 @@ class TestResolveGameFormDefaultsNoGame:
         user = SimpleNamespace(game_defaults=None)
         resolved = resolve_game_form_defaults(user=user)
         assert resolved == {field: APP_DEFAULTS.get(field) for field in ALL_FIELDS}
-
-
-class TestResolveGameFormDefaultsWithGame:
-    def test_game_value_wins_over_user_default(self):
-        game = _fake_game(description="Game description")
-        user = SimpleNamespace(game_defaults={"description": "User canvas"})
-        resolved = resolve_game_form_defaults(game=game, user=user)
-        assert resolved["description"] == "Game description"
-
-    def test_all_fields_reflect_game(self):
-        game = _fake_game()
-        resolved = resolve_game_form_defaults(game=game)
-        assert resolved["type"] == "campaign"
-        assert resolved["system"] == 7
-        assert resolved["vtt"] == 3
-        assert resolved["session_length"] == 4.0
-        assert resolved["party_size"] == 6
-        assert resolved["party_selection"] is True
-        assert resolved["xp"] == "seasoned"
-        assert resolved["characters"] == "pregen"
-        assert resolved["ambience"] == ["epic", "serious"]
-        assert resolved["description"] == "Existing description"
-        assert resolved["complement"] == "Existing complement"
-
-    def test_none_ambience_becomes_empty_list(self):
-        game = _fake_game(ambience=None)
-        resolved = resolve_game_form_defaults(game=game)
-        assert resolved["ambience"] == []
-
-    def test_none_complement_becomes_empty_string(self):
-        game = _fake_game(complement=None)
-        resolved = resolve_game_form_defaults(game=game)
-        assert resolved["complement"] == ""

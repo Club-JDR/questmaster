@@ -6,6 +6,7 @@
  * panel. Edit, clone and "One-shot ponctuel" are still Jinja forms (links).
  */
 import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { RouterLink } from "vue-router";
 
 import { LOGIN_URL } from "@shared/composables/useSession";
 
@@ -154,9 +155,9 @@ onBeforeUnmount(() => clearInterval(timer));
       <h2 id="gm-actions-heading" class="divider text-xs text-base-content/70">Actions MJ</h2>
 
       <div v-if="status !== 'archived'" class="flex gap-2">
-        <a id="editButton" :href="`${base}/editer/`" class="btn btn-primary btn-sm flex-1 gap-1">
+        <RouterLink id="editButton" :to="`${base}/editer/`" class="btn btn-primary btn-sm flex-1 gap-1">
           <i class="ph ph-note-pencil" aria-hidden="true"></i> Éditer
-        </a>
+        </RouterLink>
         <button
           v-if="status !== 'draft'"
           id="manageButton"
@@ -237,16 +238,16 @@ onBeforeUnmount(() => clearInterval(timer));
       </template>
 
       <template v-if="branchable">
-        <a id="branchButton" :href="`${base}/brancher/`" class="btn btn-sm btn-block gap-1" aria-describedby="branch-hint">
+        <RouterLink id="branchButton" :to="`${base}/brancher/`" class="btn btn-sm btn-block gap-1" aria-describedby="branch-hint">
           <i class="ph ph-flow-arrow" aria-hidden="true"></i> One-shot ponctuel
-        </a>
+        </RouterLink>
         <p id="branch-hint" class="text-xs text-base-content/70 text-center">
           Pour remplacer une session annulée, en reprenant tout ou partie du groupe actuel.
         </p>
       </template>
-      <a v-else id="cloneButton" :href="`${base}/cloner/`" class="btn btn-sm btn-block gap-1">
+      <RouterLink v-else id="cloneButton" :to="`${base}/cloner/`" class="btn btn-sm btn-block gap-1">
         <i class="ph ph-copy" aria-hidden="true"></i> Cloner
-      </a>
+      </RouterLink>
     </section>
   </div>
 </template>

@@ -2,12 +2,13 @@
 
 import json
 
-from core.models import Game
+from core.models import Game, User
 from core.services.api_auth import ApiAuthService
 from core.services.special_event import SpecialEventService
 from core.services.trophy import TrophyService
 from core.utils.timezone import now_utc
 from qm.e2e import (
+    FORM_GAME_PREFIX,
     GAME_SLUG,
     GM,
     GM_GAME_SLUG,
@@ -66,6 +67,29 @@ def test_seed_opens_a_player_session_and_ranks_the_fixtures(test_app, db_session
     assert len(seeded["gmTokens"]) == GM_SESSIONS
     user, _issued = ApiAuthService().rotate(seeded["gmTokens"][0])
     assert user.id == GM["id"] and user.is_gm
+    # What the game form scenario left is gone: its drafts and the GM's preferences.
+    leftover = Game(
+        name=f"{FORM_GAME_PREFIX}abc",
+        slug="e2e-annonce-abc",
+        type="oneshot",
+        length="1 session",
+        gm_id=GM["id"],
+        system_id=gm_game.system_id,
+        description="d",
+        restriction="all",
+        party_size=4,
+        xp="all",
+        date=now_utc(),
+        session_length=3,
+        characters="with_gm",
+        status="draft",
+    )
+    db_session.add(leftover)
+    db_session.get(User, GM["id"]).game_defaults = {"party_size": 6}
+    db_session.flush()
+    _seed(test_app)
+    assert db_session.query(Game).filter_by(slug="e2e-annonce-abc").first() is None
+    assert db_session.get(User, GM["id"]).game_defaults is None
     # Rolled back after the test, and ids restart at each run: leave no cached leaderboard.
     TrophyService.clear_leaderboard_cache()
     events.clear_leaderboard_cache()

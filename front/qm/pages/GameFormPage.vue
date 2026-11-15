@@ -1,0 +1,369 @@
+<script setup lang="ts">
+/**
+ * The game form (`/annonce/`, `/annonces/<slug>/editer/`, `.../cloner/`,
+ * `.../brancher/`), its mode from the route (`meta.gameForm`):
+ *
+ * - new: the GM's saved defaults (`/users/me/game-form-defaults/`);
+ * - edit: the game's values; publishing is only offered for a draft;
+ * - clone: a new game starting from another's values;
+ * - branch ("One-shot ponctuel"): a new one-shot with the campaign's system,
+ *   VTT and headcount, created then opened silently, landing on the game page
+ *   with `?branch_from=` for the roster step.
+ *
+ * Saving creates or updates the game, then publishes it when asked; a past
+ * start date is confirmed first (the API refuses it otherwise). The game page
+ * says what happened (`flashOnNextPage`).
+ */
+import { computed, nextTick, ref, watch } from "vue";
+import { RouterLink, useRoute, useRouter } from "vue-router";
+
+import { apiGet, apiSend, ApiError, type Schemas } from "@shared/api/client";
+import LoadStatus from "@shared/components/LoadStatus.vue";
+import ModalDialog from "@shared/components/ModalDialog.vue";
+import { useResource } from "@shared/composables/useResource";
+import { useSession } from "@shared/composables/useSession";
+
+import GameFormFields from "../components/forms/GameFormFields.vue";
+import ImageUrlField from "../components/forms/ImageUrlField.vue";
+import { flashOnNextPage } from "../flash";
+import { actionError } from "../gameDetails";
+import {
+  FORM_TITLES,
+  isPastDate,
+  savedMessage,
+  toPayload,
+  valuesFromDefaults,
+  valuesFromGame,
+  type GameDetail,
+  type GameFormAction,
+  type GameFormMode,
+  type GameFormValues,
+} from "../gameForm";
+
+type SpecialEvent = Schemas["SpecialEvent"];
+
+interface Ready {
+  kind: "ready";
+  values: GameFormValues;
+  systems: Schemas["System"][];
+  vtts: Schemas["Vtt"][];
+  events: SpecialEvent[];
+  /** The game edited or cloned. */
+  game: GameDetail | null;
+  /** The campaign a one-shot is branched off. */
+  source: { slug: string; name: string } | null;
+}
+interface Refused {
+  kind: "refused";
+  message: string;
+  /** The game page to go back to. */
+  back: string | null;
+}
+
+const NOT_A_GM = "Vous devez être MJ pour poster une annonce.";
+const POSTING_BLOCKED =
+  "Vous n'êtes pas autorisé·e à poster des annonces. Contactez un·e administrateur·rice.";
+const NOT_THE_GM = "Seul·e le·a MJ de cette annonce ou un·e administrateur·rice peut la modifier.";
+const NOT_BRANCHABLE = "Seule une campagne publiée peut être branchée en one-shot.";
+const SAVE_FAILED = "Une erreur est survenue pendant l'enregistrement de l'annonce.";
+const INVALID = "Certaines informations de l'annonce sont invalides : vérifiez le formulaire.";
+const INVALID_IMG =
+  "Ce lien ne pointe pas vers une image valide : collez le lien direct de l'image.";
+
+const route = useRoute();
+const router = useRouter();
+const { session, ready } = useSession();
+
+const mode = computed<GameFormMode>(() => route.meta.gameForm ?? "new");
+const slug = computed(() => (route.params.slug ? String(route.params.slug) : ""));
+const heading = computed(() => FORM_TITLES[mode.value]);
+const gamePath = (gameSlug: string) => `/annonces/${gameSlug}/`;
+
+function refused(message: string, back: string | null = null): Refused {
+  return { kind: "refused", message, back };
+}
+
+/** Active events, plus the edited game's own (it may have ended since). */
+function offeredEvents(events: SpecialEvent[], game: GameDetail | null): SpecialEvent[] {
+  const offered = events.filter((event) => event.active);
+  const own = game?.special_event;
+  if (own && !offered.some((event) => event.id === own.id)) offered.push(own);
+  return offered;
+}
+
+async function loadStart(): Promise<
+  Pick<Ready, "values" | "game" | "source"> | Refused
+> {
+  if (mode.value === "new") {
+    return { values: valuesFromDefaults(await apiGet("/users/me/game-form-defaults/")), game: null, source: null };
+  }
+  if (mode.value === "branch") {
+    try {
+      const branch = await apiGet("/games/{slug}/branch-defaults/", { slug: slug.value });
+      return { values: valuesFromDefaults(branch.defaults), game: null, source: branch.source };
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "GAME_NOT_BRANCHABLE") {
+        return refused(NOT_BRANCHABLE, gamePath(slug.value));
+      }
+      if (error instanceof ApiError && error.status === 403) return refused(NOT_THE_GM, gamePath(slug.value));
+      throw error;
+    }
+  }
+  const game = await apiGet("/games/{slug}/", { slug: slug.value });
+  const user = session.user;
+  if (!user || (game.gm_id !== user.id && !user.is_admin)) return refused(NOT_THE_GM, gamePath(game.slug));
+  return { values: valuesFromGame(game), game, source: null };
+}
+
+async function loadForm(): Promise<Ready | Refused> {
+  await ready;
+  const user = session.user;
+  if (mode.value !== "edit") {
+    if (!user?.is_gm) return refused(NOT_A_GM);
+    if (!user.can_post_games) return refused(POSTING_BLOCKED);
+  }
+  const [start, systems, vtts, events] = await Promise.all([
+    loadStart(),
+    apiGet("/systems/"),
+    apiGet("/vtts/"),
+    apiGet("/special-events/"),
+  ]);
+  if ("kind" in start) return start;
+  return { kind: "ready", ...start, systems, vtts, events: offeredEvents(events, start.game) };
+}
+
+const form = useResource(loadForm, { immediate: false });
+const loaded = computed(() => (form.data.value?.kind === "ready" ? form.data.value : null));
+const refusal = computed(() => (form.data.value?.kind === "refused" ? form.data.value : null));
+
+const values = ref<GameFormValues | null>(null);
+watch(loaded, (data) => {
+  values.value = data ? structuredClone(data.values) : null;
+});
+watch([mode, slug], () => void form.load(), { immediate: true });
+
+/** Editing a game already published: name and event locked, no publishing. */
+const published = computed(() => mode.value === "edit" && loaded.value?.game?.status !== "draft");
+
+// ── Saving ──────────────────────────────────────────────────────────────────
+
+const busy = ref(false);
+const error = ref<string | null>(null);
+const descriptionInvalid = ref(false);
+const pastDateOpen = ref(false);
+const pendingAction = ref<GameFormAction>("draft");
+const fields = ref<InstanceType<typeof GameFormFields> | null>(null);
+
+watch(
+  () => values.value?.description,
+  (description) => {
+    if (description?.trim()) descriptionInvalid.value = false;
+  },
+);
+
+function saveError(failure: unknown): string {
+  if (failure instanceof ApiError && failure.code === "VALIDATION_ERROR") {
+    return failure.details.field === "img" ? INVALID_IMG : INVALID;
+  }
+  return actionError(failure, SAVE_FAILED);
+}
+
+/** Create or update the game; its slug, or null when it failed. */
+async function write(data: GameFormValues): Promise<string | null> {
+  const body = toPayload(data);
+  try {
+    const game =
+      mode.value === "edit"
+        ? await apiSend("patch", "/games/{slug}/", { slug: slug.value }, body)
+        : await apiSend("post", "/games/", {}, body);
+    return game.slug;
+  } catch (failure) {
+    error.value = saveError(failure);
+    return null;
+  }
+}
+
+async function publish(gameSlug: string, action: GameFormAction, allowPastDate: boolean): Promise<boolean> {
+  try {
+    await apiSend("post", "/games/{slug}/publish/", { slug: gameSlug }, {
+      silent: action === "open-silent",
+      allow_past_date: allowPastDate,
+    });
+    return true;
+  } catch (failure) {
+    const message = actionError(failure, SAVE_FAILED);
+    if (mode.value === "edit") {
+      error.value = message;
+      if (failure instanceof ApiError && failure.code === "PAST_DATE") pastDateOpen.value = true;
+      if (gameSlug !== slug.value) await router.replace(`${gamePath(gameSlug)}editer/`);
+    } else {
+      // The draft exists now: fix it from its edit form.
+      flashOnNextPage({ category: "warning", message });
+      await router.push(`${gamePath(gameSlug)}editer/`);
+    }
+    return false;
+  }
+}
+
+function landing(gameSlug: string): string {
+  const path = gamePath(gameSlug);
+  return mode.value === "branch" && loaded.value?.source
+    ? `${path}?${new URLSearchParams({ branch_from: loaded.value.source.slug })}`
+    : path;
+}
+
+async function save(action: GameFormAction, allowPastDate = false): Promise<void> {
+  const data = values.value;
+  if (!data || busy.value) return;
+  if (!data.description.trim()) {
+    descriptionInvalid.value = true;
+    fields.value?.focusDescription();
+    return;
+  }
+  const publishing = action !== "draft" && !published.value;
+  if (publishing && !allowPastDate && isPastDate(data.date)) {
+    pendingAction.value = action;
+    pastDateOpen.value = true;
+    return;
+  }
+  busy.value = true;
+  error.value = null;
+  try {
+    const gameSlug = await write(data);
+    if (!gameSlug) return;
+    if (publishing && !(await publish(gameSlug, action, allowPastDate))) return;
+    flashOnNextPage({ category: "success", message: savedMessage(mode.value, action, data.name.trim()) });
+    await router.push(landing(gameSlug));
+  } finally {
+    busy.value = false;
+  }
+}
+
+function onSubmit(event: Event): void {
+  const submitter = (event as SubmitEvent).submitter as HTMLButtonElement | null;
+  void save((submitter?.value as GameFormAction | undefined) || "draft");
+}
+
+function confirmPastDate(): void {
+  pastDateOpen.value = false;
+  void save(pendingAction.value, true);
+}
+
+async function changeDate(): Promise<void> {
+  pastDateOpen.value = false;
+  await nextTick();
+  const input = document.getElementById("game_date") as HTMLInputElement | null;
+  input?.focus();
+  try {
+    input?.showPicker?.();
+  } catch {
+    // showPicker needs a user activation in some browsers: focus is enough.
+  }
+}
+</script>
+
+<template>
+  <div>
+    <h1 class="text-center font-black text-2xl my-4">
+      <i class="ph" :class="heading.icon" aria-hidden="true"></i>
+      <template v-if="mode === 'branch' && loaded?.source">
+        One-shot ponctuel pour « {{ loaded.source.name }} »
+      </template>
+      <template v-else>{{ heading.title }}</template>
+    </h1>
+
+    <LoadStatus
+      :state="form.state.value"
+      loading="Chargement du formulaire…"
+      not-found="Annonce introuvable."
+      failed="Impossible de charger le formulaire."
+    />
+
+    <div v-if="refusal" role="alert" class="alert alert-warning max-w-2xl mx-auto">
+      <i class="ph ph-warning text-lg" aria-hidden="true"></i>
+      <span>{{ refusal.message }}</span>
+      <RouterLink v-if="refusal.back" :to="refusal.back" class="btn btn-sm">Retour à l'annonce</RouterLink>
+    </div>
+
+    <form v-if="loaded && values" @submit.prevent="onSubmit">
+      <div class="flex flex-col lg:flex-row gap-4">
+        <GameFormFields
+          ref="fields"
+          v-model="values"
+          :systems="loaded.systems"
+          :vtts="loaded.vtts"
+          :events="loaded.events"
+          :published="published"
+          :description-invalid="descriptionInvalid"
+        />
+
+        <div class="w-full lg:w-64 xl:w-72 flex-shrink-0 space-y-4">
+          <div class="card bg-base-100 shadow-md">
+            <div class="card-body p-4">
+              <ImageUrlField v-model="values.img" />
+            </div>
+          </div>
+
+          <div class="space-y-2 sticky top-24" :aria-busy="busy">
+            <div v-if="error" role="alert" class="alert alert-error text-sm">
+              <i class="ph ph-x-circle" aria-hidden="true"></i>
+              <span>{{ error }}</span>
+            </div>
+
+            <button
+              v-if="mode === 'branch'"
+              type="submit"
+              value="open-silent"
+              class="btn btn-success btn-block gap-2"
+              :disabled="busy"
+            >
+              <i class="ph ph-flow-arrow" aria-hidden="true"></i> Créer le one-shot
+            </button>
+            <template v-else>
+              <button type="submit" value="draft" class="btn btn-outline btn-block gap-2" :disabled="busy">
+                <i class="ph ph-floppy-disk" aria-hidden="true"></i>
+                {{ mode === "edit" ? "Enregistrer les modifications" : "Brouillon" }}
+              </button>
+              <button
+                type="submit"
+                value="open-silent"
+                class="btn btn-primary btn-block gap-2"
+                :disabled="busy || published"
+              >
+                <i class="ph ph-play-circle" aria-hidden="true"></i> Ouvrir (sans publier)
+              </button>
+              <button type="submit" value="open" class="btn btn-success btn-block gap-2" :disabled="busy || published">
+                <i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> Publier sur Discord
+              </button>
+              <RouterLink
+                v-if="mode === 'edit'"
+                :to="gamePath(slug)"
+                class="btn btn-ghost btn-block btn-sm gap-1 mt-1"
+              >
+                <i class="ph ph-arrow-left" aria-hidden="true"></i> Retour à l'annonce
+              </RouterLink>
+            </template>
+          </div>
+        </div>
+      </div>
+    </form>
+
+    <ModalDialog v-model:open="pastDateOpen" title="Date dans le passé" icon="ph-calendar-x" icon-class="text-warning-accent">
+      <div role="alert" class="alert alert-warning text-sm mt-4">
+        <i class="ph ph-warning" aria-hidden="true"></i>
+        <span>La date de la partie est dans le passé. Sa première session sera créée dans le passé.</span>
+      </div>
+      <p class="text-sm text-base-content/70 mt-3">
+        Vous pouvez modifier la date, ou publier quand même si c'est volontaire.
+      </p>
+      <div class="modal-action">
+        <button type="button" class="btn" @click="changeDate">
+          <i class="ph ph-pencil-simple" aria-hidden="true"></i> Modifier la date
+        </button>
+        <button type="button" class="btn btn-warning" @click="confirmPastDate">
+          <i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> Publier quand même
+        </button>
+      </div>
+    </ModalDialog>
+  </div>
+</template>

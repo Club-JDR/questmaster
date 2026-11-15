@@ -20,6 +20,7 @@ from core.exceptions import (
     DuplicateRegistrationError,
     GameClosedError,
     GameFullError,
+    GameNotBranchableError,
     GamePostingBlockedError,
     NotFoundError,
     PastDateError,
@@ -1629,6 +1630,81 @@ class GameService:
         """
         game = self.get_by_slug(slug)
         return game.to_dict(include_relationships=False)
+
+    def new_game_defaults(self, user_id: str) -> dict:
+        """The game form's starting values for a new game by this user.
+
+        The user's saved defaults (``/preferences/``) where set and still valid
+        (a deleted system or VTT is dropped), else the application's.
+
+        Args:
+            user_id: The user about to create a game.
+
+        Returns:
+            Every field of ``core.utils.game_form_defaults.ALL_FIELDS``, under
+            the form's names (``system``, ``vtt``).
+
+        Raises:
+            NotFoundError: If the user doesn't exist.
+        """
+        from core.services.system import SystemService
+        from core.services.vtt import VttService
+        from core.utils.game_form_defaults import resolve_game_form_defaults
+
+        return resolve_game_form_defaults(
+            user=self.user_service.get_by_id(user_id),
+            systems=SystemService().get_all(),
+            vtts=VttService().get_all(),
+        )
+
+    def branch_defaults(self, slug: str, user_id: str) -> dict:
+        """The form's starting values for a one-shot branched off a campaign.
+
+        "One-shot ponctuel" starts like a new game (none of the campaign's
+        name, description, restriction...), carrying over only its structure:
+        same system and VTT, a one-shot picked by the GM, and as many seats as
+        the campaign has players (the user's or the app's default when it has
+        none: an empty campaign should not shrink the table to one).
+
+        Args:
+            slug: The campaign's slug.
+            user_id: The user branching it (their saved defaults apply).
+
+        Returns:
+            The fields of :meth:`new_game_defaults`.
+
+        Raises:
+            NotFoundError: If the game or the user doesn't exist.
+            GameNotBranchableError: If the game is not a published campaign.
+        """
+        game = self.get_by_slug(slug)
+        self.ensure_branchable(game)
+        defaults = self.new_game_defaults(user_id)
+        defaults.update(
+            type="oneshot",
+            system=game.system_id,
+            vtt=game.vtt_id,
+            party_selection=True,
+        )
+        if game.players:
+            defaults["party_size"] = len(game.players)
+        return defaults
+
+    @staticmethod
+    def ensure_branchable(game: Game) -> None:
+        """Refuse to branch anything but a published campaign into a one-shot.
+
+        Args:
+            game: The candidate source game.
+
+        Raises:
+            GameNotBranchableError: If it is a one-shot, a draft or archived.
+        """
+        if game.type != "campaign" or game.status in ("draft", "archived"):
+            raise GameNotBranchableError(
+                "Only a published campaign can be branched into a one-shot.",
+                game_id=game.id,
+            )
 
     def is_player(self, game: Game, user_id: str) -> bool:
         """Check if a user is registered as a player in a game.

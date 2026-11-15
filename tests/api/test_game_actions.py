@@ -56,6 +56,8 @@ class TestAuthorization:
             ("delete", "/games/x/sessions/1/"),
             ("get", "/users/me/preferences/"),
             ("put", "/users/me/preferences/"),
+            ("get", "/users/me/game-form-defaults/"),
+            ("get", "/games/x/branch-defaults/"),
         ],
     )
     def test_requires_a_token(self, api_client, method, path):
@@ -411,3 +413,59 @@ class TestPreferences:
             "/api/v1/users/me/preferences/", json=body, headers=auth_headers_gm
         )
         assert response.status_code == 400
+
+
+class TestFormDefaults:
+    """Starting values of the game form: a new game, and "One-shot ponctuel"."""
+
+    def test_new_game(
+        self, db_session, api_client, auth_headers_gm, gm_user, mock_discord_lookups
+    ):
+        gm_user.game_defaults = {"description": "Ma trame", "session_length": 4.0}
+        db_session.flush()
+
+        response = api_client.get("/api/v1/users/me/game-form-defaults/", headers=auth_headers_gm)
+
+        assert response.status_code == 200
+        body = response.get_json()
+        assert body["description"] == "Ma trame"
+        assert body["session_length"] == 4.0
+        assert body["party_size"] == 4
+        assert body["system_id"] is None
+        assert body["ambience"] == []
+
+    def test_new_game_gm_only(self, api_client, auth_headers_user, mock_discord_lookups):
+        response = api_client.get(
+            "/api/v1/users/me/game-form-defaults/", headers=auth_headers_user
+        )
+        assert response.status_code == 403
+
+    def test_branch(self, api_client, auth_headers_gm, game, mock_discord_lookups, db_session):
+        game.type = "campaign"
+        db_session.flush()
+
+        response = api_client.get(
+            f"/api/v1/games/{game.slug}/branch-defaults/", headers=auth_headers_gm
+        )
+
+        assert response.status_code == 200
+        body = response.get_json()
+        assert body["source"] == {"slug": game.slug, "name": game.name}
+        assert body["defaults"]["type"] == "oneshot"
+        assert body["defaults"]["system_id"] == game.system_id
+        assert body["defaults"]["party_selection"] is True
+
+    def test_branch_refuses_a_oneshot(
+        self, api_client, auth_headers_gm, game, mock_discord_lookups
+    ):
+        response = api_client.get(
+            f"/api/v1/games/{game.slug}/branch-defaults/", headers=auth_headers_gm
+        )
+        assert response.status_code == 409
+        assert response.get_json()["code"] == "GAME_NOT_BRANCHABLE"
+
+    def test_branch_is_for_the_gm(self, api_client, auth_headers_user, game, mock_discord_lookups):
+        response = api_client.get(
+            f"/api/v1/games/{game.slug}/branch-defaults/", headers=auth_headers_user
+        )
+        assert response.status_code == 403

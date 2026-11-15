@@ -2635,6 +2635,103 @@ components:
         start: "2026-12-05T21:30"
         end: "2026-12-06T01:30"
 
+    GameFormDefaults:
+      description: >-
+        Starting values of the game form, under the `GameWrite` names: the GM's
+        saved preferences where set and still valid, else the application's.
+        Every field has a value (`system_id`/`vtt_id` may be null: no app default).
+      type: object
+      required:
+        - type
+        - system_id
+        - vtt_id
+        - session_length
+        - party_size
+        - party_selection
+        - xp
+        - characters
+        - ambience
+        - description
+        - complement
+      properties:
+        type:
+          type: string
+          enum: [oneshot, campaign]
+        system_id:
+          type: [integer, "null"]
+        vtt_id:
+          type: [integer, "null"]
+        session_length:
+          type: number
+          description: Hours
+        party_size:
+          type: integer
+        party_selection:
+          type: boolean
+        xp:
+          type: string
+          enum: [all, beginners, seasoned]
+        characters:
+          type: string
+          enum: [with_gm, self, pregen, choice]
+        ambience:
+          type: array
+          items:
+            type: string
+            enum: [chill, serious, comic, epic]
+        description:
+          type: string
+          description: A description outline (Markdown), empty when none
+        complement:
+          type: string
+      example:
+        type: oneshot
+        system_id: 3
+        vtt_id: null
+        session_length: 3.5
+        party_size: 4
+        party_selection: false
+        xp: all
+        characters: with_gm
+        ambience: [serious]
+        description: "## Pitch
+
+## Ce qu'il faut savoir"
+        complement: ""
+
+    BranchDefaults:
+      description: >-
+        Starting values of "One-shot ponctuel" (a one-shot branched off a
+        campaign): like a new game, with the campaign's system and VTT, a
+        one-shot on selection, as many seats as it has players.
+      type: object
+      required: [source, defaults]
+      properties:
+        source:
+          type: object
+          required: [slug, name]
+          properties:
+            slug:
+              type: string
+            name:
+              type: string
+        defaults:
+          $ref: "#/components/schemas/GameFormDefaults"
+      example:
+        source: {slug: les-masques-de-nyarlathotep-notsag, name: Les Masques de Nyarlathotep}
+        defaults:
+          type: oneshot
+          system_id: 3
+          vtt_id: 1
+          session_length: 3.5
+          party_size: 3
+          party_selection: true
+          xp: all
+          characters: with_gm
+          ambience: []
+          description: ""
+          complement: ""
+
     Preferences:
       type: object
       required: [game_defaults]
@@ -3457,6 +3554,34 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /games/{slug}/branch-defaults/:
+    get:
+      summary: Starting values of a one-shot branched off a campaign (GM of the game or admin)
+      description: >-
+        "One-shot ponctuel": the one-shot is then created with `POST /games/`,
+        published silently, and the campaign's players carried over with
+        `POST /games/{slug}/players/carry-over/`.
+      tags: [Games]
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+      responses:
+        "200":
+          description: The campaign and the form's starting values
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchDefaults"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Not a published campaign (`GAME_NOT_BRANCHABLE`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /games/{slug}/events/:
     get:
       summary: A game's activity, newest first (GM of the game or admin)
@@ -3590,6 +3715,23 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/User"
+
+  /users/me/game-form-defaults/:
+    get:
+      summary: Starting values of my game form (GMs)
+      description: >-
+        My saved preferences where set and still valid, else the application's
+        defaults: every field has a value. GM role required.
+      tags: [Users]
+      responses:
+        "200":
+          description: The new game form's starting values
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameFormDefaults"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /users/me/preferences/:
     get:

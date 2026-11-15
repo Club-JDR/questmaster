@@ -143,6 +143,21 @@ class PastDateError(GameError):
         super().__init__(message, details=details, **kwargs)
 
 
+class GameNotBranchableError(GameError):
+    """Only a published campaign can be branched into a one-shot ("One-shot ponctuel").
+
+    A draft has no roster nor Discord resources to branch off, an archived
+    campaign is over, and branching a one-shot is just cloning it.
+    """
+
+    def __init__(self, message: str, game_id=None, **kwargs):
+        kwargs.setdefault("code", "GAME_NOT_BRANCHABLE")
+        details = kwargs.pop("details", {})
+        if game_id is not None:
+            details["game_id"] = game_id
+        super().__init__(message, details=details, **kwargs)
+
+
 class ResourceInUseError(QuestMasterError):
     """A resource cannot be deleted while other records still reference it.
 
