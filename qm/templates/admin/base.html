@@ -12,8 +12,7 @@
           <i class="ph ph-gear" aria-hidden="true"></i> Administration
         </li>
         <li>
-          <a href="{{ url_for('admin.index') }}"
-             class="{% if request.endpoint == 'admin.index' %}menu-active{% endif %}">
+          <a href="/admin/">
             <i class="ph ph-gauge" aria-hidden="true"></i> Tableau de bord
           </a>
         </li>
@@ -22,10 +21,9 @@
           <i class="ph {{ group.icon }}" aria-hidden="true"></i> {{ group.label }}
         </li>
         {% for section in group.sections %}
-        {% set active = request.endpoint == section.endpoint
-                        or request.endpoint in section.get('active_on', ()) %}
+        {% set active = section.href == admin_active_href %}
         <li>
-          <a href="{{ url_for(section.endpoint) }}"
+          <a href="{{ section.href }}"
              class="{% if active %}menu-active{% endif %}"{% if active %} aria-current="page"{% endif %}>
             <i class="ph {{ section.icon }}" aria-hidden="true"></i> {{ section.label }}
           </a>

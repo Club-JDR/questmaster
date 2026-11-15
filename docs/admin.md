@@ -2,9 +2,11 @@
 
 QuestMaster ships a custom administration panel mounted at **`/admin/`**, built with the
 same DaisyUI + Tailwind layout as the rest of the app (it replaced the legacy Flask-Admin
-panel). Each section is a thin Flask view in `qm/views/admin/` that delegates to the
-existing [service layer](architecture/services.md) — no business logic lives in the admin
-views.
+panel). It is moving to the Vue front section by section: the dashboard, **Événements**,
+**Systèmes** and **VTTs** are front pages (`front/qm/pages/admin/`, in the admin shell
+`AdminShell.vue`) on the admin API; every other section is still a thin Flask view in
+`qm/views/admin/`. Both delegate to the same [service layer](architecture/services.md) — no
+business logic lives in the admin pages.
 
 ## Access
 
@@ -23,19 +25,27 @@ from Discord at login (the `DISCORD_ADMIN_ROLE_ID` role).
 The navbar **Admin** dropdown and the in-panel sidebar are filtered to the sections the
 current session may use.
 
+On the front pages the same rules apply from the JWT side: the admin shell renders a page
+only for an admin or a holder of its section's capability (`meta.admin` on the route; the
+dashboard is open to anyone the admin menu shows to), and every API call is gated again by
+`api_permission_required` (`api_admin_required` for admin-only sections), reading roles
+and grants live.
+
 ## Sections
 
-Sections are grouped by domain in the sidebar and on the dashboard (`ADMIN_SECTIONS` in
-`qm/views/admin/__init__.py`); the capability column is what unlocks a section for a
-delegated user (— = admins only).
+Sections are grouped by domain in the sidebar and on the dashboard (`ADMIN_GROUPS` in
+`qm/views/admin/__init__.py` for the Jinja pages, `front/qm/admin/sections.json` for the
+front's admin shell; `tests/views/test_admin_sections_parity.py` keeps both equal). A
+section is a path, highlighted on its own pages and below them. The capability column is what
+unlocks a section for a delegated user (— = admins only).
 
 | Group | Section | Route | Capability | What it does |
 | --- | --- | --- | --- | --- |
-| — | Dashboard | `/admin/` | any | Landing page with links to every section the session may use |
+| — | Dashboard | `/admin/` | any | Landing page with links to every section the session may use (Vue front) |
 | Parties | Annonces | `/admin/games/` | — | List games; full-field edit (incl. participant roster, see below); delete |
-| Parties | Événements | `/admin/special-events/` | `special_event.manage` | CRUD for special (themed) events; view an event's games |
-| Parties | Systèmes | `/admin/systems/` | `system.manage` | CRUD for RPG systems (icon picked from the media library) |
-| Parties | VTTs | `/admin/vtts/` | `vtt.manage` | CRUD for virtual tabletops (icon picked from the media library) |
+| Parties | Événements | `/admin/special-events/` | `special_event.manage` | CRUD for special (themed) events; view an event's games, drafts included (Vue front) |
+| Parties | Systèmes | `/admin/systems/` | `system.manage` | CRUD for RPG systems (icon picked from the media library) (Vue front) |
+| Parties | VTTs | `/admin/vtts/` | `vtt.manage` | CRUD for virtual tabletops (icon picked from the media library) (Vue front) |
 | Communauté | Utilisateurs | `/admin/users/` | `users.view` | List users; edit display name and activity status; every user action (games, badges, moderation, view-as) from the edit page; superuser admins can [view-as](#view-as-user-impersonation) any other user |
 | Communauté | Modération | `/admin/infractions/` | `moderation.manage` | Moderation log (notes, reminders, warnings), filterable by severity; per-user history and new entries |
 | Communauté | Badges | `/admin/trophies/` | `trophy.manage` | CRUD for trophy **definitions** |

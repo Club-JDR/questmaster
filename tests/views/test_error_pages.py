@@ -4,12 +4,12 @@ def test_404(client):
 
 
 def test_403(client):
-    response = client.get("/admin/")
+    response = client.get("/admin/settings/")
     assert response.status_code == 403
 
 
 def test_403_returns_json_when_requested(client):
-    response = client.get("/admin/", headers={"Accept": "application/json"})
+    response = client.get("/admin/settings/", headers={"Accept": "application/json"})
     assert response.status_code == 403
     data = response.get_json()
     assert data["code"] == "UNAUTHORIZED"

@@ -14,7 +14,7 @@ from core.exceptions import ValidationError
 from core.models import Media
 from core.services.media import MediaService
 from core.utils.media import media_srcset, media_url
-from qm.api.auth import api_permission_required
+from qm.api.auth import api_any_permission_required, api_permission_required
 from qm.api.pagination import paginated_response, parse_pagination_args
 from qm.api.schemas import load_json_body, media_description_schema
 
@@ -23,6 +23,8 @@ media_bp = Blueprint("api_media", __name__, url_prefix="/media")
 media_service = MediaService()
 
 _PERMISSION = "media.upload"
+# The sections whose forms pick an image of the library (``GET /media/images/``).
+_PICKER_PERMISSIONS = ("media.upload", "system.manage", "vtt.manage", "site.edit")
 
 
 def _media_dict(media: Media) -> dict:
@@ -63,6 +65,31 @@ def list_media():
         page,
         per_page,
         max_upload_bytes=current_app.config["MEDIA_MAX_UPLOAD_BYTES"],
+    )
+
+
+@media_bp.route("/images/", methods=["GET"])
+@api_any_permission_required(*_PICKER_PERMISSIONS)
+def list_image_choices():
+    """List every image, most recent first, for the media picker of the admin forms.
+
+    Open to the sections whose forms pick an image (systems, VTTs, site
+    contents), not only to the media library's managers: the Jinja forms list
+    the same images to them.
+
+    Returns:
+        JSON array of ``MediaChoice`` (id, names and a 320 px thumbnail URL).
+    """
+    return jsonify(
+        [
+            {
+                "id": image.id,
+                "original_name": image.original_name,
+                "alt_text": image.alt_text,
+                "thumbnail_url": media_url(image, 320),
+            }
+            for image in media_service.list_images()
+        ]
     )
 
 

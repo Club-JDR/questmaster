@@ -24,11 +24,13 @@ flask --app qm e2e-seed`).
 only with `QM_E2E=1`, see `qm/e2e.py`). It creates fixture users, badges and a special
 event with an awarded game, primes the Discord role and profile caches for the fixture
 users (so the app treats them as club players with a name, without asking Discord) and
-opens N API sessions for the player (and `GM_SESSIONS` for the GM). Refresh tokens are
-single-use, so each test that sets `test.use({ loggedIn: true })` (the player) or
-`test.use({ asGm: true })` (the GM) claims its own (`fixtures.ts`): its browser starts
-with the refresh cookie a Discord login would have set. A scenario that changes data
-works on fixtures nobody else reads: the GM's campaign (`gmGame`) is reset on each seed.
+opens N API sessions for the player (and `GM_SESSIONS` for the GM, `ADMIN_SESSIONS` for the
+admin). Refresh tokens are single-use, so each test that sets `test.use({ loggedIn: true })`
+(the player), `test.use({ asGm: true })` (the GM) or `test.use({ asAdmin: true })` (the admin)
+claims its own (`fixtures.ts`): its browser starts with the refresh cookie a Discord login
+would have set. A scenario that changes data
+works on fixtures nobody else reads: the GM's campaign (`gmGame`) is reset on each seed, and
+the rows the admin scenarios create (`E2E Admin …`) are deleted by it.
 
 ## Writing a scenario
 

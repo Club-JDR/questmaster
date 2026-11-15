@@ -8,7 +8,7 @@ layer. Access is gated to authenticated admins via a ``before_request`` guard.
 # Standard library imports
 
 # Third-party imports
-from flask import Blueprint, render_template, request, session
+from flask import Blueprint, has_request_context, request, session
 
 # Local imports
 from config.constants import MSG_ADMIN_ACCESS_REQUIRED
@@ -16,37 +16,40 @@ from core.exceptions import UnauthorizedError
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 
-# Admin sub-sections, grouped by domain, used to render the navbar dropdown,
-# the sidebar inside the admin layout and the dashboard.
+# Admin sub-sections, grouped by domain, used to render the navbar dropdown and
+# the sidebar inside the admin layout. Mirrored by the Vue front's admin shell
+# (front/qm/admin/sections.json, kept equal by tests/views/test_admin_sections_parity.py).
+# ``href`` is a path, not an endpoint: migrated sections are front pages.
 # Each section's ``permission`` is the capability that unlocks it for a
 # delegated (non-admin) user. ``None`` means admin-only (no capability grants it).
-# ``active_on`` lists extra endpoints that highlight the section in the sidebar
-# (pages reachable from the section but not listed in the menu).
+# A section is highlighted on its path and below it; ``active_on`` lists extra
+# path prefixes that highlight it (pages reachable from the section but not
+# listed in the menu).
 ADMIN_GROUPS = [
     {
         "label": "Parties",
         "icon": "ph-dice-five",
         "sections": [
             {
-                "endpoint": "admin.list_games",
+                "href": "/admin/games/",
                 "label": "Annonces",
                 "icon": "ph-scroll",
                 "permission": None,
             },
             {
-                "endpoint": "admin.list_special_events",
+                "href": "/admin/special-events/",
                 "label": "Événements",
                 "icon": "ph-sparkle",
                 "permission": "special_event.manage",
             },
             {
-                "endpoint": "admin.list_systems",
+                "href": "/admin/systems/",
                 "label": "Systèmes",
                 "icon": "ph-cube",
                 "permission": "system.manage",
             },
             {
-                "endpoint": "admin.list_vtts",
+                "href": "/admin/vtts/",
                 "label": "VTTs",
                 "icon": "ph-desktop",
                 "permission": "vtt.manage",
@@ -58,19 +61,19 @@ ADMIN_GROUPS = [
         "icon": "ph-users-three",
         "sections": [
             {
-                "endpoint": "admin.list_users",
+                "href": "/admin/users/",
                 "label": "Utilisateurs",
                 "icon": "ph-users",
                 "permission": "users.view",
             },
             {
-                "endpoint": "admin.list_infractions",
+                "href": "/admin/infractions/",
                 "label": "Modération",
                 "icon": "ph-warning-octagon",
                 "permission": "moderation.manage",
             },
             {
-                "endpoint": "admin.list_trophies",
+                "href": "/admin/trophies/",
                 "label": "Badges",
                 "icon": "ph-trophy",
                 "permission": "trophy.manage",
@@ -82,19 +85,19 @@ ADMIN_GROUPS = [
         "icon": "ph-discord-logo",
         "sections": [
             {
-                "endpoint": "admin.list_channels",
+                "href": "/admin/channels/",
                 "label": "Catégories (salons)",
                 "icon": "ph-hash",
                 "permission": "channel.manage",
             },
             {
-                "endpoint": "admin.list_discord_messages",
+                "href": "/admin/discord/",
                 "label": "Messages Discord",
                 "icon": "ph-paper-plane-tilt",
                 "permission": "discord.send",
             },
             {
-                "endpoint": "admin.list_discord_tasks",
+                "href": "/admin/discord/tasks/",
                 "label": "Tâches Discord",
                 "icon": "ph-queue",
                 "permission": "discord_task.manage",
@@ -106,27 +109,27 @@ ADMIN_GROUPS = [
         "icon": "ph-globe",
         "sections": [
             {
-                "endpoint": "admin.list_pages",
+                "href": "/admin/site/pages/",
                 "label": "Pages",
                 "icon": "ph-file-text",
                 "permission": "site.edit",
                 # Redirections are reached from the pages/posts lists.
-                "active_on": ("admin.list_redirects",),
+                "active_on": ("/admin/site/redirects/",),
             },
             {
-                "endpoint": "admin.list_posts",
+                "href": "/admin/site/posts/",
                 "label": "Actualités",
                 "icon": "ph-newspaper",
                 "permission": "site.edit",
             },
             {
-                "endpoint": "admin.list_media",
+                "href": "/admin/media/",
                 "label": "Médiathèque",
                 "icon": "ph-images",
                 "permission": "media.upload",
             },
             {
-                "endpoint": "admin.design_system",
+                "href": "/admin/charte/",
                 "label": "Charte graphique",
                 "icon": "ph-palette",
                 "permission": "site.edit",
@@ -138,25 +141,25 @@ ADMIN_GROUPS = [
         "icon": "ph-gear-six",
         "sections": [
             {
-                "endpoint": "admin.list_permissions",
+                "href": "/admin/permissions/",
                 "label": "Permissions",
                 "icon": "ph-shield-check",
                 "permission": "permissions.manage",
             },
             {
-                "endpoint": "admin.edit_settings",
+                "href": "/admin/settings/",
                 "label": "Paramètres",
                 "icon": "ph-sliders",
                 "permission": None,
             },
             {
-                "endpoint": "admin.list_game_events",
+                "href": "/admin/game-events/",
                 "label": "Audit des annonces",
                 "icon": "ph-scroll",
                 "permission": "game_event.view",
             },
             {
-                "endpoint": "admin.list_app_logs",
+                "href": "/admin/app-logs/",
                 "label": "Journaux applicatifs",
                 "icon": "ph-terminal-window",
                 "permission": "app_log.view",
@@ -187,6 +190,26 @@ def visible_admin_groups(is_admin: bool, granted: list[str]) -> list[dict]:
         if sections:
             groups.append({**group, "sections": sections})
     return groups
+
+
+def active_admin_href(path: str) -> str | None:
+    """The admin section a page belongs to, for the sidebar's highlight.
+
+    Args:
+        path: The request path (e.g. ``/admin/discord/tasks/3/``).
+
+    Returns:
+        The ``href`` of the section whose path (or ``active_on`` prefix) is the
+        longest prefix of ``path`` (``/admin/discord/tasks/`` beats
+        ``/admin/discord/``), or None when no section matches.
+    """
+    best, best_length = None, 0
+    for group in ADMIN_GROUPS:
+        for section in group["sections"]:
+            for prefix in (section["href"], *section.get("active_on", ())):
+                if path.startswith(prefix) and len(prefix) > best_length:
+                    best, best_length = section["href"], len(prefix)
+    return best
 
 
 def get_list_params() -> tuple[int, str | None]:
@@ -236,19 +259,15 @@ def inject_admin_groups():
     granted capabilities unlock, in groups that keep at least one section.
 
     Returns:
-        Dict with the ``admin_groups`` template variable.
+        Dict with the ``admin_groups`` template variable and ``admin_active_href``
+        (the sidebar section of the current page).
     """
     return {
         "admin_groups": visible_admin_groups(
             session.get("is_admin", False), session.get("permissions", [])
-        )
+        ),
+        "admin_active_href": active_admin_href(request.path) if has_request_context() else None,
     }
-
-
-@admin_bp.route("/", methods=["GET"])
-def index():
-    """Render the admin dashboard."""
-    return render_template("admin/index.html")
 
 
 # Import route modules so their routes register on ``admin_bp``.
@@ -265,9 +284,6 @@ from qm.views.admin import (  # noqa: E402,F401
     permissions,
     settings,
     site,
-    special_events,
-    systems,
     trophies,
     users,
-    vtts,
 )

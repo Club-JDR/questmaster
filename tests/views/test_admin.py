@@ -19,11 +19,8 @@ from core.models import (
     GameEvent,
     Infraction,
     PermissionGrant,
-    SpecialEvent,
-    System,
     Trophy,
     UserTrophy,
-    Vtt,
 )
 from tests.constants import TEST_ADMIN_USER_ID
 from tests.factories import (
@@ -32,23 +29,17 @@ from tests.factories import (
     GameEventFactory,
     GameFactory,
     InfractionFactory,
-    SpecialEventFactory,
-    SystemFactory,
     TrophyFactory,
     UserFactory,
     UserTrophyFactory,
-    VttFactory,
 )
 
-# All admin list/index routes that should be gated and render for admins.
+# Admin list routes still on Jinja that should be gated and render for admins
+# (the dashboard and the migrated sections are front pages: tests/views/test_front.py).
 ADMIN_LIST_ROUTES = [
-    "/admin/",
     "/admin/users/",
     "/admin/games/",
-    "/admin/special-events/",
     "/admin/trophies/",
-    "/admin/systems/",
-    "/admin/vtts/",
     "/admin/channels/",
     "/admin/game-events/",
     "/admin/app-logs/",
@@ -77,17 +68,13 @@ def test_admin_requires_admin_user(client):
         sess["user_id"] = "test_user"
         sess["is_admin"] = False
 
-    response = client.get("/admin/", follow_redirects=True)
+    response = client.get("/admin/settings/", follow_redirects=True)
     assert response.status_code == 403
 
 
-def test_admin_dashboard_loads(admin_client):
-    response = admin_client.get("/admin/")
-    assert response.status_code == 200
-    assert b"QuestMaster Admin" in response.data
-
-
-@pytest.mark.parametrize(("path", "lookups"), [("/admin/", False), ("/api/v1/health/", True)])
+@pytest.mark.parametrize(
+    ("path", "lookups"), [("/admin/users/", False), ("/api/v1/health/", True)]
+)
 def test_admin_requests_skip_discord_profile_lookups(test_app, path, lookups):
     from contextlib import suppress
 
@@ -117,78 +104,6 @@ def test_admin_view_requires_admin_user(client, path):
 def test_admin_view_accessible_to_admin(admin_client, db_session, path):
     response = admin_client.get(path)
     assert response.status_code == 200
-
-
-# -- Systems -----------------------------------------------------------------
-
-
-def test_create_system(admin_client, db_session, mock_csrf):
-    response = admin_client.post(
-        "/admin/systems/new", data={"name": "Brand New System", "icon": "bns.png"}
-    )
-    assert response.status_code == 302
-    created = db_session.query(System).filter_by(name="Brand New System").first()
-    assert created is not None
-    assert created.icon == "bns.png"
-
-
-def test_edit_system(admin_client, db_session, mock_csrf):
-    system = SystemFactory(db_session)
-    admin_client.post(
-        f"/admin/systems/{system.id}/edit", data={"name": "Renamed System", "icon": ""}
-    )
-    db_session.refresh(system)
-    assert system.name == "Renamed System"
-    assert system.icon is None
-
-
-def test_delete_system(admin_client, db_session, mock_csrf):
-    system = SystemFactory(db_session)
-    admin_client.post(f"/admin/systems/{system.id}/delete")
-    assert db_session.get(System, system.id) is None
-
-
-def test_delete_system_in_use_flashes_french_message(admin_client, db_session, mock_csrf):
-    """A system games still use is kept, with a French explanation."""
-    system = SystemFactory(db_session)
-    GameFactory(db_session, system_id=system.id, gm_id=UserFactory(db_session).id)
-    response = admin_client.post(f"/admin/systems/{system.id}/delete", follow_redirects=True)
-    assert response.status_code == 200
-    assert "utilisé par des annonces" in response.data.decode()
-    assert db_session.get(System, system.id) is not None
-
-
-def test_edit_system_invalid_reference_url_flashes_french_message(
-    admin_client, db_session, mock_csrf
-):
-    """A malformed reference_url flashes French text, not the raw English error."""
-    system = SystemFactory(db_session)
-    response = admin_client.post(
-        f"/admin/systems/{system.id}/edit",
-        data={"name": system.name, "icon": "", "reference_url": "pas-une-url"},
-        follow_redirects=True,
-    )
-    body = response.data.decode()
-    assert response.status_code == 200
-    assert "doit être une URL http(s) absolue" in body
-    assert "must be an absolute" not in body
-    db_session.refresh(system)
-    assert system.reference_url is None
-
-
-# -- VTTs --------------------------------------------------------------------
-
-
-def test_create_vtt(admin_client, db_session, mock_csrf):
-    response = admin_client.post("/admin/vtts/new", data={"name": "Owlbear", "icon": ""})
-    assert response.status_code == 302
-    assert db_session.query(Vtt).filter_by(name="Owlbear").first() is not None
-
-
-def test_delete_vtt(admin_client, db_session, mock_csrf):
-    vtt = VttFactory(db_session)
-    admin_client.post(f"/admin/vtts/{vtt.id}/delete")
-    assert db_session.get(Vtt, vtt.id) is None
 
 
 # -- Channels ----------------------------------------------------------------
@@ -317,50 +232,6 @@ def test_delete_held_trophy_flashes_french_message(admin_client, db_session, moc
     response = admin_client.post(f"/admin/trophies/{trophy.id}/delete", follow_redirects=True)
     assert "Des membres possèdent ce badge" in response.data.decode()
     assert db_session.get(Trophy, trophy.id) is not None
-
-
-# -- Special events ----------------------------------------------------------
-
-
-def test_create_special_event_parses_hex_color(admin_client, db_session, mock_csrf):
-    response = admin_client.post(
-        "/admin/special-events/new",
-        data={"name": "Halloween Bash", "emoji": "🎃", "color": "#ff8800", "active": "on"},
-    )
-    assert response.status_code == 302
-    event = db_session.query(SpecialEvent).filter_by(name="Halloween Bash").first()
-    assert event is not None
-    assert event.color == 0xFF8800
-    assert event.active is True
-
-
-def test_delete_special_event(admin_client, db_session, mock_csrf):
-    event = SpecialEventFactory(db_session)
-    admin_client.post(f"/admin/special-events/{event.id}/delete")
-    assert db_session.get(SpecialEvent, event.id) is None
-
-
-def test_special_event_games_lists_linked_games(admin_client, db_session, default_system):
-    event = SpecialEventFactory(db_session)
-    linked = GameFactory(
-        db_session,
-        name="Linked Game",
-        system_id=default_system.id,
-        special_event_id=event.id,
-    )
-    unlinked = GameFactory(db_session, name="Unlinked Game", system_id=default_system.id)
-
-    resp = admin_client.get(f"/admin/special-events/{event.id}/games")
-
-    assert resp.status_code == 200
-    body = resp.get_data(as_text=True)
-    assert linked.name in body
-    assert unlinked.name not in body
-
-
-def test_special_event_games_unknown_event_redirects(admin_client):
-    resp = admin_client.get("/admin/special-events/999999/games")
-    assert resp.status_code == 302
 
 
 # -- Infractions (moderation) ------------------------------------------------
@@ -1325,10 +1196,10 @@ def test_discord_tasks_visible_to_delegated_user(test_app, db_session):
 def test_list_search_filters_results(admin_client, db_session, mock_csrf):
     """A simple list view filters rows by the ``q`` query parameter."""
     token = uuid4().hex[:10]
-    match = SystemFactory(db_session, name=f"Matching {token}")
-    other = SystemFactory(db_session, name=f"Unrelated {uuid4().hex[:10]}")
+    match = TrophyFactory(db_session, name=f"Matching {token}")
+    other = TrophyFactory(db_session, name=f"Unrelated {uuid4().hex[:10]}")
 
-    response = admin_client.get(f"/admin/systems/?q={token}")
+    response = admin_client.get(f"/admin/trophies/?q={token}")
     body = response.data.decode()
 
     assert response.status_code == 200
@@ -1584,19 +1455,19 @@ def test_remove_post_channel(admin_client, db_session, mock_csrf):
 
 def test_list_search_no_match_shows_empty(admin_client, db_session):
     """Searching for a term with no matches renders the empty-state row."""
-    response = admin_client.get(f"/admin/systems/?q=nomatch-{uuid4().hex}")
+    response = admin_client.get(f"/admin/trophies/?q=nomatch-{uuid4().hex}")
     assert response.status_code == 200
-    assert "Aucun système." in response.data.decode()
+    assert "Aucun badge." in response.data.decode()
 
 
 def test_list_paginates_and_preserves_search(admin_client, db_session, mock_csrf):
     """Results beyond one page are split, with search preserved across pages."""
     token = uuid4().hex[:10]
-    # 26 systems (> ADMIN_PAGE_SIZE of 25) so a second page is required.
+    # 26 badges (> ADMIN_PAGE_SIZE of 25) so a second page is required.
     for i in range(26):
-        SystemFactory(db_session, name=f"PageSys-{i:02d}-{token}")
+        TrophyFactory(db_session, name=f"PageSys-{i:02d}-{token}")
 
-    page_one = admin_client.get(f"/admin/systems/?q={token}").data.decode()
+    page_one = admin_client.get(f"/admin/trophies/?q={token}").data.decode()
     # First page holds the first 25 (00–24), not the 26th (index 25).
     assert "PageSys-00-" in page_one
     assert "PageSys-25-" not in page_one
@@ -1604,7 +1475,7 @@ def test_list_paginates_and_preserves_search(admin_client, db_session, mock_csrf
     assert "page=2" in page_one
     assert f"q={token}" in page_one
 
-    page_two = admin_client.get(f"/admin/systems/?q={token}&page=2").data.decode()
+    page_two = admin_client.get(f"/admin/trophies/?q={token}&page=2").data.decode()
     assert "PageSys-25-" in page_two
     assert "PageSys-00-" not in page_two
 
@@ -1663,52 +1534,62 @@ def _delegated_client(test_app, permissions):
 
 
 def test_delegated_user_reaches_granted_section(test_app, db_session):
-    """A non-admin with vtt.manage can open the VTTs section."""
-    client = _delegated_client(test_app, ["vtt.manage"])
-    assert client.get("/admin/vtts/").status_code == 200
+    """A non-admin with app_log.view can open the application logs."""
+    client = _delegated_client(test_app, ["app_log.view"])
+    assert client.get("/admin/app-logs/").status_code == 200
 
 
 def test_delegated_user_blocked_from_other_section(test_app, db_session):
-    """A non-admin with only vtt.manage is blocked from systems."""
-    client = _delegated_client(test_app, ["vtt.manage"])
-    assert client.get("/admin/systems/").status_code == 403
+    """A non-admin with only app_log.view is blocked from the badges."""
+    client = _delegated_client(test_app, ["app_log.view"])
+    assert client.get("/admin/trophies/").status_code == 403
 
 
 def test_delegated_user_blocked_from_admin_only_section(test_app, db_session):
     """A delegated user cannot reach admin-only sections (settings)."""
-    client = _delegated_client(test_app, ["vtt.manage"])
+    client = _delegated_client(test_app, ["app_log.view"])
     assert client.get("/admin/settings/").status_code == 403
 
 
 def test_user_without_grants_bounced_from_admin(test_app, db_session):
     """A logged-in user with no grants cannot reach the admin panel at all."""
     client = _delegated_client(test_app, [])
-    assert client.get("/admin/").status_code == 403
+    assert client.get("/admin/app-logs/").status_code == 403
 
 
 def test_delegated_sidebar_lists_only_granted_sections(test_app, db_session):
     """The admin sidebar for a delegated user shows only their sections."""
-    client = _delegated_client(test_app, ["vtt.manage"])
-    body = client.get("/admin/").data.decode()
-    assert "/admin/vtts/" in body
-    assert "/admin/systems/" not in body
-    assert "/admin/settings/" not in body
+    client = _delegated_client(test_app, ["app_log.view"])
+    body = client.get("/admin/app-logs/").data.decode()
+    assert 'href="/admin/app-logs/"' in body
+    assert 'href="/admin/systems/"' not in body
+    assert 'href="/admin/settings/"' not in body
 
 
 def test_delegated_menu_shows_only_groups_with_sections(test_app, db_session):
     """Groups without any granted section are hidden from a delegated user."""
-    client = _delegated_client(test_app, ["vtt.manage"])
-    body = client.get("/admin/").data.decode()
-    assert '<li class="menu-title">Parties</li>' in body
+    client = _delegated_client(test_app, ["app_log.view"])
+    body = client.get("/admin/app-logs/").data.decode()
+    assert '<li class="menu-title">Système</li>' in body
+    assert '<li class="menu-title">Parties</li>' not in body
     assert '<li class="menu-title">Communauté</li>' not in body
-    assert '<li class="menu-title">Système</li>' not in body
 
 
-def test_admin_dashboard_groups_sections(admin_client, db_session):
-    """The admin dashboard renders one titled card per group."""
-    body = admin_client.get("/admin/").data.decode()
-    for label in ("Parties", "Communauté", "Discord", "Site", "Système"):
-        assert f"</i> {label}\n      </h2>" in body
+def test_sidebar_highlights_the_section_of_a_sub_page(admin_client, db_session):
+    """A section stays highlighted on its sub-pages, the longest match winning."""
+    body = admin_client.get("/admin/discord/tasks/").data.decode()
+    current = body.split('aria-current="page"')[0].rsplit("<a ", 1)[1]
+    assert 'href="/admin/discord/tasks/"' in current
+
+
+def test_active_admin_href_picks_the_longest_prefix():
+    """The highlight goes to the deepest section path, ``active_on`` prefixes included."""
+    from qm.views.admin import active_admin_href
+
+    assert active_admin_href("/admin/discord/tasks/3/retry") == "/admin/discord/tasks/"
+    assert active_admin_href("/admin/discord/compose") == "/admin/discord/"
+    assert active_admin_href("/admin/site/redirects/") == "/admin/site/pages/"
+    assert active_admin_href("/admin/") is None
 
 
 def test_visible_admin_groups_filters_sections():
@@ -1718,7 +1599,7 @@ def test_visible_admin_groups_filters_sections():
     assert visible_admin_groups(True, []) == ADMIN_GROUPS
     groups = visible_admin_groups(False, ["app_log.view"])
     assert [g["label"] for g in groups] == ["Système"]
-    assert [s["endpoint"] for s in groups[0]["sections"]] == ["admin.list_app_logs"]
+    assert [s["href"] for s in groups[0]["sections"]] == ["/admin/app-logs/"]
 
 
 def test_admin_sees_permissions_section(admin_client, db_session):

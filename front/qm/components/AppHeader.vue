@@ -43,7 +43,7 @@ const userMenuOpen = ref(false);
         </details>
       </li>
       <li v-if="showsAdmin(user)">
-        <a id="adminMenu" href="/admin/" class="font-bold text-error">Admin</a>
+        <RouterLink id="adminMenu" to="/admin/" class="font-bold text-error">Admin</RouterLink>
       </li>
     </template>
     <template #actions>
@@ -98,7 +98,7 @@ const userMenuOpen = ref(false);
         </details>
       </li>
       <li v-if="showsAdmin(user)">
-        <a href="/admin/" class="font-bold text-error">Admin</a>
+        <RouterLink to="/admin/" class="font-bold text-error">Admin</RouterLink>
       </li>
     </template>
   </ClubHeader>

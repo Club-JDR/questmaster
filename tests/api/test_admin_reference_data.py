@@ -11,7 +11,7 @@ from core.services.permission import PermissionService
 from qm.api.auth import api_permission_required
 from tests.api.conftest import make_jwt_token
 from tests.constants import TEST_REGULAR_USER_ID
-from tests.factories import GameFactory, SystemFactory, UserFactory
+from tests.factories import GameFactory, SpecialEventFactory, SystemFactory, UserFactory
 
 
 class TestPermissionGate:
@@ -225,6 +225,40 @@ class TestSpecialEventWrites:
     def test_requires_its_permission(self, api_client, player_headers):
         response = api_client.post(
             "/api/v1/special-events/", json={"name": "Refusé"}, headers=player_headers
+        )
+        assert response.status_code == 403
+        assert response.get_json()["details"]["permission"] == "special_event.manage"
+
+
+class TestSpecialEventGames:
+    """``GET /special-events/<id>/games/``: the admin's view of an event."""
+
+    def test_lists_the_event_games_drafts_included(self, admin_api, db_session, default_system):
+        client, headers = admin_api
+        event = SpecialEventFactory(db_session)
+        draft = GameFactory(
+            db_session, system_id=default_system.id, special_event_id=event.id, status="draft"
+        )
+        other = GameFactory(db_session, system_id=default_system.id)
+
+        response = client.get(f"/api/v1/special-events/{event.id}/games/", headers=headers)
+
+        assert response.status_code == 200
+        games = response.get_json()
+        assert [g["id"] for g in games] == [draft.id]
+        assert games[0]["status"] == "draft"
+        assert set(games[0]["gm"]) == {"id", "name", "avatar"}
+        assert other.id not in [g["id"] for g in games]
+
+    def test_unknown_event(self, admin_api):
+        client, headers = admin_api
+        response = client.get("/api/v1/special-events/999999999/games/", headers=headers)
+        assert response.status_code == 404
+
+    def test_requires_its_permission(self, api_client, player_headers, db_session):
+        event = SpecialEventFactory(db_session)
+        response = api_client.get(
+            f"/api/v1/special-events/{event.id}/games/", headers=player_headers
         )
         assert response.status_code == 403
         assert response.get_json()["details"]["permission"] == "special_event.manage"

@@ -2671,6 +2671,46 @@ export interface paths {
         };
         trace?: never;
     };
+    "/special-events/{id}/games/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every game of a special event, drafts included (`special_event.manage`) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The event's games */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EventGame"][];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/trophies/": {
         parameters: {
             query?: never;
@@ -5000,6 +5040,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/media/images/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every image, for the admin forms' media picker (`media.upload`, `system.manage`, `vtt.manage` or `site.edit`) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The images, most recent first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MediaChoice"][];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/media/": {
         parameters: {
             query?: never;
@@ -6553,6 +6630,25 @@ export interface components {
             references?: number;
         };
         /**
+         * @description An image of the media library, as the admin forms' media picker lists it
+         * @example {
+         *       "id": 42,
+         *       "original_name": "halloween.jpg",
+         *       "alt_text": "Citrouilles et dés sur une table de jeu",
+         *       "thumbnail_url": "https://club-jdr.fr/media/2026/10/3f2a9c1e-6b8d-4e0f-9a51-2c7d8e9f0a1b-320.webp"
+         *     }
+         */
+        MediaChoice: {
+            id: number;
+            original_name: string;
+            alt_text: string | null;
+            /**
+             * Format: uri
+             * @description The 320 px variant (or the file)
+             */
+            thumbnail_url: string;
+        };
+        /**
          * @description An informative image needs alt text; a decorative one none
          * @example {
          *       "alt_text": "Citrouilles et dés sur une table de jeu",
@@ -6699,6 +6795,10 @@ export interface components {
             /** @description Discord colour as an integer (0xRRGGBB) */
             color: number | null;
             active: boolean;
+        };
+        /** @description A game of a special event, drafts included (the admin's event page) */
+        EventGame: components["schemas"]["Game"] & {
+            gm: components["schemas"]["PublicUser"] | null;
         };
         /**
          * @description Body of `POST /special-events/` (`name` required) and `PATCH /special-events/{id}/` (any subset).

@@ -7,11 +7,11 @@ from unittest.mock import patch
 import pytest
 from PIL import Image
 
-from core.models import Media, Page, Post, Redirect
+from core.models import Media, Page, Post, Redirect, Vtt
 from core.services.media import MediaService
 from core.services.permission import PermissionService
 from tests.constants import TEST_REGULAR_USER_ID
-from tests.factories import MediaFactory, PageFactory, PostFactory, RedirectFactory
+from tests.factories import MediaFactory, PageFactory, PostFactory, RedirectFactory, VttFactory
 
 
 @pytest.fixture
@@ -295,3 +295,55 @@ class TestMedia:
 
     def test_requires_permission(self, api_client, player_headers):
         assert api_client.get("/api/v1/media/", headers=player_headers).status_code == 403
+
+
+class TestImageChoices:
+    """``GET /media/images/``: the admin forms' media picker."""
+
+    def test_lists_images_with_a_thumbnail(self, admin_api, db_session):
+        client, headers = admin_api
+        image = MediaFactory(db_session, original_name="picker-api.png")
+        document = MediaFactory(db_session, kind="document", mime="application/pdf")
+
+        choices = client.get("/api/v1/media/images/", headers=headers).get_json()
+
+        mine = next(c for c in choices if c["id"] == image.id)
+        assert mine["original_name"] == "picker-api.png"
+        assert mine["thumbnail_url"].startswith("http")
+        assert document.id not in [c["id"] for c in choices]
+
+    @pytest.mark.parametrize("permission", ["system.manage", "vtt.manage", "site.edit"])
+    def test_open_to_the_sections_that_pick_an_image(self, api_client, player_headers, permission):
+        PermissionService().grant(permission, "user", TEST_REGULAR_USER_ID)
+        response = api_client.get("/api/v1/media/images/", headers=player_headers)
+        assert response.status_code == 200
+
+    def test_refused_without_any_of_them(self, api_client, player_headers):
+        PermissionService().grant("app_log.view", "user", TEST_REGULAR_USER_ID)
+        response = api_client.get("/api/v1/media/images/", headers=player_headers)
+        assert response.status_code == 403
+        assert response.get_json()["code"] == "PERMISSION_REQUIRED"
+
+    def test_any_of_gate_rejects_unknown_keys(self):
+        from qm.api.auth import api_any_permission_required
+
+        with pytest.raises(ValueError):
+            api_any_permission_required("system.manage", "no.such.permission")
+        with pytest.raises(ValueError):
+            api_any_permission_required()
+
+
+def test_vtt_icon_from_media_library(admin_api, db_session):
+    """Picking a library image sets the VTT's icon to that image's URL."""
+    client, headers = admin_api
+    media = MediaFactory(db_session)
+    vtt = VttFactory(db_session)
+
+    response = client.patch(
+        f"/api/v1/vtts/{vtt.id}/", json={"icon_media_id": media.id}, headers=headers
+    )
+
+    assert response.status_code == 200
+    stored = db_session.get(Vtt, vtt.id)
+    assert stored.icon_media_id == media.id
+    assert stored.icon.startswith("http") and stored.icon.endswith(media.path)

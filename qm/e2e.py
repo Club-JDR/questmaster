@@ -27,7 +27,15 @@ from config.constants import (
     DEFAULT_AVATAR,
 )
 from core.extensions import cache, db
-from core.models import Game, GameSession, SpecialEvent, System, User, UserSystemInterest
+from core.models import (
+    Game,
+    GameSession,
+    SpecialEvent,
+    System,
+    User,
+    UserSystemInterest,
+    Vtt,
+)
 from core.models.trophy import UserTrophy
 from core.services.api_auth import ApiAuthService
 from core.services.game import GameService
@@ -40,6 +48,7 @@ from core.web.refresh_cookie import refresh_cookie_name
 # Fake Discord ids, far from real snowflakes' current range.
 PLAYER = {"id": "100000000000000001", "name": "E2E Joueuse", "username": "e2e-joueuse"}
 GM = {"id": "100000000000000002", "name": "E2E Meneur", "username": "e2e-meneur"}
+ADMIN = {"id": "100000000000000003", "name": "E2E Admin", "username": "e2e-admin"}
 EVENT_NAME = "E2E Nuit des Dés"
 SYSTEM_NAME = "E2E Système"
 GAME_SLUG = "e2e-partie-de-l-evenement"
@@ -50,6 +59,8 @@ GM_GAME_SLUG = "e2e-campagne-du-meneur"
 GM_GAME_NAME = "E2E Campagne du meneur"
 # Games the game form scenario creates (e2e/game-form.spec.ts), deleted on each seed.
 FORM_GAME_PREFIX = "E2E Annonce "
+# Systems, VTTs and events the admin scenarios create (e2e/admin.spec.ts), deleted on each seed.
+ADMIN_ROW_PREFIX = "E2E Admin "
 BADGES = (  # (user, badge, quantity): who ranks where on the global leaderboards
     (PLAYER, BADGE_OS_ID, 7),
     (GM, BADGE_OS_GM_ID, 5),
@@ -57,6 +68,8 @@ BADGES = (  # (user, badge, quantity): who ranks where on the global leaderboard
 )
 # The GM's sessions (the game page scenarios logged in as the GM).
 GM_SESSIONS = 16
+# The admin's sessions (the admin scenarios).
+ADMIN_SESSIONS = 16
 # Prefix of the output line Playwright reads (app logs may share stdout).
 OUTPUT_PREFIX = "E2E_SESSION="
 # Long enough for a CI run; the seed is re-run before each suite anyway.
@@ -210,12 +223,26 @@ def _reset_gm_forms(gm: User) -> None:
         service.delete(game.slug)
 
 
+def _delete_admin_rows() -> None:
+    """Forget the systems, VTTs and events the admin scenarios created."""
+    for model in (System, Vtt, SpecialEvent):
+        db.session.query(model).filter(model.name.startswith(ADMIN_ROW_PREFIX)).delete(
+            synchronize_session=False
+        )
+
+
 def _prime_discord_caches() -> None:
     """Make the fixture users players with a name, without asking Discord."""
-    player_role = SettingsService().get("DISCORD_PLAYER_ROLE_ID")
-    gm_role = SettingsService().get("DISCORD_GM_ROLE_ID")
-    roles = {PLAYER["id"]: [player_role], GM["id"]: [player_role, gm_role]}
-    for data in (PLAYER, GM):
+    settings = SettingsService()
+    player_role = settings.get("DISCORD_PLAYER_ROLE_ID")
+    gm_role = settings.get("DISCORD_GM_ROLE_ID")
+    admin_role = settings.get("DISCORD_ADMIN_ROLE_ID")
+    roles = {
+        PLAYER["id"]: [player_role],
+        GM["id"]: [player_role, gm_role],
+        ADMIN["id"]: [player_role, admin_role],
+    }
+    for data in (PLAYER, GM, ADMIN):
         cache.set(f"user_roles_{data['id']}", roles[data["id"]], timeout=CACHE_SECONDS)
         cache.set(
             f"user_profile_{data['id']}",
@@ -237,7 +264,8 @@ def e2e_seed(sessions: int) -> None:
     """Seed the E2E data set and print browser sessions for the player and the GM.
 
     Printed as one ``E2E_SESSION=<json>`` line (cookie name/path, one refresh
-    token per session, ``GM_SESSIONS`` more for the GM, fixture users, event
+    token per session, ``GM_SESSIONS`` more for the GM and ``ADMIN_SESSIONS``
+    for the admin, fixture users, event
     id), read by ``e2e/global-setup.ts``.
 
     Args:
@@ -246,12 +274,14 @@ def e2e_seed(sessions: int) -> None:
     _prime_discord_caches()  # first: loading a user looks its profile up
     _ensure_user(PLAYER)
     _ensure_user(GM)
+    _ensure_user(ADMIN)
     db.session.flush()
     _ensure_badges()
     event, system = _ensure_event_game()
     _ensure_open_game(system)
     _ensure_gm_game(system)
     _reset_gm_forms(db.session.get(User, GM["id"]))
+    _delete_admin_rows()
     # Each suite starts with no declared interest (a scenario toggles one).
     db.session.query(UserSystemInterest).filter(
         UserSystemInterest.user_id.in_([PLAYER["id"], GM["id"]])
@@ -267,6 +297,8 @@ def e2e_seed(sessions: int) -> None:
     tokens = [auth_service.open_session_for(player).token for _ in range(sessions)]
     gm = db.session.get(User, GM["id"])
     gm_tokens = [auth_service.open_session_for(gm).token for _ in range(GM_SESSIONS)]
+    admin = db.session.get(User, ADMIN["id"])
+    admin_tokens = [auth_service.open_session_for(admin).token for _ in range(ADMIN_SESSIONS)]
     click.echo(
         OUTPUT_PREFIX
         + json.dumps(
@@ -278,8 +310,10 @@ def e2e_seed(sessions: int) -> None:
                 },
                 "tokens": tokens,
                 "gmTokens": gm_tokens,
+                "adminTokens": admin_tokens,
                 "player": PLAYER,
                 "gm": GM,
+                "admin": ADMIN,
                 "event": {"id": event.id, "name": EVENT_NAME},
                 "system": {"id": system.id, "name": SYSTEM_NAME},
                 "game": {"slug": GAME_SLUG, "name": GAME_NAME},

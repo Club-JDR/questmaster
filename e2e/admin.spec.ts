@@ -1,0 +1,126 @@
+/**
+ * The admin on the Vue front: the dashboard and its sidebar, a system's
+ * create → edit → delete, an event's colour and its games, and a player
+ * refused. The rows it creates are named `E2E Admin …` and deleted by each
+ * seed (`qm/e2e.py`). Every page is checked against WCAG 2.2 AA in both themes.
+ */
+import { expect, expectAccessible, seed, test, useTheme, type Page } from "./fixtures";
+
+async function loaded(page: Page): Promise<void> {
+  await expect(page.getByRole("status").filter({ hasText: "Chargement" })).toHaveCount(0);
+}
+
+function uniqueName(kind: string): string {
+  return `E2E Admin ${kind} ${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
+}
+
+test.describe("as an admin", () => {
+  test.use({ asAdmin: true });
+
+  test("opens the dashboard and reaches a section from it", async ({ page }) => {
+    await page.goto("/admin/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("QuestMaster Admin");
+    const sidebar = page.getByRole("navigation", { name: "Administration" });
+    await expect(sidebar.getByRole("link", { name: "Tableau de bord" })).toHaveAttribute("aria-current", "page");
+
+    await page.getByRole("region", { name: "Parties" }).getByRole("link", { name: "Systèmes" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Systèmes");
+    await expect(sidebar.getByRole("link", { name: "Systèmes" })).toHaveAttribute("aria-current", "page");
+    await expect(page).toHaveTitle("QuestMaster - Systèmes – Admin");
+  });
+
+  test("creates, edits and deletes a system", async ({ page }) => {
+    const name = uniqueName("Système");
+    await page.goto("/admin/systems/new");
+    await loaded(page);
+    await page.getByLabel("Nom", { exact: true }).fill(name);
+    await page.getByLabel(/Lien de référence/).fill("https://legrog.org/jeux/e2e");
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+
+    await expect(page.getByText("Système créé.")).toBeVisible();
+    await page.getByRole("searchbox").fill(name);
+    await page.getByRole("button", { name: "Rechercher" }).click();
+    await expect(page).toHaveURL(/q=E2E/);
+    await page.getByRole("link", { name: `Éditer ${name}` }).click();
+
+    await loaded(page);
+    await expect(page.getByLabel("Nom", { exact: true })).toHaveValue(name);
+    await page.getByLabel(/Lien de référence/).fill("pas une URL");
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    // The browser refuses the malformed URL first (type="url"): still on the form.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Système");
+    await page.getByLabel(/Lien de référence/).fill("");
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Système mis à jour.")).toBeVisible();
+
+    await page.getByRole("searchbox").fill(name);
+    await page.getByRole("button", { name: "Rechercher" }).click();
+    await page.getByRole("button", { name: `Supprimer ${name}` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await expect(page.getByText("Système supprimé.")).toBeVisible();
+    await expect(page.getByRole("cell", { name, exact: true })).toHaveCount(0);
+  });
+
+  test("refuses a system name already taken", async ({ page }) => {
+    const { system } = seed();
+    await page.goto("/admin/systems/new");
+    await loaded(page);
+    await page.getByLabel("Nom", { exact: true }).fill(system.name);
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Ce nom de système existe déjà.")).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/systems\/new$/);
+  });
+
+  test("creates an event with a colour, and lists the seeded event's games", async ({ page }) => {
+    const { event, game } = seed();
+    const name = uniqueName("Événement");
+    await page.goto("/admin/special-events/new");
+    await loaded(page);
+    await page.getByLabel("Nom", { exact: true }).fill(name);
+    await page.getByLabel("Couleur").fill("#3366cc");
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Événement créé.")).toBeVisible();
+    await page.getByRole("searchbox").fill(name);
+    await page.getByRole("button", { name: "Rechercher" }).click();
+    await expect(page.getByRole("row", { name: new RegExp(name) })).toContainText("#3366cc");
+
+    await page.goto(`/admin/special-events/${event.id}/games`);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(event.name);
+    await expect(page.getByRole("link", { name: `${game.name} (nouvel onglet)` })).toBeVisible();
+    // An admin may open the game's raw editor (still on Jinja).
+    await expect(page.getByRole("link", { name: `Éditer ${game.name}` })).toHaveAttribute(
+      "href",
+      /^\/admin\/games\/\d+\/edit$/,
+    );
+  });
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`admin pages pass WCAG 2.2 AA (${theme})`, async ({ page }) => {
+      const { event } = seed();
+      await useTheme(page, theme);
+      for (const path of [
+        "/admin/",
+        "/admin/systems/",
+        "/admin/systems/new",
+        "/admin/vtts/",
+        "/admin/special-events/",
+        `/admin/special-events/${event.id}/games`,
+      ]) {
+        await page.goto(path);
+        await loaded(page);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await expectAccessible(page);
+      }
+    });
+  }
+});
+
+test.describe("as a player", () => {
+  test.use({ loggedIn: true });
+
+  test("is refused an admin section", async ({ page }) => {
+    await page.goto("/admin/systems/");
+    await expect(page.getByRole("alert")).toContainText("n'est pas ouverte à votre compte");
+    await expect(page.getByRole("table")).toHaveCount(0);
+  });
+});

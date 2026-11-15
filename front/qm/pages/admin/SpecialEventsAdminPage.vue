@@ -1,0 +1,106 @@
+<script setup lang="ts">
+/** The special events' admin list (`/admin/special-events/`, `special_event.manage`). */
+import { computed } from "vue";
+
+import { apiGet, apiSend, type Schemas } from "@shared/api/client";
+import LoadStatus from "@shared/components/LoadStatus.vue";
+import { useResource } from "@shared/composables/useResource";
+import { hexColor } from "@shared/format";
+
+import { matchesSearch, paginate, useDeletion, useListQuery } from "../../admin/lists";
+import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
+import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
+import AdminPager from "../../components/admin/AdminPager.vue";
+import AdminSearchBar from "../../components/admin/AdminSearchBar.vue";
+import DeleteButton from "../../components/admin/DeleteButton.vue";
+
+const { search, page } = useListQuery();
+const events = useResource(() => apiGet("/special-events/"));
+const shown = computed(() =>
+  paginate(
+    (events.data.value ?? []).filter((event) => matchesSearch(search.value, "", event.name)),
+    page.value,
+  ),
+);
+
+const deletion = useDeletion(
+  (event: Schemas["SpecialEvent"]) => apiSend("delete", "/special-events/{id}/", { id: event.id }),
+  events.refresh,
+  { done: "Événement supprimé." },
+);
+</script>
+
+<template>
+  <AdminPageHeader title="Événements" icon="ph-sparkle">
+    <RouterLink to="/admin/special-events/new" class="btn btn-primary btn-sm gap-1">
+      <i class="ph ph-plus" aria-hidden="true"></i> Nouvel événement
+    </RouterLink>
+  </AdminPageHeader>
+  <AdminSearchBar placeholder="Rechercher par nom…" />
+  <AdminActionStatus :status="deletion.status.value" />
+  <LoadStatus
+    :state="events.state.value"
+    loading="Chargement des événements…"
+    failed="Impossible de charger les événements."
+  />
+  <template v-if="events.data.value">
+    <div class="card bg-base-100 shadow-md overflow-x-auto">
+      <table class="table table-zebra">
+        <thead>
+          <tr>
+            <th scope="col">Nom</th>
+            <th scope="col">Emoji</th>
+            <th scope="col">Couleur</th>
+            <th scope="col">Actif</th>
+            <th scope="col" class="text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="event in shown.items" :key="event.id">
+            <td>{{ event.name }}</td>
+            <td class="text-lg">{{ event.emoji || "—" }}</td>
+            <td>
+              <span v-if="event.color !== null" class="inline-flex items-center gap-2">
+                <span
+                  class="w-5 h-5 rounded border border-base-300"
+                  :style="{ backgroundColor: hexColor(event.color) ?? undefined }"
+                  aria-hidden="true"
+                ></span>
+                <span class="font-mono text-xs">{{ hexColor(event.color) ?? undefined }}</span>
+              </span>
+              <template v-else>—</template>
+            </td>
+            <td>
+              <span class="badge badge-sm" :class="{ 'badge-success': event.active }">{{
+                event.active ? "Oui" : "Non"
+              }}</span>
+            </td>
+            <td class="text-right whitespace-nowrap">
+              <RouterLink
+                :to="`/admin/special-events/${event.id}/games`"
+                class="btn btn-ghost btn-xs"
+                :aria-label="`Annonces de ${event.name}`"
+                :title="`Annonces de ${event.name}`"
+              >
+                <i class="ph ph-scroll" aria-hidden="true"></i>
+              </RouterLink>
+              <RouterLink
+                :to="`/admin/special-events/${event.id}/edit`"
+                class="btn btn-ghost btn-xs"
+                :aria-label="`Éditer ${event.name}`"
+                :title="`Éditer ${event.name}`"
+              >
+                <i class="ph ph-pencil-simple" aria-hidden="true"></i>
+              </RouterLink>
+              <DeleteButton :name="event.name" :busy="deletion.busy.value" @confirm="deletion.run(event)" />
+            </td>
+          </tr>
+          <tr v-if="!shown.items.length">
+            <td colspan="5" class="text-center text-base-content/70 py-6">Aucun événement.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <AdminPager :page="shown.page" :pages="shown.pages" :total="shown.total" label="Pages des événements" />
+  </template>
+</template>

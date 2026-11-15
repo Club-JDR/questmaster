@@ -13,8 +13,11 @@ export interface Seed {
   tokens: string[];
   /** The GM's sessions (`asGm` tests): `GM_SESSIONS` in qm/e2e.py. */
   gmTokens: string[];
+  /** The admin's sessions (`asAdmin` tests): `ADMIN_SESSIONS` in qm/e2e.py. */
+  adminTokens: string[];
   player: { id: string; name: string };
   gm: { id: string; name: string };
+  admin: { id: string; name: string };
   event: { id: number; name: string };
   system: { id: number; name: string };
   game: { slug: string; name: string };
@@ -29,8 +32,10 @@ export function seed(): Seed {
   return JSON.parse(readFileSync(SEED_FILE, "utf-8")) as Seed;
 }
 
+type Profile = "player" | "gm" | "admin";
+
 /** Take a session no other test has used (exclusive-create claim files: safe across workers). */
-function claimToken(tokens: string[], kind: "player" | "gm"): string {
+function claimToken(tokens: string[], kind: Profile): string {
   mkdirSync(`${STATE_DIR}/claims/${kind}`, { recursive: true });
   for (const [index, token] of tokens.entries()) {
     try {
@@ -41,24 +46,32 @@ function claimToken(tokens: string[], kind: "player" | "gm"): string {
     }
   }
   throw new Error(
-    `All ${tokens.length} E2E ${kind} sessions are used: raise SESSIONS (fixtures.ts) or GM_SESSIONS (qm/e2e.py)`,
+    `All ${tokens.length} E2E ${kind} sessions are used: raise SESSIONS (fixtures.ts), GM_SESSIONS or ADMIN_SESSIONS (qm/e2e.py)`,
   );
+}
+
+/** A session of the profile a test asked for. */
+function sessionToken(data: Seed, profile: Profile): string {
+  const tokens = { player: data.tokens, gm: data.gmTokens, admin: data.adminTokens }[profile];
+  return claimToken(tokens, profile);
 }
 
 /**
  * `loggedIn` tests start with the player's refresh cookie, as after a Discord
- * login; `asGm` ones with the GM's.
+ * login; `asGm` ones with the GM's, `asAdmin` ones with the admin's.
  */
-export const test = base.extend<{ loggedIn: boolean; asGm: boolean }>({
+export const test = base.extend<{ loggedIn: boolean; asGm: boolean; asAdmin: boolean }>({
   loggedIn: [false, { option: true }],
   asGm: [false, { option: true }],
-  context: async ({ context, loggedIn, asGm, baseURL }, use) => {
-    if (loggedIn || asGm) {
+  asAdmin: [false, { option: true }],
+  context: async ({ context, loggedIn, asGm, asAdmin, baseURL }, use) => {
+    if (loggedIn || asGm || asAdmin) {
       const data = seed();
+      const profile: Profile = asAdmin ? "admin" : asGm ? "gm" : "player";
       await context.addCookies([
         {
           name: data.cookie.name,
-          value: asGm ? claimToken(data.gmTokens, "gm") : claimToken(data.tokens, "player"),
+          value: sessionToken(data, profile),
           domain: new URL(baseURL ?? "http://localhost:8100").hostname,
           path: data.cookie.path,
           httpOnly: true,

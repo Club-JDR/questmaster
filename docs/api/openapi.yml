@@ -1781,6 +1781,21 @@ components:
         url: https://club-jdr.fr/media/2026/10/3f2a9c1e-6b8d-4e0f-9a51-2c7d8e9f0a1b.webp
         srcset: https://club-jdr.fr/media/2026/10/3f2a9c1e-6b8d-4e0f-9a51-2c7d8e9f0a1b-320.webp 320w
 
+    MediaChoice:
+      type: object
+      description: An image of the media library, as the admin forms' media picker lists it
+      required: [id, original_name, alt_text, thumbnail_url]
+      properties:
+        id: {type: integer}
+        original_name: {type: string}
+        alt_text: {type: [string, "null"]}
+        thumbnail_url: {type: string, format: uri, description: The 320 px variant (or the file)}
+      example:
+        id: 42
+        original_name: halloween.jpg
+        alt_text: Citrouilles et dés sur une table de jeu
+        thumbnail_url: https://club-jdr.fr/media/2026/10/3f2a9c1e-6b8d-4e0f-9a51-2c7d8e9f0a1b-320.webp
+
     MediaDescriptionWrite:
       type: object
       description: An informative image needs alt text; a decorative one none
@@ -1961,6 +1976,18 @@ components:
         emoji: "🎃"
         color: 16744448
         active: true
+
+    EventGame:
+      description: A game of a special event, drafts included (the admin's event page)
+      allOf:
+        - $ref: "#/components/schemas/Game"
+        - type: object
+          required: [gm]
+          properties:
+            gm:
+              oneOf:
+                - $ref: "#/components/schemas/PublicUser"
+                - type: "null"
 
     SpecialEventWrite:
       type: object
@@ -4530,6 +4557,26 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /special-events/{id}/games/:
+    get:
+      summary: Every game of a special event, drafts included (`special_event.manage`)
+      tags: [Reference Data]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: The event's games
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EventGame"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   # ---- Trophies (trophy.manage) ----
   /trophies/:
     get:
@@ -5868,6 +5915,22 @@ paths:
           $ref: "#/components/responses/NotFound"
 
   # ---- Media library (media.upload) ----
+  /media/images/:
+    get:
+      summary: Every image, for the admin forms' media picker (`media.upload`, `system.manage`, `vtt.manage` or `site.edit`)
+      tags: [Media]
+      responses:
+        "200":
+          description: The images, most recent first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MediaChoice"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
   /media/:
     get:
       summary: The media library, most recent first (`media.upload`)

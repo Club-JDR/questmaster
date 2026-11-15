@@ -9,11 +9,11 @@ import pytest
 from PIL import Image
 
 from config.constants import CONTENT_STATUS_DRAFT, CONTENT_STATUS_PUBLISHED
-from core.models import Media, Page, Post, Redirect, Vtt
+from core.models import Media, Page, Post, Redirect
 from core.services.media import MediaService
 from core.utils.preview import read_preview_token
 from tests.constants import TEST_ADMIN_USER_ID, TEST_REGULAR_USER_ID
-from tests.factories import MediaFactory, PageFactory, PostFactory, RedirectFactory, VttFactory
+from tests.factories import MediaFactory, PageFactory, PostFactory, RedirectFactory
 
 SITE_LIST_ROUTES = [
     "/admin/site/pages/",
@@ -71,7 +71,7 @@ def test_editor_reaches_content_but_not_media(editor, db_session):
 
 
 def test_sidebar_lists_site_sections_for_editor(editor, db_session):
-    body = editor.get("/admin/").data.decode()
+    body = editor.get("/admin/charte/").data.decode()
     assert "/admin/site/pages/" in body
     assert "/admin/site/posts/" in body
     assert "/admin/media/" not in body
@@ -79,7 +79,7 @@ def test_sidebar_lists_site_sections_for_editor(editor, db_session):
 
 def test_redirects_reached_from_content_lists_not_menu(editor, db_session):
     """Redirections are linked from the pages/posts lists, not from the menu."""
-    assert "/admin/site/redirects/" not in editor.get("/admin/").data.decode()
+    assert "/admin/site/redirects/" not in editor.get("/admin/charte/").data.decode()
     for path in ("/admin/site/pages/", "/admin/site/posts/"):
         assert 'href="/admin/site/redirects/"' in editor.get(path).data.decode()
 
@@ -321,21 +321,6 @@ def test_media_edit_and_delete_guard(admin, db_session, mock_csrf):
     assert db_session.get(Media, media.id) is not None
 
 
-def test_vtt_icon_from_media_library(admin, db_session, mock_csrf):
-    media = MediaFactory(db_session)
-    vtt = VttFactory(db_session)
-
-    admin.post(
-        f"/admin/vtts/{vtt.id}/edit",
-        data={"name": vtt.name, "icon": "", "icon_media_id": str(media.id)},
-    )
-
-    db_session.refresh(vtt)
-    assert vtt.icon_media_id == media.id
-    assert vtt.icon.endswith(media.path)
-    assert db_session.get(Vtt, vtt.id).icon.startswith("http")
-
-
 def test_admin_creates_sub_page_and_list_shows_its_path(admin, db_session, mock_csrf):
     parent = PageFactory(db_session)
     slug = f"dnd-{uuid4().hex[:8]}"
@@ -498,7 +483,7 @@ def test_charte_blocked_without_site_permission(test_app, db_session):
 
 
 def test_sidebar_lists_charte_for_editor(editor, db_session):
-    assert "/admin/charte/" in editor.get("/admin/").data.decode()
+    assert "/admin/charte/" in editor.get("/admin/site/pages/").data.decode()
 
 
 def test_charte_renders_built_tokens(test_app, admin, db_session):

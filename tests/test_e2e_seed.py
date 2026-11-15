@@ -2,12 +2,15 @@
 
 import json
 
-from core.models import Game, User
+from core.models import Game, SpecialEvent, System, User, Vtt
 from core.services.api_auth import ApiAuthService
 from core.services.special_event import SpecialEventService
 from core.services.trophy import TrophyService
 from core.utils.timezone import now_utc
 from qm.e2e import (
+    ADMIN,
+    ADMIN_ROW_PREFIX,
+    ADMIN_SESSIONS,
     FORM_GAME_PREFIX,
     GAME_SLUG,
     GM,
@@ -93,3 +96,28 @@ def test_seed_opens_a_player_session_and_ranks_the_fixtures(test_app, db_session
     # Rolled back after the test, and ids restart at each run: leave no cached leaderboard.
     TrophyService.clear_leaderboard_cache()
     events.clear_leaderboard_cache()
+
+
+def test_seed_opens_admin_sessions_and_forgets_admin_rows(test_app, db_session):
+    """The admin scenarios' sessions are a live admin's; what they created goes on each seed."""
+    db_session.add_all(
+        [
+            System(name=f"{ADMIN_ROW_PREFIX}système"),
+            Vtt(name=f"{ADMIN_ROW_PREFIX}vtt"),
+            SpecialEvent(name=f"{ADMIN_ROW_PREFIX}événement"),
+        ]
+    )
+    db_session.flush()
+
+    seeded = _seed(test_app)
+
+    assert seeded["admin"] == ADMIN
+    assert len(seeded["adminTokens"]) == ADMIN_SESSIONS
+    user, _issued = ApiAuthService().rotate(seeded["adminTokens"][0])
+    user.refresh_roles()
+    assert user.id == ADMIN["id"] and user.is_admin and not user.is_gm
+    for model in (System, Vtt, SpecialEvent):
+        assert db_session.query(model).filter(model.name.startswith(ADMIN_ROW_PREFIX)).count() == 0
+    # Rolled back after the test, and ids restart at each run: leave no cached leaderboard.
+    TrophyService.clear_leaderboard_cache()
+    SpecialEventService().clear_leaderboard_cache()

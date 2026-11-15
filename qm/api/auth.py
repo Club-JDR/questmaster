@@ -242,6 +242,47 @@ def api_permission_required(key: str):
     return decorator
 
 
+def api_any_permission_required(*keys: str):
+    """Require a JWT whose user holds at least one of several RBAC capabilities.
+
+    For a read several admin sections share (the media picker of the system,
+    VTT and site forms): each section's holders may call it. Roles and grants
+    are read live, as in ``api_permission_required``; the user is kept in
+    ``g.api_user``.
+
+    Args:
+        *keys: Permission keys from ``core.permissions.PERMISSIONS``.
+
+    Returns:
+        The endpoint decorator.
+
+    Raises:
+        ValueError: At import time, if no key is given or one is not in the catalog.
+    """
+    unknown = [key for key in keys if key not in PERMISSION_KEYS]
+    if not keys or unknown:
+        raise ValueError(f"Unknown or missing permission keys: {unknown}")
+
+    def decorator(fn):
+        @functools.wraps(fn)
+        def wrapper(*args, **kwargs):
+            _authenticate_request(required=True)
+            user = load_current_user()
+            if not any(user.has_permission(key) for key in keys):
+                raise UnauthorizedError(
+                    "Permission required.",
+                    action=keys[0],
+                    code="PERMISSION_REQUIRED",
+                    details={"permissions": list(keys)},
+                )
+            g.api_user = user
+            return fn(*args, **kwargs)
+
+        return wrapper
+
+    return decorator
+
+
 def api_admin_required(fn):
     """Require a JWT whose user is an admin (live role), for sections no grant unlocks.
 

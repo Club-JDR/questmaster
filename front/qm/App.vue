@@ -4,6 +4,7 @@ import { ref } from "vue";
 
 import { frontConfig } from "@shared/config";
 
+import AdminShell from "./components/admin/AdminShell.vue";
 import AppBackdrop from "./components/AppBackdrop.vue";
 import AppHeader from "./components/AppHeader.vue";
 import FlashMessages from "./components/FlashMessages.vue";
@@ -32,7 +33,12 @@ defineExpose({ announce });
   <AppHeader />
   <FlashMessages :flashes="config.flashes" />
   <main id="main-content" tabindex="-1" class="container mx-auto p-4 min-h-screen">
-    <RouterView />
+    <RouterView v-slot="{ Component, route }">
+      <AdminShell v-if="route.meta.admin">
+        <component :is="Component" />
+      </AdminShell>
+      <component :is="Component" v-else />
+    </RouterView>
     <footer class="text-center mt-10 py-4">
       <p class="text-base-content/70">
         <strong>QuestMaster {{ config.version }}</strong> ·

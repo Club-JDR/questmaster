@@ -15,6 +15,7 @@ server-rendered system page calls.
 from flask import Blueprint, g, jsonify, request
 
 from core.exceptions import UnauthorizedError
+from core.services.game import GameService
 from core.services.special_event import SpecialEventService
 from core.services.system import SystemService
 from core.services.vtt import VttService
@@ -28,6 +29,7 @@ reference_data_bp = Blueprint("api_reference_data", __name__)
 system_service = SystemService()
 vtt_service = VttService()
 special_event_service = SpecialEventService()
+game_service = GameService()
 
 
 # ---------------------------------------------------------------------------
@@ -346,6 +348,32 @@ def get_special_event(id):
     """
     event = special_event_service.get_by_id(id)
     return jsonify(event.to_dict())
+
+
+@reference_data_bp.route("/special-events/<int:id>/games/", methods=["GET"])
+@api_permission_required("special_event.manage")
+def list_special_event_games(id):
+    """List every game of a special event, drafts included (``special_event.manage``).
+
+    The admin's view of an event (its public list, ``GET /games/?special_event=``,
+    leaves the drafts out).
+
+    Args:
+        id: Special event ID.
+
+    Returns:
+        JSON array of ``EventGame`` (the game's columns and its GM, public fields).
+
+    Raises:
+        NotFoundError: If special event does not exist.
+    """
+    special_event_service.get_by_id(id)
+    return jsonify(
+        [
+            {**game.to_dict(), "gm": game.gm.to_public_dict() if game.gm else None}
+            for game in game_service.list_by_special_event(id)
+        ]
+    )
 
 
 @reference_data_bp.route("/special-events/", methods=["POST"])

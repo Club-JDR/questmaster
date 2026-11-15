@@ -39,6 +39,16 @@ export function hexColor(color: number | null | undefined): string | null {
 }
 
 /**
+ * A colour input's value as a Discord colour (`hexColor`'s reverse).
+ *
+ * @param hex - "#rrggbb".
+ * @returns 0xRRGGBB as an integer, or null when empty or malformed.
+ */
+export function parseHexColor(hex: string): number | null {
+  return /^#[0-9a-f]{6}$/i.test(hex) ? Number.parseInt(hex.slice(1), 16) : null;
+}
+
+/**
  * Black or white text over a colour, by its brightness (Jinja's `text_color`).
  *
  * @param hex - "#rrggbb".

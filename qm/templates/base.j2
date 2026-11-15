@@ -98,11 +98,11 @@
       <details>
         <summary id="adminMenu" class="font-bold text-error">Admin</summary>
         <ul class="bg-base-100 text-base-content z-50 w-64 p-2 max-h-[80vh] overflow-y-auto flex-nowrap">
-          <li><a href="{{ url_for('admin.index') }}">Tableau de bord</a></li>
+          <li><a href="/admin/">Tableau de bord</a></li>
           {% for group in admin_groups %}
           <li class="menu-title">{{ group.label }}</li>
           {% for section in group.sections %}
-          <li><a href="{{ url_for(section.endpoint) }}">{{ section.label }}</a></li>
+          <li><a href="{{ section.href }}">{{ section.label }}</a></li>
           {% endfor %}
           {% endfor %}
         </ul>
@@ -201,11 +201,11 @@
       <details>
         <summary class="font-bold text-error">Admin</summary>
         <ul>
-          <li><a href="{{ url_for('admin.index') }}">Tableau de bord</a></li>
+          <li><a href="/admin/">Tableau de bord</a></li>
           {% for group in admin_groups %}
           <li class="menu-title">{{ group.label }}</li>
           {% for section in group.sections %}
-          <li><a href="{{ url_for(section.endpoint) }}">{{ section.label }}</a></li>
+          <li><a href="{{ section.href }}">{{ section.label }}</a></li>
           {% endfor %}
           {% endfor %}
         </ul>

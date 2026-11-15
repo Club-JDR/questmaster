@@ -9,6 +9,9 @@ import type { RouteRecordRaw } from "vue-router";
 
 const GamesPage = () => import("./pages/GamesPage.vue");
 const GameFormPage = () => import("./pages/GameFormPage.vue");
+const SystemFormPage = () => import("./pages/admin/SystemFormPage.vue");
+const VttFormPage = () => import("./pages/admin/VttFormPage.vue");
+const SpecialEventFormPage = () => import("./pages/admin/SpecialEventFormPage.vue");
 
 export const routes: RouteRecordRaw[] = [
   {
@@ -121,5 +124,80 @@ export const routes: RouteRecordRaw[] = [
     name: "vtts",
     component: () => import("./pages/VttsPage.vue"),
     meta: { title: "Virtual TableTops" },
+  },
+  // ── Admin (in the admin shell, `meta.admin`; sections still on Jinja are plain links) ──
+  {
+    path: "/admin/",
+    name: "admin",
+    component: () => import("./pages/admin/AdminIndexPage.vue"),
+    meta: { title: "Admin", requiresAuth: true, admin: "panel" },
+  },
+  {
+    path: "/admin/systems/",
+    name: "admin-systems",
+    component: () => import("./pages/admin/SystemsAdminPage.vue"),
+    meta: { title: "Systèmes – Admin", requiresAuth: true, admin: { permission: "system.manage" } },
+  },
+  {
+    path: "/admin/systems/new",
+    name: "admin-new-system",
+    component: SystemFormPage,
+    meta: { title: "Nouveau système – Admin", requiresAuth: true, admin: { permission: "system.manage" } },
+  },
+  {
+    path: "/admin/systems/:id(\\d+)/edit",
+    name: "admin-edit-system",
+    component: SystemFormPage,
+    meta: { title: "Système – Admin", requiresAuth: true, admin: { permission: "system.manage" } },
+  },
+  {
+    path: "/admin/vtts/",
+    name: "admin-vtts",
+    component: () => import("./pages/admin/VttsAdminPage.vue"),
+    meta: { title: "VTTs – Admin", requiresAuth: true, admin: { permission: "vtt.manage" } },
+  },
+  {
+    path: "/admin/vtts/new",
+    name: "admin-new-vtt",
+    component: VttFormPage,
+    meta: { title: "Nouveau VTT – Admin", requiresAuth: true, admin: { permission: "vtt.manage" } },
+  },
+  {
+    path: "/admin/vtts/:id(\\d+)/edit",
+    name: "admin-edit-vtt",
+    component: VttFormPage,
+    meta: { title: "VTT – Admin", requiresAuth: true, admin: { permission: "vtt.manage" } },
+  },
+  {
+    path: "/admin/special-events/",
+    name: "admin-special-events",
+    component: () => import("./pages/admin/SpecialEventsAdminPage.vue"),
+    meta: { title: "Événements – Admin", requiresAuth: true, admin: { permission: "special_event.manage" } },
+  },
+  {
+    path: "/admin/special-events/new",
+    name: "admin-new-special-event",
+    component: SpecialEventFormPage,
+    meta: {
+      title: "Nouvel événement – Admin",
+      requiresAuth: true,
+      admin: { permission: "special_event.manage" },
+    },
+  },
+  {
+    path: "/admin/special-events/:id(\\d+)/edit",
+    name: "admin-edit-special-event",
+    component: SpecialEventFormPage,
+    meta: { title: "Événement – Admin", requiresAuth: true, admin: { permission: "special_event.manage" } },
+  },
+  {
+    path: "/admin/special-events/:id(\\d+)/games",
+    name: "admin-special-event-games",
+    component: () => import("./pages/admin/SpecialEventGamesPage.vue"),
+    meta: {
+      title: "Annonces de l'événement – Admin",
+      requiresAuth: true,
+      admin: { permission: "special_event.manage" },
+    },
   },
 ];

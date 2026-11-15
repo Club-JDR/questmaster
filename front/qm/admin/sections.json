@@ -1,0 +1,146 @@
+{
+  "_comment": "The admin sections (the admin shell's sidebar and dashboard), mirrored by ADMIN_GROUPS in qm/views/admin/__init__.py for the Jinja admin pages; tests/views/test_admin_sections_parity.py keeps both equal. `permission` null = admins only; `activeOn` = extra path prefixes that highlight the section.",
+  "groups": [
+    {
+      "label": "Parties",
+      "icon": "ph-dice-five",
+      "sections": [
+        {
+          "label": "Annonces",
+          "icon": "ph-scroll",
+          "href": "/admin/games/",
+          "permission": null
+        },
+        {
+          "label": "Événements",
+          "icon": "ph-sparkle",
+          "href": "/admin/special-events/",
+          "permission": "special_event.manage"
+        },
+        {
+          "label": "Systèmes",
+          "icon": "ph-cube",
+          "href": "/admin/systems/",
+          "permission": "system.manage"
+        },
+        {
+          "label": "VTTs",
+          "icon": "ph-desktop",
+          "href": "/admin/vtts/",
+          "permission": "vtt.manage"
+        }
+      ]
+    },
+    {
+      "label": "Communauté",
+      "icon": "ph-users-three",
+      "sections": [
+        {
+          "label": "Utilisateurs",
+          "icon": "ph-users",
+          "href": "/admin/users/",
+          "permission": "users.view"
+        },
+        {
+          "label": "Modération",
+          "icon": "ph-warning-octagon",
+          "href": "/admin/infractions/",
+          "permission": "moderation.manage"
+        },
+        {
+          "label": "Badges",
+          "icon": "ph-trophy",
+          "href": "/admin/trophies/",
+          "permission": "trophy.manage"
+        }
+      ]
+    },
+    {
+      "label": "Discord",
+      "icon": "ph-discord-logo",
+      "sections": [
+        {
+          "label": "Catégories (salons)",
+          "icon": "ph-hash",
+          "href": "/admin/channels/",
+          "permission": "channel.manage"
+        },
+        {
+          "label": "Messages Discord",
+          "icon": "ph-paper-plane-tilt",
+          "href": "/admin/discord/",
+          "permission": "discord.send"
+        },
+        {
+          "label": "Tâches Discord",
+          "icon": "ph-queue",
+          "href": "/admin/discord/tasks/",
+          "permission": "discord_task.manage"
+        }
+      ]
+    },
+    {
+      "label": "Site",
+      "icon": "ph-globe",
+      "sections": [
+        {
+          "label": "Pages",
+          "icon": "ph-file-text",
+          "href": "/admin/site/pages/",
+          "permission": "site.edit",
+          "activeOn": [
+            "/admin/site/redirects/"
+          ]
+        },
+        {
+          "label": "Actualités",
+          "icon": "ph-newspaper",
+          "href": "/admin/site/posts/",
+          "permission": "site.edit"
+        },
+        {
+          "label": "Médiathèque",
+          "icon": "ph-images",
+          "href": "/admin/media/",
+          "permission": "media.upload"
+        },
+        {
+          "label": "Charte graphique",
+          "icon": "ph-palette",
+          "href": "/admin/charte/",
+          "permission": "site.edit"
+        }
+      ]
+    },
+    {
+      "label": "Système",
+      "icon": "ph-gear-six",
+      "sections": [
+        {
+          "label": "Permissions",
+          "icon": "ph-shield-check",
+          "href": "/admin/permissions/",
+          "permission": "permissions.manage"
+        },
+        {
+          "label": "Paramètres",
+          "icon": "ph-sliders",
+          "href": "/admin/settings/",
+          "permission": null
+        },
+        {
+          "label": "Audit des annonces",
+          "icon": "ph-scroll",
+          "href": "/admin/game-events/",
+          "permission": "game_event.view"
+        },
+        {
+          "label": "Journaux applicatifs",
+          "icon": "ph-terminal-window",
+          "href": "/admin/app-logs/",
+          "permission": "app_log.view"
+        }
+      ]
+    }
+  ]
+}
