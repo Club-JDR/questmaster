@@ -237,4 +237,10 @@ export const routes: RouteRecordRaw[] = [
     component: () => import("./pages/admin/AppLogsAdminPage.vue"),
     meta: { title: "Journaux applicatifs – Admin", requiresAuth: true, admin: { permission: "app_log.view" } },
   },
+  {
+    path: "/admin/discord/tasks/",
+    name: "admin-discord-tasks",
+    component: () => import("./pages/admin/DiscordTasksAdminPage.vue"),
+    meta: { title: "Tâches Discord – Admin", requiresAuth: true, admin: { permission: "discord_task.manage" } },
+  },
 ];

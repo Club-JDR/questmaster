@@ -275,7 +275,6 @@ from qm.views.admin import (  # noqa: E402,F401
     brand,
     channels,
     discord_messages,
-    discord_tasks,
     games,
     infractions,
     media,

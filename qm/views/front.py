@@ -64,6 +64,7 @@ FRONT_PATHS = (
     "/admin/users/<int:id>/trophies",
     "/admin/game-events/",
     "/admin/app-logs/",
+    "/admin/discord/tasks/",
 )
 
 FRONT_INDEX = Path(__file__).resolve().parent.parent / "static" / "front" / "index.html"

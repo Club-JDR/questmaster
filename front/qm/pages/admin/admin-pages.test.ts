@@ -8,6 +8,7 @@ import { ApiError } from "@shared/api/client";
 import AdminShell from "../../components/admin/AdminShell.vue";
 import { takePendingFlashes } from "../../flash";
 import AppLogsAdminPage from "./AppLogsAdminPage.vue";
+import DiscordTasksAdminPage from "./DiscordTasksAdminPage.vue";
 import GameEventsAdminPage from "./GameEventsAdminPage.vue";
 import SpecialEventFormPage from "./SpecialEventFormPage.vue";
 import SpecialEventGamesPage from "./SpecialEventGamesPage.vue";
@@ -53,6 +54,11 @@ const ROUTES: RouteRecordRaw[] = [
   { path: "/admin/users/:id(\\d+)/trophies", component: UserTrophiesAdminPage, meta: { admin: TROPHY } },
   { path: "/admin/game-events/", component: GameEventsAdminPage, meta: { admin: { permission: "game_event.view" } } },
   { path: "/admin/app-logs/", component: AppLogsAdminPage, meta: { admin: { permission: "app_log.view" } } },
+  {
+    path: "/admin/discord/tasks/",
+    component: DiscordTasksAdminPage,
+    meta: { admin: { permission: "discord_task.manage" } },
+  },
 ];
 
 /** The app's admin rendering: the page inside the admin shell. */
@@ -486,5 +492,76 @@ describe("the application logs", () => {
     expect(dialog.text()).toContain("Journal #88231");
     expect(dialog.text()).toContain("discord_outbox.drain:431");
     expect(dialog.get("pre").text()).toContain("Traceback (most recent call last):");
+  });
+});
+
+describe("the Discord tasks", () => {
+  const TASK = {
+    id: 5120,
+    task_type: "game_embed",
+    payload: { embed_type: "register", user_id: "234567890123456789" },
+    game_id: 412,
+    status: "failed",
+    attempts: 8,
+    next_attempt_at: "2026-11-14T08:12:44+00:00",
+    last_error: "DiscordAPIError: [403] Missing Permissions",
+    created_at: "2026-11-14T08:00:00+00:00",
+    completed_at: "2026-11-14T08:30:00+00:00",
+    game: { id: 412, slug: "la-nuit", name: "La Nuit" },
+  };
+  const DONE = { ...TASK, id: 5121, status: "done", last_error: null, game: null, game_id: null };
+
+  beforeEach(() => {
+    session.user = { id: "1", is_admin: false, permissions: ["discord_task.manage"] };
+    apiGet.mockImplementation(async (path: string) => {
+      if (path === "/discord/tasks/counts/") return { pending: 2, failed: 1, done: 30, cancelled: 0 };
+      return { items: [TASK, DONE], total: 2, page: 1, per_page: 25, pages: 1 };
+    });
+  });
+
+  it("filters by the URL's status, with each status' count", async () => {
+    const { wrapper } = await mountAt("/admin/discord/tasks/?status=failed");
+    expect(apiGet).toHaveBeenCalledWith("/discord/tasks/", {}, { page: 1, per_page: 25, status: "failed" });
+    const current = wrapper.get('nav[aria-label="Filtrer par statut"] [aria-current="page"]');
+    expect(current.text()).toBe("Échec 1");
+    const row = wrapper.findAll("tbody tr")[0]!;
+    expect(row.text()).toContain("Message (inscription)");
+    expect(row.text()).toContain("234567890123456789");
+    expect(row.get("a").attributes("href")).toBe("/annonces/la-nuit/");
+  });
+
+  it("ignores an unknown status", async () => {
+    await mountAt("/admin/discord/tasks/?status=bogus");
+    expect(apiGet).toHaveBeenCalledWith("/discord/tasks/", {}, { page: 1, per_page: 25 });
+  });
+
+  it("offers retry unless done, and cancel only when pending or failed", async () => {
+    const { wrapper } = await mountAt("/admin/discord/tasks/");
+    expect(wrapper.find('button[aria-label="Réessayer la tâche 5120"]').exists()).toBe(true);
+    expect(wrapper.find('button[aria-label="Abandonner la tâche 5120"]').exists()).toBe(true);
+    expect(wrapper.find('button[aria-label="Réessayer la tâche 5121"]').exists()).toBe(false);
+    expect(wrapper.find('button[aria-label="Abandonner la tâche 5121"]').exists()).toBe(false);
+  });
+
+  it("retries a task and reloads the list and the counts", async () => {
+    const { wrapper } = await mountAt("/admin/discord/tasks/");
+    apiGet.mockClear();
+    await wrapper.get('button[aria-label="Réessayer la tâche 5120"]').trigger("click");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith("post", "/discord/tasks/{taskId}/retry/", { taskId: 5120 });
+    expect(wrapper.get("[aria-live=polite]").text()).toContain("Tâche remise en file");
+    expect(apiGet.mock.calls.map((call) => call[0]).sort()).toEqual(["/discord/tasks/", "/discord/tasks/counts/"]);
+  });
+
+  it("cancels after confirmation, and says why a finished task cannot be", async () => {
+    apiSend.mockRejectedValueOnce(new ApiError(400, "VALIDATION_ERROR", "x"));
+    const { wrapper } = await mountAt("/admin/discord/tasks/");
+    await wrapper.get('button[aria-label="Abandonner la tâche 5120"]').trigger("click");
+    const dialog = wrapper.get("dialog");
+    expect(dialog.text()).toContain("Discord ne sera pas mis à jour.");
+    await dialog.findAll("button").find((button) => button.text() === "Abandonner")!.trigger("click");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith("post", "/discord/tasks/{taskId}/cancel/", { taskId: 5120 });
+    expect(wrapper.get("[aria-live=polite]").text()).toContain("Seule une tâche en attente ou en échec");
   });
 });

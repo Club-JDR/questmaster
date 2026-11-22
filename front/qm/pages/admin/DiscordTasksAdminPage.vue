@@ -1,0 +1,264 @@
+<script setup lang="ts">
+/**
+ * The Discord outbox (`/admin/discord/tasks/`, `discord_task.manage`): the
+ * tasks newest first, by status (`?status=`), paginated by the API; retry a
+ * task that is not done, give up on a pending or failed one.
+ */
+import { computed, ref, watch } from "vue";
+import { useRoute } from "vue-router";
+
+import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
+import LoadStatus from "@shared/components/LoadStatus.vue";
+import ModalDialog from "@shared/components/ModalDialog.vue";
+import { useResource } from "@shared/composables/useResource";
+import { formatLogTime } from "@shared/format";
+
+import { ADMIN_PAGE_SIZE, useListQuery, type ActionStatus } from "../../admin/lists";
+import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
+import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
+import AdminPager from "../../components/admin/AdminPager.vue";
+
+type Task = Schemas["DiscordTask"];
+type Status = Task["status"];
+
+const STATUS_LABELS: Record<Status, string> = {
+  pending: "En attente",
+  failed: "Échec",
+  done: "Terminée",
+  cancelled: "Abandonnée",
+};
+const STATUS_BADGES: Record<Status, string> = {
+  pending: "badge-info",
+  failed: "badge-error",
+  done: "badge-success",
+  cancelled: "badge-ghost",
+};
+const TASK_TYPE_LABELS: Record<string, string> = {
+  grant_game_access: "Accès au salon",
+  revoke_game_access: "Retrait de l'accès au salon",
+  game_embed: "Message",
+  sync_game_type: "Changement de type",
+  delete_game_channel: "Suppression du salon",
+  delete_role: "Suppression du rôle",
+  delete_message: "Suppression de l'annonce",
+  setup_game_resources: "Publication (rôle, salon, annonce)",
+};
+const EMBED_TYPE_LABELS: Record<string, string> = {
+  annonce: "mise à jour de l'annonce",
+  register: "inscription",
+  "add-session": "nouvelle session",
+  "edit-session": "session modifiée",
+  "del-session": "session supprimée",
+  "session-reminder": "rappel de session",
+};
+const STATUSES = Object.keys(STATUS_LABELS) as Status[];
+
+const route = useRoute();
+const { page } = useListQuery();
+const status = computed<Status | "">(() => {
+  const wanted = route.query.status;
+  return typeof wanted === "string" && (STATUSES as string[]).includes(wanted) ? (wanted as Status) : "";
+});
+
+const tasks = useResource(() =>
+  apiGet(
+    "/discord/tasks/",
+    {},
+    { page: page.value, per_page: ADMIN_PAGE_SIZE, ...(status.value ? { status: status.value } : {}) },
+  ),
+);
+const counts = useResource(() => apiGet("/discord/tasks/counts/"));
+watch([status, page], () => void tasks.load());
+
+function payloadText(task: Task, key: string): string | null {
+  const value = task.payload[key];
+  return typeof value === "string" && value ? value : null;
+}
+
+function actionLabel(task: Task): string {
+  const label = TASK_TYPE_LABELS[task.task_type] ?? task.task_type;
+  if (task.task_type !== "game_embed") return label;
+  const embed = payloadText(task, "embed_type");
+  return embed ? `${label} (${EMBED_TYPE_LABELS[embed] ?? embed})` : label;
+}
+
+const busy = ref(false);
+const outcome = ref<ActionStatus | null>(null);
+
+async function act(write: () => Promise<unknown>, done: string, refused: string): Promise<void> {
+  if (busy.value) return;
+  busy.value = true;
+  outcome.value = null;
+  try {
+    await write();
+    outcome.value = { ok: true, message: done };
+  } catch (error) {
+    const message =
+      error instanceof ApiError && error.code === "NOT_FOUND"
+        ? "Tâche introuvable."
+        : error instanceof ApiError && error.code === "VALIDATION_ERROR"
+          ? refused
+          : "L'action a échoué.";
+    outcome.value = { ok: false, message };
+  } finally {
+    busy.value = false;
+    await Promise.all([tasks.refresh(), counts.refresh()]);
+  }
+}
+
+function retry(task: Task): Promise<void> {
+  return act(
+    () => apiSend("post", "/discord/tasks/{taskId}/retry/", { taskId: task.id }),
+    "Tâche remise en file : elle sera exécutée dans quelques secondes.",
+    "Cette tâche est déjà terminée.",
+  );
+}
+
+const cancelling = ref<Task | null>(null);
+const confirmOpen = ref(false);
+function askCancel(task: Task): void {
+  cancelling.value = task;
+  confirmOpen.value = true;
+}
+function cancel(): Promise<void> {
+  confirmOpen.value = false;
+  const task = cancelling.value;
+  if (!task) return Promise.resolve();
+  return act(
+    () => apiSend("post", "/discord/tasks/{taskId}/cancel/", { taskId: task.id }),
+    "Tâche abandonnée.",
+    "Seule une tâche en attente ou en échec peut être abandonnée.",
+  );
+}
+</script>
+
+<template>
+  <AdminPageHeader title="Tâches Discord" icon="ph-queue" />
+  <p class="text-sm text-base-content/70 mb-4 max-w-3xl">
+    Les actions Discord déclenchées par QuestMaster (accès aux salons, messages, nettoyage à l'archivage) sont exécutées
+    en arrière-plan, dans l'ordre, et réessayées en cas d'erreur. Une tâche en <strong>échec</strong> a épuisé ses
+    tentatives ou a été refusée par Discord : corrigez la cause puis réessayez-la, ou abandonnez-la.
+  </p>
+
+  <nav class="flex flex-wrap gap-2 mb-4" aria-label="Filtrer par statut">
+    <RouterLink
+      :to="{ query: {} }"
+      class="btn btn-sm"
+      :class="status ? 'btn-ghost' : 'btn-primary'"
+      :aria-current="status ? undefined : 'page'"
+      >Toutes</RouterLink
+    >
+    <RouterLink
+      v-for="key in STATUSES"
+      :key="key"
+      :to="{ query: { status: key } }"
+      class="btn btn-sm gap-2"
+      :class="status === key ? 'btn-primary' : 'btn-ghost'"
+      :aria-current="status === key ? 'page' : undefined"
+    >
+      {{ STATUS_LABELS[key] }}
+      <span class="badge badge-sm" :class="STATUS_BADGES[key]">{{ counts.data.value?.[key] ?? 0 }}</span>
+    </RouterLink>
+  </nav>
+
+  <AdminActionStatus :status="outcome" />
+  <LoadStatus :state="tasks.state.value" loading="Chargement des tâches…" failed="Impossible de charger les tâches." />
+  <template v-if="tasks.data.value">
+    <div class="card bg-base-100 shadow-md overflow-x-auto">
+      <table class="table table-zebra table-sm">
+        <thead>
+          <tr>
+            <th scope="col">#</th>
+            <th scope="col">Action</th>
+            <th scope="col">Annonce</th>
+            <th scope="col">Statut</th>
+            <th scope="col">Tentatives</th>
+            <th scope="col">Créée</th>
+            <th scope="col">Prochain essai / fin</th>
+            <th scope="col">Dernière erreur</th>
+            <th scope="col"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="task in tasks.data.value.items" :key="task.id">
+            <td class="font-mono text-xs">{{ task.id }}</td>
+            <td class="text-sm">
+              {{ actionLabel(task) }}
+              <span v-if="payloadText(task, 'user_id')" class="block font-mono text-xs text-base-content/70">{{
+                payloadText(task, "user_id")
+              }}</span>
+            </td>
+            <td class="text-sm">
+              <RouterLink v-if="task.game" class="link" :to="`/annonces/${task.game.slug}/`">{{
+                task.game.name
+              }}</RouterLink>
+              <template v-else-if="task.game_id">#{{ task.game_id }}</template>
+              <span v-else class="text-base-content/70">—</span>
+            </td>
+            <td>
+              <span class="badge badge-sm" :class="STATUS_BADGES[task.status] ?? 'badge-outline'">{{
+                STATUS_LABELS[task.status] ?? task.status
+              }}</span>
+            </td>
+            <td class="text-sm">{{ task.attempts }}</td>
+            <td class="whitespace-nowrap text-xs">{{ formatLogTime(task.created_at) }}</td>
+            <td class="whitespace-nowrap text-xs">
+              <template v-if="task.status === 'pending'">{{ formatLogTime(task.next_attempt_at) }}</template>
+              <template v-else-if="task.completed_at">{{ formatLogTime(task.completed_at) }}</template>
+            </td>
+            <td class="text-xs break-all max-w-sm">
+              <span v-if="task.last_error" class="line-clamp-2" :title="task.last_error">{{ task.last_error }}</span>
+              <span v-else class="text-base-content/70">—</span>
+            </td>
+            <td class="whitespace-nowrap">
+              <button
+                v-if="task.status !== 'done'"
+                type="button"
+                class="btn btn-ghost btn-xs"
+                :aria-label="`Réessayer la tâche ${task.id}`"
+                title="Réessayer"
+                :disabled="busy"
+                @click="retry(task)"
+              >
+                <i class="ph ph-arrow-clockwise" aria-hidden="true"></i>
+              </button>
+              <button
+                v-if="task.status === 'pending' || task.status === 'failed'"
+                type="button"
+                class="btn btn-ghost btn-xs text-error-accent"
+                :aria-label="`Abandonner la tâche ${task.id}`"
+                title="Abandonner"
+                :disabled="busy"
+                @click="askCancel(task)"
+              >
+                <i class="ph ph-x-circle" aria-hidden="true"></i>
+              </button>
+            </td>
+          </tr>
+          <tr v-if="!tasks.data.value.items.length">
+            <td colspan="9" class="text-center text-base-content/70 py-6">Aucune tâche.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <AdminPager
+      :page="tasks.data.value.page"
+      :pages="tasks.data.value.pages"
+      :total="tasks.data.value.total"
+      label="Pages des tâches"
+    />
+  </template>
+
+  <ModalDialog
+    v-model:open="confirmOpen"
+    :title="cancelling ? `Abandonner la tâche ${cancelling.id}` : 'Abandonner la tâche'"
+    icon="ph-x-circle"
+    icon-class="text-error"
+  >
+    <p class="py-4">Abandonner cette tâche ? Discord ne sera pas mis à jour.</p>
+    <div class="modal-action">
+      <button type="button" class="btn btn-ghost" @click="confirmOpen = false">Annuler</button>
+      <button type="button" class="btn btn-error" @click="cancel">Abandonner</button>
+    </div>
+  </ModalDialog>
+</template>

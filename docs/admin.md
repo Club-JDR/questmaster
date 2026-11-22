@@ -3,8 +3,8 @@
 QuestMaster ships a custom administration panel mounted at **`/admin/`**, built with the
 same DaisyUI + Tailwind layout as the rest of the app (it replaced the legacy Flask-Admin
 panel). It is moving to the Vue front section by section: the dashboard, **Événements**,
-**Systèmes**, **VTTs**, **Badges** (with a user's badges), **Audit des annonces** and
-**Journaux applicatifs** are front pages (`front/qm/pages/admin/`, in the admin shell
+**Systèmes**, **VTTs**, **Badges** (with a user's badges), **Tâches Discord**, **Audit des
+annonces** and **Journaux applicatifs** are front pages (`front/qm/pages/admin/`, in the admin shell
 `AdminShell.vue`) on the admin API; every other section is still a thin Flask view in
 `qm/views/admin/`. Both delegate to the same [service layer](architecture/services.md) — no
 business logic lives in the admin pages.
@@ -52,7 +52,7 @@ unlocks a section for a delegated user (— = admins only).
 | Communauté | Badges | `/admin/trophies/` | `trophy.manage` | CRUD for trophy **definitions**; a user's badges at `/admin/users/<id>/trophies` (Vue front) |
 | Discord | Catégories (salons) | `/admin/channels/` | `channel.manage` | Manage Discord channel categories — create, auto-provision, reconcile sizes (see below) |
 | Discord | Messages Discord | `/admin/discord/` | `discord.send` | Manage postable channels; compose, send, edit and delete Discord messages (see below) |
-| Discord | Tâches Discord | `/admin/discord/tasks/` | `discord_task.manage` | The Discord outbox queue: pending, failed, done and cancelled tasks; retry or cancel one (see below) |
+| Discord | Tâches Discord | `/admin/discord/tasks/` | `discord_task.manage` | The Discord outbox queue: pending, failed, done and cancelled tasks (`?status=`); retry or cancel one (see below) (Vue front) |
 | Site | Pages | `/admin/site/pages/` | `site.edit` | Public site pages (one level of sub-pages), with redirections at `/admin/site/redirects/` (see [Public site content](#public-site-content)) |
 | Site | Actualités | `/admin/site/posts/` | `site.edit` | Public site news articles |
 | Site | Médiathèque | `/admin/media/` | `media.upload` | Upload, describe and delete images and PDFs used by the site, systems and VTTs |

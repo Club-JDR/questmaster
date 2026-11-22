@@ -25,6 +25,8 @@ export interface Seed {
   openGame: { slug: string; name: string };
   /** The GM's open campaign, no player nor session, reset on each seed (game page). */
   gmGame: { slug: string; name: string };
+  /** A failed Discord outbox task on `game`, new on each seed (admin tasks page). */
+  outboxTask: { id: number };
 }
 
 /** What `flask e2e-seed` created (written by global-setup.ts). */

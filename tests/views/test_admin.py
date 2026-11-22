@@ -14,7 +14,6 @@ from core.models import (
     AppSetting,
     Channel,
     DiscordMessage,
-    DiscordTask,
     Game,
     GameEvent,
     Infraction,
@@ -35,7 +34,6 @@ ADMIN_LIST_ROUTES = [
     "/admin/games/",
     "/admin/channels/",
     "/admin/discord/",
-    "/admin/discord/tasks/",
     "/admin/infractions/",
     "/admin/settings/",
 ]
@@ -913,73 +911,6 @@ def test_revoke_game_trophies_not_archived_flashes(
     assert "doit être archivée" in response.data.decode()
 
 
-# -- Discord outbox tasks ------------------------------------------------------
-
-
-def _discord_task(db_session, status="failed", **fields):
-    game = GameFactory(db_session)
-    task = DiscordTask(
-        task_type="game_embed",
-        payload={"game_id": game.id, "embed_type": "register", "player": "123"},
-        game_id=game.id,
-        status=status,
-        last_error=fields.pop("last_error", "DiscordAPIError: [403] Missing Permissions"),
-        **fields,
-    )
-    db_session.add(task)
-    db_session.commit()
-    return task, game
-
-
-def test_discord_tasks_list_renders(admin_client, db_session):
-    task, game = _discord_task(db_session)
-    body = admin_client.get("/admin/discord/tasks/").data.decode()
-    assert "Tâches Discord" in body
-    assert game.name in body
-    assert "Missing Permissions" in body
-    assert f"Réessayer la tâche {task.id}" in body
-
-
-def test_discord_tasks_filter_by_status(admin_client, db_session):
-    task, _ = _discord_task(db_session, status="done", last_error=None)
-    body = admin_client.get("/admin/discord/tasks/?status=failed").data.decode()
-    assert f"Réessayer la tâche {task.id}" not in body
-    # An unknown status falls back to the unfiltered list.
-    assert admin_client.get("/admin/discord/tasks/?status=bogus").status_code == 200
-
-
-def test_discord_task_retry(admin_client, db_session, mock_csrf):
-    task, _ = _discord_task(db_session, attempts=8)
-    response = admin_client.post(
-        f"/admin/discord/tasks/{task.id}/retry",
-        data={"status": "failed", "page": "1"},
-        follow_redirects=True,
-    )
-    assert "Tâche remise en file" in response.data.decode()
-    db_session.refresh(task)
-    assert (task.status, task.attempts) == ("pending", 0)
-
-
-def test_discord_task_cancel(admin_client, db_session, mock_csrf):
-    task, _ = _discord_task(db_session)
-    response = admin_client.post(f"/admin/discord/tasks/{task.id}/cancel", follow_redirects=True)
-    assert "Tâche abandonnée." in response.data.decode()
-    db_session.refresh(task)
-    assert task.status == "cancelled"
-
-
-def test_discord_task_cancel_done_task_flashes_french_message(admin_client, db_session, mock_csrf):
-    task, _ = _discord_task(db_session, status="done", last_error=None)
-    response = admin_client.post(f"/admin/discord/tasks/{task.id}/cancel", follow_redirects=True)
-    assert "Seule une tâche en attente ou en échec" in response.data.decode()
-
-
-def test_discord_tasks_visible_to_delegated_user(test_app, db_session):
-    """A non-admin holding ``discord_task.manage`` can reach the page."""
-    client = _delegated_client(test_app, ["discord_task.manage"])
-    assert client.get("/admin/discord/tasks/").status_code == 200
-
-
 # -- Search & pagination -----------------------------------------------------
 
 
@@ -1341,9 +1272,9 @@ def test_delegated_menu_shows_only_groups_with_sections(test_app, db_session):
 
 def test_sidebar_highlights_the_section_of_a_sub_page(admin_client, db_session):
     """A section stays highlighted on its sub-pages, the longest match winning."""
-    body = admin_client.get("/admin/discord/tasks/").data.decode()
+    body = admin_client.get("/admin/discord/compose").data.decode()
     current = body.split('aria-current="page"')[0].rsplit("<a ", 1)[1]
-    assert 'href="/admin/discord/tasks/"' in current
+    assert 'href="/admin/discord/"' in current
 
 
 def test_active_admin_href_picks_the_longest_prefix():

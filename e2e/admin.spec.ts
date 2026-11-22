@@ -2,9 +2,10 @@
  * The admin on the Vue front: the dashboard and its sidebar, a system's
  * create → edit → delete, an event's colour and its games, a badge's life
  * (created, awarded, its quantity set, taken away, deleted), the games' audit
- * trail searched, the logs filtered, and a player refused. The rows it
- * creates are named `E2E Admin …` and deleted by each seed (`qm/e2e.py`).
- * Every page is checked against WCAG 2.2 AA in both themes.
+ * trail searched, the logs filtered, a Discord task retried and given up
+ * on, and a player refused. The rows it creates are named `E2E Admin …` and
+ * deleted by each seed (`qm/e2e.py`). Every page is checked against WCAG 2.2
+ * AA in both themes.
  */
 import { expect, expectAccessible, seed, test, useTheme, type Page } from "./fixtures";
 
@@ -171,6 +172,34 @@ test.describe("as an admin", () => {
     await expect(page.getByLabel("Recherche")).toHaveValue("");
   });
 
+  test("retries the seeded failed Discord task, then gives up on it", async ({ page }) => {
+    const { outboxTask, game } = seed();
+    const row = page
+      .getByRole("row")
+      .filter({ has: page.getByRole("cell", { name: String(outboxTask.id), exact: true }) });
+
+    await page.goto("/admin/discord/tasks/?status=failed");
+    await loaded(page);
+    const filters = page.getByRole("navigation", { name: "Filtrer par statut" });
+    await expect(filters.getByRole("link", { name: /^Échec/ })).toHaveAttribute("aria-current", "page");
+    await expect(row).toContainText("Missing Permissions (E2E)");
+    await expect(row.getByRole("link", { name: game.name })).toBeVisible();
+    await row.getByRole("button", { name: `Réessayer la tâche ${outboxTask.id}` }).click();
+    await expect(page.getByText("Tâche remise en file")).toBeVisible();
+    await expect(row).toHaveCount(0); // pending now: out of the "failed" filter
+
+    await filters.getByRole("link", { name: /^En attente/ }).click();
+    await expect(row).toContainText("En attente");
+    await row.getByRole("button", { name: `Abandonner la tâche ${outboxTask.id}` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Abandonner" }).click();
+    await expect(page.getByText("Tâche abandonnée.")).toBeVisible();
+
+    await page.goto("/admin/discord/tasks/?status=cancelled");
+    await expect(row).toContainText("Abandonnée");
+    await expect(row.getByRole("button", { name: `Réessayer la tâche ${outboxTask.id}` })).toBeVisible();
+    await expect(row.getByRole("button", { name: `Abandonner la tâche ${outboxTask.id}` })).toHaveCount(0);
+  });
+
   // One test per group of pages and theme: each page costs an axe run, so a
   // single test over every admin page would outgrow the test timeout.
   const PAGE_GROUPS: Record<string, (data: ReturnType<typeof seed>) => string[]> = {
@@ -184,6 +213,7 @@ test.describe("as an admin", () => {
     ],
     badges: ({ admin }) => ["/admin/trophies/", "/admin/trophies/new", `/admin/users/${admin.id}/trophies`],
     audit: () => ["/admin/game-events/", "/admin/app-logs/"],
+    discord: () => ["/admin/discord/tasks/"],
   };
   for (const [group, paths] of Object.entries(PAGE_GROUPS)) {
     for (const theme of ["light", "dark"] as const) {

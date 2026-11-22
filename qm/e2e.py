@@ -28,6 +28,7 @@ from config.constants import (
 )
 from core.extensions import cache, db
 from core.models import (
+    DiscordTask,
     Game,
     GameEvent,
     GameSession,
@@ -56,6 +57,7 @@ SYSTEM_NAME = "E2E Système"
 GAME_SLUG = "e2e-partie-de-l-evenement"
 GAME_NAME = "E2E Partie de l'événement"
 AUDIT_DESCRIPTION = "Annonce E2E créée (audit)."
+OUTBOX_ERROR = "DiscordAPIError: [403] Missing Permissions (E2E)"
 OPEN_GAME_SLUG = "e2e-partie-ouverte"
 OPEN_GAME_NAME = "E2E Partie ouverte"
 GM_GAME_SLUG = "e2e-campagne-du-meneur"
@@ -162,6 +164,28 @@ def _ensure_audit_event(game: Game) -> None:
                 action="create", game_id=game.id, description=AUDIT_DESCRIPTION, user_id=GM["id"]
             )
         )
+
+
+def _reset_outbox_task(game: Game) -> DiscordTask:
+    """One failed outbox task on the event game, new on each seed (admin tasks page).
+
+    Marked ``{"e2e": true}`` in its payload. The E2E stack runs no scheduler, so
+    a retried task stays pending.
+    """
+    db.session.query(DiscordTask).filter(DiscordTask.payload.contains({"e2e": True})).delete(
+        synchronize_session=False
+    )
+    task = DiscordTask(
+        task_type="game_embed",
+        payload={"e2e": True, "embed_type": "annonce"},
+        game_id=game.id,
+        status="failed",
+        attempts=8,
+        last_error=OUTBOX_ERROR,
+    )
+    db.session.add(task)
+    db.session.flush()
+    return task
 
 
 def _ensure_open_game(system: System) -> Game:
@@ -288,8 +312,8 @@ def e2e_seed(sessions: int) -> None:
 
     Printed as one ``E2E_SESSION=<json>`` line (cookie name/path, one refresh
     token per session, ``GM_SESSIONS`` more for the GM and ``ADMIN_SESSIONS``
-    for the admin, fixture users, event
-    id), read by ``e2e/global-setup.ts``.
+    for the admin, fixture users, event id, the failed outbox task's id), read
+    by ``e2e/global-setup.ts``.
 
     Args:
         sessions: Number of independent player sessions to open.
@@ -301,6 +325,7 @@ def e2e_seed(sessions: int) -> None:
     db.session.flush()
     _ensure_badges()
     event, system = _ensure_event_game()
+    outbox_task = _reset_outbox_task(db.session.query(Game).filter_by(slug=GAME_SLUG).one())
     _ensure_open_game(system)
     _ensure_gm_game(system)
     _reset_gm_forms(db.session.get(User, GM["id"]))
@@ -342,6 +367,7 @@ def e2e_seed(sessions: int) -> None:
                 "game": {"slug": GAME_SLUG, "name": GAME_NAME},
                 "openGame": {"slug": OPEN_GAME_SLUG, "name": OPEN_GAME_NAME},
                 "gmGame": {"slug": GM_GAME_SLUG, "name": GM_GAME_NAME},
+                "outboxTask": {"id": outbox_task.id},
             }
         )
     )

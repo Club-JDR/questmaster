@@ -2,7 +2,7 @@
 
 import json
 
-from core.models import Game, SpecialEvent, System, Trophy, User, UserTrophy, Vtt
+from core.models import DiscordTask, Game, SpecialEvent, System, Trophy, User, UserTrophy, Vtt
 from core.services.api_auth import ApiAuthService
 from core.services.special_event import SpecialEventService
 from core.services.trophy import TrophyService
@@ -62,6 +62,11 @@ def test_seed_opens_a_player_session_and_ranks_the_fixtures(test_app, db_session
     # One audit-trail row by the GM (admin audit page), not one per run.
     audit = [e for e in game.events if e.description == AUDIT_DESCRIPTION]
     assert [(e.action, e.user_id) for e in audit] == [("create", GM["id"])]
+    # One failed outbox task, replaced on each seed (the admin tasks page acts on it).
+    tasks = db_session.query(DiscordTask).filter(DiscordTask.payload.contains({"e2e": True})).all()
+    assert [(t.id, t.status, t.game_id) for t in tasks] == [
+        (seeded["outboxTask"]["id"], "failed", game.id)
+    ]
     # The game lists' open game: one row, still ahead, the player registered.
     open_game = db_session.query(Game).filter_by(slug=OPEN_GAME_SLUG).one()
     assert seeded["openGame"]["slug"] == OPEN_GAME_SLUG
