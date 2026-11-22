@@ -46,15 +46,17 @@ def list_games():
         search: Matched against the name and the slug.
 
     Returns:
-        Paginated JSON envelope of games.
+        Paginated JSON envelope of games, each with its GM (a public user).
     """
     page, per_page = parse_pagination_args()
     pagination = game_service.list_paginated(
         page=page, per_page=per_page, search=(request.args.get("search") or "").strip() or None
     )
-    return paginated_response(
-        [game.to_dict() for game in pagination.items], pagination.total, page, per_page
-    )
+    items = [
+        {**game.to_dict(), "gm": game.gm.to_public_dict() if game.gm else None}
+        for game in pagination.items
+    ]
+    return paginated_response(items, pagination.total, page, per_page)
 
 
 @admin_games_bp.route("/<int:game_id>/", methods=["GET"])

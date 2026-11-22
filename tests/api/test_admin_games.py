@@ -22,6 +22,11 @@ class TestAdminGames:
         assert response.status_code == 200
         assert [g["id"] for g in response.get_json()["items"]] == [game.id]
 
+    def test_list_rows_carry_their_gm(self, admin_api, game):
+        client, headers = admin_api
+        body = client.get(f"/api/v1/admin/games/?search={game.slug}", headers=headers).get_json()
+        assert body["items"][0]["gm"]["id"] == game.gm_id
+
     def test_get_with_viewers(self, admin_api, db_session, game):
         client, headers = admin_api
         viewer = UserFactory(db_session)

@@ -2,7 +2,7 @@
 
 QuestMaster ships a custom administration panel mounted at **`/admin/`**, built with the
 same DaisyUI + Tailwind layout as the rest of the app (it replaced the legacy Flask-Admin
-panel). It is moving to the Vue front section by section: the dashboard, **Événements**,
+panel). It is moving to the Vue front section by section: the dashboard, **Annonces** (the raw games editor), **Événements**,
 **Systèmes**, **VTTs**, **Badges** (with a user's badges), **Utilisateurs** (with a user's games), **Modération**, **Catégories (salons)**, **Messages Discord**, **Tâches
 Discord**, **Permissions**, **Paramètres**, **Audit des annonces** and **Journaux applicatifs** are front pages (`front/qm/pages/admin/`, in the admin shell
 `AdminShell.vue`) on the admin API; every other section is still a thin Flask view in
@@ -43,7 +43,7 @@ unlocks a section for a delegated user (— = admins only).
 | Group | Section | Route | Capability | What it does |
 | --- | --- | --- | --- | --- |
 | — | Dashboard | `/admin/` | any | Landing page with links to every section the session may use (Vue front) |
-| Parties | Annonces | `/admin/games/` | — | List games; full-field edit (incl. participant roster, see below); delete |
+| Parties | Annonces | `/admin/games/` | — | List games (searched by the API); full-field edit (incl. participant roster, see below); an archived game's badges awarded or taken back; delete (Vue front) |
 | Parties | Événements | `/admin/special-events/` | `special_event.manage` | CRUD for special (themed) events; view an event's games, drafts included (Vue front) |
 | Parties | Systèmes | `/admin/systems/` | `system.manage` | CRUD for RPG systems (icon picked from the media library) (Vue front) |
 | Parties | VTTs | `/admin/vtts/` | `vtt.manage` | CRUD for virtual tabletops (icon picked from the media library) (Vue front) |
@@ -80,14 +80,16 @@ Trophy management is split in two:
 
 ## Game participants (players & spectators)
 
-The full-field game editor (`/admin/games/<id>/edit`) also manages a game's participants,
-right below the party-size/toggle fields:
+The full-field game editor (`/admin/games/<id>/edit`, `PATCH /api/v1/admin/games/<id>/`, every
+column written as is, no Discord sync) also manages a game's participants, right below the
+party-size/toggle fields; these apply at once, apart from the form:
 
 - **Ouverte aux spectateur·ices** toggle — same flag as the public game form
   (`Game.open_to_viewers`); admins can flip it without going through the GM.
-- **Joueur·euses** — the registered roster, with a per-row remove button
-  (`GameService.unregister_player`) and an "Ajouter" field to register someone by Discord ID
-  (`GameService.register_player`, forced — mirrors the public "Gérer" modal's add-player flow).
+- **Joueur·euses** — the registered roster, with a per-row remove button and an "Ajouter"
+  field taking a member's name or Discord ID (`GameService.add_player`/`remove_player` with
+  `allow_archived=True`: the trusted add of the public "Gérer" modal; on an archived game, a
+  record-only correction).
 - **Spectateur·ices** — everyone following the game as a viewer (a personal-agenda signal,
   not a registration — see the public game page), with a per-row remove button
   (`GameService.unfollow`).

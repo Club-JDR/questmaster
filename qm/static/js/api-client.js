@@ -4,8 +4,7 @@
  * Shared helper for calling /api/v1/ endpoints from browser JS.
  * Anonymous GET only: the API is JWT-only and ignores the session cookie,
  * so server-rendered pages can only use endpoints open to anonymous callers
- * (e.g. the calendar feed). Anything needing the logged-in user goes through
- * a session-authenticated Jinja route instead (e.g. /utilisateurs/recherche/).
+ * (e.g. the calendar feed).
  */
 (function () {
   "use strict";

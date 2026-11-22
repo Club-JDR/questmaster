@@ -341,4 +341,16 @@ export const routes: RouteRecordRaw[] = [
     component: () => import("./pages/admin/PostChannelFormPage.vue"),
     meta: { title: "Nouveau salon de publication – Admin", requiresAuth: true, admin: { permission: "discord.send" } },
   },
+  {
+    path: "/admin/games/",
+    name: "admin-games",
+    component: () => import("./pages/admin/GamesAdminPage.vue"),
+    meta: { title: "Annonces – Admin", requiresAuth: true, admin: { permission: null } },
+  },
+  {
+    path: "/admin/games/:id(\\d+)/edit",
+    name: "admin-edit-game",
+    component: () => import("./pages/admin/AdminGameFormPage.vue"),
+    meta: { title: "Annonce – Admin", requiresAuth: true, admin: { permission: null } },
+  },
 ];

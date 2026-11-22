@@ -1516,6 +1516,39 @@ components:
           items: {$ref: "#/components/schemas/Game"}
       example: {gm: [], player: [], viewer: []}
 
+    AdminGameRow:
+      description: A game of the admin list, with its GM
+      allOf:
+        - $ref: "#/components/schemas/Game"
+        - type: object
+          required: [gm]
+          properties:
+            gm:
+              oneOf:
+                - $ref: "#/components/schemas/PublicUser"
+                - type: "null"
+      example:
+        id: 5
+        slug: la-nuit
+        name: La Nuit
+        type: oneshot
+        status: open
+        length: 1 session
+        gm_id: "234567890123456789"
+        system_id: 3
+        vtt_id: null
+        special_event_id: null
+        description: Une nuit.
+        restriction: all
+        restriction_tags: null
+        party_size: 4
+        party_selection: false
+        open_to_viewers: false
+        date: "2026-10-31T19:00:00+00:00"
+        frequency: null
+        img: null
+        gm: {id: "234567890123456789", name: Notsag, avatar: /static/img/avatar.webp}
+
     AdminGame:
       description: A game for the raw editor
       allOf:
@@ -5698,7 +5731,7 @@ paths:
                       items:
                         type: array
                         items:
-                          $ref: "#/components/schemas/Game"
+                          $ref: "#/components/schemas/AdminGameRow"
         "403":
           $ref: "#/components/responses/Forbidden"
 

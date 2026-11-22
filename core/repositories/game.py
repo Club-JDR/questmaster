@@ -51,12 +51,14 @@ class GameRepository(BaseRepository[Game]):
     search_columns = [Game.name, Game.slug]
 
     def base_query(self):
-        """Return all games ordered by date (most recent first), players loaded.
+        """Return all games ordered by date (most recent first), players and GM loaded.
 
-        Feeds the admin list, whose rows serialise ``player_ids``.
+        Feeds the admin list, whose rows serialise ``player_ids`` and the GM.
         """
         return (
-            self.session.query(Game).options(selectinload(Game.players)).order_by(Game.date.desc())
+            self.session.query(Game)
+            .options(selectinload(Game.players), selectinload(Game.gm))
+            .order_by(Game.date.desc())
         )
 
     def find_live_with_channel(self) -> list[Game]:

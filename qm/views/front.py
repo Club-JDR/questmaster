@@ -81,6 +81,8 @@ FRONT_PATHS = (
     "/admin/discord/compose",
     "/admin/discord/<int:id>/edit",
     "/admin/discord/channels/new",
+    "/admin/games/",
+    "/admin/games/<int:id>/edit",
 )
 
 FRONT_INDEX = Path(__file__).resolve().parent.parent / "static" / "front" / "index.html"

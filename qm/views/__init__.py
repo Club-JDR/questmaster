@@ -11,13 +11,11 @@ from .discord_interactions import discord_bp
 from .errors import error_bp
 from .filters import duration_hours, format_datetime, hex_color, text_color
 from .front import front_bp
-from .misc import misc_bp
 from .stats import stats_bp
 
 
 def register_blueprints(app):
     app.register_blueprint(auth_bp)
-    app.register_blueprint(misc_bp)
     app.register_blueprint(error_bp)
     app.register_blueprint(stats_bp)
     app.register_blueprint(admin_bp)

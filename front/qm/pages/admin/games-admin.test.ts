@@ -1,0 +1,196 @@
+import { flushPromises } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { reactive } from "vue";
+import type { RouteRecordRaw } from "vue-router";
+
+import { ApiError } from "@shared/api/client";
+
+import { takePendingFlashes } from "../../flash";
+import AdminGameFormPage from "./AdminGameFormPage.vue";
+import GamesAdminPage from "./GamesAdminPage.vue";
+import { confirmDelete, mountAdmin } from "./testing";
+
+const apiGet = vi.fn();
+const apiSend = vi.fn();
+const session = reactive({
+  status: "authenticated" as const,
+  user: { id: "1", is_admin: true, permissions: [] } as Record<string, unknown>,
+});
+
+vi.mock("@shared/api/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@shared/api/client")>()),
+  apiGet: (...args: unknown[]) => apiGet(...args),
+  apiSend: (...args: unknown[]) => apiSend(...args),
+}));
+vi.mock("@shared/composables/useSession", () => ({
+  useSession: () => ({ session, ready: Promise.resolve() }),
+}));
+
+const ADMIN = { permission: null };
+const ROUTES: RouteRecordRaw[] = [
+  { path: "/admin/games/", component: GamesAdminPage, meta: { admin: ADMIN } },
+  { path: "/admin/games/:id(\\d+)/edit", component: AdminGameFormPage, meta: { admin: ADMIN } },
+];
+
+// Discord ids beyond Number's safe integers: must reach the API unchanged.
+const GM = { id: "234567890123456789", name: "Notsag", username: "notsag", avatar: "/n.webp" };
+const PLAYER = { id: "345678901234567890", name: "Alice", avatar: "/a.webp" };
+const VIEWER = { id: "456789012345678901", name: "Bob", avatar: "/b.webp" };
+const GAME = {
+  id: 5,
+  slug: "la-nuit",
+  name: "La Nuit",
+  type: "oneshot",
+  status: "archived",
+  length: "1 session",
+  gm_id: GM.id,
+  gm: GM,
+  system_id: 3,
+  vtt_id: null,
+  special_event_id: null,
+  description: "Une nuit.",
+  restriction: "16+",
+  restriction_tags: "gore",
+  party_size: 4,
+  party_selection: false,
+  open_to_viewers: true,
+  xp: "all",
+  // 19:00 UTC is 20:00 in Paris (winter).
+  date: "2026-10-31T19:00:00+00:00",
+  session_length: 3.5,
+  frequency: null,
+  characters: "pregen",
+  classification: { action: 2, investigation: 1, interaction: 0, horror: 2 },
+  ambience: ["serious"],
+  complement: null,
+  img: null,
+  channel: "1160000000000000000",
+  msg_id: null,
+  role: null,
+  trophies_awarded: false,
+  players: [PLAYER],
+  viewers: [VIEWER],
+};
+
+beforeEach(() => {
+  apiGet.mockImplementation(async (path: string) => {
+    if (path === "/admin/games/") return { items: [GAME], page: 1, pages: 1, total: 1, per_page: 25 };
+    if (path === "/admin/games/{gameId}/") return GAME;
+    if (path === "/systems/") return [{ id: 3, name: "Cthulhu" }];
+    if (path === "/vtts/") return [{ id: 1, name: "Foundry" }];
+    if (path === "/special-events/") return [{ id: 7, name: "Halloween" }];
+    if (path === "/users/search/") return [];
+    throw new Error(`unexpected ${path}`);
+  });
+  apiSend.mockResolvedValue(GAME);
+});
+afterEach(() => {
+  vi.clearAllMocks();
+  takePendingFlashes();
+});
+
+describe("the games list", () => {
+  it("is for admins only", async () => {
+    session.user = { id: "1", is_admin: false, permissions: ["users.view"] };
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/games/");
+    expect(wrapper.get("[role=alert]").text()).toContain("n'est pas ouverte à votre compte");
+    session.user = { id: "1", is_admin: true, permissions: [] };
+  });
+
+  it("searches through the API and awards an archived game's badges after confirmation", async () => {
+    apiSend.mockRejectedValueOnce(new ApiError(409, "TROPHIES_ALREADY_AWARDED", "x"));
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/games/?q=nuit");
+    expect(apiGet).toHaveBeenCalledWith("/admin/games/", {}, { page: 1, per_page: 25, search: "nuit" });
+    expect(wrapper.get("tbody tr").text()).toContain("2026-10-31 20:00");
+
+    await wrapper.get('[aria-label="Distribuer les badges de La Nuit"]').trigger("click");
+    const dialog = wrapper.findAll("dialog").find((each) => each.text().includes("Distribuer les badges"))!;
+    const confirm = dialog.findAll("button").find((button) => button.text() === "Confirmer")!;
+    await confirm.trigger("click");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith("post", "/games/{slug}/trophies/award/", { slug: "la-nuit" });
+    expect(wrapper.text()).toContain("Les badges ont déjà été distribués pour cette annonce.");
+  });
+
+  it("deletes a game after confirmation", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/games/");
+    await confirmDelete(wrapper, "La Nuit");
+    expect(apiSend).toHaveBeenCalledWith("delete", "/games/{slug}/", { slug: "la-nuit" });
+    expect(wrapper.text()).toContain("Annonce supprimée.");
+  });
+});
+
+describe("the raw editor", () => {
+  it("writes every column as is, the date in Paris time", async () => {
+    const { wrapper, router } = await mountAdmin(ROUTES, "/admin/games/5/edit");
+    expect((wrapper.get("#date").element as HTMLInputElement).value).toBe("2026-10-31T20:00");
+    expect((wrapper.get("#gm_current").element as HTMLInputElement).value).toBe("Notsag (notsag)");
+
+    await wrapper.get("#status").setValue("closed");
+    await wrapper.get("#channel").setValue("");
+    await wrapper.get("#admin-game-form").trigger("submit");
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenCalledWith(
+      "patch",
+      "/admin/games/{gameId}/",
+      { gameId: 5 },
+      expect.objectContaining({
+        status: "closed",
+        channel: null,
+        gm_id: GM.id,
+        date: "2026-10-31T20:00",
+        session_length: 3.5,
+        classification: { action: 2, investigation: 1, interaction: 0, horror: 2 },
+        ambience: ["serious"],
+        vtt_id: null,
+        restriction_tags: "gore",
+      }),
+    );
+    expect(router.currentRoute.value.path).toBe("/admin/games/");
+    expect(takePendingFlashes()).toEqual([{ category: "success", message: "Annonce mise à jour." }]);
+  });
+
+  it("changes the GM to a typed Discord id, and words an unknown one", async () => {
+    apiSend.mockRejectedValueOnce(new ApiError(400, "VALIDATION_ERROR", "x", { field: "gm_id" }));
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/games/5/edit");
+    await wrapper.findAll("button").find((button) => button.text() === "Changer")!.trigger("click");
+    await wrapper.get("#gm_search").setValue("999999999999999999");
+    await wrapper.get("#admin-game-form").trigger("submit");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith(
+      "patch",
+      "/admin/games/{gameId}/",
+      { gameId: 5 },
+      expect.objectContaining({ gm_id: "999999999999999999" }),
+    );
+    expect(wrapper.text()).toContain("Cette personne n'existe pas.");
+  });
+
+  it("adds a player at once, and words a refusal", async () => {
+    apiSend.mockRejectedValueOnce(new ApiError(400, "NOT_A_PLAYER", "x"));
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/games/5/edit");
+    await wrapper.get("#add_player").setValue("567890123456789012");
+    await wrapper.findAll("button").find((button) => button.text() === "Ajouter")!.trigger("click");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith("put", "/admin/games/{gameId}/players/{userId}/", {
+      gameId: 5,
+      userId: "567890123456789012",
+    });
+    expect(wrapper.text()).toContain("Cette personne n'est pas un·e joueur·euse sur le Discord.");
+  });
+
+  it("removes a spectator after confirmation", async () => {
+    apiSend.mockResolvedValueOnce(undefined);
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/games/5/edit");
+    await wrapper.get('[aria-label="Retirer Bob des spectateur·ices"]').trigger("click");
+    const confirm = wrapper.get("dialog").findAll("button").find((button) => button.text() === "Retirer")!;
+    await confirm.trigger("click");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith("delete", "/admin/games/{gameId}/viewers/{userId}/", {
+      gameId: 5,
+      userId: VIEWER.id,
+    });
+    expect(wrapper.text()).toContain("Spectateur·ice retiré·e.");
+  });
+});

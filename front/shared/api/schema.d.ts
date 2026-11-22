@@ -4549,7 +4549,7 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["PaginatedResponse"] & {
-                            items?: components["schemas"]["Game"][];
+                            items?: components["schemas"]["AdminGameRow"][];
                         };
                     };
                 };
@@ -6557,6 +6557,38 @@ export interface components {
             gm: components["schemas"]["Game"][];
             player: components["schemas"]["Game"][];
             viewer: components["schemas"]["Game"][];
+        };
+        /**
+         * @description A game of the admin list, with its GM
+         * @example {
+         *       "id": 5,
+         *       "slug": "la-nuit",
+         *       "name": "La Nuit",
+         *       "type": "oneshot",
+         *       "status": "open",
+         *       "length": "1 session",
+         *       "gm_id": "234567890123456789",
+         *       "system_id": 3,
+         *       "vtt_id": null,
+         *       "special_event_id": null,
+         *       "description": "Une nuit.",
+         *       "restriction": "all",
+         *       "restriction_tags": null,
+         *       "party_size": 4,
+         *       "party_selection": false,
+         *       "open_to_viewers": false,
+         *       "date": "2026-10-31T19:00:00+00:00",
+         *       "frequency": null,
+         *       "img": null,
+         *       "gm": {
+         *         "id": "234567890123456789",
+         *         "name": "Notsag",
+         *         "avatar": "/static/img/avatar.webp"
+         *       }
+         *     }
+         */
+        AdminGameRow: components["schemas"]["Game"] & {
+            gm: components["schemas"]["PublicUser"] | null;
         };
         /** @description A game for the raw editor */
         AdminGame: components["schemas"]["GameDetail"] & {

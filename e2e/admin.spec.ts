@@ -8,7 +8,8 @@
  * runs them on the Discord test server), a capability granted and revoked,
  * a member found, renamed and marked inactive, warned (then the infraction
  * corrected and deleted), the site viewed as them,
- * a post channel added and removed (sending writes to Discord:
+ * the raw games editor (a member refused as a player, the game saved
+ * unchanged), a post channel added and removed (sending writes to Discord:
  * tests/api/test_admin_discord_messages_live.py runs it on the Discord test
  * server), the settings saved unchanged and a cache cleared (a changed setting would
  * reach the other suites), and a player refused. The rows it
@@ -344,6 +345,27 @@ test.describe("as an admin", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Utilisateurs");
   });
 
+  test("opens the raw editor of the seeded game, refuses a non-player and saves", async ({ page }) => {
+    const { game, member } = seed();
+    await page.goto("/admin/games/");
+    await loaded(page);
+    await page.getByRole("searchbox").fill(game.slug);
+    await page.getByRole("button", { name: "Rechercher" }).click();
+    await page.getByRole("link", { name: `Éditer ${game.name}` }).click();
+    await loaded(page);
+    await expect(page.getByLabel("Slug")).toHaveValue(game.slug);
+
+    // The member holds no player role: refused, the roster unchanged.
+    await page.getByLabel("Joueur·euse à ajouter (nom ou ID Discord)").fill(member.id);
+    await page.getByRole("button", { name: "Ajouter" }).click();
+    await expect(page.getByText("Cette personne n'est pas un·e joueur·euse sur le Discord.")).toBeVisible();
+    await expectAccessible(page);
+
+    await page.locator("#admin-game-form").getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Annonce mise à jour.")).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/games\/$/);
+  });
+
   test("adds a post channel, offers it to the composer, and removes it", async ({ page }) => {
     const label = uniqueName("Salon");
     const channelId = `1000000000${Date.now().toString().slice(-8)}`;
@@ -394,7 +416,7 @@ test.describe("as an admin", () => {
     ],
     badges: ({ admin }) => ["/admin/trophies/", "/admin/trophies/new", `/admin/users/${admin.id}/trophies`],
     audit: () => ["/admin/game-events/", "/admin/app-logs/"],
-    system: () => ["/admin/permissions/", "/admin/settings/"],
+    system: () => ["/admin/permissions/", "/admin/settings/", "/admin/games/"],
     users: ({ member }) => ["/admin/users/", `/admin/users/${member.id}/edit`, "/admin/infractions/"],
     // The category's edit page is checked by its scenario, which then deletes it.
     discord: () => [
