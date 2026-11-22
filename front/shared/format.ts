@@ -183,3 +183,14 @@ export function formatShortDateTime(iso: string): string {
   const { month, day, hour, minute } = parisParts(iso);
   return `${day}/${month} ${hour}:${minute}`;
 }
+
+/**
+ * An instant the API sends without an offset because its column is naive UTC
+ * (e.g. `not_player_as_of`, a Discord message's `sent_at`).
+ *
+ * @param stored - The value as the API sends it.
+ * @returns An ISO 8601 instant (values carrying an offset are kept).
+ */
+export function fromNaiveUtc(stored: string): string {
+  return /(Z|[+-]\d{2}:\d{2})$/.test(stored) ? stored : `${stored}Z`;
+}

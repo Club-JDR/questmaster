@@ -318,7 +318,11 @@ def _reset_hints() -> None:
 
 
 def _delete_admin_rows() -> None:
-    """Forget the systems, VTTs, events, badges and grants the admin scenarios created."""
+    """Forget the systems, VTTs, events, badges, grants and post channels the admin scenarios created."""
+    settings = SettingsService()
+    for channel in settings.get_post_channels():
+        if channel["label"].startswith(ADMIN_ROW_PREFIX):
+            settings.remove_post_channel(channel["channel_id"])
     db.session.query(PermissionGrant).filter_by(subject_id=GRANTEE_ID).delete(
         synchronize_session=False
     )

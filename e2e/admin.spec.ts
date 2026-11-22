@@ -8,7 +8,9 @@
  * runs them on the Discord test server), a capability granted and revoked,
  * a member found, renamed and marked inactive, warned (then the infraction
  * corrected and deleted), the site viewed as them,
- * the settings saved unchanged and a cache cleared (a changed setting would
+ * a post channel added and removed (sending writes to Discord:
+ * tests/api/test_admin_discord_messages_live.py runs it on the Discord test
+ * server), the settings saved unchanged and a cache cleared (a changed setting would
  * reach the other suites), and a player refused. The rows it
  * creates are named `E2E Admin …` and deleted by each seed (`qm/e2e.py`).
  * Every page is checked against WCAG 2.2 AA in both themes.
@@ -342,6 +344,30 @@ test.describe("as an admin", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Utilisateurs");
   });
 
+  test("adds a post channel, offers it to the composer, and removes it", async ({ page }) => {
+    const label = uniqueName("Salon");
+    const channelId = `1000000000${Date.now().toString().slice(-8)}`;
+    await page.goto("/admin/discord/channels/new");
+    await page.getByLabel("Nom").fill(label);
+    await page.getByLabel("ID du salon Discord").fill(channelId);
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Salon ajouté.")).toBeVisible();
+    await expect(page.getByRole("cell", { name: channelId, exact: true })).toBeVisible();
+
+    await page.getByRole("link", { name: "Composer un message" }).click();
+    await loaded(page);
+    await expect(page.getByLabel("Salon").locator("option", { hasText: label })).toHaveCount(1);
+    await page.getByLabel("Contenu").fill("Aperçu E2E");
+    await expect(page.getByText("Aperçu E2E", { exact: true })).toBeVisible();
+    await expectAccessible(page);
+
+    await page.getByRole("link", { name: "Annuler" }).click();
+    await page.getByRole("button", { name: `Supprimer le salon ${label}` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await expect(page.getByText("Salon retiré.")).toBeVisible();
+    await expect(page.getByRole("cell", { name: channelId, exact: true })).toHaveCount(0);
+  });
+
   test("saves the settings unchanged and clears a cache", async ({ page }) => {
     await page.goto("/admin/settings/");
     await loaded(page);
@@ -371,7 +397,13 @@ test.describe("as an admin", () => {
     system: () => ["/admin/permissions/", "/admin/settings/"],
     users: ({ member }) => ["/admin/users/", `/admin/users/${member.id}/edit`, "/admin/infractions/"],
     // The category's edit page is checked by its scenario, which then deletes it.
-    discord: () => ["/admin/discord/tasks/", "/admin/channels/", "/admin/channels/new"],
+    discord: () => [
+      "/admin/discord/tasks/",
+      "/admin/channels/",
+      "/admin/channels/new",
+      "/admin/discord/",
+      "/admin/discord/channels/new",
+    ],
   };
   for (const [group, paths] of Object.entries(PAGE_GROUPS)) {
     for (const theme of ["light", "dark"] as const) {

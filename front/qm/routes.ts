@@ -14,6 +14,7 @@ const VttFormPage = () => import("./pages/admin/VttFormPage.vue");
 const SpecialEventFormPage = () => import("./pages/admin/SpecialEventFormPage.vue");
 const TrophyFormPage = () => import("./pages/admin/TrophyFormPage.vue");
 const CategoryFormPage = () => import("./pages/admin/CategoryFormPage.vue");
+const DiscordMessageFormPage = () => import("./pages/admin/DiscordMessageFormPage.vue");
 
 export const routes: RouteRecordRaw[] = [
   {
@@ -315,5 +316,29 @@ export const routes: RouteRecordRaw[] = [
     name: "admin-edit-infraction",
     component: () => import("./pages/admin/InfractionFormPage.vue"),
     meta: { title: "Infraction – Admin", requiresAuth: true, admin: { permission: "moderation.manage" } },
+  },
+  {
+    path: "/admin/discord/",
+    name: "admin-discord-messages",
+    component: () => import("./pages/admin/DiscordMessagesAdminPage.vue"),
+    meta: { title: "Messages Discord – Admin", requiresAuth: true, admin: { permission: "discord.send" } },
+  },
+  {
+    path: "/admin/discord/compose",
+    name: "admin-compose-discord-message",
+    component: DiscordMessageFormPage,
+    meta: { title: "Composer un message – Admin", requiresAuth: true, admin: { permission: "discord.send" } },
+  },
+  {
+    path: "/admin/discord/:id(\\d+)/edit",
+    name: "admin-edit-discord-message",
+    component: DiscordMessageFormPage,
+    meta: { title: "Message Discord – Admin", requiresAuth: true, admin: { permission: "discord.send" } },
+  },
+  {
+    path: "/admin/discord/channels/new",
+    name: "admin-new-post-channel",
+    component: () => import("./pages/admin/PostChannelFormPage.vue"),
+    meta: { title: "Nouveau salon de publication – Admin", requiresAuth: true, admin: { permission: "discord.send" } },
   },
 ];

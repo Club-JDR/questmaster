@@ -3,7 +3,7 @@
 QuestMaster ships a custom administration panel mounted at **`/admin/`**, built with the
 same DaisyUI + Tailwind layout as the rest of the app (it replaced the legacy Flask-Admin
 panel). It is moving to the Vue front section by section: the dashboard, **Événements**,
-**Systèmes**, **VTTs**, **Badges** (with a user's badges), **Utilisateurs** (with a user's games), **Modération**, **Catégories (salons)**, **Tâches
+**Systèmes**, **VTTs**, **Badges** (with a user's badges), **Utilisateurs** (with a user's games), **Modération**, **Catégories (salons)**, **Messages Discord**, **Tâches
 Discord**, **Permissions**, **Paramètres**, **Audit des annonces** and **Journaux applicatifs** are front pages (`front/qm/pages/admin/`, in the admin shell
 `AdminShell.vue`) on the admin API; every other section is still a thin Flask view in
 `qm/views/admin/`. Both delegate to the same [service layer](architecture/services.md) — no
@@ -51,7 +51,7 @@ unlocks a section for a delegated user (— = admins only).
 | Communauté | Modération | `/admin/infractions/` | `moderation.manage` | Moderation log (notes, reminders, warnings), searched and filterable by severity; per-user history and new entries (Vue front; dates in Paris time) |
 | Communauté | Badges | `/admin/trophies/` | `trophy.manage` | CRUD for trophy **definitions**; a user's badges at `/admin/users/<id>/trophies` (Vue front) |
 | Discord | Catégories (salons) | `/admin/channels/` | `channel.manage` | Manage Discord channel categories — create, auto-provision, reconcile sizes (see below) (Vue front) |
-| Discord | Messages Discord | `/admin/discord/` | `discord.send` | Manage postable channels; compose, send, edit and delete Discord messages (see below) |
+| Discord | Messages Discord | `/admin/discord/` | `discord.send` | Manage postable channels; compose, send, edit and delete Discord messages (see below) (Vue front) |
 | Discord | Tâches Discord | `/admin/discord/tasks/` | `discord_task.manage` | The Discord outbox queue: pending, failed, done and cancelled tasks (`?status=`); retry or cancel one (see below) (Vue front) |
 | Site | Pages | `/admin/site/pages/` | `site.edit` | Public site pages (one level of sub-pages), with redirections at `/admin/site/redirects/` (see [Public site content](#public-site-content)) |
 | Site | Actualités | `/admin/site/posts/` | `site.edit` | Public site news articles |
@@ -191,7 +191,7 @@ by [`SettingsService`](architecture/services.md#core.services.SettingsService)
 
 - **Add** (`/admin/discord/channels/new`) — a form page (like Systems/VTTs) taking a human
   label and a Discord channel ID.
-- **Remove** (`POST /admin/discord/channels/<channel_id>/delete`) — from the channels list.
+- **Remove** (`DELETE /api/v1/discord/channels/<channel_id>/`) — from the channels list.
 
 ### Messages
 
@@ -206,7 +206,7 @@ by [`SettingsService`](architecture/services.md#core.services.SettingsService)
 - **Edit** (`/admin/discord/<id>/edit`) — change the message and push the update to
   Discord. The **channel can be changed**: because Discord cannot move a message, doing so
   re-sends it to the new channel and deletes the original.
-- **Delete** (`POST /admin/discord/<id>/delete`) — removes the message from Discord and
+- **Delete** (`DELETE /api/v1/discord/messages/<id>/`) — removes the message from Discord and
   deletes the stored record.
 
 There is **no message "type"**: a message is simply the combination of content, embeds and

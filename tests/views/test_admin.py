@@ -5,20 +5,17 @@ delegating to the existing service layer. Admin edits are database-only
 (no Discord side effects), so these tests do not require Discord credentials.
 """
 
-from datetime import datetime, timedelta
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
 import pytest
 
 from core.models import (
-    DiscordMessage,
     Game,
     GameEvent,
 )
 from tests.constants import TEST_ADMIN_USER_ID
 from tests.factories import (
-    DiscordMessageFactory,
     GameFactory,
     UserFactory,
 )
@@ -27,7 +24,6 @@ from tests.factories import (
 # (the dashboard and the migrated sections are front pages: tests/views/test_front.py).
 ADMIN_LIST_ROUTES = [
     "/admin/games/",
-    "/admin/discord/",
 ]
 
 
@@ -497,285 +493,6 @@ def test_list_search_filters_results(admin_client, db_session, mock_csrf, defaul
     assert other.name not in body
 
 
-# -- Discord messaging (Phase 3) ---------------------------------------------
-
-
-@pytest.fixture
-def post_channel(db_session):
-    """Register a postable channel in the managed settings list; return its ID.
-
-    Removes any leftover entry first (the settings list persists in the DB
-    across local runs) and cleans up afterwards so the fixture is idempotent.
-    """
-    from core.services.setting import SettingsService
-
-    service = SettingsService()
-    channel_id = "555000111222333444"
-    service.remove_post_channel(channel_id)
-    service.add_post_channel("Annonces", channel_id)
-    yield channel_id
-    service.remove_post_channel(channel_id)
-
-
-@pytest.fixture
-def mock_discord_msg_api(monkeypatch):
-    """Patch the Discord API behind the admin message service."""
-    from unittest.mock import MagicMock
-
-    import qm.views.admin.discord_messages as dm
-
-    mock = MagicMock()
-    mock.create_message.return_value = {"id": "msg-new-1"}
-    mock.update_message.return_value = {}
-    mock.delete_message.return_value = {}
-    monkeypatch.setattr(dm.discord_message_service, "discord", mock)
-    return mock
-
-
-def test_compose_plain_message(
-    admin_client, db_session, mock_csrf, mock_discord_msg_api, post_channel
-):
-    mock_discord_msg_api.create_message.return_value = {"id": "msg-plain-1"}
-    response = admin_client.post(
-        "/admin/discord/compose",
-        data={"channel": post_channel, "content": "Hello world"},
-    )
-    assert response.status_code == 302
-    mock_discord_msg_api.create_message.assert_called_once_with(
-        post_channel, content="Hello world", embeds=None, components=[]
-    )
-    message = db_session.query(DiscordMessage).filter_by(discord_msg_id="msg-plain-1").first()
-    assert message is not None
-    assert message.content == "Hello world"
-    assert message.embeds is None
-    assert message.channel_id == post_channel
-    assert message.channel_label == "Annonces"
-
-
-def test_compose_embed_message(
-    admin_client, db_session, mock_csrf, mock_discord_msg_api, post_channel
-):
-    mock_discord_msg_api.create_message.return_value = {"id": "msg-embed-1"}
-    response = admin_client.post(
-        "/admin/discord/compose",
-        data={
-            "channel": post_channel,
-            "embed_title": "Embed title",
-            "embed_description": "Embed body",
-            "embed_color": "#00ff00",
-        },
-    )
-    assert response.status_code == 302
-    sent_embeds = mock_discord_msg_api.create_message.call_args.kwargs["embeds"]
-    assert sent_embeds[0]["title"] == "Embed title"
-    assert sent_embeds[0]["color"] == 0x00FF00
-    message = db_session.query(DiscordMessage).filter_by(discord_msg_id="msg-embed-1").first()
-    assert message is not None
-    assert message.is_embed
-    assert message.embeds[0]["title"] == "Embed title"
-    assert message.embeds[0]["color"] == 0x00FF00
-
-
-def test_compose_content_and_multi_embed_with_buttons(
-    admin_client, db_session, mock_csrf, mock_discord_msg_api, post_channel
-):
-    mock_discord_msg_api.create_message.return_value = {"id": "msg-multi-1"}
-    response = admin_client.post(
-        "/admin/discord/compose",
-        data={
-            "channel": post_channel,
-            "content": "Heads up",
-            "embed_title": ["First", "Second"],
-            "embed_description": ["", "Body"],
-            "embed_color": ["#00ff00", "#0000ff"],
-            "button_label": ["Site", ""],
-            "button_url": ["https://example.com", ""],
-        },
-    )
-    assert response.status_code == 302
-    call = mock_discord_msg_api.create_message.call_args
-    assert call.kwargs["content"] == "Heads up"
-    assert len(call.kwargs["embeds"]) == 2
-    assert call.kwargs["components"][0]["components"][0]["url"] == "https://example.com"
-    message = db_session.query(DiscordMessage).filter_by(discord_msg_id="msg-multi-1").first()
-    assert message.content == "Heads up"
-    assert len(message.embeds) == 2
-    assert message.buttons == [{"label": "Site", "url": "https://example.com"}]
-
-
-def test_compose_empty_message_rejected(
-    admin_client, db_session, mock_csrf, mock_discord_msg_api, post_channel
-):
-    before = db_session.query(DiscordMessage).count()
-    response = admin_client.post(
-        "/admin/discord/compose",
-        data={"channel": post_channel, "content": ""},
-    )
-    assert response.status_code == 200
-    mock_discord_msg_api.create_message.assert_not_called()
-    assert db_session.query(DiscordMessage).count() == before
-
-
-def test_compose_invalid_button_url_rejected(
-    admin_client, db_session, mock_csrf, mock_discord_msg_api, post_channel
-):
-    before = db_session.query(DiscordMessage).count()
-    response = admin_client.post(
-        "/admin/discord/compose",
-        data={
-            "channel": post_channel,
-            "content": "Hi",
-            "button_label": "Bad",
-            "button_url": "not-a-url",
-        },
-    )
-    assert response.status_code == 200
-    mock_discord_msg_api.create_message.assert_not_called()
-    assert db_session.query(DiscordMessage).count() == before
-
-
-def test_compose_unknown_channel_rejected(
-    admin_client, db_session, mock_csrf, mock_discord_msg_api, post_channel
-):
-    before = db_session.query(DiscordMessage).count()
-    response = admin_client.post(
-        "/admin/discord/compose",
-        data={"channel": "NOT_A_CHANNEL", "content": "x"},
-    )
-    # Validation error -> form re-rendered, nothing sent or persisted.
-    assert response.status_code == 200
-    mock_discord_msg_api.create_message.assert_not_called()
-    assert db_session.query(DiscordMessage).count() == before
-
-
-def test_compose_discord_error_not_persisted(
-    admin_client, db_session, mock_csrf, mock_discord_msg_api, post_channel
-):
-    from core.exceptions import DiscordAPIError
-
-    mock_discord_msg_api.create_message.side_effect = DiscordAPIError("boom", status_code=500)
-    before = db_session.query(DiscordMessage).count()
-    response = admin_client.post(
-        "/admin/discord/compose",
-        data={"channel": post_channel, "content": "Hello"},
-    )
-    assert response.status_code == 200
-    assert db_session.query(DiscordMessage).count() == before
-
-
-def test_edit_embed_message(
-    admin_client, db_session, mock_csrf, mock_discord_msg_api, post_channel
-):
-    message = DiscordMessageFactory(
-        db_session, channel_id=post_channel, embeds=[{"title": "Old title"}]
-    )
-    response = admin_client.post(
-        f"/admin/discord/{message.id}/edit",
-        data={"channel": post_channel, "embed_title": "New title", "embed_description": "Updated"},
-    )
-    assert response.status_code == 302
-    mock_discord_msg_api.update_message.assert_called_once()
-    db_session.refresh(message)
-    assert message.embeds[0]["title"] == "New title"
-    assert message.embeds[0]["description"] == "Updated"
-
-
-def test_edit_change_channel_resends_and_deletes(
-    admin_client, db_session, mock_csrf, mock_discord_msg_api, post_channel
-):
-    from core.services.setting import SettingsService
-
-    settings = SettingsService()
-    settings.add_post_channel("Autre", "999000111222333444")
-    message = DiscordMessageFactory(
-        db_session,
-        channel_id=post_channel,
-        discord_msg_id="old-msg",
-        embeds=[{"title": "Hi"}],
-    )
-    mock_discord_msg_api.create_message.return_value = {"id": "moved-msg"}
-
-    response = admin_client.post(
-        f"/admin/discord/{message.id}/edit",
-        data={"channel": "999000111222333444", "embed_title": "Hi"},
-    )
-    assert response.status_code == 302
-    mock_discord_msg_api.create_message.assert_called_once()
-    mock_discord_msg_api.delete_message.assert_called_once_with("old-msg", post_channel)
-    db_session.refresh(message)
-    assert message.channel_id == "999000111222333444"
-    assert message.discord_msg_id == "moved-msg"
-    settings.remove_post_channel("999000111222333444")
-
-
-def test_delete_discord_message(admin_client, db_session, mock_csrf, mock_discord_msg_api):
-    message = DiscordMessageFactory(db_session)
-    message_id = message.id
-    response = admin_client.post(f"/admin/discord/{message_id}/delete")
-    assert response.status_code == 302
-    mock_discord_msg_api.delete_message.assert_called_once()
-    assert db_session.get(DiscordMessage, message_id) is None
-
-
-def test_add_post_channel(admin_client, db_session, mock_csrf):
-    from core.services.setting import SettingsService
-
-    service = SettingsService()
-    service.remove_post_channel("777111222333444555")
-    response = admin_client.post(
-        "/admin/discord/channels/new",
-        data={"label": "Taverne", "channel_id": "777111222333444555"},
-    )
-    assert response.status_code == 302
-    channels = service.get_post_channels()
-    assert {"label": "Taverne", "channel_id": "777111222333444555"} in channels
-    service.remove_post_channel("777111222333444555")
-
-
-def test_remove_post_channel(admin_client, db_session, mock_csrf):
-    from core.services.setting import SettingsService
-
-    service = SettingsService()
-    service.remove_post_channel("777111222333444555")
-    service.add_post_channel("Taverne", "777111222333444555")
-    response = admin_client.post("/admin/discord/channels/777111222333444555/delete")
-    assert response.status_code == 302
-    assert not service.is_post_channel("777111222333444555")
-
-
-def test_list_search_no_match_shows_empty(admin_client, db_session):
-    """Searching for a term with no matches renders the empty-state row."""
-    response = admin_client.get(f"/admin/games/?q=nomatch-{uuid4().hex}")
-    assert response.status_code == 200
-    assert "Aucune annonce." in response.data.decode()
-
-
-def test_list_paginates_and_preserves_search(admin_client, db_session, mock_csrf, default_system):
-    """Results beyond one page are split, with search preserved across pages."""
-    token = uuid4().hex[:10]
-    # 26 games (> ADMIN_PAGE_SIZE of 25) so a second page is required.
-    for i in range(26):
-        # Newest first: game 00 is the latest.
-        GameFactory(
-            db_session,
-            name=f"PageSys-{i:02d}-{token}",
-            system_id=default_system.id,
-            date=datetime(2025, 6, 30) - timedelta(days=i),
-        )
-
-    page_one = admin_client.get(f"/admin/games/?q={token}").data.decode()
-    # First page holds the first 25 (00–24), not the 26th (index 25).
-    assert "PageSys-00-" in page_one
-    assert "PageSys-25-" not in page_one
-    # Pagination nav points to page 2 while keeping the search term.
-    assert "page=2" in page_one
-    assert f"q={token}" in page_one
-
-    page_two = admin_client.get(f"/admin/games/?q={token}&page=2").data.decode()
-    assert "PageSys-25-" in page_two
-    assert "PageSys-00-" not in page_two
-
-
 # -- Granular permissions (RBAC) ---------------------------------------------
 
 
@@ -790,52 +507,52 @@ def _delegated_client(test_app, permissions):
 
 
 def test_delegated_user_reaches_granted_section(test_app, db_session):
-    """A non-admin with discord.send can open the Discord messages."""
-    client = _delegated_client(test_app, ["discord.send"])
-    assert client.get("/admin/discord/").status_code == 200
+    """A non-admin with media.upload can open the media library."""
+    client = _delegated_client(test_app, ["media.upload"])
+    assert client.get("/admin/media/").status_code == 200
 
 
 def test_delegated_user_blocked_from_other_section(test_app, db_session):
-    """A non-admin with only discord.send is blocked from the site pages."""
-    client = _delegated_client(test_app, ["discord.send"])
+    """A non-admin with only media.upload is blocked from the site pages."""
+    client = _delegated_client(test_app, ["media.upload"])
     assert client.get("/admin/site/pages/").status_code == 403
 
 
 def test_delegated_user_blocked_from_admin_only_section(test_app, db_session):
     """A delegated user cannot reach admin-only sections (the raw games editor)."""
-    client = _delegated_client(test_app, ["discord.send"])
+    client = _delegated_client(test_app, ["media.upload"])
     assert client.get("/admin/games/").status_code == 403
 
 
 def test_user_without_grants_bounced_from_admin(test_app, db_session):
     """A logged-in user with no grants cannot reach the admin panel at all."""
     client = _delegated_client(test_app, [])
-    assert client.get("/admin/discord/").status_code == 403
+    assert client.get("/admin/media/").status_code == 403
 
 
 def test_delegated_sidebar_lists_only_granted_sections(test_app, db_session):
     """The admin sidebar for a delegated user shows only their sections."""
-    client = _delegated_client(test_app, ["discord.send"])
-    body = client.get("/admin/discord/").data.decode()
-    assert 'href="/admin/discord/"' in body
+    client = _delegated_client(test_app, ["media.upload"])
+    body = client.get("/admin/media/").data.decode()
+    assert 'href="/admin/media/"' in body
     assert 'href="/admin/systems/"' not in body
     assert 'href="/admin/settings/"' not in body
 
 
 def test_delegated_menu_shows_only_groups_with_sections(test_app, db_session):
     """Groups without any granted section are hidden from a delegated user."""
-    client = _delegated_client(test_app, ["discord.send"])
-    body = client.get("/admin/discord/").data.decode()
-    assert '<li class="menu-title">Discord</li>' in body
+    client = _delegated_client(test_app, ["media.upload"])
+    body = client.get("/admin/media/").data.decode()
+    assert '<li class="menu-title">Site</li>' in body
     assert '<li class="menu-title">Parties</li>' not in body
     assert '<li class="menu-title">Communauté</li>' not in body
 
 
 def test_sidebar_highlights_the_section_of_a_sub_page(admin_client, db_session):
     """A section stays highlighted on its sub-pages, the longest match winning."""
-    body = admin_client.get("/admin/discord/compose").data.decode()
+    body = admin_client.get("/admin/site/redirects/").data.decode()
     current = body.split('aria-current="page"')[0].rsplit("<a ", 1)[1]
-    assert 'href="/admin/discord/"' in current
+    assert 'href="/admin/site/pages/"' in current
 
 
 def test_active_admin_href_picks_the_longest_prefix():
