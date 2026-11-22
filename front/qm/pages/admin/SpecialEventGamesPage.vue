@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * A special event's games, drafts included (`/admin/special-events/<id>/games`,
- * `special_event.manage`). The GM and edit links go to admin sections still on
- * Jinja, shown to those who may open them.
+ * `special_event.manage`). The GM and edit links go to other admin sections,
+ * shown to those who may open them.
  */
 import { computed } from "vue";
 import { useRoute } from "vue-router";
@@ -77,11 +77,11 @@ const title = computed(() => {
             </td>
             <td>
               <template v-if="game.gm">
-                <a
+                <RouterLink
                   v-if="canOpen(user, 'users.view')"
-                  :href="`/admin/users/${game.gm.id}/games`"
+                  :to="`/admin/users/${game.gm.id}/games`"
                   class="link link-hover"
-                  >{{ game.gm.name }}</a
+                  >{{ game.gm.name }}</RouterLink
                 >
                 <template v-else>{{ game.gm.name }}</template>
               </template>

@@ -11,7 +11,7 @@ retention), which would otherwise be rejected by ``admin_bp``'s blanket
 import logging
 
 # Third-party imports
-from flask import Blueprint, flash, redirect, request, session, url_for
+from flask import Blueprint, flash, redirect, request, session
 
 # Local imports
 from config.constants import DASHBOARD_PATH
@@ -26,6 +26,9 @@ view_as_bp = Blueprint("view_as", __name__, url_prefix="/admin/view-as")
 
 user_service = UserService()
 
+# The admin users list (a front page).
+USERS_ADMIN_PATH = "/admin/users/"
+
 
 @view_as_bp.route("/<user_id>/", methods=["POST"])
 @admin_only
@@ -39,10 +42,10 @@ def start(user_id):
         target = user_service.validate_impersonation_target(session["user_id"], user_id)
     except ValidationError:
         flash("Vous ne pouvez pas vous incarner vous-même.", "danger")
-        return redirect(request.referrer or url_for("admin.list_users"))
+        return redirect(request.referrer or USERS_ADMIN_PATH)
     except NotFoundError:
         flash("Utilisateur introuvable.", "danger")
-        return redirect(url_for("admin.list_users"))
+        return redirect(USERS_ADMIN_PATH)
 
     target.refresh_roles()
     impersonator_id = session["user_id"]

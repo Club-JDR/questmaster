@@ -280,4 +280,22 @@ export const routes: RouteRecordRaw[] = [
     component: () => import("./pages/admin/SettingsAdminPage.vue"),
     meta: { title: "Paramètres – Admin", requiresAuth: true, admin: { permission: null } },
   },
+  {
+    path: "/admin/users/",
+    name: "admin-users",
+    component: () => import("./pages/admin/UsersAdminPage.vue"),
+    meta: { title: "Utilisateurs – Admin", requiresAuth: true, admin: { permission: "users.view" } },
+  },
+  {
+    path: "/admin/users/:id(\\d+)/edit",
+    name: "admin-edit-user",
+    component: () => import("./pages/admin/UserFormPage.vue"),
+    meta: { title: "Utilisateur – Admin", requiresAuth: true, admin: { permission: "users.view" } },
+  },
+  {
+    path: "/admin/users/:id(\\d+)/games",
+    name: "admin-user-games",
+    component: () => import("./pages/admin/UserGamesAdminPage.vue"),
+    meta: { title: "Annonces d'un utilisateur – Admin", requiresAuth: true, admin: { permission: "users.view" } },
+  },
 ];

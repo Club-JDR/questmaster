@@ -71,6 +71,9 @@ FRONT_PATHS = (
     "/admin/channels/<int:id>/edit",
     "/admin/permissions/",
     "/admin/settings/",
+    "/admin/users/",
+    "/admin/users/<int:id>/edit",
+    "/admin/users/<int:id>/games",
 )
 
 FRONT_INDEX = Path(__file__).resolve().parent.parent / "static" / "front" / "index.html"

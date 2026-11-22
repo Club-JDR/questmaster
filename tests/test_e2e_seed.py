@@ -32,6 +32,7 @@ from qm.e2e import (
     GM_GAME_SLUG,
     GM_SESSIONS,
     GRANTEE_ID,
+    MEMBER,
     OPEN_GAME_SLUG,
     OUTPUT_PREFIX,
     PLAYER,
@@ -173,4 +174,22 @@ def test_seed_resets_the_category_and_its_settings(test_app, db_session):
     assert (category.type, category.size) == (CATEGORY["type"], CATEGORY["size"])
     assert (
         SettingsService().get_category_auto_threshold() == DISCORD_CATEGORY_AUTO_THRESHOLD_DEFAULT
+    )
+
+
+def test_seed_resets_the_member(test_app, db_session):
+    """The admin users scenario renames the member and marks it inactive: undone on each seed."""
+    _seed(test_app)
+    member = db_session.get(User, MEMBER["id"])
+    member.name, member.not_player_as_of, member.can_post_games = "Renommé", now_utc(), False
+    db_session.flush()
+
+    seeded = _seed(test_app)
+
+    assert seeded["member"] == MEMBER
+    db_session.refresh(member)
+    assert (member.name, member.not_player_as_of, member.can_post_games) == (
+        MEMBER["name"],
+        None,
+        True,
     )

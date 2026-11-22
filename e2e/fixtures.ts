@@ -31,6 +31,8 @@ export interface Seed {
   category: { id: string; type: string; size: number };
   /** A Discord user with no account, granted a capability by the permissions scenario (grants deleted on each seed). */
   grantee: { id: string };
+  /** A member with no session, renamed and marked inactive by the users scenario (reset on each seed). */
+  member: { id: string; name: string; username: string };
 }
 
 /** What `flask e2e-seed` created (written by global-setup.ts). */

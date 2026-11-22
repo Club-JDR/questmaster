@@ -6,6 +6,7 @@
  * on, a Discord category corrected and no longer tracked (creating and
  * recounting write to Discord: tests/api/test_admin_categories_live.py
  * runs them on the Discord test server), a capability granted and revoked,
+ * a member found, renamed and marked inactive,
  * the settings saved unchanged and a cache cleared (a changed setting would
  * reach the other suites), and a player refused. The rows it
  * creates are named `E2E Admin …` and deleted by each seed (`qm/e2e.py`).
@@ -255,6 +256,31 @@ test.describe("as an admin", () => {
     await expect(grant).toHaveCount(0);
   });
 
+  test("finds a member, renames it and marks it inactive, then lists its games", async ({ page }) => {
+    const { member } = seed();
+    await page.goto("/admin/users/");
+    await loaded(page);
+    await page.getByRole("searchbox").fill(member.id);
+    await page.getByRole("button", { name: "Rechercher" }).click();
+    const row = page.getByRole("row").filter({ has: page.getByRole("cell", { name: member.id, exact: true }) });
+    await expect(row).toContainText("Actif");
+
+    await row.getByRole("link", { name: `Éditer ${member.name}` }).click();
+    await loaded(page);
+    await expect(page.getByLabel("Discord ID")).toHaveValue(member.id);
+    await page.getByLabel("Nom", { exact: true }).fill(`${member.name} renommé`);
+    await page.getByLabel(/Inactif depuis/).fill("2026-04-01T01:30");
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Utilisateur mis à jour.")).toBeVisible();
+    await expect(row).toContainText(`${member.name} renommé`);
+    await expect(row).toContainText("2026-04-01");
+
+    await row.getByRole("link", { name: `Annonces de ${member.name} renommé` }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Annonces de ${member.name} renommé`);
+    await expect(page.getByText("Aucune annonce en tant que MJ.")).toBeVisible();
+    await expectAccessible(page);
+  });
+
   test("saves the settings unchanged and clears a cache", async ({ page }) => {
     await page.goto("/admin/settings/");
     await loaded(page);
@@ -282,6 +308,7 @@ test.describe("as an admin", () => {
     badges: ({ admin }) => ["/admin/trophies/", "/admin/trophies/new", `/admin/users/${admin.id}/trophies`],
     audit: () => ["/admin/game-events/", "/admin/app-logs/"],
     system: () => ["/admin/permissions/", "/admin/settings/"],
+    users: ({ member }) => ["/admin/users/", `/admin/users/${member.id}/edit`],
     // The category's edit page is checked by its scenario, which then deletes it.
     discord: () => ["/admin/discord/tasks/", "/admin/channels/", "/admin/channels/new"],
   };

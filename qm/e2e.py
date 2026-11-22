@@ -59,6 +59,8 @@ from core.web.refresh_cookie import refresh_cookie_name
 PLAYER = {"id": "100000000000000001", "name": "E2E Joueuse", "username": "e2e-joueuse"}
 GM = {"id": "100000000000000002", "name": "E2E Meneur", "username": "e2e-meneur"}
 ADMIN = {"id": "100000000000000003", "name": "E2E Admin", "username": "e2e-admin"}
+# A member the admin users scenario edits (no session, no cached profile): reset on each seed.
+MEMBER = {"id": "100000000000000004", "name": "E2E Membre", "username": "e2e-membre"}
 EVENT_NAME = "E2E Nuit des Dés"
 SYSTEM_NAME = "E2E Système"
 GAME_SLUG = "e2e-partie-de-l-evenement"
@@ -99,6 +101,13 @@ def _ensure_user(data: dict) -> User:
         user = User(id=data["id"], name=data["name"], username=data["username"])
         db.session.add(user)
     return user
+
+
+def _reset_member() -> User:
+    """The member the admin users scenario renames and marks inactive, back as seeded."""
+    member = _ensure_user(MEMBER)
+    member.name, member.not_player_as_of, member.can_post_games = MEMBER["name"], None, True
+    return member
 
 
 def _ensure_badges() -> None:
@@ -352,7 +361,7 @@ def e2e_seed(sessions: int) -> None:
 
     Printed as one ``E2E_SESSION=<json>`` line (cookie name/path, one refresh
     token per session, ``GM_SESSIONS`` more for the GM and ``ADMIN_SESSIONS``
-    for the admin, fixture users, event id, the failed outbox task's id, the category, the grantee), read
+    for the admin, fixture users, event id, the failed outbox task's id, the category, the grantee, the member), read
     by ``e2e/global-setup.ts``.
 
     Args:
@@ -362,6 +371,7 @@ def e2e_seed(sessions: int) -> None:
     _ensure_user(PLAYER)
     _ensure_user(GM)
     _ensure_user(ADMIN)
+    _reset_member()
     db.session.flush()
     _ensure_badges()
     event, system = _ensure_event_game()
@@ -404,6 +414,7 @@ def e2e_seed(sessions: int) -> None:
                 "player": PLAYER,
                 "gm": GM,
                 "admin": ADMIN,
+                "member": MEMBER,
                 "event": {"id": event.id, "name": EVENT_NAME},
                 "system": {"id": system.id, "name": SYSTEM_NAME},
                 "game": {"slug": GAME_SLUG, "name": GAME_NAME},

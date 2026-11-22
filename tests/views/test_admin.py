@@ -5,6 +5,7 @@ delegating to the existing service layer. Admin edits are database-only
 (no Discord side effects), so these tests do not require Discord credentials.
 """
 
+from datetime import datetime, timedelta
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
@@ -27,7 +28,6 @@ from tests.factories import (
 # Admin list routes still on Jinja that should be gated and render for admins
 # (the dashboard and the migrated sections are front pages: tests/views/test_front.py).
 ADMIN_LIST_ROUTES = [
-    "/admin/users/",
     "/admin/games/",
     "/admin/discord/",
     "/admin/infractions/",
@@ -57,7 +57,7 @@ def test_admin_requires_admin_user(client):
 
 
 @pytest.mark.parametrize(
-    ("path", "lookups"), [("/admin/users/", "off"), ("/api/v1/health/", "cached")]
+    ("path", "lookups"), [("/admin/games/", "off"), ("/api/v1/health/", "cached")]
 )
 def test_admin_requests_skip_discord_profile_lookups(test_app, path, lookups):
     from contextlib import suppress
@@ -230,85 +230,6 @@ def test_delete_infraction(admin_client, db_session, mock_csrf):
 
 def test_user_infractions_unknown_user_redirects(admin_client):
     resp = admin_client.get("/admin/infractions/user/000000000000000000")
-    assert resp.status_code == 302
-
-
-# -- Users -------------------------------------------------------------------
-
-
-def test_edit_user(admin_client, db_session, mock_csrf):
-    user = UserFactory(db_session)
-    admin_client.post(
-        f"/admin/users/{user.id}/edit",
-        data={
-            "name": "Renamed User",
-            "not_player_as_of": "2026-01-01T00:00",
-            "can_post_games": "on",
-        },
-    )
-    db_session.refresh(user)
-    assert user.name == "Renamed User"
-    assert user.not_player_as_of is not None
-    assert user.can_post_games is True
-
-
-def test_edit_user_can_block_game_posting(admin_client, db_session, mock_csrf):
-    """Omitting the checkbox blocks the user from posting games."""
-    user = UserFactory(db_session)
-    assert user.can_post_games is True
-
-    admin_client.post(
-        f"/admin/users/{user.id}/edit",
-        data={"name": user.name},  # checkbox unchecked -> absent
-    )
-    db_session.refresh(user)
-    assert user.can_post_games is False
-
-
-def test_edit_user_page_links_all_user_actions(admin_client, db_session):
-    """The edit page offers the same per-user actions as the list."""
-    user = UserFactory(db_session)
-    html = admin_client.get(f"/admin/users/{user.id}/edit").get_data(as_text=True)
-    assert f"/admin/users/{user.id}/games" in html
-    assert f"/admin/users/{user.id}/trophies" in html
-    assert f"/admin/infractions/user/{user.id}" in html
-    assert 'form="viewAsForm"' in html
-
-
-def test_user_games_lists_gm_and_player_games(admin_client, db_session, default_system):
-    user = UserFactory(db_session)
-    GameFactory(db_session, name="GMed Game", gm_id=user.id, system_id=default_system.id)
-    played_game = GameFactory(db_session, name="Played Game", system_id=default_system.id)
-    played_game.players.append(user)
-    db_session.flush()
-
-    resp = admin_client.get(f"/admin/users/{user.id}/games")
-
-    assert resp.status_code == 200
-    body = resp.get_data(as_text=True)
-    assert "GMed Game" in body
-    assert "Played Game" in body
-
-
-def test_user_games_lists_viewer_games(admin_client, db_session, default_system):
-    from core.models import GameViewer
-
-    user = UserFactory(db_session)
-    watched_game = GameFactory(
-        db_session, name="Watched Game", system_id=default_system.id, open_to_viewers=True
-    )
-    db_session.add(GameViewer(game_id=watched_game.id, user_id=user.id))
-    db_session.flush()
-
-    resp = admin_client.get(f"/admin/users/{user.id}/games")
-
-    assert resp.status_code == 200
-    body = resp.get_data(as_text=True)
-    assert "Watched Game" in body
-
-
-def test_user_games_unknown_user_redirects(admin_client):
-    resp = admin_client.get("/admin/users/000000000000000000/games")
     assert resp.status_code == 302
 
 
@@ -682,13 +603,15 @@ def test_revoke_game_trophies_not_archived_flashes(
 # -- Search & pagination -----------------------------------------------------
 
 
-def test_list_search_filters_results(admin_client, db_session, mock_csrf):
+def test_list_search_filters_results(admin_client, db_session, mock_csrf, default_system):
     """A simple list view filters rows by the ``q`` query parameter."""
     token = uuid4().hex[:10]
-    match = UserFactory(db_session, name=f"Matching {token}")
-    other = UserFactory(db_session, name=f"Unrelated {uuid4().hex[:10]}")
+    match = GameFactory(db_session, name=f"Matching {token}", system_id=default_system.id)
+    other = GameFactory(
+        db_session, name=f"Unrelated {uuid4().hex[:10]}", system_id=default_system.id
+    )
 
-    response = admin_client.get(f"/admin/users/?q={token}")
+    response = admin_client.get(f"/admin/games/?q={token}")
     body = response.data.decode()
 
     assert response.status_code == 200
@@ -944,19 +867,25 @@ def test_remove_post_channel(admin_client, db_session, mock_csrf):
 
 def test_list_search_no_match_shows_empty(admin_client, db_session):
     """Searching for a term with no matches renders the empty-state row."""
-    response = admin_client.get(f"/admin/users/?q=nomatch-{uuid4().hex}")
+    response = admin_client.get(f"/admin/games/?q=nomatch-{uuid4().hex}")
     assert response.status_code == 200
-    assert "Aucun utilisateur." in response.data.decode()
+    assert "Aucune annonce." in response.data.decode()
 
 
-def test_list_paginates_and_preserves_search(admin_client, db_session, mock_csrf):
+def test_list_paginates_and_preserves_search(admin_client, db_session, mock_csrf, default_system):
     """Results beyond one page are split, with search preserved across pages."""
     token = uuid4().hex[:10]
-    # 26 users (> ADMIN_PAGE_SIZE of 25) so a second page is required.
+    # 26 games (> ADMIN_PAGE_SIZE of 25) so a second page is required.
     for i in range(26):
-        UserFactory(db_session, name=f"PageSys-{i:02d}-{token}")
+        # Newest first: game 00 is the latest.
+        GameFactory(
+            db_session,
+            name=f"PageSys-{i:02d}-{token}",
+            system_id=default_system.id,
+            date=datetime(2025, 6, 30) - timedelta(days=i),
+        )
 
-    page_one = admin_client.get(f"/admin/users/?q={token}").data.decode()
+    page_one = admin_client.get(f"/admin/games/?q={token}").data.decode()
     # First page holds the first 25 (00–24), not the 26th (index 25).
     assert "PageSys-00-" in page_one
     assert "PageSys-25-" not in page_one
@@ -964,7 +893,7 @@ def test_list_paginates_and_preserves_search(admin_client, db_session, mock_csrf
     assert "page=2" in page_one
     assert f"q={token}" in page_one
 
-    page_two = admin_client.get(f"/admin/users/?q={token}&page=2").data.decode()
+    page_two = admin_client.get(f"/admin/games/?q={token}&page=2").data.decode()
     assert "PageSys-25-" in page_two
     assert "PageSys-00-" not in page_two
 
@@ -989,9 +918,9 @@ def test_delegated_user_reaches_granted_section(test_app, db_session):
 
 
 def test_delegated_user_blocked_from_other_section(test_app, db_session):
-    """A non-admin with only discord.send is blocked from the users."""
+    """A non-admin with only discord.send is blocked from the moderation."""
     client = _delegated_client(test_app, ["discord.send"])
-    assert client.get("/admin/users/").status_code == 403
+    assert client.get("/admin/infractions/").status_code == 403
 
 
 def test_delegated_user_blocked_from_admin_only_section(test_app, db_session):
@@ -1049,23 +978,3 @@ def test_visible_admin_groups_filters_sections():
     groups = visible_admin_groups(False, ["app_log.view"])
     assert [g["label"] for g in groups] == ["Système"]
     assert [s["href"] for s in groups[0]["sections"]] == ["/admin/app-logs/"]
-
-
-@pytest.mark.parametrize(
-    ("permissions", "shows_moderation"),
-    [(["users.view"], False), (["users.view", "moderation.manage"], True)],
-)
-def test_user_pages_show_moderation_links_only_to_moderators(
-    test_app, db_session, permissions, shows_moderation
-):
-    """The users list and edit page link to moderation only with moderation.manage."""
-    user = UserFactory(db_session)
-    client = _delegated_client(test_app, permissions)
-    link = f"/admin/infractions/user/{user.id}".encode()
-
-    listing = client.get(f"/admin/users/?q={user.id}")
-    edit = client.get(f"/admin/users/{user.id}/edit")
-
-    assert listing.status_code == edit.status_code == 200
-    assert (link in listing.data) is shows_moderation
-    assert (link in edit.data) is shows_moderation

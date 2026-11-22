@@ -3,7 +3,7 @@
 QuestMaster ships a custom administration panel mounted at **`/admin/`**, built with the
 same DaisyUI + Tailwind layout as the rest of the app (it replaced the legacy Flask-Admin
 panel). It is moving to the Vue front section by section: the dashboard, **Événements**,
-**Systèmes**, **VTTs**, **Badges** (with a user's badges), **Catégories (salons)**, **Tâches
+**Systèmes**, **VTTs**, **Badges** (with a user's badges), **Utilisateurs** (with a user's games), **Catégories (salons)**, **Tâches
 Discord**, **Permissions**, **Paramètres**, **Audit des annonces** and **Journaux applicatifs** are front pages (`front/qm/pages/admin/`, in the admin shell
 `AdminShell.vue`) on the admin API; every other section is still a thin Flask view in
 `qm/views/admin/`. Both delegate to the same [service layer](architecture/services.md) — no
@@ -47,7 +47,7 @@ unlocks a section for a delegated user (— = admins only).
 | Parties | Événements | `/admin/special-events/` | `special_event.manage` | CRUD for special (themed) events; view an event's games, drafts included (Vue front) |
 | Parties | Systèmes | `/admin/systems/` | `system.manage` | CRUD for RPG systems (icon picked from the media library) (Vue front) |
 | Parties | VTTs | `/admin/vtts/` | `vtt.manage` | CRUD for virtual tabletops (icon picked from the media library) (Vue front) |
-| Communauté | Utilisateurs | `/admin/users/` | `users.view` | List users; edit display name and activity status; every user action (games, badges, moderation, view-as) from the edit page; superuser admins can [view-as](#view-as-user-impersonation) any other user |
+| Communauté | Utilisateurs | `/admin/users/` | `users.view` | List users (searched by the API); edit display name, activity status and posting right; every user action (games, badges, moderation) from the edit page (Vue front; [view-as](#view-as-user-impersonation) has no button until the cut-over) |
 | Communauté | Modération | `/admin/infractions/` | `moderation.manage` | Moderation log (notes, reminders, warnings), filterable by severity; per-user history and new entries |
 | Communauté | Badges | `/admin/trophies/` | `trophy.manage` | CRUD for trophy **definitions**; a user's badges at `/admin/users/<id>/trophies` (Vue front) |
 | Discord | Catégories (salons) | `/admin/channels/` | `channel.manage` | Manage Discord channel categories — create, auto-provision, reconcile sizes (see below) (Vue front) |
@@ -92,8 +92,8 @@ right below the party-size/toggle fields:
   not a registration — see the public game page), with a per-row remove button
   (`GameService.unfollow`).
 
-A user's own **`/admin/users/<id>/games`** page lists their games split by role — MJ,
-joueur·euse, and spectateur·ice — each in its own table.
+A user's own **`/admin/users/<id>/games`** page (Vue front, `GET /api/v1/users/<id>/games/`)
+lists their games split by role — MJ, joueur·euse, and spectateur·ice — each in its own table.
 
 ## View-as (User Impersonation)
 
@@ -102,7 +102,11 @@ knowing their credentials, to reproduce a bug, verify permission-gated UI, or pe
 action on a user's behalf at their request. This is **admin-only**: delegated users holding
 individual capabilities (RBAC grants) cannot start one, no matter what they're granted.
 
-- **Start** — the eye icon on a row in `/admin/users/` (`POST /admin/view-as/<user_id>/`)
+!!! note
+    The users pages are on the Vue front, which has no "Incarner" button: impersonation moves
+    to the front's own auth at the cut-over (the Jinja routes below stay until then).
+
+- **Start** — `POST /admin/view-as/<user_id>/` (the eye icon of the former Jinja users list)
   swaps the session to the target's identity: username, avatar, roles and permissions are
   all replaced with theirs, **including dropping `is_admin`** if the target isn't one — the
   point is to see exactly what they see, so no privilege is retained across the switch.
