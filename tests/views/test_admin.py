@@ -16,7 +16,6 @@ from core.models import (
     Game,
     GameEvent,
     Infraction,
-    PermissionGrant,
 )
 from tests.constants import TEST_ADMIN_USER_ID
 from tests.factories import (
@@ -1125,20 +1124,6 @@ def test_list_paginates_and_preserves_search(admin_client, db_session, mock_csrf
 # -- Granular permissions (RBAC) ---------------------------------------------
 
 
-@pytest.fixture
-def clean_grants(db_session):
-    """Empty the permission_grant table and cache around a permissions test."""
-    from core.extensions import cache
-
-    cache.clear()
-    db_session.query(PermissionGrant).delete()
-    db_session.commit()
-    yield
-    db_session.query(PermissionGrant).delete()
-    db_session.commit()
-    cache.clear()
-
-
 def _delegated_client(test_app, permissions):
     """Return a client whose session is a non-admin holding ``permissions``."""
     client = test_app.test_client()
@@ -1150,43 +1135,43 @@ def _delegated_client(test_app, permissions):
 
 
 def test_delegated_user_reaches_granted_section(test_app, db_session):
-    """A non-admin with permissions.manage can open the permissions."""
-    client = _delegated_client(test_app, ["permissions.manage"])
-    assert client.get("/admin/permissions/").status_code == 200
+    """A non-admin with discord.send can open the Discord messages."""
+    client = _delegated_client(test_app, ["discord.send"])
+    assert client.get("/admin/discord/").status_code == 200
 
 
 def test_delegated_user_blocked_from_other_section(test_app, db_session):
-    """A non-admin with only permissions.manage is blocked from the users."""
-    client = _delegated_client(test_app, ["permissions.manage"])
+    """A non-admin with only discord.send is blocked from the users."""
+    client = _delegated_client(test_app, ["discord.send"])
     assert client.get("/admin/users/").status_code == 403
 
 
 def test_delegated_user_blocked_from_admin_only_section(test_app, db_session):
     """A delegated user cannot reach admin-only sections (settings)."""
-    client = _delegated_client(test_app, ["permissions.manage"])
+    client = _delegated_client(test_app, ["discord.send"])
     assert client.get("/admin/settings/").status_code == 403
 
 
 def test_user_without_grants_bounced_from_admin(test_app, db_session):
     """A logged-in user with no grants cannot reach the admin panel at all."""
     client = _delegated_client(test_app, [])
-    assert client.get("/admin/permissions/").status_code == 403
+    assert client.get("/admin/discord/").status_code == 403
 
 
 def test_delegated_sidebar_lists_only_granted_sections(test_app, db_session):
     """The admin sidebar for a delegated user shows only their sections."""
-    client = _delegated_client(test_app, ["permissions.manage"])
-    body = client.get("/admin/permissions/").data.decode()
-    assert 'href="/admin/permissions/"' in body
+    client = _delegated_client(test_app, ["discord.send"])
+    body = client.get("/admin/discord/").data.decode()
+    assert 'href="/admin/discord/"' in body
     assert 'href="/admin/systems/"' not in body
     assert 'href="/admin/settings/"' not in body
 
 
 def test_delegated_menu_shows_only_groups_with_sections(test_app, db_session):
     """Groups without any granted section are hidden from a delegated user."""
-    client = _delegated_client(test_app, ["permissions.manage"])
-    body = client.get("/admin/permissions/").data.decode()
-    assert '<li class="menu-title">Système</li>' in body
+    client = _delegated_client(test_app, ["discord.send"])
+    body = client.get("/admin/discord/").data.decode()
+    assert '<li class="menu-title">Discord</li>' in body
     assert '<li class="menu-title">Parties</li>' not in body
     assert '<li class="menu-title">Communauté</li>' not in body
 
@@ -1216,51 +1201,6 @@ def test_visible_admin_groups_filters_sections():
     groups = visible_admin_groups(False, ["app_log.view"])
     assert [g["label"] for g in groups] == ["Système"]
     assert [s["href"] for s in groups[0]["sections"]] == ["/admin/app-logs/"]
-
-
-def test_admin_sees_permissions_section(admin_client, db_session):
-    """An admin reaches the new permissions management section."""
-    assert admin_client.get("/admin/permissions/").status_code == 200
-
-
-def test_grant_permission_persists(admin_client, db_session, mock_csrf, clean_grants):
-    """Granting a capability to a role persists a grant row."""
-    response = admin_client.post(
-        "/admin/permissions/grant",
-        data={
-            "permission_key": "vtt.manage",
-            "subject_type": "role",
-            "subject_id": "role-123",
-        },
-    )
-    assert response.status_code == 302
-    grant = (
-        db_session.query(PermissionGrant)
-        .filter_by(permission_key="vtt.manage", subject_id="role-123")
-        .one_or_none()
-    )
-    assert grant is not None
-    assert grant.subject_type == "role"
-
-
-def test_grant_permission_invalid_flashes_error(admin_client, db_session, mock_csrf, clean_grants):
-    """An unknown capability key is rejected and nothing is persisted."""
-    response = admin_client.post(
-        "/admin/permissions/grant",
-        data={"permission_key": "bogus.key", "subject_type": "role", "subject_id": "r-1"},
-    )
-    assert response.status_code == 302
-    assert db_session.query(PermissionGrant).count() == 0
-
-
-def test_revoke_permission_removes_grant(admin_client, db_session, mock_csrf, clean_grants):
-    """Revoking removes the grant row."""
-    grant = PermissionGrant(permission_key="vtt.manage", subject_type="user", subject_id="u-9")
-    db_session.add(grant)
-    db_session.commit()
-    response = admin_client.post(f"/admin/permissions/{grant.id}/revoke")
-    assert response.status_code == 302
-    assert db_session.get(PermissionGrant, grant.id) is None
 
 
 @pytest.mark.parametrize(

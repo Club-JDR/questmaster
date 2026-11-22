@@ -69,6 +69,7 @@ FRONT_PATHS = (
     "/admin/channels/",
     "/admin/channels/new",
     "/admin/channels/<int:id>/edit",
+    "/admin/permissions/",
 )
 
 FRONT_INDEX = Path(__file__).resolve().parent.parent / "static" / "front" / "index.html"

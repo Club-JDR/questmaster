@@ -34,6 +34,7 @@ from core.models import (
     Game,
     GameEvent,
     GameSession,
+    PermissionGrant,
     SpecialEvent,
     System,
     Trophy,
@@ -66,6 +67,9 @@ AUDIT_DESCRIPTION = "Annonce E2E créée (audit)."
 OUTBOX_ERROR = "DiscordAPIError: [403] Missing Permissions (E2E)"
 # A tracked Discord category (admin categories page): type and size reset on each seed.
 CATEGORY = {"id": "100000000000000010", "type": "oneshot", "size": 3}
+# The Discord user the admin permissions scenario grants a capability to (no account):
+# its grants are deleted on each seed.
+GRANTEE_ID = "100000000000000020"
 OPEN_GAME_SLUG = "e2e-partie-ouverte"
 OPEN_GAME_NAME = "E2E Partie ouverte"
 GM_GAME_SLUG = "e2e-campagne-du-meneur"
@@ -82,7 +86,7 @@ BADGES = (  # (user, badge, quantity): who ranks where on the global leaderboard
 # The GM's sessions (the game page scenarios logged in as the GM).
 GM_SESSIONS = 16
 # The admin's sessions (the admin scenarios).
-ADMIN_SESSIONS = 24
+ADMIN_SESSIONS = 32
 # Prefix of the output line Playwright reads (app logs may share stdout).
 OUTPUT_PREFIX = "E2E_SESSION="
 # Long enough for a CI run; the seed is re-run before each suite anyway.
@@ -300,7 +304,10 @@ def _reset_hints() -> None:
 
 
 def _delete_admin_rows() -> None:
-    """Forget the systems, VTTs, events and badges the admin scenarios created (and awarded)."""
+    """Forget the systems, VTTs, events, badges and grants the admin scenarios created."""
+    db.session.query(PermissionGrant).filter_by(subject_id=GRANTEE_ID).delete(
+        synchronize_session=False
+    )
     badges = db.session.query(Trophy.id).filter(Trophy.name.startswith(ADMIN_ROW_PREFIX))
     db.session.query(UserTrophy).filter(UserTrophy.trophy_id.in_(badges.scalar_subquery())).delete(
         synchronize_session=False
@@ -345,7 +352,7 @@ def e2e_seed(sessions: int) -> None:
 
     Printed as one ``E2E_SESSION=<json>`` line (cookie name/path, one refresh
     token per session, ``GM_SESSIONS`` more for the GM and ``ADMIN_SESSIONS``
-    for the admin, fixture users, event id, the failed outbox task's id, the category), read
+    for the admin, fixture users, event id, the failed outbox task's id, the category, the grantee), read
     by ``e2e/global-setup.ts``.
 
     Args:
@@ -404,6 +411,7 @@ def e2e_seed(sessions: int) -> None:
                 "gmGame": {"slug": GM_GAME_SLUG, "name": GM_GAME_NAME},
                 "outboxTask": {"id": outbox_task.id},
                 "category": CATEGORY,
+                "grantee": {"id": GRANTEE_ID},
             }
         )
     )

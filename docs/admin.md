@@ -4,7 +4,7 @@ QuestMaster ships a custom administration panel mounted at **`/admin/`**, built 
 same DaisyUI + Tailwind layout as the rest of the app (it replaced the legacy Flask-Admin
 panel). It is moving to the Vue front section by section: the dashboard, **Événements**,
 **Systèmes**, **VTTs**, **Badges** (with a user's badges), **Catégories (salons)**, **Tâches
-Discord**, **Audit des annonces** and **Journaux applicatifs** are front pages (`front/qm/pages/admin/`, in the admin shell
+Discord**, **Permissions**, **Audit des annonces** and **Journaux applicatifs** are front pages (`front/qm/pages/admin/`, in the admin shell
 `AdminShell.vue`) on the admin API; every other section is still a thin Flask view in
 `qm/views/admin/`. Both delegate to the same [service layer](architecture/services.md) — no
 business logic lives in the admin pages.
@@ -57,7 +57,7 @@ unlocks a section for a delegated user (— = admins only).
 | Site | Actualités | `/admin/site/posts/` | `site.edit` | Public site news articles |
 | Site | Médiathèque | `/admin/media/` | `media.upload` | Upload, describe and delete images and PDFs used by the site, systems and VTTs |
 | Site | Charte graphique | `/admin/charte/` | `site.edit` | Read-only Club JDR design system reference: palette, fonts, live light/dark theme samples, measured contrast pairs, frosted surfaces, logos |
-| Système | Permissions | `/admin/permissions/` | `permissions.manage` | Grant/revoke granular admin capabilities to Discord roles or users (RBAC, see below) |
+| Système | Permissions | `/admin/permissions/` | `permissions.manage` | Grant/revoke granular admin capabilities to Discord roles or users (RBAC, see below) (Vue front) |
 | Système | Paramètres | `/admin/settings/` | — | Runtime configuration overrides and operational settings (see below) |
 | Système | Audit des annonces | `/admin/game-events/` | `game_event.view` | Read-only game audit trail (most recent events, Paris time), searched by action, description, game slug or user; each row links to the game (Vue front) |
 | Système | Journaux applicatifs | `/admin/app-logs/` | `app_log.view` | Read-only application logs, filterable by date range (typed and shown in Paris time), minimum level, logger and free-text search; the filters live in the URL and survive paging; a multi-line record (a traceback) opens in a dialog (Vue front) |
@@ -318,7 +318,8 @@ non-admin users without making them full administrators.
 
 The page lists every catalog capability with its current grants; admins can **grant** a
 capability to a role or user and **revoke** any grant. Granting an existing (capability,
-subject) pair is idempotent.
+subject) pair is idempotent (`POST /api/v1/permissions/grants/`, `DELETE
+/api/v1/permissions/grants/<id>/`).
 
 Enforcement lives in
 [`PermissionService`](architecture/services.md#core.services.PermissionService):

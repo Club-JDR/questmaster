@@ -5,7 +5,8 @@
  * trail searched, the logs filtered, a Discord task retried and given up
  * on, a Discord category corrected and no longer tracked (creating and
  * recounting write to Discord: tests/api/test_admin_categories_live.py
- * runs them on the Discord test server), and a player refused. The rows it
+ * runs them on the Discord test server), a capability granted and revoked,
+ * and a player refused. The rows it
  * creates are named `E2E Admin …` and deleted by each seed (`qm/e2e.py`).
  * Every page is checked against WCAG 2.2 AA in both themes.
  */
@@ -232,6 +233,27 @@ test.describe("as an admin", () => {
     await expect(row).toHaveCount(0);
   });
 
+  test("grants a capability to a user and revokes it", async ({ page }) => {
+    const { grantee } = seed();
+    const row = page.getByRole("row").filter({ has: page.getByRole("cell", { name: "Gérer les VTTs", exact: true }) });
+
+    await page.goto("/admin/permissions/");
+    await loaded(page);
+    await page.getByLabel("Capacité").selectOption({ label: "Gérer les VTTs" });
+    await page.getByRole("radio", { name: "Utilisateur" }).check();
+    await page.getByLabel("ID Discord (rôle ou utilisateur)").fill(grantee.id);
+    await page.getByRole("button", { name: "Accorder" }).click();
+    await expect(page.getByText("Permission accordée.")).toBeVisible();
+    // No account: the grant carries the id (its label is the profile lookup's "Inconnu").
+    const grant = row.locator(`li[title="${grantee.id}"]`);
+    await expect(grant).toHaveCount(1);
+
+    await grant.getByRole("button", { name: /^Supprimer la permission « Gérer les VTTs »/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await expect(page.getByText("Permission révoquée.")).toBeVisible();
+    await expect(grant).toHaveCount(0);
+  });
+
   // One test per group of pages and theme: each page costs an axe run, so a
   // single test over every admin page would outgrow the test timeout.
   const PAGE_GROUPS: Record<string, (data: ReturnType<typeof seed>) => string[]> = {
@@ -245,6 +267,7 @@ test.describe("as an admin", () => {
     ],
     badges: ({ admin }) => ["/admin/trophies/", "/admin/trophies/new", `/admin/users/${admin.id}/trophies`],
     audit: () => ["/admin/game-events/", "/admin/app-logs/"],
+    system: () => ["/admin/permissions/"],
     // The category's edit page is checked by its scenario, which then deletes it.
     discord: () => ["/admin/discord/tasks/", "/admin/channels/", "/admin/channels/new"],
   };

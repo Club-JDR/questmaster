@@ -7,6 +7,7 @@ from core.models import (
     Channel,
     DiscordTask,
     Game,
+    PermissionGrant,
     SpecialEvent,
     System,
     Trophy,
@@ -30,6 +31,7 @@ from qm.e2e import (
     GM,
     GM_GAME_SLUG,
     GM_SESSIONS,
+    GRANTEE_ID,
     OPEN_GAME_SLUG,
     OUTPUT_PREFIX,
     PLAYER,
@@ -134,6 +136,9 @@ def test_seed_opens_admin_sessions_and_forgets_admin_rows(test_app, db_session):
     db_session.add(badge)
     db_session.flush()
     db_session.add(UserTrophy(user_id=UserFactory(db_session).id, trophy_id=badge.id, quantity=2))
+    db_session.add(
+        PermissionGrant(permission_key="vtt.manage", subject_type="user", subject_id=GRANTEE_ID)
+    )
     db_session.flush()
 
     seeded = _seed(test_app)
@@ -145,6 +150,8 @@ def test_seed_opens_admin_sessions_and_forgets_admin_rows(test_app, db_session):
     assert user.id == ADMIN["id"] and user.is_admin and not user.is_gm
     for model in (System, Vtt, SpecialEvent, Trophy):
         assert db_session.query(model).filter(model.name.startswith(ADMIN_ROW_PREFIX)).count() == 0
+    assert db_session.query(PermissionGrant).filter_by(subject_id=GRANTEE_ID).count() == 0
+    assert seeded["grantee"] == {"id": GRANTEE_ID}
     # Rolled back after the test, and ids restart at each run: leave no cached leaderboard.
     TrophyService.clear_leaderboard_cache()
     SpecialEventService().clear_leaderboard_cache()

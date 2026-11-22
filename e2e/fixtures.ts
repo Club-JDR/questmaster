@@ -29,6 +29,8 @@ export interface Seed {
   outboxTask: { id: number };
   /** A tracked Discord category, its type and size reset on each seed (admin categories page). */
   category: { id: string; type: string; size: number };
+  /** A Discord user with no account, granted a capability by the permissions scenario (grants deleted on each seed). */
+  grantee: { id: string };
 }
 
 /** What `flask e2e-seed` created (written by global-setup.ts). */

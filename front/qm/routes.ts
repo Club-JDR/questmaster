@@ -268,4 +268,10 @@ export const routes: RouteRecordRaw[] = [
     component: CategoryFormPage,
     meta: { title: "Catégorie – Admin", requiresAuth: true, admin: { permission: "channel.manage" } },
   },
+  {
+    path: "/admin/permissions/",
+    name: "admin-permissions",
+    component: () => import("./pages/admin/PermissionsAdminPage.vue"),
+    meta: { title: "Permissions – Admin", requiresAuth: true, admin: { permission: "permissions.manage" } },
+  },
 ];
