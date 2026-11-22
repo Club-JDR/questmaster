@@ -112,14 +112,15 @@ export function buildMenus(user: User | null, activeEvents: SpecialEvent[]): Nav
     },
     {
       label: "Aide",
-      id: "demoMenu",
+      id: "helpMenu",
       entries: [
-        link("Générale", "/demo/", { id: "playerDemo" }),
-        link("Tableau de bord", "/demo/tableau-de-bord/", { id: "dashboardDemo" }),
-        link("M'inscrire", "/demo/inscription/"),
-        title("MJs"),
-        link("Poster une annonce", "/demo/poster/", { requires: "gm" }),
-        link("Gérer une annonce", "/demo/gerer/", { requires: "gm" }),
+        // The guided tours of the real pages (`?visite=1` starts them, see PageTour.vue).
+        title("Visites guidées"),
+        link("Découvrir QuestMaster", "/?visite=1", { id: "tourDashboard" }),
+        link("Poster une annonce (MJ)", "/annonce/?visite=1", {
+          id: "tourPostGame",
+          requires: "poster",
+        }),
         separator,
         link("Commandes Discord", "/aide/commandes-discord/", { icon: "ph-discord-logo" }),
       ],

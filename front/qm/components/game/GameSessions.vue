@@ -91,6 +91,7 @@ const nudge = computed(() => (props.canManage ? sessionNudge(props.game) : null)
           </div>
           <div class="flex items-center gap-1 shrink-0">
             <CalendarMenu
+              data-tour="game-calendar"
               :entry="row.calendar"
               :label="`Ajouter la session ${row.number} à mon agenda`"
             />

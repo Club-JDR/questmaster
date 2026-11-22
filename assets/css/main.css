@@ -1,6 +1,4 @@
 @import "tailwindcss";
-@import "intro.js/introjs.css";
-@import "intro.js/themes/introjs-modern.css";
 /* Club JDR design system (assets/brand/tokens.json): fixed `--cj-*` brand,
    semantic and font tokens, and the generated light/dark DaisyUI themes.
    Never hardcode a brand colour here: use var(--cj-*) (theme-independent) or
@@ -552,32 +550,3 @@ html {
    calendar.js after the theme's own CSS — it has to load later than the
    theme's palette to win the cascade, which this stylesheet can't guarantee.
 ────────────────────────────────────────────────────────────────────────────── */
-
-/* ── Intro.js modern theme — opacity fix ─────────────────────────────────────
-   The default modern theme uses rgba(0,0,0,0.5); bump to fully opaque.
-────────────────────────────────────────────────────────────────────────────── */
-.introjs-tooltip {
-  background-color: rgba(0, 0, 0, 0.92);
-}
-
-.introjs-arrow.top,
-.introjs-arrow.top-middle,
-.introjs-arrow.top-right {
-  border-bottom-color: rgba(0, 0, 0, 0.92);
-}
-
-.introjs-arrow.bottom,
-.introjs-arrow.bottom-middle,
-.introjs-arrow.bottom-right {
-  border-top-color: rgba(0, 0, 0, 0.92);
-}
-
-.introjs-arrow.left,
-.introjs-arrow.left-bottom {
-  border-right-color: rgba(0, 0, 0, 0.92);
-}
-
-.introjs-arrow.right,
-.introjs-arrow.right-bottom {
-  border-left-color: rgba(0, 0, 0, 0.92);
-}

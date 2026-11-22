@@ -2786,6 +2786,18 @@ components:
           description: ""
           complement: ""
 
+    SeenHints:
+      type: object
+      required: [seen]
+      properties:
+        seen:
+          type: array
+          items:
+            type: string
+            enum: [first_visit, first_game, first_manage, first_post]
+      example:
+        seen: [first_visit]
+
     Preferences:
       type: object
       required: [game_defaults]
@@ -3825,6 +3837,41 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
+
+  /users/me/hints/:
+    get:
+      summary: Guided-tour hints I have seen
+      description: The first-time suggestions already shown to the caller, so each one appears once.
+      tags: [Users]
+      responses:
+        "200":
+          description: Seen hints
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SeenHints"
+
+  /users/me/hints/{hint}/:
+    post:
+      summary: Record that I have seen a guided-tour hint
+      description: Idempotent. An unknown hint is a 400.
+      tags: [Users]
+      parameters:
+        - in: path
+          name: hint
+          required: true
+          schema:
+            type: string
+            enum: [first_visit, first_game, first_manage, first_post]
+      responses:
+        "200":
+          description: Seen hints after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SeenHints"
+        "400":
+          $ref: "#/components/responses/BadRequest"
 
   /users/{userId}/:
     get:

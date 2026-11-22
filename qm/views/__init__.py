@@ -7,7 +7,6 @@ from qm.api import create_api_blueprint
 
 from .admin import admin_bp
 from .auth import auth_bp, has_permission
-from .demo import demo_bp
 from .discord_interactions import discord_bp
 from .errors import error_bp
 from .filters import duration_hours, format_datetime, hex_color, text_color
@@ -22,7 +21,6 @@ def register_blueprints(app):
     app.register_blueprint(misc_bp)
     app.register_blueprint(error_bp)
     app.register_blueprint(stats_bp)
-    app.register_blueprint(demo_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(view_as_bp)
     app.register_blueprint(discord_bp)

@@ -4,7 +4,7 @@ import logging
 import re
 from datetime import datetime, timezone
 
-from config.constants import USER_PLACEHOLDER_NAME
+from config.constants import ONBOARDING_HINTS, USER_PLACEHOLDER_NAME
 from core.exceptions import NotFoundError, ValidationError
 from core.extensions import db
 from core.models import User
@@ -301,6 +301,44 @@ class UserService:
         db.session.commit()
         logger.info(f"User {sanitize_log_value(user_id)} updated their game-form defaults")
         return user
+
+    def get_seen_hints(self, user_id: str) -> list[str]:
+        """List the guided-tour hints a user has already seen.
+
+        Args:
+            user_id: Discord user ID.
+
+        Returns:
+            Sorted hint names (a subset of ``ONBOARDING_HINTS``).
+
+        Raises:
+            NotFoundError: If user does not exist.
+        """
+        user = self.get_by_id(user_id)
+        return sorted(hint for hint, seen in (user.seen_hints or {}).items() if seen)
+
+    def mark_hint_seen(self, user_id: str, hint: str) -> list[str]:
+        """Record that a user has seen a guided-tour hint (idempotent).
+
+        Args:
+            user_id: Discord user ID.
+            hint: One of ``ONBOARDING_HINTS``.
+
+        Returns:
+            The user's seen hints after the change.
+
+        Raises:
+            ValidationError: If the hint is unknown.
+            NotFoundError: If user does not exist.
+        """
+        if hint not in ONBOARDING_HINTS:
+            raise ValidationError(f"Unknown guided-tour hint: {hint}")
+        user = self.get_by_id(user_id)
+        if not (user.seen_hints or {}).get(hint):
+            user.seen_hints = {**(user.seen_hints or {}), hint: True}
+            db.session.commit()
+            logger.info(f"User {sanitize_log_value(user_id)} saw the {hint} hint")
+        return sorted(hint_name for hint_name, seen in user.seen_hints.items() if seen)
 
     def mark_inactive(self, user_id: str) -> User:
         """Mark a user as inactive (left the Discord server).

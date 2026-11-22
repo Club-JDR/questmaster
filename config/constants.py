@@ -235,6 +235,11 @@ AVATAR_BASE_URL = "https://cdn.discordapp.com/avatars/{}/{}"
 # person, so it must be excluded from any "who can I ask" recommendation list.
 USER_PLACEHOLDER_NAME = "Inconnu"
 
+# Guided-tour hints (the front's first-time suggestions): each one is shown once per account.
+# first_visit: the dashboard; first_game: a game page; first_manage: a game page of one's own game;
+# first_post: the new-game form, for a GM.
+ONBOARDING_HINTS = ("first_visit", "first_game", "first_manage", "first_post")
+
 # Pagination
 GAMES_PER_PAGE = 12  # Default card-grid page size; admin-overridable at runtime.
 GAMES_PER_PAGE_MAX = 60  # Upper bound for the admin-configurable card-grid page size.

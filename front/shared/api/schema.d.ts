@@ -1450,6 +1450,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/me/hints/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Guided-tour hints I have seen
+         * @description The first-time suggestions already shown to the caller, so each one appears once.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Seen hints */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SeenHints"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me/hints/{hint}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that I have seen a guided-tour hint
+         * @description Idempotent. An unknown hint is a 400.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    hint: "first_visit" | "first_game" | "first_manage" | "first_post";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Seen hints after the change */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SeenHints"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/{userId}/": {
         parameters: {
             query?: never;
@@ -7810,6 +7891,16 @@ export interface components {
                 name: string;
             };
             defaults: components["schemas"]["GameFormDefaults"];
+        };
+        /**
+         * @example {
+         *       "seen": [
+         *         "first_visit"
+         *       ]
+         *     }
+         */
+        SeenHints: {
+            seen: ("first_visit" | "first_game" | "first_manage" | "first_post")[];
         };
         /**
          * @example {

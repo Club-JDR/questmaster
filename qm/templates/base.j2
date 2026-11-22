@@ -76,18 +76,13 @@
     </li>
     <li>
       <details>
-        <summary id="demoMenu">Aide</summary>
-        <ul class="bg-base-100 text-base-content z-50 w-52 p-2">
-          <li><a id="playerDemo" href="/demo/"{{ nav_current('/demo/') }}>Générale</a></li>
-          <li><a id="dashboardDemo" href="/demo/tableau-de-bord/"{{ nav_current('/demo/tableau-de-bord/') }}>Tableau de bord</a></li>
-          <li><a href="/demo/inscription/"{{ nav_current('/demo/inscription/') }}>M'inscrire</a></li>
-          <li class="menu-title">MJs</li>
-          <li><a href="/demo/poster/"{{ nav_current('/demo/poster/') }}
-              class="{% if not payload['username'] or not payload['is_gm'] %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] or not payload['is_gm'] %} aria-disabled="true" tabindex="-1"{% endif %}>Poster
-              une annonce</a></li>
-          <li><a href="/demo/gerer/"{{ nav_current('/demo/gerer/') }}
-              class="{% if not payload['username'] or not payload['is_gm'] %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] or not payload['is_gm'] %} aria-disabled="true" tabindex="-1"{% endif %}>Gérer
-              une annonce</a></li>
+        <summary id="helpMenu">Aide</summary>
+        <ul class="bg-base-100 text-base-content z-50 w-56 p-2">
+          <li class="menu-title">Visites guidées</li>
+          <li><a id="tourDashboard" href="/?visite=1">Découvrir QuestMaster</a></li>
+          <li><a id="tourPostGame" href="/annonce/?visite=1"
+              class="{% if not payload['username'] or not payload['is_gm'] or not payload.get('can_post_games', True) %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] or not payload['is_gm'] or not payload.get('can_post_games', True) %} aria-disabled="true" tabindex="-1"{% endif %}>Poster
+              une annonce (MJ)</a></li>
           <li class="pointer-events-none" aria-hidden="true"><hr class="my-1 border-base-content/20"></li>
           <li><a href="/aide/commandes-discord/"{{ nav_current('/aide/commandes-discord/') }}><i class="ph ph-discord-logo" aria-hidden="true"></i> Commandes Discord</a></li>
         </ul>
@@ -182,15 +177,11 @@
       <details>
         <summary>Aide</summary>
         <ul>
-          <li><a href="/demo/"{{ nav_current('/demo/') }}>Générale</a></li>
-          <li><a href="/demo/tableau-de-bord/"{{ nav_current('/demo/tableau-de-bord/') }}>Tableau de bord</a></li>
-          <li><a href="/demo/inscription/"{{ nav_current('/demo/inscription/') }}>M'inscrire</a></li>
-          <li><a href="/demo/poster/"{{ nav_current('/demo/poster/') }}
-              class="{% if not payload['username'] or not payload['is_gm'] %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] or not payload['is_gm'] %} aria-disabled="true" tabindex="-1"{% endif %}>Poster
-              une annonce</a></li>
-          <li><a href="/demo/gerer/"{{ nav_current('/demo/gerer/') }}
-              class="{% if not payload['username'] or not payload['is_gm'] %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] or not payload['is_gm'] %} aria-disabled="true" tabindex="-1"{% endif %}>Gérer
-              une annonce</a></li>
+          <li class="menu-title">Visites guidées</li>
+          <li><a href="/?visite=1">Découvrir QuestMaster</a></li>
+          <li><a href="/annonce/?visite=1"
+              class="{% if not payload['username'] or not payload['is_gm'] or not payload.get('can_post_games', True) %}pointer-events-none opacity-50{% endif %}"{% if not payload['username'] or not payload['is_gm'] or not payload.get('can_post_games', True) %} aria-disabled="true" tabindex="-1"{% endif %}>Poster
+              une annonce (MJ)</a></li>
           <li class="pointer-events-none" aria-hidden="true"><hr class="my-1 border-base-content/20"></li>
           <li><a href="/aide/commandes-discord/"{{ nav_current('/aide/commandes-discord/') }}><i class="ph ph-discord-logo" aria-hidden="true"></i> Commandes Discord</a></li>
         </ul>
@@ -268,14 +259,6 @@
   </main>
   {% block scripts %}
   <script src="/static/js/api-client.js"></script>
-  <script>
-    window.pageContext = {
-      path: {{ request.path|tojson }},
-      isAuthenticated: {% if payload.get('username') %}true{% else %} false{% endif %},
-    isGM: {% if payload.get('is_gm') %} true{% else %} false{% endif %}
-    };
-  </script>
-  <script type="module" src="{{ asset('assets/js/intro-manager.js') }}"></script>
   <script>
     // WCAG 4.1.2: mirror open/closed state onto the DaisyUI focus-dropdowns
     // (user menu + mobile hamburger). The <details>/<summary> nav menus convey

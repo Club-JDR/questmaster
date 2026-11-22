@@ -266,6 +266,12 @@ def _reset_gm_forms(gm: User) -> None:
         service.delete(game.slug)
 
 
+def _reset_hints() -> None:
+    """Show the guided-tour hints again to the fixture users (each run starts fresh)."""
+    for user_id in (PLAYER["id"], GM["id"]):
+        db.session.get(User, user_id).seen_hints = None
+
+
 def _delete_admin_rows() -> None:
     """Forget the systems, VTTs, events and badges the admin scenarios created (and awarded)."""
     badges = db.session.query(Trophy.id).filter(Trophy.name.startswith(ADMIN_ROW_PREFIX))
@@ -329,6 +335,7 @@ def e2e_seed(sessions: int) -> None:
     _ensure_open_game(system)
     _ensure_gm_game(system)
     _reset_gm_forms(db.session.get(User, GM["id"]))
+    _reset_hints()
     _delete_admin_rows()
     # Each suite starts with no declared interest (a scenario toggles one).
     db.session.query(UserSystemInterest).filter(

@@ -235,6 +235,8 @@ class User(db.Model, SerializableMixin):
     not_player_as_of = db.Column(db.DateTime, nullable=True)
     can_post_games = db.Column(db.Boolean, nullable=False, default=True, server_default="true")
     game_defaults = db.Column(MutableDict.as_mutable(JSONB))
+    # Guided-tour hints already shown to this user: {hint: True} (see ONBOARDING_HINTS).
+    seen_hints = db.Column(MutableDict.as_mutable(JSONB))
     games_gm = db.relationship("Game", back_populates="gm")
     trophies = db.relationship("UserTrophy", back_populates="user", cascade="all, delete-orphan")
 

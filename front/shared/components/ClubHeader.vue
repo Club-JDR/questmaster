@@ -48,7 +48,7 @@ onBeforeUnmount(() => document.removeEventListener("click", closeMenus));
     @keydown="closeOnEscape"
   >
     <div class="navbar-start">
-      <a :id="brandId" class="club-brand" :href="homeUrl">
+      <a :id="brandId" class="club-brand" :href="homeUrl" data-tour="nav-brand">
         <img src="/static/dist/brand/logo-256.webp" alt="" width="60" height="60" />
         <span><slot name="wordmark" /></span>
       </a>
@@ -61,7 +61,11 @@ onBeforeUnmount(() => document.removeEventListener("click", closeMenus));
     <div class="navbar-end">
       <slot name="actions" />
       <details class="dropdown dropdown-end nav:hidden">
-        <summary class="btn btn-ghost btn-square club-burger" aria-label="Menu de navigation">
+        <summary
+          class="btn btn-ghost btn-square club-burger"
+          aria-label="Menu de navigation"
+          data-tour="nav-burger"
+        >
           <svg
             aria-hidden="true"
             width="22"

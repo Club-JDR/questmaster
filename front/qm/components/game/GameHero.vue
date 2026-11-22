@@ -40,7 +40,7 @@ const gmLines = computed(() => systemStatsLines(props.game.system_stats.gm));
 </script>
 
 <template>
-  <section class="relative rounded-2xl overflow-hidden mt-4 mb-4 shadow-2xl">
+  <section class="relative rounded-2xl overflow-hidden mt-4 mb-4 shadow-2xl" data-tour="game-hero">
     <!-- Decorative: the name is the heading below. -->
     <img
       :src="image"

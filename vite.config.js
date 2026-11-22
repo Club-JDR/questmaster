@@ -14,7 +14,6 @@ export default defineConfig({
       input: {
         main: "assets/js/main.js",
         style: "assets/css/main.css",
-        introManager: "assets/js/intro-manager.js",
         calendar: "assets/js/calendar.js",
         markdownEditor: "assets/js/markdown-editor.js",
         siteEditor: "assets/js/site-editor.js",

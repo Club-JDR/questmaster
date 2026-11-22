@@ -61,7 +61,7 @@ defineExpose({ focusDescription: () => description.value?.focus() });
   <div class="flex-1 min-w-0 space-y-4">
     <!-- Three cards on a shared 4-row subgrid, so their fields line up on large screens. -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-x-4 gap-y-3">
-      <div :class="CARD">
+      <div :class="CARD" data-tour="post-basics">
         <div class="flex flex-col gap-1">
           <label for="game_name" :class="LABEL">Nom de l'annonce</label>
           <input
@@ -128,7 +128,7 @@ defineExpose({ focusDescription: () => description.value?.focus() });
         </div>
       </div>
 
-      <div :class="CARD">
+      <div :class="CARD" data-tour="post-schedule">
         <div class="flex flex-col gap-1">
           <label for="game_date" :class="LABEL">Date</label>
           <input id="game_date" v-model="values.date" type="datetime-local" name="date" class="input input-bordered w-full" required />
@@ -173,7 +173,7 @@ defineExpose({ focusDescription: () => description.value?.focus() });
         <div class="hidden lg:block"></div>
       </div>
 
-      <div :class="CARD">
+      <div :class="CARD" data-tour="post-players">
         <div class="flex flex-col items-center gap-1">
           <div class="flex items-center gap-1">
             <button type="button" class="btn btn-circle btn-sm btn-ghost" aria-label="Retirer un joueur" @click="stepParty(-1)">
@@ -225,7 +225,7 @@ defineExpose({ focusDescription: () => description.value?.focus() });
       </div>
     </div>
 
-    <div class="card bg-base-100 shadow-md">
+    <div class="card bg-base-100 shadow-md" data-tour="post-description">
       <div class="card-body p-4 space-y-3">
         <div class="flex flex-col gap-1">
           <label id="game_description_label" :class="LABEL" @click="description?.focus()">Description du scénario</label>
@@ -255,7 +255,7 @@ defineExpose({ focusDescription: () => description.value?.focus() });
     </div>
 
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      <div class="card bg-base-100 shadow-md">
+      <div class="card bg-base-100 shadow-md" data-tour="post-restriction">
         <div class="card-body p-4 space-y-3">
           <fieldset>
             <legend :class="LABEL">Avertissement</legend>
@@ -282,7 +282,7 @@ defineExpose({ focusDescription: () => description.value?.focus() });
         </div>
       </div>
 
-      <div class="card bg-base-100 shadow-md">
+      <div class="card bg-base-100 shadow-md" data-tour="post-classification">
         <div class="card-body p-4">
           <fieldset>
             <legend :class="LABEL">Classification</legend>
@@ -309,7 +309,7 @@ defineExpose({ focusDescription: () => description.value?.focus() });
         </div>
       </div>
 
-      <div class="card bg-base-100 shadow-md">
+      <div class="card bg-base-100 shadow-md" data-tour="post-ambience">
         <div class="card-body p-4">
           <AmbienceToggles v-model="values.ambience" />
         </div>

@@ -222,6 +222,34 @@ def update_my_preferences():
     return _defaults_response(user_service.update_game_defaults(user.id, data))
 
 
+@users_bp.route("/users/me/hints/", methods=["GET"])
+@api_login_required
+def get_my_hints():
+    """The guided-tour hints the caller has already seen.
+
+    Returns:
+        JSON ``{"seen": [...]}``.
+    """
+    return jsonify({"seen": user_service.get_seen_hints(load_current_user().id)})
+
+
+@users_bp.route("/users/me/hints/<hint>/", methods=["POST"])
+@api_login_required
+def mark_my_hint_seen(hint):
+    """Record that the caller has seen a guided-tour hint (idempotent).
+
+    Args:
+        hint: One of the known hints (``ONBOARDING_HINTS``).
+
+    Returns:
+        JSON ``{"seen": [...]}`` after the change.
+
+    Raises:
+        ValidationError: If the hint is unknown (400).
+    """
+    return jsonify({"seen": user_service.mark_hint_seen(load_current_user().id, hint)})
+
+
 @users_bp.route("/users/me/game-form-defaults/", methods=["GET"])
 @api_login_required
 def get_my_game_form_defaults():

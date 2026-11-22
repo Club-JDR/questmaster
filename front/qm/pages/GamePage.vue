@@ -16,6 +16,7 @@ import { apiGet, apiSend, ApiError, type Schemas } from "@shared/api/client";
 import { pageTitle } from "@shared/a11y";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
+import PageTour from "@shared/components/PageTour.vue";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
 import { formatSessionDay, formatTime, toParisInput } from "@shared/format";
@@ -33,6 +34,7 @@ import MessageDialog from "../components/game/MessageDialog.vue";
 import SessionDialog from "../components/game/SessionDialog.vue";
 import { flashOnNextPage } from "../flash";
 import { actionError, nextSessionDefaults } from "../gameDetails";
+import { GAME_TOUR, MANAGE_TOUR } from "../tours";
 
 type Session = Schemas["GameSession"];
 
@@ -447,6 +449,22 @@ async function carryOver(ids: string[]): Promise<void> {
     </template>
 
     <template v-else>
+      <PageTour
+        v-if="isGm"
+        :key="`manage-${slug}`"
+        hint="first_manage"
+        title="Votre première annonce à gérer ?"
+        text="Une visite des actions de MJ : éditer, gérer les joueur·euses, les sessions, publier, archiver."
+        :steps="MANAGE_TOUR"
+      />
+      <PageTour
+        v-else
+        :key="`game-${slug}`"
+        hint="first_game"
+        title="Première annonce ouverte ?"
+        text="Une visite de la page d'une annonce : le scénario, les sessions, l'inscription."
+        :steps="GAME_TOUR"
+      />
       <GameHero :game="game" />
 
       <div role="status" class="empty:hidden mb-4">
@@ -462,9 +480,10 @@ async function carryOver(ids: string[]): Promise<void> {
 
       <div class="flex flex-col lg:flex-row gap-4">
         <div class="flex-1 min-w-0 space-y-4">
-          <GameAbout :game="game" />
+          <GameAbout :game="game" data-tour="game-about" />
           <div class="flex flex-col lg:flex-row gap-4">
             <GameSessions
+              data-tour="game-sessions"
               :class="canManage ? 'flex-1 min-w-0' : 'w-full'"
               :game="game"
               :can-manage="canManage"
@@ -475,6 +494,7 @@ async function carryOver(ids: string[]): Promise<void> {
             />
             <GameActivity
               v-if="canManage"
+              data-tour="game-activity"
               class="flex-1 min-w-0"
               :events="events.data.value"
               :state="events.state.value"
@@ -483,8 +503,9 @@ async function carryOver(ids: string[]): Promise<void> {
         </div>
 
         <div class="w-full lg:w-72 xl:w-80 flex-shrink-0 space-y-4">
-          <GameRoster :game="game" :can-manage="canManage" />
+          <GameRoster :game="game" :can-manage="canManage" data-tour="game-roster" />
           <GameActions
+            data-tour="game-actions"
             :game="game"
             :logged-in="session.status === 'authenticated'"
             :can-manage="canManage"

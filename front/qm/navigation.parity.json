@@ -30,15 +30,12 @@
           ]
         },
         {
-          "id": "demoMenu",
+          "id": "helpMenu",
           "label": "Aide",
           "entries": [
-            ["link", "Générale", "/demo/", true],
-            ["link", "Tableau de bord", "/demo/tableau-de-bord/", true],
-            ["link", "M'inscrire", "/demo/inscription/", true],
-            ["title", "MJs"],
-            ["link", "Poster une annonce", "/demo/poster/", false],
-            ["link", "Gérer une annonce", "/demo/gerer/", false],
+            ["title", "Visites guidées"],
+            ["link", "Découvrir QuestMaster", "/?visite=1", true],
+            ["link", "Poster une annonce (MJ)", "/annonce/?visite=1", false],
             ["separator"],
             ["link", "Commandes Discord", "/aide/commandes-discord/", true]
           ]
@@ -78,15 +75,12 @@
           ]
         },
         {
-          "id": "demoMenu",
+          "id": "helpMenu",
           "label": "Aide",
           "entries": [
-            ["link", "Générale", "/demo/", true],
-            ["link", "Tableau de bord", "/demo/tableau-de-bord/", true],
-            ["link", "M'inscrire", "/demo/inscription/", true],
-            ["title", "MJs"],
-            ["link", "Poster une annonce", "/demo/poster/", false],
-            ["link", "Gérer une annonce", "/demo/gerer/", false],
+            ["title", "Visites guidées"],
+            ["link", "Découvrir QuestMaster", "/?visite=1", true],
+            ["link", "Poster une annonce (MJ)", "/annonce/?visite=1", false],
             ["separator"],
             ["link", "Commandes Discord", "/aide/commandes-discord/", true]
           ]
@@ -126,15 +120,12 @@
           ]
         },
         {
-          "id": "demoMenu",
+          "id": "helpMenu",
           "label": "Aide",
           "entries": [
-            ["link", "Générale", "/demo/", true],
-            ["link", "Tableau de bord", "/demo/tableau-de-bord/", true],
-            ["link", "M'inscrire", "/demo/inscription/", true],
-            ["title", "MJs"],
-            ["link", "Poster une annonce", "/demo/poster/", true],
-            ["link", "Gérer une annonce", "/demo/gerer/", true],
+            ["title", "Visites guidées"],
+            ["link", "Découvrir QuestMaster", "/?visite=1", true],
+            ["link", "Poster une annonce (MJ)", "/annonce/?visite=1", true],
             ["separator"],
             ["link", "Commandes Discord", "/aide/commandes-discord/", true]
           ]
@@ -174,15 +165,12 @@
           ]
         },
         {
-          "id": "demoMenu",
+          "id": "helpMenu",
           "label": "Aide",
           "entries": [
-            ["link", "Générale", "/demo/", true],
-            ["link", "Tableau de bord", "/demo/tableau-de-bord/", true],
-            ["link", "M'inscrire", "/demo/inscription/", true],
-            ["title", "MJs"],
-            ["link", "Poster une annonce", "/demo/poster/", true],
-            ["link", "Gérer une annonce", "/demo/gerer/", true],
+            ["title", "Visites guidées"],
+            ["link", "Découvrir QuestMaster", "/?visite=1", true],
+            ["link", "Poster une annonce (MJ)", "/annonce/?visite=1", false],
             ["separator"],
             ["link", "Commandes Discord", "/aide/commandes-discord/", true]
           ]

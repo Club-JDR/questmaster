@@ -82,12 +82,13 @@ onBeforeUnmount(() => clearInterval(timer));
 <template>
   <div class="space-y-2 sticky top-24">
     <template v-if="showSignup">
-      <a v-if="!loggedIn" :href="LOGIN_URL" class="btn btn-success btn-block gap-2">
+      <a v-if="!loggedIn" :href="LOGIN_URL" class="btn btn-success btn-block gap-2" data-tour="game-signup">
         <i class="ph ph-sign-in" aria-hidden="true"></i> Connectez-vous pour vous inscrire
       </a>
       <template v-else>
         <button
           id="signup-btn"
+          data-tour="game-signup"
           type="button"
           class="btn btn-success btn-block gap-2"
           :disabled="busy || countdown > 0"
@@ -131,7 +132,7 @@ onBeforeUnmount(() => clearInterval(timer));
           <i class="ph ph-warning" aria-hidden="true"></i>
           <span>La création du salon Discord a échoué. Un·e administrateur·rice doit la relancer.</span>
         </div>
-        <a v-else-if="game.channel_url" id="channel-btn" :href="game.channel_url" class="btn btn-primary flex-1 gap-2">
+        <a v-else-if="game.channel_url" id="channel-btn" data-tour="game-channel" :href="game.channel_url" class="btn btn-primary flex-1 gap-2">
           <i class="ph ph-discord-logo" aria-hidden="true"></i> Discuter
         </a>
         <p v-else class="flex flex-1 items-center text-sm text-base-content/70">
@@ -151,16 +152,17 @@ onBeforeUnmount(() => clearInterval(timer));
       </button>
     </div>
 
-    <section v-if="canManage" id="actionsPanel" aria-labelledby="gm-actions-heading" class="space-y-2">
+    <section v-if="canManage" id="actionsPanel" data-tour="manage-panel" aria-labelledby="gm-actions-heading" class="space-y-2">
       <h2 id="gm-actions-heading" class="divider text-xs text-base-content/70">Actions MJ</h2>
 
       <div v-if="status !== 'archived'" class="flex gap-2">
-        <RouterLink id="editButton" :to="`${base}/editer/`" class="btn btn-primary btn-sm flex-1 gap-1">
+        <RouterLink id="editButton" data-tour="manage-edit" :to="`${base}/editer/`" class="btn btn-primary btn-sm flex-1 gap-1">
           <i class="ph ph-note-pencil" aria-hidden="true"></i> Éditer
         </RouterLink>
         <button
           v-if="status !== 'draft'"
           id="manageButton"
+          data-tour="manage-players"
           type="button"
           class="btn btn-primary btn-sm flex-1 gap-1"
           :disabled="busy"
@@ -173,6 +175,7 @@ onBeforeUnmount(() => clearInterval(timer));
       <button
         v-if="running && game.channel"
         id="notifyButton"
+        data-tour="manage-notify"
         type="button"
         class="btn btn-primary btn-sm btn-block gap-1"
         :disabled="busy"
@@ -184,6 +187,7 @@ onBeforeUnmount(() => clearInterval(timer));
       <button
         v-if="status !== 'draft'"
         id="addSessionButton"
+        data-tour="manage-add-session"
         type="button"
         class="btn btn-primary btn-sm btn-block gap-1"
         :disabled="busy"
@@ -196,6 +200,7 @@ onBeforeUnmount(() => clearInterval(timer));
         <button
           v-if="showPublish"
           id="publishButton"
+          data-tour="manage-publish"
           type="button"
           class="btn btn-primary btn-sm btn-block gap-1"
           :disabled="busy"
@@ -206,6 +211,7 @@ onBeforeUnmount(() => clearInterval(timer));
         <button
           v-if="status === 'open'"
           id="statusButton"
+          data-tour="manage-status"
           type="button"
           class="btn btn-primary btn-sm btn-block gap-1"
           :disabled="busy"
@@ -216,6 +222,7 @@ onBeforeUnmount(() => clearInterval(timer));
         <button
           v-else-if="status === 'closed'"
           id="statusButton"
+          data-tour="manage-status"
           type="button"
           class="btn btn-primary btn-sm btn-block gap-1"
           :disabled="busy"
@@ -225,6 +232,7 @@ onBeforeUnmount(() => clearInterval(timer));
         </button>
         <button
           id="archiveButton"
+          data-tour="manage-archive"
           type="button"
           class="btn btn-sm btn-block btn-error gap-1"
           :disabled="busy"
@@ -238,14 +246,14 @@ onBeforeUnmount(() => clearInterval(timer));
       </template>
 
       <template v-if="branchable">
-        <RouterLink id="branchButton" :to="`${base}/brancher/`" class="btn btn-sm btn-block gap-1" aria-describedby="branch-hint">
+        <RouterLink id="branchButton" data-tour="manage-clone" :to="`${base}/brancher/`" class="btn btn-sm btn-block gap-1" aria-describedby="branch-hint">
           <i class="ph ph-flow-arrow" aria-hidden="true"></i> One-shot ponctuel
         </RouterLink>
         <p id="branch-hint" class="text-xs text-base-content/70 text-center">
           Pour remplacer une session annulée, en reprenant tout ou partie du groupe actuel.
         </p>
       </template>
-      <RouterLink v-else id="cloneButton" :to="`${base}/cloner/`" class="btn btn-sm btn-block gap-1">
+      <RouterLink v-else id="cloneButton" data-tour="manage-clone" :to="`${base}/cloner/`" class="btn btn-sm btn-block gap-1">
         <i class="ph ph-copy" aria-hidden="true"></i> Cloner
       </RouterLink>
     </section>

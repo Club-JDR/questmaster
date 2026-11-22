@@ -39,7 +39,7 @@ def test_vite_bundles_load_as_modules(client):
 
     Vite emits ES modules with minified top-level names; loaded as classic
     scripts they share the global scope and overwrite each other (this broke
-    the theme toggle: intro-manager replaced main.js's theme-change helpers).
+    the theme toggle: one bundle replaced main.js's theme-change helpers).
     """
     body = client.get("/aide/commandes-discord/").get_data(as_text=True)
 

@@ -20,6 +20,7 @@ import { RouterLink, useRoute, useRouter } from "vue-router";
 import { apiGet, apiSend, ApiError, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
+import PageTour from "@shared/components/PageTour.vue";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
 
@@ -27,6 +28,7 @@ import GameFormFields from "../components/forms/GameFormFields.vue";
 import ImageUrlField from "../components/forms/ImageUrlField.vue";
 import { flashOnNextPage } from "../flash";
 import { actionError } from "../gameDetails";
+import { POST_TOUR } from "../tours";
 import {
   FORM_TITLES,
   isPastDate,
@@ -264,6 +266,14 @@ async function changeDate(): Promise<void> {
 
 <template>
   <div>
+    <PageTour
+      v-if="mode === 'new' && session.user?.is_gm && session.user.can_post_games"
+      hint="first_post"
+      title="Première annonce à poster ?"
+      text="Une visite du formulaire : ce qu'il faut renseigner, et ce que fait chaque bouton."
+      :steps="POST_TOUR"
+      :ready="!!(loaded && values)"
+    />
     <h1 class="text-center font-black text-2xl my-4">
       <i class="ph" :class="heading.icon" aria-hidden="true"></i>
       <template v-if="mode === 'branch' && loaded?.source">
@@ -298,13 +308,13 @@ async function changeDate(): Promise<void> {
         />
 
         <div class="w-full lg:w-64 xl:w-72 flex-shrink-0 space-y-4">
-          <div class="card bg-base-100 shadow-md">
+          <div class="card bg-base-100 shadow-md" data-tour="post-image">
             <div class="card-body p-4">
               <ImageUrlField v-model="values.img" />
             </div>
           </div>
 
-          <div class="space-y-2 sticky top-24" :aria-busy="busy">
+          <div class="space-y-2 sticky top-24" :aria-busy="busy" data-tour="post-actions">
             <div v-if="error" role="alert" class="alert alert-error text-sm">
               <i class="ph ph-x-circle" aria-hidden="true"></i>
               <span>{{ error }}</span>

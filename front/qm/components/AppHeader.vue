@@ -36,7 +36,7 @@ const userMenuOpen = ref(false);
     <template #nav>
       <li v-for="menu in menus" :key="menu.id">
         <details>
-          <summary :id="menu.id">{{ menu.label }}</summary>
+          <summary :id="menu.id" :data-tour="`nav-${menu.id}`">{{ menu.label }}</summary>
           <ul class="bg-base-100 text-base-content z-50 w-56 p-2">
             <NavEntries :entries="menu.entries" :user="user" with-ids />
           </ul>
@@ -56,6 +56,7 @@ const userMenuOpen = ref(false);
       >
         <div
           id="userMenuTrigger"
+          data-tour="nav-user"
           tabindex="0"
           role="button"
           aria-haspopup="menu"
@@ -83,6 +84,7 @@ const userMenuOpen = ref(false);
       <a
         v-else-if="session.status === 'anonymous'"
         id="loginButton"
+        data-tour="nav-login"
         :href="LOGIN_URL"
         class="btn btn-sm btn-orange"
         >Me connecter</a
@@ -91,7 +93,7 @@ const userMenuOpen = ref(false);
     <template #mobile>
       <li v-for="menu in menus" :key="menu.id">
         <details>
-          <summary>{{ menu.label }}</summary>
+          <summary :data-tour="`nav-${menu.id}`">{{ menu.label }}</summary>
           <ul>
             <NavEntries :entries="menu.entries" :user="user" />
           </ul>
