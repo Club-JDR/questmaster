@@ -9,6 +9,11 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from core.services.user import UserService
 
 FREQUENCY = 5
+# How often (seconds) the users a request found missing from Redis are
+# refreshed, and how many per run: the page is right on the next load, and the
+# calls stay well under Discord's rate limit even after a Redis flush.
+MISSING_PROFILE_REFRESH_SECONDS = 60
+MISSING_PROFILE_REFRESH_BATCH = 20
 INACTIVE_CHECK_BATCH_SIZE = 10
 ROLE_MONITOR_FREQUENCY_HOURS = 12
 # How often (minutes) to check for sessions entering the reminder window.
@@ -54,26 +59,60 @@ def refresh_user_profiles(app, batch_size=None):
             return
 
         sample_ids = random.sample(user_ids, min(batch_size, len(user_ids)))
-        refreshed = 0
-        for user_id in sample_ids:
-            try:
-                profile = service.get_user_profile(user_id, force_refresh=True)
-                if profile.get("not_found"):
-                    service.mark_inactive(user_id)
-                    app.logger.info(f"[Scheduler] Marked user {user_id} as inactive (404)")
-                elif profile.get("error"):
-                    # Transient Discord failure (5xx, rate limit, network): leave the
-                    # existing profile untouched rather than clobbering it with "Inconnu".
-                    app.logger.warning(
-                        f"[Scheduler] Skipping {user_id}: transient profile fetch error"
-                    )
-                else:
-                    service.persist_profile(user_id, profile)
-                    refreshed += 1
-            except Exception as e:
-                app.logger.warning(f"[{datetime.now()}] Failed to refresh {user_id}: {e}")
-
+        refreshed = sum(
+            _refresh_profile(app, service, user_id, force_refresh=True) for user_id in sample_ids
+        )
         app.logger.info(f"[Scheduler] Refreshed {refreshed} users at {datetime.now()}")
+
+
+def refresh_missing_profiles(app, batch_size=MISSING_PROFILE_REFRESH_BATCH):
+    """Refresh the users a request found missing from Redis (``ProfileRefreshQueue``).
+
+    Requests never call Discord: they show the stored profile and queue the
+    user, so the next page load is up to date. A user cached again since
+    being queued costs no Discord call.
+
+    Args:
+        app: Flask application instance for context.
+        batch_size: Largest number of queued users refreshed per run.
+    """
+    with app.app_context():
+        queue = app.extensions["profile_refresh_queue"]
+        user_ids = queue.pop(batch_size)
+        if not user_ids:
+            return
+        service = UserService()
+        refreshed = sum(
+            _refresh_profile(app, service, user_id, force_refresh=False) for user_id in user_ids
+        )
+        app.logger.info(
+            f"[Scheduler] Refreshed {refreshed}/{len(user_ids)} queued profiles, "
+            f"{queue.size()} still queued"
+        )
+
+
+def _refresh_profile(app, service: UserService, user_id: str, force_refresh: bool) -> bool:
+    """Fetch one user's Discord profile and store it.
+
+    A 404 marks the user inactive; a transient failure leaves the stored
+    profile untouched rather than clobbering it with "Inconnu".
+
+    Returns:
+        True if the profile was stored.
+    """
+    try:
+        profile = service.get_user_profile(user_id, force_refresh=force_refresh)
+        if profile.get("not_found"):
+            service.mark_inactive(user_id)
+            app.logger.info(f"[Scheduler] Marked user {user_id} as inactive (404)")
+        elif profile.get("error"):
+            app.logger.warning(f"[Scheduler] Skipping {user_id}: transient profile fetch error")
+        else:
+            service.persist_profile(user_id, profile)
+            return True
+    except Exception as e:
+        app.logger.warning(f"[{datetime.now()}] Failed to refresh {user_id}: {e}")
+    return False
 
 
 def check_inactive_users(app, batch_size=INACTIVE_CHECK_BATCH_SIZE):
@@ -347,6 +386,16 @@ def start_scheduler(app):
         minutes=FREQUENCY,
         id="refresh_user_profiles",
         name="refresh_user_profiles",
+        replace_existing=True,
+    )
+
+    scheduler.add_job(
+        func=refresh_missing_profiles,
+        args=[app],
+        trigger="interval",
+        seconds=MISSING_PROFILE_REFRESH_SECONDS,
+        id="refresh_missing_profiles",
+        name="refresh_missing_profiles",
         replace_existing=True,
     )
 

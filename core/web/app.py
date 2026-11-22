@@ -14,7 +14,13 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from config.settings import check_required_env_vars
 from core.extensions import cache, csrf, db
 from core.logging_config import configure_logging
-from core.models.user import disable_profile_lookups, restore_profile_lookups
+from core.models.user import (
+    ProfileLookup,
+    collect_missing_profiles,
+    restore_profile_lookups,
+    set_profile_lookup,
+    take_missing_profiles,
+)
 from core.web.templates import register_shared_templates
 
 # Extra room above MEDIA_MAX_UPLOAD_BYTES on upload routes for the multipart
@@ -90,29 +96,39 @@ def create_base_app(import_name: str, upload_endpoints: frozenset[str] = frozens
     return app
 
 
-def skip_user_profile_lookups(
-    app: Flask, when: Callable[[Request], bool] = lambda _request: True
-) -> None:
-    """Load users without fetching their Discord profile during some requests.
+def set_request_profile_lookup(app: Flask, mode_for: Callable[[Request], ProfileLookup]) -> None:
+    """Choose, per request, how loaded users resolve their Discord profile.
 
-    Users loaded during a matching request keep the name stored in the
-    database (see ``disable_profile_lookups``); lookups are back on once the
-    request ends.
+    A web request should never wait on Discord: ``ProfileLookup.CACHED`` reads
+    Redis only, ``ProfileLookup.OFF`` keeps the stored profiles (see
+    ``set_profile_lookup``). The default ``LIVE`` mode is back once the
+    request ends. When the app has a ``profile_refresh_queue`` extension, the
+    users a CACHED request found missing from Redis are queued for an early
+    refresh, in one write at the end of the request.
 
     Args:
         app: The application to configure.
-        when: Predicate on the request; every request by default.
+        mode_for: Returns the lookup mode of a request.
     """
 
     @app.before_request
-    def disable_lookups():
-        """Turn Discord profile lookups off for a matching request."""
-        if when(request):
-            g.profile_lookups_token = disable_profile_lookups()
+    def limit_lookups():
+        """Apply the request's profile lookup mode."""
+        mode = mode_for(request)
+        if mode is not ProfileLookup.LIVE:
+            g.profile_lookups_token = set_profile_lookup(mode)
+        if mode is ProfileLookup.CACHED:
+            g.missing_profiles_token = collect_missing_profiles()
 
     @app.teardown_request
     def restore_lookups(_exc):
-        """Turn Discord profile lookups back on after the request."""
+        """Queue the missing profiles, then restore the default lookup mode."""
+        missing_token = g.pop("missing_profiles_token", None)
+        if missing_token is not None:
+            missing = take_missing_profiles(missing_token)
+            queue = app.extensions.get("profile_refresh_queue")
+            if missing and queue is not None:
+                queue.push(missing)
         token = g.pop("profile_lookups_token", None)
         if token is not None:
             restore_profile_lookups(token)

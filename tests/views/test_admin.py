@@ -62,7 +62,7 @@ def test_admin_requires_admin_user(client):
 
 
 @pytest.mark.parametrize(
-    ("path", "lookups"), [("/admin/users/", False), ("/api/v1/health/", True)]
+    ("path", "lookups"), [("/admin/users/", "off"), ("/api/v1/health/", "cached")]
 )
 def test_admin_requests_skip_discord_profile_lookups(test_app, path, lookups):
     from contextlib import suppress
@@ -74,9 +74,33 @@ def test_admin_requests_skip_discord_profile_lookups(test_app, path, lookups):
         # App-level hooks run first; the admin guard then rejects the anonymous request.
         with suppress(UnauthorizedError):
             test_app.preprocess_request()
-        assert user_module._profile_lookups_enabled.get() is lookups
+        assert user_module._profile_lookup.get() == lookups
         test_app.do_teardown_request()
-        assert user_module._profile_lookups_enabled.get() is True
+        assert user_module._profile_lookup.get() == "live"
+
+
+def test_users_loaded_in_a_request_never_call_discord(test_app, db_session):
+    """A profile missing from Redis keeps the stored name: no Discord call in a request."""
+    from unittest.mock import patch
+
+    from core.extensions import cache
+    from core.models import User
+    from tests.factories import UserFactory
+
+    user_id = UserFactory(db_session, name="Stored").id
+    cache.delete(f"user_profile_{user_id}")
+    db_session.expunge_all()
+
+    with (
+        patch("core.models.user.get_bot") as mock_get_bot,
+        test_app.test_request_context("/api/v1/stats/"),
+    ):
+        test_app.preprocess_request()
+        loaded = db_session.get(User, user_id)
+        test_app.do_teardown_request()
+
+    mock_get_bot.return_value.get_user.assert_not_called()
+    assert loaded.name == "Stored"
 
 
 @pytest.mark.parametrize("path", ADMIN_LIST_ROUTES)

@@ -191,12 +191,14 @@ class ApiAuthService:
             )
 
     def _upsert_user(self, discord_user: dict) -> User:
-        user, _ = self.user_service.get_or_create(
+        user, created = self.user_service.get_or_create(
             user_id=str(discord_user["id"]),
             name=discord_user.get("global_name")
             or discord_user.get("username", USER_PLACEHOLDER_NAME),
             username=discord_user.get("username"),
         )
+        if not created:  # a new user's profile is loaded on creation
+            self.user_service.sync_profile(user)
         user.refresh_roles()
         return user
 

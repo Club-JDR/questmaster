@@ -1,5 +1,6 @@
 import random
 from datetime import datetime
+from unittest.mock import patch
 
 import pytest
 
@@ -33,7 +34,8 @@ class TestUserService:
         assert user is not None
         assert created is False
 
-    def test_get_or_create_new(self, db_session):
+    @patch("core.services.user._get_user_profile", return_value={"error": True})
+    def test_get_or_create_new(self, _mock_profile, db_session):
         user_id = str(random.randint(10**17, 10**18 - 1))
         service = UserService()
         user, created = service.get_or_create(user_id, name="NewTestUser")
@@ -43,6 +45,35 @@ class TestUserService:
         # Verify it persists
         found = db_session.get(User, user_id)
         assert found is not None
+
+    @patch("core.services.user._get_user_profile")
+    def test_get_or_create_new_loads_the_discord_profile(self, mock_profile, db_session):
+        user_id = str(random.randint(10**17, 10**18 - 1))
+        mock_profile.return_value = {"name": "Fresh", "avatar": "/f.png", "username": "fresh"}
+
+        user, _ = UserService().get_or_create(user_id, name="NewTestUser")
+
+        mock_profile.assert_called_once_with(user_id)
+        assert (user.name, user.avatar) == ("Fresh", "/f.png")
+
+    @patch("core.services.user._get_user_profile")
+    def test_sync_profile_stores_the_profile(self, mock_profile, db_session):
+        user = UserFactory(db_session, name="Old")
+        mock_profile.return_value = {"name": "New", "avatar": "/n.png", "username": "new"}
+
+        UserService().sync_profile(user)
+
+        stored = db_session.query(User.name).filter(User.id == user.id).scalar()
+        assert (stored, user.name, user.avatar) == ("New", "New", "/n.png")
+
+    @patch("core.services.user._get_user_profile")
+    def test_sync_profile_keeps_the_user_on_a_failed_lookup(self, mock_profile, db_session):
+        user = UserFactory(db_session, name="Kept")
+        mock_profile.return_value = {"name": "Inconnu", "avatar": "/d.png", "error": True}
+
+        UserService().sync_profile(user)
+
+        assert db_session.query(User.name).filter(User.id == user.id).scalar() == "Kept"
 
     def test_get_active_users_excludes_inactive(self, db_session):
         inactive_user = UserFactory(db_session, not_player_as_of=datetime(2025, 1, 1))
@@ -123,9 +154,14 @@ class TestUserService:
             user.id, {"name": "RealName", "avatar": "/a.png", "username": "realname"}
         )
 
-        stored = db_session.query(User.name, User.username).filter(User.id == user.id).one()
+        stored = (
+            db_session.query(User.name, User.username, User.avatar_url)
+            .filter(User.id == user.id)
+            .one()
+        )
         assert stored.name == "RealName"
         assert stored.username == "realname"
+        assert stored.avatar_url == "/a.png"
 
     def test_search_matches_username(self, db_session):
         user = UserFactory(db_session, name="Display", username="zsearch-handle")

@@ -242,6 +242,6 @@ def test_site_requests_never_fetch_discord_profiles(site_app):
 
     with site_app.test_request_context("/"):
         site_app.preprocess_request()
-        assert user_module._profile_lookups_enabled.get() is False
+        assert user_module._profile_lookup.get() == "off"
         site_app.do_teardown_request()
-    assert user_module._profile_lookups_enabled.get() is True
+    assert user_module._profile_lookup.get() == "live"

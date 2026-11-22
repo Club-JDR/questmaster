@@ -1,15 +1,18 @@
 """Tests for the background scheduler functions."""
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from config.constants import DEFAULT_AVATAR
 from qm.scheduler import (
+    MISSING_PROFILE_REFRESH_BATCH,
+    MISSING_PROFILE_REFRESH_SECONDS,
     OUTBOX_DRAIN_FREQUENCY_SECONDS,
     check_inactive_users,
     drain_discord_outbox,
     monitor_category_capacity,
     monitor_role_count,
     prune_discord_tasks,
+    refresh_missing_profiles,
     refresh_user_profiles,
     send_session_reminders,
     start_scheduler,
@@ -114,6 +117,49 @@ class TestRefreshUserProfiles:
         refresh_user_profiles(test_app, batch_size=100)
 
         mock_service.get_user_profile.assert_not_called()
+
+
+class TestRefreshMissingProfiles:
+    @staticmethod
+    def _queue(monkeypatch, test_app, user_ids):
+        queue = MagicMock()
+        queue.pop.return_value = user_ids
+        queue.size.return_value = 0
+        monkeypatch.setitem(test_app.extensions, "profile_refresh_queue", queue)
+        return queue
+
+    @patch("qm.scheduler.UserService")
+    def test_stores_each_queued_profile(self, mock_service_cls, monkeypatch, test_app):
+        """Queued users are fetched (Redis first: no forced refresh) and stored."""
+        queue = self._queue(monkeypatch, test_app, [USER_ID])
+        profile = {"name": "Seen", "avatar": "/seen.png"}
+        mock_service = mock_service_cls.return_value
+        mock_service.get_user_profile.return_value = profile
+
+        refresh_missing_profiles(test_app)
+
+        queue.pop.assert_called_once_with(MISSING_PROFILE_REFRESH_BATCH)
+        mock_service.get_user_profile.assert_called_once_with(USER_ID, force_refresh=False)
+        mock_service.persist_profile.assert_called_once_with(USER_ID, profile)
+
+    @patch("qm.scheduler.UserService")
+    def test_marks_a_queued_unknown_user_inactive(self, mock_service_cls, monkeypatch, test_app):
+        self._queue(monkeypatch, test_app, [USER_ID])
+        mock_service = mock_service_cls.return_value
+        mock_service.get_user_profile.return_value = _not_found_profile()
+
+        refresh_missing_profiles(test_app)
+
+        mock_service.mark_inactive.assert_called_once_with(USER_ID)
+        mock_service.persist_profile.assert_not_called()
+
+    @patch("qm.scheduler.UserService")
+    def test_no_op_on_an_empty_queue(self, mock_service_cls, monkeypatch, test_app):
+        self._queue(monkeypatch, test_app, [])
+
+        refresh_missing_profiles(test_app)
+
+        mock_service_cls.return_value.get_user_profile.assert_not_called()
 
 
 class TestCheckInactiveUsers:
@@ -294,4 +340,5 @@ class TestStartScheduler:
         assert jobs["drain_discord_outbox"]["executor"] == "outbox"
         assert jobs["drain_discord_outbox"]["seconds"] == OUTBOX_DRAIN_FREQUENCY_SECONDS
         assert "prune_discord_tasks" in jobs
+        assert jobs["refresh_missing_profiles"]["seconds"] == MISSING_PROFILE_REFRESH_SECONDS
         assert jobs["reconcile_game_access"]["hours"] == 24

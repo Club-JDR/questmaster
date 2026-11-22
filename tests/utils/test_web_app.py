@@ -1,11 +1,14 @@
 """Tests for the base Flask app shared by QuestMaster and the public site."""
 
+from unittest.mock import MagicMock
+
 import pytest
 from flask import request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from core.models import user as user_module
-from core.web.app import create_base_app, skip_user_profile_lookups
+from core.models.user import ProfileLookup
+from core.web.app import create_base_app, set_request_profile_lookup
 
 
 def test_base_app_shared_configuration():
@@ -54,18 +57,56 @@ def test_only_upload_endpoints_accept_large_bodies(path, status):
     assert response.status_code == status
 
 
-@pytest.mark.parametrize(("path", "lookups"), [("/admin/x", False), ("/public", True)])
-def test_skip_user_profile_lookups_during_matching_requests(path, lookups):
+@pytest.mark.parametrize(
+    ("path", "lookups"), [("/admin/x", ProfileLookup.OFF), ("/public", ProfileLookup.LIVE)]
+)
+def test_request_profile_lookup_applies_to_matching_requests(path, lookups):
     app = create_base_app(__name__)
-    skip_user_profile_lookups(app, when=lambda req: req.path.startswith("/admin"))
+    set_request_profile_lookup(
+        app,
+        lambda req: ProfileLookup.OFF if req.path.startswith("/admin") else ProfileLookup.LIVE,
+    )
     seen = []
 
     @app.route("/<path:anything>")
     def page(anything):
-        seen.append(user_module._profile_lookups_enabled.get())
+        seen.append(user_module._profile_lookup.get())
         return "ok"
 
     app.test_client().get(path)
 
     assert seen == [lookups]
-    assert user_module._profile_lookups_enabled.get() is True
+    assert user_module._profile_lookup.get() is ProfileLookup.LIVE
+
+
+def test_cached_requests_queue_the_users_missing_from_redis_once():
+    app = create_base_app(__name__)
+    queue = MagicMock()
+    app.extensions["profile_refresh_queue"] = queue
+    set_request_profile_lookup(app, lambda _req: ProfileLookup.CACHED)
+
+    @app.route("/page")
+    def page():
+        missing = user_module._missing_profiles.get()
+        missing.update({"1", "2"})
+        return "ok"
+
+    app.test_client().get("/page")
+
+    queue.push.assert_called_once_with({"1", "2"})
+    assert user_module._missing_profiles.get() is None
+
+
+def test_cached_requests_with_nothing_missing_skip_the_queue():
+    app = create_base_app(__name__)
+    queue = MagicMock()
+    app.extensions["profile_refresh_queue"] = queue
+    set_request_profile_lookup(app, lambda _req: ProfileLookup.CACHED)
+
+    @app.route("/page")
+    def page():
+        return "ok"
+
+    app.test_client().get("/page")
+
+    queue.push.assert_not_called()

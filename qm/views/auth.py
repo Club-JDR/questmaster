@@ -245,7 +245,10 @@ def callback():
         resp.raise_for_status()
         discord_user = resp.json()
         uid = discord_user["id"]
-        user, _ = UserService().get_or_create(str(uid))
+        user_service = UserService()
+        user, created = user_service.get_or_create(str(uid))
+        if not created:  # a new user's profile is loaded on creation
+            user_service.sync_profile(user)
         user.refresh_roles()
         if not user.is_player:
             raise UnauthorizedError(

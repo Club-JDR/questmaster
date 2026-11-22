@@ -4,13 +4,21 @@ from unittest.mock import MagicMock, patch
 import pytest
 from flask import Flask
 
-from config.constants import DEFAULT_AVATAR, DISCORD_REQUEST_TIMEOUT
+from config.constants import (
+    CACHE_USER_PROFILE_JITTER,
+    CACHE_USER_PROFILE_TIMEOUT,
+    DEFAULT_AVATAR,
+    DISCORD_REQUEST_TIMEOUT,
+)
 from core.exceptions import ValidationError
 from core.models.user import (
+    ProfileLookup,
     User,
     _resolve_avatar_url,
-    disable_profile_lookups,
+    collect_missing_profiles,
     restore_profile_lookups,
+    set_profile_lookup,
+    take_missing_profiles,
 )
 
 
@@ -341,7 +349,7 @@ def test_init_on_load_fetches_the_discord_profile(_mock_bot, mock_profile):
 def test_init_on_load_skips_lookup_while_disabled(_mock_bot, mock_profile):
     user = User(id="12345678901234567", name="Stored")
 
-    token = disable_profile_lookups()
+    token = set_profile_lookup(ProfileLookup.OFF)
     try:
         user.init_on_load()
     finally:
@@ -352,3 +360,100 @@ def test_init_on_load_skips_lookup_while_disabled(_mock_bot, mock_profile):
     assert user.avatar == DEFAULT_AVATAR
     user.init_on_load()
     mock_profile.assert_called_once()
+
+
+def _load_with_cached_profile(cached, **columns):
+    """Run ``init_on_load`` in CACHED mode over a Redis returning ``cached``.
+
+    Returns the user, the Discord client mock and the users recorded as missing.
+    """
+    bot = MagicMock()
+    user = User(id="12345678901234567", name="Stored")
+    for key, value in columns.items():
+        setattr(user, key, value)
+    with (
+        patch("core.models.user.get_bot", return_value=bot),
+        patch("core.models.user.cache") as mock_cache,
+    ):
+        mock_cache.get.return_value = cached
+        token = set_profile_lookup(ProfileLookup.CACHED)
+        collecting = collect_missing_profiles()
+        try:
+            user.init_on_load()
+        finally:
+            missing = take_missing_profiles(collecting)
+            restore_profile_lookups(token)
+    return user, bot, missing
+
+
+def test_init_on_load_cached_mode_never_calls_discord_on_a_miss():
+    user, bot, missing = _load_with_cached_profile(None)
+
+    bot.get_user.assert_not_called()
+    assert (user.name, user.avatar) == ("Stored", DEFAULT_AVATAR)
+    assert missing == {user.id}  # queued for an early refresh
+
+
+def test_init_on_load_cached_mode_shows_the_stored_avatar_on_a_miss():
+    user, _bot, _missing = _load_with_cached_profile(None, avatar_url="/last.png")
+
+    assert user.avatar == "/last.png"
+
+
+def test_init_on_load_never_queues_an_inactive_user():
+    _user, _bot, missing = _load_with_cached_profile(None, not_player_as_of=datetime(2025, 1, 1))
+
+    assert missing == set()
+
+
+@patch("core.models.user.get_bot", return_value=MagicMock())
+def test_init_on_load_off_mode_shows_the_stored_avatar(_mock_bot):
+    user = User(id="12345678901234567", name="Stored")
+    user.avatar_url = "/last.png"
+
+    token = set_profile_lookup(ProfileLookup.OFF)
+    try:
+        user.init_on_load()
+    finally:
+        restore_profile_lookups(token)
+
+    assert (user.name, user.avatar) == ("Stored", "/last.png")
+
+
+def test_init_on_load_cached_mode_uses_the_cached_profile():
+    user, bot, missing = _load_with_cached_profile(
+        {"name": "Alice", "avatar": "a.png", "username": "al"}
+    )
+
+    bot.get_user.assert_not_called()
+    assert missing == set()
+    assert (user.name, user.avatar, user.username) == ("Alice", "a.png", "al")
+
+
+def test_init_on_load_cached_mode_ignores_a_cached_failure():
+    """A cached 404 (unknown user) keeps the stored name, not the placeholder."""
+    user, _bot, missing = _load_with_cached_profile(
+        {"name": "Inconnu", "avatar": DEFAULT_AVATAR, "error": True, "not_found": True}
+    )
+
+    assert user.name == "Stored"
+    assert missing == set()  # refreshing it would only fail again
+
+
+@patch("core.models.user._resolve_avatar_url", return_value="a.png")
+@patch("core.models.user.cache")
+@patch("core.models.user.get_bot")
+def test_get_user_profile_ttl_is_jittered(mock_get_bot, mock_cache, _mock_avatar):
+    from core.models.user import get_user_profile
+
+    mock_get_bot.return_value.get_user.return_value = {"user": {"username": "alice"}}
+    timeouts = set()
+    for _ in range(20):
+        get_user_profile("12345678901234567", force_refresh=True)
+        timeouts.add(mock_cache.set.call_args.kwargs["timeout"])
+
+    assert all(
+        CACHE_USER_PROFILE_TIMEOUT <= t <= CACHE_USER_PROFILE_TIMEOUT + CACHE_USER_PROFILE_JITTER
+        for t in timeouts
+    )
+    assert len(timeouts) > 1

@@ -13,8 +13,9 @@ from flask import Flask
 
 from core.bot import set_bot
 from core.client.discord import Discord
+from core.models.user import ProfileLookup
 from core.utils.media import media_srcset, media_url
-from core.web.app import create_base_app, skip_user_profile_lookups
+from core.web.app import create_base_app, set_request_profile_lookup
 from core.web.assets import asset, asset_css
 from core.web.markdown import (
     render_content_markdown,
@@ -34,7 +35,7 @@ def create_app() -> Flask:
     app = create_base_app(__name__)
     # The site shows stored names (e.g. game masters): its Discord client only
     # reads role counts and the widget invite, never member profiles.
-    skip_user_profile_lookups(app)
+    set_request_profile_lookup(app, lambda _request: ProfileLookup.OFF)
 
     @app.context_processor
     def inject_site_links():

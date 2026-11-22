@@ -96,4 +96,10 @@ USER questmaster
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
   CMD curl -f http://localhost:8000/healthz || exit 1
-ENTRYPOINT ["gunicorn", "--workers=2", "--threads=4", "--max-requests=1000", "--max-requests-jitter=100", "--bind", "0.0.0.0:8000", "wsgi_vitrine:app"]
+# Same settings as QuestMaster's entrypoint.sh (wide jitter so workers restart
+# apart, access log with durations, no --preload: create_app() starts the
+# logging queue listener thread), with one worker fewer for the read-only site.
+ENTRYPOINT ["gunicorn", "--workers=2", "--threads=4", \
+  "--max-requests=2000", "--max-requests-jitter=1000", \
+  "--access-logfile", "-", "--access-logformat", "%(h)s \"%(r)s\" %(s)s %(b)s %(D)sus", \
+  "--bind", "0.0.0.0:8000", "wsgi_vitrine:app"]

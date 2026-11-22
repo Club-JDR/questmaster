@@ -1,9 +1,11 @@
 """User model and Discord profile helpers."""
 
 import logging
+import random
 import re
 from contextvars import ContextVar, Token
 from datetime import datetime
+from enum import StrEnum
 
 import requests
 from sqlalchemy import orm
@@ -13,6 +15,7 @@ from sqlalchemy.ext.mutable import MutableDict
 from config.constants import (
     AVATAR_BASE_URL,
     CACHE_USER_PROFILE_404_TIMEOUT,
+    CACHE_USER_PROFILE_JITTER,
     CACHE_USER_PROFILE_TIMEOUT,
     DEFAULT_AVATAR,
     DISCORD_REQUEST_TIMEOUT,
@@ -25,31 +28,69 @@ from core.models.base import SerializableMixin
 
 logger = logging.getLogger(__name__)
 
-# Whether loading a User fetches its Discord profile (name, avatar). Apps turn
-# it off around requests that only need stored names (QuestMaster admin pages,
-# the public site), see ``core.web.app.skip_user_profile_lookups``.
-_profile_lookups_enabled: ContextVar[bool] = ContextVar("user_profile_lookups", default=True)
+
+class ProfileLookup(StrEnum):
+    """How loading a User resolves its Discord profile (name, avatar)."""
+
+    LIVE = "live"
+    """Redis, then Discord on a miss (background jobs, CLI commands)."""
+    CACHED = "cached"
+    """Redis only; a miss keeps the stored name and the default avatar."""
+    OFF = "off"
+    """No lookup: the stored name and the default avatar."""
 
 
-def disable_profile_lookups() -> Token:
-    """Stop loading Discord profiles for users loaded in the current context.
+# Set per request by the apps (``core.web.app.set_request_profile_lookup``):
+# a request never waits on Discord, the scheduler keeps Redis and names fresh.
+_profile_lookup: ContextVar[ProfileLookup] = ContextVar(
+    "user_profile_lookup", default=ProfileLookup.LIVE
+)
+# Users a CACHED lookup found missing from Redis, while collecting (one request).
+_missing_profiles: ContextVar[set[str] | None] = ContextVar("missing_user_profiles", default=None)
 
-    Users loaded afterwards keep their stored name (or a placeholder) and the
-    default avatar, until ``restore_profile_lookups`` is called.
+
+def set_profile_lookup(mode: ProfileLookup) -> Token:
+    """Choose how users loaded in the current context resolve their profile.
+
+    Args:
+        mode: The lookup mode, until ``restore_profile_lookups`` is called.
 
     Returns:
         Token to pass to ``restore_profile_lookups``.
     """
-    return _profile_lookups_enabled.set(False)
+    return _profile_lookup.set(mode)
 
 
 def restore_profile_lookups(token: Token) -> None:
-    """Undo ``disable_profile_lookups``.
+    """Undo ``set_profile_lookup``.
 
     Args:
-        token: Token returned by ``disable_profile_lookups``.
+        token: Token returned by ``set_profile_lookup``.
     """
-    _profile_lookups_enabled.reset(token)
+    _profile_lookup.reset(token)
+
+
+def collect_missing_profiles() -> Token:
+    """Start recording the users a CACHED lookup finds missing from Redis.
+
+    Returns:
+        Token to pass to ``take_missing_profiles``.
+    """
+    return _missing_profiles.set(set())
+
+
+def take_missing_profiles(token: Token) -> set[str]:
+    """Stop recording and return the users found missing since ``collect_missing_profiles``.
+
+    Args:
+        token: Token returned by ``collect_missing_profiles``.
+
+    Returns:
+        IDs of the users whose profile was missing from Redis.
+    """
+    missing = _missing_profiles.get() or set()
+    _missing_profiles.reset(token)
+    return missing
 
 
 def _resolve_avatar_url(user: dict, user_id: str) -> str:
@@ -99,7 +140,9 @@ def get_user_profile(user_id, force_refresh=False):
         avatar_url = _resolve_avatar_url(user, user_id)
 
         profile = {"name": name, "avatar": avatar_url, "username": user.get("username")}
-        cache.set(cache_key, profile, timeout=CACHE_USER_PROFILE_TIMEOUT)
+        # Jittered, so profiles fetched together do not all expire together.
+        timeout = CACHE_USER_PROFILE_TIMEOUT + random.randint(0, CACHE_USER_PROFILE_JITTER)
+        cache.set(cache_key, profile, timeout=timeout)
         return profile
 
     except DiscordAPIError as e:
@@ -125,6 +168,19 @@ def get_user_profile(user_id, force_refresh=False):
             "raw": None,
             "error": True,
         }
+
+
+def get_cached_user_profile(user_id: str) -> dict | None:
+    """Return a user's profile from Redis, never calling Discord.
+
+    Args:
+        user_id: Discord user ID.
+
+    Returns:
+        The cached profile, possibly a cached failure (``error`` set, e.g. an
+        unknown user), or None when nothing is cached.
+    """
+    return cache.get(f"user_profile_{user_id}") or None
 
 
 def get_user_roles(user_id):
@@ -155,6 +211,7 @@ class User(db.Model, SerializableMixin):
         id: Discord user ID (17-21 digit string).
         name: Display name (nick or global_name), refreshed from Discord.
         username: Stable Discord username, used for slug generation.
+        avatar_url: Last known Discord avatar URL, refreshed with the name.
         can_post_games: Whether the user may create/publish games (admin-toggled).
         game_defaults: Per-user default values for the game creation form (e.g.
             description, complement), keyed by field name. Only whitelisted
@@ -172,6 +229,9 @@ class User(db.Model, SerializableMixin):
     id = db.Column(db.String(), primary_key=True)
     name = db.Column(db.String(), nullable=False, index=True)
     username = db.Column(db.String(), nullable=True)
+    # Last known Discord avatar, shown when the profile is missing from Redis.
+    # Read through ``avatar`` (resolved at load time).
+    avatar_url = db.Column(db.String(), nullable=True)
     not_player_as_of = db.Column(db.DateTime, nullable=True)
     can_post_games = db.Column(db.Boolean, nullable=False, default=True, server_default="true")
     game_defaults = db.Column(MutableDict.as_mutable(JSONB))
@@ -224,36 +284,60 @@ class User(db.Model, SerializableMixin):
     def init_on_load(self):
         """Initialize user data after loading from the database.
 
-        Skips the Discord profile lookup when there is no Discord client or
-        after ``disable_profile_lookups`` (QuestMaster admin pages, every
-        public site request).
+        Resolves the Discord profile as the current ``ProfileLookup`` mode
+        says (see ``set_profile_lookup``); skipped without a Discord client.
+        Without a usable profile, the stored name and avatar stay.
         """
-        self.avatar = getattr(self, "avatar", DEFAULT_AVATAR)
+        self.avatar = getattr(self, "avatar_url", None) or DEFAULT_AVATAR
         self.is_gm = False
         self.is_admin = False
         self.is_player = False
         self.permissions = set()
 
-        if get_bot() is None:
+        mode = _profile_lookup.get()
+        if get_bot() is None or mode is ProfileLookup.OFF:
             # No Discord client in this process (e.g. the public site without a
-            # bot token): keep the name stored in the database.
-            return
-
-        if not _profile_lookups_enabled.get():
-            if not getattr(self, "name", None):
-                self.name = USER_PLACEHOLDER_NAME
+            # bot token), or lookups turned off: keep the stored profile.
+            self._keep_stored_profile()
             return
 
         try:
-            profile = get_user_profile(self.id)
-            self.name = profile["name"]
-            self.avatar = profile["avatar"]
-            if profile.get("username") and not self.username:
-                self.username = profile["username"]
+            if mode is ProfileLookup.CACHED:
+                profile = self._cached_profile()
+            else:
+                profile = get_user_profile(self.id)
         except Exception:
-            if not getattr(self, "name", None):
-                self.name = USER_PLACEHOLDER_NAME
-            self.avatar = DEFAULT_AVATAR
+            logger.warning(f"[init_on_load] Profile lookup failed for user {self.id}")
+            self._keep_stored_profile()
+            return
+        if profile is None:
+            self._keep_stored_profile()
+            return
+        self.name = profile["name"]
+        self.avatar = profile["avatar"]
+        if profile.get("username") and not self.username:
+            self.username = profile["username"]
+
+    def _cached_profile(self) -> dict | None:
+        """Return the usable cached profile, recording a miss for an early refresh.
+
+        A cached failure (unknown user) is not a miss: refreshing it again
+        would only fail again. Inactive users are left to their own check.
+        """
+        profile = get_cached_user_profile(self.id)
+        if profile is None:
+            missing = _missing_profiles.get()
+            if missing is not None and getattr(self, "not_player_as_of", None) is None:
+                missing.add(self.id)
+            return None
+        if profile.get("error"):
+            return None
+        return profile
+
+    def _keep_stored_profile(self) -> None:
+        """Keep the stored name, a placeholder when there is none."""
+        if not getattr(self, "name", None):
+            self.name = USER_PLACEHOLDER_NAME
 
     def refresh_roles(self):
         """Refresh role info from Discord (cached for 5 minutes).

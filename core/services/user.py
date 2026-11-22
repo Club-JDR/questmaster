@@ -92,6 +92,7 @@ class UserService:
         self.repo.add(user)
         db.session.commit()
         user.init_on_load()
+        self.sync_profile(user)
         return user, True
 
     def get_all(self) -> list[User]:
@@ -217,7 +218,7 @@ class UserService:
     def persist_profile(self, user_id: str, profile: dict, reactivate: bool = False) -> None:
         """Persist a freshly fetched Discord profile to the database.
 
-        Writes ``name`` (and ``username`` when present) via a direct column
+        Writes ``name`` (and ``avatar_url``, ``username`` when present) via a direct column
         update so the change is not silently dropped by the load-time name
         resolution in ``User.init_on_load``.
 
@@ -229,12 +230,30 @@ class UserService:
                 (``not_player_as_of``) — used when an inactive user reappears.
         """
         values: dict = {"name": profile["name"]}
+        if profile.get("avatar"):
+            values["avatar_url"] = profile["avatar"]
         if profile.get("username"):
             values["username"] = profile["username"]
         if reactivate:
             values["not_player_as_of"] = None
         self.repo.update_fields(user_id, values)
         db.session.commit()
+
+    def sync_profile(self, user: User) -> None:
+        """Load a user's Discord profile now and store it (login, new users).
+
+        Requests only read cached profiles (see ``ProfileLookup``): this is the
+        one place a request may call Discord, for a single user. Reads Redis
+        first; a failed lookup leaves the user as is.
+
+        Args:
+            user: The user to refresh, updated in place (name, avatar).
+        """
+        profile = _get_user_profile(user.id)
+        if profile.get("error"):
+            return
+        self.persist_profile(user.id, profile)  # commits: ``name`` reloads from it
+        user.avatar = profile["avatar"]
 
     def update(self, user_id: str, data: dict) -> User:
         """Update an existing user's editable fields.

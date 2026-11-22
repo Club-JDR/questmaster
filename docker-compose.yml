@@ -4,6 +4,7 @@ services:
       context: .
       target: app
     image: ghcr.io/club-jdr/questmaster:${TAG:-latest}
+    restart: unless-stopped
     healthcheck:
       test: [ "CMD", "curl", "-f", "http://localhost:8000/api/v1/health/" ]
       interval: 5s
@@ -65,6 +66,7 @@ services:
       context: .
       target: vitrine
     image: ghcr.io/club-jdr/club-jdr-site:${TAG:-latest}
+    restart: unless-stopped
     ports:
       - "8002:8000"
     volumes:

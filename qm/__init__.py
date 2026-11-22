@@ -3,11 +3,15 @@
 import os
 import sys
 
+from flask import Request
+
 from core.bot import set_bot
 from core.client.discord import Discord
+from core.client.profile_refresh_queue import ProfileRefreshQueue
 from core.extensions import db, migrate, oauth, seed_trophies, setup_test_db
+from core.models.user import ProfileLookup
 from core.utils import get_app_version
-from core.web.app import create_base_app, skip_user_profile_lookups
+from core.web.app import create_base_app, set_request_profile_lookup
 from qm.cli import (
     clear_cache,
     drain_discord_outbox_command,
@@ -38,6 +42,24 @@ def _is_one_off_cli_command() -> bool:
     return os.environ.get("FLASK_RUN_FROM_CLI") == "true" and "run" not in sys.argv[1:]
 
 
+def _profile_lookup_for(request: Request) -> ProfileLookup:
+    """How users loaded during a request resolve their Discord profile.
+
+    Never Discord inside a request: one page can load hundreds of users, and
+    the scheduler keeps Redis and the stored names fresh. Admin pages list many
+    users and show stored names only.
+
+    Args:
+        request: The incoming request.
+
+    Returns:
+        ``OFF`` for the admin pages, ``CACHED`` (Redis only) elsewhere.
+    """
+    if request.path.startswith("/admin"):
+        return ProfileLookup.OFF
+    return ProfileLookup.CACHED
+
+
 def create_app():
     """Create and configure the Flask application.
 
@@ -46,8 +68,9 @@ def create_app():
     """
     app = create_base_app(__name__, upload_endpoints=UPLOAD_ENDPOINTS)
 
-    # Admin pages list many users: show stored names, skip Discord lookups.
-    skip_user_profile_lookups(app, when=lambda req: req.path.startswith("/admin"))
+    # Users missing from Redis during a request get refreshed first by the scheduler.
+    app.extensions["profile_refresh_queue"] = ProfileRefreshQueue.from_config(app.config)
+    set_request_profile_lookup(app, _profile_lookup_for)
 
     @app.context_processor
     def inject_payload():

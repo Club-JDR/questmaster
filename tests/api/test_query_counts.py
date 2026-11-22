@@ -5,11 +5,13 @@ a relation read per game (lazy load) shows up as extra queries.
 """
 
 from datetime import datetime
+from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
 
 from core.models import User
+from core.services.stats import StatsService
 from tests.constants import TEST_ADMIN_USER_ID
 from tests.factories import (
     GameEventFactory,
@@ -86,3 +88,31 @@ def test_list_queries_do_not_grow_with_games(admin_api, db_session, count_querie
     with_five = _query_count(client, count_queries, url, headers)
 
     assert with_five == with_one
+
+
+def _club_stats_query_count(client, count_queries, db_session) -> int:
+    """Count the queries of an uncached club stats request with freshly loaded users."""
+    assert client.get("/api/v1/stats/").status_code == 200  # warms settings lookups
+    StatsService.invalidate_club()
+    # Evicted, so the request loads every player again (``User.init_on_load``).
+    db_session.expunge_all()
+    with count_queries() as statements:
+        response = client.get("/api/v1/stats/")
+    assert response.status_code == 200, response.get_data(as_text=True)
+    return len(statements)
+
+
+def test_club_stats_never_call_discord_and_do_not_grow_with_players(
+    api_client, db_session, count_queries
+):
+    """The stats load every player: none may cost a Discord call or a query of its own."""
+    tag = f"Stats {uuid4().hex[:8]}"
+    with patch("core.models.user.get_bot") as mock_get_bot:
+        _add_games(db_session, tag, 1)
+        with_one = _club_stats_query_count(api_client, count_queries, db_session)
+
+        _add_games(db_session, tag, 4)
+        with_five = _club_stats_query_count(api_client, count_queries, db_session)
+
+    assert with_five == with_one
+    mock_get_bot.return_value.get_user.assert_not_called()

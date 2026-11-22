@@ -304,6 +304,8 @@ MSG_ADMIN_ACCESS_REQUIRED = "Admin access required."
 
 # Cache Timeouts (seconds)
 CACHE_USER_PROFILE_TIMEOUT = 60 * 60 * 24  # 24 hours
+# Up to 6 h added to each profile's TTL, so profiles cached together expire apart.
+CACHE_USER_PROFILE_JITTER = 6 * 60 * 60
 CACHE_USER_PROFILE_404_TIMEOUT = 60 * 60 * 24 * 7  # 7 days
 
 # Cache-clearing targets (admin settings page + `flask clear-cache`); keys

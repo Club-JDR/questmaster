@@ -296,8 +296,8 @@ class GameRepository(BaseRepository[Game]):
     def find_all_with_relations(self) -> list[Game]:
         """Return every game with stats relations eager-loaded.
 
-        Loads system, vtt, sessions and players to avoid N+1 queries when
-        aggregating app-wide statistics. Draft games are excluded so unpublished
+        Loads the GM, system, vtt, sessions and players to avoid N+1 queries
+        when aggregating app-wide statistics. Draft games are excluded so unpublished
         announcements never contribute to statistics.
 
         Returns:
@@ -306,6 +306,7 @@ class GameRepository(BaseRepository[Game]):
         return (
             self.session.query(Game)
             .options(
+                joinedload(Game.gm),
                 joinedload(Game.system),
                 joinedload(Game.vtt),
                 subqueryload(Game.sessions),
