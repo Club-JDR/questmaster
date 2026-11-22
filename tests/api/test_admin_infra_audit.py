@@ -2,6 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
+from uuid import uuid4
 
 import pytest
 
@@ -255,6 +256,30 @@ class TestAudit:
             "/api/v1/game-events/?search=audit unique 42", headers=headers
         ).get_json()
         assert [e["id"] for e in response["items"]] == [event.id]
+        item = response["items"][0]
+        assert item["game"] == {"id": game.id, "slug": game.slug, "name": game.name}
+        assert item["user"] is None
+
+    def test_game_events_name_who_acted(self, admin_api, db_session, gm_user, default_system):
+        client, headers = admin_api
+        game = GameFactory(db_session, gm_id=gm_user.id, system_id=default_system.id)
+        GameEventFactory(
+            db_session, game_id=game.id, user_id=gm_user.id, description="Audit acteur 43"
+        )
+        item = client.get("/api/v1/game-events/?search=acteur 43", headers=headers).get_json()[
+            "items"
+        ][0]
+        assert item["user"] == gm_user.to_public_dict()
+
+    def test_game_events_search_matches_the_game_slug(self, admin_api, db_session, default_system):
+        client, headers = admin_api
+        token = uuid4().hex[:10]
+        game = GameFactory(db_session, slug=f"slug-{token}", system_id=default_system.id)
+        event = GameEventFactory(db_session, game_id=game.id, description="Audit row")
+        hit = client.get(f"/api/v1/game-events/?search={token}", headers=headers).get_json()
+        assert [e["id"] for e in hit["items"]] == [event.id]
+        miss = client.get(f"/api/v1/game-events/?search=absent-{token}", headers=headers)
+        assert miss.get_json()["items"] == []
 
     @pytest.mark.parametrize(
         ("url", "permission"),

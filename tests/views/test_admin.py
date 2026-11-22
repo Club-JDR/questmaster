@@ -24,7 +24,6 @@ from tests.constants import TEST_ADMIN_USER_ID
 from tests.factories import (
     AppLogFactory,
     DiscordMessageFactory,
-    GameEventFactory,
     GameFactory,
     InfractionFactory,
     UserFactory,
@@ -36,7 +35,6 @@ ADMIN_LIST_ROUTES = [
     "/admin/users/",
     "/admin/games/",
     "/admin/channels/",
-    "/admin/game-events/",
     "/admin/app-logs/",
     "/admin/discord/",
     "/admin/discord/tasks/",
@@ -917,14 +915,6 @@ def test_revoke_game_trophies_not_archived_flashes(
     assert "doit être archivée" in response.data.decode()
 
 
-def test_game_events_list_renders(admin_client, db_session, default_system):
-    game = GameFactory(db_session, system_id=default_system.id)
-    GameEventFactory(db_session, game_id=game.id, action="create", description="Created via test")
-    response = admin_client.get("/admin/game-events/")
-    assert response.status_code == 200
-    assert b"Created via test" in response.data
-
-
 # -- Application logs ----------------------------------------------------------
 
 
@@ -1355,21 +1345,6 @@ def test_list_paginates_and_preserves_search(admin_client, db_session, mock_csrf
     page_two = admin_client.get(f"/admin/users/?q={token}&page=2").data.decode()
     assert "PageSys-25-" in page_two
     assert "PageSys-00-" not in page_two
-
-
-def test_game_events_search_spans_relationships(admin_client, db_session, default_system):
-    """Audit-trail search matches the related game's slug."""
-    token = uuid4().hex[:10]
-    game = GameFactory(db_session, slug=f"slug-{token}", system_id=default_system.id)
-    GameEventFactory(db_session, game_id=game.id, action="create", description="Audit row")
-
-    hit = admin_client.get(f"/admin/game-events/?q={token}")
-    assert hit.status_code == 200
-    assert b"Audit row" in hit.data
-
-    miss = admin_client.get(f"/admin/game-events/?q=absent-{uuid4().hex}")
-    assert miss.status_code == 200
-    assert b"Audit row" not in miss.data
 
 
 # -- Granular permissions (RBAC) ---------------------------------------------

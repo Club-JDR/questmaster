@@ -7,6 +7,7 @@ import { ApiError } from "@shared/api/client";
 
 import AdminShell from "../../components/admin/AdminShell.vue";
 import { takePendingFlashes } from "../../flash";
+import GameEventsAdminPage from "./GameEventsAdminPage.vue";
 import SpecialEventFormPage from "./SpecialEventFormPage.vue";
 import SpecialEventGamesPage from "./SpecialEventGamesPage.vue";
 import SystemFormPage from "./SystemFormPage.vue";
@@ -49,6 +50,7 @@ const ROUTES: RouteRecordRaw[] = [
   { path: "/admin/trophies/new", component: TrophyFormPage, meta: { admin: TROPHY } },
   { path: "/admin/trophies/:id(\\d+)/edit", component: TrophyFormPage, meta: { admin: TROPHY } },
   { path: "/admin/users/:id(\\d+)/trophies", component: UserTrophiesAdminPage, meta: { admin: TROPHY } },
+  { path: "/admin/game-events/", component: GameEventsAdminPage, meta: { admin: { permission: "game_event.view" } } },
 ];
 
 /** The app's admin rendering: the page inside the admin shell. */
@@ -353,5 +355,61 @@ describe("a user's badges", () => {
     const { wrapper } = await mountAt("/admin/users/42/trophies");
     expect(wrapper.text()).toContain("Utilisateur introuvable.");
     expect(wrapper.find("table").exists()).toBe(false);
+  });
+});
+
+describe("the games' audit trail", () => {
+  const EVENTS = {
+    items: [
+      {
+        id: 9051,
+        timestamp: "2026-11-14T08:12:44+00:00",
+        action: "register",
+        game_id: 412,
+        description: "Inscription de Jadow.",
+        user_id: "7",
+        user: { id: "7", name: "Jadow", avatar: "/a.webp" },
+        game: { id: 412, slug: "la-nuit", name: "La Nuit" },
+      },
+      {
+        id: 9050,
+        timestamp: "2026-11-13T20:00:00+00:00",
+        action: "alert",
+        game_id: 412,
+        description: null,
+        user_id: null,
+        user: null,
+        game: { id: 412, slug: "la-nuit", name: "La Nuit" },
+      },
+    ],
+    total: 60,
+    page: 2,
+    per_page: 25,
+    pages: 3,
+  };
+
+  beforeEach(() => {
+    session.user = { id: "1", is_admin: false, permissions: ["game_event.view"] };
+    apiGet.mockResolvedValue(EVENTS);
+  });
+
+  it("asks the API for the page and the search of the URL, and shows Paris time", async () => {
+    const { wrapper } = await mountAt("/admin/game-events/?q=nuit&page=2");
+    expect(apiGet).toHaveBeenCalledWith("/game-events/", {}, { page: 2, per_page: 25, search: "nuit" });
+    const rows = wrapper.findAll("tbody tr");
+    expect(rows[0]!.text()).toContain("2026-11-14 09:12");
+    expect(rows[0]!.text()).toContain("Jadow");
+    expect(rows[0]!.get("a").attributes("href")).toBe("/annonces/la-nuit/");
+    expect(rows[1]!.text()).toContain("—");
+    expect(wrapper.get(`nav[aria-label="Pages de l'audit"]`).text()).toContain("60 résultats — page 2/3");
+  });
+
+  it("reloads when the search changes", async () => {
+    const { wrapper, router } = await mountAt("/admin/game-events/");
+    expect(apiGet).toHaveBeenLastCalledWith("/game-events/", {}, { page: 1, per_page: 25 });
+    await router.push("/admin/game-events/?q=alert");
+    await flushPromises();
+    expect(apiGet).toHaveBeenLastCalledWith("/game-events/", {}, { page: 1, per_page: 25, search: "alert" });
+    expect(wrapper.find("table").exists()).toBe(true);
   });
 });

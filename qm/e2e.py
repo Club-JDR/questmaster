@@ -29,6 +29,7 @@ from config.constants import (
 from core.extensions import cache, db
 from core.models import (
     Game,
+    GameEvent,
     GameSession,
     SpecialEvent,
     System,
@@ -54,6 +55,7 @@ EVENT_NAME = "E2E Nuit des Dés"
 SYSTEM_NAME = "E2E Système"
 GAME_SLUG = "e2e-partie-de-l-evenement"
 GAME_NAME = "E2E Partie de l'événement"
+AUDIT_DESCRIPTION = "Annonce E2E créée (audit)."
 OPEN_GAME_SLUG = "e2e-partie-ouverte"
 OPEN_GAME_NAME = "E2E Partie ouverte"
 GM_GAME_SLUG = "e2e-campagne-du-meneur"
@@ -143,7 +145,23 @@ def _ensure_event_game() -> tuple[SpecialEvent, System]:
         db.session.add(game)
         db.session.flush()
     _ensure_session_this_month(game)
+    _ensure_audit_event(game)
     return event, system
+
+
+def _ensure_audit_event(game: Game) -> None:
+    """The GM's "create" in the games' audit trail (the admin audit page)."""
+    exists = (
+        db.session.query(GameEvent)
+        .filter_by(game_id=game.id, description=AUDIT_DESCRIPTION)
+        .first()
+    )
+    if exists is None:
+        db.session.add(
+            GameEvent(
+                action="create", game_id=game.id, description=AUDIT_DESCRIPTION, user_id=GM["id"]
+            )
+        )
 
 
 def _ensure_open_game(system: System) -> Game:

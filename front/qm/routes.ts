@@ -225,4 +225,10 @@ export const routes: RouteRecordRaw[] = [
     component: () => import("./pages/admin/UserTrophiesAdminPage.vue"),
     meta: { title: "Badges d'un membre – Admin", requiresAuth: true, admin: { permission: "trophy.manage" } },
   },
+  {
+    path: "/admin/game-events/",
+    name: "admin-game-events",
+    component: () => import("./pages/admin/GameEventsAdminPage.vue"),
+    meta: { title: "Audit des annonces – Admin", requiresAuth: true, admin: { permission: "game_event.view" } },
+  },
 ];

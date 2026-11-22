@@ -4315,7 +4315,7 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["PaginatedResponse"] & {
-                            items?: components["schemas"]["GameEvent"][];
+                            items?: components["schemas"]["AuditGameEvent"][];
                         };
                     };
                 };
@@ -5577,6 +5577,34 @@ export interface components {
             user_id: string | null;
             /** @description Who acted (for a registration, who registered); null for a report */
             user: components["schemas"]["PublicUser"] | null;
+        };
+        /**
+         * @description A game event in the audit trail across all games, with its game
+         * @example {
+         *       "id": 9051,
+         *       "timestamp": "2026-11-14T08:12:44+00:00",
+         *       "action": "register",
+         *       "game_id": 412,
+         *       "description": "Inscription de Jadow.",
+         *       "user_id": "234567890123456789",
+         *       "user": {
+         *         "id": "234567890123456789",
+         *         "name": "Jadow",
+         *         "avatar": "/static/img/avatar.webp"
+         *       },
+         *       "game": {
+         *         "id": 412,
+         *         "slug": "la-nuit-des-masques",
+         *         "name": "La Nuit des masques"
+         *       }
+         *     }
+         */
+        AuditGameEvent: components["schemas"]["GameEvent"] & {
+            game: {
+                id: number;
+                slug: string;
+                name: string;
+            };
         };
         /**
          * @description Someone's experience with a system, the game being viewed left out

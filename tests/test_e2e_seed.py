@@ -11,6 +11,7 @@ from qm.e2e import (
     ADMIN,
     ADMIN_ROW_PREFIX,
     ADMIN_SESSIONS,
+    AUDIT_DESCRIPTION,
     FORM_GAME_PREFIX,
     GAME_SLUG,
     GM,
@@ -58,6 +59,9 @@ def test_seed_opens_a_player_session_and_ranks_the_fixtures(test_app, db_session
     # One session this month (calendar, stats), not one per run.
     game = db_session.query(Game).filter_by(slug=GAME_SLUG).one()
     assert len(game.sessions) == 1
+    # One audit-trail row by the GM (admin audit page), not one per run.
+    audit = [e for e in game.events if e.description == AUDIT_DESCRIPTION]
+    assert [(e.action, e.user_id) for e in audit] == [("create", GM["id"])]
     # The game lists' open game: one row, still ahead, the player registered.
     open_game = db_session.query(Game).filter_by(slug=OPEN_GAME_SLUG).one()
     assert seeded["openGame"]["slug"] == OPEN_GAME_SLUG

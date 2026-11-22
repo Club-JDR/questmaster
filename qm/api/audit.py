@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from flask import Blueprint, request
 
 from core.exceptions import ValidationError
+from core.models import GameEvent
 from core.services.app_log import AppLogService
 from core.services.game_event import GameEventService
 from qm.api.auth import api_permission_required
@@ -18,6 +19,15 @@ game_event_service = GameEventService()
 
 #: Levels the log filter accepts, in increasing severity.
 LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
+
+
+def _game_event_dict(event: GameEvent) -> dict:
+    """A game event for the audit trail: who acted (public) and on which game."""
+    return {
+        **event.to_dict(),
+        "user": event.user.to_public_dict() if event.user else None,
+        "game": {"id": event.game.id, "slug": event.game.slug, "name": event.game.name},
+    }
 
 
 def _search_arg() -> str | None:
@@ -92,12 +102,13 @@ def list_game_events():
         search: Matched against the action, the description, the game slug and the user.
 
     Returns:
-        Paginated JSON envelope of game events.
+        Paginated JSON envelope of game events, each with its ``user`` (public,
+        or null) and its ``game`` (id, slug, name).
     """
     page, per_page = parse_pagination_args()
     pagination = game_event_service.list_paginated(
         page=page, per_page=per_page, search=_search_arg()
     )
     return paginated_response(
-        [event.to_dict() for event in pagination.items], pagination.total, page, per_page
+        [_game_event_dict(event) for event in pagination.items], pagination.total, page, per_page
     )

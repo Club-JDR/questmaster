@@ -622,6 +622,33 @@ components:
         user_id: "234567890123456789"
         user: {id: "234567890123456789", name: Jadow, avatar: /static/img/avatar.webp}
 
+    AuditGameEvent:
+      description: A game event in the audit trail across all games, with its game
+      allOf:
+        - $ref: "#/components/schemas/GameEvent"
+        - type: object
+          required: [game]
+          properties:
+            game:
+              type: object
+              required: [id, slug, name]
+              properties:
+                id:
+                  type: integer
+                slug:
+                  type: string
+                name:
+                  type: string
+      example:
+        id: 9051
+        timestamp: "2026-11-14T08:12:44+00:00"
+        action: register
+        game_id: 412
+        description: Inscription de Jadow.
+        user_id: "234567890123456789"
+        user: {id: "234567890123456789", name: Jadow, avatar: /static/img/avatar.webp}
+        game: {id: 412, slug: la-nuit-des-masques, name: La Nuit des masques}
+
     SystemTally:
       type: object
       description: Someone's experience with a system, the game being viewed left out
@@ -5499,7 +5526,7 @@ paths:
                       items:
                         type: array
                         items:
-                          $ref: "#/components/schemas/GameEvent"
+                          $ref: "#/components/schemas/AuditGameEvent"
         "403":
           $ref: "#/components/responses/Forbidden"
 
