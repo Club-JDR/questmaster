@@ -126,13 +126,20 @@ def get_media(media_id):
         media_id: Media ID.
 
     Returns:
-        JSON media with ``references``.
+        JSON media with ``references`` and who uploaded it (``uploaded_by``).
 
     Raises:
         NotFoundError: If the media does not exist.
     """
     media = media_service.get(media_id)
-    return jsonify({**_media_dict(media), "references": media_service.count_references(media_id)})
+    uploader = media.uploaded_by
+    return jsonify(
+        {
+            **_media_dict(media),
+            "references": media_service.count_references(media_id),
+            "uploaded_by": uploader.to_public_dict() if uploader is not None else None,
+        }
+    )
 
 
 @media_bp.route("/<int:media_id>/", methods=["PATCH"])

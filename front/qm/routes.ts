@@ -396,4 +396,16 @@ export const routes: RouteRecordRaw[] = [
     component: () => import("./pages/admin/SiteRedirectsAdminPage.vue"),
     meta: { title: "Redirections du site – Admin", requiresAuth: true, admin: { permission: "site.edit" } },
   },
+  {
+    path: "/admin/media/",
+    name: "admin-media",
+    component: () => import("./pages/admin/MediaAdminPage.vue"),
+    meta: { title: "Médiathèque – Admin", requiresAuth: true, admin: { permission: "media.upload" } },
+  },
+  {
+    path: "/admin/media/:id(\\d+)/edit",
+    name: "admin-edit-media",
+    component: () => import("./pages/admin/MediaFormPage.vue"),
+    meta: { title: "Média – Admin", requiresAuth: true, admin: { permission: "media.upload" } },
+  },
 ];

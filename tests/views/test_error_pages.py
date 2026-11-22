@@ -4,12 +4,12 @@ def test_404(client):
 
 
 def test_403(client):
-    response = client.get("/admin/media/")
+    response = client.get("/admin/charte/")
     assert response.status_code == 403
 
 
 def test_403_returns_json_when_requested(client):
-    response = client.get("/admin/media/", headers={"Accept": "application/json"})
+    response = client.get("/admin/charte/", headers={"Accept": "application/json"})
     assert response.status_code == 403
     data = response.get_json()
     assert data["code"] == "UNAUTHORIZED"
@@ -21,7 +21,7 @@ def test_403_admin_model_view_returns_json(client):
         sess["user_id"] = "some_user"
         sess["is_admin"] = False
 
-    response = client.get("/admin/media/", headers={"Accept": "application/json"})
+    response = client.get("/admin/charte/", headers={"Accept": "application/json"})
     assert response.status_code == 403
     data = response.get_json()
     assert data["code"] == "UNAUTHORIZED"

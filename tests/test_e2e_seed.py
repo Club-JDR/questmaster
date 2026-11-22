@@ -1,6 +1,7 @@
 """Tests for the E2E fixture command (``qm/e2e.py``, ``QM_E2E=1`` only)."""
 
 import json
+from uuid import uuid4
 
 from config.constants import DISCORD_CATEGORY_AUTO_THRESHOLD_DEFAULT
 from core.models import (
@@ -8,6 +9,7 @@ from core.models import (
     DiscordTask,
     Game,
     Infraction,
+    Media,
     Page,
     PermissionGrant,
     Post,
@@ -152,6 +154,14 @@ def test_seed_opens_admin_sessions_and_forgets_admin_rows(test_app, db_session):
             Page(title=f"{ADMIN_ROW_PREFIX}page", slug="e2e-admin-page"),
             Post(title=f"{ADMIN_ROW_PREFIX}article", slug="e2e-admin-article"),
             Redirect(source_path=f"{ADMIN_REDIRECT_PREFIX}old/", target_url="/", status_code=301),
+            Media(
+                original_name="e2e.pdf",
+                path=f"e2e/{uuid4().hex}.pdf",
+                mime="application/pdf",
+                kind="document",
+                size=3,
+                alt_text=f"{ADMIN_ROW_PREFIX}document",
+            ),
         ]
     )
     db_session.flush()
@@ -172,6 +182,7 @@ def test_seed_opens_admin_sessions_and_forgets_admin_rows(test_app, db_session):
         assert (
             db_session.query(model).filter(model.title.startswith(ADMIN_ROW_PREFIX)).count() == 0
         )
+    assert db_session.query(Media).filter(Media.alt_text.startswith(ADMIN_ROW_PREFIX)).count() == 0
     assert (
         db_session.query(Redirect)
         .filter(Redirect.source_path.startswith(ADMIN_REDIRECT_PREFIX))

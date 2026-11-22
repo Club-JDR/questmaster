@@ -3,7 +3,7 @@
 QuestMaster ships a custom administration panel mounted at **`/admin/`**, built with the
 same DaisyUI + Tailwind layout as the rest of the app (it replaced the legacy Flask-Admin
 panel). It is moving to the Vue front section by section: the dashboard, **Annonces** (the raw games editor), **Événements**,
-**Systèmes**, **VTTs**, **Badges** (with a user's badges), **Utilisateurs** (with a user's games), **Modération**, **Pages**, **Actualités** (with the redirections), **Catégories (salons)**, **Messages Discord**, **Tâches
+**Systèmes**, **VTTs**, **Badges** (with a user's badges), **Utilisateurs** (with a user's games), **Modération**, **Pages**, **Actualités** (with the redirections), **Médiathèque**, **Catégories (salons)**, **Messages Discord**, **Tâches
 Discord**, **Permissions**, **Paramètres**, **Audit des annonces** and **Journaux applicatifs** are front pages (`front/qm/pages/admin/`, in the admin shell
 `AdminShell.vue`) on the admin API; every other section is still a thin Flask view in
 `qm/views/admin/`. Both delegate to the same [service layer](architecture/services.md) — no
@@ -55,7 +55,7 @@ unlocks a section for a delegated user (— = admins only).
 | Discord | Tâches Discord | `/admin/discord/tasks/` | `discord_task.manage` | The Discord outbox queue: pending, failed, done and cancelled tasks (`?status=`); retry or cancel one (see below) (Vue front) |
 | Site | Pages | `/admin/site/pages/` | `site.edit` | Public site pages (one level of sub-pages), with redirections at `/admin/site/redirects/` (see [Public site content](#public-site-content)) (Vue front) |
 | Site | Actualités | `/admin/site/posts/` | `site.edit` | Public site news articles (Vue front) |
-| Site | Médiathèque | `/admin/media/` | `media.upload` | Upload, describe and delete images and PDFs used by the site, systems and VTTs |
+| Site | Médiathèque | `/admin/media/` | `media.upload` | Upload, describe and delete images and PDFs used by the site, systems and VTTs (Vue front; `POST /api/v1/media/`, multipart) |
 | Site | Charte graphique | `/admin/charte/` | `site.edit` | Read-only Club JDR design system reference: palette, fonts, live light/dark theme samples, measured contrast pairs, frosted surfaces, logos |
 | Système | Permissions | `/admin/permissions/` | `permissions.manage` | Grant/revoke granular admin capabilities to Discord roles or users (RBAC, see below) (Vue front) |
 | Système | Paramètres | `/admin/settings/` | — | Runtime configuration overrides and operational settings (see below) (Vue front) |

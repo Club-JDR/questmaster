@@ -5398,13 +5398,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The media, with `references` */
+                /** @description The media, with `references` and `uploaded_by` */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Media"];
+                        "application/json": components["schemas"]["Media"] & {
+                            uploaded_by: components["schemas"]["PublicUser"] | null;
+                        };
                     };
                 };
                 403: components["responses"]["Forbidden"];

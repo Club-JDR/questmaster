@@ -35,6 +35,7 @@ from core.models import (
     GameEvent,
     GameSession,
     Infraction,
+    Media,
     Page,
     PermissionGrant,
     Post,
@@ -49,6 +50,7 @@ from core.models import (
 from core.models.trophy import UserTrophy
 from core.services.api_auth import ApiAuthService
 from core.services.game import GameService
+from core.services.media import MediaService
 from core.services.setting import (
     CATEGORY_AUTO_THRESHOLD_KEY,
     CATEGORY_NAME_TEMPLATES_KEY,
@@ -94,7 +96,7 @@ BADGES = (  # (user, badge, quantity): who ranks where on the global leaderboard
 # The GM's sessions (the game page scenarios logged in as the GM).
 GM_SESSIONS = 16
 # The admin's sessions (the admin scenarios).
-ADMIN_SESSIONS = 32
+ADMIN_SESSIONS = 48
 # Prefix of the output line Playwright reads (app logs may share stdout).
 OUTPUT_PREFIX = "E2E_SESSION="
 # Long enough for a CI run; the seed is re-run before each suite anyway.
@@ -346,6 +348,11 @@ def _delete_admin_rows() -> None:
     db.session.query(Redirect).filter(
         Redirect.source_path.startswith(ADMIN_REDIRECT_PREFIX)
     ).delete(synchronize_session=False)
+    # Through the service: the files go too. Pages and posts that used them are gone above.
+    db.session.flush()
+    media_service = MediaService()
+    for media in db.session.query(Media).filter(Media.alt_text.startswith(ADMIN_ROW_PREFIX)).all():
+        media_service.delete(media.id)
 
 
 def _prime_discord_caches() -> None:

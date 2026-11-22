@@ -9,7 +9,8 @@
  * a member found, renamed and marked inactive, warned (then the infraction
  * corrected and deleted), the site viewed as them,
  * a site page drafted, published, filed under no parent and deleted, a
- * redirection added and removed, the raw games editor (a member refused as a player, the game saved
+ * redirection added and removed, an image uploaded, described and deleted,
+ * the raw games editor (a member refused as a player, the game saved
  * unchanged), a post channel added and removed (sending writes to Discord:
  * tests/api/test_admin_discord_messages_live.py runs it on the Discord test
  * server), the settings saved unchanged and a cache cleared (a changed setting would
@@ -373,6 +374,35 @@ test.describe("as an admin", () => {
     await expect(page.getByRole("link", { name: title, exact: true })).toHaveCount(0);
   });
 
+  test("uploads an image, describes it and deletes it", async ({ page }) => {
+    const alt = uniqueName("Image");
+    // A 1×1 PNG: enough for the library (converted to WebP).
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    await page.goto("/admin/media/");
+    await loaded(page);
+    await page.getByLabel("Fichier").setInputFiles({ name: "e2e.png", mimeType: "image/png", buffer: png });
+    await page.getByLabel("Texte alternatif", { exact: true }).fill(alt);
+    await page.getByRole("button", { name: "Téléverser" }).click();
+    // The first conversion after the stack starts loads the image codecs (a few seconds).
+    await expect(page.getByText("Fichier ajouté à la médiathèque.")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("e2e.png");
+    await expect(page.getByRole("img", { name: alt })).toBeVisible();
+    await expectAccessible(page);
+
+    const description = page.locator("#description-form");
+    await description.getByLabel("Texte alternatif").fill(`${alt} corrigée`);
+    await description.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Description enregistrée.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Supprimer le fichier" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await expect(page.getByText("Média supprimé.")).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/media\/$/);
+  });
+
   test("adds a site redirection and removes it", async ({ page }) => {
     const source = `/e2e-admin-${Date.now().toString(36)}/`;
     await page.goto("/admin/site/redirects/");
@@ -459,7 +489,13 @@ test.describe("as an admin", () => {
     badges: ({ admin }) => ["/admin/trophies/", "/admin/trophies/new", `/admin/users/${admin.id}/trophies`],
     audit: () => ["/admin/game-events/", "/admin/app-logs/"],
     system: () => ["/admin/permissions/", "/admin/settings/", "/admin/games/"],
-    site: () => ["/admin/site/pages/", "/admin/site/posts/", "/admin/site/posts/new", "/admin/site/redirects/"],
+    site: () => [
+      "/admin/site/pages/",
+      "/admin/site/posts/",
+      "/admin/site/posts/new",
+      "/admin/site/redirects/",
+      "/admin/media/",
+    ],
     users: ({ member }) => ["/admin/users/", `/admin/users/${member.id}/edit`, "/admin/infractions/"],
     // The category's edit page is checked by its scenario, which then deletes it.
     discord: () => [

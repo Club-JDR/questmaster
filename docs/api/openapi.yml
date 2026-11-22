@@ -6239,11 +6239,19 @@ paths:
         - $ref: "#/components/parameters/MediaId"
       responses:
         "200":
-          description: The media, with `references`
+          description: The media, with `references` and `uploaded_by`
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Media"
+                allOf:
+                  - $ref: "#/components/schemas/Media"
+                  - type: object
+                    required: [references, uploaded_by]
+                    properties:
+                      uploaded_by:
+                        oneOf:
+                          - $ref: "#/components/schemas/PublicUser"
+                          - type: "null"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":

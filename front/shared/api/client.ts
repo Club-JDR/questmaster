@@ -162,12 +162,14 @@ function buildUrl(
 async function send(url: string, init: { method?: string; body?: unknown } = {}): Promise<Response> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-  if (init.body !== undefined) headers["Content-Type"] = "application/json";
+  // A FormData body (an upload) sets its own multipart Content-Type.
+  const form = init.body instanceof FormData;
+  if (init.body !== undefined && !form) headers["Content-Type"] = "application/json";
   return fetch(url, {
     method: init.method ?? "GET",
     headers,
     credentials: "omit",
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    body: init.body === undefined ? undefined : form ? (init.body as FormData) : JSON.stringify(init.body),
   });
 }
 
@@ -271,6 +273,19 @@ export async function apiSend<M extends WriteMethod, P extends WritePath<M>>(
   const response = await authorizedSend(url, { method: method.toUpperCase(), body });
   if (response.status === 204) return undefined as WriteResponse<P, M>;
   return (await response.json()) as WriteResponse<P, M>;
+}
+
+/**
+ * Upload a file to the media library (`POST /media/`, `multipart/form-data`),
+ * the API's only non-JSON body.
+ *
+ * @param form - `file`, `alt_text` and `is_decorative` (`"true"`).
+ * @returns The new media.
+ * @throws {ApiError} On a non-2xx answer.
+ */
+export async function apiUpload(form: FormData): Promise<Schemas["Media"]> {
+  const response = await authorizedSend(buildUrl("/media/"), { method: "POST", body: form });
+  return (await response.json()) as Schemas["Media"];
 }
 
 /**

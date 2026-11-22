@@ -16,7 +16,7 @@ from tests.factories import (
 # Admin list routes still on Jinja that should be gated and render for admins
 # (the dashboard and the migrated sections are front pages: tests/views/test_front.py).
 ADMIN_LIST_ROUTES = [
-    "/admin/media/",
+    "/admin/charte/",
 ]
 
 
@@ -38,12 +38,12 @@ def test_admin_requires_admin_user(client):
         sess["user_id"] = "test_user"
         sess["is_admin"] = False
 
-    response = client.get("/admin/media/", follow_redirects=True)
+    response = client.get("/admin/charte/", follow_redirects=True)
     assert response.status_code == 403
 
 
 @pytest.mark.parametrize(
-    ("path", "lookups"), [("/admin/media/", "off"), ("/api/v1/health/", "cached")]
+    ("path", "lookups"), [("/admin/charte/", "off"), ("/api/v1/health/", "cached")]
 )
 def test_admin_requests_skip_discord_profile_lookups(test_app, path, lookups):
     from contextlib import suppress
@@ -112,36 +112,30 @@ def _delegated_client(test_app, permissions):
 
 
 def test_delegated_user_reaches_granted_section(test_app, db_session):
-    """A non-admin with media.upload can open the media library."""
-    client = _delegated_client(test_app, ["media.upload"])
-    assert client.get("/admin/media/").status_code == 200
-
-
-def test_delegated_user_blocked_from_other_section(test_app, db_session):
-    """A non-admin with only media.upload is blocked from the charte."""
-    client = _delegated_client(test_app, ["media.upload"])
-    assert client.get("/admin/charte/").status_code == 403
+    """A non-admin with site.edit can open the charte."""
+    client = _delegated_client(test_app, ["site.edit"])
+    assert client.get("/admin/charte/").status_code == 200
 
 
 def test_user_without_grants_bounced_from_admin(test_app, db_session):
     """A logged-in user with no grants cannot reach the admin panel at all."""
     client = _delegated_client(test_app, [])
-    assert client.get("/admin/media/").status_code == 403
+    assert client.get("/admin/charte/").status_code == 403
 
 
 def test_delegated_sidebar_lists_only_granted_sections(test_app, db_session):
     """The admin sidebar for a delegated user shows only their sections."""
-    client = _delegated_client(test_app, ["media.upload"])
-    body = client.get("/admin/media/").data.decode()
-    assert 'href="/admin/media/"' in body
+    client = _delegated_client(test_app, ["site.edit"])
+    body = client.get("/admin/charte/").data.decode()
+    assert 'href="/admin/charte/"' in body
     assert 'href="/admin/systems/"' not in body
     assert 'href="/admin/settings/"' not in body
 
 
 def test_delegated_menu_shows_only_groups_with_sections(test_app, db_session):
     """Groups without any granted section are hidden from a delegated user."""
-    client = _delegated_client(test_app, ["media.upload"])
-    body = client.get("/admin/media/").data.decode()
+    client = _delegated_client(test_app, ["site.edit"])
+    body = client.get("/admin/charte/").data.decode()
     assert '<li class="menu-title">Site</li>' in body
     assert '<li class="menu-title">Parties</li>' not in body
     assert '<li class="menu-title">Communauté</li>' not in body

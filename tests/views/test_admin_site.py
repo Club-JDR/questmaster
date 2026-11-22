@@ -1,18 +1,12 @@
-"""Tests for the admin sections of the public site still on Jinja: media, charte."""
+"""Tests for the admin section of the public site still on Jinja: the charte."""
 
-import os
 from io import BytesIO
 from unittest.mock import patch
 
 import pytest
 from PIL import Image
 
-from core.models import Media
-from core.services.media import MediaService
 from tests.constants import TEST_ADMIN_USER_ID, TEST_REGULAR_USER_ID
-from tests.factories import MediaFactory, PageFactory
-
-SITE_LIST_ROUTES = ["/admin/media/"]
 
 
 def _client(test_app, user_id, *, is_admin=False, permissions=()):
@@ -44,92 +38,11 @@ def _png(size=(400, 300)):
 # -- Access ------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("path", SITE_LIST_ROUTES)
-def test_site_sections_render_for_admin(admin, db_session, path):
-    assert admin.get(path).status_code == 200
-
-
-@pytest.mark.parametrize("path", SITE_LIST_ROUTES)
-def test_site_sections_blocked_without_permission(test_app, db_session, path):
-    client = _client(test_app, "delegate", permissions=["vtt.manage"])
-    assert client.get(path).status_code == 403
-
-
-def test_editor_does_not_reach_media(editor, db_session):
-    assert editor.get("/admin/media/").status_code == 403
-
-
 def test_sidebar_lists_site_sections_for_editor(editor, db_session):
     body = editor.get("/admin/charte/").data.decode()
     assert "/admin/site/pages/" in body
     assert "/admin/site/posts/" in body
-    assert "/admin/media/" not in body
-
-
-# -- Media -------------------------------------------------------------------
-
-
-@pytest.fixture
-def media_root(tmp_path):
-    with patch("qm.views.admin.media.media_service", MediaService(root=tmp_path)):
-        yield tmp_path
-
-
-def test_admin_uploads_image(admin, db_session, mock_csrf, media_root):
-    response = admin.post(
-        "/admin/media/upload",
-        data={"file": (BytesIO(_png()), "affiche.png"), "alt_text": "Affiche"},
-        content_type="multipart/form-data",
-    )
-
-    assert response.status_code == 302
-    media = (
-        db_session.query(Media)
-        .filter_by(original_name="affiche.png")
-        .order_by(Media.id.desc())
-        .first()
-    )
-    assert media is not None
-    assert (media_root / media.path).exists()
-
-
-def test_upload_above_global_form_limit_is_accepted(admin, db_session, mock_csrf, media_root):
-    # Random pixels do not compress: well above the 1 MB global request limit.
-    noise = Image.frombytes("RGB", (700, 700), os.urandom(700 * 700 * 3))
-    buffer = BytesIO()
-    noise.save(buffer, "PNG")
-    assert len(buffer.getvalue()) > 1024 * 1024
-
-    response = admin.post(
-        "/admin/media/upload",
-        data={"file": (BytesIO(buffer.getvalue()), "bruit.png"), "alt_text": "Bruit"},
-        content_type="multipart/form-data",
-    )
-
-    assert response.status_code == 302
-    assert "/admin/media/" in response.headers["Location"]
-    assert db_session.query(Media).filter_by(original_name="bruit.png").first() is not None
-
-
-def test_upload_rejects_svg_with_french_message(admin, db_session, mock_csrf, media_root):
-    response = admin.post(
-        "/admin/media/upload",
-        data={"file": (BytesIO(b"<svg onload='alert(1)'/>"), "x.svg"), "alt_text": "x"},
-        content_type="multipart/form-data",
-        follow_redirects=True,
-    )
-    assert "valide" in response.data.decode()
-
-
-def test_media_edit_and_delete_guard(admin, db_session, mock_csrf):
-    media = MediaFactory(db_session)
-    PageFactory(db_session, og_image_media_id=media.id)
-
-    assert "Utilisations" in admin.get(f"/admin/media/{media.id}/edit").data.decode()
-    response = admin.post(f"/admin/media/{media.id}/delete", follow_redirects=True)
-
-    assert "Ce média est utilisé" in response.data.decode()
-    assert db_session.get(Media, media.id) is not None
+    assert 'href="/admin/media/"' not in body
 
 
 # -- Charte graphique (design system) ----------------------------------------
