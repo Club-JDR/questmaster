@@ -1,0 +1,97 @@
+<script setup lang="ts">
+/**
+ * A member's moderation history (`/admin/infractions/user/<id>`,
+ * `moderation.manage`), and a new infraction against them, issued by the
+ * caller. A Discord id stays a string.
+ */
+import { computed, ref, watch } from "vue";
+import { useRoute } from "vue-router";
+
+import { apiGet, apiSend } from "@shared/api/client";
+import LoadStatus from "@shared/components/LoadStatus.vue";
+import { useResource } from "@shared/composables/useResource";
+
+import {
+  INFRACTION_ERRORS,
+  infractionBody,
+  toInfractionForm,
+  type Infraction,
+} from "../../admin/infractions";
+import { adminError, useDeletion, type ActionStatus } from "../../admin/lists";
+import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
+import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
+import InfractionFields from "../../components/admin/InfractionFields.vue";
+import InfractionsTable from "../../components/admin/InfractionsTable.vue";
+
+const route = useRoute();
+const userId = computed(() => String(route.params.id));
+
+const page = useResource(async () => {
+  const [user, infractions] = await Promise.all([
+    apiGet("/users/{userId}/", { userId: userId.value }),
+    apiGet("/users/{userId}/infractions/", { userId: userId.value }),
+  ]);
+  return { user, infractions };
+});
+const title = computed(() => (page.data.value ? `Infractions de ${page.data.value.user.name}` : "Infractions"));
+
+const form = ref(toInfractionForm(null));
+const busy = ref(false);
+const outcome = ref<ActionStatus | null>(null);
+
+async function create(): Promise<void> {
+  if (busy.value) return;
+  busy.value = true;
+  outcome.value = null;
+  try {
+    await apiSend("post", "/users/{userId}/infractions/", { userId: userId.value }, infractionBody(form.value));
+    outcome.value = { ok: true, message: "Infraction enregistrée." };
+    form.value = toInfractionForm(null);
+    await page.refresh();
+  } catch (error) {
+    outcome.value = { ok: false, message: adminError(error, INFRACTION_ERRORS, "Les informations saisies sont invalides.") };
+  } finally {
+    busy.value = false;
+  }
+}
+
+const deletion = useDeletion(
+  (infraction: Infraction) => apiSend("delete", "/infractions/{infractionId}/", { infractionId: infraction.id }),
+  page.refresh,
+  { done: "Infraction supprimée." },
+);
+// One message above the page: the last action's.
+watch(deletion.status, (status) => {
+  if (status) outcome.value = status;
+});
+</script>
+
+<template>
+  <AdminPageHeader :title="title" icon="ph-warning-octagon" />
+  <RouterLink to="/admin/infractions/" class="btn btn-ghost btn-sm gap-1 mb-4">
+    <i class="ph ph-arrow-left" aria-hidden="true"></i> Retour à la modération
+  </RouterLink>
+  <LoadStatus
+    :state="page.state.value"
+    loading="Chargement des infractions…"
+    not-found="Utilisateur introuvable."
+    failed="Impossible de charger les infractions."
+  />
+  <template v-if="page.data.value">
+    <AdminActionStatus :status="outcome" />
+    <div class="card bg-base-100 shadow-md mb-6 max-w-xl">
+      <form id="new-infraction" class="card-body space-y-3" @submit.prevent="create">
+        <h2 class="card-title text-base">
+          <i class="ph ph-plus-circle" aria-hidden="true"></i> Nouvelle infraction
+        </h2>
+        <InfractionFields v-model="form" />
+        <div class="flex justify-end pt-2">
+          <button type="submit" class="btn btn-primary gap-1" :disabled="busy">
+            <i class="ph ph-plus" aria-hidden="true"></i> Enregistrer
+          </button>
+        </div>
+      </form>
+    </div>
+    <InfractionsTable :infractions="page.data.value.infractions" :busy="deletion.busy.value" @delete="deletion.run" />
+  </template>
+</template>

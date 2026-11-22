@@ -74,6 +74,9 @@ FRONT_PATHS = (
     "/admin/users/",
     "/admin/users/<int:id>/edit",
     "/admin/users/<int:id>/games",
+    "/admin/infractions/",
+    "/admin/infractions/user/<int:id>",
+    "/admin/infractions/<int:id>/edit",
 )
 
 FRONT_INDEX = Path(__file__).resolve().parent.parent / "static" / "front" / "index.html"

@@ -7,6 +7,7 @@ from core.models import (
     Channel,
     DiscordTask,
     Game,
+    Infraction,
     PermissionGrant,
     SpecialEvent,
     System,
@@ -182,6 +183,7 @@ def test_seed_resets_the_member(test_app, db_session):
     _seed(test_app)
     member = db_session.get(User, MEMBER["id"])
     member.name, member.not_player_as_of, member.can_post_games = "Renommé", now_utc(), False
+    db_session.add(Infraction(user_id=member.id, reason="E2E", severity=1))
     db_session.flush()
 
     seeded = _seed(test_app)
@@ -193,3 +195,4 @@ def test_seed_resets_the_member(test_app, db_session):
         None,
         True,
     )
+    assert db_session.query(Infraction).filter_by(user_id=MEMBER["id"]).count() == 0

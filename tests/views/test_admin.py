@@ -15,13 +15,11 @@ from core.models import (
     DiscordMessage,
     Game,
     GameEvent,
-    Infraction,
 )
 from tests.constants import TEST_ADMIN_USER_ID
 from tests.factories import (
     DiscordMessageFactory,
     GameFactory,
-    InfractionFactory,
     UserFactory,
 )
 
@@ -30,7 +28,6 @@ from tests.factories import (
 ADMIN_LIST_ROUTES = [
     "/admin/games/",
     "/admin/discord/",
-    "/admin/infractions/",
 ]
 
 
@@ -112,125 +109,6 @@ def test_admin_view_requires_admin_user(client, path):
 def test_admin_view_accessible_to_admin(admin_client, db_session, path):
     response = admin_client.get(path)
     assert response.status_code == 200
-
-
-# -- Infractions (moderation) ------------------------------------------------
-
-
-@pytest.fixture
-def moderator_client(test_app, admin_user):
-    """Admin client whose session user is a real, persisted user.
-
-    Creating an infraction records ``admin_id`` (a FK to ``user``), so the
-    acting admin must exist in the database — unlike the string-id
-    ``admin_client``.
-    """
-    client = test_app.test_client()
-    with client.session_transaction() as sess:
-        sess["user_id"] = admin_user.id
-        sess["is_admin"] = True
-    return client
-
-
-def test_create_infraction(moderator_client, db_session, mock_csrf, admin_user):
-    user = UserFactory(db_session)
-    response = moderator_client.post(
-        f"/admin/infractions/user/{user.id}",
-        data={
-            "reason": "Propos déplacés",
-            "severity": "2",
-            "rule_article": "Art. 4",
-            "message_link": "https://discord.com/channels/1/2/3",
-        },
-    )
-    assert response.status_code == 302
-    created = db_session.query(Infraction).filter_by(user_id=user.id).first()
-    assert created is not None
-    assert created.reason == "Propos déplacés"
-    assert created.severity == 2
-    assert created.rule_article == "Art. 4"
-    assert created.admin_id == admin_user.id
-
-
-def test_create_infraction_note(moderator_client, db_session, mock_csrf):
-    user = UserFactory(db_session)
-    response = moderator_client.post(
-        f"/admin/infractions/user/{user.id}",
-        data={"reason": "Contexte utile pour plus tard", "severity": "0"},
-    )
-    assert response.status_code == 302
-    created = db_session.query(Infraction).filter_by(user_id=user.id).one()
-    assert created.severity == 0
-
-    page = moderator_client.get(f"/admin/infractions/user/{user.id}")
-    assert "badge-info" in page.get_data(as_text=True)
-
-
-def test_create_infraction_empty_reason_flashes(admin_client, db_session, mock_csrf):
-    user = UserFactory(db_session)
-    response = admin_client.post(
-        f"/admin/infractions/user/{user.id}",
-        data={"reason": "   ", "severity": "1"},
-        follow_redirects=True,
-    )
-    body = response.data.decode()
-    assert response.status_code == 200
-    assert db_session.query(Infraction).filter_by(user_id=user.id).count() == 0
-    assert "Une raison est requise." in body
-    assert "A reason is required." not in body
-
-
-def test_user_infractions_lists_only_that_user(admin_client, db_session):
-    user = InfractionFactory(db_session, reason="Ciblée").user_id
-    InfractionFactory(db_session, reason="Autre utilisateur")
-
-    resp = admin_client.get(f"/admin/infractions/user/{user}")
-
-    assert resp.status_code == 200
-    body = resp.get_data(as_text=True)
-    assert "Ciblée" in body
-    assert "Autre utilisateur" not in body
-
-
-def test_list_infractions_filters_by_severity(admin_client, db_session):
-    InfractionFactory(db_session, reason="Filtre-gravité note", severity=0)
-    InfractionFactory(db_session, reason="Filtre-gravité avertissement", severity=2)
-
-    resp = admin_client.get("/admin/infractions/?q=Filtre-gravité&severity=2")
-
-    body = resp.get_data(as_text=True)
-    assert "Filtre-gravité avertissement" in body
-    assert "Filtre-gravité note" not in body
-
-
-def test_list_infractions_ignores_unknown_severity(admin_client, db_session):
-    InfractionFactory(db_session, reason="Gravité-inconnue", severity=0)
-
-    resp = admin_client.get("/admin/infractions/?q=Gravité-inconnue&severity=99")
-
-    assert "Gravité-inconnue" in resp.get_data(as_text=True)
-
-
-def test_edit_infraction(admin_client, db_session, mock_csrf):
-    infraction = InfractionFactory(db_session, reason="Avant", severity=1)
-    admin_client.post(
-        f"/admin/infractions/{infraction.id}/edit",
-        data={"reason": "Après", "severity": "2"},
-    )
-    db_session.refresh(infraction)
-    assert infraction.reason == "Après"
-    assert infraction.severity == 2
-
-
-def test_delete_infraction(admin_client, db_session, mock_csrf):
-    infraction = InfractionFactory(db_session)
-    admin_client.post(f"/admin/infractions/{infraction.id}/delete")
-    assert db_session.get(Infraction, infraction.id) is None
-
-
-def test_user_infractions_unknown_user_redirects(admin_client):
-    resp = admin_client.get("/admin/infractions/user/000000000000000000")
-    assert resp.status_code == 302
 
 
 # -- Games -------------------------------------------------------------------
@@ -918,9 +796,9 @@ def test_delegated_user_reaches_granted_section(test_app, db_session):
 
 
 def test_delegated_user_blocked_from_other_section(test_app, db_session):
-    """A non-admin with only discord.send is blocked from the moderation."""
+    """A non-admin with only discord.send is blocked from the site pages."""
     client = _delegated_client(test_app, ["discord.send"])
-    assert client.get("/admin/infractions/").status_code == 403
+    assert client.get("/admin/site/pages/").status_code == 403
 
 
 def test_delegated_user_blocked_from_admin_only_section(test_app, db_session):

@@ -298,4 +298,22 @@ export const routes: RouteRecordRaw[] = [
     component: () => import("./pages/admin/UserGamesAdminPage.vue"),
     meta: { title: "Annonces d'un utilisateur – Admin", requiresAuth: true, admin: { permission: "users.view" } },
   },
+  {
+    path: "/admin/infractions/",
+    name: "admin-infractions",
+    component: () => import("./pages/admin/ModerationAdminPage.vue"),
+    meta: { title: "Modération – Admin", requiresAuth: true, admin: { permission: "moderation.manage" } },
+  },
+  {
+    path: "/admin/infractions/user/:id(\\d+)",
+    name: "admin-user-infractions",
+    component: () => import("./pages/admin/UserInfractionsPage.vue"),
+    meta: { title: "Infractions d'un utilisateur – Admin", requiresAuth: true, admin: { permission: "moderation.manage" } },
+  },
+  {
+    path: "/admin/infractions/:id(\\d+)/edit",
+    name: "admin-edit-infraction",
+    component: () => import("./pages/admin/InfractionFormPage.vue"),
+    meta: { title: "Infraction – Admin", requiresAuth: true, admin: { permission: "moderation.manage" } },
+  },
 ];

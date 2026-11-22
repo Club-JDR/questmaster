@@ -1,0 +1,69 @@
+<script setup lang="ts">
+/**
+ * Edit an infraction (`/admin/infractions/<id>/edit`, `moderation.manage`):
+ * the warned member and the moderator stay; saving goes back to the member's
+ * history.
+ */
+import { computed, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+
+import { apiGet, apiSend } from "@shared/api/client";
+import LoadStatus from "@shared/components/LoadStatus.vue";
+import { useResource } from "@shared/composables/useResource";
+
+import { INFRACTION_ERRORS, infractionBody, toInfractionForm } from "../../admin/infractions";
+import { adminError } from "../../admin/lists";
+import AdminFormFooter from "../../components/admin/AdminFormFooter.vue";
+import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
+import InfractionFields from "../../components/admin/InfractionFields.vue";
+import { flashOnNextPage } from "../../flash";
+
+const route = useRoute();
+const router = useRouter();
+const infractionId = computed(() => Number(route.params.id));
+
+const infraction = useResource(() => apiGet("/infractions/{infractionId}/", { infractionId: infractionId.value }));
+const form = ref(toInfractionForm(null));
+watch(infraction.data, (loaded) => {
+  if (loaded) form.value = toInfractionForm(loaded);
+});
+const history = computed(() =>
+  infraction.data.value ? `/admin/infractions/user/${infraction.data.value.user.id}` : "/admin/infractions/",
+);
+
+const busy = ref(false);
+const error = ref<string | null>(null);
+async function submit(): Promise<void> {
+  if (busy.value) return;
+  busy.value = true;
+  error.value = null;
+  try {
+    await apiSend("patch", "/infractions/{infractionId}/", { infractionId: infractionId.value }, infractionBody(form.value));
+    flashOnNextPage({ category: "success", message: "Infraction mise à jour." });
+    await router.push(history.value);
+  } catch (failure) {
+    error.value = adminError(failure, INFRACTION_ERRORS, "Les informations saisies sont invalides.");
+  } finally {
+    busy.value = false;
+  }
+}
+</script>
+
+<template>
+  <AdminPageHeader title="Modifier une infraction" icon="ph-warning-octagon" />
+  <LoadStatus
+    :state="infraction.state.value"
+    not-found="Infraction introuvable."
+    failed="Impossible de charger l'infraction."
+  />
+  <div v-if="infraction.data.value" class="card bg-base-100 shadow-md max-w-xl">
+    <form class="card-body space-y-3" @submit.prevent="submit">
+      <p class="text-sm text-base-content/70">
+        Utilisateur :
+        <RouterLink :to="history" class="link link-hover font-semibold">{{ infraction.data.value.user.name }}</RouterLink>
+      </p>
+      <InfractionFields v-model="form" />
+      <AdminFormFooter :error="error" :busy="busy" :cancel="history" />
+    </form>
+  </div>
+</template>

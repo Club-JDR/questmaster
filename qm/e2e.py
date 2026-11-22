@@ -34,6 +34,7 @@ from core.models import (
     Game,
     GameEvent,
     GameSession,
+    Infraction,
     PermissionGrant,
     SpecialEvent,
     System,
@@ -104,8 +105,12 @@ def _ensure_user(data: dict) -> User:
 
 
 def _reset_member() -> User:
-    """The member the admin users scenario renames and marks inactive, back as seeded."""
+    """The member the admin users scenario renames and marks inactive, back as seeded.
+
+    The moderation scenario warns it: its infractions go too.
+    """
     member = _ensure_user(MEMBER)
+    db.session.query(Infraction).filter_by(user_id=MEMBER["id"]).delete(synchronize_session=False)
     member.name, member.not_player_as_of, member.can_post_games = MEMBER["name"], None, True
     return member
 

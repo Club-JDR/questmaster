@@ -6,7 +6,8 @@
  * on, a Discord category corrected and no longer tracked (creating and
  * recounting write to Discord: tests/api/test_admin_categories_live.py
  * runs them on the Discord test server), a capability granted and revoked,
- * a member found, renamed and marked inactive, the site viewed as them,
+ * a member found, renamed and marked inactive, warned (then the infraction
+ * corrected and deleted), the site viewed as them,
  * the settings saved unchanged and a cache cleared (a changed setting would
  * reach the other suites), and a player refused. The rows it
  * creates are named `E2E Admin …` and deleted by each seed (`qm/e2e.py`).
@@ -281,6 +282,41 @@ test.describe("as an admin", () => {
     await expectAccessible(page);
   });
 
+  test("warns a member, corrects the infraction and deletes it", async ({ page }) => {
+    const { member } = seed();
+    await page.goto("/admin/infractions/");
+    await loaded(page);
+    await page.getByLabel("Modérer un utilisateur (ID, nom, pseudo)").fill(member.id);
+    await page.getByRole("button", { name: "Ouvrir" }).click();
+    // The users scenario may have renamed the member ("… renommé") already.
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(`Infractions de ${member.name}`);
+    await loaded(page);
+    await expect(page.getByText("Aucune infraction.")).toBeVisible();
+
+    await page.getByLabel("Raison / détail").fill("E2E Admin propos déplacés");
+    await page.getByLabel("Date (pour l'historique)").fill("2026-11-20T21:30");
+    await page.locator("#new-infraction").getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Infraction enregistrée.")).toBeVisible();
+    const row = page.getByRole("row").filter({ hasText: "E2E Admin propos déplacés" });
+    await expect(row).toContainText("2026-11-20 21:30");
+    await expect(row).toContainText("Rappel à l'ordre");
+    await expectAccessible(page);
+
+    await row.getByRole("link", { name: "Éditer l'infraction du 2026-11-20 21:30" }).click();
+    // The edit page, not the history's creation form (it also has a "Gravité").
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Modifier une infraction");
+    await loaded(page);
+    await page.getByLabel("Gravité").selectOption({ label: "Avertissement" });
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Infraction mise à jour.")).toBeVisible();
+    await expect(row).toContainText("Avertissement");
+
+    await row.getByRole("button", { name: "Supprimer l'infraction du 2026-11-20 21:30" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await expect(page.getByText("Infraction supprimée.")).toBeVisible();
+    await expect(row).toHaveCount(0);
+  });
+
   test("views the site as a member, then gets the admin's account back", async ({ page }) => {
     const { member, admin } = seed();
     await page.goto(`/admin/users/${member.id}/edit`);
@@ -333,7 +369,7 @@ test.describe("as an admin", () => {
     badges: ({ admin }) => ["/admin/trophies/", "/admin/trophies/new", `/admin/users/${admin.id}/trophies`],
     audit: () => ["/admin/game-events/", "/admin/app-logs/"],
     system: () => ["/admin/permissions/", "/admin/settings/"],
-    users: ({ member }) => ["/admin/users/", `/admin/users/${member.id}/edit`],
+    users: ({ member }) => ["/admin/users/", `/admin/users/${member.id}/edit`, "/admin/infractions/"],
     // The category's edit page is checked by its scenario, which then deletes it.
     discord: () => ["/admin/discord/tasks/", "/admin/channels/", "/admin/channels/new"],
   };
