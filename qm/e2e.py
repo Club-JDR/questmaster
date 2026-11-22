@@ -32,6 +32,7 @@ from core.models import (
     GameSession,
     SpecialEvent,
     System,
+    Trophy,
     User,
     UserSystemInterest,
     Vtt,
@@ -224,8 +225,12 @@ def _reset_gm_forms(gm: User) -> None:
 
 
 def _delete_admin_rows() -> None:
-    """Forget the systems, VTTs and events the admin scenarios created."""
-    for model in (System, Vtt, SpecialEvent):
+    """Forget the systems, VTTs, events and badges the admin scenarios created (and awarded)."""
+    badges = db.session.query(Trophy.id).filter(Trophy.name.startswith(ADMIN_ROW_PREFIX))
+    db.session.query(UserTrophy).filter(UserTrophy.trophy_id.in_(badges.scalar_subquery())).delete(
+        synchronize_session=False
+    )
+    for model in (System, Vtt, SpecialEvent, Trophy):
         db.session.query(model).filter(model.name.startswith(ADMIN_ROW_PREFIX)).delete(
             synchronize_session=False
         )

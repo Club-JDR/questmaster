@@ -46,7 +46,7 @@
         <a href="{{ url_for('admin.user_games', user_id=user.id) }}" class="btn btn-ghost btn-sm gap-1">
           <i class="ph ph-scroll" aria-hidden="true"></i> Voir les annonces
         </a>
-        <a href="{{ url_for('admin.user_trophies', user_id=user.id) }}" class="btn btn-ghost btn-sm gap-1">
+        <a href="/admin/users/{{ user.id }}/trophies" class="btn btn-ghost btn-sm gap-1">
           <i class="ph ph-medal" aria-hidden="true"></i> Voir les badges
         </a>
         {% if has_permission('moderation.manage') %}

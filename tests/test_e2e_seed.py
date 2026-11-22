@@ -2,7 +2,7 @@
 
 import json
 
-from core.models import Game, SpecialEvent, System, User, Vtt
+from core.models import Game, SpecialEvent, System, Trophy, User, UserTrophy, Vtt
 from core.services.api_auth import ApiAuthService
 from core.services.special_event import SpecialEventService
 from core.services.trophy import TrophyService
@@ -22,6 +22,7 @@ from qm.e2e import (
     SYSTEM_NAME,
     e2e_seed,
 )
+from tests.factories import UserFactory
 
 
 def _seed(test_app, *args: str) -> dict:
@@ -107,6 +108,10 @@ def test_seed_opens_admin_sessions_and_forgets_admin_rows(test_app, db_session):
             SpecialEvent(name=f"{ADMIN_ROW_PREFIX}événement"),
         ]
     )
+    badge = Trophy(name=f"{ADMIN_ROW_PREFIX}badge")
+    db_session.add(badge)
+    db_session.flush()
+    db_session.add(UserTrophy(user_id=UserFactory(db_session).id, trophy_id=badge.id, quantity=2))
     db_session.flush()
 
     seeded = _seed(test_app)
@@ -116,7 +121,7 @@ def test_seed_opens_admin_sessions_and_forgets_admin_rows(test_app, db_session):
     user, _issued = ApiAuthService().rotate(seeded["adminTokens"][0])
     user.refresh_roles()
     assert user.id == ADMIN["id"] and user.is_admin and not user.is_gm
-    for model in (System, Vtt, SpecialEvent):
+    for model in (System, Vtt, SpecialEvent, Trophy):
         assert db_session.query(model).filter(model.name.startswith(ADMIN_ROW_PREFIX)).count() == 0
     # Rolled back after the test, and ids restart at each run: leave no cached leaderboard.
     TrophyService.clear_leaderboard_cache()

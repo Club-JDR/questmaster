@@ -12,6 +12,7 @@ const GameFormPage = () => import("./pages/GameFormPage.vue");
 const SystemFormPage = () => import("./pages/admin/SystemFormPage.vue");
 const VttFormPage = () => import("./pages/admin/VttFormPage.vue");
 const SpecialEventFormPage = () => import("./pages/admin/SpecialEventFormPage.vue");
+const TrophyFormPage = () => import("./pages/admin/TrophyFormPage.vue");
 
 export const routes: RouteRecordRaw[] = [
   {
@@ -199,5 +200,29 @@ export const routes: RouteRecordRaw[] = [
       requiresAuth: true,
       admin: { permission: "special_event.manage" },
     },
+  },
+  {
+    path: "/admin/trophies/",
+    name: "admin-trophies",
+    component: () => import("./pages/admin/TrophiesAdminPage.vue"),
+    meta: { title: "Badges – Admin", requiresAuth: true, admin: { permission: "trophy.manage" } },
+  },
+  {
+    path: "/admin/trophies/new",
+    name: "admin-new-trophy",
+    component: TrophyFormPage,
+    meta: { title: "Nouveau badge – Admin", requiresAuth: true, admin: { permission: "trophy.manage" } },
+  },
+  {
+    path: "/admin/trophies/:id(\\d+)/edit",
+    name: "admin-edit-trophy",
+    component: TrophyFormPage,
+    meta: { title: "Badge – Admin", requiresAuth: true, admin: { permission: "trophy.manage" } },
+  },
+  {
+    path: "/admin/users/:id(\\d+)/trophies",
+    name: "admin-user-trophies",
+    component: () => import("./pages/admin/UserTrophiesAdminPage.vue"),
+    meta: { title: "Badges d'un membre – Admin", requiresAuth: true, admin: { permission: "trophy.manage" } },
   },
 ];

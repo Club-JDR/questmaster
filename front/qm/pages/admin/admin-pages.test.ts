@@ -11,6 +11,9 @@ import SpecialEventFormPage from "./SpecialEventFormPage.vue";
 import SpecialEventGamesPage from "./SpecialEventGamesPage.vue";
 import SystemFormPage from "./SystemFormPage.vue";
 import SystemsAdminPage from "./SystemsAdminPage.vue";
+import TrophiesAdminPage from "./TrophiesAdminPage.vue";
+import TrophyFormPage from "./TrophyFormPage.vue";
+import UserTrophiesAdminPage from "./UserTrophiesAdminPage.vue";
 
 const apiGet = vi.fn();
 const apiSend = vi.fn();
@@ -31,6 +34,7 @@ vi.mock("@shared/composables/useSession", () => ({
 const Blank = defineComponent({ render: () => h("p", "liste") });
 const SYSTEM = { permission: "system.manage" };
 const EVENT = { permission: "special_event.manage" };
+const TROPHY = { permission: "trophy.manage" };
 
 const ROUTES: RouteRecordRaw[] = [
   { path: "/admin/", component: Blank, meta: { admin: "panel" } },
@@ -41,6 +45,10 @@ const ROUTES: RouteRecordRaw[] = [
   { path: "/admin/special-events/new", component: SpecialEventFormPage, meta: { admin: EVENT } },
   { path: "/admin/special-events/:id(\\d+)/edit", component: SpecialEventFormPage, meta: { admin: EVENT } },
   { path: "/admin/special-events/:id(\\d+)/games", component: SpecialEventGamesPage, meta: { admin: EVENT } },
+  { path: "/admin/trophies/", component: TrophiesAdminPage, meta: { admin: TROPHY } },
+  { path: "/admin/trophies/new", component: TrophyFormPage, meta: { admin: TROPHY } },
+  { path: "/admin/trophies/:id(\\d+)/edit", component: TrophyFormPage, meta: { admin: TROPHY } },
+  { path: "/admin/users/:id(\\d+)/trophies", component: UserTrophiesAdminPage, meta: { admin: TROPHY } },
 ];
 
 /** The app's admin rendering: the page inside the admin shell. */
@@ -60,6 +68,13 @@ const SYSTEMS = [
   { id: 1, name: "Cthulhu", icon: "/static/cthulhu.webp", icon_media_id: null },
   { id: 2, name: "Donjons & Dragons", icon: null, icon_media_id: 42 },
 ];
+const TROPHIES = [
+  { id: 1, name: "Joueur·euse de one-shot", unique: false, icon: "/static/img/trophies/oneshot.webp" },
+  { id: 2, name: "Vétéran·e d'Halloween", unique: true, icon: null },
+  { id: 3, name: "Conteur·euse", unique: false, icon: null },
+];
+// A Discord id beyond Number's safe integers: must reach the API unchanged.
+const MEMBER_ID = "123456789012345678";
 const IMAGES = [{ id: 42, original_name: "dnd.png", alt_text: "Dé à vingt faces", thumbnail_url: "https://m/dnd-320.webp" }];
 
 beforeEach(() => {
@@ -73,6 +88,14 @@ beforeEach(() => {
       return { ...system, description: "Des *tentacules*", reference_url: null };
     }
     if (path === "/media/images/") return IMAGES;
+    if (path === "/trophies/") return TROPHIES;
+    if (path === "/trophies/{trophyId}/") return TROPHIES[0];
+    if (path === "/users/{userId}/") return { id: MEMBER_ID, name: "Alice" };
+    if (path === "/users/{userId}/trophies/")
+      return [
+        { trophy: TROPHIES[0], quantity: 4 },
+        { trophy: TROPHIES[1], quantity: 1 },
+      ];
     if (path === "/special-events/{id}/")
       return { id: 7, name: "Halloween", emoji: "🎃", color: 0xff8000, active: true };
     if (path === "/special-events/{id}/games/")
@@ -213,5 +236,122 @@ describe("special events", () => {
     expect(row.text()).toContain("2026-10-31 20:00");
     expect(row.find('a[href="/admin/games/5/edit"]').exists()).toBe(false);
     expect(row.find('a[href="/admin/users/9/games"]').exists()).toBe(false);
+  });
+});
+
+async function confirmDelete(wrapper: Awaited<ReturnType<typeof mountAt>>["wrapper"], name: string) {
+  await wrapper.get(`button[aria-label="Supprimer ${name}"]`).trigger("click");
+  const dialog = wrapper.findAll("dialog").find((each) => each.text().includes(`Supprimer ${name}`))!;
+  await dialog
+    .findAll("button")
+    .find((button) => button.text() === "Supprimer")!
+    .trigger("click");
+  await flushPromises();
+}
+
+describe("badges", () => {
+  beforeEach(() => {
+    session.user = { id: "1", is_admin: false, permissions: ["trophy.manage"] };
+  });
+
+  it("lists badges and says why a held one cannot be deleted", async () => {
+    apiSend.mockRejectedValueOnce(new ApiError(409, "RESOURCE_IN_USE", "x"));
+    const { wrapper } = await mountAt("/admin/trophies/");
+    const rows = wrapper.findAll("tbody tr");
+    expect(rows).toHaveLength(3);
+    expect(rows[1]!.text()).toContain("Unique");
+
+    await confirmDelete(wrapper, TROPHIES[0]!.name);
+
+    expect(apiSend).toHaveBeenCalledWith("delete", "/trophies/{trophyId}/", { trophyId: 1 });
+    expect(wrapper.get("[aria-live=polite]").text()).toContain("Des membres possèdent ce badge");
+  });
+
+  it("edits a badge, an empty icon saved as null", async () => {
+    const { wrapper, router } = await mountAt("/admin/trophies/1/edit");
+    expect((wrapper.get("#name").element as HTMLInputElement).value).toBe(TROPHIES[0]!.name);
+    await wrapper.get("#icon").setValue("  ");
+    await wrapper.get("#unique").setValue(true);
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenCalledWith("patch", "/trophies/{trophyId}/", { trophyId: 1 }, {
+      name: TROPHIES[0]!.name,
+      icon: null,
+      unique: true,
+    });
+    expect(router.currentRoute.value.path).toBe("/admin/trophies/");
+    expect(takePendingFlashes()).toEqual([{ category: "success", message: "Badge mis à jour." }]);
+  });
+
+  it("stays on the form when the name is taken", async () => {
+    apiSend.mockRejectedValueOnce(new ApiError(400, "VALIDATION_ERROR", "x", { field: "name" }));
+    const { wrapper, router } = await mountAt("/admin/trophies/new");
+    await wrapper.get("#name").setValue("Conteur·euse");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenCalledWith("post", "/trophies/", {}, { name: "Conteur·euse", icon: null, unique: false });
+    expect(router.currentRoute.value.path).toBe("/admin/trophies/new");
+    expect(wrapper.get("[aria-live=polite]").text()).toContain("Ce nom de badge existe déjà.");
+  });
+});
+
+describe("a user's badges", () => {
+  beforeEach(() => {
+    session.user = { id: "1", is_admin: false, permissions: ["trophy.manage"] };
+  });
+
+  it("offers only the badges the user does not hold, and awards one", async () => {
+    const { wrapper } = await mountAt(`/admin/users/${MEMBER_ID}/trophies`);
+    expect(wrapper.get("h1").text()).toBe("Badges de Alice");
+    expect(wrapper.findAll("#trophy_id option").map((option) => option.text())).toEqual(["Conteur·euse"]);
+
+    await wrapper.get("#quantity").setValue("2");
+    await wrapper.get("section form").trigger("submit");
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenCalledWith(
+      "put",
+      "/users/{userId}/trophies/{trophyId}/",
+      { userId: MEMBER_ID, trophyId: 3 },
+      { quantity: 2 },
+    );
+    expect(wrapper.get("[aria-live=polite]").text()).toContain("Badge attribué.");
+  });
+
+  it("sets a cumulative badge's quantity; a unique one has no quantity field", async () => {
+    const { wrapper } = await mountAt(`/admin/users/${MEMBER_ID}/trophies`);
+    expect(wrapper.find("#quantity-2").exists()).toBe(false);
+
+    await wrapper.get("#quantity-1").setValue("6");
+    await wrapper.get("#ut-1").trigger("submit");
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenCalledWith(
+      "put",
+      "/users/{userId}/trophies/{trophyId}/",
+      { userId: MEMBER_ID, trophyId: 1 },
+      { quantity: 6 },
+    );
+  });
+
+  it("takes a badge away after confirmation", async () => {
+    const { wrapper } = await mountAt(`/admin/users/${MEMBER_ID}/trophies`);
+    expect(wrapper.get("dialog").text()).toContain("Retirer ce badge à l'utilisateur ?");
+    await confirmDelete(wrapper, TROPHIES[1]!.name);
+
+    expect(apiSend).toHaveBeenCalledWith("delete", "/users/{userId}/trophies/{trophyId}/", {
+      userId: MEMBER_ID,
+      trophyId: 2,
+    });
+    expect(wrapper.get("[aria-live=polite]").text()).toContain("Badge retiré.");
+  });
+
+  it("says when the user does not exist", async () => {
+    apiGet.mockRejectedValueOnce(new ApiError(404, "NOT_FOUND", "nope"));
+    const { wrapper } = await mountAt("/admin/users/42/trophies");
+    expect(wrapper.text()).toContain("Utilisateur introuvable.");
+    expect(wrapper.find("table").exists()).toBe(false);
   });
 });

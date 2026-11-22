@@ -52,7 +52,7 @@
              class="btn btn-ghost btn-xs" aria-label="Annonces de l'utilisateur" title="Annonces">
             <i class="ph ph-scroll" aria-hidden="true"></i>
           </a>
-          <a href="{{ url_for('admin.user_trophies', user_id=user.id) }}"
+          <a href="/admin/users/{{ user.id }}/trophies"
              class="btn btn-ghost btn-xs" aria-label="Badges de l'utilisateur" title="Badges">
             <i class="ph ph-trophy" aria-hidden="true"></i>
           </a>

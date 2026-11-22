@@ -51,6 +51,23 @@ class TestTrophyDefinitions:
         assert deleted.status_code == 204
         assert db_session.get(Trophy, body["id"]) is None
 
+    def test_get(self, admin_api, db_session):
+        client, headers = admin_api
+        trophy = TrophyFactory(db_session)
+        response = client.get(f"/api/v1/trophies/{trophy.id}/", headers=headers)
+        assert response.status_code == 200
+        assert response.get_json()["name"] == trophy.name
+
+    def test_get_unknown_is_404(self, admin_api):
+        client, headers = admin_api
+        response = client.get("/api/v1/trophies/999999/", headers=headers)
+        assert response.status_code == 404
+
+    def test_get_requires_permission(self, api_client, player_headers, db_session):
+        trophy = TrophyFactory(db_session)
+        response = api_client.get(f"/api/v1/trophies/{trophy.id}/", headers=player_headers)
+        assert response.status_code == 403
+
     def test_name_too_long(self, admin_api):
         client, headers = admin_api
         response = client.post("/api/v1/trophies/", json={"name": "x" * 65}, headers=headers)

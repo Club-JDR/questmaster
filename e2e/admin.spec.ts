@@ -1,6 +1,7 @@
 /**
  * The admin on the Vue front: the dashboard and its sidebar, a system's
- * create → edit → delete, an event's colour and its games, and a player
+ * create → edit → delete, an event's colour and its games, a badge's life
+ * (created, awarded, its quantity set, taken away, deleted), and a player
  * refused. The rows it creates are named `E2E Admin …` and deleted by each
  * seed (`qm/e2e.py`). Every page is checked against WCAG 2.2 AA in both themes.
  */
@@ -94,24 +95,70 @@ test.describe("as an admin", () => {
     );
   });
 
-  for (const theme of ["light", "dark"] as const) {
-    test(`admin pages pass WCAG 2.2 AA (${theme})`, async ({ page }) => {
-      const { event } = seed();
-      await useTheme(page, theme);
-      for (const path of [
-        "/admin/",
-        "/admin/systems/",
-        "/admin/systems/new",
-        "/admin/vtts/",
-        "/admin/special-events/",
-        `/admin/special-events/${event.id}/games`,
-      ]) {
-        await page.goto(path);
-        await loaded(page);
-        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-        await expectAccessible(page);
-      }
-    });
+  test("creates a badge, awards it, changes its quantity, takes it away and deletes it", async ({ page }) => {
+    const { admin } = seed();
+    const name = uniqueName("Badge");
+    await page.goto("/admin/trophies/new");
+    await loaded(page);
+    await page.getByLabel("Nom", { exact: true }).fill(name);
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Badge créé.")).toBeVisible();
+
+    await page.goto(`/admin/users/${admin.id}/trophies`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Badges de ${admin.name}`);
+    await page.getByLabel("Badge", { exact: true }).selectOption({ label: name });
+    await page.getByLabel("Quantité", { exact: true }).fill("2");
+    await page.getByRole("button", { name: "Attribuer" }).click();
+    await expect(page.getByText("Badge attribué.")).toBeVisible();
+
+    await page.getByLabel(`Quantité de ${name}`, { exact: true }).fill("5");
+    await page.getByRole("button", { name: `Enregistrer la quantité de ${name}` }).click();
+    await expect(page.getByText("Badge mis à jour.")).toBeVisible();
+    await expect(page.getByLabel(`Quantité de ${name}`, { exact: true })).toHaveValue("5");
+
+    // A held badge cannot be deleted.
+    await page.goto(`/admin/trophies/?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Supprimer ${name}` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await expect(page.getByText("Des membres possèdent ce badge")).toBeVisible();
+
+    await page.goto(`/admin/users/${admin.id}/trophies`);
+    await page.getByRole("button", { name: `Supprimer ${name}` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await expect(page.getByText("Badge retiré.")).toBeVisible();
+
+    await page.goto(`/admin/trophies/?q=${encodeURIComponent(name)}`);
+    await page.getByRole("button", { name: `Supprimer ${name}` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await expect(page.getByText("Badge supprimé.")).toBeVisible();
+    await expect(page.getByRole("cell", { name, exact: true })).toHaveCount(0);
+  });
+
+  // One test per group of pages and theme: each page costs an axe run, so a
+  // single test over every admin page would outgrow the test timeout.
+  const PAGE_GROUPS: Record<string, (data: ReturnType<typeof seed>) => string[]> = {
+    "dashboard and reference data": ({ event }) => [
+      "/admin/",
+      "/admin/systems/",
+      "/admin/systems/new",
+      "/admin/vtts/",
+      "/admin/special-events/",
+      `/admin/special-events/${event.id}/games`,
+    ],
+    badges: ({ admin }) => ["/admin/trophies/", "/admin/trophies/new", `/admin/users/${admin.id}/trophies`],
+  };
+  for (const [group, paths] of Object.entries(PAGE_GROUPS)) {
+    for (const theme of ["light", "dark"] as const) {
+      test(`admin pages pass WCAG 2.2 AA: ${group} (${theme})`, async ({ page }) => {
+        await useTheme(page, theme);
+        for (const path of paths(seed())) {
+          await page.goto(path);
+          await loaded(page);
+          await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+          await expectAccessible(page);
+        }
+      });
+    }
   }
 });
 

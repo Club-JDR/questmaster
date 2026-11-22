@@ -3,7 +3,7 @@
 QuestMaster ships a custom administration panel mounted at **`/admin/`**, built with the
 same DaisyUI + Tailwind layout as the rest of the app (it replaced the legacy Flask-Admin
 panel). It is moving to the Vue front section by section: the dashboard, **Événements**,
-**Systèmes** and **VTTs** are front pages (`front/qm/pages/admin/`, in the admin shell
+**Systèmes**, **VTTs** and **Badges** (with a user's badges) are front pages (`front/qm/pages/admin/`, in the admin shell
 `AdminShell.vue`) on the admin API; every other section is still a thin Flask view in
 `qm/views/admin/`. Both delegate to the same [service layer](architecture/services.md) — no
 business logic lives in the admin pages.
@@ -48,7 +48,7 @@ unlocks a section for a delegated user (— = admins only).
 | Parties | VTTs | `/admin/vtts/` | `vtt.manage` | CRUD for virtual tabletops (icon picked from the media library) (Vue front) |
 | Communauté | Utilisateurs | `/admin/users/` | `users.view` | List users; edit display name and activity status; every user action (games, badges, moderation, view-as) from the edit page; superuser admins can [view-as](#view-as-user-impersonation) any other user |
 | Communauté | Modération | `/admin/infractions/` | `moderation.manage` | Moderation log (notes, reminders, warnings), filterable by severity; per-user history and new entries |
-| Communauté | Badges | `/admin/trophies/` | `trophy.manage` | CRUD for trophy **definitions** |
+| Communauté | Badges | `/admin/trophies/` | `trophy.manage` | CRUD for trophy **definitions**; a user's badges at `/admin/users/<id>/trophies` (Vue front) |
 | Discord | Catégories (salons) | `/admin/channels/` | `channel.manage` | Manage Discord channel categories — create, auto-provision, reconcile sizes (see below) |
 | Discord | Messages Discord | `/admin/discord/` | `discord.send` | Manage postable channels; compose, send, edit and delete Discord messages (see below) |
 | Discord | Tâches Discord | `/admin/discord/tasks/` | `discord_task.manage` | The Discord outbox queue: pending, failed, done and cancelled tasks; retry or cancel one (see below) |
@@ -69,13 +69,13 @@ Trophy management is split in two:
 
 - **Badges** (`/admin/trophies/`) manage trophy *definitions* (name, icon, and whether the
   trophy is `unique`).
-- A user's awarded trophies are managed from that **user's page** (`/admin/users/<id>/trophies`).
-  Each awarded trophy row has one-click **+1 / −1** quick actions:
-    - **+1** awards one more of the trophy (`TrophyService.award`).
-    - **−1** decrements the quantity, and **removes the record entirely when it would reach
-      0** (quantity never drops below 1).
-    - For trophies marked `unique=True`, the +1/−1 buttons are hidden and the row shows a
-      *Unique* badge instead — a unique trophy cannot be awarded more than once.
+- A user's awarded trophies are managed from **`/admin/users/<id>/trophies`** (linked from
+  the user's row and edit page): award a badge the user does not hold yet (with a quantity),
+  set the quantity of a cumulative one, or take one away. All three go through
+  `PUT`/`DELETE /users/<id>/trophies/<trophy_id>/` (`TrophyService.set_user_trophy`,
+  `delete_user_trophy`). A badge marked `unique=True` has no quantity field (it stays at 1).
+- A badge someone still holds cannot be deleted (409 `RESOURCE_IN_USE`): take it away from
+  them first.
 
 ## Game participants (players & spectators)
 

@@ -131,12 +131,24 @@ def _seed_trophies():
         },
     ]
 
+    added = False
     for trophy_data in trophies_to_ensure:
         trophy = db.session.get(Trophy, trophy_data["id"])
         if not trophy:
             new_trophy = Trophy(**trophy_data)
             db.session.add(new_trophy)
+            added = True
 
+    if added:
+        # Explicit ids leave the sequence behind: the next badge created from the
+        # admin would get id 1 and collide. Never moves it backwards.
+        db.session.flush()
+        db.session.execute(
+            db.text(
+                "SELECT setval('trophy_id_seq', GREATEST((SELECT MAX(id) FROM trophy),"
+                " (SELECT last_value FROM trophy_id_seq)))"
+            )
+        )
     db.session.commit()
 
 

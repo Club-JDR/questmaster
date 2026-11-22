@@ -19,8 +19,6 @@ from core.models import (
     GameEvent,
     Infraction,
     PermissionGrant,
-    Trophy,
-    UserTrophy,
 )
 from tests.constants import TEST_ADMIN_USER_ID
 from tests.factories import (
@@ -29,9 +27,7 @@ from tests.factories import (
     GameEventFactory,
     GameFactory,
     InfractionFactory,
-    TrophyFactory,
     UserFactory,
-    UserTrophyFactory,
 )
 
 # Admin list routes still on Jinja that should be gated and render for admins
@@ -39,7 +35,6 @@ from tests.factories import (
 ADMIN_LIST_ROUTES = [
     "/admin/users/",
     "/admin/games/",
-    "/admin/trophies/",
     "/admin/channels/",
     "/admin/game-events/",
     "/admin/app-logs/",
@@ -207,33 +202,6 @@ def test_edit_channel(admin_client, db_session, mock_csrf):
     assert channel.size == 42
 
 
-# -- Trophies (badges) -------------------------------------------------------
-
-
-def test_create_trophy(admin_client, db_session, mock_csrf):
-    response = admin_client.post(
-        "/admin/trophies/new", data={"name": "Hero of the Realm", "unique": "on", "icon": ""}
-    )
-    assert response.status_code == 302
-    trophy = db_session.query(Trophy).filter_by(name="Hero of the Realm").first()
-    assert trophy is not None
-    assert trophy.unique is True
-
-
-def test_delete_trophy(admin_client, db_session, mock_csrf):
-    trophy = TrophyFactory(db_session)
-    admin_client.post(f"/admin/trophies/{trophy.id}/delete")
-    assert db_session.get(Trophy, trophy.id) is None
-
-
-def test_delete_held_trophy_flashes_french_message(admin_client, db_session, mock_csrf):
-    trophy = TrophyFactory(db_session)
-    UserTrophyFactory(db_session, user_id=UserFactory(db_session).id, trophy_id=trophy.id)
-    response = admin_client.post(f"/admin/trophies/{trophy.id}/delete", follow_redirects=True)
-    assert "Des membres possèdent ce badge" in response.data.decode()
-    assert db_session.get(Trophy, trophy.id) is not None
-
-
 # -- Infractions (moderation) ------------------------------------------------
 
 
@@ -351,97 +319,6 @@ def test_delete_infraction(admin_client, db_session, mock_csrf):
 def test_user_infractions_unknown_user_redirects(admin_client):
     resp = admin_client.get("/admin/infractions/user/000000000000000000")
     assert resp.status_code == 302
-
-
-# -- User/trophy associations ------------------------------------------------
-
-
-def test_award_user_trophy(admin_client, db_session, mock_csrf):
-    trophy = TrophyFactory(db_session)
-    user = UserFactory(db_session)
-    response = admin_client.post(
-        f"/admin/users/{user.id}/trophies/award",
-        data={"trophy_id": str(trophy.id), "quantity": "3"},
-    )
-    assert response.status_code == 302
-    ut = db_session.get(UserTrophy, (user.id, trophy.id))
-    assert ut is not None
-    assert ut.quantity == 3
-
-
-def test_award_unique_trophy_rejects_duplicate(admin_client, db_session, mock_csrf):
-    trophy = TrophyFactory(db_session, unique=True)
-    user = UserFactory(db_session)
-    UserTrophyFactory(db_session, user_id=user.id, trophy_id=trophy.id, quantity=1)
-
-    response = admin_client.post(
-        f"/admin/users/{user.id}/trophies/award",
-        data={"trophy_id": str(trophy.id), "quantity": "1"},
-    )
-    # Validation error -> flashed and redirected, still a single row.
-    assert response.status_code == 302
-    rows = db_session.query(UserTrophy).filter_by(user_id=user.id, trophy_id=trophy.id).all()
-    assert len(rows) == 1
-
-
-def test_edit_user_trophy_quantity(admin_client, db_session, mock_csrf):
-    trophy = TrophyFactory(db_session)
-    user = UserFactory(db_session)
-    ut = UserTrophyFactory(db_session, user_id=user.id, trophy_id=trophy.id, quantity=1)
-    admin_client.post(f"/admin/users/{user.id}/trophies/{trophy.id}/edit", data={"quantity": "5"})
-    db_session.refresh(ut)
-    assert ut.quantity == 5
-
-
-def test_delete_user_trophy(admin_client, db_session, mock_csrf):
-    trophy = TrophyFactory(db_session)
-    user = UserFactory(db_session)
-    UserTrophyFactory(db_session, user_id=user.id, trophy_id=trophy.id, quantity=1)
-    admin_client.post(f"/admin/users/{user.id}/trophies/{trophy.id}/delete")
-    assert db_session.get(UserTrophy, (user.id, trophy.id)) is None
-
-
-# -- Trophy increment / decrement quick actions (Phase 2) --------------------
-
-
-def test_increment_user_trophy(admin_client, db_session, mock_csrf):
-    trophy = TrophyFactory(db_session)
-    user = UserFactory(db_session)
-    ut = UserTrophyFactory(db_session, user_id=user.id, trophy_id=trophy.id, quantity=1)
-    response = admin_client.post(f"/admin/users/{user.id}/trophies/{trophy.id}/increment")
-    assert response.status_code == 302
-    db_session.refresh(ut)
-    assert ut.quantity == 2
-
-
-def test_decrement_user_trophy_above_one(admin_client, db_session, mock_csrf):
-    trophy = TrophyFactory(db_session)
-    user = UserFactory(db_session)
-    ut = UserTrophyFactory(db_session, user_id=user.id, trophy_id=trophy.id, quantity=3)
-    response = admin_client.post(f"/admin/users/{user.id}/trophies/{trophy.id}/decrement")
-    assert response.status_code == 302
-    db_session.refresh(ut)
-    assert ut.quantity == 2
-
-
-def test_decrement_user_trophy_at_one_removes_record(admin_client, db_session, mock_csrf):
-    trophy = TrophyFactory(db_session)
-    user = UserFactory(db_session)
-    UserTrophyFactory(db_session, user_id=user.id, trophy_id=trophy.id, quantity=1)
-    response = admin_client.post(f"/admin/users/{user.id}/trophies/{trophy.id}/decrement")
-    assert response.status_code == 302
-    assert db_session.get(UserTrophy, (user.id, trophy.id)) is None
-
-
-def test_unique_trophy_hides_increment_buttons(admin_client, db_session):
-    trophy = TrophyFactory(db_session, unique=True)
-    user = UserFactory(db_session)
-    UserTrophyFactory(db_session, user_id=user.id, trophy_id=trophy.id, quantity=1)
-    response = admin_client.get(f"/admin/users/{user.id}/trophies")
-    assert response.status_code == 200
-    body = response.data.decode()
-    # The increment action for this unique pair must be absent from the page.
-    assert f"/admin/users/{user.id}/trophies/{trophy.id}/increment" not in body
 
 
 # -- Settings (config overrides) ---------------------------------------------
@@ -1196,10 +1073,10 @@ def test_discord_tasks_visible_to_delegated_user(test_app, db_session):
 def test_list_search_filters_results(admin_client, db_session, mock_csrf):
     """A simple list view filters rows by the ``q`` query parameter."""
     token = uuid4().hex[:10]
-    match = TrophyFactory(db_session, name=f"Matching {token}")
-    other = TrophyFactory(db_session, name=f"Unrelated {uuid4().hex[:10]}")
+    match = UserFactory(db_session, name=f"Matching {token}")
+    other = UserFactory(db_session, name=f"Unrelated {uuid4().hex[:10]}")
 
-    response = admin_client.get(f"/admin/trophies/?q={token}")
+    response = admin_client.get(f"/admin/users/?q={token}")
     body = response.data.decode()
 
     assert response.status_code == 200
@@ -1455,19 +1332,19 @@ def test_remove_post_channel(admin_client, db_session, mock_csrf):
 
 def test_list_search_no_match_shows_empty(admin_client, db_session):
     """Searching for a term with no matches renders the empty-state row."""
-    response = admin_client.get(f"/admin/trophies/?q=nomatch-{uuid4().hex}")
+    response = admin_client.get(f"/admin/users/?q=nomatch-{uuid4().hex}")
     assert response.status_code == 200
-    assert "Aucun badge." in response.data.decode()
+    assert "Aucun utilisateur." in response.data.decode()
 
 
 def test_list_paginates_and_preserves_search(admin_client, db_session, mock_csrf):
     """Results beyond one page are split, with search preserved across pages."""
     token = uuid4().hex[:10]
-    # 26 badges (> ADMIN_PAGE_SIZE of 25) so a second page is required.
+    # 26 users (> ADMIN_PAGE_SIZE of 25) so a second page is required.
     for i in range(26):
-        TrophyFactory(db_session, name=f"PageSys-{i:02d}-{token}")
+        UserFactory(db_session, name=f"PageSys-{i:02d}-{token}")
 
-    page_one = admin_client.get(f"/admin/trophies/?q={token}").data.decode()
+    page_one = admin_client.get(f"/admin/users/?q={token}").data.decode()
     # First page holds the first 25 (00–24), not the 26th (index 25).
     assert "PageSys-00-" in page_one
     assert "PageSys-25-" not in page_one
@@ -1475,7 +1352,7 @@ def test_list_paginates_and_preserves_search(admin_client, db_session, mock_csrf
     assert "page=2" in page_one
     assert f"q={token}" in page_one
 
-    page_two = admin_client.get(f"/admin/trophies/?q={token}&page=2").data.decode()
+    page_two = admin_client.get(f"/admin/users/?q={token}&page=2").data.decode()
     assert "PageSys-25-" in page_two
     assert "PageSys-00-" not in page_two
 
@@ -1493,17 +1370,6 @@ def test_game_events_search_spans_relationships(admin_client, db_session, defaul
     miss = admin_client.get(f"/admin/game-events/?q=absent-{uuid4().hex}")
     assert miss.status_code == 200
     assert b"Audit row" not in miss.data
-
-
-def test_user_trophies_page_lists_user_badges(admin_client, db_session, mock_csrf):
-    """The per-user badges page lists the trophies that user owns."""
-    user = UserFactory(db_session)
-    trophy = TrophyFactory(db_session)
-    UserTrophyFactory(db_session, user_id=user.id, trophy_id=trophy.id, quantity=1)
-
-    response = admin_client.get(f"/admin/users/{user.id}/trophies")
-    assert response.status_code == 200
-    assert trophy.name in response.data.decode()
 
 
 # -- Granular permissions (RBAC) ---------------------------------------------
@@ -1540,9 +1406,9 @@ def test_delegated_user_reaches_granted_section(test_app, db_session):
 
 
 def test_delegated_user_blocked_from_other_section(test_app, db_session):
-    """A non-admin with only app_log.view is blocked from the badges."""
+    """A non-admin with only app_log.view is blocked from the users."""
     client = _delegated_client(test_app, ["app_log.view"])
-    assert client.get("/admin/trophies/").status_code == 403
+    assert client.get("/admin/users/").status_code == 403
 
 
 def test_delegated_user_blocked_from_admin_only_section(test_app, db_session):

@@ -52,6 +52,23 @@ def create_trophy():
     return jsonify(trophy_service.create_trophy(**data).to_dict()), 201
 
 
+@trophies_bp.route("/trophies/<int:trophy_id>/", methods=["GET"])
+@api_permission_required(_PERMISSION)
+def get_trophy(trophy_id):
+    """Get a badge definition (the admin edit form's starting values).
+
+    Args:
+        trophy_id: Trophy ID.
+
+    Returns:
+        JSON trophy.
+
+    Raises:
+        NotFoundError: If the trophy does not exist.
+    """
+    return jsonify(trophy_service.get_by_id(trophy_id).to_dict())
+
+
 @trophies_bp.route("/trophies/<int:trophy_id>/", methods=["PATCH"])
 @api_permission_required(_PERMISSION)
 def update_trophy(trophy_id):

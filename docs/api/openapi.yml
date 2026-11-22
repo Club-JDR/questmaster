@@ -4615,6 +4615,22 @@ paths:
           $ref: "#/components/responses/Forbidden"
 
   /trophies/{trophyId}/:
+    get:
+      summary: Get a badge (`trophy.manage`)
+      tags: [Trophies]
+      parameters:
+        - $ref: "#/components/parameters/TrophyId"
+      responses:
+        "200":
+          description: The badge
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trophy"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
     patch:
       summary: Update a badge (`trophy.manage`)
       tags: [Trophies]
