@@ -1,13 +1,18 @@
 """Tests for the Discord HTTP-interactions endpoint."""
 
 import json
+import re
+from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
 from nacl.signing import SigningKey
 
+from qm.cli import SLASH_COMMANDS
 from tests.factories import GameFactory
+
+ROOT = Path(__file__).resolve().parents[2]
 
 ENDPOINT = "/discord/interactions"
 TIMESTAMP = "1700000000"
@@ -108,11 +113,13 @@ class TestCommandDispatch:
         assert response.get_json() == {"type": 1}
 
 
-class TestHelpPage:
-    def test_discord_commands_help_page_renders(self, client, db_session):
-        response = client.get("/aide/commandes-discord/")
-        body = response.data.decode()
-        assert response.status_code == 200
-        assert "Commandes Discord" in body
-        for command in ("/info", "/signaler", "/notifier", "/ajouter-session"):
-            assert command in body
+def test_every_slash_command_is_documented():
+    """The help page (``/aide/commandes-discord/``) lists exactly the registered commands.
+
+    The page is a Vue page with one ``<DiscordCommand name="...">`` row per command;
+    ``SLASH_COMMANDS`` is what ``flask sync-discord-commands`` registers on Discord.
+    """
+    page = (ROOT / "front" / "qm" / "pages" / "DiscordCommandsPage.vue").read_text("utf-8")
+    documented = re.findall(r'<DiscordCommand\s+name="([^"]+)"', page)
+
+    assert sorted(documented) == sorted(command["name"] for command in SLASH_COMMANDS)

@@ -1,0 +1,235 @@
+<script setup lang="ts">
+/**
+ * The Discord slash commands reference (`/aide/commandes-discord/`). Public and
+ * static. Every command registered by `flask sync-discord-commands`
+ * (`SLASH_COMMANDS` in qm/cli.py) has its row here: a Python test checks it.
+ */
+import DiscordCommand from "../components/help/DiscordCommand.vue";
+</script>
+
+<template>
+  <h1 class="text-center font-black text-2xl my-4">
+    <i class="ph ph-discord-logo" aria-hidden="true"></i> Commandes Discord
+  </h1>
+
+  <div class="max-w-3xl mx-auto space-y-6">
+    <p>
+      QuestMaster propose des <strong>commandes slash</strong> utilisables directement dans le salon
+      Discord de votre partie. Elles effectuent les mêmes actions que les boutons de la page de
+      l'annonce, sans quitter Discord. Les réponses du bot ne sont visibles que par vous ; les
+      effets (embed de signalement, annonce de session, notification) sont publiés dans le salon
+      comme depuis le site.
+    </p>
+
+    <div class="alert" role="note">
+      <i class="ph ph-info" aria-hidden="true"></i>
+      <span
+        >Les commandes doivent être lancées <strong>dans le salon de la partie</strong> concernée
+        (sauf <code>/badges</code>, <code>/signaler</code>, <code>/mon-agenda</code> et les
+        commandes d'administration, utilisables partout). Les dates s'écrivent au format
+        <code>JJ/MM/AAAA HH:MM</code> (ex. <code>31/12/2026 20:30</code>) et les durées sous la
+        forme <code>3h</code> ou <code>2h30</code>.</span
+      >
+    </div>
+
+    <section aria-labelledby="players-heading" class="space-y-2">
+      <h2 id="players-heading" class="font-bold text-xl mt-8">
+        <i class="ph ph-user" aria-hidden="true"></i> Pour les joueur·euses
+      </h2>
+
+      <DiscordCommand
+        name="info"
+        summary="Affiche un résumé de la partie du salon."
+        role="player"
+        :examples="['/info']"
+      >
+        Nom, lien de l'annonce, rôle (ou liste des joueur·euses), prochaine session et statut de la
+        partie associée au salon.
+      </DiscordCommand>
+
+      <DiscordCommand
+        name="signaler"
+        args="message"
+        summary="Signale un problème aux admins."
+        role="player"
+        scope="anywhere"
+        :examples="['/signaler message: Le lien FoundryVTT ne fonctionne plus']"
+      >
+        Utilisable partout. Dans le salon d'une partie, le signalement référence la partie (réservé
+        aux MJ, admins et joueur·euses inscrit·es), comme le bouton « Signaler » de la page de
+        l'annonce. Ailleurs, seuls votre nom et votre message sont transmis aux admins.
+      </DiscordCommand>
+
+      <DiscordCommand
+        name="badges"
+        args="[membre]"
+        summary="Affiche les badges d'un membre (les vôtres par défaut)."
+        role="player"
+        scope="anywhere"
+        :examples="['/badges', '/badges membre: @Loulou']"
+      >
+        Fonctionne dans n'importe quel salon. Sans paramètre, affiche vos propres badges.
+      </DiscordCommand>
+
+      <DiscordCommand
+        name="mon-agenda"
+        summary="Affiche vos prochaines sessions."
+        role="player"
+        scope="anywhere"
+        :examples="['/mon-agenda']"
+      >
+        Fonctionne dans n'importe quel salon. Liste vos sessions à venir — MJ, joueur·euse et
+        spectateur·ice (parties suivies) confondues, mêmes données que le panneau « Mon agenda » du
+        site.
+      </DiscordCommand>
+    </section>
+
+    <section aria-labelledby="gms-heading" class="space-y-2">
+      <h2 id="gms-heading" class="font-bold text-xl mt-8">
+        <i class="ph ph-crown" aria-hidden="true"></i> Pour les MJs
+      </h2>
+
+      <DiscordCommand
+        name="notifier"
+        args="message"
+        summary="Notifie les joueur·euses de la partie."
+        role="gm"
+        :examples="['/notifier message: Pensez à préparer vos fiches pour samedi !']"
+      >
+        Publie votre message dans le salon en mentionnant les joueur·euses de la partie.
+      </DiscordCommand>
+
+      <DiscordCommand
+        name="ajouter-session"
+        args="debut [duree] [fin]"
+        summary="Ajoute une session de jeu."
+        role="gm"
+        :examples="[
+          '/ajouter-session debut: 31/12/2026 20:30',
+          '/ajouter-session debut: 31/12/2026 20:30 duree: 2h30',
+          '/ajouter-session debut: 31/12/2026 20:30 fin: 31/12/2026 23:30',
+        ]"
+      >
+        La session est créée et annoncée dans le salon. Sans <code>duree</code> ni <code>fin</code>,
+        la durée de session configurée pour la partie est utilisée ; <code>fin</code> est
+        prioritaire sur <code>duree</code>.
+      </DiscordCommand>
+
+      <DiscordCommand
+        name="editer-session"
+        args="debut nouveau_debut [duree] [nouvelle_fin]"
+        summary="Déplace une session existante."
+        role="gm"
+        :examples="[
+          '/editer-session debut: 31/12/2026 20:30 nouveau_debut: 02/01/2027 20:30',
+          '/editer-session debut: 31/12/2026 20:30 nouveau_debut: 02/01/2027 20:30 duree: 4h',
+        ]"
+      >
+        La session est identifiée par sa date de début actuelle (<code>debut</code>). Sans
+        <code>duree</code> ni <code>nouvelle_fin</code>, sa durée actuelle est conservée.
+      </DiscordCommand>
+
+      <DiscordCommand
+        name="supprimer-session"
+        args="debut"
+        summary="Supprime une session."
+        role="gm"
+        :examples="['/supprimer-session debut: 31/12/2026 20:30']"
+      >
+        La session qui commence à cette date est supprimée et l'annulation est annoncée dans le
+        salon.
+      </DiscordCommand>
+
+      <DiscordCommand
+        name="inscrire"
+        args="membre"
+        summary="Inscrit un·e joueur·euse à la partie."
+        role="gm"
+        :examples="['/inscrire membre: @Riri']"
+      >
+        Équivalent de la page de gestion des joueur·euses : le membre est ajouté à la partie et
+        reçoit l'accès au salon. Le membre doit avoir le rôle joueur·euse sur le Discord.
+      </DiscordCommand>
+
+      <DiscordCommand
+        name="desinscrire"
+        args="membre"
+        summary="Désinscrit un·e joueur·euse de la partie."
+        role="gm"
+        :examples="['/desinscrire membre: @Fifi']"
+      >
+        Le membre est retiré de la liste des joueur·euses et perd l'accès au salon.
+      </DiscordCommand>
+
+      <DiscordCommand
+        name="ouvrir"
+        summary="Rouvre les inscriptions de l'annonce."
+        role="gm"
+        :examples="['/ouvrir']"
+      >
+        Repasse une annonce fermée au statut « ouverte » et met à jour son embed d'annonce.
+      </DiscordCommand>
+
+      <DiscordCommand
+        name="fermer"
+        summary="Ferme les inscriptions de l'annonce."
+        role="gm"
+        :examples="['/fermer']"
+      >
+        Passe une annonce ouverte au statut « fermée » et met à jour son embed d'annonce.
+      </DiscordCommand>
+
+      <DiscordCommand
+        name="publier"
+        summary="Publie l'annonce de la partie si elle ne l'est pas encore."
+        role="gm"
+        :examples="['/publier']"
+      >
+        Utile après une publication silencieuse : publie l'embed d'annonce de la partie du salon. Un
+        brouillon sans salon Discord se publie depuis le site.
+      </DiscordCommand>
+    </section>
+
+    <section aria-labelledby="admins-heading" class="space-y-2">
+      <h2 id="admins-heading" class="font-bold text-xl mt-8">
+        <i class="ph ph-shield-star" aria-hidden="true"></i> Pour les admins
+      </h2>
+
+      <DiscordCommand
+        name="avertir"
+        args="membre raison [gravite] [article] [lien]"
+        summary="Enregistre une infraction pour un membre."
+        role="admin"
+        scope="anywhere"
+        :examples="[
+          '/avertir membre: @Loulou raison: Spam dans #général',
+          '/avertir membre: @Loulou raison: Récidive gravite: Avertissement article: Article 3',
+        ]"
+      >
+        Équivalent de la page d'administration « Modération » : l'infraction est enregistrée dans
+        QuestMaster (rien n'est publié et le membre n'est pas notifié). Sans <code>gravite</code>,
+        un rappel à l'ordre est enregistré ; la gravité <code>Note</code> conserve une information
+        utile sans constituer une infraction. <code>article</code> et <code>lien</code> (vers le
+        post de modération) sont optionnels.
+      </DiscordCommand>
+
+      <DiscordCommand
+        name="infractions"
+        args="membre"
+        summary="Liste les infractions d'un membre."
+        role="admin"
+        scope="anywhere"
+        :examples="['/infractions membre: @Loulou']"
+      >
+        Affiche l'historique des infractions du membre (de la plus récente à la plus ancienne),
+        visible uniquement par vous.
+      </DiscordCommand>
+    </section>
+
+    <p>
+      Si une commande est lancée dans un salon qui n'est pas associé à une partie, le bot répond «
+      Ce salon n'est pas associé à une partie. ». Les commandes réservées aux MJ ou aux admins sont
+      refusées poliment aux autres membres — aucune action n'est effectuée.
+    </p>
+  </div>
+</template>

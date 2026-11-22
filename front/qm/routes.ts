@@ -126,6 +126,12 @@ export const routes: RouteRecordRaw[] = [
     component: () => import("./pages/VttsPage.vue"),
     meta: { title: "Virtual TableTops" },
   },
+  {
+    path: "/aide/commandes-discord/",
+    name: "discord-commands",
+    component: () => import("./pages/DiscordCommandsPage.vue"),
+    meta: { title: "Commandes Discord" },
+  },
   // ── Admin (in the admin shell, `meta.admin`; sections still on Jinja are plain links) ──
   {
     path: "/admin/",

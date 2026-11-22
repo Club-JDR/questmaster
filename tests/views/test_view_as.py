@@ -137,14 +137,15 @@ def test_logout_clears_impersonation_flag(real_admin_client, mock_csrf, mock_dis
 
 
 def test_banner_hidden_without_impersonation(logged_in_admin):
-    response = logged_in_admin.get("/aide/commandes-discord/")
+    # A page still rendered by Jinja (base.j2 carries the banner).
+    response = logged_in_admin.get("/page-qui-n-existe-pas/")
     assert "Revenir à mon compte" not in response.get_data(as_text=True)
 
 
 def test_banner_shown_while_impersonating(real_admin_client, mock_csrf, mock_discord_lookups):
     real_admin_client.post(f"/admin/view-as/{TEST_REGULAR_USER_ID}/")
 
-    response = real_admin_client.get("/aide/commandes-discord/")
+    response = real_admin_client.get("/page-qui-n-existe-pas/")
 
     body = response.get_data(as_text=True)
     assert "Revenir à mon compte" in body

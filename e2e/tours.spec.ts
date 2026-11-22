@@ -98,7 +98,8 @@ for (const device of ["desktop", "phone"] as const) {
 
 test("the Jinja pages' Aide menu starts the discovery tour", async ({ page }) => {
   await prepare(page, "desktop");
-  await page.goto("/aide/commandes-discord/");
+  // A page still rendered by Jinja: the 404 page.
+  await page.goto("/page-qui-n-existe-pas/");
   await page.locator("#helpMenu").click();
   await page.getByRole("link", { name: "Découvrir QuestMaster" }).click();
   await expect(page).toHaveURL("/");

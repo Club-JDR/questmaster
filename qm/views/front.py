@@ -47,6 +47,7 @@ FRONT_PATHS = (
     "/systemes/",
     "/systemes/<int:id>/",
     "/vtts/",
+    "/aide/commandes-discord/",
     "/admin/",
     "/admin/systems/",
     "/admin/systems/new",
