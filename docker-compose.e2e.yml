@@ -23,6 +23,9 @@ services:
       - QM_SESSION_COOKIE_SECURE=0
       - QUESTMASTER_BASE_URL=http://localhost:8100
       - QM_API_TRUSTED_ORIGINS=http://localhost:8100
+      # No worker recycling: one full suite is ~1000 requests per worker, and both
+      # workers restarting together stalled pages past the 5 s expect timeout.
+      - GUNICORN_MAX_REQUESTS=0
   db:
     ports: !reset []
   redis:

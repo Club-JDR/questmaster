@@ -90,6 +90,21 @@ export { expect };
 
 /** No WCAG 2.2 A/AA violation on the page as it is now (axe-core rules). */
 export async function expectAccessible(page: Page): Promise<void> {
+  // A dialog is "visible" as soon as it starts fading in: let the running,
+  // finite transitions end first, or axe measures half-transparent text
+  // (contrast). Paused or infinite ones (spinners) never finish: skipped, and
+  // the wait is capped.
+  await page.evaluate(() => {
+    const running = document
+      .getAnimations()
+      .filter(
+        (animation) =>
+          animation.playState === "running" && animation.effect?.getTiming().iterations !== Infinity,
+      )
+      .map((animation) => animation.finished.catch(() => undefined));
+    const cap = new Promise((resolve) => setTimeout(resolve, 2000));
+    return Promise.race([Promise.all(running), cap]);
+  });
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();

@@ -16,7 +16,10 @@ The stack (`docker-compose.e2e.yml`) is its own Compose project (`questmaster-e2
 own containers, a fresh database, only the app published (http://localhost:8100),
 so it runs next to the dev stack. Point the suite elsewhere with `E2E_BASE_URL`, and
 change how the seed runs with `E2E_SEED_COMMAND` (default: `docker compose ... exec app
-flask --app qm e2e-seed`).
+flask --app qm e2e-seed`). Its gunicorn never recycles workers (`GUNICORN_MAX_REQUESTS=0`):
+one suite is about 1000 requests per worker, and a recycle mid-run stalled pages past the
+5 s expect timeout, failing a different test each run. `expectAccessible` waits for running
+transitions first (a dialog fading in has half-transparent text).
 
 ## How logging in works without Discord
 
