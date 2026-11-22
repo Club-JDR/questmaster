@@ -3,8 +3,8 @@
 QuestMaster ships a custom administration panel mounted at **`/admin/`**, built with the
 same DaisyUI + Tailwind layout as the rest of the app (it replaced the legacy Flask-Admin
 panel). It is moving to the Vue front section by section: the dashboard, **Événements**,
-**Systèmes**, **VTTs**, **Badges** (with a user's badges) and **Audit des annonces** are front
-pages (`front/qm/pages/admin/`, in the admin shell
+**Systèmes**, **VTTs**, **Badges** (with a user's badges), **Audit des annonces** and
+**Journaux applicatifs** are front pages (`front/qm/pages/admin/`, in the admin shell
 `AdminShell.vue`) on the admin API; every other section is still a thin Flask view in
 `qm/views/admin/`. Both delegate to the same [service layer](architecture/services.md) — no
 business logic lives in the admin pages.
@@ -60,7 +60,7 @@ unlocks a section for a delegated user (— = admins only).
 | Système | Permissions | `/admin/permissions/` | `permissions.manage` | Grant/revoke granular admin capabilities to Discord roles or users (RBAC, see below) |
 | Système | Paramètres | `/admin/settings/` | — | Runtime configuration overrides and operational settings (see below) |
 | Système | Audit des annonces | `/admin/game-events/` | `game_event.view` | Read-only game audit trail (most recent events, Paris time), searched by action, description, game slug or user; each row links to the game (Vue front) |
-| Système | Journaux applicatifs | `/admin/app-logs/` | `app_log.view` | Read-only application logs, filterable by date range, minimum level and free-text search |
+| Système | Journaux applicatifs | `/admin/app-logs/` | `app_log.view` | Read-only application logs, filterable by date range (typed and shown in Paris time), minimum level, logger and free-text search; the filters live in the URL and survive paging; a multi-line record (a traceback) opens in a dialog (Vue front) |
 
 List views support a search box (`?q=`) and pagination where relevant.
 

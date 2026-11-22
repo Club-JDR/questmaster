@@ -22,7 +22,6 @@ from core.models import (
 )
 from tests.constants import TEST_ADMIN_USER_ID
 from tests.factories import (
-    AppLogFactory,
     DiscordMessageFactory,
     GameFactory,
     InfractionFactory,
@@ -35,7 +34,6 @@ ADMIN_LIST_ROUTES = [
     "/admin/users/",
     "/admin/games/",
     "/admin/channels/",
-    "/admin/app-logs/",
     "/admin/discord/",
     "/admin/discord/tasks/",
     "/admin/infractions/",
@@ -915,81 +913,6 @@ def test_revoke_game_trophies_not_archived_flashes(
     assert "doit être archivée" in response.data.decode()
 
 
-# -- Application logs ----------------------------------------------------------
-
-
-def test_app_logs_list_renders(admin_client, db_session):
-    token = uuid4().hex[:10]
-    AppLogFactory(db_session, message=f"Rendered app log {token}")
-    response = admin_client.get("/admin/app-logs/")
-    assert response.status_code == 200
-    assert f"Rendered app log {token}".encode() in response.data
-
-
-def test_app_logs_show_acting_user(admin_client, db_session):
-    token = uuid4().hex[:10]
-    AppLogFactory(db_session, message=f"acted {token}", user_id="999", username="admin_bob")
-
-    body = admin_client.get(f"/admin/app-logs/?q={token}").data.decode()
-
-    assert "admin_bob" in body
-    assert "(999)" in body
-
-
-def test_app_logs_filter_by_minimum_level(admin_client, db_session):
-    token = uuid4().hex[:10]
-    AppLogFactory(db_session, message=f"info row {token}", level="INFO", level_no=20)
-    AppLogFactory(db_session, message=f"error row {token}", level="ERROR", level_no=40)
-
-    body = admin_client.get(f"/admin/app-logs/?level=WARNING&q={token}").data.decode()
-
-    assert f"error row {token}" in body
-    assert f"info row {token}" not in body
-
-
-def test_app_logs_filter_by_date_range(admin_client, db_session):
-    from datetime import datetime, timedelta, timezone
-
-    token = uuid4().hex[:10]
-    now = datetime.now(timezone.utc)
-    AppLogFactory(db_session, message=f"old row {token}", timestamp=now - timedelta(days=10))
-    AppLogFactory(db_session, message=f"recent row {token}", timestamp=now)
-
-    start = (now - timedelta(days=2)).strftime("%Y-%m-%dT%H:%M")
-    end = (now + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M")
-    body = admin_client.get(f"/admin/app-logs/?start={start}&end={end}&q={token}").data.decode()
-
-    assert f"recent row {token}" in body
-    assert f"old row {token}" not in body
-
-
-def test_app_logs_filter_by_logger(admin_client, db_session):
-    token = uuid4().hex[:10]
-    AppLogFactory(db_session, message=f"svc row {token}", logger="core.services.game")
-    AppLogFactory(db_session, message=f"view row {token}", logger="qm.views.games")
-
-    body = admin_client.get(f"/admin/app-logs/?logger=services&q={token}").data.decode()
-
-    assert f"svc row {token}" in body
-    assert f"view row {token}" not in body
-
-
-def test_app_logs_invalid_filters_are_ignored(admin_client, db_session):
-    token = uuid4().hex[:10]
-    AppLogFactory(db_session, message=f"still visible {token}")
-
-    response = admin_client.get(f"/admin/app-logs/?level=BOGUS&start=not-a-date&q={token}")
-
-    assert response.status_code == 200
-    assert f"still visible {token}".encode() in response.data
-
-
-def test_app_logs_visible_to_delegated_user(test_app, db_session):
-    """A non-admin holding ``app_log.view`` can reach the page."""
-    client = _delegated_client(test_app, ["app_log.view"])
-    assert client.get("/admin/app-logs/").status_code == 200
-
-
 # -- Discord outbox tasks ------------------------------------------------------
 
 
@@ -1375,42 +1298,42 @@ def _delegated_client(test_app, permissions):
 
 
 def test_delegated_user_reaches_granted_section(test_app, db_session):
-    """A non-admin with app_log.view can open the application logs."""
-    client = _delegated_client(test_app, ["app_log.view"])
-    assert client.get("/admin/app-logs/").status_code == 200
+    """A non-admin with permissions.manage can open the permissions."""
+    client = _delegated_client(test_app, ["permissions.manage"])
+    assert client.get("/admin/permissions/").status_code == 200
 
 
 def test_delegated_user_blocked_from_other_section(test_app, db_session):
-    """A non-admin with only app_log.view is blocked from the users."""
-    client = _delegated_client(test_app, ["app_log.view"])
+    """A non-admin with only permissions.manage is blocked from the users."""
+    client = _delegated_client(test_app, ["permissions.manage"])
     assert client.get("/admin/users/").status_code == 403
 
 
 def test_delegated_user_blocked_from_admin_only_section(test_app, db_session):
     """A delegated user cannot reach admin-only sections (settings)."""
-    client = _delegated_client(test_app, ["app_log.view"])
+    client = _delegated_client(test_app, ["permissions.manage"])
     assert client.get("/admin/settings/").status_code == 403
 
 
 def test_user_without_grants_bounced_from_admin(test_app, db_session):
     """A logged-in user with no grants cannot reach the admin panel at all."""
     client = _delegated_client(test_app, [])
-    assert client.get("/admin/app-logs/").status_code == 403
+    assert client.get("/admin/permissions/").status_code == 403
 
 
 def test_delegated_sidebar_lists_only_granted_sections(test_app, db_session):
     """The admin sidebar for a delegated user shows only their sections."""
-    client = _delegated_client(test_app, ["app_log.view"])
-    body = client.get("/admin/app-logs/").data.decode()
-    assert 'href="/admin/app-logs/"' in body
+    client = _delegated_client(test_app, ["permissions.manage"])
+    body = client.get("/admin/permissions/").data.decode()
+    assert 'href="/admin/permissions/"' in body
     assert 'href="/admin/systems/"' not in body
     assert 'href="/admin/settings/"' not in body
 
 
 def test_delegated_menu_shows_only_groups_with_sections(test_app, db_session):
     """Groups without any granted section are hidden from a delegated user."""
-    client = _delegated_client(test_app, ["app_log.view"])
-    body = client.get("/admin/app-logs/").data.decode()
+    client = _delegated_client(test_app, ["permissions.manage"])
+    body = client.get("/admin/permissions/").data.decode()
     assert '<li class="menu-title">Système</li>' in body
     assert '<li class="menu-title">Parties</li>' not in body
     assert '<li class="menu-title">Communauté</li>' not in body

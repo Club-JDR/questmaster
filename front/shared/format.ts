@@ -67,6 +67,7 @@ const wallClock = new Intl.DateTimeFormat("fr-FR", {
   day: "2-digit",
   hour: "2-digit",
   minute: "2-digit",
+  second: "2-digit",
   hourCycle: "h23",
 });
 
@@ -81,6 +82,7 @@ interface WallClock {
   day: string;
   hour: string;
   minute: string;
+  second: string;
 }
 
 function parisParts(iso: string): WallClock {
@@ -92,6 +94,7 @@ function parisParts(iso: string): WallClock {
     day: parts.day ?? "",
     hour: parts.hour ?? "",
     minute: parts.minute ?? "",
+    second: parts.second ?? "",
   };
 }
 
@@ -105,6 +108,47 @@ function parisParts(iso: string): WallClock {
 export function toParisInput(iso: string): string {
   const { year, month, day, hour, minute } = parisParts(iso);
   return `${year}-${month}-${day}T${hour}:${minute}`;
+}
+
+/**
+ * The instant a club wall-clock time stands for (the inverse of
+ * `toParisInput`), for an API that reads offset-less values as UTC.
+ *
+ * @param local - A `datetime-local` value in Europe/Paris, e.g. "2026-12-05T21:30".
+ * @returns The ISO 8601 instant, e.g. "2026-12-05T20:30:00.000Z"; null when malformed.
+ */
+export function fromParisInput(local: string): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(local);
+  if (!match) return null;
+  const [year, month, day, hour, minute, second] = match.slice(1).map((part) => Number(part ?? 0));
+  const wanted = Date.UTC(year!, month! - 1, day!, hour!, minute!, second!);
+  // Paris is ahead of UTC: take the offset at the guess, then once more in case
+  // the guess fell on the other side of a daylight-saving change.
+  let instant = wanted;
+  for (let pass = 0; pass < 2; pass++) {
+    const shown = parisParts(new Date(instant).toISOString());
+    const asUtc = Date.UTC(
+      Number(shown.year),
+      Number(shown.month) - 1,
+      Number(shown.day),
+      Number(shown.hour),
+      Number(shown.minute),
+      Number(shown.second),
+    );
+    instant += wanted - asUtc;
+  }
+  return new Date(instant).toISOString();
+}
+
+/**
+ * A log record's time, like Jinja's `format_datetime('%Y-%m-%d %H:%M:%S')`.
+ *
+ * @param iso - An ISO 8601 instant.
+ * @returns E.g. "2026-12-05 21:30:07", in the club's time zone.
+ */
+export function formatLogTime(iso: string): string {
+  const { year, month, day, hour, minute, second } = parisParts(iso);
+  return `${year}-${month}-${day} ${hour}:${minute}:${second}`;
 }
 
 /**

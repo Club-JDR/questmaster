@@ -272,7 +272,6 @@ def inject_admin_groups():
 
 # Import route modules so their routes register on ``admin_bp``.
 from qm.views.admin import (  # noqa: E402,F401
-    app_logs,
     brand,
     channels,
     discord_messages,

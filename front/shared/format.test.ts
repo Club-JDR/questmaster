@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatCardDate, hexColor, textColorOn } from "./format";
+import { formatCardDate, formatLogTime, fromParisInput, hexColor, textColorOn, toParisInput } from "./format";
 
 describe("formatCardDate", () => {
   it("shows the club's wall-clock time with a French day name", () => {
@@ -20,5 +20,26 @@ describe("colours", () => {
   it("picks a readable text colour", () => {
     expect(textColorOn("#ffd700")).toBe("black");
     expect(textColorOn("#1a1033")).toBe("white");
+  });
+});
+
+describe("Paris wall-clock times", () => {
+  it("reads a typed time as Paris time, summer and winter", () => {
+    expect(fromParisInput("2026-07-03T14:30")).toBe("2026-07-03T12:30:00.000Z");
+    expect(fromParisInput("2026-12-05T21:30")).toBe("2026-12-05T20:30:00.000Z");
+  });
+
+  it("is the inverse of toParisInput, across the daylight-saving change", () => {
+    for (const iso of ["2026-03-29T00:30:00.000Z", "2026-03-29T01:30:00.000Z", "2026-10-25T02:30:00.000Z"])
+      expect(fromParisInput(toParisInput(iso))).toBe(iso);
+  });
+
+  it("refuses a malformed value", () => {
+    expect(fromParisInput("hier")).toBeNull();
+    expect(fromParisInput("")).toBeNull();
+  });
+
+  it("shows a log time to the second", () => {
+    expect(formatLogTime("2026-12-05T20:30:07+00:00")).toBe("2026-12-05 21:30:07");
   });
 });

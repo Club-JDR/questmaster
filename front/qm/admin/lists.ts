@@ -86,7 +86,7 @@ export interface ListQuery {
   page: ComputedRef<number>;
   /** Search for a text, back to the first page (an empty text resets). */
   setSearch: (text: string) => Promise<unknown>;
-  /** The link to a page of the current search. */
+  /** The link to a page of the current search and filters. */
   pageLink: (page: number) => { query: LocationQueryRaw };
 }
 
@@ -103,7 +103,8 @@ export function useListQuery(): ListQuery {
     search,
     page,
     setSearch: (text) => router.push({ query: text.trim() ? { q: text.trim() } : {} }),
-    pageLink: (number) => ({ query: { ...(search.value ? { q: search.value } : {}), page: number } }),
+    // Every filter of the list stays (`?q=`, and e.g. the logs' `?level=`).
+    pageLink: (number) => ({ query: { ...route.query, page: number } }),
   };
 }
 

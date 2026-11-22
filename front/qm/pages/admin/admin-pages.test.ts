@@ -7,6 +7,7 @@ import { ApiError } from "@shared/api/client";
 
 import AdminShell from "../../components/admin/AdminShell.vue";
 import { takePendingFlashes } from "../../flash";
+import AppLogsAdminPage from "./AppLogsAdminPage.vue";
 import GameEventsAdminPage from "./GameEventsAdminPage.vue";
 import SpecialEventFormPage from "./SpecialEventFormPage.vue";
 import SpecialEventGamesPage from "./SpecialEventGamesPage.vue";
@@ -51,6 +52,7 @@ const ROUTES: RouteRecordRaw[] = [
   { path: "/admin/trophies/:id(\\d+)/edit", component: TrophyFormPage, meta: { admin: TROPHY } },
   { path: "/admin/users/:id(\\d+)/trophies", component: UserTrophiesAdminPage, meta: { admin: TROPHY } },
   { path: "/admin/game-events/", component: GameEventsAdminPage, meta: { admin: { permission: "game_event.view" } } },
+  { path: "/admin/app-logs/", component: AppLogsAdminPage, meta: { admin: { permission: "app_log.view" } } },
 ];
 
 /** The app's admin rendering: the page inside the admin shell. */
@@ -411,5 +413,78 @@ describe("the games' audit trail", () => {
     await flushPromises();
     expect(apiGet).toHaveBeenLastCalledWith("/game-events/", {}, { page: 1, per_page: 25, search: "alert" });
     expect(wrapper.find("table").exists()).toBe(true);
+  });
+});
+
+describe("the application logs", () => {
+  const LOG = {
+    id: 88231,
+    timestamp: "2026-07-03T12:30:07+00:00",
+    level: "ERROR",
+    level_no: 40,
+    logger: "core.services.discord_outbox",
+    message: "Discord task 5120 failed\nTraceback (most recent call last):\n  boom",
+    trace_id: "0b6f",
+    user_id: "999",
+    username: "admin_bob",
+    endpoint: null,
+    impersonator_id: "1",
+    impersonator_username: "notsag",
+    module: "discord_outbox",
+    func: "drain",
+    line: 431,
+  };
+
+  beforeEach(() => {
+    session.user = { id: "1", is_admin: false, permissions: ["app_log.view"] };
+    apiGet.mockResolvedValue({ items: [LOG], total: 1, page: 1, per_page: 25, pages: 1 });
+  });
+
+  it("sends the URL's filters to the API, the dates typed in Paris time as instants", async () => {
+    await mountAt("/admin/app-logs/?start=2026-07-03T14:30&level=WARNING&logger=services&q=boom&page=2");
+    expect(apiGet).toHaveBeenCalledWith("/app-logs/", {}, {
+      page: 2,
+      per_page: 25,
+      start: "2026-07-03T12:30:00.000Z",
+      level: "WARNING",
+      logger: "services",
+      search: "boom",
+    });
+  });
+
+  it("drops a malformed date or an unknown level instead of failing", async () => {
+    await mountAt("/admin/app-logs/?start=hier&level=LOUD");
+    expect(apiGet).toHaveBeenCalledWith("/app-logs/", {}, { page: 1, per_page: 25 });
+  });
+
+  it("puts the form's filters in the URL, and resets them", async () => {
+    const { wrapper, router } = await mountAt("/admin/app-logs/");
+    await wrapper.get("#filter-level").setValue("ERROR");
+    await wrapper.get("#filter-q").setValue("  boom ");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({ level: "ERROR", q: "boom" });
+    expect(apiGet).toHaveBeenLastCalledWith("/app-logs/", {}, { page: 1, per_page: 25, level: "ERROR", search: "boom" });
+
+    await wrapper.findAll("button").find((button) => button.text() === "Réinitialiser")!.trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({});
+    expect((wrapper.get("#filter-level").element as HTMLSelectElement).value).toBe("");
+  });
+
+  it("shows the first line, who acted (and through whom), and the details on demand", async () => {
+    const { wrapper } = await mountAt("/admin/app-logs/");
+    const row = wrapper.get("tbody tr");
+    expect(row.text()).toContain("2026-07-03 14:30:07");
+    expect(row.text()).toContain("Discord task 5120 failed");
+    expect(row.text()).not.toContain("Traceback");
+    expect(row.text()).toContain("admin_bob (999)");
+    expect(row.text()).toContain("via notsag");
+
+    await row.get('button[aria-label="Voir les détails du journal 88231"]').trigger("click");
+    const dialog = wrapper.get("dialog");
+    expect(dialog.text()).toContain("Journal #88231");
+    expect(dialog.text()).toContain("discord_outbox.drain:431");
+    expect(dialog.get("pre").text()).toContain("Traceback (most recent call last):");
   });
 });

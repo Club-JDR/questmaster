@@ -2,9 +2,9 @@
  * The admin on the Vue front: the dashboard and its sidebar, a system's
  * create → edit → delete, an event's colour and its games, a badge's life
  * (created, awarded, its quantity set, taken away, deleted), the games' audit
- * trail searched, and a player refused. The rows it creates are named
- * `E2E Admin …` and deleted by each seed (`qm/e2e.py`). Every page is checked
- * against WCAG 2.2 AA in both themes.
+ * trail searched, the logs filtered, and a player refused. The rows it
+ * creates are named `E2E Admin …` and deleted by each seed (`qm/e2e.py`).
+ * Every page is checked against WCAG 2.2 AA in both themes.
  */
 import { expect, expectAccessible, seed, test, useTheme, type Page } from "./fixtures";
 
@@ -153,6 +153,24 @@ test.describe("as an admin", () => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText(game.name);
   });
 
+  test("filters the application logs through the URL, and resets", async ({ page }) => {
+    await page.goto("/admin/app-logs/");
+    await loaded(page);
+    await page.getByLabel("Du", { exact: true }).fill("2026-07-03T14:30");
+    await page.getByLabel("Niveau minimum").selectOption("CRITICAL");
+    await page.getByLabel("Recherche").fill("absent-e2e-journal");
+    await page.getByRole("button", { name: "Filtrer" }).click();
+    await expect(page).toHaveURL(/start=2026-07-03T14(:|%3A)30.*level=CRITICAL.*q=absent-e2e-journal/);
+    await expect(page.getByRole("cell", { name: "Aucun journal." })).toBeVisible();
+
+    await page.reload();
+    await loaded(page);
+    await expect(page.getByLabel("Niveau minimum")).toHaveValue("CRITICAL");
+    await page.getByRole("button", { name: "Réinitialiser" }).click();
+    await expect(page).toHaveURL(/\/admin\/app-logs\/$/);
+    await expect(page.getByLabel("Recherche")).toHaveValue("");
+  });
+
   // One test per group of pages and theme: each page costs an axe run, so a
   // single test over every admin page would outgrow the test timeout.
   const PAGE_GROUPS: Record<string, (data: ReturnType<typeof seed>) => string[]> = {
@@ -165,7 +183,7 @@ test.describe("as an admin", () => {
       `/admin/special-events/${event.id}/games`,
     ],
     badges: ({ admin }) => ["/admin/trophies/", "/admin/trophies/new", `/admin/users/${admin.id}/trophies`],
-    audit: () => ["/admin/game-events/"],
+    audit: () => ["/admin/game-events/", "/admin/app-logs/"],
   };
   for (const [group, paths] of Object.entries(PAGE_GROUPS)) {
     for (const theme of ["light", "dark"] as const) {

@@ -241,6 +241,28 @@ class TestAudit:
         assert response.status_code == 200
         assert [r["id"] for r in response.get_json()["items"]] == [error.id]
 
+    def test_app_logs_end_bound_and_acting_user(self, admin_api, db_session):
+        client, headers = admin_api
+        now = datetime.now(timezone.utc)
+        token = uuid4().hex[:10]
+        old = AppLogFactory(
+            db_session,
+            message=f"old {token}",
+            timestamp=now - timedelta(days=10),
+            user_id="999",
+            username="admin_bob",
+        )
+        AppLogFactory(db_session, message=f"recent {token}", timestamp=now)
+        end = (now - timedelta(days=2)).isoformat()
+        response = client.get(
+            "/api/v1/app-logs/", query_string={"end": end, "search": token}, headers=headers
+        ).get_json()
+        assert [r["id"] for r in response["items"]] == [old.id]
+        assert (response["items"][0]["user_id"], response["items"][0]["username"]) == (
+            "999",
+            "admin_bob",
+        )
+
     @pytest.mark.parametrize("query", ["level=LOUD", "start=hier"])
     def test_app_logs_bad_filters(self, admin_api, query):
         client, headers = admin_api

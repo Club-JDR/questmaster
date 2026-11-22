@@ -231,4 +231,10 @@ export const routes: RouteRecordRaw[] = [
     component: () => import("./pages/admin/GameEventsAdminPage.vue"),
     meta: { title: "Audit des annonces – Admin", requiresAuth: true, admin: { permission: "game_event.view" } },
   },
+  {
+    path: "/admin/app-logs/",
+    name: "admin-app-logs",
+    component: () => import("./pages/admin/AppLogsAdminPage.vue"),
+    meta: { title: "Journaux applicatifs – Admin", requiresAuth: true, admin: { permission: "app_log.view" } },
+  },
 ];
