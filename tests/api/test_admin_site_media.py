@@ -72,6 +72,7 @@ class TestPages:
         child = PageFactory(db_session, parent_id=parent.id)
         listed = client.get("/api/v1/site/pages/?search=Parent unique API", headers=headers)
         assert [p["id"] for p in listed.get_json()["items"]] == [parent.id]
+        assert listed.get_json()["items"][0]["has_children"] is True
 
         choices = client.get(
             f"/api/v1/site/pages/parent-choices/?exclude={parent.id}", headers=headers
@@ -152,6 +153,9 @@ class TestPosts:
         post = PostFactory(db_session, title="Article unique liste API")
         listed = client.get("/api/v1/site/posts/?search=unique liste API", headers=headers)
         assert [p["id"] for p in listed.get_json()["items"]] == [post.id]
+        assert listed.get_json()["items"][0]["author"] == (
+            post.author.to_public_dict() if post.author else None
+        )
         assert client.get(f"/api/v1/site/posts/{post.id}/", headers=headers).status_code == 200
         assert client.delete(f"/api/v1/site/posts/{post.id}/", headers=headers).status_code == 204
         assert db_session.get(Post, post.id) is None

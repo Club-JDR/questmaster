@@ -16,7 +16,7 @@ from tests.factories import (
 # Admin list routes still on Jinja that should be gated and render for admins
 # (the dashboard and the migrated sections are front pages: tests/views/test_front.py).
 ADMIN_LIST_ROUTES = [
-    "/admin/site/pages/",
+    "/admin/media/",
 ]
 
 
@@ -38,12 +38,12 @@ def test_admin_requires_admin_user(client):
         sess["user_id"] = "test_user"
         sess["is_admin"] = False
 
-    response = client.get("/admin/site/pages/", follow_redirects=True)
+    response = client.get("/admin/media/", follow_redirects=True)
     assert response.status_code == 403
 
 
 @pytest.mark.parametrize(
-    ("path", "lookups"), [("/admin/site/pages/", "off"), ("/api/v1/health/", "cached")]
+    ("path", "lookups"), [("/admin/media/", "off"), ("/api/v1/health/", "cached")]
 )
 def test_admin_requests_skip_discord_profile_lookups(test_app, path, lookups):
     from contextlib import suppress
@@ -118,9 +118,9 @@ def test_delegated_user_reaches_granted_section(test_app, db_session):
 
 
 def test_delegated_user_blocked_from_other_section(test_app, db_session):
-    """A non-admin with only media.upload is blocked from the site pages."""
+    """A non-admin with only media.upload is blocked from the charte."""
     client = _delegated_client(test_app, ["media.upload"])
-    assert client.get("/admin/site/pages/").status_code == 403
+    assert client.get("/admin/charte/").status_code == 403
 
 
 def test_user_without_grants_bounced_from_admin(test_app, db_session):
@@ -145,13 +145,6 @@ def test_delegated_menu_shows_only_groups_with_sections(test_app, db_session):
     assert '<li class="menu-title">Site</li>' in body
     assert '<li class="menu-title">Parties</li>' not in body
     assert '<li class="menu-title">Communauté</li>' not in body
-
-
-def test_sidebar_highlights_the_section_of_a_sub_page(admin_client, db_session):
-    """A section stays highlighted on its sub-pages, the longest match winning."""
-    body = admin_client.get("/admin/site/redirects/").data.decode()
-    current = body.split('aria-current="page"')[0].rsplit("<a ", 1)[1]
-    assert 'href="/admin/site/pages/"' in current
 
 
 def test_active_admin_href_picks_the_longest_prefix():

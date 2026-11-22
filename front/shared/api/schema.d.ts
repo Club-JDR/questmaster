@@ -6665,6 +6665,10 @@ export interface components {
          *     }
          */
         SitePage: {
+            /** @description Who saved it last */
+            updated_by: components["schemas"]["PublicUser"] | null;
+            /** @description It has sub-pages (it cannot be deleted then) */
+            has_children: boolean;
             id: number;
             slug: string;
             /** @description One level of nesting only */
@@ -6760,6 +6764,8 @@ export interface components {
          *     }
          */
         SitePost: {
+            updated_by: components["schemas"]["PublicUser"] | null;
+            author: components["schemas"]["PublicUser"] | null;
             id: number;
             slug: string;
             title: string;

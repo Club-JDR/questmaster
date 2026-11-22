@@ -1,6 +1,6 @@
 """Page repository for editable pages of the public site."""
 
-from sqlalchemy.orm import aliased
+from sqlalchemy.orm import aliased, selectinload
 
 from config.constants import CONTENT_STATUS_PUBLISHED
 from core.extensions import db
@@ -18,11 +18,13 @@ class PageRepository(BaseRepository[Page]):
         """Return all pages as a tree: each parent followed by its sub-pages.
 
         Pages are sorted by their top-level page's position and title, then
-        parents before their children, then by position and title.
+        parents before their children, then by position and title. The last
+        editor and the sub-pages are loaded (the admin list shows both).
         """
         parent = aliased(Page)
         return (
             self.session.query(Page)
+            .options(selectinload(Page.updated_by), selectinload(Page.children))
             .outerjoin(parent, Page.parent_id == parent.id)
             .order_by(
                 db.func.coalesce(parent.position, Page.position),

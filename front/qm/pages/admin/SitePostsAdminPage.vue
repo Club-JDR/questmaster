@@ -1,0 +1,113 @@
+<script setup lang="ts">
+/**
+ * The public site's news articles (`/admin/site/posts/`, `site.edit`), most
+ * recently published first (drafts last), searched and paginated by the API.
+ * Deleting needs `site.publish`.
+ */
+import { computed, ref, watch } from "vue";
+
+import { apiGet, apiSend, type Schemas } from "@shared/api/client";
+import LoadStatus from "@shared/components/LoadStatus.vue";
+import { useResource } from "@shared/composables/useResource";
+import { useSession } from "@shared/composables/useSession";
+import { fromNaiveUtc, toParisInput } from "@shared/format";
+
+import { ADMIN_PAGE_SIZE, useDeletion, useListQuery, type ActionStatus } from "../../admin/lists";
+import { canOpen } from "../../admin/sections";
+import { STATUS_LABELS, type SitePost } from "../../admin/site";
+import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
+import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
+import AdminPager from "../../components/admin/AdminPager.vue";
+import AdminSearchBar from "../../components/admin/AdminSearchBar.vue";
+import DeleteButton from "../../components/admin/DeleteButton.vue";
+import SeoBadge from "../../components/admin/SeoBadge.vue";
+
+const { session } = useSession();
+const canPublish = computed(() => canOpen(session.user as Schemas["User"] | null, "site.publish"));
+
+const { search, page } = useListQuery();
+const posts = useResource(() =>
+  apiGet("/site/posts/", {}, { page: page.value, per_page: ADMIN_PAGE_SIZE, ...(search.value ? { search: search.value } : {}) }),
+);
+watch([search, page], () => void posts.load());
+
+const outcome = ref<ActionStatus | null>(null);
+const deletion = useDeletion(
+  (row: SitePost) => apiSend("delete", "/site/posts/{postId}/", { postId: row.id }),
+  posts.refresh,
+  { done: "Actualité supprimée." },
+);
+watch(deletion.status, (status) => {
+  if (status) outcome.value = status;
+});
+</script>
+
+<template>
+  <AdminPageHeader title="Actualités du site" icon="ph-newspaper">
+    <RouterLink to="/admin/site/redirects/" class="btn btn-ghost btn-sm gap-1">
+      <i class="ph ph-arrow-bend-up-right" aria-hidden="true"></i> Redirections
+    </RouterLink>
+    <RouterLink to="/admin/site/posts/new" class="btn btn-primary btn-sm gap-1">
+      <i class="ph ph-plus" aria-hidden="true"></i> Nouvelle actualité
+    </RouterLink>
+  </AdminPageHeader>
+  <AdminSearchBar placeholder="Rechercher par titre ou slug…" />
+  <AdminActionStatus :status="outcome" />
+  <LoadStatus :state="posts.state.value" loading="Chargement des actualités…" failed="Impossible de charger les actualités." />
+  <template v-if="posts.data.value">
+    <div class="card bg-base-100 shadow-md overflow-x-auto">
+      <table class="table table-zebra">
+        <thead>
+          <tr>
+            <th scope="col">Titre</th>
+            <th scope="col">Statut</th>
+            <th scope="col">Publication</th>
+            <th scope="col">Auteur·rice</th>
+            <th scope="col">SEO</th>
+            <th scope="col" class="text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in posts.data.value.items" :key="row.id">
+            <td>
+              <RouterLink :to="`/admin/site/posts/${row.id}/edit`" class="link link-hover font-semibold">{{
+                row.title
+              }}</RouterLink>
+              <div class="text-xs text-base-content/70">{{ row.path }}</div>
+            </td>
+            <td>
+              <span class="badge badge-sm" :class="row.status === 'published' ? 'badge-success' : 'badge-ghost'">{{
+                STATUS_LABELS[row.status]
+              }}</span>
+            </td>
+            <td class="text-xs whitespace-nowrap">
+              {{ row.published_at ? toParisInput(fromNaiveUtc(row.published_at)).replace("T", " ") : "—" }}
+            </td>
+            <td class="text-xs">{{ row.author?.name ?? "—" }}</td>
+            <td><SeoBadge :score="row.seo_score" /></td>
+            <td class="text-right whitespace-nowrap">
+              <RouterLink
+                :to="`/admin/site/posts/${row.id}/edit`"
+                class="btn btn-ghost btn-xs"
+                :aria-label="`Éditer ${row.title}`"
+                :title="`Éditer ${row.title}`"
+              >
+                <i class="ph ph-pencil-simple" aria-hidden="true"></i>
+              </RouterLink>
+              <DeleteButton v-if="canPublish" :name="row.title" :busy="deletion.busy.value" @confirm="deletion.run(row)" />
+            </td>
+          </tr>
+          <tr v-if="!posts.data.value.items.length">
+            <td colspan="6" class="text-center text-base-content/70 py-6">Aucune actualité.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <AdminPager
+      :page="posts.data.value.page"
+      :pages="posts.data.value.pages"
+      :total="posts.data.value.total"
+      label="Pages des actualités"
+    />
+  </template>
+</template>

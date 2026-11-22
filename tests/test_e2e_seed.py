@@ -8,7 +8,10 @@ from core.models import (
     DiscordTask,
     Game,
     Infraction,
+    Page,
     PermissionGrant,
+    Post,
+    Redirect,
     SpecialEvent,
     System,
     Trophy,
@@ -23,6 +26,7 @@ from core.services.trophy import TrophyService
 from core.utils.timezone import now_utc
 from qm.e2e import (
     ADMIN,
+    ADMIN_REDIRECT_PREFIX,
     ADMIN_ROW_PREFIX,
     ADMIN_SESSIONS,
     AUDIT_DESCRIPTION,
@@ -143,6 +147,14 @@ def test_seed_opens_admin_sessions_and_forgets_admin_rows(test_app, db_session):
     )
     db_session.flush()
     SettingsService().add_post_channel(f"{ADMIN_ROW_PREFIX}salon", "100000000000000030")
+    db_session.add_all(
+        [
+            Page(title=f"{ADMIN_ROW_PREFIX}page", slug="e2e-admin-page"),
+            Post(title=f"{ADMIN_ROW_PREFIX}article", slug="e2e-admin-article"),
+            Redirect(source_path=f"{ADMIN_REDIRECT_PREFIX}old/", target_url="/", status_code=301),
+        ]
+    )
+    db_session.flush()
 
     seeded = _seed(test_app)
 
@@ -156,6 +168,16 @@ def test_seed_opens_admin_sessions_and_forgets_admin_rows(test_app, db_session):
     assert db_session.query(PermissionGrant).filter_by(subject_id=GRANTEE_ID).count() == 0
     assert seeded["grantee"] == {"id": GRANTEE_ID}
     assert not SettingsService().is_post_channel("100000000000000030")
+    for model in (Page, Post):
+        assert (
+            db_session.query(model).filter(model.title.startswith(ADMIN_ROW_PREFIX)).count() == 0
+        )
+    assert (
+        db_session.query(Redirect)
+        .filter(Redirect.source_path.startswith(ADMIN_REDIRECT_PREFIX))
+        .count()
+        == 0
+    )
     # Rolled back after the test, and ids restart at each run: leave no cached leaderboard.
     TrophyService.clear_leaderboard_cache()
     SpecialEventService().clear_leaderboard_cache()

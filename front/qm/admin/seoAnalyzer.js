@@ -2,8 +2,8 @@
 //
 // Runs entirely in the browser: no network call, no API key. Rules are a
 // Yoast-like checklist adapted to French. Pure functions
-// are exported so they can be reused or tested; the DOM wiring lives in
-// site-editor.js.
+// are exported so they can be reused or tested (types: seoAnalyzer.d.ts); the
+// editor is pages/admin/SiteContentFormPage.vue.
 
 const STOP_WORDS = new Set([
   "a", "au", "aux", "avec", "ce", "ces", "dans", "de", "des", "du", "en", "et", "la", "le",

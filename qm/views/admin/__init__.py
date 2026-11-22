@@ -274,5 +274,4 @@ def inject_admin_groups():
 from qm.views.admin import (  # noqa: E402,F401
     brand,
     media,
-    site,
 )

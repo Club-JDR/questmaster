@@ -1,28 +1,18 @@
-"""Tests for the admin sections of the public site: pages, posts, redirects, media."""
+"""Tests for the admin sections of the public site still on Jinja: media, charte."""
 
 import os
 from io import BytesIO
 from unittest.mock import patch
-from uuid import uuid4
 
 import pytest
 from PIL import Image
 
-from config.constants import CONTENT_STATUS_DRAFT, CONTENT_STATUS_PUBLISHED
-from core.models import Media, Page, Post, Redirect
+from core.models import Media
 from core.services.media import MediaService
-from core.utils.preview import read_preview_token
 from tests.constants import TEST_ADMIN_USER_ID, TEST_REGULAR_USER_ID
-from tests.factories import MediaFactory, PageFactory, PostFactory, RedirectFactory
+from tests.factories import MediaFactory, PageFactory
 
-SITE_LIST_ROUTES = [
-    "/admin/site/pages/",
-    "/admin/site/pages/new",
-    "/admin/site/posts/",
-    "/admin/site/posts/new",
-    "/admin/site/redirects/",
-    "/admin/media/",
-]
+SITE_LIST_ROUTES = ["/admin/media/"]
 
 
 def _client(test_app, user_id, *, is_admin=False, permissions=()):
@@ -65,8 +55,7 @@ def test_site_sections_blocked_without_permission(test_app, db_session, path):
     assert client.get(path).status_code == 403
 
 
-def test_editor_reaches_content_but_not_media(editor, db_session):
-    assert editor.get("/admin/site/pages/").status_code == 200
+def test_editor_does_not_reach_media(editor, db_session):
     assert editor.get("/admin/media/").status_code == 403
 
 
@@ -75,184 +64,6 @@ def test_sidebar_lists_site_sections_for_editor(editor, db_session):
     assert "/admin/site/pages/" in body
     assert "/admin/site/posts/" in body
     assert "/admin/media/" not in body
-
-
-def test_redirects_reached_from_content_lists_not_menu(editor, db_session):
-    """Redirections are linked from the pages/posts lists, not from the menu."""
-    assert "/admin/site/redirects/" not in editor.get("/admin/charte/").data.decode()
-    for path in ("/admin/site/pages/", "/admin/site/posts/"):
-        assert 'href="/admin/site/redirects/"' in editor.get(path).data.decode()
-
-
-def test_redirects_page_highlights_pages_section(editor, db_session):
-    """The sidebar marks « Pages » as current on the redirections page."""
-    body = editor.get("/admin/site/redirects/").data.decode()
-    assert (
-        'href="/admin/site/pages/"\n             class="menu-active" aria-current="page"' in body
-    )
-
-
-# -- Pages -------------------------------------------------------------------
-
-
-def test_admin_creates_and_publishes_page(admin, db_session, mock_csrf):
-    slug = f"faq-{uuid4().hex[:8]}"
-
-    response = admin.post(
-        "/admin/site/pages/new",
-        data={
-            "title": "Foire aux questions",
-            "slug": slug,
-            "body_md": "## Adhésion\n\nTexte.",
-            "status": CONTENT_STATUS_PUBLISHED,
-            "show_in_menu": "on",
-            "position": "2",
-            "seo_score": "72",
-        },
-    )
-
-    assert response.status_code == 302
-    page = db_session.query(Page).filter_by(slug=slug).one()
-    assert page.status == CONTENT_STATUS_PUBLISHED
-    assert page.show_in_menu is True
-    assert page.seo_score == 72
-    assert page.updated_by_id == TEST_ADMIN_USER_ID
-
-
-def test_editor_cannot_publish_page(editor, db_session, mock_csrf):
-    slug = f"brouillon-{uuid4().hex[:8]}"
-
-    editor.post(
-        "/admin/site/pages/new",
-        data={"title": "Brouillon", "slug": slug, "status": CONTENT_STATUS_PUBLISHED},
-    )
-
-    assert db_session.query(Page).filter_by(slug=slug).one().status == CONTENT_STATUS_DRAFT
-
-
-def test_editor_cannot_unpublish_or_delete_page(editor, db_session, mock_csrf):
-    page = PageFactory(db_session, status=CONTENT_STATUS_PUBLISHED)
-
-    editor.post(
-        f"/admin/site/pages/{page.id}/edit",
-        data={"title": "Nouveau titre", "slug": page.slug, "status": CONTENT_STATUS_DRAFT},
-    )
-    delete = editor.post(f"/admin/site/pages/{page.id}/delete")
-
-    db_session.refresh(page)
-    assert page.title == "Nouveau titre"
-    assert page.status == CONTENT_STATUS_PUBLISHED
-    assert delete.status_code == 403
-
-
-def test_invalid_page_keeps_typed_text_and_flashes_french(admin, db_session, mock_csrf):
-    existing = PageFactory(db_session)
-
-    response = admin.post(
-        "/admin/site/pages/new",
-        data={"title": "Doublon", "slug": existing.slug, "body_md": "Mon long texte à garder"},
-        follow_redirects=True,
-    )
-
-    body = response.data.decode()
-    assert "Ce slug est déjà utilisé" in body
-    assert "Mon long texte à garder" in body
-
-
-def test_page_form_has_preview_link_and_seo_panel(admin, test_app, db_session):
-    page = PageFactory(db_session)
-
-    body = admin.get(f"/admin/site/pages/{page.id}/edit").data.decode()
-
-    assert "Analyse SEO en direct" in body
-    assert "Aperçu dans Google" in body
-    token = body.split("/apercu/", 1)[1].split("/", 1)[0]
-    secret = test_app.config["SITE_PREVIEW_SECRET"]
-    assert read_preview_token(token, secret) == ("page", page.id)
-
-
-def test_admin_deletes_page(admin, db_session, mock_csrf):
-    page = PageFactory(db_session)
-
-    admin.post(f"/admin/site/pages/{page.id}/delete")
-
-    assert db_session.get(Page, page.id) is None
-
-
-def test_edit_unknown_page_redirects_to_list(admin, db_session):
-    response = admin.get("/admin/site/pages/999999999/edit")
-    assert response.status_code == 302
-
-
-# -- Posts -------------------------------------------------------------------
-
-
-def test_admin_creates_scheduled_post(admin, db_session, mock_csrf):
-    slug = f"ag-{uuid4().hex[:8]}"
-    cover = MediaFactory(db_session)
-
-    admin.post(
-        "/admin/site/posts/new",
-        data={
-            "title": "Assemblée générale",
-            "slug": slug,
-            "excerpt": "Rendez-vous le 12.",
-            "status": CONTENT_STATUS_PUBLISHED,
-            "published_at": "2099-01-12T18:30",
-            "cover_media_id": str(cover.id),
-        },
-    )
-
-    post = db_session.query(Post).filter_by(slug=slug).one()
-    assert post.cover_media_id == cover.id
-    assert post.author_id == TEST_ADMIN_USER_ID
-    # 18:30 in Paris (winter) is 17:30 UTC.
-    assert (post.published_at.hour, post.published_at.minute) == (17, 30)
-
-
-def test_post_with_invalid_date_flashes_french(admin, db_session, mock_csrf):
-    response = admin.post(
-        "/admin/site/posts/new",
-        data={"title": "T", "published_at": "pas une date"},
-        follow_redirects=True,
-    )
-    assert "La date de publication est invalide." in response.data.decode()
-
-
-def test_post_edit_form_shows_local_date(admin, db_session):
-    post = PostFactory(db_session)
-    body = admin.get(f"/admin/site/posts/{post.id}/edit").data.decode()
-    assert 'name="excerpt"' in body
-    assert 'name="cover_media_id"' in body
-
-
-# -- Redirects ---------------------------------------------------------------
-
-
-def test_admin_creates_and_deletes_redirect(admin, db_session, mock_csrf):
-    source = f"/2023/05/{uuid4().hex[:8]}/"
-
-    admin.post(
-        "/admin/site/redirects/",
-        data={"source_path": source, "target_url": "/actualites/", "status_code": "302"},
-    )
-    redirect = db_session.query(Redirect).filter_by(source_path=source).one()
-    assert redirect.status_code == 302
-
-    admin.post(f"/admin/site/redirects/{redirect.id}/delete")
-    assert db_session.get(Redirect, redirect.id) is None
-
-
-def test_invalid_redirect_flashes_french_and_keeps_input(admin, db_session, mock_csrf):
-    existing = RedirectFactory(db_session)
-
-    body = admin.post(
-        "/admin/site/redirects/",
-        data={"source_path": existing.source_path, "target_url": "/ailleurs/"},
-    ).data.decode()
-
-    assert "Une redirection existe déjà pour cette adresse." in body
-    assert "/ailleurs/" in body
 
 
 # -- Media -------------------------------------------------------------------
@@ -319,33 +130,6 @@ def test_media_edit_and_delete_guard(admin, db_session, mock_csrf):
 
     assert "Ce média est utilisé" in response.data.decode()
     assert db_session.get(Media, media.id) is not None
-
-
-def test_admin_creates_sub_page_and_list_shows_its_path(admin, db_session, mock_csrf):
-    parent = PageFactory(db_session)
-    slug = f"dnd-{uuid4().hex[:8]}"
-
-    admin.post(
-        "/admin/site/pages/new",
-        data={"title": "Donjons & Dragons", "slug": slug, "parent_id": str(parent.id)},
-    )
-
-    child = db_session.query(Page).filter_by(slug=slug).one()
-    assert child.parent_id == parent.id
-    body = admin.get(f"/admin/site/pages/?q={slug}").data.decode()
-    assert f"/{parent.slug}/{slug}/" in body
-    form = admin.get(f"/admin/site/pages/{parent.id}/edit").data.decode()
-    assert "cette page a 1 sous-page(s)" in form
-
-
-def test_deleting_parent_page_flashes_french_message(admin, db_session, mock_csrf):
-    parent = PageFactory(db_session)
-    PageFactory(db_session, parent_id=parent.id)
-
-    response = admin.post(f"/admin/site/pages/{parent.id}/delete", follow_redirects=True)
-
-    assert "Cette page a des sous-pages" in response.data.decode()
-    assert db_session.get(Page, parent.id) is not None
 
 
 # -- Charte graphique (design system) ----------------------------------------
@@ -480,10 +264,6 @@ def test_charte_warns_when_assets_not_built(_tokens, admin, db_session):
 def test_charte_blocked_without_site_permission(test_app, db_session):
     client = _client(test_app, "delegate", permissions=["vtt.manage"])
     assert client.get("/admin/charte/").status_code == 403
-
-
-def test_sidebar_lists_charte_for_editor(editor, db_session):
-    assert "/admin/charte/" in editor.get("/admin/site/pages/").data.decode()
 
 
 def test_charte_renders_built_tokens(test_app, admin, db_session):

@@ -35,7 +35,10 @@ from core.models import (
     GameEvent,
     GameSession,
     Infraction,
+    Page,
     PermissionGrant,
+    Post,
+    Redirect,
     SpecialEvent,
     System,
     Trophy,
@@ -81,6 +84,8 @@ GM_GAME_NAME = "E2E Campagne du meneur"
 FORM_GAME_PREFIX = "E2E Annonce "
 # Systems, VTTs and events the admin scenarios create (e2e/admin.spec.ts), deleted on each seed.
 ADMIN_ROW_PREFIX = "E2E Admin "
+# Redirections the admin site scenario creates (their source path), deleted on each seed.
+ADMIN_REDIRECT_PREFIX = "/e2e-admin-"
 BADGES = (  # (user, badge, quantity): who ranks where on the global leaderboards
     (PLAYER, BADGE_OS_ID, 7),
     (GM, BADGE_OS_GM_ID, 5),
@@ -318,7 +323,7 @@ def _reset_hints() -> None:
 
 
 def _delete_admin_rows() -> None:
-    """Forget the systems, VTTs, events, badges, grants and post channels the admin scenarios created."""
+    """Forget what the admin scenarios created: reference data, badges, grants, site content."""
     settings = SettingsService()
     for channel in settings.get_post_channels():
         if channel["label"].startswith(ADMIN_ROW_PREFIX):
@@ -334,6 +339,13 @@ def _delete_admin_rows() -> None:
         db.session.query(model).filter(model.name.startswith(ADMIN_ROW_PREFIX)).delete(
             synchronize_session=False
         )
+    for model in (Page, Post):
+        db.session.query(model).filter(model.title.startswith(ADMIN_ROW_PREFIX)).delete(
+            synchronize_session=False
+        )
+    db.session.query(Redirect).filter(
+        Redirect.source_path.startswith(ADMIN_REDIRECT_PREFIX)
+    ).delete(synchronize_session=False)
 
 
 def _prime_discord_caches() -> None:

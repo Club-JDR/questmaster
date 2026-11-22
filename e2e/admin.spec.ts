@@ -8,7 +8,8 @@
  * runs them on the Discord test server), a capability granted and revoked,
  * a member found, renamed and marked inactive, warned (then the infraction
  * corrected and deleted), the site viewed as them,
- * the raw games editor (a member refused as a player, the game saved
+ * a site page drafted, published, filed under no parent and deleted, a
+ * redirection added and removed, the raw games editor (a member refused as a player, the game saved
  * unchanged), a post channel added and removed (sending writes to Discord:
  * tests/api/test_admin_discord_messages_live.py runs it on the Discord test
  * server), the settings saved unchanged and a cache cleared (a changed setting would
@@ -345,6 +346,47 @@ test.describe("as an admin", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Utilisateurs");
   });
 
+  test("drafts a site page with its SEO, publishes it and deletes it", async ({ page }) => {
+    const title = uniqueName("Page");
+    await page.goto("/admin/site/pages/new");
+    await loaded(page);
+    await page.locator("#title").fill(title);
+    await page.getByLabel("Expression clé principale").fill("jeu de rôle");
+    await expect(page.getByText(/Score SEO : \d+\/100/)).toBeVisible();
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Page créée.")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+    await expect(page.getByRole("link", { name: /Aperçu sur le site/ })).toBeVisible();
+    await expectAccessible(page);
+
+    await page.getByLabel("Statut").selectOption({ label: "Publié" });
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Page enregistrée.")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Voir en ligne/ })).toBeVisible();
+
+    await page.getByRole("link", { name: "Toutes les pages" }).click();
+    await page.getByRole("searchbox").fill(title);
+    await page.getByRole("button", { name: "Rechercher" }).click();
+    await page.getByRole("button", { name: `Supprimer ${title}` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await expect(page.getByText("Page supprimée.")).toBeVisible();
+    await expect(page.getByRole("link", { name: title, exact: true })).toHaveCount(0);
+  });
+
+  test("adds a site redirection and removes it", async ({ page }) => {
+    const source = `/e2e-admin-${Date.now().toString(36)}/`;
+    await page.goto("/admin/site/redirects/");
+    await loaded(page);
+    await page.getByLabel("Ancienne adresse").fill(source);
+    await page.getByLabel("Destination").fill("/actualites/");
+    await page.getByRole("button", { name: "Ajouter" }).click();
+    await expect(page.getByText("Redirection créée.")).toBeVisible();
+    await page.getByRole("button", { name: `Supprimer la redirection de ${source}` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await expect(page.getByText("Redirection supprimée.")).toBeVisible();
+    await expect(page.getByRole("cell", { name: source, exact: true })).toHaveCount(0);
+  });
+
   test("opens the raw editor of the seeded game, refuses a non-player and saves", async ({ page }) => {
     const { game, member } = seed();
     await page.goto("/admin/games/");
@@ -417,6 +459,7 @@ test.describe("as an admin", () => {
     badges: ({ admin }) => ["/admin/trophies/", "/admin/trophies/new", `/admin/users/${admin.id}/trophies`],
     audit: () => ["/admin/game-events/", "/admin/app-logs/"],
     system: () => ["/admin/permissions/", "/admin/settings/", "/admin/games/"],
+    site: () => ["/admin/site/pages/", "/admin/site/posts/", "/admin/site/posts/new", "/admin/site/redirects/"],
     users: ({ member }) => ["/admin/users/", `/admin/users/${member.id}/edit`, "/admin/infractions/"],
     // The category's edit page is checked by its scenario, which then deletes it.
     discord: () => [

@@ -1,0 +1,240 @@
+import { flushPromises } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { defineComponent, h, reactive } from "vue";
+import type { RouteRecordRaw } from "vue-router";
+
+import { ApiError } from "@shared/api/client";
+
+import { takePendingFlashes } from "../../flash";
+import SiteContentFormPage from "./SiteContentFormPage.vue";
+import SitePagesAdminPage from "./SitePagesAdminPage.vue";
+import SitePostsAdminPage from "./SitePostsAdminPage.vue";
+import SiteRedirectsAdminPage from "./SiteRedirectsAdminPage.vue";
+import { confirmDelete, mountAdmin } from "./testing";
+
+const apiGet = vi.fn();
+const apiSend = vi.fn();
+const session = reactive({
+  status: "authenticated" as const,
+  user: { id: "1", is_admin: false, permissions: ["site.edit", "site.publish"] } as Record<string, unknown>,
+});
+
+vi.mock("@shared/api/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@shared/api/client")>()),
+  apiGet: (...args: unknown[]) => apiGet(...args),
+  apiSend: (...args: unknown[]) => apiSend(...args),
+}));
+vi.mock("@shared/composables/useSession", () => ({
+  useSession: () => ({ session, ready: Promise.resolve() }),
+}));
+vi.mock("@shared/config", () => ({
+  frontConfig: () => ({ version: "2.0.0", siteUrl: "https://club-jdr.fr", flashes: [] }),
+}));
+// EasyMDE needs CodeMirror, which jsdom cannot run: a plain textarea stands in.
+vi.mock("../../components/forms/MarkdownEditor.vue", () => ({
+  default: defineComponent({
+    props: { modelValue: { type: String, required: true }, labelId: String },
+    emits: ["update:modelValue"],
+    setup: (props, { emit }) => () =>
+      h("textarea", {
+        id: "body_md",
+        value: props.modelValue,
+        onInput: (event: Event) => emit("update:modelValue", (event.target as HTMLTextAreaElement).value),
+      }),
+  }),
+}));
+
+const SITE = { permission: "site.edit" };
+const ROUTES: RouteRecordRaw[] = [
+  { path: "/admin/site/pages/", component: SitePagesAdminPage, meta: { admin: SITE } },
+  { path: "/admin/site/pages/new", component: SiteContentFormPage, meta: { admin: SITE } },
+  { path: "/admin/site/pages/:id(\\d+)/edit", component: SiteContentFormPage, meta: { admin: SITE } },
+  { path: "/admin/site/posts/", component: SitePostsAdminPage, meta: { admin: SITE } },
+  { path: "/admin/site/posts/new", component: SiteContentFormPage, meta: { admin: SITE } },
+  { path: "/admin/site/posts/:id(\\d+)/edit", component: SiteContentFormPage, meta: { admin: SITE } },
+  { path: "/admin/site/redirects/", component: SiteRedirectsAdminPage, meta: { admin: SITE } },
+];
+
+const PARENT = {
+  id: 1,
+  slug: "jeux",
+  parent_id: null,
+  title: "Jeux",
+  body_md: "",
+  status: "published",
+  position: 1,
+  show_in_menu: true,
+  menu_label: null,
+  seo_score: 85,
+  updated_at: "2026-11-20T20:30:00+00:00",
+  updated_by: { id: "9", name: "Notsag", avatar: "/n.webp" },
+  has_children: true,
+  path: "/jeux/",
+};
+const CHILD = {
+  ...PARENT,
+  id: 2,
+  slug: "dnd",
+  parent_id: 1,
+  title: "D&D",
+  status: "draft",
+  show_in_menu: false,
+  seo_score: 40,
+  has_children: false,
+  path: "/jeux/dnd/",
+  preview_url: "https://club-jdr.fr/apercu/t/",
+  public_url: null,
+};
+const POST = {
+  id: 3,
+  slug: "rentree",
+  title: "La rentrée",
+  excerpt: "On reprend.",
+  body_md: "## Bonjour",
+  status: "published",
+  published_at: "2026-09-01T07:00:00+00:00",
+  cover_media_id: null,
+  author: { id: "9", name: "Notsag", avatar: "/n.webp" },
+  updated_by: null,
+  seo_score: null,
+  path: "/actualites/rentree/",
+  preview_url: "https://club-jdr.fr/apercu/p/",
+  public_url: "https://club-jdr.fr/actualites/rentree/",
+};
+
+beforeEach(() => {
+  session.user = { id: "1", is_admin: false, permissions: ["site.edit", "site.publish"] };
+  apiGet.mockImplementation(async (path: string) => {
+    if (path === "/site/pages/") return { items: [PARENT, CHILD], page: 1, pages: 1, total: 2, per_page: 25 };
+    if (path === "/site/pages/parent-choices/") return [PARENT];
+    if (path === "/site/pages/{pageId}/") return CHILD;
+    if (path === "/site/posts/") return { items: [POST], page: 1, pages: 1, total: 1, per_page: 25 };
+    if (path === "/site/posts/{postId}/") return POST;
+    if (path === "/site/redirects/")
+      return {
+        items: [{ id: 4, source_path: "/old/", target_url: "/new/", status_code: 301, hits: 0, last_hit_at: null, created_at: "2026-11-01T09:00:00" }],
+        page: 1,
+        pages: 1,
+        total: 1,
+        per_page: 25,
+      };
+    if (path === "/media/images/") return [];
+    throw new Error(`unexpected ${path}`);
+  });
+  apiSend.mockImplementation(async (method: string, _path: string, _params: unknown, body: Record<string, unknown>) =>
+    method === "delete" ? undefined : { ...CHILD, ...body, id: 2 },
+  );
+});
+afterEach(() => {
+  vi.clearAllMocks();
+  takePendingFlashes();
+});
+
+describe("the site pages", () => {
+  it("lists parents and sub-pages; a page with sub-pages cannot be deleted", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/site/pages/");
+    const rows = wrapper.findAll("tbody tr");
+    expect(rows[1]!.text()).toContain("Sous-page");
+    expect(rows[0]!.text()).toContain("1 · Jeux");
+    expect(rows[0]!.text()).toContain("85 sur 100, bon");
+    expect(rows[0]!.find('[aria-label="Supprimer Jeux"]').exists()).toBe(false);
+    expect(rows[1]!.find('[aria-label="Supprimer D&D"]').exists()).toBe(true);
+  });
+
+  it("hides deletion without the publish right", async () => {
+    session.user = { id: "1", is_admin: false, permissions: ["site.edit"] };
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/site/pages/");
+    expect(wrapper.find('[aria-label="Supprimer D&D"]').exists()).toBe(false);
+  });
+
+  it("saves a page with its live SEO score, and stays on the form", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/site/pages/2/edit");
+    expect(wrapper.text()).toContain("club-jdr.fr/jeux/");
+    await wrapper.get("#focus_keyphrase").setValue("dnd");
+    await wrapper.get("#content-form").trigger("submit");
+    await flushPromises();
+    const body = apiSend.mock.calls[0]![3] as Record<string, unknown>;
+    expect(apiSend.mock.calls[0]!.slice(0, 3)).toEqual(["put", "/site/pages/{pageId}/", { pageId: 2 }]);
+    expect(body).toMatchObject({ title: "D&D", parent_id: 1, focus_keyphrase: "dnd", status: "draft" });
+    expect(typeof body.seo_score).toBe("number");
+    expect(wrapper.text()).toContain("Page enregistrée.");
+  });
+
+  it("warns when the API kept the status asked for (no publish right)", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/site/pages/2/edit");
+    await wrapper.get("#status").setValue("published");
+    // The rights changed meanwhile: the API saved the page but kept it a draft.
+    apiSend.mockResolvedValueOnce({ ...CHILD, status: "draft" });
+    await wrapper.get("#content-form").trigger("submit");
+    await flushPromises();
+    expect(wrapper.text()).toContain("Seul·e un·e éditeur·rice autorisé·e peut changer le statut de publication.");
+
+    session.user = { id: "1", is_admin: false, permissions: ["site.edit"] };
+    const editor = await mountAdmin(ROUTES, "/admin/site/pages/2/edit");
+    expect(editor.wrapper.get("#status").attributes("disabled")).toBeDefined();
+  });
+
+  it("creates a page and opens its form, wording a taken slug", async () => {
+    apiSend.mockRejectedValueOnce(new ApiError(400, "SLUG_TAKEN", "x", { field: "slug" }));
+    const { wrapper, router } = await mountAdmin(ROUTES, "/admin/site/pages/new");
+    await wrapper.get("#title").setValue("Nous rejoindre");
+    await wrapper.get("#content-form").trigger("submit");
+    await flushPromises();
+    expect(wrapper.text()).toContain("Ce slug est déjà utilisé par un autre contenu.");
+
+    await wrapper.get("#content-form").trigger("submit");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/admin/site/pages/2/edit");
+    expect(takePendingFlashes()).toEqual([{ category: "success", message: "Page créée." }]);
+  });
+});
+
+describe("the site articles", () => {
+  it("lists them with their author and publication date (Paris time)", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/site/posts/");
+    const row = wrapper.get("tbody tr");
+    expect(row.text()).toContain("2026-09-01 09:00");
+    expect(row.text()).toContain("Notsag");
+    expect(row.text()).toContain("pas encore analysé");
+  });
+
+  it("edits an article, its date typed in Paris time", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/site/posts/3/edit");
+    expect((wrapper.get("#published_at").element as HTMLInputElement).value).toBe("2026-09-01T09:00");
+    expect(wrapper.text()).toContain("club-jdr.fr/actualites/rentree/");
+    expect(wrapper.get('a[href="https://club-jdr.fr/actualites/rentree/"]').text()).toContain("Voir en ligne");
+    await wrapper.get("#content-form").trigger("submit");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith(
+      "put",
+      "/site/posts/{postId}/",
+      { postId: 3 },
+      expect.objectContaining({ excerpt: "On reprend.", published_at: "2026-09-01T09:00", cover_media_id: null }),
+    );
+  });
+});
+
+describe("the redirections", () => {
+  it("creates one, wording an address already redirected, and deletes one", async () => {
+    apiSend.mockRejectedValueOnce(new ApiError(400, "TAKEN", "x", { field: "source_path" }));
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/site/redirects/");
+    expect(wrapper.get("tbody tr").text()).toContain("2026-11-01 10:00");
+    await wrapper.get("#source_path").setValue("/2023/old/");
+    await wrapper.get("#target_url").setValue("/new/");
+    await wrapper.get("#redirect-form").trigger("submit");
+    await flushPromises();
+    expect(wrapper.text()).toContain("Une redirection existe déjà pour cette adresse.");
+
+    await wrapper.get("#redirect-form").trigger("submit");
+    await flushPromises();
+    expect(apiSend).toHaveBeenLastCalledWith("post", "/site/redirects/", {}, {
+      source_path: "/2023/old/",
+      target_url: "/new/",
+      status_code: 301,
+    });
+    expect(wrapper.text()).toContain("Redirection créée.");
+
+    await confirmDelete(wrapper, "la redirection de /old/");
+    expect(apiSend).toHaveBeenLastCalledWith("delete", "/site/redirects/{redirectId}/", { redirectId: 4 });
+  });
+});

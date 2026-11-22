@@ -2,6 +2,8 @@
 
 from datetime import datetime
 
+from sqlalchemy.orm import selectinload
+
 from config.constants import CONTENT_STATUS_PUBLISHED
 from core.models import Post
 from core.repositories.base import BaseRepository
@@ -14,9 +16,11 @@ class PostRepository(BaseRepository[Post]):
     search_columns = [Post.title, Post.slug]
 
     def base_query(self):
-        """Return all posts, most recently published first (drafts last)."""
-        return self.session.query(Post).order_by(
-            Post.published_at.desc().nulls_last(), Post.id.desc()
+        """Return all posts, most recently published first (drafts last), authors loaded."""
+        return (
+            self.session.query(Post)
+            .options(selectinload(Post.author))
+            .order_by(Post.published_at.desc().nulls_last(), Post.id.desc())
         )
 
     def _published_query(self, now: datetime):

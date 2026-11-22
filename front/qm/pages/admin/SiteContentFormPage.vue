@@ -1,0 +1,417 @@
+<script setup lang="ts">
+/**
+ * Write a page or a news article of the public site (`/admin/site/pages/new`,
+ * `/admin/site/pages/<id>/edit`, the same under `/admin/site/posts/`,
+ * `site.edit`): the Markdown content, its publication (status needs
+ * `site.publish`), and its referencing with a Google preview and a live SEO
+ * analysis (`seoAnalyzer.js`, in the browser). Saving stays on the form.
+ */
+import { computed, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+
+import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
+import LoadStatus from "@shared/components/LoadStatus.vue";
+import { frontConfig } from "@shared/config";
+import { useResource } from "@shared/composables/useResource";
+import { useSession } from "@shared/composables/useSession";
+
+import { adminError, type ActionStatus } from "../../admin/lists";
+import { canOpen } from "../../admin/sections";
+import { analyze, META_MAX, SEO_TITLE_MAX } from "../../admin/seoAnalyzer";
+import {
+  CONTENT_CODE_ERRORS,
+  CONTENT_FIELD_ERRORS,
+  pageBody,
+  POSTS_PREFIX,
+  postBody,
+  SEO_BADGES,
+  seoLevel,
+  slugPreview,
+  STATUS_LABELS,
+  STATUSES,
+  toContentForm,
+  type ContentKind,
+  type SitePage,
+  type SitePost,
+} from "../../admin/site";
+import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
+import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
+import MediaPicker from "../../components/admin/MediaPicker.vue";
+import MarkdownEditor from "../../components/forms/MarkdownEditor.vue";
+import { flashOnNextPage } from "../../flash";
+
+const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
+const HINT = "font-normal text-xs text-base-content/70";
+
+const route = useRoute();
+const router = useRouter();
+const { session } = useSession();
+const canPublish = computed(() => canOpen(session.user as Schemas["User"] | null, "site.publish"));
+const siteUrl = frontConfig().siteUrl;
+
+const kind = computed<ContentKind>(() => (route.path.startsWith("/admin/site/posts") ? "post" : "page"));
+const isPost = computed(() => kind.value === "post");
+const list = computed(() => (isPost.value ? "/admin/site/posts/" : "/admin/site/pages/"));
+const contentId = computed(() => (route.params.id ? Number(route.params.id) : null));
+
+const page = useResource(async () => {
+  const id = contentId.value;
+  const [content, parents] = await Promise.all([
+    id === null
+      ? null
+      : isPost.value
+        ? apiGet("/site/posts/{postId}/", { postId: id })
+        : apiGet("/site/pages/{pageId}/", { pageId: id }),
+    isPost.value ? [] : apiGet("/site/pages/parent-choices/", {}, id === null ? {} : { exclude: id }),
+  ]);
+  return { content: content as SitePage | SitePost | null, parents };
+});
+watch([contentId, kind], () => void page.load());
+
+const content = ref<SitePage | SitePost | null>(null);
+const form = ref(toContentForm(null));
+watch(page.data, (loaded) => {
+  if (!loaded) return;
+  content.value = loaded.content;
+  form.value = toContentForm(loaded.content);
+});
+
+const asPage = computed(() => (content.value && !isPost.value ? (content.value as SitePage) : null));
+const title = computed(() => content.value?.title ?? (isPost.value ? "Nouvelle actualité" : "Nouvelle page"));
+const pathPrefix = computed(() => {
+  if (isPost.value) return POSTS_PREFIX;
+  const parent = page.data.value?.parents.find((choice) => choice.id === form.value.parentId);
+  return parent ? `/${parent.slug}/` : "/";
+});
+const siteHost = siteUrl.replace(/^https?:\/\//, "");
+
+// ── Live SEO ──
+const effectiveSlug = computed(() => form.value.slug.trim() || slugPreview(form.value.title));
+const analysis = computed(() =>
+  analyze({
+    kind: kind.value,
+    title: form.value.title.trim(),
+    seoTitle: form.value.seoTitle.trim(),
+    metaDescription: form.value.metaDescription.trim(),
+    excerpt: form.value.excerpt.trim(),
+    slug: effectiveSlug.value,
+    keyphrase: form.value.focusKeyphrase.trim(),
+    body: form.value.bodyMd,
+    hasShareImage: form.value.ogImageMediaId !== null || form.value.coverMediaId !== null,
+    siteUrl,
+  }),
+);
+const level = computed(() => SEO_BADGES[seoLevel(analysis.value.score)]);
+const checks = computed(() => {
+  const order = { bad: 0, ok: 1, good: 2 };
+  return [...analysis.value.results].sort((a, b) => order[a.status] - order[b.status]);
+});
+const CHECK_STYLE = {
+  good: { icon: "ph-check-circle", color: "text-success-accent", said: "Bon" },
+  ok: { icon: "ph-warning-circle", color: "text-warning-accent", said: "À améliorer" },
+  bad: { icon: "ph-x-circle", color: "text-error-accent", said: "Problème" },
+} as const;
+
+const serp = computed(() => ({
+  url: `${siteHost}${pathPrefix.value}${effectiveSlug.value ? `${effectiveSlug.value}/` : ""}`,
+  title: `${form.value.seoTitle.trim() || form.value.title.trim() || "Titre de la page"} · Club JDR`,
+  description:
+    form.value.metaDescription.trim() ||
+    form.value.excerpt.trim() ||
+    "Ajoutez une méta-description pour maîtriser ce texte.",
+}));
+
+function counter(text: string, fallback: string, max: number): { text: string; over: boolean } {
+  const length = (text.trim() || fallback.trim()).length;
+  const over = length > max;
+  return { text: `${length} / ${max} caractères${over ? " : trop long, le texte sera coupé" : ""}`, over };
+}
+const seoTitleCount = computed(() => counter(form.value.seoTitle, form.value.title, SEO_TITLE_MAX));
+const metaCount = computed(() => counter(form.value.metaDescription, form.value.excerpt, META_MAX));
+
+// ── Save ──
+const busy = ref(false);
+const outcome = ref<ActionStatus | null>(null);
+const statusKept = ref(false);
+
+function refusal(error: unknown): string {
+  if (error instanceof ApiError && CONTENT_CODE_ERRORS[error.code]) return CONTENT_CODE_ERRORS[error.code]!;
+  return adminError(error, CONTENT_FIELD_ERRORS, "Les informations saisies sont invalides.");
+}
+
+async function submit(): Promise<void> {
+  if (busy.value) return;
+  busy.value = true;
+  outcome.value = null;
+  statusKept.value = false;
+  const requested = form.value.status;
+  const score = analysis.value.score;
+  try {
+    const id = contentId.value;
+    let saved: SitePage | SitePost;
+    if (isPost.value) {
+      const body = postBody(form.value, score);
+      saved =
+        id === null
+          ? await apiSend("post", "/site/posts/", {}, body)
+          : await apiSend("put", "/site/posts/{postId}/", { postId: id }, body);
+    } else {
+      const body = pageBody(form.value, score);
+      saved =
+        id === null
+          ? await apiSend("post", "/site/pages/", {}, body)
+          : await apiSend("put", "/site/pages/{pageId}/", { pageId: id }, body);
+    }
+    const kept = saved.status !== requested;
+    if (id === null) {
+      flashOnNextPage({ category: "success", message: isPost.value ? "Actualité créée." : "Page créée." });
+      if (kept)
+        flashOnNextPage({
+          category: "warning",
+          message: "Seul·e un·e éditeur·rice autorisé·e peut changer le statut de publication.",
+        });
+      await router.push(`${list.value}${saved.id}/edit`);
+      return;
+    }
+    content.value = saved;
+    form.value = toContentForm(saved);
+    statusKept.value = kept;
+    outcome.value = { ok: true, message: isPost.value ? "Actualité enregistrée." : "Page enregistrée." };
+  } catch (error) {
+    outcome.value = { ok: false, message: refusal(error) };
+  } finally {
+    busy.value = false;
+  }
+}
+</script>
+
+<template>
+  <AdminPageHeader :title="title" :icon="isPost ? 'ph-newspaper' : 'ph-file-text'" />
+  <div class="flex flex-wrap gap-2 mb-4">
+    <RouterLink :to="list" class="btn btn-ghost btn-sm gap-1">
+      <i class="ph ph-arrow-left" aria-hidden="true"></i> {{ isPost ? "Toutes les actualités" : "Toutes les pages" }}
+    </RouterLink>
+    <a v-if="content?.preview_url" :href="content.preview_url" target="_blank" rel="noopener" class="btn btn-sm gap-1">
+      <i class="ph ph-eye" aria-hidden="true"></i> Aperçu sur le site
+      <span class="sr-only">(nouvel onglet, lien valable une heure)</span>
+    </a>
+    <a v-if="content?.public_url" :href="content.public_url" target="_blank" rel="noopener" class="btn btn-sm gap-1">
+      <i class="ph ph-arrow-square-out" aria-hidden="true"></i> Voir en ligne <span class="sr-only">(nouvel onglet)</span>
+    </a>
+  </div>
+  <LoadStatus
+    :state="page.state.value"
+    :not-found="isPost ? 'Actualité introuvable.' : 'Page introuvable.'"
+    failed="Impossible de charger le contenu."
+  />
+  <template v-if="page.data.value">
+    <AdminActionStatus :status="outcome" />
+    <div v-if="statusKept" role="status" class="alert alert-warning text-sm mb-4">
+      <i class="ph ph-warning" aria-hidden="true"></i>
+      <span>Seul·e un·e éditeur·rice autorisé·e peut changer le statut de publication.</span>
+    </div>
+    <form id="content-form" class="grid gap-4 xl:grid-cols-3" @submit.prevent="submit">
+      <div class="card bg-base-100 shadow-md xl:col-span-2">
+        <div class="card-body space-y-3">
+          <div class="flex flex-col gap-1">
+            <label for="title" :class="LABEL"
+              >Titre <span :class="HINT">(titre affiché en haut de la {{ isPost ? "actualité" : "page" }})</span></label
+            >
+            <input id="title" v-model="form.title" type="text" class="input input-bordered w-full" required autocomplete="off" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="slug" :class="LABEL">Slug <span :class="HINT">(fin de l'adresse ; généré depuis le titre si vide)</span></label>
+            <div class="input input-bordered w-full flex items-center gap-1">
+              <span class="text-base-content/70 text-sm whitespace-nowrap" aria-hidden="true">{{ siteHost }}{{ pathPrefix }}</span>
+              <input
+                id="slug"
+                v-model="form.slug"
+                type="text"
+                class="grow min-w-0"
+                autocomplete="off"
+                pattern="[a-z0-9\-]*"
+                aria-describedby="slug-help"
+              />
+            </div>
+            <p id="slug-help" class="text-xs text-base-content/70">
+              Minuscules, chiffres et tirets. Renommer un contenu publié crée une redirection depuis l'ancienne adresse.
+            </p>
+          </div>
+          <div v-if="isPost" class="flex flex-col gap-1">
+            <label for="excerpt" :class="LABEL"
+              >Chapeau <span :class="HINT">(résumé affiché dans les listes, et description par défaut)</span></label
+            >
+            <textarea id="excerpt" v-model="form.excerpt" rows="2" class="textarea textarea-bordered w-full"></textarea>
+          </div>
+          <div class="flex flex-col gap-1">
+            <span id="body_md_label" :class="LABEL"
+              >Contenu
+              <span :class="HINT"
+                >(Markdown, HTML simple accepté ; le titre ci-dessus est déjà le titre principal, commencez les sous-titres
+                à ##)</span
+              ></span
+            >
+            <MarkdownEditor v-model="form.bodyMd" label-id="body_md_label" min-height="360px" />
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-4">
+        <div class="card bg-base-100 shadow-md">
+          <div class="card-body space-y-3">
+            <h2 class="card-title text-lg">Publication</h2>
+            <div class="flex flex-col gap-1">
+              <label for="status" :class="LABEL">Statut</label>
+              <select
+                id="status"
+                v-model="form.status"
+                class="select select-bordered w-full"
+                :disabled="!canPublish"
+                :aria-describedby="canPublish ? undefined : 'status-help'"
+              >
+                <option v-for="status in STATUSES" :key="status" :value="status">{{ STATUS_LABELS[status] }}</option>
+              </select>
+              <p v-if="!canPublish" id="status-help" class="text-xs text-base-content/70">
+                La publication est réservée aux personnes ayant le droit « Publier le contenu du site ».
+              </p>
+            </div>
+            <template v-if="isPost">
+              <div class="flex flex-col gap-1">
+                <label for="published_at" :class="LABEL"
+                  >Date de publication <span :class="HINT">(heure de Paris ; une date future programme la publication)</span></label
+                >
+                <input id="published_at" v-model="form.publishedAt" type="datetime-local" class="input input-bordered w-full" />
+              </div>
+              <MediaPicker id="cover_media_id" v-model="form.coverMediaId" label="Image de couverture" />
+            </template>
+            <template v-else>
+              <div class="flex flex-col gap-1">
+                <label for="parent_id" :class="LABEL"
+                  >Page parente <span :class="HINT">(son slug précède celui de la page dans l'adresse)</span></label
+                >
+                <p v-if="asPage?.has_children" id="parent_id" class="text-sm">
+                  Aucune : cette page a des sous-pages, elle reste au premier niveau.
+                </p>
+                <select
+                  v-else
+                  id="parent_id"
+                  v-model="form.parentId"
+                  class="select select-bordered w-full"
+                  aria-describedby="parent-help"
+                >
+                  <option :value="null">Aucune (premier niveau)</option>
+                  <option v-for="parent in page.data.value.parents" :key="parent.id" :value="parent.id">
+                    {{ parent.title }} (/{{ parent.slug }}/)
+                  </option>
+                </select>
+                <p v-if="!asPage?.has_children" id="parent-help" class="text-xs text-base-content/70">
+                  Un seul niveau : par exemple « Jeux » regroupe /jeux/dnd/, /jeux/cthulhu/… et les affiche en sous-menu.
+                </p>
+              </div>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input v-model="form.showInMenu" type="checkbox" class="checkbox checkbox-sm" />
+                <span class="text-sm"
+                  >Afficher dans le menu du site
+                  <span class="text-base-content/70">(dans le sous-menu de sa page parente)</span></span
+                >
+              </label>
+              <div class="grid grid-cols-3 gap-2">
+                <div class="flex flex-col gap-1 col-span-2">
+                  <label for="menu_label" :class="LABEL">Libellé du menu <span :class="HINT">(optionnel)</span></label>
+                  <input id="menu_label" v-model="form.menuLabel" type="text" class="input input-bordered w-full" autocomplete="off" />
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label for="position" :class="LABEL">Position</label>
+                  <input id="position" v-model.number="form.position" type="number" step="1" class="input input-bordered w-full" />
+                </div>
+              </div>
+            </template>
+            <div class="flex justify-end gap-2 pt-2">
+              <RouterLink :to="list" class="btn btn-ghost">Annuler</RouterLink>
+              <button type="submit" class="btn btn-primary" :disabled="busy">Enregistrer</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card bg-base-100 shadow-md">
+          <div class="card-body space-y-3">
+            <h2 class="card-title text-lg">Référencement</h2>
+            <div class="flex flex-col gap-1">
+              <label for="focus_keyphrase" :class="LABEL">Expression clé principale</label>
+              <input
+                id="focus_keyphrase"
+                v-model="form.focusKeyphrase"
+                type="text"
+                class="input input-bordered w-full"
+                autocomplete="off"
+                placeholder="ex. jeu de rôle Paris"
+              />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label for="seo_title" :class="LABEL">Titre SEO <span :class="HINT">(par défaut : le titre)</span></label>
+              <input
+                id="seo_title"
+                v-model="form.seoTitle"
+                type="text"
+                class="input input-bordered w-full"
+                autocomplete="off"
+                aria-describedby="seo_title_count"
+              />
+              <p id="seo_title_count" class="text-xs" :class="seoTitleCount.over ? 'text-error-accent' : 'text-base-content/70'">
+                {{ seoTitleCount.text }}
+              </p>
+            </div>
+            <div class="flex flex-col gap-1">
+              <label for="meta_description" :class="LABEL"
+                >Méta-description <span :class="HINT">(par défaut : {{ isPost ? "le chapeau" : "aucune" }})</span></label
+              >
+              <textarea
+                id="meta_description"
+                v-model="form.metaDescription"
+                rows="3"
+                class="textarea textarea-bordered w-full"
+                aria-describedby="meta_description_count"
+              ></textarea>
+              <p id="meta_description_count" class="text-xs" :class="metaCount.over ? 'text-error-accent' : 'text-base-content/70'">
+                {{ metaCount.text }}
+              </p>
+            </div>
+            <MediaPicker
+              id="og_image_media_id"
+              v-model="form.ogImageMediaId"
+              label="Image de partage"
+              :help="isPost ? 'réseaux sociaux ; par défaut : la couverture' : 'réseaux sociaux'"
+            />
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input v-model="form.noindex" type="checkbox" class="checkbox checkbox-sm" />
+              <span class="text-sm">Demander aux moteurs de recherche de ne pas indexer</span>
+            </label>
+
+            <section aria-labelledby="serp-heading" class="rounded-box border border-base-300 p-3 bg-white text-[#202124]">
+              <h3 id="serp-heading" class="text-xs font-semibold text-[#4d5156] mb-1">Aperçu dans Google</h3>
+              <p class="text-xs text-[#4d5156] truncate">{{ serp.url }}</p>
+              <p class="text-lg leading-snug text-[#1a0dab] line-clamp-1">{{ serp.title }}</p>
+              <p class="text-sm text-[#4d5156] line-clamp-2">{{ serp.description }}</p>
+            </section>
+
+            <section aria-labelledby="seo-analysis-heading">
+              <h3 id="seo-analysis-heading" class="font-semibold mb-1">Analyse SEO en direct</h3>
+              <p aria-live="polite" class="badge gap-1" :class="level.badge">
+                <i class="ph" :class="level.icon" aria-hidden="true"></i> Score SEO : {{ analysis.score }}/100 ({{
+                  level.said
+                }})
+              </p>
+              <ul class="mt-2 space-y-1 text-sm">
+                <li v-for="(check, index) in checks" :key="index" class="flex gap-2 items-start">
+                  <i class="ph mt-0.5" :class="[CHECK_STYLE[check.status].icon, CHECK_STYLE[check.status].color]" aria-hidden="true"></i>
+                  <span><span class="sr-only">{{ CHECK_STYLE[check.status].said }} : </span>{{ check.message }}</span>
+                </li>
+              </ul>
+              <p class="text-xs text-base-content/70 mt-2">Indicatif : calculé dans votre navigateur, sans service externe.</p>
+            </section>
+          </div>
+        </div>
+      </div>
+    </form>
+  </template>
+</template>

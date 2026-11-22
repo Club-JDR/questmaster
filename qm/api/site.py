@@ -44,11 +44,20 @@ def _content_dict(content: Page | Post, *, detail: bool = False) -> dict:
         detail: Also give the signed preview URL and, once published, the public URL.
 
     Returns:
-        The content's columns with its public ``path``.
+        The content's columns with its public ``path`` and its last editor; a
+        page tells whether it has sub-pages, an article gives its author.
     """
     is_page = isinstance(content, Page)
     path = content.path if is_page else post_path(content.slug)
-    data = {**content.to_dict(), "path": path}
+    data = {
+        **content.to_dict(),
+        "path": path,
+        "updated_by": _public(content.updated_by),
+    }
+    if is_page:
+        data["has_children"] = bool(content.children)
+    else:
+        data["author"] = _public(content.author)
     if detail:
         site = current_app.config["SITE_BASE_URL"]
         kind = CONTENT_KIND_PAGE if is_page else CONTENT_KIND_POST
@@ -58,6 +67,10 @@ def _content_dict(content: Page | Post, *, detail: bool = False) -> dict:
             f"{site}{path}" if content.status == CONTENT_STATUS_PUBLISHED else None
         )
     return data
+
+
+def _public(user) -> dict | None:
+    return user.to_public_dict() if user is not None else None
 
 
 def _redirect_dict(item: Redirect) -> dict:

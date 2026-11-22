@@ -1607,8 +1607,14 @@ components:
     SitePage:
       type: object
       description: A page of the public site
-      required: [id, slug, parent_id, title, body_md, status, position, show_in_menu, path]
+      required: [id, slug, parent_id, title, body_md, status, position, show_in_menu, path, updated_by, has_children]
       properties:
+        updated_by:
+          oneOf:
+            - $ref: "#/components/schemas/PublicUser"
+            - type: "null"
+          description: Who saved it last
+        has_children: {type: boolean, description: It has sub-pages (it cannot be deleted then)}
         id: {type: integer}
         slug: {type: string}
         parent_id: {type: [integer, "null"], description: One level of nesting only}
@@ -1690,8 +1696,16 @@ components:
     SitePost:
       type: object
       description: A news article of the public site
-      required: [id, slug, title, excerpt, body_md, status, published_at, cover_media_id, path]
+      required: [id, slug, title, excerpt, body_md, status, published_at, cover_media_id, path, updated_by, author]
       properties:
+        updated_by:
+          oneOf:
+            - $ref: "#/components/schemas/PublicUser"
+            - type: "null"
+        author:
+          oneOf:
+            - $ref: "#/components/schemas/PublicUser"
+            - type: "null"
         id: {type: integer}
         slug: {type: string}
         title: {type: string}

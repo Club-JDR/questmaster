@@ -15,6 +15,7 @@ const SpecialEventFormPage = () => import("./pages/admin/SpecialEventFormPage.vu
 const TrophyFormPage = () => import("./pages/admin/TrophyFormPage.vue");
 const CategoryFormPage = () => import("./pages/admin/CategoryFormPage.vue");
 const DiscordMessageFormPage = () => import("./pages/admin/DiscordMessageFormPage.vue");
+const SiteContentFormPage = () => import("./pages/admin/SiteContentFormPage.vue");
 
 export const routes: RouteRecordRaw[] = [
   {
@@ -352,5 +353,47 @@ export const routes: RouteRecordRaw[] = [
     name: "admin-edit-game",
     component: () => import("./pages/admin/AdminGameFormPage.vue"),
     meta: { title: "Annonce – Admin", requiresAuth: true, admin: { permission: null } },
+  },
+  {
+    path: "/admin/site/pages/",
+    name: "admin-site-pages",
+    component: () => import("./pages/admin/SitePagesAdminPage.vue"),
+    meta: { title: "Pages du site – Admin", requiresAuth: true, admin: { permission: "site.edit" } },
+  },
+  {
+    path: "/admin/site/pages/new",
+    name: "admin-new-site-page",
+    component: SiteContentFormPage,
+    meta: { title: "Nouvelle page – Admin", requiresAuth: true, admin: { permission: "site.edit" } },
+  },
+  {
+    path: "/admin/site/pages/:id(\\d+)/edit",
+    name: "admin-edit-site-page",
+    component: SiteContentFormPage,
+    meta: { title: "Page du site – Admin", requiresAuth: true, admin: { permission: "site.edit" } },
+  },
+  {
+    path: "/admin/site/posts/",
+    name: "admin-site-posts",
+    component: () => import("./pages/admin/SitePostsAdminPage.vue"),
+    meta: { title: "Actualités du site – Admin", requiresAuth: true, admin: { permission: "site.edit" } },
+  },
+  {
+    path: "/admin/site/posts/new",
+    name: "admin-new-site-post",
+    component: SiteContentFormPage,
+    meta: { title: "Nouvelle actualité – Admin", requiresAuth: true, admin: { permission: "site.edit" } },
+  },
+  {
+    path: "/admin/site/posts/:id(\\d+)/edit",
+    name: "admin-edit-site-post",
+    component: SiteContentFormPage,
+    meta: { title: "Actualité – Admin", requiresAuth: true, admin: { permission: "site.edit" } },
+  },
+  {
+    path: "/admin/site/redirects/",
+    name: "admin-site-redirects",
+    component: () => import("./pages/admin/SiteRedirectsAdminPage.vue"),
+    meta: { title: "Redirections du site – Admin", requiresAuth: true, admin: { permission: "site.edit" } },
   },
 ];
