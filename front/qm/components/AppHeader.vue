@@ -5,7 +5,7 @@ import { RouterLink } from "vue-router";
 
 import { apiGet, type Schemas } from "@shared/api/client";
 import ClubHeader from "@shared/components/ClubHeader.vue";
-import { LOGIN_URL, LOGOUT_URL, useSession } from "@shared/composables/useSession";
+import { LOGIN_URL, LOGOUT_URL, logout, useSession } from "@shared/composables/useSession";
 
 import { buildMenus, showsAdmin } from "../navigation";
 import NavEntries from "./NavEntries.vue";
@@ -78,7 +78,7 @@ const userMenuOpen = ref(false);
               ><i class="ph ph-sliders-horizontal" aria-hidden="true"></i> Mes préférences</RouterLink
             >
           </li>
-          <li><a :href="LOGOUT_URL">Me déconnecter</a></li>
+          <li><a :href="LOGOUT_URL" @click.prevent="logout">Me déconnecter</a></li>
         </ul>
       </div>
       <a

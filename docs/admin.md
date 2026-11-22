@@ -47,7 +47,7 @@ unlocks a section for a delegated user (— = admins only).
 | Parties | Événements | `/admin/special-events/` | `special_event.manage` | CRUD for special (themed) events; view an event's games, drafts included (Vue front) |
 | Parties | Systèmes | `/admin/systems/` | `system.manage` | CRUD for RPG systems (icon picked from the media library) (Vue front) |
 | Parties | VTTs | `/admin/vtts/` | `vtt.manage` | CRUD for virtual tabletops (icon picked from the media library) (Vue front) |
-| Communauté | Utilisateurs | `/admin/users/` | `users.view` | List users (searched by the API); edit display name, activity status and posting right; every user action (games, badges, moderation) from the edit page (Vue front; [view-as](#view-as-user-impersonation) has no button until the cut-over) |
+| Communauté | Utilisateurs | `/admin/users/` | `users.view` | List users (searched by the API); edit display name, activity status and posting right; every user action (games, badges, moderation, [view-as](#view-as-user-impersonation)) from the edit page (Vue front) |
 | Communauté | Modération | `/admin/infractions/` | `moderation.manage` | Moderation log (notes, reminders, warnings), filterable by severity; per-user history and new entries |
 | Communauté | Badges | `/admin/trophies/` | `trophy.manage` | CRUD for trophy **definitions**; a user's badges at `/admin/users/<id>/trophies` (Vue front) |
 | Discord | Catégories (salons) | `/admin/channels/` | `channel.manage` | Manage Discord channel categories — create, auto-provision, reconcile sizes (see below) (Vue front) |
@@ -102,30 +102,30 @@ knowing their credentials, to reproduce a bug, verify permission-gated UI, or pe
 action on a user's behalf at their request. This is **admin-only**: delegated users holding
 individual capabilities (RBAC grants) cannot start one, no matter what they're granted.
 
-!!! note
-    The users pages are on the Vue front, which has no "Incarner" button: impersonation moves
-    to the front's own auth at the cut-over (the Jinja routes below stay until then).
-
-- **Start** — `POST /admin/view-as/<user_id>/` (the eye icon of the former Jinja users list)
-  swaps the session to the target's identity: username, avatar, roles and permissions are
-  all replaced with theirs, **including dropping `is_admin`** if the target isn't one — the
-  point is to see exactly what they see, so no privilege is retained across the switch.
-  Impersonating yourself, or nesting a second impersonation on top of an active one, is
-  rejected.
-- **Stop** — a persistent banner is shown on every page while impersonating ("Vous incarnez
-  *{username}* — Revenir à mon compte"). Its button (`POST /admin/view-as/stop/`) restores
-  the real admin's session. This route deliberately lives outside the `/admin/` blueprint's
-  guard (which requires `is_admin`) so it stays reachable even after the impersonated
-  identity's admin flag has been dropped.
-- **Logging out** while impersonating ends the whole session (as it would for the
-  impersonated user), rather than restoring the admin — use the banner's button instead to
-  keep the admin's own session alive.
+- **Start** — "Incarner" (the eye icon of a row in `/admin/users/`, or the button of a user's
+  edit page), after a confirmation. `POST /api/v1/auth/view-as/<user_id>/` takes the admin's
+  access token *and* refresh cookie: the admin's browser session is revoked and replaced by
+  a session **as the target** (its refresh-token family records the admin as
+  `impersonator_id`). Its access tokens carry the target's identity, roles and permissions
+  — **including no admin role** if the target isn't one: the point is to see exactly what
+  they see, so no privilege is retained — plus an `act` claim naming the admin. The page
+  reloads from the dashboard. Impersonating yourself, or nesting a second impersonation on
+  top of an active one, is refused.
+- **Stop** — a banner is shown on every page while impersonating ("Vous incarnez
+  *{name}* — … Revenir à mon compte"). Its button (`POST /api/v1/auth/view-as/stop/`,
+  authenticated by the view-as session's refresh cookie alone, since the target holds no
+  admin role) revokes the view-as session and opens a new session of the admin's own.
+- **While it lasts**, each refresh (every 15 minutes at most) checks the *admin* is still an
+  admin and a player; otherwise the view-as session is revoked (`NOT_AN_ADMIN`).
+- **Logging out** while impersonating ends the whole session (`POST /api/v1/auth/logout/`
+  then the Jinja `/logout/`), rather than restoring the admin.
 
 ### Audit trail
 
 Every action performed while impersonating is logged under the *impersonated* user's
 identity (`user_id`/`username`, as usual) **plus** the real admin's identity, carried
-separately as `impersonator_id`/`impersonator_username` — on the [`AppLog`](architecture/models.md#core.models.AppLog)
+separately as `impersonator_id`/`impersonator_username` (read from the access token's `act`
+claim) — on the [`AppLog`](architecture/models.md#core.models.AppLog)
 row, the structured JSON log line, and the request-context log filter
 (`core.logging_config.filters.ContextFilter`). The start and stop of an impersonation
 session are themselves logged as explicit entries, not just inferred from the session flag.
@@ -133,8 +133,9 @@ The **Journaux applicatifs** page (`/admin/app-logs/`) surfaces this: a row logg
 impersonation shows a "via *{admin}*" badge next to the acting user.
 
 Implemented in `UserService.validate_impersonation_target` (validation only — target exists,
-no self-impersonation) and `qm.views.view_as` (the session swap itself, which is a
-Flask-session concern the service layer never touches).
+no self-impersonation) and `ApiAuthService.start_impersonation`/`stop_impersonation` (the
+session swap); the front's side is `ViewAsButton.vue` and `ViewAsBanner.vue`. The Jinja
+session never impersonates: the admin pages still on Jinja show the admin.
 
 ## Channel Categories
 

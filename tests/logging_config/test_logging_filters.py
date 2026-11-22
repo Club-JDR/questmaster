@@ -104,15 +104,28 @@ def test_context_fields_populated_inside_request(test_app):
     assert record.impersonator_username is None
 
 
-def test_context_fields_carry_impersonator_while_view_as(test_app):
-    """While an admin impersonates another user, both identities are captured."""
-    with test_app.test_request_context("/"):
+def test_context_fields_come_from_the_access_token(test_app):
+    """An API request is attributed to its token's subject, not the session cookie."""
+    with test_app.test_request_context("/api/v1/stats/"):
         from flask import session
 
-        session["user_id"] = "42"
-        session["username"] = "target_user"
-        session["impersonator_id"] = "1"
-        session["impersonator_username"] = "real_admin"
+        session["user_id"] = "jinja"
+        g.current_user = {"sub": "42", "username": "member"}
+        record = _record("API action")
+        ContextFilter().filter(record)
+
+    assert (record.user_id, record.username) == ("42", "member")
+    assert record.impersonator_id is None
+
+
+def test_context_fields_carry_impersonator_while_view_as(test_app):
+    """While an admin views the site as another user, both identities are captured."""
+    with test_app.test_request_context("/api/v1/stats/"):
+        g.current_user = {
+            "sub": "42",
+            "username": "target_user",
+            "act": {"sub": "1", "name": "Admin", "username": "real_admin"},
+        }
         record = _record("action performed while impersonating")
         ContextFilter().filter(record)
 

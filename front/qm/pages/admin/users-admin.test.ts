@@ -13,6 +13,7 @@ import { mountAdmin } from "./testing";
 
 const apiGet = vi.fn();
 const apiSend = vi.fn();
+const viewAs = vi.fn();
 const session = reactive({
   status: "authenticated" as const,
   user: { id: "1", is_admin: false, permissions: ["users.view"] } as Record<string, unknown>,
@@ -25,6 +26,7 @@ vi.mock("@shared/api/client", async (importOriginal) => ({
 }));
 vi.mock("@shared/composables/useSession", () => ({
   useSession: () => ({ session, ready: Promise.resolve() }),
+  viewAs: (...args: unknown[]) => viewAs(...args),
 }));
 
 const USERS = { permission: "users.view" };
@@ -145,5 +147,35 @@ describe("a user's games", () => {
     session.user = { id: "1", is_admin: true, permissions: [] };
     const admin = await mountAdmin(ROUTES, `/admin/users/${ALICE.id}/games`);
     expect(admin.wrapper.get('[aria-label="Éditer La Nuit"]').attributes("href")).toBe("/admin/games/5/edit");
+  });
+});
+
+describe("view-as", () => {
+  it("is offered to admins, for others than themselves, outside a view-as", async () => {
+    const plain = await mountAdmin(ROUTES, "/admin/users/");
+    expect(plain.wrapper.find('[aria-label="Incarner Alice"]').exists()).toBe(false);
+
+    session.user = { id: BOB.id, is_admin: true, permissions: [], impersonator: null };
+    const admin = await mountAdmin(ROUTES, "/admin/users/");
+    expect(admin.wrapper.find('[aria-label="Incarner Alice"]').exists()).toBe(true);
+    expect(admin.wrapper.find('[aria-label="Incarner Bob"]').exists()).toBe(false);
+
+    session.user = { id: BOB.id, is_admin: true, permissions: [], impersonator: { id: "9", name: "Root" } };
+    const nested = await mountAdmin(ROUTES, "/admin/users/");
+    expect(nested.wrapper.find('[aria-label="Incarner Alice"]').exists()).toBe(false);
+  });
+
+  it("starts after confirmation, and words a refusal", async () => {
+    session.user = { id: "1", is_admin: true, permissions: [], impersonator: null };
+    viewAs.mockRejectedValueOnce(new ApiError(400, "ALREADY_IMPERSONATING", "x"));
+    const { wrapper } = await mountAdmin(ROUTES, `/admin/users/${ALICE.id}/edit`);
+    const open = wrapper.findAll("button").find((button) => button.text() === "Incarner")!;
+    await open.trigger("click");
+    const confirm = wrapper.get("dialog").findAll("button").find((button) => button.text() === "Incarner")!;
+
+    await confirm.trigger("click");
+    await flushPromises();
+    expect(viewAs).toHaveBeenCalledWith(ALICE.id);
+    expect(wrapper.get("dialog [role=alert]").text()).toBe("Vous incarnez déjà un autre utilisateur.");
   });
 });

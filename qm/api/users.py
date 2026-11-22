@@ -30,11 +30,14 @@ def get_current_user():
 
     The front builds its navigation from this (GM/admin menus, "Poster une
     annonce"): roles come from the Discord role cache, not the JWT claims.
+    In an admin's view-as session, ``impersonator`` names the admin.
 
     Returns:
-        JSON user object.
+        JSON user object, with ``impersonator`` (``{"id", "name"}`` or null).
     """
-    return jsonify(load_current_user().to_dict())
+    actor = g.current_user.get("act")
+    impersonator = {"id": actor["sub"], "name": actor["name"]} if actor else None
+    return jsonify({**load_current_user().to_dict(), "impersonator": impersonator})
 
 
 @users_bp.route("/users/search/", methods=["GET"])

@@ -18,6 +18,7 @@ import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminPager from "../../components/admin/AdminPager.vue";
 import AdminSearchBar from "../../components/admin/AdminSearchBar.vue";
 import AdminSectionLink from "../../components/admin/AdminSectionLink.vue";
+import ViewAsButton from "../../components/admin/ViewAsButton.vue";
 
 const { session } = useSession();
 const moderator = computed(() => canOpen(session.user as Schemas["User"] | null, "moderation.manage"));
@@ -82,6 +83,7 @@ const ACTION = "btn btn-ghost btn-xs";
               >
                 <i class="ph ph-warning-octagon" aria-hidden="true"></i>
               </AdminSectionLink>
+              <ViewAsButton :user-id="user.id" :name="user.name" />
               <RouterLink
                 :to="`/admin/users/${user.id}/edit`"
                 :class="ACTION"

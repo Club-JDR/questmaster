@@ -202,6 +202,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/view-as/{userId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * View the site as another member (admins only)
+         * @description Replaces the admin's browser session (its refresh cookie and access token, both required) by a session as the member: the new access token's `act` claim names the admin, and every action is logged under the member with the admin as the actor. Stop with `/auth/view-as/stop/`. `Origin` must be QuestMaster's.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Discord user id */
+                    userId: components["parameters"]["UserId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The member's access token, and its refresh cookie */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TokenResponse"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/view-as/stop/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop viewing the site as a member
+         * @description Revokes the view-as session (read from its refresh cookie alone) and opens a session of the admin's own. `Origin` must be QuestMaster's.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The admin's access token, and its refresh cookie */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TokenResponse"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/token/": {
         parameters: {
             query?: never;
@@ -1328,7 +1413,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["User"];
+                        "application/json": components["schemas"]["CurrentUser"];
                     };
                 };
             };
@@ -7996,6 +8081,31 @@ export interface components {
         TokenRequest: {
             /** @description OAuth2 access token obtained from Discord */
             discord_access_token: string;
+        };
+        /**
+         * @description The logged-in user, and the admin viewing the site as them (view-as), if any
+         * @example {
+         *       "id": "123456789012345678",
+         *       "name": "Alice",
+         *       "username": "alice",
+         *       "not_player_as_of": null,
+         *       "can_post_games": true,
+         *       "avatar": "/static/img/avatar.webp",
+         *       "is_gm": false,
+         *       "is_admin": false,
+         *       "is_player": true,
+         *       "permissions": [],
+         *       "impersonator": {
+         *         "id": "234567890123456789",
+         *         "name": "Notsag"
+         *       }
+         *     }
+         */
+        CurrentUser: components["schemas"]["User"] & {
+            impersonator: {
+                id: string;
+                name: string;
+            } | null;
         };
         /**
          * @example {

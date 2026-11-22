@@ -7,7 +7,11 @@ Provides token encode/decode, the auth decorators, and the auth endpoints:
   the front, which then calls ``POST /auth/refresh/`` for an access token (kept
   in memory) whenever it needs one; ``POST /auth/logout/`` ends the session;
 * non-browser clients: ``POST /auth/token/`` exchanges a Discord access token
-  for an access token (no refresh token: exchange again once it expires).
+  for an access token (no refresh token: exchange again once it expires);
+* admin view-as: ``POST /auth/view-as/<user_id>/`` replaces the admin's session
+  by one as the member, ``POST /auth/view-as/stop/`` gives the admin theirs
+  back. The access token of a view-as session names the admin in its ``act``
+  claim (RFC 8693's actor), read by ``/users/me/`` and the logs.
 
 The refresh cookie is ``HttpOnly``, ``SameSite=Strict`` and scoped to
 ``/api/v1/auth/`` (``core.web.refresh_cookie``; the Jinja login sets it too). Its endpoints are CSRF-exempt like the rest of the API but
@@ -94,7 +98,7 @@ def decode_token(token: str) -> dict:
         raise UnauthorizedError(f"Invalid token: {exc}", action="decode_token")
 
 
-def _mint_token(user) -> dict:
+def _mint_token(user, impersonator=None) -> dict:
     """Mint a JWT access token for the given user.
 
     Roles are included in the token for client-side convenience (e.g. UI
@@ -104,6 +108,8 @@ def _mint_token(user) -> dict:
 
     Args:
         user: User ORM instance (must have refresh_roles called beforehand).
+        impersonator: The admin viewing the site as ``user`` (view-as), if any:
+            named in the ``act`` claim.
 
     Returns:
         Dict with ``access_token`` and ``expires_in`` keys.
@@ -112,12 +118,19 @@ def _mint_token(user) -> dict:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": user.id,
+        "username": user.username,
         "is_gm": getattr(user, "is_gm", False),
         "is_admin": getattr(user, "is_admin", False),
         "is_player": getattr(user, "is_player", False),
         "iat": now,
         "exp": now + expires_delta,
     }
+    if impersonator is not None:
+        payload["act"] = {
+            "sub": impersonator.id,
+            "name": impersonator.name,
+            "username": impersonator.username,
+        }
     token = encode_token(payload)
     return {"access_token": token, "expires_in": int(expires_delta.total_seconds())}
 
@@ -358,9 +371,19 @@ def _discord_oauth_config() -> DiscordOAuthConfig:
     )
 
 
-def _token_response(user):
-    response = jsonify(_mint_token(user))
+def _token_response(user, impersonator=None):
+    response = jsonify(_mint_token(user, impersonator))
     response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def _session_response(user, issued):
+    """An access token for a (re)opened browser session, and its new refresh cookie."""
+    impersonator = (
+        UserService().get_by_id(issued.impersonator_id) if issued.impersonator_id else None
+    )
+    response = _token_response(user, impersonator)
+    set_refresh_cookie(response, issued.token)
     return response
 
 
@@ -504,9 +527,55 @@ def refresh_token():
         clear_refresh_cookie(response)
         return response
 
-    response = _token_response(user)
-    set_refresh_cookie(response, issued.token)
-    return response
+    return _session_response(user, issued)
+
+
+@auth_bp.route("/view-as/<user_id>/", methods=["POST"])
+@api_admin_required
+def start_view_as(user_id):
+    """View the site as another member (admins only): their session replaces the admin's.
+
+    Authenticated by the admin's access token *and* refresh cookie (the session
+    being replaced). Everything done meanwhile is logged under the member with
+    the admin as the actor.
+
+    Args:
+        user_id: The member's Discord id.
+
+    Returns:
+        JSON access token of the member's session (``act`` names the admin), and
+        its refresh cookie.
+
+    Raises:
+        UnauthorizedError: If the Origin is not trusted, or the cookie is not the
+            admin's current session.
+        ValidationError: ``ALREADY_IMPERSONATING``, or the admin targets themselves.
+        NotFoundError: If the member does not exist.
+    """
+    _require_trusted_origin("view_as")
+    user, issued = auth_service.start_impersonation(
+        request.cookies.get(refresh_cookie_name()), g.api_user.id, user_id
+    )
+    return _session_response(user, issued)
+
+
+@auth_bp.route("/view-as/stop/", methods=["POST"])
+def stop_view_as():
+    """Stop viewing the site as a member: the admin gets a session of their own.
+
+    Authenticated by the view-as session's refresh cookie alone (the member's
+    access token carries no admin role).
+
+    Returns:
+        JSON access token of the admin's new session, and its refresh cookie.
+
+    Raises:
+        UnauthorizedError: If the Origin is not trusted, the cookie is not a
+            current view-as session, or the admin may no longer log in.
+    """
+    _require_trusted_origin("view_as_stop")
+    user, issued = auth_service.stop_impersonation(request.cookies.get(refresh_cookie_name()))
+    return _session_response(user, issued)
 
 
 @auth_bp.route("/logout/", methods=["POST"])

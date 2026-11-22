@@ -361,8 +361,8 @@ class UserService:
     def validate_impersonation_target(self, admin_id: str, target_id: str) -> User:
         """Validate and return the user a superuser admin may impersonate.
 
-        Pure validation — does not touch the session (impersonation is a
-        session concern owned by the view layer).
+        Pure validation: the view-as session itself is
+        ``ApiAuthService.start_impersonation``'s.
 
         Args:
             admin_id: Discord ID of the admin starting the impersonation.

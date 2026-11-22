@@ -2881,6 +2881,34 @@ components:
       example:
         discord_access_token: k1Xb-redacted-Q9
 
+    CurrentUser:
+      description: The logged-in user, and the admin viewing the site as them (view-as), if any
+      allOf:
+        - $ref: "#/components/schemas/User"
+        - type: object
+          required: [impersonator]
+          properties:
+            impersonator:
+              type: [object, "null"]
+              required: [id, name]
+              properties:
+                id:
+                  type: string
+                name:
+                  type: string
+      example:
+        id: "123456789012345678"
+        name: Alice
+        username: alice
+        not_player_as_of: null
+        can_post_games: true
+        avatar: /static/img/avatar.webp
+        is_gm: false
+        is_admin: false
+        is_player: true
+        permissions: []
+        impersonator: {id: "234567890123456789", name: Notsag}
+
     TokenResponse:
       type: object
       required: [access_token, expires_in]
@@ -3067,6 +3095,54 @@ paths:
       responses:
         "204":
           description: Logged out
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /auth/view-as/{userId}/:
+    post:
+      summary: View the site as another member (admins only)
+      description: >-
+        Replaces the admin's browser session (its refresh cookie and access token,
+        both required) by a session as the member: the new access token's `act`
+        claim names the admin, and every action is logged under the member with
+        the admin as the actor. Stop with `/auth/view-as/stop/`. `Origin` must be
+        QuestMaster's.
+      security:
+        - bearerAuth: []
+          refreshCookie: []
+      tags: [Auth]
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      responses:
+        "200":
+          description: The member's access token, and its refresh cookie
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /auth/view-as/stop/:
+    post:
+      summary: Stop viewing the site as a member
+      description: >-
+        Revokes the view-as session (read from its refresh cookie alone) and opens
+        a session of the admin's own. `Origin` must be QuestMaster's.
+      security:
+        - refreshCookie: []
+      tags: [Auth]
+      responses:
+        "200":
+          description: The admin's access token, and its refresh cookie
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
         "403":
           $ref: "#/components/responses/Forbidden"
 
@@ -3787,7 +3863,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/User"
+                $ref: "#/components/schemas/CurrentUser"
 
   /users/me/game-form-defaults/:
     get:

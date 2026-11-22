@@ -273,6 +273,55 @@ export async function apiSend<M extends WriteMethod, P extends WritePath<M>>(
   return (await response.json()) as WriteResponse<P, M>;
 }
 
+/**
+ * Swap the browser session through a cookie-authenticated auth endpoint (the
+ * view-as start and stop): the answer is the new session's access token, its
+ * refresh cookie set by the response.
+ *
+ * @param path - The endpoint, under `/api/v1`.
+ * @param withToken - Whether to send the current access token too.
+ * @throws {ApiError} When the API refuses.
+ */
+async function switchSession(path: string, withToken: boolean): Promise<void> {
+  if (withToken && !hasFreshToken()) await refresh();
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (withToken && accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  const response = await fetch(`${API_ROOT}${path}`, { method: "POST", headers, credentials: "same-origin" });
+  if (!response.ok) throw await readError(response);
+  const body = (await response.json()) as Schemas["TokenResponse"];
+  accessToken = body.access_token;
+  expiresAt = Date.now() + body.expires_in * 1000;
+}
+
+/**
+ * View the site as another member (admins only): their session replaces the admin's.
+ *
+ * @param userId - The member's Discord id.
+ * @throws {ApiError} When the API refuses.
+ */
+export function startViewAs(userId: string): Promise<void> {
+  return switchSession(`/auth/view-as/${encodeURIComponent(userId)}/`, true);
+}
+
+/**
+ * Stop viewing the site as a member: the admin gets a session of their own back.
+ *
+ * @throws {ApiError} When the API refuses.
+ */
+export function stopViewAs(): Promise<void> {
+  return switchSession("/auth/view-as/stop/", false);
+}
+
+/** End the API session (its refresh cookie), whatever the answer. */
+export async function apiLogout(): Promise<void> {
+  try {
+    await fetch(`${API_ROOT}/auth/logout/`, { method: "POST", credentials: "same-origin" });
+  } catch {
+    // Offline or refused: the Jinja logout clears the cookie anyway.
+  }
+  resetSession();
+}
+
 /** Forget the in-memory token (tests, logout). */
 export function resetSession(): void {
   accessToken = null;

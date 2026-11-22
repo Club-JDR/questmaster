@@ -26,10 +26,7 @@ API_SESSION_KEY = "_api_refresh_family"
 def session_fields(user) -> dict:
     """Build the session dict mirroring a user's identity and roles.
 
-    Shared by ``who()`` (self-refresh on every request) and admin
-    impersonation (swapping the session to another user's identity), so the
-    two stay in sync — a role/permission newly considered here is picked up
-    by both.
+    Used by ``who()`` (self-refresh on every request) and the login.
 
     Args:
         user: The user whose identity should populate the session. Must have
@@ -171,14 +168,9 @@ def login():
 def logout():
     """Clear session and revoke Discord OAuth2 token.
 
-    ``session.clear()`` also wipes ``impersonator_id``/``impersonator_username``
-    when set: logging out while impersonating ends the session outright (the
-    admin is logged out, same as it would be for the impersonated user), not
-    a restore of the real admin's identity. Use "Return to my account"
-    (``view_as.stop``) instead to keep the admin's own session alive.
-
     Also closes the Vue front's API session the login opened, and clears its
-    refresh cookie.
+    refresh cookie (the front first closes a view-as session through
+    ``POST /api/v1/auth/logout/``: this route never sees the cookie).
     """
     token = session.get("_discord_token", {})
     access_token = token.get("access_token")

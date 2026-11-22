@@ -16,6 +16,7 @@ import { inactiveSinceInput, inactiveSinceValue } from "../../admin/users";
 import AdminFormFooter from "../../components/admin/AdminFormFooter.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminSectionLink from "../../components/admin/AdminSectionLink.vue";
+import ViewAsButton from "../../components/admin/ViewAsButton.vue";
 
 const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const LIST = "/admin/users/";
@@ -111,6 +112,7 @@ const { id, row, form, busy, error, submit } = useAdminForm({
           <AdminSectionLink v-if="moderator" :href="`/admin/infractions/user/${id}`" class="btn btn-ghost btn-sm gap-1">
             <i class="ph ph-warning-octagon" aria-hidden="true"></i> Voir les infractions
           </AdminSectionLink>
+          <ViewAsButton :user-id="id" :name="form.name || id" labelled />
         </div>
       </div>
     </div>

@@ -6,7 +6,7 @@
  * on, a Discord category corrected and no longer tracked (creating and
  * recounting write to Discord: tests/api/test_admin_categories_live.py
  * runs them on the Discord test server), a capability granted and revoked,
- * a member found, renamed and marked inactive,
+ * a member found, renamed and marked inactive, the site viewed as them,
  * the settings saved unchanged and a cache cleared (a changed setting would
  * reach the other suites), and a player refused. The rows it
  * creates are named `E2E Admin …` and deleted by each seed (`qm/e2e.py`).
@@ -279,6 +279,31 @@ test.describe("as an admin", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Annonces de ${member.name} renommé`);
     await expect(page.getByText("Aucune annonce en tant que MJ.")).toBeVisible();
     await expectAccessible(page);
+  });
+
+  test("views the site as a member, then gets the admin's account back", async ({ page }) => {
+    const { member, admin } = seed();
+    await page.goto(`/admin/users/${member.id}/edit`);
+    await loaded(page);
+    await page.getByRole("button", { name: "Incarner" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Incarner" }).click();
+
+    await expect(page).toHaveURL(/\/$/);
+    const banner = page.getByRole("region", { name: "Incarnation" });
+    await expect(banner).toContainText(`Vous incarnez ${member.name}`);
+    await expect(banner).toContainText(`(${admin.name})`);
+    await expectAccessible(page);
+
+    // The page reloads from the dashboard (already at /): wait for that navigation itself.
+    await Promise.all([
+      page.waitForEvent("framenavigated"),
+      banner.getByRole("button", { name: "Revenir à mon compte" }).click(),
+    ]);
+    await page.waitForLoadState("load");
+    await loaded(page);
+    await expect(banner).toHaveCount(0);
+    await page.goto("/admin/users/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Utilisateurs");
   });
 
   test("saves the settings unchanged and clears a cache", async ({ page }) => {

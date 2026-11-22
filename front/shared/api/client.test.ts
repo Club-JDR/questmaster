@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, apiGet, apiPost, refresh, resetSession } from "./client";
+import { ApiError, apiGet, apiLogout, apiPost, refresh, resetSession, startViewAs, stopViewAs } from "./client";
 
 type Handler = (url: string, init: RequestInit) => Response;
 
@@ -160,5 +160,43 @@ describe("apiPost", () => {
       (e) => e,
     );
     expect(error).toMatchObject({ status: 403, code: "UNAUTHORIZED" });
+  });
+});
+
+describe("view-as", () => {
+  it("starts with the admin's token and cookie, then uses the member's token", async () => {
+    mockFetch((url) => {
+      if (url.endsWith("/auth/refresh/")) return token("admin");
+      if (url.includes("/auth/view-as/")) return token("member");
+      return json(200, {});
+    });
+    await startViewAs("123456789012345678");
+    expect(calls[1]).toMatchObject({
+      url: "/api/v1/auth/view-as/123456789012345678/",
+      init: { method: "POST", credentials: "same-origin" },
+    });
+    expect(authHeader(1)).toBe("Bearer admin");
+
+    await apiGet("/users/me/");
+    expect(authHeader(2)).toBe("Bearer member");
+  });
+
+  it("stops with the cookie alone, and raises the refusal", async () => {
+    mockFetch(() => json(403, { code: "INVALID_REFRESH_TOKEN" }));
+    const error = await stopViewAs().catch((e) => e);
+    expect(calls[0]?.url).toBe("/api/v1/auth/view-as/stop/");
+    expect(authHeader(0)).toBeUndefined();
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).code).toBe("INVALID_REFRESH_TOKEN");
+  });
+});
+
+describe("apiLogout", () => {
+  it("closes the API session and forgets the token, even when offline", async () => {
+    mockFetch(() => {
+      throw new TypeError("offline");
+    });
+    await expect(apiLogout()).resolves.toBeUndefined();
+    expect(calls[0]).toMatchObject({ url: "/api/v1/auth/logout/", init: { method: "POST" } });
   });
 });

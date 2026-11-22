@@ -8,6 +8,7 @@ import AdminShell from "./components/admin/AdminShell.vue";
 import AppBackdrop from "./components/AppBackdrop.vue";
 import AppHeader from "./components/AppHeader.vue";
 import FlashMessages from "./components/FlashMessages.vue";
+import ViewAsBanner from "./components/ViewAsBanner.vue";
 
 const config = frontConfig();
 const announcement = ref("");
@@ -31,6 +32,7 @@ defineExpose({ announce });
     Aller au contenu principal
   </a>
   <AppHeader />
+  <ViewAsBanner />
   <FlashMessages :flashes="config.flashes" />
   <main id="main-content" tabindex="-1" class="container mx-auto p-4 min-h-screen">
     <RouterView v-slot="{ Component, route }">

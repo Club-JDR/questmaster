@@ -15,7 +15,11 @@ short-lived JWT access token in memory and an opaque refresh token in an
   refused (``REFRESH_TOKEN_ROTATED``), without revocation: by then the browser's
   cookie jar holds the new token, so the front retries once;
 * revoked on logout and when the user no longer holds the Discord player role
-  (left the server, banned), checked on every refresh.
+  (left the server, banned), checked on every refresh;
+* admin view-as: an admin may open a session *as* another member (the family
+  records the admin as ``impersonator_id``), replacing their own; stopping it
+  opens a new session of their own. While it lasts, every refresh checks the
+  admin is still an admin (and a player) instead of the member.
 
 JWT minting and the cookies themselves are HTTP concerns and stay in ``qm/api``.
 """
@@ -35,7 +39,7 @@ from config.constants import (
 )
 from core.client import discord_oauth
 from core.client.discord_oauth import DiscordOAuthConfig
-from core.exceptions import UnauthorizedError
+from core.exceptions import UnauthorizedError, ValidationError
 from core.extensions import db
 from core.models import ApiRefreshToken, User
 from core.repositories.api_refresh_token import ApiRefreshTokenRepository
@@ -54,11 +58,13 @@ class IssuedRefreshToken:
         token: Raw opaque token (never stored).
         expires_at: Expiry, also the cookie's lifetime.
         family_id: The login session the token belongs to (kept by rotations).
+        impersonator_id: The admin viewing the site as the token's user, if any.
     """
 
     token: str
     expires_at: datetime
     family_id: str
+    impersonator_id: str | None = None
 
 
 def hash_token(raw: str) -> str:
@@ -206,7 +212,9 @@ class ApiAuthService:
     # Refresh tokens
     # ------------------------------------------------------------------
 
-    def _issue(self, user_id: str, family_id: str) -> IssuedRefreshToken:
+    def _issue(
+        self, user_id: str, family_id: str, impersonator_id: str | None = None
+    ) -> IssuedRefreshToken:
         """Add a new token row to a family (no commit)."""
         raw = secrets.token_urlsafe(32)
         expires_at = now_utc() + API_REFRESH_TOKEN_LIFETIME
@@ -216,9 +224,12 @@ class ApiAuthService:
                 family_id=family_id,
                 token_hash=hash_token(raw),
                 expires_at=expires_at,
+                impersonator_id=impersonator_id,
             )
         )
-        return IssuedRefreshToken(token=raw, expires_at=expires_at, family_id=family_id)
+        return IssuedRefreshToken(
+            token=raw, expires_at=expires_at, family_id=family_id, impersonator_id=impersonator_id
+        )
 
     def rotate(self, raw: str) -> tuple[User, IssuedRefreshToken]:
         """Consume a refresh token and issue its successor in the same family.
@@ -264,7 +275,9 @@ class ApiAuthService:
 
         user = self.user_service.get_by_id(row.user_id)
         user.refresh_roles()
-        if not user.is_player:
+        if row.impersonator_id is not None:
+            self._check_impersonator(row, now)
+        elif not user.is_player:
             self._revoke_family(row, now, reason="no longer a player")
             raise UnauthorizedError(
                 "User is not a player on the Discord server.",
@@ -274,9 +287,144 @@ class ApiAuthService:
             )
 
         row.used_at = now
-        issued = self._issue(user.id, row.family_id)
+        issued = self._issue(user.id, row.family_id, row.impersonator_id)
         db.session.commit()
         return user, issued
+
+    def _check_impersonator(self, row: ApiRefreshToken, now: datetime) -> None:
+        """A view-as session lasts while its admin is still an admin and a player.
+
+        Raises:
+            UnauthorizedError: ``NOT_AN_ADMIN`` (the family is revoked) otherwise.
+        """
+        admin = self.user_service.get_by_id(row.impersonator_id)
+        admin.refresh_roles()
+        if not (admin.is_admin and admin.is_player):
+            self._revoke_family(row, now, reason="the impersonating admin lost the admin role")
+            raise UnauthorizedError(
+                "The impersonating admin is no longer an admin.",
+                user_id=admin.id,
+                action="refresh",
+                code="NOT_AN_ADMIN",
+            )
+
+    # ------------------------------------------------------------------
+    # Admin view-as
+    # ------------------------------------------------------------------
+
+    def _current_row(self, raw: str | None, action: str) -> ApiRefreshToken:
+        """The locked, current (unused, unrevoked, unexpired) token row of a cookie.
+
+        Raises:
+            UnauthorizedError: ``INVALID_REFRESH_TOKEN`` otherwise.
+        """
+        row = self.repo.get_by_hash_for_update(hash_token(raw)) if raw else None
+        if (
+            row is None
+            or row.revoked_at is not None
+            or row.used_at is not None
+            or row.expires_at <= now_utc()
+        ):
+            db.session.rollback()
+            raise UnauthorizedError(
+                "Invalid refresh token.", action=action, code="INVALID_REFRESH_TOKEN"
+            )
+        return row
+
+    def start_impersonation(
+        self, raw: str | None, admin_id: str, target_id: str
+    ) -> tuple[User, IssuedRefreshToken]:
+        """Replace an admin's session by a session as another member.
+
+        Args:
+            raw: The admin's refresh cookie.
+            admin_id: The admin, as their access token says (must own the cookie).
+            target_id: The member to view the site as.
+
+        Returns:
+            Tuple of (the member with live roles, refresh token of the new session).
+
+        Raises:
+            UnauthorizedError: ``INVALID_REFRESH_TOKEN`` if the cookie is not the
+                admin's current session, ``NOT_AN_ADMIN`` if they are not an admin.
+            ValidationError: ``ALREADY_IMPERSONATING`` inside a view-as session, or
+                when the admin targets themselves.
+            NotFoundError: If the member does not exist.
+        """
+        row = self._current_row(raw, "impersonate")
+        if row.user_id != admin_id:
+            db.session.rollback()
+            raise UnauthorizedError(
+                "Invalid refresh token.", action="impersonate", code="INVALID_REFRESH_TOKEN"
+            )
+        if row.impersonator_id is not None:
+            db.session.rollback()
+            raise ValidationError(
+                "Already viewing the site as another user.",
+                field="user_id",
+                code="ALREADY_IMPERSONATING",
+            )
+        admin = self.user_service.get_by_id(admin_id)
+        admin.refresh_roles()
+        if not admin.is_admin:
+            db.session.rollback()
+            raise UnauthorizedError(
+                "Only admins may view the site as another user.",
+                user_id=admin_id,
+                action="impersonate",
+                code="NOT_AN_ADMIN",
+            )
+        target = self.user_service.validate_impersonation_target(admin_id, target_id)
+        target.refresh_roles()
+        self.repo.revoke_family(row.family_id, now_utc())
+        issued = self._issue(target.id, uuid.uuid4().hex, admin_id)
+        db.session.commit()
+        logger.info(
+            f"Admin {sanitize_log_value(admin_id)} started viewing the site as user "
+            f"{sanitize_log_value(target.id)}"
+        )
+        return target, issued
+
+    def stop_impersonation(self, raw: str | None) -> tuple[User, IssuedRefreshToken]:
+        """End a view-as session and open a session of the admin's own.
+
+        Args:
+            raw: The view-as session's refresh cookie.
+
+        Returns:
+            Tuple of (the admin with live roles, refresh token of their new session).
+
+        Raises:
+            UnauthorizedError: ``INVALID_REFRESH_TOKEN`` if the cookie is not a
+                current view-as session, ``NOT_A_PLAYER`` if the admin may no longer
+                log in (the view-as session is revoked anyway).
+        """
+        row = self._current_row(raw, "stop_impersonation")
+        if row.impersonator_id is None:
+            db.session.rollback()
+            raise UnauthorizedError(
+                "Not a view-as session.",
+                action="stop_impersonation",
+                code="INVALID_REFRESH_TOKEN",
+            )
+        self.repo.revoke_family(row.family_id, now_utc())
+        admin = self.user_service.get_by_id(row.impersonator_id)
+        admin.refresh_roles()
+        logger.info(
+            f"Admin {sanitize_log_value(admin.id)} stopped viewing the site as user "
+            f"{sanitize_log_value(row.user_id)}"
+        )
+        if not admin.is_player:
+            db.session.commit()
+            raise UnauthorizedError(
+                "User is not a player on the Discord server.",
+                user_id=admin.id,
+                action="stop_impersonation",
+                code="NOT_A_PLAYER",
+            )
+        issued = self._issue(admin.id, uuid.uuid4().hex)
+        db.session.commit()
+        return admin, issued
 
     def _revoke_family(self, row: ApiRefreshToken, now: datetime, *, reason: str) -> None:
         """Revoke a token's whole family and commit."""
