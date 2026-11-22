@@ -57,7 +57,8 @@ def _settings_payload() -> dict:
 
     Returns:
         The overrides, the operational values with their bounds, the cache
-        targets and the current guild role count (null when Discord fails).
+        targets with their labels (``all`` is implied) and the current guild
+        role count (null when Discord fails).
     """
     return {
         "overrides": settings_service.get_effective(),
@@ -75,7 +76,9 @@ def _settings_payload() -> dict:
             "games_per_page_max": GAMES_PER_PAGE_MAX,
             "profile_refresh_batch_size_max": PROFILE_REFRESH_BATCH_SIZE_MAX,
         },
-        "cache_targets": ["all", *CACHE_TARGET_LABELS],
+        "cache_targets": [
+            {"target": target, "label": label} for target, label in CACHE_TARGET_LABELS.items()
+        ],
         "role_count": _role_count(),
     }
 

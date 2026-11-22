@@ -6,7 +6,8 @@
  * on, a Discord category corrected and no longer tracked (creating and
  * recounting write to Discord: tests/api/test_admin_categories_live.py
  * runs them on the Discord test server), a capability granted and revoked,
- * and a player refused. The rows it
+ * the settings saved unchanged and a cache cleared (a changed setting would
+ * reach the other suites), and a player refused. The rows it
  * creates are named `E2E Admin …` and deleted by each seed (`qm/e2e.py`).
  * Every page is checked against WCAG 2.2 AA in both themes.
  */
@@ -254,6 +255,19 @@ test.describe("as an admin", () => {
     await expect(grant).toHaveCount(0);
   });
 
+  test("saves the settings unchanged and clears a cache", async ({ page }) => {
+    await page.goto("/admin/settings/");
+    await loaded(page);
+    const perPage = page.getByLabel("Cartes par page");
+    const value = await perPage.inputValue();
+    await page.locator("#operational-form").getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Paramètres mis à jour.")).toBeVisible();
+    await expect(perPage).toHaveValue(value);
+
+    await page.getByRole("button", { name: "Systèmes", exact: true }).click();
+    await expect(page.getByText("Systèmes : cache vidé.")).toBeVisible();
+  });
+
   // One test per group of pages and theme: each page costs an axe run, so a
   // single test over every admin page would outgrow the test timeout.
   const PAGE_GROUPS: Record<string, (data: ReturnType<typeof seed>) => string[]> = {
@@ -267,7 +281,7 @@ test.describe("as an admin", () => {
     ],
     badges: ({ admin }) => ["/admin/trophies/", "/admin/trophies/new", `/admin/users/${admin.id}/trophies`],
     audit: () => ["/admin/game-events/", "/admin/app-logs/"],
-    system: () => ["/admin/permissions/"],
+    system: () => ["/admin/permissions/", "/admin/settings/"],
     // The category's edit page is checked by its scenario, which then deletes it.
     discord: () => ["/admin/discord/tasks/", "/admin/channels/", "/admin/channels/new"],
   };

@@ -174,7 +174,7 @@ class TestSettings:
         body = response.get_json()
         assert "POSTS_CHANNEL_ID" in {o["key"] for o in body["overrides"]}
         assert body["operational"]["games_per_page"] >= 1
-        assert body["cache_targets"][0] == "all"
+        assert {"target": "systems", "label": "Systèmes"} in body["cache_targets"]
 
     def test_role_count(self, admin_api):
         client, headers = admin_api

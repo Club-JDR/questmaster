@@ -11,7 +11,6 @@ from uuid import uuid4
 import pytest
 
 from core.models import (
-    AppSetting,
     DiscordMessage,
     Game,
     GameEvent,
@@ -32,7 +31,6 @@ ADMIN_LIST_ROUTES = [
     "/admin/games/",
     "/admin/discord/",
     "/admin/infractions/",
-    "/admin/settings/",
 ]
 
 
@@ -54,7 +52,7 @@ def test_admin_requires_admin_user(client):
         sess["user_id"] = "test_user"
         sess["is_admin"] = False
 
-    response = client.get("/admin/settings/", follow_redirects=True)
+    response = client.get("/admin/games/", follow_redirects=True)
     assert response.status_code == 403
 
 
@@ -233,156 +231,6 @@ def test_delete_infraction(admin_client, db_session, mock_csrf):
 def test_user_infractions_unknown_user_redirects(admin_client):
     resp = admin_client.get("/admin/infractions/user/000000000000000000")
     assert resp.status_code == 302
-
-
-# -- Settings (config overrides) ---------------------------------------------
-
-
-@pytest.fixture
-def clean_app_settings(db_session):
-    """Clear app_setting overrides before and after a settings test."""
-    db_session.query(AppSetting).delete()
-    db_session.commit()
-    yield
-    db_session.query(AppSetting).delete()
-    db_session.commit()
-
-
-def test_settings_page_shows_env_fallback(admin_client, db_session):
-    response = admin_client.get("/admin/settings/")
-    assert response.status_code == 200
-    # The overridable keys are surfaced as form fields.
-    assert 'name="DISCORD_GM_ROLE_ID"' in response.data.decode()
-
-
-def test_settings_save_creates_override(admin_client, db_session, mock_csrf, clean_app_settings):
-    response = admin_client.post(
-        "/admin/settings/",
-        data={"DISCORD_GM_ROLE_ID": "custom-gm-role"},
-    )
-    assert response.status_code == 302
-    stored = db_session.get(AppSetting, "DISCORD_GM_ROLE_ID")
-    assert stored.value == "custom-gm-role"
-    assert stored.updated_by_id == "admin"
-
-
-def test_settings_save_empty_clears_override(
-    admin_client, db_session, mock_csrf, clean_app_settings
-):
-    db_session.add(AppSetting(key="POSTS_CHANNEL_ID", value="old-channel"))
-    db_session.commit()
-    admin_client.post("/admin/settings/", data={"POSTS_CHANNEL_ID": ""})
-    assert db_session.get(AppSetting, "POSTS_CHANNEL_ID") is None
-
-
-def test_settings_page_shows_direct_permissions_toggle(admin_client, db_session):
-    response = admin_client.get("/admin/settings/")
-    assert response.status_code == 200
-    assert 'name="direct_permissions"' in response.data.decode()
-
-
-def test_permissions_save_enables_direct_mode(
-    admin_client, db_session, mock_csrf, clean_app_settings
-):
-    response = admin_client.post(
-        "/admin/settings/permissions/",
-        data={"direct_permissions": "on", "role_auto_threshold": "200"},
-    )
-    assert response.status_code == 302
-    assert db_session.get(AppSetting, "discord_use_direct_permissions").value == "true"
-    assert db_session.get(AppSetting, "discord_role_auto_threshold").value == "200"
-
-
-def test_permissions_save_unchecked_disables_direct_mode(
-    admin_client, db_session, mock_csrf, clean_app_settings
-):
-    db_session.add(AppSetting(key="discord_use_direct_permissions", value="true"))
-    db_session.commit()
-    admin_client.post(
-        "/admin/settings/permissions/",
-        data={"role_auto_threshold": "230"},
-    )
-    assert db_session.get(AppSetting, "discord_use_direct_permissions").value == "false"
-
-
-def test_permissions_save_persists_games_per_page(
-    admin_client, db_session, mock_csrf, clean_app_settings
-):
-    response = admin_client.post(
-        "/admin/settings/permissions/",
-        data={
-            "role_auto_threshold": "200",
-            "dashboard_agenda_limit": "10",
-            "dashboard_open_limit": "8",
-            "games_per_page": "24",
-        },
-    )
-    assert response.status_code == 302
-    assert db_session.get(AppSetting, "games_per_page").value == "24"
-
-
-def test_permissions_save_rejects_out_of_bounds_games_per_page(
-    admin_client, db_session, mock_csrf, clean_app_settings
-):
-    db_session.add(AppSetting(key="games_per_page", value="12"))
-    db_session.commit()
-    admin_client.post(
-        "/admin/settings/permissions/",
-        data={
-            "role_auto_threshold": "200",
-            "dashboard_agenda_limit": "10",
-            "dashboard_open_limit": "8",
-            "games_per_page": "999",
-        },
-    )
-    # Out-of-bounds value is rejected; the stored value is left unchanged.
-    assert db_session.get(AppSetting, "games_per_page").value == "12"
-
-
-# -- Cache maintenance --------------------------------------------------------
-
-
-def test_settings_page_shows_cache_panel(admin_client, db_session):
-    response = admin_client.get("/admin/settings/")
-    body = response.data.decode()
-    assert 'action="/admin/settings/cache/"' in body
-    assert 'value="all"' in body
-    assert 'value="systems"' in body
-
-
-def test_clear_cache_all(admin_client, db_session, mock_csrf):
-    with patch("qm.views.admin.settings.clear_cache_target") as mock_clear:
-        response = admin_client.post("/admin/settings/cache/", data={"target": "all"})
-    assert response.status_code == 302
-    mock_clear.assert_called_once_with("all")
-
-
-def test_clear_cache_named_target(admin_client, db_session, mock_csrf):
-    with patch("qm.views.admin.settings.clear_cache_target") as mock_clear:
-        response = admin_client.post("/admin/settings/cache/", data={"target": "systems"})
-    assert response.status_code == 302
-    mock_clear.assert_called_once_with("systems")
-
-
-def test_clear_cache_defaults_to_all_without_target(admin_client, db_session, mock_csrf):
-    with patch("qm.views.admin.settings.clear_cache_target") as mock_clear:
-        admin_client.post("/admin/settings/cache/")
-    mock_clear.assert_called_once_with("all")
-
-
-def test_clear_cache_unknown_target_flashes_error(admin_client, db_session, mock_csrf):
-    """An unknown target flashes a French error instead of raising or leaking English."""
-    response = admin_client.post(
-        "/admin/settings/cache/", data={"target": "bogus"}, follow_redirects=True
-    )
-    assert response.status_code == 200
-    assert "Cible de cache inconnue." in response.data.decode()
-
-
-def test_clear_cache_requires_admin(client, mock_csrf):
-    with client.session_transaction() as sess:
-        sess["user_id"] = "test_user"
-    assert client.post("/admin/settings/cache/", data={"target": "all"}).status_code == 403
 
 
 # -- Users -------------------------------------------------------------------
@@ -1147,9 +995,9 @@ def test_delegated_user_blocked_from_other_section(test_app, db_session):
 
 
 def test_delegated_user_blocked_from_admin_only_section(test_app, db_session):
-    """A delegated user cannot reach admin-only sections (settings)."""
+    """A delegated user cannot reach admin-only sections (the raw games editor)."""
     client = _delegated_client(test_app, ["discord.send"])
-    assert client.get("/admin/settings/").status_code == 403
+    assert client.get("/admin/games/").status_code == 403
 
 
 def test_user_without_grants_bounced_from_admin(test_app, db_session):

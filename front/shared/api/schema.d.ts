@@ -3646,7 +3646,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         /**
-                         * @description `all` or one of the settings' `cache_targets`
+                         * @description `all` or the `target` of one of the settings' `cache_targets`
                          * @default all
                          */
                         target?: string;
@@ -6199,10 +6199,14 @@ export interface components {
          *         "profile_refresh_batch_size_max": 100
          *       },
          *       "cache_targets": [
-         *         "all",
-         *         "systems",
-         *         "vtts",
-         *         "badges"
+         *         {
+         *           "target": "systems",
+         *           "label": "Systèmes"
+         *         },
+         *         {
+         *           "target": "vtts",
+         *           "label": "VTT"
+         *         }
          *       ],
          *       "role_count": 187
          *     }
@@ -6216,7 +6220,11 @@ export interface components {
             limits: {
                 [key: string]: number;
             };
-            cache_targets: string[];
+            /** @description The cached surfaces that can be cleared one by one (`all` clears everything) */
+            cache_targets: {
+                target: string;
+                label: string;
+            }[];
         };
         /**
          * @description Both parts optional; only the keys sent change

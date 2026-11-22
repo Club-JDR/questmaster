@@ -4,7 +4,7 @@ QuestMaster ships a custom administration panel mounted at **`/admin/`**, built 
 same DaisyUI + Tailwind layout as the rest of the app (it replaced the legacy Flask-Admin
 panel). It is moving to the Vue front section by section: the dashboard, **Événements**,
 **Systèmes**, **VTTs**, **Badges** (with a user's badges), **Catégories (salons)**, **Tâches
-Discord**, **Permissions**, **Audit des annonces** and **Journaux applicatifs** are front pages (`front/qm/pages/admin/`, in the admin shell
+Discord**, **Permissions**, **Paramètres**, **Audit des annonces** and **Journaux applicatifs** are front pages (`front/qm/pages/admin/`, in the admin shell
 `AdminShell.vue`) on the admin API; every other section is still a thin Flask view in
 `qm/views/admin/`. Both delegate to the same [service layer](architecture/services.md) — no
 business logic lives in the admin pages.
@@ -58,7 +58,7 @@ unlocks a section for a delegated user (— = admins only).
 | Site | Médiathèque | `/admin/media/` | `media.upload` | Upload, describe and delete images and PDFs used by the site, systems and VTTs |
 | Site | Charte graphique | `/admin/charte/` | `site.edit` | Read-only Club JDR design system reference: palette, fonts, live light/dark theme samples, measured contrast pairs, frosted surfaces, logos |
 | Système | Permissions | `/admin/permissions/` | `permissions.manage` | Grant/revoke granular admin capabilities to Discord roles or users (RBAC, see below) (Vue front) |
-| Système | Paramètres | `/admin/settings/` | — | Runtime configuration overrides and operational settings (see below) |
+| Système | Paramètres | `/admin/settings/` | — | Runtime configuration overrides and operational settings (see below) (Vue front) |
 | Système | Audit des annonces | `/admin/game-events/` | `game_event.view` | Read-only game audit trail (most recent events, Paris time), searched by action, description, game slug or user; each row links to the game (Vue front) |
 | Système | Journaux applicatifs | `/admin/app-logs/` | `app_log.view` | Read-only application logs, filterable by date range (typed and shown in Paris time), minimum level, logger and free-text search; the filters live in the URL and survive paging; a multi-line record (a traceback) opens in a dialog (Vue front) |
 
@@ -335,7 +335,8 @@ Enforcement lives in
 ## Settings
 
 The **Paramètres** section (`/admin/settings/`) manages runtime configuration overrides and
-fully DB-managed operational settings.
+fully DB-managed operational settings, through `GET`/`PATCH /api/v1/settings/` (each form
+sends only its own part: `operational` or `overrides`).
 
 !!! warning
     Changing these settings can break the application — the form is fenced in a red box.
@@ -362,6 +363,7 @@ default when unset:
 | Role auto-threshold | Guild role count at which the scheduler turns direct-permissions mode on automatically |
 | Dashboard agenda / open limits | Number of agenda and open-game items shown on the personalised landing dashboard |
 | Cards per page | Number of game cards shown per page on the public card grid |
+| Profiles per refresh | Number of active members whose Discord profile the scheduler refreshes per run |
 
 The Discord **category** auto-provisioning settings (auto-create threshold and per-type name
 templates) are also DB-managed by `SettingsService`, but their admin form lives on the
@@ -373,5 +375,5 @@ A **Cache** panel lets an admin clear cached `Flask-Caching` data without shelli
 Redis: one button per named target (`systems`, `vtts`, `club-stats`, `badges`, `stats`,
 `discord`) plus a **Tout vider** button that flushes the whole backend. Useful after a manual
 DB fix that bypassed a service's own invalidation, or during debugging. Backed by the same
-dispatch table as `flask clear-cache` — see [CLI Commands](architecture/cli.md#clear-cache-targets)
+dispatch table as `flask clear-cache` (`POST /api/v1/settings/cache/clear/`) — see [CLI Commands](architecture/cli.md#clear-cache-targets)
 for what each target clears.

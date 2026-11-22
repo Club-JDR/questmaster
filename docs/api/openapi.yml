@@ -1231,8 +1231,15 @@ components:
             type: integer
         cache_targets:
           type: array
+          description: The cached surfaces that can be cleared one by one (`all` clears everything)
           items:
-            type: string
+            type: object
+            required: [target, label]
+            properties:
+              target:
+                type: string
+              label:
+                type: string
       example:
         overrides:
           - {key: POSTS_CHANNEL_ID, label: ID du salon des annonces, group: Salons Discord,
@@ -1241,7 +1248,7 @@ components:
                       dashboard_open_limit: 6, games_per_page: 12, profile_refresh_batch_size: 50}
         limits: {discord_role_limit: 250, dashboard_limit_max: 30, games_per_page_max: 60,
                  profile_refresh_batch_size_max: 100}
-        cache_targets: [all, systems, vtts, badges]
+        cache_targets: [{target: systems, label: Systèmes}, {target: vtts, label: VTT}]
         role_count: 187
 
     SettingsWrite:
@@ -5158,7 +5165,7 @@ paths:
                 target:
                   type: string
                   default: all
-                  description: "`all` or one of the settings' `cache_targets`"
+                  description: "`all` or the `target` of one of the settings' `cache_targets`"
               example: {target: systems}
       responses:
         "200":

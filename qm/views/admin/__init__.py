@@ -277,7 +277,6 @@ from qm.views.admin import (  # noqa: E402,F401
     games,
     infractions,
     media,
-    settings,
     site,
     users,
 )
