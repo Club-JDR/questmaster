@@ -13,6 +13,7 @@ const SystemFormPage = () => import("./pages/admin/SystemFormPage.vue");
 const VttFormPage = () => import("./pages/admin/VttFormPage.vue");
 const SpecialEventFormPage = () => import("./pages/admin/SpecialEventFormPage.vue");
 const TrophyFormPage = () => import("./pages/admin/TrophyFormPage.vue");
+const CategoryFormPage = () => import("./pages/admin/CategoryFormPage.vue");
 
 export const routes: RouteRecordRaw[] = [
   {
@@ -248,5 +249,23 @@ export const routes: RouteRecordRaw[] = [
     name: "admin-discord-tasks",
     component: () => import("./pages/admin/DiscordTasksAdminPage.vue"),
     meta: { title: "Tâches Discord – Admin", requiresAuth: true, admin: { permission: "discord_task.manage" } },
+  },
+  {
+    path: "/admin/channels/",
+    name: "admin-channels",
+    component: () => import("./pages/admin/CategoriesAdminPage.vue"),
+    meta: { title: "Catégories (salons) – Admin", requiresAuth: true, admin: { permission: "channel.manage" } },
+  },
+  {
+    path: "/admin/channels/new",
+    name: "admin-new-channel",
+    component: CategoryFormPage,
+    meta: { title: "Nouvelle catégorie – Admin", requiresAuth: true, admin: { permission: "channel.manage" } },
+  },
+  {
+    path: "/admin/channels/:id(\\d+)/edit",
+    name: "admin-edit-channel",
+    component: CategoryFormPage,
+    meta: { title: "Catégorie – Admin", requiresAuth: true, admin: { permission: "channel.manage" } },
   },
 ];

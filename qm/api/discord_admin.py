@@ -90,6 +90,23 @@ def reconcile_categories():
     return jsonify({"corrections": channel_service.reconcile_sizes(discord_service)})
 
 
+@discord_admin_bp.route("/categories/<channel_id>/", methods=["GET"])
+@api_permission_required(_CHANNELS)
+def get_category(channel_id):
+    """Get a category (the admin edit form's starting values).
+
+    Args:
+        channel_id: Discord category ID.
+
+    Returns:
+        JSON category.
+
+    Raises:
+        NotFoundError: If the category is not tracked.
+    """
+    return jsonify(channel_service.get_by_id(channel_id).to_dict())
+
+
 @discord_admin_bp.route("/categories/<channel_id>/", methods=["PATCH"])
 @api_permission_required(_CHANNELS)
 def update_category(channel_id):

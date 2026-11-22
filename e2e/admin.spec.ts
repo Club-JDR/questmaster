@@ -3,9 +3,11 @@
  * create → edit → delete, an event's colour and its games, a badge's life
  * (created, awarded, its quantity set, taken away, deleted), the games' audit
  * trail searched, the logs filtered, a Discord task retried and given up
- * on, and a player refused. The rows it creates are named `E2E Admin …` and
- * deleted by each seed (`qm/e2e.py`). Every page is checked against WCAG 2.2
- * AA in both themes.
+ * on, a Discord category corrected and no longer tracked (creating and
+ * recounting write to Discord: tests/api/test_admin_categories_live.py
+ * runs them on the Discord test server), and a player refused. The rows it
+ * creates are named `E2E Admin …` and deleted by each seed (`qm/e2e.py`).
+ * Every page is checked against WCAG 2.2 AA in both themes.
  */
 import { expect, expectAccessible, seed, test, useTheme, type Page } from "./fixtures";
 
@@ -200,6 +202,36 @@ test.describe("as an admin", () => {
     await expect(row.getByRole("button", { name: `Abandonner la tâche ${outboxTask.id}` })).toHaveCount(0);
   });
 
+  test("flags the seeded category at the threshold, corrects its size and stops tracking it", async ({ page }) => {
+    const { category } = seed();
+    const row = page
+      .getByRole("row")
+      .filter({ has: page.getByRole("cell", { name: category.id, exact: true }) });
+
+    await page.goto("/admin/channels/");
+    await loaded(page);
+    await expect(row).toContainText("One-shot");
+    await expect(row).not.toContainText("Presque pleine");
+    await page.getByLabel("Seuil d'auto-création").fill(String(category.size));
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Paramètres des catégories mis à jour.")).toBeVisible();
+    await expect(row).toContainText("Presque pleine");
+
+    await row.getByRole("link", { name: `Éditer la catégorie ${category.id}` }).click();
+    await loaded(page);
+    await expect(page.getByLabel("Discord ID")).toHaveValue(category.id);
+    await expectAccessible(page);
+    await page.getByLabel("Taille (nombre de salons)").fill(String(category.size - 1));
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Catégorie mise à jour.")).toBeVisible();
+    await expect(row).not.toContainText("Presque pleine");
+
+    await row.getByRole("button", { name: `Supprimer la catégorie ${category.id}` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await expect(page.getByText("Catégorie supprimée.")).toBeVisible();
+    await expect(row).toHaveCount(0);
+  });
+
   // One test per group of pages and theme: each page costs an axe run, so a
   // single test over every admin page would outgrow the test timeout.
   const PAGE_GROUPS: Record<string, (data: ReturnType<typeof seed>) => string[]> = {
@@ -213,7 +245,8 @@ test.describe("as an admin", () => {
     ],
     badges: ({ admin }) => ["/admin/trophies/", "/admin/trophies/new", `/admin/users/${admin.id}/trophies`],
     audit: () => ["/admin/game-events/", "/admin/app-logs/"],
-    discord: () => ["/admin/discord/tasks/"],
+    // The category's edit page is checked by its scenario, which then deletes it.
+    discord: () => ["/admin/discord/tasks/", "/admin/channels/", "/admin/channels/new"],
   };
   for (const [group, paths] of Object.entries(PAGE_GROUPS)) {
     for (const theme of ["light", "dark"] as const) {

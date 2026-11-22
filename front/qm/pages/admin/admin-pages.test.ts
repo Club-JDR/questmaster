@@ -8,6 +8,8 @@ import { ApiError } from "@shared/api/client";
 import AdminShell from "../../components/admin/AdminShell.vue";
 import { takePendingFlashes } from "../../flash";
 import AppLogsAdminPage from "./AppLogsAdminPage.vue";
+import CategoriesAdminPage from "./CategoriesAdminPage.vue";
+import CategoryFormPage from "./CategoryFormPage.vue";
 import DiscordTasksAdminPage from "./DiscordTasksAdminPage.vue";
 import GameEventsAdminPage from "./GameEventsAdminPage.vue";
 import SpecialEventFormPage from "./SpecialEventFormPage.vue";
@@ -38,6 +40,7 @@ const Blank = defineComponent({ render: () => h("p", "liste") });
 const SYSTEM = { permission: "system.manage" };
 const EVENT = { permission: "special_event.manage" };
 const TROPHY = { permission: "trophy.manage" };
+const CHANNEL = { permission: "channel.manage" };
 
 const ROUTES: RouteRecordRaw[] = [
   { path: "/admin/", component: Blank, meta: { admin: "panel" } },
@@ -52,6 +55,9 @@ const ROUTES: RouteRecordRaw[] = [
   { path: "/admin/trophies/new", component: TrophyFormPage, meta: { admin: TROPHY } },
   { path: "/admin/trophies/:id(\\d+)/edit", component: TrophyFormPage, meta: { admin: TROPHY } },
   { path: "/admin/users/:id(\\d+)/trophies", component: UserTrophiesAdminPage, meta: { admin: TROPHY } },
+  { path: "/admin/channels/", component: CategoriesAdminPage, meta: { admin: CHANNEL } },
+  { path: "/admin/channels/new", component: CategoryFormPage, meta: { admin: CHANNEL } },
+  { path: "/admin/channels/:id(\\d+)/edit", component: CategoryFormPage, meta: { admin: CHANNEL } },
   { path: "/admin/game-events/", component: GameEventsAdminPage, meta: { admin: { permission: "game_event.view" } } },
   { path: "/admin/app-logs/", component: AppLogsAdminPage, meta: { admin: { permission: "app_log.view" } } },
   {
@@ -85,6 +91,16 @@ const TROPHIES = [
 ];
 // A Discord id beyond Number's safe integers: must reach the API unchanged.
 const MEMBER_ID = "123456789012345678";
+// Discord ids beyond Number's safe integers: must reach the API unchanged.
+const CATEGORIES = [
+  { id: "1150000000000000001", type: "oneshot", size: 46 },
+  { id: "1150000000000000002", type: "campaign", size: 12 },
+];
+const CATEGORY_SETTINGS = {
+  auto_threshold: 45,
+  channel_limit: 50,
+  name_templates: { oneshot: "🎲 ONE-SHOTS {n}", campaign: "🎲 CAMPAGNES {n} 📖" },
+};
 const IMAGES = [{ id: 42, original_name: "dnd.png", alt_text: "Dé à vingt faces", thumbnail_url: "https://m/dnd-320.webp" }];
 
 beforeEach(() => {
@@ -98,6 +114,9 @@ beforeEach(() => {
       return { ...system, description: "Des *tentacules*", reference_url: null };
     }
     if (path === "/media/images/") return IMAGES;
+    if (path === "/discord/categories/") return CATEGORIES;
+    if (path === "/discord/categories/{categoryId}/") return CATEGORIES[1];
+    if (path === "/discord/category-settings/") return CATEGORY_SETTINGS;
     if (path === "/trophies/") return TROPHIES;
     if (path === "/trophies/{trophyId}/") return TROPHIES[0];
     if (path === "/users/{userId}/") return { id: MEMBER_ID, name: "Alice" };
@@ -304,6 +323,109 @@ describe("badges", () => {
     expect(apiSend).toHaveBeenCalledWith("post", "/trophies/", {}, { name: "Conteur·euse", icon: null, unique: false });
     expect(router.currentRoute.value.path).toBe("/admin/trophies/new");
     expect(wrapper.get("[aria-live=polite]").text()).toContain("Ce nom de badge existe déjà.");
+  });
+});
+
+describe("Discord categories", () => {
+  beforeEach(() => {
+    session.user = { id: "1", is_admin: false, permissions: ["channel.manage"] };
+  });
+
+  it("flags a category at the threshold, and searches by type", async () => {
+    const { wrapper } = await mountAt("/admin/channels/");
+    const rows = wrapper.findAll("tbody tr");
+    expect(rows.map((row) => row.text().includes("Presque pleine"))).toEqual([true, false]);
+    expect(rows[1]!.text()).toContain("Campagne");
+
+    const searched = await mountAt("/admin/channels/?q=campagne");
+    expect(searched.wrapper.findAll("tbody tr")).toHaveLength(1);
+  });
+
+  it("recounts on Discord and says how many were corrected, or that it failed", async () => {
+    apiSend.mockResolvedValueOnce({ corrections: [{ id: CATEGORIES[0]!.id, old: 46, new: 44 }] });
+    apiSend.mockRejectedValueOnce(new ApiError(502, "DISCORD_API_ERROR", "x"));
+    const { wrapper } = await mountAt("/admin/channels/");
+    const recount = wrapper.findAll("button").find((button) => button.text() === "Recompter les salons")!;
+
+    await recount.trigger("click");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith("post", "/discord/categories/reconcile/", {});
+    expect(wrapper.text()).toContain("1 catégorie(s) corrigée(s).");
+
+    await recount.trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("La synchronisation avec Discord a échoué.");
+  });
+
+  it("stops tracking a category after confirmation", async () => {
+    const { wrapper } = await mountAt("/admin/channels/");
+    await confirmDelete(wrapper, `la catégorie ${CATEGORIES[1]!.id}`);
+    expect(apiSend).toHaveBeenCalledWith("delete", "/discord/categories/{categoryId}/", {
+      categoryId: CATEGORIES[1]!.id,
+    });
+    expect(wrapper.text()).toContain("Catégorie supprimée.");
+  });
+
+  it("saves the settings, and words a refused template", async () => {
+    apiSend.mockResolvedValueOnce({ ...CATEGORY_SETTINGS, auto_threshold: 40 });
+    apiSend.mockRejectedValueOnce(new ApiError(400, "VALIDATION_ERROR", "x", { field: "campaign" }));
+    const { wrapper } = await mountAt("/admin/channels/");
+    expect((wrapper.get("#template_campaign").element as HTMLInputElement).value).toBe("🎲 CAMPAGNES {n} 📖");
+
+    await wrapper.get("#auto_threshold").setValue("40");
+    await wrapper.get("#category-settings-form").trigger("submit");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith("patch", "/discord/category-settings/", {}, {
+      auto_threshold: 40,
+      name_templates: CATEGORY_SETTINGS.name_templates,
+    });
+    expect(wrapper.text()).toContain("Paramètres des catégories mis à jour.");
+    // At 40, the second category (12) is still fine, the first (46) still almost full.
+    expect(wrapper.findAll("tbody tr")[0]!.text()).toContain("Presque pleine");
+
+    await wrapper.get("#template_campaign").setValue("Sans numéro");
+    await wrapper.get("#category-settings-form").trigger("submit");
+    await flushPromises();
+    expect(wrapper.text()).toContain("Le modèle de nom (Campagne) ne peut pas être vide");
+  });
+
+  it("corrects a category, its Discord id kept as a string", async () => {
+    const { wrapper, router } = await mountAt(`/admin/channels/${CATEGORIES[1]!.id}/edit`);
+    expect(apiGet).toHaveBeenCalledWith("/discord/categories/{categoryId}/", { categoryId: CATEGORIES[1]!.id });
+    expect((wrapper.get("#id").element as HTMLInputElement).value).toBe(CATEGORIES[1]!.id);
+
+    await wrapper.get("#size").setValue("13");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenCalledWith(
+      "patch",
+      "/discord/categories/{categoryId}/",
+      { categoryId: CATEGORIES[1]!.id },
+      { type: "campaign", size: 13 },
+    );
+    expect(router.currentRoute.value.path).toBe("/admin/channels/");
+    expect(takePendingFlashes()).toEqual([{ category: "success", message: "Catégorie mise à jour." }]);
+  });
+
+  it("creates a category on Discord, and says when Discord refuses", async () => {
+    apiSend.mockRejectedValueOnce(new ApiError(502, "DISCORD_API_ERROR", "x"));
+    const { wrapper, router } = await mountAt("/admin/channels/new");
+    expect(wrapper.find("#size").exists()).toBe(false);
+    const submit = wrapper.get('button[type="submit"]');
+    expect(submit.text()).toBe("Créer la catégorie Discord");
+
+    await wrapper.get("#type").setValue("campaign");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith("post", "/discord/categories/", {}, { type: "campaign" });
+    expect(router.currentRoute.value.path).toBe("/admin/channels/new");
+    expect(wrapper.text()).toContain("La création de la catégorie Discord a échoué.");
+
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/admin/channels/");
+    expect(takePendingFlashes()).toEqual([{ category: "success", message: "Catégorie Discord créée." }]);
   });
 });
 

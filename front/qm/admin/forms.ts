@@ -2,7 +2,8 @@
  * An admin create/edit page (the Jinja `new` and `<id>/edit` routes): the
  * route's `:id` picks edit, its absence create. Saving goes back to the list
  * with a message for it; a refused save stays on the form with the French
- * wording of the refusal.
+ * wording of the refusal. Ids are numbers unless `parseId` says otherwise (a
+ * Discord id is a string: it does not fit a Number).
  */
 
 import { computed, ref, watch, type ComputedRef, type Ref } from "vue";
@@ -13,23 +14,27 @@ import { useResource, type Resource } from "@shared/composables/useResource";
 import { flashOnNextPage } from "../flash";
 import { adminError } from "./lists";
 
-export interface AdminFormOptions<T, F> {
+export interface AdminFormOptions<T, F, I extends number | string = number> {
   /** Loads the edited row. */
-  load: (id: number) => Promise<T>;
+  load: (id: I) => Promise<T>;
   /** The form's values: from the row, or the blank form (`null`). */
   toForm: (row: T | null) => F;
   /** Creates (`id` null) or updates the row from the form. */
-  save: (id: number | null, form: F) => Promise<unknown>;
+  save: (id: I | null, form: F) => Promise<unknown>;
   /** The list to go back to. */
   list: string;
   messages: { created: string; updated: string };
   /** Wordings of the fields the API may refuse (`adminError`). */
   errors: Record<string, string>;
+  /** The route's `:id` as the row's id (default: a number). */
+  parseId?: (raw: string) => I;
+  /** The message for any other refusal (default: the data is invalid). */
+  failed?: string;
 }
 
-export interface AdminForm<T, F> {
+export interface AdminForm<T, F, I extends number | string = number> {
   /** The edited row's id, null when creating. */
-  id: ComputedRef<number | null>;
+  id: ComputedRef<I | null>;
   /** The row being edited (null when creating, ready at once). */
   row: Resource<T | null>;
   form: Ref<F>;
@@ -44,10 +49,13 @@ export interface AdminForm<T, F> {
  * @param options - How to load, convert and save the row.
  * @returns The form's state and its submit action.
  */
-export function useAdminForm<T, F>(options: AdminFormOptions<T, F>): AdminForm<T, F> {
+export function useAdminForm<T, F, I extends number | string = number>(
+  options: AdminFormOptions<T, F, I>,
+): AdminForm<T, F, I> {
   const route = useRoute();
   const router = useRouter();
-  const id = computed(() => (route.params.id ? Number(route.params.id) : null));
+  const parseId = options.parseId ?? ((raw: string) => Number(raw) as I);
+  const id = computed(() => (typeof route.params.id === "string" ? parseId(route.params.id) : null));
 
   const form = ref(options.toForm(null)) as Ref<F>;
   const row = useResource(async () => (id.value === null ? null : options.load(id.value)));
@@ -68,7 +76,7 @@ export function useAdminForm<T, F>(options: AdminFormOptions<T, F>): AdminForm<T
       flashOnNextPage({ category: "success", message });
       await router.push(options.list);
     } catch (failure) {
-      error.value = adminError(failure, options.errors, "Les informations saisies sont invalides.");
+      error.value = adminError(failure, options.errors, options.failed ?? "Les informations saisies sont invalides.");
     } finally {
       busy.value = false;
     }

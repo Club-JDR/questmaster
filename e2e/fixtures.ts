@@ -27,6 +27,8 @@ export interface Seed {
   gmGame: { slug: string; name: string };
   /** A failed Discord outbox task on `game`, new on each seed (admin tasks page). */
   outboxTask: { id: number };
+  /** A tracked Discord category, its type and size reset on each seed (admin categories page). */
+  category: { id: string; type: string; size: number };
 }
 
 /** What `flask e2e-seed` created (written by global-setup.ts). */

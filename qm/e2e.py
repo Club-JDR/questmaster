@@ -28,6 +28,8 @@ from config.constants import (
 )
 from core.extensions import cache, db
 from core.models import (
+    AppSetting,
+    Channel,
     DiscordTask,
     Game,
     GameEvent,
@@ -42,7 +44,11 @@ from core.models import (
 from core.models.trophy import UserTrophy
 from core.services.api_auth import ApiAuthService
 from core.services.game import GameService
-from core.services.setting import SettingsService
+from core.services.setting import (
+    CATEGORY_AUTO_THRESHOLD_KEY,
+    CATEGORY_NAME_TEMPLATES_KEY,
+    SettingsService,
+)
 from core.services.special_event import SpecialEventService
 from core.services.stats import StatsService
 from core.services.trophy import TrophyService
@@ -58,6 +64,8 @@ GAME_SLUG = "e2e-partie-de-l-evenement"
 GAME_NAME = "E2E Partie de l'événement"
 AUDIT_DESCRIPTION = "Annonce E2E créée (audit)."
 OUTBOX_ERROR = "DiscordAPIError: [403] Missing Permissions (E2E)"
+# A tracked Discord category (admin categories page): type and size reset on each seed.
+CATEGORY = {"id": "100000000000000010", "type": "oneshot", "size": 3}
 OPEN_GAME_SLUG = "e2e-partie-ouverte"
 OPEN_GAME_NAME = "E2E Partie ouverte"
 GM_GAME_SLUG = "e2e-campagne-du-meneur"
@@ -74,7 +82,7 @@ BADGES = (  # (user, badge, quantity): who ranks where on the global leaderboard
 # The GM's sessions (the game page scenarios logged in as the GM).
 GM_SESSIONS = 16
 # The admin's sessions (the admin scenarios).
-ADMIN_SESSIONS = 16
+ADMIN_SESSIONS = 24
 # Prefix of the output line Playwright reads (app logs may share stdout).
 OUTPUT_PREFIX = "E2E_SESSION="
 # Long enough for a CI run; the seed is re-run before each suite anyway.
@@ -186,6 +194,25 @@ def _reset_outbox_task(game: Game) -> DiscordTask:
     db.session.add(task)
     db.session.flush()
     return task
+
+
+def _reset_category() -> Channel:
+    """The E2E category back to its type and size, the category settings to their defaults.
+
+    The admin scenario edits, then stops tracking, this category and changes the
+    threshold. Creating and recounting write to Discord, which the stack has not:
+    ``tests/api/test_admin_categories_live.py`` runs them on the Discord test server.
+    """
+    category = db.session.get(Channel, CATEGORY["id"])
+    if category is None:
+        category = Channel(id=CATEGORY["id"])
+        db.session.add(category)
+    category.type, category.size = CATEGORY["type"], CATEGORY["size"]
+    db.session.query(AppSetting).filter(
+        AppSetting.key.in_([CATEGORY_AUTO_THRESHOLD_KEY, CATEGORY_NAME_TEMPLATES_KEY])
+    ).delete(synchronize_session=False)
+    db.session.flush()
+    return category
 
 
 def _ensure_open_game(system: System) -> Game:
@@ -318,7 +345,7 @@ def e2e_seed(sessions: int) -> None:
 
     Printed as one ``E2E_SESSION=<json>`` line (cookie name/path, one refresh
     token per session, ``GM_SESSIONS`` more for the GM and ``ADMIN_SESSIONS``
-    for the admin, fixture users, event id, the failed outbox task's id), read
+    for the admin, fixture users, event id, the failed outbox task's id, the category), read
     by ``e2e/global-setup.ts``.
 
     Args:
@@ -337,6 +364,7 @@ def e2e_seed(sessions: int) -> None:
     _reset_gm_forms(db.session.get(User, GM["id"]))
     _reset_hints()
     _delete_admin_rows()
+    _reset_category()
     # Each suite starts with no declared interest (a scenario toggles one).
     db.session.query(UserSystemInterest).filter(
         UserSystemInterest.user_id.in_([PLAYER["id"], GM["id"]])
@@ -375,6 +403,7 @@ def e2e_seed(sessions: int) -> None:
                 "openGame": {"slug": OPEN_GAME_SLUG, "name": OPEN_GAME_NAME},
                 "gmGame": {"slug": GM_GAME_SLUG, "name": GM_GAME_NAME},
                 "outboxTask": {"id": outbox_task.id},
+                "category": CATEGORY,
             }
         )
     )

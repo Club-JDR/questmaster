@@ -46,6 +46,18 @@ class TestCategories:
         assert deleted.status_code == 204
         assert db_session.get(Channel, channel.id) is None
 
+    def test_get(self, admin_api, db_session):
+        client, headers = admin_api
+        channel = ChannelFactory(db_session, type="campaign", size=4)
+        response = client.get(f"/api/v1/discord/categories/{channel.id}/", headers=headers)
+        assert response.status_code == 200
+        assert response.get_json() == {"id": channel.id, "type": "campaign", "size": 4}
+
+    def test_get_unknown_is_404(self, admin_api):
+        client, headers = admin_api
+        response = client.get("/api/v1/discord/categories/999999999999999999/", headers=headers)
+        assert response.status_code == 404
+
     def test_update_rejects_negative_size(self, admin_api, db_session):
         client, headers = admin_api
         channel = ChannelFactory(db_session)

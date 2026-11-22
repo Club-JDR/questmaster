@@ -3,8 +3,8 @@
 QuestMaster ships a custom administration panel mounted at **`/admin/`**, built with the
 same DaisyUI + Tailwind layout as the rest of the app (it replaced the legacy Flask-Admin
 panel). It is moving to the Vue front section by section: the dashboard, **Événements**,
-**Systèmes**, **VTTs**, **Badges** (with a user's badges), **Tâches Discord**, **Audit des
-annonces** and **Journaux applicatifs** are front pages (`front/qm/pages/admin/`, in the admin shell
+**Systèmes**, **VTTs**, **Badges** (with a user's badges), **Catégories (salons)**, **Tâches
+Discord**, **Audit des annonces** and **Journaux applicatifs** are front pages (`front/qm/pages/admin/`, in the admin shell
 `AdminShell.vue`) on the admin API; every other section is still a thin Flask view in
 `qm/views/admin/`. Both delegate to the same [service layer](architecture/services.md) — no
 business logic lives in the admin pages.
@@ -50,7 +50,7 @@ unlocks a section for a delegated user (— = admins only).
 | Communauté | Utilisateurs | `/admin/users/` | `users.view` | List users; edit display name and activity status; every user action (games, badges, moderation, view-as) from the edit page; superuser admins can [view-as](#view-as-user-impersonation) any other user |
 | Communauté | Modération | `/admin/infractions/` | `moderation.manage` | Moderation log (notes, reminders, warnings), filterable by severity; per-user history and new entries |
 | Communauté | Badges | `/admin/trophies/` | `trophy.manage` | CRUD for trophy **definitions**; a user's badges at `/admin/users/<id>/trophies` (Vue front) |
-| Discord | Catégories (salons) | `/admin/channels/` | `channel.manage` | Manage Discord channel categories — create, auto-provision, reconcile sizes (see below) |
+| Discord | Catégories (salons) | `/admin/channels/` | `channel.manage` | Manage Discord channel categories — create, auto-provision, reconcile sizes (see below) (Vue front) |
 | Discord | Messages Discord | `/admin/discord/` | `discord.send` | Manage postable channels; compose, send, edit and delete Discord messages (see below) |
 | Discord | Tâches Discord | `/admin/discord/tasks/` | `discord_task.manage` | The Discord outbox queue: pending, failed, done and cancelled tasks (`?status=`); retry or cancel one (see below) (Vue front) |
 | Site | Pages | `/admin/site/pages/` | `site.edit` | Public site pages (one level of sub-pages), with redirections at `/admin/site/redirects/` (see [Public site content](#public-site-content)) |
@@ -143,15 +143,16 @@ the app spreads games across several categories per type.
 - **Create** (`/admin/channels/new`) — provisions a **real Discord category** (not just a
   registered ID). It is named from the per-type template with the next sequence number
   (e.g. `🎲 CAMPAGNES 2 📖`), created on Discord, then stored locally with `size = 0`.
-- **Recompter les salons** (`POST /admin/channels/reconcile`) — re-counts each category's
+- **Recompter les salons** (`POST /api/v1/discord/categories/reconcile/`) — re-counts each category's
   text channels on Discord and corrects any drifted `size`. Categories at or above the
   auto-create threshold are flagged **« Presque pleine »** in the list.
-- **Edit / Delete** — adjust or remove a tracked category row.
+- **Edit / Delete** (`/admin/channels/<id>/edit`) — correct a tracked category's type or size, or
+  stop tracking it (the category stays on Discord).
 
 ### Category settings & auto-provisioning
 
 The bottom of the page has a **Paramètres des catégories** form
-(`POST /admin/channels/settings`) with two DB-managed settings owned by
+(`PATCH /api/v1/discord/category-settings/`) with two DB-managed settings owned by
 [`SettingsService`](architecture/services.md#core.services.SettingsService):
 
 - **Seuil d'auto-création** — the per-category fill level (1…50) at which the type is

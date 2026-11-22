@@ -2,8 +2,20 @@
 
 import json
 
-from core.models import DiscordTask, Game, SpecialEvent, System, Trophy, User, UserTrophy, Vtt
+from config.constants import DISCORD_CATEGORY_AUTO_THRESHOLD_DEFAULT
+from core.models import (
+    Channel,
+    DiscordTask,
+    Game,
+    SpecialEvent,
+    System,
+    Trophy,
+    User,
+    UserTrophy,
+    Vtt,
+)
 from core.services.api_auth import ApiAuthService
+from core.services.setting import SettingsService
 from core.services.special_event import SpecialEventService
 from core.services.trophy import TrophyService
 from core.utils.timezone import now_utc
@@ -12,6 +24,7 @@ from qm.e2e import (
     ADMIN_ROW_PREFIX,
     ADMIN_SESSIONS,
     AUDIT_DESCRIPTION,
+    CATEGORY,
     FORM_GAME_PREFIX,
     GAME_SLUG,
     GM,
@@ -135,3 +148,22 @@ def test_seed_opens_admin_sessions_and_forgets_admin_rows(test_app, db_session):
     # Rolled back after the test, and ids restart at each run: leave no cached leaderboard.
     TrophyService.clear_leaderboard_cache()
     SpecialEventService().clear_leaderboard_cache()
+
+
+def test_seed_resets_the_category_and_its_settings(test_app, db_session):
+    """The admin scenario edits the category and the threshold: both go back on each seed."""
+    settings = SettingsService()
+    settings.set_category_auto_threshold(3)
+    _seed(test_app)
+    category = db_session.get(Channel, CATEGORY["id"])
+    category.size = 40
+    db_session.flush()
+
+    seeded = _seed(test_app)
+
+    assert seeded["category"] == CATEGORY
+    db_session.refresh(category)
+    assert (category.type, category.size) == (CATEGORY["type"], CATEGORY["size"])
+    assert (
+        SettingsService().get_category_auto_threshold() == DISCORD_CATEGORY_AUTO_THRESHOLD_DEFAULT
+    )
