@@ -56,6 +56,19 @@ test.describe("anonymous visitor", () => {
     await expect(event.first()).toHaveAttribute("href", `/annonces/${game.slug}/`);
   });
 
+  test("finds the Konami code's easter egg", async ({ page }) => {
+    await page.goto("/systemes/");
+    await loaded(page);
+    for (const key of ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight"]) {
+      await page.keyboard.press(key);
+    }
+    for (const key of ["ArrowLeft", "ArrowRight", "b", "a"]) await page.keyboard.press(key);
+    // A decorative overlay plays one effect, then removes itself (every effect is under 5 s).
+    const overlay = page.locator("body > div[aria-hidden=true]").filter({ has: page.locator("img") });
+    await expect(overlay).toHaveCount(1);
+    await expect(overlay).toHaveCount(0, { timeout: 6000 });
+  });
+
   test("lists the VTTs", async ({ page }) => {
     await page.goto("/vtts/");
     await expect(page.getByRole("heading", { level: 1, name: "Virtual TableTops" })).toBeVisible();

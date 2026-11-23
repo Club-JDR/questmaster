@@ -7,6 +7,7 @@ import "./main.css";
 import { createApp } from "vue";
 
 import { installRouteA11y } from "@shared/a11y";
+import { installEasterEgg } from "@shared/easterEgg";
 
 import App from "./App.vue";
 import { makeRouter } from "./router";
@@ -15,3 +16,4 @@ const router = makeRouter();
 const app = createApp(App).use(router);
 const shell = app.mount("#app") as unknown as { announce: (message: string) => void };
 installRouteA11y(router, (message) => shell.announce(message));
+installEasterEgg();

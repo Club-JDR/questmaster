@@ -5,9 +5,10 @@ import "@phosphor-icons/web/bold";
 // @ts-ignore
 import "@phosphor-icons/web/fill";
 import { themeChange } from "theme-change";
-import "./easter-egg.js";
+import { installEasterEgg } from "../../front/shared/easterEgg";
 
 themeChange();
+installEasterEgg();
 
 // Mirror `data-theme` onto `data-color-scheme`, which FullCalendar's stock
 // themes (see calendar.js) key their dark-mode palette off.
