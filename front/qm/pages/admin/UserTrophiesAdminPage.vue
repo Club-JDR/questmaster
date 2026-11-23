@@ -8,6 +8,7 @@ import { useRoute } from "vue-router";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 
 import { adminError, type ActionStatus } from "../../admin/lists";
@@ -53,22 +54,21 @@ watch(available, (trophies) => {
     award.value = { trophyId: trophies[0]?.id ?? null, quantity: 1 };
 });
 
-const busy = ref(false);
+const { busy, run } = useAction();
 const status = ref<ActionStatus | null>(null);
 
 async function act(write: () => Promise<unknown>, done: string, failed: string): Promise<void> {
-  if (busy.value) return;
-  busy.value = true;
-  status.value = null;
-  try {
-    await write();
-    status.value = { ok: true, message: done };
-    await page.refresh();
-  } catch (error) {
-    status.value = { ok: false, message: adminError(error, {}, failed) };
-  } finally {
-    busy.value = false;
-  }
+  await run(
+    async () => {
+      status.value = null;
+      await write();
+      status.value = { ok: true, message: done };
+      await page.refresh();
+    },
+    (error) => {
+      status.value = { ok: false, message: adminError(error, {}, failed) };
+    },
+  );
 }
 
 function setQuantity(trophyId: number, quantity: number): Promise<unknown> {

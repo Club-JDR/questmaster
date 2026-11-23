@@ -8,6 +8,7 @@ import { computed, ref, watch } from "vue";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 
 import { adminError, useDeletion, type ActionStatus } from "../../admin/lists";
@@ -34,35 +35,34 @@ const labels = computed(
 
 const outcome = ref<ActionStatus | null>(null);
 const form = ref({ key: "", subjectType: "role" as SubjectType, subjectId: "" });
-const granting = ref(false);
+const { busy: granting, run: runGrant } = useAction();
 // The first capability is picked until the admin chooses one.
 watch(permissions.data, (loaded) => {
   if (loaded && !form.value.key) form.value.key = loaded.catalog[0]?.key ?? "";
 });
 
 async function grant(): Promise<void> {
-  if (granting.value) return;
-  granting.value = true;
-  outcome.value = null;
-  try {
-    await apiSend(
-      "post",
-      "/permissions/grants/",
-      {},
-      {
-        permission_key: form.value.key,
-        subject_type: form.value.subjectType,
-        subject_id: form.value.subjectId.trim(),
-      },
-    );
-    outcome.value = { ok: true, message: "Permission accordée." };
-    form.value.subjectId = "";
-    await permissions.refresh();
-  } catch (error) {
-    outcome.value = { ok: false, message: adminError(error, {}, "Permission invalide ; vérifiez les champs saisis.") };
-  } finally {
-    granting.value = false;
-  }
+  await runGrant(
+    async () => {
+      outcome.value = null;
+      await apiSend(
+        "post",
+        "/permissions/grants/",
+        {},
+        {
+          permission_key: form.value.key,
+          subject_type: form.value.subjectType,
+          subject_id: form.value.subjectId.trim(),
+        },
+      );
+      outcome.value = { ok: true, message: "Permission accordée." };
+      form.value.subjectId = "";
+      await permissions.refresh();
+    },
+    (error) => {
+      outcome.value = { ok: false, message: adminError(error, {}, "Permission invalide ; vérifiez les champs saisis.") };
+    },
+  );
 }
 
 const revocation = useDeletion(

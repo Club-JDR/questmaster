@@ -8,6 +8,7 @@ import { ref, watch } from "vue";
 
 import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 import { fromNaiveUtc, toParisInput } from "@shared/format";
 
@@ -31,34 +32,33 @@ const redirects = useResource(() =>
 watch([search, page], () => void redirects.load());
 
 const form = ref({ sourcePath: "", targetUrl: "", statusCode: 301 as (typeof STATUS_CODES)[number] });
-const busy = ref(false);
+const { busy, run } = useAction();
 const outcome = ref<ActionStatus | null>(null);
 
 async function create(): Promise<void> {
-  if (busy.value) return;
-  busy.value = true;
-  outcome.value = null;
-  try {
-    await apiSend(
-      "post",
-      "/site/redirects/",
-      {},
-      { source_path: form.value.sourcePath.trim(), target_url: form.value.targetUrl.trim(), status_code: form.value.statusCode },
-    );
-    outcome.value = { ok: true, message: "Redirection créée." };
-    form.value = { sourcePath: "", targetUrl: "", statusCode: 301 };
-    await redirects.refresh();
-  } catch (error) {
-    outcome.value = {
-      ok: false,
-      message:
-        error instanceof ApiError && CONTENT_CODE_ERRORS[error.code]
-          ? CONTENT_CODE_ERRORS[error.code]!
-          : adminError(error, CONTENT_FIELD_ERRORS, "Les informations saisies sont invalides."),
-    };
-  } finally {
-    busy.value = false;
-  }
+  await run(
+    async () => {
+      outcome.value = null;
+      await apiSend(
+        "post",
+        "/site/redirects/",
+        {},
+        { source_path: form.value.sourcePath.trim(), target_url: form.value.targetUrl.trim(), status_code: form.value.statusCode },
+      );
+      outcome.value = { ok: true, message: "Redirection créée." };
+      form.value = { sourcePath: "", targetUrl: "", statusCode: 301 };
+      await redirects.refresh();
+    },
+    (error) => {
+      outcome.value = {
+        ok: false,
+        message:
+          error instanceof ApiError && CONTENT_CODE_ERRORS[error.code]
+            ? CONTENT_CODE_ERRORS[error.code]!
+            : adminError(error, CONTENT_FIELD_ERRORS, "Les informations saisies sont invalides."),
+      };
+    },
+  );
 }
 
 const deletion = useDeletion(

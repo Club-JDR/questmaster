@@ -9,6 +9,7 @@ import { ref, watch } from "vue";
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 import { toParisInput } from "@shared/format";
 
@@ -42,7 +43,7 @@ watch(deletion.status, (status) => {
 // ── Badges of an archived game ──
 const badgeGame = ref<Row | null>(null);
 const badgesOpen = ref(false);
-const badgesBusy = ref(false);
+const { busy: badgesBusy, run: runBadges } = useAction();
 function askBadges(game: Row): void {
   badgeGame.value = game;
   badgesOpen.value = true;
@@ -51,18 +52,18 @@ async function toggleBadges(): Promise<void> {
   const game = badgeGame.value;
   if (!game || badgesBusy.value) return;
   badgesOpen.value = false;
-  badgesBusy.value = true;
-  outcome.value = null;
-  const revoke = game.trophies_awarded;
-  try {
-    await apiSend("post", revoke ? "/games/{slug}/trophies/revoke/" : "/games/{slug}/trophies/award/", { slug: game.slug });
-    outcome.value = { ok: true, message: revoke ? "Badges retirés." : "Badges distribués." };
-    await games.refresh();
-  } catch (error) {
-    outcome.value = { ok: false, message: actionError(error, "L'opération sur les badges a échoué.", TROPHY_ERRORS) };
-  } finally {
-    badgesBusy.value = false;
-  }
+  await runBadges(
+    async () => {
+      outcome.value = null;
+      const revoke = game.trophies_awarded;
+      await apiSend("post", revoke ? "/games/{slug}/trophies/revoke/" : "/games/{slug}/trophies/award/", { slug: game.slug });
+      outcome.value = { ok: true, message: revoke ? "Badges retirés." : "Badges distribués." };
+      await games.refresh();
+    },
+    (error) => {
+      outcome.value = { ok: false, message: actionError(error, "L'opération sur les badges a échoué.", TROPHY_ERRORS) };
+    },
+  );
 }
 
 function when(game: Row): string {

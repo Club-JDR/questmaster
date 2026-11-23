@@ -12,6 +12,7 @@ import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 import UserTypeahead from "@shared/components/UserTypeahead.vue";
+import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 
 import {
@@ -72,49 +73,49 @@ const gmLabel = computed(() => {
 });
 
 // ── Save ──
-const busy = ref(false);
+const { busy, run } = useAction();
 const error = ref<string | null>(null);
 async function submit(): Promise<void> {
-  if (!form.value || busy.value) return;
+  const data = form.value;
+  if (!data || busy.value) return;
   if (gmChanging.value) {
     const picked = gmPicker.value?.resolve();
     if (!picked) return;
-    form.value.gmId = picked;
+    data.gmId = picked;
   }
-  busy.value = true;
-  error.value = null;
-  try {
-    await apiSend("patch", "/admin/games/{gameId}/", { gameId: gameId.value }, adminGameBody(form.value));
-    flashOnNextPage({ category: "success", message: "Annonce mise à jour." });
-    await router.push(LIST);
-  } catch (failure) {
-    error.value = adminError(failure, ADMIN_GAME_ERRORS, "Les informations saisies sont invalides.");
-  } finally {
-    busy.value = false;
-  }
+  await run(
+    async () => {
+      error.value = null;
+      await apiSend("patch", "/admin/games/{gameId}/", { gameId: gameId.value }, adminGameBody(data));
+      flashOnNextPage({ category: "success", message: "Annonce mise à jour." });
+      await router.push(LIST);
+    },
+    (failure) => {
+      error.value = adminError(failure, ADMIN_GAME_ERRORS, "Les informations saisies sont invalides.");
+    },
+  );
 }
 
 // ── Roster (applied at once, apart from the form) ──
 const rosterStatus = ref<ActionStatus | null>(null);
-const rosterBusy = ref(false);
+const { busy: rosterBusy, run: runRoster } = useAction();
 const playerPicker = ref<InstanceType<typeof UserTypeahead> | null>(null);
 
 async function roster(action: () => Promise<AdminGame | unknown>, done: string): Promise<void> {
-  if (rosterBusy.value) return;
-  rosterBusy.value = true;
-  rosterStatus.value = null;
-  try {
-    const updated = await action();
-    if (updated && typeof updated === "object" && "viewers" in updated) game.value = updated as AdminGame;
-    else game.value = await apiGet("/admin/games/{gameId}/", { gameId: gameId.value });
-    rosterStatus.value = { ok: true, message: done };
-  } catch (failure) {
-    rosterStatus.value = { ok: false, message: actionError(failure, "La modification a échoué.", ROSTER_ERRORS) };
-    if (failure instanceof ApiError && failure.code === "NOT_FOUND")
-      rosterStatus.value.message = "Annonce introuvable.";
-  } finally {
-    rosterBusy.value = false;
-  }
+  await runRoster(
+    async () => {
+      rosterStatus.value = null;
+      const updated = await action();
+      if (updated && typeof updated === "object" && "viewers" in updated) game.value = updated as AdminGame;
+      else game.value = await apiGet("/admin/games/{gameId}/", { gameId: gameId.value });
+      rosterStatus.value = { ok: true, message: done };
+    },
+    (failure) => {
+      rosterStatus.value = { ok: false, message: actionError(failure, "La modification a échoué.", ROSTER_ERRORS) };
+      if (failure instanceof ApiError && failure.code === "NOT_FOUND")
+        rosterStatus.value.message = "Annonce introuvable.";
+    },
+  );
 }
 
 function addPlayer(): void {

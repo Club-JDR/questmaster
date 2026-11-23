@@ -173,6 +173,21 @@ describe("GamePage", () => {
     expect(wrapper.find("#signup-btn").exists()).toBe(false);
   });
 
+  it("sends a double-clicked sign-up once", async () => {
+    vi.useFakeTimers();
+    login({ id: "77" });
+    const { wrapper } = await mountAt();
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    // Both clicks land before the disabled state is rendered.
+    const button = wrapper.find("#signup-btn").element as HTMLButtonElement;
+    button.click();
+    button.click();
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenCalledOnce();
+  });
+
   it("words a refused sign-up in French", async () => {
     vi.useFakeTimers();
     login({ id: "77" });

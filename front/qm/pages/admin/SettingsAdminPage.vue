@@ -9,6 +9,7 @@ import { computed, ref, watch } from "vue";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 
 import { adminError, type ActionStatus } from "../../admin/lists";
@@ -52,23 +53,22 @@ const OPERATIONAL_ERRORS: Record<string, string> = {
 };
 
 const outcome = ref<ActionStatus | null>(null);
-const busy = ref(false);
+const { busy, run } = useAction();
 
 /** Save a part of the settings; on a refusal, show what is stored (the part may be half applied). */
 async function save(body: Schemas["SettingsWrite"], errors: Record<string, string>): Promise<void> {
-  if (busy.value) return;
-  busy.value = true;
-  outcome.value = null;
-  try {
-    settings.data.value = await apiSend("patch", "/settings/", {}, body);
-    outcome.value = { ok: true, message: "Paramètres mis à jour." };
-  } catch (error) {
-    outcome.value = { ok: false, message: adminError(error, errors, "L'enregistrement des paramètres a échoué.") };
-    await settings.refresh();
-    if (settings.data.value) fill(settings.data.value);
-  } finally {
-    busy.value = false;
-  }
+  await run(
+    async () => {
+      outcome.value = null;
+      settings.data.value = await apiSend("patch", "/settings/", {}, body);
+      outcome.value = { ok: true, message: "Paramètres mis à jour." };
+    },
+    async (error) => {
+      outcome.value = { ok: false, message: adminError(error, errors, "L'enregistrement des paramètres a échoué.") };
+      await settings.refresh();
+      if (settings.data.value) fill(settings.data.value);
+    },
+  );
 }
 
 function saveOperational(): Promise<void> {
@@ -91,17 +91,16 @@ const groups = computed(() => {
 });
 
 async function clearCache(target: string, label: string): Promise<void> {
-  if (busy.value) return;
-  busy.value = true;
-  outcome.value = null;
-  try {
-    await apiSend("post", "/settings/cache/clear/", {}, { target });
-    outcome.value = { ok: true, message: `${label} : cache vidé.` };
-  } catch {
-    outcome.value = { ok: false, message: "Le cache n'a pas pu être vidé." };
-  } finally {
-    busy.value = false;
-  }
+  await run(
+    async () => {
+      outcome.value = null;
+      await apiSend("post", "/settings/cache/clear/", {}, { target });
+      outcome.value = { ok: true, message: `${label} : cache vidé.` };
+    },
+    () => {
+      outcome.value = { ok: false, message: "Le cache n'a pas pu être vidé." };
+    },
+  );
 }
 </script>
 

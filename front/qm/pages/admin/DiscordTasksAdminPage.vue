@@ -10,6 +10,7 @@ import { useRoute } from "vue-router";
 import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
+import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 import { formatLogTime } from "@shared/format";
 
@@ -82,28 +83,27 @@ function actionLabel(task: Task): string {
   return embed ? `${label} (${EMBED_TYPE_LABELS[embed] ?? embed})` : label;
 }
 
-const busy = ref(false);
+const { busy, run } = useAction();
 const outcome = ref<ActionStatus | null>(null);
 
 async function act(write: () => Promise<unknown>, done: string, refused: string): Promise<void> {
-  if (busy.value) return;
-  busy.value = true;
-  outcome.value = null;
-  try {
-    await write();
-    outcome.value = { ok: true, message: done };
-  } catch (error) {
-    const message =
-      error instanceof ApiError && error.code === "NOT_FOUND"
-        ? "Tâche introuvable."
-        : error instanceof ApiError && error.code === "VALIDATION_ERROR"
-          ? refused
-          : "L'action a échoué.";
-    outcome.value = { ok: false, message };
-  } finally {
-    busy.value = false;
-    await Promise.all([tasks.refresh(), counts.refresh()]);
-  }
+  await run(
+    async () => {
+      outcome.value = null;
+      await write();
+      outcome.value = { ok: true, message: done };
+    },
+    (error) => {
+      const message =
+        error instanceof ApiError && error.code === "NOT_FOUND"
+          ? "Tâche introuvable."
+          : error instanceof ApiError && error.code === "VALIDATION_ERROR"
+            ? refused
+            : "L'action a échoué.";
+      outcome.value = { ok: false, message };
+    },
+  );
+  await Promise.all([tasks.refresh(), counts.refresh()]);
 }
 
 function retry(task: Task): Promise<void> {

@@ -8,6 +8,7 @@ import { computed, ref, watch } from "vue";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
 
@@ -96,24 +97,25 @@ watch(loaded, (data) => {
   values.value = data ? structuredClone(data.values) : null;
 });
 
-const busy = ref(false);
+const { busy, run } = useAction();
 const status = ref<{ ok: boolean; message: string } | null>(null);
 const description = ref<InstanceType<typeof MarkdownEditor> | null>(null);
 const complement = ref<InstanceType<typeof MarkdownEditor> | null>(null);
 
 async function save(): Promise<void> {
-  if (!values.value || busy.value) return;
-  busy.value = true;
-  status.value = null;
-  try {
-    const saved = await apiSend("put", "/users/me/preferences/", {}, toBody(values.value));
-    values.value = toValues(saved.game_defaults);
-    status.value = { ok: true, message: SAVED };
-  } catch (failure) {
-    status.value = { ok: false, message: actionError(failure, SAVE_FAILED) };
-  } finally {
-    busy.value = false;
-  }
+  const data = values.value;
+  if (!data) return;
+  await run(
+    async () => {
+      status.value = null;
+      const saved = await apiSend("put", "/users/me/preferences/", {}, toBody(data));
+      values.value = toValues(saved.game_defaults);
+      status.value = { ok: true, message: SAVED };
+    },
+    (failure) => {
+      status.value = { ok: false, message: actionError(failure, SAVE_FAILED) };
+    },
+  );
 }
 </script>
 

@@ -10,6 +10,7 @@ import { RouterLink, useRoute } from "vue-router";
 import { apiGet, apiPost } from "@shared/api/client";
 import { pageTitle } from "@shared/a11y";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import { useAction } from "@shared/composables/useAction";
 import { loginUrl, useSession } from "@shared/composables/useSession";
 import { useResource } from "@shared/composables/useResource";
 
@@ -59,24 +60,24 @@ const toggles = computed(() => {
   return roles.map((toggle) => ({ ...toggle, pressed: mine?.[toggle.role] ?? false }));
 });
 
-const busy = ref(false);
+const { busy, run } = useAction();
 const saved = ref("");
 const failure = ref("");
 
 async function toggleInterest(role: Role): Promise<void> {
-  busy.value = true;
-  saved.value = "";
-  failure.value = "";
-  try {
-    const { added } = await apiPost("/systems/{id}/interests/", { id: systemId.value }, { role });
-    const matchmaking = await apiGet("/systems/{id}/matchmaking/", { id: systemId.value });
-    if (page.data.value) page.data.value = { ...page.data.value, matchmaking };
-    saved.value = added ? "Intérêt enregistré." : "Intérêt retiré.";
-  } catch {
-    failure.value = "Impossible d'enregistrer votre intérêt. Réessayez.";
-  } finally {
-    busy.value = false;
-  }
+  await run(
+    async () => {
+      saved.value = "";
+      failure.value = "";
+      const { added } = await apiPost("/systems/{id}/interests/", { id: systemId.value }, { role });
+      const matchmaking = await apiGet("/systems/{id}/matchmaking/", { id: systemId.value });
+      if (page.data.value) page.data.value = { ...page.data.value, matchmaking };
+      saved.value = added ? "Intérêt enregistré." : "Intérêt retiré.";
+    },
+    () => {
+      failure.value = "Impossible d'enregistrer votre intérêt. Réessayez.";
+    },
+  );
 }
 
 const searchUrl = computed(() => `/annonces/?system=${systemId.value}`);

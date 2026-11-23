@@ -4,6 +4,7 @@ import { ref } from "vue";
 import { useRouter } from "vue-router";
 
 import { ApiError, apiSend } from "@shared/api/client";
+import { useAction } from "@shared/composables/useAction";
 
 import { adminError } from "../../admin/lists";
 import AdminFormFooter from "../../components/admin/AdminFormFooter.vue";
@@ -15,31 +16,30 @@ const LIST = "/admin/discord/";
 
 const router = useRouter();
 const form = ref({ label: "", channelId: "" });
-const busy = ref(false);
+const { busy, run } = useAction();
 const error = ref<string | null>(null);
 
 async function submit(): Promise<void> {
-  if (busy.value) return;
-  busy.value = true;
-  error.value = null;
-  try {
-    await apiSend(
-      "post",
-      "/discord/channels/",
-      {},
-      { label: form.value.label.trim() || null, channel_id: form.value.channelId.trim() },
-    );
-    flashOnNextPage({ category: "success", message: "Salon ajouté." });
-    await router.push(LIST);
-  } catch (failure) {
-    // The service refuses a channel listed twice on `channel_id`, the body's schema a malformed id.
-    const listed = failure instanceof ApiError && failure.details.field === "channel_id";
-    error.value = listed
-      ? "Ce salon est déjà dans la liste."
-      : adminError(failure, { channel_id: "L'ID du salon doit être un identifiant Discord (chiffres)." }, "L'ajout du salon a échoué.");
-  } finally {
-    busy.value = false;
-  }
+  await run(
+    async () => {
+      error.value = null;
+      await apiSend(
+        "post",
+        "/discord/channels/",
+        {},
+        { label: form.value.label.trim() || null, channel_id: form.value.channelId.trim() },
+      );
+      flashOnNextPage({ category: "success", message: "Salon ajouté." });
+      await router.push(LIST);
+    },
+    (failure) => {
+      // The service refuses a channel listed twice on `channel_id`, the body's schema a malformed id.
+      const listed = failure instanceof ApiError && failure.details.field === "channel_id";
+      error.value = listed
+        ? "Ce salon est déjà dans la liste."
+        : adminError(failure, { channel_id: "L'ID du salon doit être un identifiant Discord (chiffres)." }, "L'ajout du salon a échoué.");
+    },
+  );
 }
 </script>
 

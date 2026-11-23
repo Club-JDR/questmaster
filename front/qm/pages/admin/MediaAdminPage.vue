@@ -9,6 +9,7 @@ import { useRouter } from "vue-router";
 
 import { ApiError, apiGet, apiUpload } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 
 import { ADMIN_PAGE_SIZE, useListQuery, type ActionStatus } from "../../admin/lists";
@@ -35,35 +36,34 @@ const maxMb = computed(() => {
 const fileInput = ref<HTMLInputElement | null>(null);
 const altText = ref("");
 const decorative = ref(false);
-const busy = ref(false);
+const { busy, run } = useAction();
 const outcome = ref<ActionStatus | null>(null);
 
 async function upload(): Promise<void> {
   const file = fileInput.value?.files?.[0];
-  if (busy.value) return;
   if (!file) {
     outcome.value = { ok: false, message: "Choisissez un fichier à téléverser." };
     return;
   }
-  busy.value = true;
-  outcome.value = null;
-  const form = new FormData();
-  form.append("file", file);
-  form.append("alt_text", altText.value);
-  form.append("is_decorative", decorative.value ? "true" : "false");
-  try {
-    const created = await apiUpload(form);
-    flashOnNextPage({ category: "success", message: "Fichier ajouté à la médiathèque." });
-    await router.push(`/admin/media/${created.id}/edit`);
-  } catch (error) {
-    // A body above the server's limit is refused before the API (413).
-    outcome.value = {
-      ok: false,
-      message: error instanceof ApiError && error.status === 413 ? "Le fichier est trop volumineux." : mediaError(error),
-    };
-  } finally {
-    busy.value = false;
-  }
+  await run(
+    async () => {
+      outcome.value = null;
+      const form = new FormData();
+      form.append("file", file);
+      form.append("alt_text", altText.value);
+      form.append("is_decorative", decorative.value ? "true" : "false");
+      const created = await apiUpload(form);
+      flashOnNextPage({ category: "success", message: "Fichier ajouté à la médiathèque." });
+      await router.push(`/admin/media/${created.id}/edit`);
+    },
+    (error) => {
+      // A body above the server's limit is refused before the API (413).
+      outcome.value = {
+        ok: false,
+        message: error instanceof ApiError && error.status === 413 ? "Le fichier est trop volumineux." : mediaError(error),
+      };
+    },
+  );
 }
 </script>
 

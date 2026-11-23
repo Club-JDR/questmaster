@@ -10,6 +10,7 @@ import { useRoute, useRouter } from "vue-router";
 import { apiGet, apiSend } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
+import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 import { fromNaiveUtc, toParisInput } from "@shared/format";
 
@@ -38,44 +39,42 @@ const added = computed(() => {
   return created ? toParisInput(fromNaiveUtc(created)).replace("T", " ") : "—";
 });
 
-const busy = ref(false);
+const { busy, run } = useAction();
 const outcome = ref<ActionStatus | null>(null);
 async function save(): Promise<void> {
-  if (busy.value) return;
-  busy.value = true;
-  outcome.value = null;
-  try {
-    const saved = await apiSend(
-      "patch",
-      "/media/{mediaId}/",
-      { mediaId: mediaId.value },
-      { alt_text: form.value.altText.trim(), is_decorative: isImage.value && form.value.decorative },
-    );
-    if (media.data.value) media.data.value = { ...media.data.value, ...saved };
-    outcome.value = { ok: true, message: "Description enregistrée." };
-  } catch (error) {
-    outcome.value = { ok: false, message: mediaError(error) };
-  } finally {
-    busy.value = false;
-  }
+  await run(
+    async () => {
+      outcome.value = null;
+      const saved = await apiSend(
+        "patch",
+        "/media/{mediaId}/",
+        { mediaId: mediaId.value },
+        { alt_text: form.value.altText.trim(), is_decorative: isImage.value && form.value.decorative },
+      );
+      if (media.data.value) media.data.value = { ...media.data.value, ...saved };
+      outcome.value = { ok: true, message: "Description enregistrée." };
+    },
+    (error) => {
+      outcome.value = { ok: false, message: mediaError(error) };
+    },
+  );
 }
 
 const confirmOpen = ref(false);
 async function remove(): Promise<void> {
   confirmOpen.value = false;
-  if (busy.value) return;
-  busy.value = true;
-  outcome.value = null;
-  try {
-    await apiSend("delete", "/media/{mediaId}/", { mediaId: mediaId.value });
-    flashOnNextPage({ category: "success", message: "Média supprimé." });
-    await router.push(LIST);
-  } catch (error) {
-    outcome.value = { ok: false, message: mediaError(error) };
-    await media.refresh();
-  } finally {
-    busy.value = false;
-  }
+  await run(
+    async () => {
+      outcome.value = null;
+      await apiSend("delete", "/media/{mediaId}/", { mediaId: mediaId.value });
+      flashOnNextPage({ category: "success", message: "Média supprimé." });
+      await router.push(LIST);
+    },
+    async (error) => {
+      outcome.value = { ok: false, message: mediaError(error) };
+      await media.refresh();
+    },
+  );
 }
 </script>
 

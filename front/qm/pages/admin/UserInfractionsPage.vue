@@ -9,6 +9,7 @@ import { useRoute } from "vue-router";
 
 import { apiGet, apiSend } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 
 import {
@@ -36,23 +37,22 @@ const page = useResource(async () => {
 const title = computed(() => (page.data.value ? `Infractions de ${page.data.value.user.name}` : "Infractions"));
 
 const form = ref(toInfractionForm(null));
-const busy = ref(false);
+const { busy, run } = useAction();
 const outcome = ref<ActionStatus | null>(null);
 
 async function create(): Promise<void> {
-  if (busy.value) return;
-  busy.value = true;
-  outcome.value = null;
-  try {
-    await apiSend("post", "/users/{userId}/infractions/", { userId: userId.value }, infractionBody(form.value));
-    outcome.value = { ok: true, message: "Infraction enregistrée." };
-    form.value = toInfractionForm(null);
-    await page.refresh();
-  } catch (error) {
-    outcome.value = { ok: false, message: adminError(error, INFRACTION_ERRORS, "Les informations saisies sont invalides.") };
-  } finally {
-    busy.value = false;
-  }
+  await run(
+    async () => {
+      outcome.value = null;
+      await apiSend("post", "/users/{userId}/infractions/", { userId: userId.value }, infractionBody(form.value));
+      outcome.value = { ok: true, message: "Infraction enregistrée." };
+      form.value = toInfractionForm(null);
+      await page.refresh();
+    },
+    (error) => {
+      outcome.value = { ok: false, message: adminError(error, INFRACTION_ERRORS, "Les informations saisies sont invalides.") };
+    },
+  );
 }
 
 const deletion = useDeletion(

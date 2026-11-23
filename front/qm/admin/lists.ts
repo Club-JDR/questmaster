@@ -7,6 +7,7 @@ import { computed, ref, type ComputedRef, type Ref } from "vue";
 import { useRoute, useRouter, type LocationQueryRaw } from "vue-router";
 
 import { ApiError } from "@shared/api/client";
+import { useAction } from "@shared/composables/useAction";
 
 /** Rows per page (`ADMIN_PAGE_SIZE` in config/constants.py). */
 export const ADMIN_PAGE_SIZE = 25;
@@ -134,22 +135,21 @@ export function useDeletion<T>(
   reload: () => Promise<unknown>,
   messages: { done: string; inUse?: string; failed?: string },
 ): Deletion<T> {
-  const busy = ref(false);
+  const { busy, run: runAction } = useAction();
   const status = ref<ActionStatus | null>(null);
   async function run(row: T): Promise<void> {
-    if (busy.value) return;
-    busy.value = true;
-    status.value = null;
-    try {
-      await remove(row);
-      status.value = { ok: true, message: messages.done };
-      await reload();
-    } catch (error) {
-      const failed = messages.failed ?? "La suppression a échoué.";
-      status.value = { ok: false, message: adminError(error, {}, failed, messages.inUse) };
-    } finally {
-      busy.value = false;
-    }
+    await runAction(
+      async () => {
+        status.value = null;
+        await remove(row);
+        status.value = { ok: true, message: messages.done };
+        await reload();
+      },
+      (error) => {
+        const failed = messages.failed ?? "La suppression a échoué.";
+        status.value = { ok: false, message: adminError(error, {}, failed, messages.inUse) };
+      },
+    );
   }
   return { busy, status, run };
 }

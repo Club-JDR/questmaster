@@ -17,6 +17,7 @@ import { pageTitle } from "@shared/a11y";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 import PageTour from "@shared/components/PageTour.vue";
+import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
 import { formatSessionDay, formatTime, toParisInput } from "@shared/format";
@@ -95,7 +96,7 @@ watch(
 
 // ── Feedback ───────────────────────────────────────────────────────────────
 
-const busy = ref(false);
+const { busy, run } = useAction();
 const success = ref("");
 const failure = ref("");
 const dialogError = ref("");
@@ -109,7 +110,7 @@ async function reload(): Promise<void> {
  * Run an action: on success reload and say so; on failure show the French
  * message, in the open dialog when there is one (`inDialog`).
  *
- * @returns Whether the action succeeded.
+ * @returns Whether the action succeeded (false too when another one is still running).
  */
 async function act(
   task: () => Promise<unknown>,
@@ -117,25 +118,23 @@ async function act(
   fallback: string,
   { inDialog = false, overrides = {} }: { inDialog?: boolean; overrides?: Record<string, string> } = {},
 ): Promise<boolean> {
-  busy.value = true;
-  success.value = "";
-  failure.value = "";
-  dialogError.value = "";
-  try {
-    await task();
-    await reload();
-    success.value = done;
-    return true;
-  } catch (error) {
-    const message = actionError(error, fallback, overrides);
-    if (inDialog) dialogError.value = message;
-    else failure.value = message;
-    // Part of a multi-step action (removing several players) may have applied.
-    await reload();
-    return false;
-  } finally {
-    busy.value = false;
-  }
+  return run(
+    async () => {
+      success.value = "";
+      failure.value = "";
+      dialogError.value = "";
+      await task();
+      await reload();
+      success.value = done;
+    },
+    async (error) => {
+      const message = actionError(error, fallback, overrides);
+      if (inDialog) dialogError.value = message;
+      else failure.value = message;
+      // Part of a multi-step action (removing several players) may have applied.
+      await reload();
+    },
+  );
 }
 
 const params = computed(() => ({ slug: slug.value }));
@@ -215,18 +214,18 @@ async function sendAlert(message: string): Promise<void> {
 
 const notifyOpen = ref(false);
 async function notify(message: string): Promise<void> {
-  busy.value = true;
-  dialogError.value = "";
-  success.value = "";
-  try {
-    await apiSend("post", "/games/{slug}/notify/", params.value, { message });
-    notifyOpen.value = false;
-    success.value = "Joueur·euses notifié·es.";
-  } catch (error) {
-    dialogError.value = notifyError(error);
-  } finally {
-    busy.value = false;
-  }
+  await run(
+    async () => {
+      dialogError.value = "";
+      success.value = "";
+      await apiSend("post", "/games/{slug}/notify/", params.value, { message });
+      notifyOpen.value = false;
+      success.value = "Joueur·euses notifié·es.";
+    },
+    (error) => {
+      dialogError.value = notifyError(error);
+    },
+  );
 }
 function notifyError(error: unknown): string {
   if (error instanceof ApiError && error.code === "MESSAGE_TOO_LONG") {
@@ -272,18 +271,18 @@ async function archive(awardTrophies: boolean): Promise<void> {
   if (ok) archiveOpen.value = false;
 }
 async function deleteDraft(): Promise<void> {
-  busy.value = true;
-  dialogError.value = "";
-  try {
-    await apiSend("delete", "/games/{slug}/", params.value);
-    archiveOpen.value = false;
-    flashOnNextPage({ category: "success", message: "Annonce supprimée avec succès." });
-    await router.push("/mes_annonces/");
-  } catch (error) {
-    dialogError.value = actionError(error, "Une erreur est survenue pendant la suppression.");
-  } finally {
-    busy.value = false;
-  }
+  await run(
+    async () => {
+      dialogError.value = "";
+      await apiSend("delete", "/games/{slug}/", params.value);
+      archiveOpen.value = false;
+      flashOnNextPage({ category: "success", message: "Annonce supprimée avec succès." });
+      await router.push("/mes_annonces/");
+    },
+    (error) => {
+      dialogError.value = actionError(error, "Une erreur est survenue pendant la suppression.");
+    },
+  );
 }
 
 // Roster

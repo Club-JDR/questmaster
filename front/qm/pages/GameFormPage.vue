@@ -21,6 +21,7 @@ import { apiGet, apiSend, ApiError, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 import PageTour from "@shared/components/PageTour.vue";
+import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
 
@@ -151,7 +152,7 @@ const published = computed(() => mode.value === "edit" && loaded.value?.game?.st
 
 // ── Saving ──────────────────────────────────────────────────────────────────
 
-const busy = ref(false);
+const { busy, run } = useAction();
 const error = ref<string | null>(null);
 const descriptionInvalid = ref(false);
 const pastDateOpen = ref(false);
@@ -230,17 +231,20 @@ async function save(action: GameFormAction, allowPastDate = false): Promise<void
     pastDateOpen.value = true;
     return;
   }
-  busy.value = true;
-  error.value = null;
-  try {
-    const gameSlug = await write(data);
-    if (!gameSlug) return;
-    if (publishing && !(await publish(gameSlug, action, allowPastDate))) return;
-    flashOnNextPage({ category: "success", message: savedMessage(mode.value, action, data.name.trim()) });
-    await router.push(landing(gameSlug));
-  } finally {
-    busy.value = false;
-  }
+  await run(
+    async () => {
+      error.value = null;
+      const gameSlug = await write(data);
+      if (!gameSlug) return;
+      if (publishing && !(await publish(gameSlug, action, allowPastDate))) return;
+      flashOnNextPage({ category: "success", message: savedMessage(mode.value, action, data.name.trim()) });
+      await router.push(landing(gameSlug));
+    },
+    (failure) => {
+      // `write` and `publish` word the API's refusals themselves: anything else.
+      error.value = actionError(failure, SAVE_FAILED);
+    },
+  );
 }
 
 function onSubmit(event: Event): void {

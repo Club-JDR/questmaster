@@ -9,6 +9,7 @@
 import { computed, ref, watch, type ComputedRef, type Ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
+import { useAction } from "@shared/composables/useAction";
 import { useResource, type Resource } from "@shared/composables/useResource";
 
 import { flashOnNextPage } from "../flash";
@@ -63,23 +64,22 @@ export function useAdminForm<T, F, I extends number | string = number>(
     if (loaded) form.value = options.toForm(loaded);
   });
 
-  const busy = ref(false);
+  const { busy, run } = useAction();
   const error = ref<string | null>(null);
 
   async function submit(): Promise<void> {
-    if (busy.value) return;
-    busy.value = true;
-    error.value = null;
-    try {
-      await options.save(id.value, form.value);
-      const message = id.value === null ? options.messages.created : options.messages.updated;
-      flashOnNextPage({ category: "success", message });
-      await router.push(options.list);
-    } catch (failure) {
-      error.value = adminError(failure, options.errors, options.failed ?? "Les informations saisies sont invalides.");
-    } finally {
-      busy.value = false;
-    }
+    await run(
+      async () => {
+        error.value = null;
+        await options.save(id.value, form.value);
+        const message = id.value === null ? options.messages.created : options.messages.updated;
+        flashOnNextPage({ category: "success", message });
+        await router.push(options.list);
+      },
+      (failure) => {
+        error.value = adminError(failure, options.errors, options.failed ?? "Les informations saisies sont invalides.");
+      },
+    );
   }
 
   return { id, row, form, busy, error, submit };

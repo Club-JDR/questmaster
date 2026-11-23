@@ -10,6 +10,7 @@ import { useRoute, useRouter } from "vue-router";
 
 import { ApiError, apiGet, apiSend } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 
 import {
@@ -59,26 +60,25 @@ const previewEmpty = computed(
   () => !form.value.content.trim() && !previewEmbeds.value.length && !previewButtons.value.length,
 );
 
-const busy = ref(false);
+const { busy, run } = useAction();
 const error = ref<string | null>(null);
 async function submit(): Promise<void> {
-  if (busy.value) return;
-  busy.value = true;
-  error.value = null;
-  try {
-    const body = messageBody(form.value);
-    if (messageId.value === null) await apiSend("post", "/discord/messages/", {}, body);
-    else await apiSend("put", "/discord/messages/{messageId}/", { messageId: messageId.value }, body);
-    flashOnNextPage({ category: "success", message: messageId.value === null ? "Message envoyé." : "Message mis à jour." });
-    await router.push(LIST);
-  } catch (failure) {
-    error.value =
-      failure instanceof ApiError && failure.code === "DISCORD_API_ERROR"
-        ? "Discord a refusé le message : vérifiez le salon et les permissions du bot."
-        : adminError(failure, MESSAGE_ERRORS, "Les informations saisies sont invalides.");
-  } finally {
-    busy.value = false;
-  }
+  await run(
+    async () => {
+      error.value = null;
+      const body = messageBody(form.value);
+      if (messageId.value === null) await apiSend("post", "/discord/messages/", {}, body);
+      else await apiSend("put", "/discord/messages/{messageId}/", { messageId: messageId.value }, body);
+      flashOnNextPage({ category: "success", message: messageId.value === null ? "Message envoyé." : "Message mis à jour." });
+      await router.push(LIST);
+    },
+    (failure) => {
+      error.value =
+        failure instanceof ApiError && failure.code === "DISCORD_API_ERROR"
+          ? "Discord a refusé le message : vérifiez le salon et les permissions du bot."
+          : adminError(failure, MESSAGE_ERRORS, "Les informations saisies sont invalides.");
+    },
+  );
 }
 </script>
 

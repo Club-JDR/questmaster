@@ -12,6 +12,7 @@ import { useRoute, useRouter } from "vue-router";
 import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import { frontConfig } from "@shared/config";
+import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
 
@@ -130,7 +131,7 @@ const seoTitleCount = computed(() => counter(form.value.seoTitle, form.value.tit
 const metaCount = computed(() => counter(form.value.metaDescription, form.value.excerpt, META_MAX));
 
 // ── Save ──
-const busy = ref(false);
+const { busy, run } = useAction();
 const outcome = ref<ActionStatus | null>(null);
 const statusKept = ref(false);
 
@@ -140,48 +141,47 @@ function refusal(error: unknown): string {
 }
 
 async function submit(): Promise<void> {
-  if (busy.value) return;
-  busy.value = true;
-  outcome.value = null;
-  statusKept.value = false;
-  const requested = form.value.status;
-  const score = analysis.value.score;
-  try {
-    const id = contentId.value;
-    let saved: SitePage | SitePost;
-    if (isPost.value) {
-      const body = postBody(form.value, score);
-      saved =
-        id === null
-          ? await apiSend("post", "/site/posts/", {}, body)
-          : await apiSend("put", "/site/posts/{postId}/", { postId: id }, body);
-    } else {
-      const body = pageBody(form.value, score);
-      saved =
-        id === null
-          ? await apiSend("post", "/site/pages/", {}, body)
-          : await apiSend("put", "/site/pages/{pageId}/", { pageId: id }, body);
-    }
-    const kept = saved.status !== requested;
-    if (id === null) {
-      flashOnNextPage({ category: "success", message: isPost.value ? "Actualité créée." : "Page créée." });
-      if (kept)
-        flashOnNextPage({
-          category: "warning",
-          message: "Seul·e un·e éditeur·rice autorisé·e peut changer le statut de publication.",
-        });
-      await router.push(`${list.value}${saved.id}/edit`);
-      return;
-    }
-    content.value = saved;
-    form.value = toContentForm(saved);
-    statusKept.value = kept;
-    outcome.value = { ok: true, message: isPost.value ? "Actualité enregistrée." : "Page enregistrée." };
-  } catch (error) {
-    outcome.value = { ok: false, message: refusal(error) };
-  } finally {
-    busy.value = false;
-  }
+  await run(
+    async () => {
+      outcome.value = null;
+      statusKept.value = false;
+      const requested = form.value.status;
+      const score = analysis.value.score;
+      const id = contentId.value;
+      let saved: SitePage | SitePost;
+      if (isPost.value) {
+        const body = postBody(form.value, score);
+        saved =
+          id === null
+            ? await apiSend("post", "/site/posts/", {}, body)
+            : await apiSend("put", "/site/posts/{postId}/", { postId: id }, body);
+      } else {
+        const body = pageBody(form.value, score);
+        saved =
+          id === null
+            ? await apiSend("post", "/site/pages/", {}, body)
+            : await apiSend("put", "/site/pages/{pageId}/", { pageId: id }, body);
+      }
+      const kept = saved.status !== requested;
+      if (id === null) {
+        flashOnNextPage({ category: "success", message: isPost.value ? "Actualité créée." : "Page créée." });
+        if (kept)
+          flashOnNextPage({
+            category: "warning",
+            message: "Seul·e un·e éditeur·rice autorisé·e peut changer le statut de publication.",
+          });
+        await router.push(`${list.value}${saved.id}/edit`);
+        return;
+      }
+      content.value = saved;
+      form.value = toContentForm(saved);
+      statusKept.value = kept;
+      outcome.value = { ok: true, message: isPost.value ? "Actualité enregistrée." : "Page enregistrée." };
+    },
+    (error) => {
+      outcome.value = { ok: false, message: refusal(error) };
+    },
+  );
 }
 </script>
 

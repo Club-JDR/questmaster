@@ -9,6 +9,7 @@ import { useRoute, useRouter } from "vue-router";
 
 import { apiGet, apiSend } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 
 import { INFRACTION_ERRORS, infractionBody, toInfractionForm } from "../../admin/infractions";
@@ -31,21 +32,20 @@ const history = computed(() =>
   infraction.data.value ? `/admin/infractions/user/${infraction.data.value.user.id}` : "/admin/infractions/",
 );
 
-const busy = ref(false);
+const { busy, run } = useAction();
 const error = ref<string | null>(null);
 async function submit(): Promise<void> {
-  if (busy.value) return;
-  busy.value = true;
-  error.value = null;
-  try {
-    await apiSend("patch", "/infractions/{infractionId}/", { infractionId: infractionId.value }, infractionBody(form.value));
-    flashOnNextPage({ category: "success", message: "Infraction mise à jour." });
-    await router.push(history.value);
-  } catch (failure) {
-    error.value = adminError(failure, INFRACTION_ERRORS, "Les informations saisies sont invalides.");
-  } finally {
-    busy.value = false;
-  }
+  await run(
+    async () => {
+      error.value = null;
+      await apiSend("patch", "/infractions/{infractionId}/", { infractionId: infractionId.value }, infractionBody(form.value));
+      flashOnNextPage({ category: "success", message: "Infraction mise à jour." });
+      await router.push(history.value);
+    },
+    (failure) => {
+      error.value = adminError(failure, INFRACTION_ERRORS, "Les informations saisies sont invalides.");
+    },
+  );
 }
 </script>
 

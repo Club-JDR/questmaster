@@ -112,6 +112,21 @@ describe("SystemPage", () => {
     expect(wrapper.text()).toContain("Alice");
   });
 
+  it("sends a double-clicked toggle once", async () => {
+    session.status = "authenticated";
+    session.user = { is_gm: false };
+    apiPost.mockResolvedValue({ added: true });
+    const wrapper = await mountAt("/systemes/3/");
+
+    // Both clicks land before the disabled state is rendered.
+    const button = wrapper.get("button").element as HTMLButtonElement;
+    button.click();
+    button.click();
+    await flushPromises();
+
+    expect(apiPost).toHaveBeenCalledOnce();
+  });
+
   it("offers GMs the GM toggle too", async () => {
     session.status = "authenticated";
     session.user = { is_gm: true };

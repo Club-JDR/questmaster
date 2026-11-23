@@ -8,6 +8,7 @@ import { computed, ref, watch } from "vue";
 
 import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 
 import { CATEGORY_TYPE_LABELS, CATEGORY_TYPES } from "../../admin/categories";
@@ -51,22 +52,21 @@ watch(deletion.status, (status) => {
   if (status) outcome.value = status;
 });
 
-const recounting = ref(false);
+const { busy: recounting, run: runRecount } = useAction();
 async function recount(): Promise<void> {
-  if (recounting.value) return;
-  recounting.value = true;
-  outcome.value = null;
-  try {
-    const { corrections } = await apiSend("post", "/discord/categories/reconcile/", {});
-    outcome.value = corrections.length
-      ? { ok: true, message: `${corrections.length} catégorie(s) corrigée(s).` }
-      : { ok: true, message: "Toutes les catégories étaient déjà à jour." };
-    await categories.refresh();
-  } catch {
-    outcome.value = { ok: false, message: "La synchronisation avec Discord a échoué." };
-  } finally {
-    recounting.value = false;
-  }
+  await runRecount(
+    async () => {
+      outcome.value = null;
+      const { corrections } = await apiSend("post", "/discord/categories/reconcile/", {});
+      outcome.value = corrections.length
+        ? { ok: true, message: `${corrections.length} catégorie(s) corrigée(s).` }
+        : { ok: true, message: "Toutes les catégories étaient déjà à jour." };
+      await categories.refresh();
+    },
+    () => {
+      outcome.value = { ok: false, message: "La synchronisation avec Discord a échoué." };
+    },
+  );
 }
 
 // ── Settings ──
@@ -74,7 +74,7 @@ const settingsForm = ref({ autoThreshold: 0, templates: {} as Record<string, str
 watch(settings.data, (loaded) => {
   if (loaded) settingsForm.value = { autoThreshold: loaded.auto_threshold, templates: { ...loaded.name_templates } };
 });
-const savingSettings = ref(false);
+const { busy: savingSettings, run: runSettings } = useAction();
 const settingsStatus = ref<ActionStatus | null>(null);
 
 const SETTINGS_ERRORS: Record<string, string> = {
@@ -89,26 +89,25 @@ const SETTINGS_ERRORS: Record<string, string> = {
 };
 
 async function saveSettings(): Promise<void> {
-  if (savingSettings.value) return;
-  savingSettings.value = true;
-  settingsStatus.value = null;
-  try {
-    const saved = await apiSend(
-      "patch",
-      "/discord/category-settings/",
-      {},
-      { auto_threshold: settingsForm.value.autoThreshold, name_templates: settingsForm.value.templates },
-    );
-    settings.data.value = saved;
-    settingsStatus.value = { ok: true, message: "Paramètres des catégories mis à jour." };
-  } catch (error) {
-    const message = adminError(error, SETTINGS_ERRORS, "L'enregistrement des paramètres a échoué.");
-    settingsStatus.value = { ok: false, message };
-    // The threshold may be saved though a template was refused: show what is stored.
-    if (error instanceof ApiError) await settings.refresh();
-  } finally {
-    savingSettings.value = false;
-  }
+  await runSettings(
+    async () => {
+      settingsStatus.value = null;
+      const saved = await apiSend(
+        "patch",
+        "/discord/category-settings/",
+        {},
+        { auto_threshold: settingsForm.value.autoThreshold, name_templates: settingsForm.value.templates },
+      );
+      settings.data.value = saved;
+      settingsStatus.value = { ok: true, message: "Paramètres des catégories mis à jour." };
+    },
+    async (error) => {
+      const message = adminError(error, SETTINGS_ERRORS, "L'enregistrement des paramètres a échoué.");
+      settingsStatus.value = { ok: false, message };
+      // The threshold may be saved though a template was refused: show what is stored.
+      if (error instanceof ApiError) await settings.refresh();
+    },
+  );
 }
 </script>
 
