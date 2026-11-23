@@ -1,4 +1,4 @@
-"""Public URLs of media library files (Flask-free, shared by both apps)."""
+"""Public URLs of media library files (Flask-free)."""
 
 from pathlib import PurePosixPath
 

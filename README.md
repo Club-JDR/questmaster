@@ -10,7 +10,7 @@ The Club JDR booking app for roleplaying sessions.
 
 This app is meant for GMs to create new Games with all the details (name, type, number of players, date and time of the sessions etc..) and for players to be able to register for the games. It interacts with the Discord server to automatically create roles and channels for the games.
 
-The repository also hosts the club's public site ([club-jdr.fr](https://club-jdr.fr), `vitrine/`): a second Flask app sharing the same domain package (`core/`), database and design system. Its pages, news articles and media library are edited from the QuestMaster admin.
+The repository also hosts the club's public site ([club-jdr.fr](https://club-jdr.fr), `front/vitrine/`): a server-rendered Nuxt app reading QuestMaster's anonymous `/api/v1/public/`, on the same design system. Its pages, news articles and media library are edited from the QuestMaster admin.
 
 ## Project structure
 
@@ -35,18 +35,16 @@ qm/                   # QuestMaster Flask application
   static/             #   Images and legacy JS; built assets output to static/dist/
   scheduler.py        #   APScheduler background jobs
   cli.py              #   Flask CLI commands
-vitrine/              # Club JDR public site (club-jdr.fr), its own Flask app
-  views.py            #   Home, news, editable pages, previews, sitemap, media, redirects
-  filters.py          #   Locale-independent French date filters
-  templates/          #   Jinja2 templates ("Panorama" design)
-  static/             #   Brand images; built assets output to static/dist/
-tests/                # Pytest test suite (mirrors core/, qm/ and vitrine/)
+front/                # Vue fronts (TypeScript)
+  qm/                 #   QuestMaster's pages
+  vitrine/            #   Club JDR public site (club-jdr.fr), Nuxt, server-rendered
+  shared/             #   API client, generated API types, shared components
+tests/                # Pytest test suite (mirrors core/ and qm/)
 migrations/           # Alembic database migrations
 config/               # App configuration
   settings.py         #   Flask settings (from environment variables)
   constants.py        #   Enums, Discord settings, pagination, routes
 wsgi_qm.py            # QuestMaster entry point
-wsgi_vitrine.py       # Public site entry point
 ```
 
 ## Documentation

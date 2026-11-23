@@ -271,8 +271,9 @@ pending or failed task are skipped: the outbox is still handling them.
 
 ## Public site content
 
-The **Site** group edits the public site ([club-jdr.fr](https://club-jdr.fr), the `vitrine/`
-app). Content is written here and read by the site straight from the shared database; logic
+The **Site** group edits the public site ([club-jdr.fr](https://club-jdr.fr), the Nuxt app in
+`front/vitrine/`). Content is written here and read by the site through the anonymous
+`/api/v1/public/`; logic
 lives in [`ContentService`](architecture/services.md#core.services.ContentService) and
 [`MediaService`](architecture/services.md#core.services.MediaService).
 

@@ -1,9 +1,9 @@
 """Content service: public site pages, news articles and redirections.
 
 The QuestMaster admin writes content through this service; the public site
-reads it. Both apps share Redis, so the admin invalidates the site's cached
-navigation, sitemap and redirections on every write (no HTTP call between the
-apps).
+(Nuxt, ``front/vitrine/``) reads it through the anonymous ``/api/v1/public/``.
+Navigation, sitemap and redirections are cached in Redis and invalidated on
+every write.
 """
 
 import logging
@@ -116,7 +116,7 @@ class ContentService:
         self.clear_cache()
 
     # ------------------------------------------------------------------
-    # Public read side (vitrine)
+    # Public read side (/api/v1/public/)
     # ------------------------------------------------------------------
 
     def list_recent_posts(self, limit: int = 3) -> list[Post]:

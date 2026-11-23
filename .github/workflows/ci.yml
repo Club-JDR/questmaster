@@ -71,13 +71,13 @@ jobs:
         run: uv sync --frozen --no-build --no-install-project --extra lint
 
       - name: Lint with Ruff
-        run: uv run --no-sync --no-build ruff check core/ qm/ vitrine/ config/ tests/
+        run: uv run --no-sync --no-build ruff check core/ qm/ config/ tests/
 
       - name: Check formatting with Ruff
-        run: uv run --no-sync --no-build ruff format --check core/ qm/ vitrine/ config/ tests/
+        run: uv run --no-sync --no-build ruff format --check core/ qm/ config/ tests/
 
       - name: Lint with docstrings with pydoclint
-        run: uv run --no-sync --no-build pydoclint core/ qm/ vitrine/
+        run: uv run --no-sync --no-build pydoclint core/ qm/
 
   front:
     name: Front Tests
@@ -91,7 +91,7 @@ jobs:
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          node-version: '24'
+          node-version: '26'
           cache: npm
 
       - name: Install dependencies from lockfile
@@ -141,7 +141,7 @@ jobs:
         run: docker compose up -d db redis
 
       - name: Build Docker images
-        run: docker compose build app app-test vitrine
+        run: docker compose build app app-test site
 
       - name: Save Docker images
         run: docker save $IMAGE_NAME $SITE_IMAGE_NAME -o app-image.tar
@@ -171,19 +171,20 @@ jobs:
 
       - name: Run public site
         run: |
-          docker compose up -d vitrine
+          docker compose up -d site
           for i in {1..20}; do
-            status=$(docker inspect --format='{{.State.Health.Status}}' questmaster-vitrine-1 || echo "unknown")
+            status=$(docker inspect --format='{{.State.Health.Status}}' questmaster-site-1 || echo "unknown")
             echo "Health status: $status"
             if [ "$status" = "healthy" ]; then
               curl -fsS http://localhost:8002/ > /dev/null
+              curl -fsS http://localhost:8002/sitemap.xml > /dev/null
               echo "Public site is healthy ✅"
               exit 0
             fi
             sleep 3
           done
           echo "❌ Public site did not become healthy in time"
-          docker compose logs vitrine
+          docker compose logs site
           exit 1
 
       - name: Extract built frontend assets from Docker image
@@ -203,14 +204,14 @@ jobs:
             app-test \
             python -m pytest tests/ \
               --drop-db \
-              --cov core --cov qm --cov vitrine \
+              --cov core --cov qm \
               --cov-report xml:test-results/coverage.xml \
               --junitxml=test-results/junit.xml
 
       - name: Fix coverage paths for SonarCloud
         run: |
           sudo chmod -R 777 test-results/
-          sed -i -e 's|<source>/github/workspace/qm|<source>qm|' -e 's|<source>/github/workspace/core|<source>core|' -e 's|<source>/github/workspace/vitrine|<source>vitrine|' test-results/coverage.xml
+          sed -i -e 's|<source>/github/workspace/qm|<source>qm|' -e 's|<source>/github/workspace/core|<source>core|' test-results/coverage.xml
 
       - name: SonarCloud Scan
         uses: SonarSource/sonarqube-scan-action@e805d875275f728fac1885b413934be6d7c63f65 # v8
@@ -268,7 +269,7 @@ jobs:
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          node-version: '24'
+          node-version: '26'
           cache: npm
 
       - name: Install dependencies from lockfile

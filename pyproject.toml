@@ -69,7 +69,7 @@ select = ["F", "I"]
 "__init__.py" = ["F401"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["core", "qm", "vitrine", "config", "tests"]
+known-first-party = ["core", "qm", "config", "tests"]
 
 [tool.pydoclint]
 style = "google"
@@ -82,4 +82,4 @@ require-return-section = true
 require-raises-section = true
 
 [tool.setuptools.packages.find]
-include = ["core*", "qm*", "vitrine*"]
+include = ["core*", "qm*"]

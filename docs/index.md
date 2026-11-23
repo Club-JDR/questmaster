@@ -12,7 +12,7 @@ It lets Game Masters create games with all the details — name, system, number 
 - **Personal dashboard** — an agenda-first landing page with each user's upcoming sessions and play statistics.
 - **Achievements** — trophy system for players and GMs.
 - **Discord integration** — automatic role and channel management on the server.
-- **Public site** — the same repository hosts [club-jdr.fr](https://club-jdr.fr) (`vitrine/`), a second Flask app sharing the `core/` domain package and the database; its pages, news and media are edited from the [admin panel](admin.md#public-site-content).
+- **Public site** — the same repository hosts [club-jdr.fr](https://club-jdr.fr) (`front/vitrine/`), a server-rendered Nuxt app reading QuestMaster's anonymous public API; its pages, news and media are edited from the [admin panel](admin.md#public-site-content).
 
 ## Quick links
 

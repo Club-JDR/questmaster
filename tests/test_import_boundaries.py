@@ -4,7 +4,7 @@ The REST API (``qm/api``) and the server-rendered views (``qm/views``) stay
 independent so the Jinja UI can be retired by deleting ``qm/views`` without
 touching the API: neither imports the other. The single exception is the
 registration of the API blueprint in ``qm/views/__init__.py``. ``core/`` never
-imports an app package (``qm``, ``vitrine``).
+imports the app package (``qm``).
 """
 
 import ast
@@ -73,10 +73,9 @@ def _violations(package: str, forbidden: tuple[str, ...], allowed: set[Path] = f
     [
         ("qm/api", ("qm.views",), set()),
         ("qm/views", ("qm.api",), {REGISTRATION_EXCEPTION}),
-        ("core", ("qm", "vitrine"), set()),
-        ("vitrine", ("qm",), set()),
+        ("core", ("qm",), set()),
     ],
-    ids=["api-never-imports-views", "views-never-import-api", "core-is-app-free", "vitrine"],
+    ids=["api-never-imports-views", "views-never-import-api", "core-is-app-free"],
 )
 def test_package_import_boundary(package, forbidden, allowed):
     """A package never imports a forbidden sibling (see the module docstring)."""

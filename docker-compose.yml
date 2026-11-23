@@ -58,33 +58,27 @@ services:
     links:
       - db
       - redis
-  # Public site (club-jdr.fr). Shares the database and Redis with QuestMaster
-  # but never migrates: it starts once `app` (which runs `flask db upgrade`) is
-  # healthy.
-  vitrine:
+  # Public site (club-jdr.fr) on Nuxt (front/vitrine/): reads QuestMaster's
+  # anonymous /api/v1/public/ inside the stack, never the database or Redis. It
+  # serves the media volume (read-only) itself, as no reverse proxy is in front
+  # here; port 8002 is where a local MEDIA_BASE_URL points.
+  site:
     build:
       context: .
-      target: vitrine
+      target: site
     image: ghcr.io/club-jdr/club-jdr-site:${TAG:-latest}
     restart: unless-stopped
     ports:
-      - "8002:8000"
+      - "8002:3000"
     volumes:
       - media_data:/srv/media:ro
-    env_file:
-      - .env
     environment:
-      - TAG=${TAG}
-      - POSTGRES_HOST=db
-      - REDIS_HOST=redis
+      - NUXT_API_BASE=http://app:8000/api/v1
+      - NUXT_PUBLIC_SITE_URL=${SITE_BASE_URL:-https://club-jdr.fr}
+      - NUXT_MEDIA_ROOT=/srv/media
     depends_on:
       app:
         condition: service_healthy
-      redis:
-        condition: service_healthy
-    links:
-      - db
-      - redis
   app-test:
     build:
       context: .

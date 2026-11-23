@@ -4,6 +4,9 @@
  * (same markup and classes; styles in assets/brand/components.css). Always on
  * the fixed "nuit" theme. Slots: `wordmark`, `nav` and `mobile` (<li> menu
  * items), `actions` (controls next to the burger).
+ *
+ * QuestMaster uses the sticky bar with a centred menu; the public site the
+ * transparent `overlay` over its hero with the menu at the `end`.
  */
 import { onBeforeUnmount, onMounted, ref } from "vue";
 
@@ -12,8 +15,17 @@ withDefaults(
     homeUrl: string;
     dense?: boolean;
     brandId?: string;
+    overlay?: boolean;
+    navPosition?: "center" | "end";
+    logoSrc?: string;
   }>(),
-  { dense: false, brandId: undefined },
+  {
+    dense: false,
+    brandId: undefined,
+    overlay: false,
+    navPosition: "center",
+    logoSrc: "/static/dist/brand/logo-256.webp",
+  },
 );
 
 const LABEL = "Navigation principale";
@@ -43,22 +55,32 @@ onBeforeUnmount(() => document.removeEventListener("click", closeMenus));
   <header
     ref="root"
     data-theme="nuit"
-    class="club-header navbar club-header-solid shadow-lg"
-    :class="{ 'club-header-dense': dense }"
+    class="club-header navbar"
+    :class="{
+      'club-header-overlay': overlay,
+      'club-header-solid shadow-lg': !overlay,
+      'club-header-dense': dense,
+      'club-header-nav-end': navPosition === 'end',
+    }"
     @keydown="closeOnEscape"
   >
     <div class="navbar-start">
       <a :id="brandId" class="club-brand" :href="homeUrl" data-tour="nav-brand">
-        <img src="/static/dist/brand/logo-256.webp" alt="" width="60" height="60" />
+        <img :src="logoSrc" alt="" width="60" height="60" />
         <span><slot name="wordmark" /></span>
       </a>
     </div>
-    <nav class="navbar-center hidden nav:flex" :aria-label="LABEL">
+    <nav v-if="navPosition === 'center'" class="navbar-center hidden nav:flex" :aria-label="LABEL">
       <ul class="menu menu-horizontal px-1">
         <slot name="nav" />
       </ul>
     </nav>
     <div class="navbar-end">
+      <nav v-if="navPosition === 'end'" class="hidden nav:flex" :aria-label="LABEL">
+        <ul class="menu menu-horizontal px-1">
+          <slot name="nav" />
+        </ul>
+      </nav>
       <slot name="actions" />
       <details class="dropdown dropdown-end nav:hidden">
         <summary

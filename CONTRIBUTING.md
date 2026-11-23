@@ -21,9 +21,9 @@ All commits must follow the [Conventional Commits](https://www.conventionalcommi
 
 ## Code style
 
-- Format with [Ruff](https://docs.astral.sh/ruff/): `uv run ruff format core/ qm/ vitrine/ config/ tests/`
-- Lint and sort imports with [Ruff](https://docs.astral.sh/ruff/): `uv run ruff check core/ qm/ vitrine/ config/ tests/`
-- Lint docstrings (google-style) with [pydoclint](https://github.com/jsh9/pydoclint): `uv run pydoclint core/ qm/ vitrine/`
+- Format with [Ruff](https://docs.astral.sh/ruff/): `uv run ruff format core/ qm/ config/ tests/`
+- Lint and sort imports with [Ruff](https://docs.astral.sh/ruff/): `uv run ruff check core/ qm/ config/ tests/`
+- Lint docstrings (google-style) with [pydoclint](https://github.com/jsh9/pydoclint): `uv run pydoclint core/ qm/`
 
 These are the paths CI and pre-commit check (`migrations/` and `docs/` are left out). `pre-commit run --all-files` runs all three at once.
 
@@ -36,13 +36,13 @@ pre-commit install
 
 ### Frontend
 
-Templates use [DaisyUI v5](https://daisyui.com/) + [Tailwind v4](https://tailwindcss.com/), built with [Vite](https://vitejs.dev/). Source lives in `assets/`; built output goes to `qm/static/dist/` for QuestMaster (`vite.config.js`) and `vitrine/static/dist/` for the public site (`vite.vitrine.config.js`, entry points in `assets/vitrine/`), both gitignored.
+Templates use [DaisyUI v5](https://daisyui.com/) + [Tailwind v4](https://tailwindcss.com/), built with [Vite](https://vitejs.dev/). Source lives in `assets/`; built output goes to `qm/static/dist/` (`vite.config.js`), gitignored. The Vue front is built by `vite.front.config.js`; the public site (`front/vitrine/`, Nuxt, stylesheet in `assets/vitrine/`) by `npm run build:site` (see `front/vitrine/README.md`).
 
 ```sh
 npm install
-npm run build         # production build of both apps (runs tokens:check first)
+npm run build         # production build of QuestMaster and its Vue front (runs tokens:check first)
 npm run dev           # watch mode for QuestMaster
-npm run dev:vitrine   # watch mode for the public site
+npm run dev:site      # the public site (Nuxt dev server, port 3000)
 ```
 
 Docker Compose users don't need to run this locally — the Docker build handles it automatically in a dedicated `frontend-builder` stage.
@@ -122,9 +122,9 @@ The codebase follows a layered architecture. When adding or modifying code, resp
 | **Models** | `core/models/` | SQLAlchemy models, relationships, constraints | No business logic, no Flask imports |
 | **Repositories** | `core/repositories/` | Data access (queries, CRUD) | No validation, no business rules, no Flask context |
 | **Services** | `core/services/` | Business logic, validation, transactions | No direct Flask request/session access |
-| **Views** | `qm/views/`, `qm/api/`, `vitrine/views.py` | HTTP handling (parse input, call services, return response) | No business logic |
+| **Views** | `qm/views/`, `qm/api/` | HTTP handling (parse input, call services, return response) | No business logic |
 
-`core/` is shared by both apps (QuestMaster in `qm/`, the public site in `vitrine/`) and never imports from them; the two apps never import from each other.
+`core/` never imports from `qm/`. The public site (`front/vitrine/`) has no Python: it reads the API.
 
 New logic should go in the **service layer**. Views should stay thin.
 

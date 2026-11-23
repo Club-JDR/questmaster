@@ -2,9 +2,11 @@
   "name": "questmaster-front",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
     "dev": "vite build --watch",
-    "dev:vitrine": "vite build --watch -c vite.vitrine.config.js",
     "dev:front": "vite build --watch -c vite.front.config.js",
     "tokens": "node assets/brand/build-tokens.mjs",
     "tokens:check": "node assets/brand/build-tokens.mjs --check",
@@ -12,9 +14,14 @@
     "front:types:check": "openapi-typescript docs/api/openapi.yml -o front/shared/api/schema.d.ts --check",
     "front:typecheck": "vue-tsc --noEmit -p front/tsconfig.json",
     "build:front": "npm run front:types:check && npm run front:typecheck && vite build -c vite.front.config.js",
-    "build": "npm run tokens:check && vite build && vite build -c vite.vitrine.config.js && npm run build:front",
+    "build": "npm run tokens:check && vite build && npm run build:front",
     "test:front": "vitest run -c vite.front.config.js",
-    "test:e2e": "playwright test -c e2e/playwright.config.ts"
+    "test:e2e": "playwright test -c e2e/playwright.config.ts",
+    "dev:site": "nuxt dev front/vitrine --port 3000",
+    "site:typecheck": "nuxt typecheck front/vitrine",
+    "build:site": "npm run front:types:check && npm run site:typecheck && nuxt build front/vitrine",
+    "start:site": "node front/vitrine/.output/server/index.mjs",
+    "test:e2e:site": "playwright test -c e2e/site/playwright.config.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
@@ -22,10 +29,12 @@
     "@playwright/test": "^1.65.1",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.1.0",
+    "@types/node": "^26.6.6",
     "@vitejs/plugin-vue": "^6.0.11",
     "@vue/test-utils": "^2.5.1",
     "daisyui": "^5.0.0",
     "jsdom": "^31.0.1",
+    "nuxt": "^4.6.4",
     "openapi-typescript": "^7.13.0",
     "tailwindcss": "^4.1.0",
     "typescript": "^5.9.3",

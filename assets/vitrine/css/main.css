@@ -1,10 +1,10 @@
-/* Club JDR public site (vitrine) — "Panorama" design.
+/* Club JDR public site (front/vitrine/, Nuxt) — "Panorama" design.
  *
  * The club illustration stays fixed behind the page while dark panels scroll
  * over it. Same stack as QuestMaster: Tailwind v4 + DaisyUI v5 on the Club JDR
  * design tokens (`--cj-*`, assets/brand/tokens.json — never hardcode a brand
  * colour here), always on the fixed "nuit" theme (data-theme on <html>). The
- * header is the shared club header (core/web/templates/club/_header.j2).
+ * header is the shared club header (front/shared/components/ClubHeader.vue).
  *
  * DaisyUI components (btn, badge, card, breadcrumbs, footer, menu) are set to
  * the site's scale below; the rules after them are the site's own layout.
@@ -13,11 +13,11 @@
  * Orange button.
  */
 
-/* Only the site's templates and the shared macros: QuestMaster's classes
+/* Only the site's components and the shared header: QuestMaster's classes
    stay out of this (much smaller) stylesheet. */
 @import "tailwindcss" source(none);
-@source "../../../vitrine/templates";
-@source "../../../core/web/templates";
+@source "../../../front/vitrine/app";
+@source "../../../front/shared/components/ClubHeader.vue";
 
 @import "../../brand/fonts.css";
 @import "../../brand/generated/tokens.css";
@@ -861,11 +861,16 @@ svg.ico {
     margin-bottom: 0;
   }
 
-  /* Wide tables scroll inside the text column rather than widening the page. */
-  & table {
-    display: block;
+  /* Wide tables scroll inside the text column rather than widening the page:
+     in a focusable box added by the renderer (core/web/markdown.py), so the
+     table keeps its semantics and keyboard users can scroll it. */
+  & .tableau-defile {
     max-width: 100%;
     overflow-x: auto;
+    margin-block: 1em;
+  }
+
+  & table {
     font-size: 16px;
   }
 

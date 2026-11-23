@@ -1,0 +1,70 @@
+# Club JDR public site (Nuxt)
+
+The club-jdr.fr site, server-rendered by Nuxt 4 (SEO, social previews, JS-less crawlers), on
+Node 26. It replaced the Flask `vitrine/` app (removed; see git history for the reference).
+
+## Data
+
+Only QuestMaster's **anonymous, read-only** API, `/api/v1/public/` (`qm/api/public_site.py`,
+over `ContentService` and `ShowcaseService`; the admin CMS is `/api/v1/site/`):
+
+| Path | Used by |
+| --- | --- |
+| `layout/` | menu, Discord and QuestMaster links (every page) |
+| `home/` | figures, upcoming games, latest news |
+| `posts/`, `posts/<slug>/` | news list, article (+ related) |
+| `pages/<slug>/`, `pages/<parent>/<slug>/` | editable pages (+ table of contents, sub-pages) |
+| `preview/<token>/` | signed admin preview of any page or article |
+| `redirect/?path=` | moved URLs, asked on a 404 |
+| `sitemap/` | `/sitemap.xml` |
+
+Markdown arrives rendered and sanitized (`body_html`), media with absolute URLs
+(`PublicImage`). The site never touches the database or Redis. The reverse proxy serves
+`/media/`; without one (local stack, CI), `NUXT_MEDIA_ROOT` (the volume, mounted
+read-only) lets the site serve it (`server/routes/media/`, WebP and PDF only).
+
+- `usePublicApi<Site["…"]>(path)` fetches server-side from `NUXT_API_BASE` (the `app`
+  container) and, in the browser, through the same-origin proxy `/_api/public/…`
+  (`server/routes/_api/`: GET on `/public/` only, cookies dropped), so no CORS.
+- A failed read goes through `answerMissing(error)`: a CMS redirection if one matches the path,
+  the French 404 otherwise.
+- Types are the OpenAPI schemas (`front/shared/api/schema.d.ts`): an API change that breaks a
+  page fails `npm run site:typecheck`.
+
+## Pages and head
+
+- `app/pages/`: `index`, `actualites/`, `actualites/[slug]`, `apercu/[token]` (noindex,
+  `no-store`, banner) and the catch-all `[...path]` (pages, then redirections, then 404).
+  `public/img/`: the site's own images; `/brand/` comes from `assets/public/brand/`.
+- Head: `useSiteSeo`, `usePageHead`, `usePostHead` (canonical from `NUXT_PUBLIC_SITE_URL`,
+  `og:*`, robots, Article JSON-LD); `app.vue` sets the title template and Organization JSON-LD.
+- Stylesheet `assets/vitrine/css/main.css` (which `@source`s
+  `front/vitrine/app`) and the shared `ClubHeader.vue` (`overlay`, `nav-position="end"`).
+- Links inside `body_html` are routed by `useProseLinks` (media files, other sites, anchors and
+  new-tab clicks left to the browser).
+- Accessibility: route changes move focus to `main h1` and announce the page
+  (`plugins/route-a11y.client.ts`); `SiteLink` marks a link current only when told so.
+- Server routes: `/sitemap.xml`, `/robots.txt`, `/healthz`. A page path without its trailing
+  slash is redirected (301) to it (`server/middleware/trailing-slash.ts`).
+
+## Commands
+
+```sh
+npm run dev:site                  # http://localhost:3000, API on localhost:8000
+NUXT_API_BASE=http://localhost:8010/api/v1 npm run dev:site
+npm run build:site                # API types --check + nuxt typecheck + build
+npm run start:site                # the built server (PORT, NUXT_API_BASE, NUXT_PUBLIC_SITE_URL)
+npm run test:front                # includes test/ (dates, prose links)
+SITE_URL=http://localhost:3000 npm run test:e2e:site            # e2e/site/, desktop + phone
+SITE_SWEEP=1 SITE_URL=http://localhost:3000 npm run test:e2e:site  # axe on every sitemap page
+```
+
+Docker: target `site` (`node:26-alpine`, port 3000), image `ghcr.io/club-jdr/club-jdr-site`,
+compose service `site` (host port 8002).
+
+## Pitfalls
+
+- Nuxt auto-imports everything in `app/composables/` and `app/utils/`: keep tests in `test/`.
+- In a composable, take what needs the Nuxt context (`useNuxtApp()`, `useRoute()`) **before**
+  any `await`, and call `navigateTo` through `nuxtApp.runWithContext` after one.
+- Node 26 (`engines`, Docker, CI).

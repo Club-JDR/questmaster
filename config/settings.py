@@ -95,24 +95,24 @@ class Settings:
     LOG_RETENTION_DAYS = int(os.environ.get("QM_LOG_RETENTION_DAYS", "30"))
     DISCORD_ERROR_WEBHOOK_URL = os.environ.get("DISCORD_ERROR_WEBHOOK_URL")
 
-    # Public site (vitrine/) ↔ QuestMaster cross-links. Each app runs on its own
-    # domain (club-jdr.fr / questmaster.club-jdr.fr) and links to the other.
+    # Public site (front/vitrine/, Nuxt) ↔ QuestMaster cross-links. Each runs on
+    # its own domain (club-jdr.fr / questmaster.club-jdr.fr) and links to the other.
     QUESTMASTER_BASE_URL = os.environ.get(
         "QUESTMASTER_BASE_URL", "https://questmaster.club-jdr.fr"
     ).rstrip("/")
     SITE_BASE_URL = os.environ.get("SITE_BASE_URL", "https://club-jdr.fr").rstrip("/")
 
     # Media library (see core/services/media.py). Files are written by the
-    # QuestMaster admin and served by the public site from the same directory
-    # (Docker volume `media_data`); URLs are absolute so QuestMaster pages and
-    # Discord embeds can use them too.
+    # QuestMaster admin to the Docker volume `media_data`, served at /media/ by
+    # the reverse proxy of club-jdr.fr (by the site container without one); URLs
+    # are absolute so QuestMaster pages and Discord embeds can use them too.
     MEDIA_ROOT = os.environ.get("MEDIA_ROOT", "/srv/media")
     MEDIA_BASE_URL = os.environ.get("MEDIA_BASE_URL", f"{SITE_BASE_URL}/media").rstrip("/")
     MEDIA_MAX_UPLOAD_BYTES = int(os.environ.get("MEDIA_MAX_UPLOAD_BYTES", 10 * 1024 * 1024))
 
     # Secret signing the draft preview links the admin opens on the public
-    # site. Shared by both apps; falls back to FLASK_AUTH_SECRET so a single
-    # .env keeps working.
+    # site, checked by /api/v1/public/preview/; falls back to FLASK_AUTH_SECRET
+    # so a single .env keeps working.
     SITE_PREVIEW_SECRET = os.environ.get(
         "SITE_PREVIEW_SECRET", os.environ.get("FLASK_AUTH_SECRET")
     )

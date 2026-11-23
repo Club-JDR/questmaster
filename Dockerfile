@@ -1,15 +1,15 @@
-FROM node:24-alpine AS frontend-builder
+FROM node:26-alpine AS frontend-builder
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY assets/ ./assets/
-COPY vite.config.js vite.vitrine.config.js vite.front.config.js ./
-# Vue front (front/): its TypeScript types are checked against the API spec.
+COPY vite.config.js vite.front.config.js ./
+# Vue fronts (front/: QuestMaster and the public site): their TypeScript types
+# are checked against the API spec.
 COPY front/ ./front/
 COPY docs/api/openapi.yml ./docs/api/openapi.yml
-# Templates Tailwind scans for classes: both apps + the shared club macros.
+# Templates Tailwind scans for classes: QuestMaster + the shared club macros.
 COPY qm/templates/ ./qm/templates/
-COPY vitrine/templates/ ./vitrine/templates/
 COPY core/web/templates/ ./core/web/templates/
 RUN npm run build
 
@@ -73,9 +73,6 @@ COPY --from=ghcr.io/astral-sh/uv:0.12.7 /uv /bin/uv
 COPY pyproject.toml uv.lock ./
 RUN uv export --frozen --no-emit-project --extra test --extra lint -o /tmp/requirements-test.txt \
   && pip install --require-hashes --only-binary :all: --no-cache-dir -r /tmp/requirements-test.txt
-COPY --chmod=555 vitrine/ ./vitrine
-COPY --chmod=555 wsgi_vitrine.py ./
-COPY --from=frontend-builder --chmod=555 /app/vitrine/static/dist/ ./vitrine/static/dist/
 COPY --chmod=555 tests/ ./tests
 
 FROM base AS app
@@ -86,20 +83,22 @@ HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
   CMD curl -f http://localhost:8000/ || exit 1
 ENTRYPOINT ["/entrypoint.sh"]
 
-# Public site (club-jdr.fr): read-only on QuestMaster data, no migrations,
-# no scheduler, no Discord bot. Image: ghcr.io/club-jdr/club-jdr-site.
-FROM common AS vitrine
-COPY --chmod=555 vitrine/ ./vitrine
-COPY --chmod=555 wsgi_vitrine.py ./
-COPY --from=frontend-builder --chmod=555 /app/vitrine/static/dist/ ./vitrine/static/dist/
-USER questmaster
-EXPOSE 8000
+# Public site (club-jdr.fr) on Nuxt (front/vitrine/), server-rendered. Image:
+# ghcr.io/club-jdr/club-jdr-site. Reads QuestMaster's anonymous /api/v1/public/
+# (NUXT_API_BASE, the `app` container); no database or Redis access. /media/ is
+# the reverse proxy's; without one (dev, CI), NUXT_MEDIA_ROOT serves the volume.
+FROM frontend-builder AS site-builder
+RUN NUXT_TELEMETRY_DISABLED=1 npm run build:site
+
+FROM node:26-alpine AS site
+WORKDIR /site
+ENV NODE_ENV=production \
+  NITRO_PORT=3000 \
+  NUXT_TELEMETRY_DISABLED=1 \
+  TZ=Europe/Paris
+COPY --from=site-builder --chown=node:node /app/front/vitrine/.output ./.output
+USER node
+EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD curl -f http://localhost:8000/healthz || exit 1
-# Same settings as QuestMaster's entrypoint.sh (wide jitter so workers restart
-# apart, access log with durations, no --preload: create_app() starts the
-# logging queue listener thread), with one worker fewer for the read-only site.
-ENTRYPOINT ["gunicorn", "--workers=2", "--threads=4", \
-  "--max-requests=2000", "--max-requests-jitter=1000", \
-  "--access-logfile", "-", "--access-logformat", "%(h)s \"%(r)s\" %(s)s %(b)s %(D)sus", \
-  "--bind", "0.0.0.0:8000", "wsgi_vitrine:app"]
+  CMD wget -q -O /dev/null http://127.0.0.1:3000/healthz || exit 1
+CMD ["node", ".output/server/index.mjs"]

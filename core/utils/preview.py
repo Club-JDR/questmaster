@@ -1,8 +1,9 @@
 """Signed, expiring links to preview unpublished public site content.
 
-The QuestMaster admin builds the link; the public site checks it. Both apps
-share ``SITE_PREVIEW_SECRET``, and no session is involved, so a preview link
-can be opened (or shared with another editor) without logging in on the site.
+The QuestMaster admin builds the link (``SITE_BASE_URL/apercu/<token>/``); the
+public site hands the token to ``/api/v1/public/preview/``, which checks it with
+``SITE_PREVIEW_SECRET``. No session is involved, so a preview link can be
+opened (or shared with another editor) without logging in on the site.
 """
 
 from itsdangerous import BadSignature, URLSafeTimedSerializer

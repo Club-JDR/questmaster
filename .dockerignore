@@ -10,5 +10,8 @@ sonar-project.properties
 test-results
 .env
 node_modules/
+**/node_modules/
 .venv/
 /media/
+front/vitrine/.nuxt/
+front/vitrine/.output/

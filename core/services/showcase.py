@@ -31,9 +31,8 @@ DISCORD_URL_DEGRADED_CACHE_TIMEOUT = 300
 class ShowcaseService:
     """Read-only view of QuestMaster activity for the public site home page.
 
-    The public site reads the shared database directly (no HTTP call to
-    QuestMaster); anonymous visitors never see drafts. Player and GM counts
-    come from the Discord server roles.
+    Served to the public site by ``/api/v1/public/home/``; anonymous visitors
+    never see drafts. Player and GM counts come from the Discord server roles.
     """
 
     def __init__(

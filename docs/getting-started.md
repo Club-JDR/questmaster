@@ -72,7 +72,7 @@ QM_SESSION_COOKIE_SECURE="0"                     # plain HTTP only: also drops t
 
 ### Public site and media library (optional)
 
-The public site (`vitrine/`, served on port 8002 by Docker Compose) and the admin media
+The public site (`front/vitrine/`, Nuxt, served on port 8002 by Docker Compose) and the admin media
 library read these variables; the defaults suit production:
 
 ```ini
@@ -180,12 +180,12 @@ source .venv/bin/activate        # Linux / macOS
 .venv\Scripts\Activate.ps1       # Windows PowerShell
 ```
 
-Build the frontend assets (requires [Node.js](https://nodejs.org/) 24+):
+Build the frontend assets (requires [Node.js](https://nodejs.org/) 26+):
 
 ```sh
 npm install
-npm run build       # both apps and the Vue front; or watch mode: npm run dev (QuestMaster) /
-                    # npm run dev:vitrine (public site) / npm run dev:front (Vue front)
+npm run build       # QuestMaster and the Vue front; or watch mode: npm run dev (QuestMaster) /
+                    # npm run dev:front (Vue front)
 ```
 
 Pages already moved to the Vue front (`front/`, e.g. `/badges/classement/`) answer with a
@@ -212,11 +212,11 @@ To run in debug mode (auto-reload on code changes):
 flask --app qm --debug run -p 8000
 ```
 
-The public site is a separate app, served next to QuestMaster (it never runs migrations;
-QuestMaster owns the schema):
+The public site is a Nuxt app reading QuestMaster's anonymous `/api/v1/public/` (it has no
+database access); start it once QuestMaster answers on port 8000:
 
 ```sh
-flask --app vitrine --debug run -p 8002
+npm run dev:site    # http://localhost:3000; NUXT_MEDIA_ROOT=<media dir> to serve /media/
 ```
 
 Run the tests:
