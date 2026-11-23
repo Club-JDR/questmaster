@@ -37,6 +37,7 @@ import AdminFormFooter from "../../components/admin/AdminFormFooter.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import { flashOnNextPage } from "../../flash";
 import { actionError } from "../../gameDetails";
+import { useUnsavedGuard } from "../../unsaved";
 
 const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const OPTIONAL = "font-normal text-xs text-base-content/70";
@@ -58,10 +59,12 @@ const page = useResource(async () => {
 });
 const game = ref<AdminGame | null>(null);
 const form = ref<AdminGameForm | null>(null);
+const { saved: markSaved } = useUnsavedGuard(() => form.value);
 watch(page.data, (loaded) => {
   if (!loaded) return;
   game.value = loaded.game;
   form.value = toAdminGameForm(loaded.game);
+  markSaved();
 });
 
 // ── The GM: a member picked by name, or a typed Discord id ──
@@ -87,6 +90,7 @@ async function submit(): Promise<void> {
     async () => {
       error.value = null;
       await apiSend("patch", "/admin/games/{gameId}/", { gameId: gameId.value }, adminGameBody(data));
+      markSaved();
       flashOnNextPage({ category: "success", message: "Annonce mise à jour." });
       await router.push(LIST);
     },

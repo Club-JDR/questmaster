@@ -9,6 +9,7 @@ import { loginUrl, logout, useSession } from "@shared/composables/useSession";
 
 import { visibleGroups } from "../admin/sections";
 import { buildMenus, showsAdmin } from "../navigation";
+import { mayLeave } from "../unsaved";
 import NavEntries from "./NavEntries.vue";
 import ThemeToggle from "./ThemeToggle.vue";
 
@@ -30,6 +31,10 @@ const menus = computed(() => buildMenus(user.value, activeEvents.value));
 // The admin sections the user may open (the admin shell's sidebar).
 const adminGroups = computed(() => visibleGroups(user.value));
 const userMenuOpen = ref(false);
+
+async function leave(): Promise<void> {
+  if (await mayLeave()) await logout();
+}
 </script>
 
 <template>
@@ -93,7 +98,7 @@ const userMenuOpen = ref(false);
               ><i class="ph ph-sliders-horizontal" aria-hidden="true"></i> Mes préférences</RouterLink
             >
           </li>
-          <li><button type="button" @click="logout">Me déconnecter</button></li>
+          <li><button type="button" @click="leave">Me déconnecter</button></li>
         </ul>
       </div>
       <a

@@ -7,13 +7,15 @@ import { computed, ref } from "vue";
 
 import { stopViewing, useSession } from "@shared/composables/useSession";
 
+import { mayLeave } from "../unsaved";
+
 const { session } = useSession();
 const impersonator = computed(() => session.user?.impersonator ?? null);
 const busy = ref(false);
 const failed = ref(false);
 
 async function stop(): Promise<void> {
-  if (busy.value) return;
+  if (busy.value || !(await mayLeave())) return;
   busy.value = true;
   failed.value = false;
   try {

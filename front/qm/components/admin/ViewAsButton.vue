@@ -9,6 +9,8 @@ import { ApiError } from "@shared/api/client";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 import { useSession, viewAs } from "@shared/composables/useSession";
 
+import { mayLeave } from "../../unsaved";
+
 const props = withDefaults(defineProps<{ userId: string; name: string; labelled?: boolean }>(), {
   labelled: false,
 });
@@ -30,7 +32,7 @@ const REFUSALS: Record<string, string> = {
 };
 
 async function confirm(): Promise<void> {
-  if (busy.value) return;
+  if (busy.value || !(await mayLeave())) return;
   busy.value = true;
   error.value = null;
   try {

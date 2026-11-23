@@ -15,6 +15,7 @@ import { useResource } from "@shared/composables/useResource";
 import { adminError, type ActionStatus } from "../../admin/lists";
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
+import { useUnsavedGuard } from "../../unsaved";
 
 type Settings = Schemas["Settings"];
 type Operational = Required<Schemas["OperationalSettings"]>;
@@ -35,9 +36,11 @@ const operational = ref<Operational>({
   profile_refresh_batch_size: 1,
 });
 const overrides = ref<Record<string, string>>({});
+const { saved: markSaved } = useUnsavedGuard(() => [operational.value, overrides.value]);
 function fill(loaded: Settings): void {
   operational.value = { ...operational.value, ...loaded.operational };
   overrides.value = Object.fromEntries(loaded.overrides.map((item) => [item.key, item.override ?? ""]));
+  markSaved();
 }
 watch(settings.data, (loaded) => {
   if (loaded) fill(loaded);

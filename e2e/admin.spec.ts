@@ -464,6 +464,7 @@ test.describe("as an admin", () => {
     await expectAccessible(page);
 
     await page.getByRole("link", { name: "Annuler" }).click();
+    await page.getByRole("button", { name: "Quitter sans enregistrer" }).click();
     await page.getByRole("button", { name: `Supprimer le salon ${label}` }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
     await expect(page.getByText("Salon retiré.")).toBeVisible();

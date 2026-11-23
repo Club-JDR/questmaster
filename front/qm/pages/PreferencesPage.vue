@@ -16,6 +16,7 @@ import AmbienceToggles from "../components/forms/AmbienceToggles.vue";
 import MarkdownEditor from "../components/forms/MarkdownEditor.vue";
 import { actionError } from "../gameDetails";
 import { CHARACTER_OPTIONS, XP_OPTIONS } from "../gameForm";
+import { useUnsavedGuard } from "../unsaved";
 
 type GameDefaults = Schemas["Preferences"]["game_defaults"];
 
@@ -93,8 +94,10 @@ const loaded = computed(() => page.data.value);
 const notGm = computed(() => page.state.value === "ready" && !page.data.value);
 
 const values = ref<PreferenceValues | null>(null);
+const { saved: markSaved } = useUnsavedGuard(() => values.value);
 watch(loaded, (data) => {
   values.value = data ? structuredClone(data.values) : null;
+  markSaved();
 });
 
 const { busy, run } = useAction();
@@ -110,6 +113,7 @@ async function save(): Promise<void> {
       status.value = null;
       const saved = await apiSend("put", "/users/me/preferences/", {}, toBody(data));
       values.value = toValues(saved.game_defaults);
+      markSaved();
       status.value = { ok: true, message: SAVED };
     },
     (failure) => {

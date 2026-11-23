@@ -40,6 +40,7 @@ import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import MediaPicker from "../../components/admin/MediaPicker.vue";
 import MarkdownEditor from "../../components/forms/MarkdownEditor.vue";
 import { flashOnNextPage } from "../../flash";
+import { useUnsavedGuard } from "../../unsaved";
 
 const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const HINT = "font-normal text-xs text-base-content/70";
@@ -71,10 +72,12 @@ watch([contentId, kind], () => void page.load());
 
 const content = ref<SitePage | SitePost | null>(null);
 const form = ref(toContentForm(null));
+const { saved: markSaved } = useUnsavedGuard(() => form.value);
 watch(page.data, (loaded) => {
   if (!loaded) return;
   content.value = loaded.content;
   form.value = toContentForm(loaded.content);
+  markSaved();
 });
 
 const asPage = computed(() => (content.value && !isPost.value ? (content.value as SitePage) : null));
@@ -163,6 +166,7 @@ async function submit(): Promise<void> {
             : await apiSend("put", "/site/pages/{pageId}/", { pageId: id }, body);
       }
       const kept = saved.status !== requested;
+      markSaved();
       if (id === null) {
         flashOnNextPage({ category: "success", message: isPost.value ? "Actualité créée." : "Page créée." });
         if (kept)
@@ -175,6 +179,7 @@ async function submit(): Promise<void> {
       }
       content.value = saved;
       form.value = toContentForm(saved);
+      markSaved();
       statusKept.value = kept;
       outcome.value = { ok: true, message: isPost.value ? "Actualité enregistrée." : "Page enregistrée." };
     },

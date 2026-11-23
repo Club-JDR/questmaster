@@ -10,12 +10,14 @@ import { adminError } from "../../admin/lists";
 import AdminFormFooter from "../../components/admin/AdminFormFooter.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import { flashOnNextPage } from "../../flash";
+import { useUnsavedGuard } from "../../unsaved";
 
 const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const LIST = "/admin/discord/";
 
 const router = useRouter();
 const form = ref({ label: "", channelId: "" });
+const { saved: markSaved } = useUnsavedGuard(() => form.value);
 const { busy, run } = useAction();
 const error = ref<string | null>(null);
 
@@ -29,6 +31,7 @@ async function submit(): Promise<void> {
         {},
         { label: form.value.label.trim() || null, channel_id: form.value.channelId.trim() },
       );
+      markSaved();
       flashOnNextPage({ category: "success", message: "Salon ajouté." });
       await router.push(LIST);
     },

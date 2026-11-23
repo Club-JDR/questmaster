@@ -19,6 +19,7 @@ import { mediaError } from "../../admin/media";
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import { flashOnNextPage } from "../../flash";
+import { useUnsavedGuard } from "../../unsaved";
 
 const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const LIST = "/admin/media/";
@@ -29,8 +30,11 @@ const mediaId = computed(() => Number(route.params.id));
 const media = useResource(() => apiGet("/media/{mediaId}/", { mediaId: mediaId.value }));
 
 const form = ref({ altText: "", decorative: false });
+const { saved: markSaved } = useUnsavedGuard(() => form.value);
 watch(media.data, (loaded) => {
-  if (loaded) form.value = { altText: loaded.alt_text ?? "", decorative: loaded.is_decorative };
+  if (!loaded) return;
+  form.value = { altText: loaded.alt_text ?? "", decorative: loaded.is_decorative };
+  markSaved();
 });
 
 const isImage = computed(() => media.data.value?.kind === "image");
@@ -67,6 +71,7 @@ async function remove(): Promise<void> {
     async () => {
       outcome.value = null;
       await apiSend("delete", "/media/{mediaId}/", { mediaId: mediaId.value });
+      markSaved();
       flashOnNextPage({ category: "success", message: "Média supprimé." });
       await router.push(LIST);
     },

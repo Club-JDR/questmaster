@@ -10,6 +10,7 @@ import AppBackdrop from "./components/AppBackdrop.vue";
 import AppHeader from "./components/AppHeader.vue";
 import FlashMessages from "./components/FlashMessages.vue";
 import PageLoadError from "./components/PageLoadError.vue";
+import UnsavedDialog from "./components/UnsavedDialog.vue";
 import ViewAsBanner from "./components/ViewAsBanner.vue";
 
 const config = frontConfig();
@@ -77,5 +78,6 @@ defineExpose({ announce });
       </p>
     </footer>
   </main>
+  <UnsavedDialog />
   <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement }}</div>
 </template>

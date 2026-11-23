@@ -4,6 +4,7 @@ import { loginUrl, useSession } from "@shared/composables/useSession";
 
 import { explainAuthError } from "./authError";
 import { routes } from "./routes";
+import { mayLeave } from "./unsaved";
 
 /**
  * Members-only pages (`meta.requiresAuth`): an anonymous visitor is sent to the
@@ -25,9 +26,25 @@ export async function requireLogin(
   return false;
 }
 
+/**
+ * Ask before leaving a form with unsaved values; a change of query (filters)
+ * stays on the page.
+ *
+ * @param to - The route being entered.
+ * @param from - The route being left.
+ * @returns Whether the navigation may go on.
+ */
+export async function keepUnsaved(
+  to: RouteLocationNormalized,
+  from: RouteLocationNormalized,
+): Promise<boolean> {
+  return to.path === from.path || (await mayLeave());
+}
+
 /** The app's router (HTML5 history). */
 export function makeRouter(): Router {
   const router = createRouter({ history: createWebHistory(), routes });
+  router.beforeEach(keepUnsaved);
   router.beforeEach(explainAuthError);
   router.beforeEach((to) => requireLogin(to));
   return router;

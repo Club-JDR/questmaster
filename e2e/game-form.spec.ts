@@ -19,6 +19,12 @@ async function typeMarkdown(page: Page, label: string, text: string): Promise<vo
   await page.keyboard.type(text);
 }
 
+/** Leave for another page of the app, from the header's menu. */
+async function goToStats(page: Page): Promise<void> {
+  await page.locator("#infoMenu").click();
+  await page.locator("#statsLink").click();
+}
+
 function uniqueName(): string {
   return `E2E Annonce ${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
 }
@@ -50,6 +56,48 @@ test.describe("as a GM", () => {
 
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
     await expect(page.getByText("Annonce modifiée.")).toBeVisible();
+  });
+
+  test("asks before losing what was typed", async ({ page }) => {
+    await page.goto("/annonce/");
+    await loaded(page);
+    await expect(page.locator(".CodeMirror").first()).toBeVisible();
+    await typeMarkdown(page, "Description du scénario", "Une enquête dans la brume.");
+
+    await goToStats(page);
+    const dialog = page.getByRole("dialog", { name: "Modifications non enregistrées" });
+    await expect(dialog).toBeVisible();
+    await expectAccessible(page);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL("/annonce/");
+    await expect(page.locator(".CodeMirror").first()).toContainText("Une enquête dans la brume.");
+
+    // The logo is a full page load: the browser asks.
+    const native = page.waitForEvent("dialog");
+    const brand = page.getByRole("banner").getByRole("link", { name: "QuestMaster" });
+    await Promise.all([
+      native.then(async (asked) => {
+        expect(asked.type()).toBe("beforeunload");
+        await asked.dismiss();
+      }),
+      brand.click({ noWaitAfter: true }),
+    ]);
+    await expect(page).toHaveURL("/annonce/");
+
+    await goToStats(page);
+    await dialog.getByRole("button", { name: "Quitter sans enregistrer" }).click();
+    await expect(page).toHaveURL("/stats/");
+    await expect(page.getByRole("heading", { level: 1, name: "Statistiques" })).toBeFocused();
+  });
+
+  test("leaves an untouched form without asking", async ({ page }) => {
+    const { gmGame } = seed();
+    await page.goto(`/annonces/${gmGame.slug}/editer/`);
+    await loaded(page);
+    await expect(page.locator(".CodeMirror").first()).toBeVisible();
+    await goToStats(page);
+    await expect(page).toHaveURL("/stats/");
   });
 
   test("refuses an empty description", async ({ page }) => {

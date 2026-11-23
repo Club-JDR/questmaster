@@ -42,6 +42,7 @@ import {
   type GameFormMode,
   type GameFormValues,
 } from "../gameForm";
+import { useUnsavedGuard } from "../unsaved";
 
 type SpecialEvent = Schemas["SpecialEvent"];
 
@@ -142,8 +143,10 @@ const loaded = computed(() => (form.data.value?.kind === "ready" ? form.data.val
 const refusal = computed(() => (form.data.value?.kind === "refused" ? form.data.value : null));
 
 const values = ref<GameFormValues | null>(null);
+const { saved: markSaved } = useUnsavedGuard(() => values.value);
 watch(loaded, (data) => {
   values.value = data ? structuredClone(data.values) : null;
+  markSaved();
 });
 watch([mode, slug], () => void form.load(), { immediate: true });
 
@@ -181,6 +184,7 @@ async function write(data: GameFormValues): Promise<string | null> {
       mode.value === "edit"
         ? await apiSend("patch", "/games/{slug}/", { slug: slug.value }, body)
         : await apiSend("post", "/games/", {}, body);
+    markSaved();
     return game.slug;
   } catch (failure) {
     error.value = saveError(failure);

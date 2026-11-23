@@ -23,6 +23,7 @@ import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import InfractionFields from "../../components/admin/InfractionFields.vue";
 import InfractionsTable from "../../components/admin/InfractionsTable.vue";
+import { useUnsavedGuard } from "../../unsaved";
 
 const route = useRoute();
 const userId = computed(() => String(route.params.id));
@@ -37,6 +38,7 @@ const page = useResource(async () => {
 const title = computed(() => (page.data.value ? `Infractions de ${page.data.value.user.name}` : "Infractions"));
 
 const form = ref(toInfractionForm(null));
+const { saved: markSaved } = useUnsavedGuard(() => form.value);
 const { busy, run } = useAction();
 const outcome = ref<ActionStatus | null>(null);
 
@@ -47,6 +49,7 @@ async function create(): Promise<void> {
       await apiSend("post", "/users/{userId}/infractions/", { userId: userId.value }, infractionBody(form.value));
       outcome.value = { ok: true, message: "Infraction enregistrée." };
       form.value = toInfractionForm(null);
+      markSaved();
       await page.refresh();
     },
     (error) => {

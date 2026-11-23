@@ -18,6 +18,7 @@ import AdminFormFooter from "../../components/admin/AdminFormFooter.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import InfractionFields from "../../components/admin/InfractionFields.vue";
 import { flashOnNextPage } from "../../flash";
+import { useUnsavedGuard } from "../../unsaved";
 
 const route = useRoute();
 const router = useRouter();
@@ -25,8 +26,11 @@ const infractionId = computed(() => Number(route.params.id));
 
 const infraction = useResource(() => apiGet("/infractions/{infractionId}/", { infractionId: infractionId.value }));
 const form = ref(toInfractionForm(null));
+const { saved: markSaved } = useUnsavedGuard(() => form.value);
 watch(infraction.data, (loaded) => {
-  if (loaded) form.value = toInfractionForm(loaded);
+  if (!loaded) return;
+  form.value = toInfractionForm(loaded);
+  markSaved();
 });
 const history = computed(() =>
   infraction.data.value ? `/admin/infractions/user/${infraction.data.value.user.id}` : "/admin/infractions/",
@@ -39,6 +43,7 @@ async function submit(): Promise<void> {
     async () => {
       error.value = null;
       await apiSend("patch", "/infractions/{infractionId}/", { infractionId: infractionId.value }, infractionBody(form.value));
+      markSaved();
       flashOnNextPage({ category: "success", message: "Infraction mise à jour." });
       await router.push(history.value);
     },

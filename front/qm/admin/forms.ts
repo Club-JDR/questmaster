@@ -13,6 +13,7 @@ import { useAction } from "@shared/composables/useAction";
 import { useResource, type Resource } from "@shared/composables/useResource";
 
 import { flashOnNextPage } from "../flash";
+import { useUnsavedGuard } from "../unsaved";
 import { adminError } from "./lists";
 
 export interface AdminFormOptions<T, F, I extends number | string = number> {
@@ -59,9 +60,12 @@ export function useAdminForm<T, F, I extends number | string = number>(
   const id = computed(() => (typeof route.params.id === "string" ? parseId(route.params.id) : null));
 
   const form = ref(options.toForm(null)) as Ref<F>;
+  const { saved } = useUnsavedGuard(() => form.value);
   const row = useResource(async () => (id.value === null ? null : options.load(id.value)));
   watch(row.data, (loaded) => {
-    if (loaded) form.value = options.toForm(loaded);
+    if (!loaded) return;
+    form.value = options.toForm(loaded);
+    saved();
   });
 
   const { busy, run } = useAction();
@@ -72,6 +76,7 @@ export function useAdminForm<T, F, I extends number | string = number>(
       async () => {
         error.value = null;
         await options.save(id.value, form.value);
+        saved();
         const message = id.value === null ? options.messages.created : options.messages.updated;
         flashOnNextPage({ category: "success", message });
         await router.push(options.list);

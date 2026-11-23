@@ -26,6 +26,7 @@ import { adminError } from "../../admin/lists";
 import AdminFormFooter from "../../components/admin/AdminFormFooter.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import { flashOnNextPage } from "../../flash";
+import { useUnsavedGuard } from "../../unsaved";
 
 const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const OPTIONAL = "font-normal text-xs text-base-content/70";
@@ -43,8 +44,11 @@ const page = useResource(async () => {
   return { channels, message };
 });
 const form = ref(toMessageForm(null));
+const { saved: markSaved } = useUnsavedGuard(() => form.value);
 watch(page.data, (loaded) => {
-  if (loaded) form.value = toMessageForm(loaded.message);
+  if (!loaded) return;
+  form.value = toMessageForm(loaded.message);
+  markSaved();
 });
 
 function addEmbed(): void {
@@ -69,6 +73,7 @@ async function submit(): Promise<void> {
       const body = messageBody(form.value);
       if (messageId.value === null) await apiSend("post", "/discord/messages/", {}, body);
       else await apiSend("put", "/discord/messages/{messageId}/", { messageId: messageId.value }, body);
+      markSaved();
       flashOnNextPage({ category: "success", message: messageId.value === null ? "Message envoyé." : "Message mis à jour." });
       await router.push(LIST);
     },
