@@ -120,6 +120,15 @@ describe("the settings", () => {
     });
   });
 
+  it("words a refused Discord invite", async () => {
+    apiSend.mockRejectedValueOnce(new ApiError(400, "VALIDATION_ERROR", "x", { field: "DISCORD_INVITE" }));
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/settings/");
+    await wrapper.get("#overrides-form").trigger("submit");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("L'invitation Discord doit être un code");
+  });
+
   it("clears one cached surface, or all of them", async () => {
     const { wrapper } = await mountAdmin(ROUTES, "/admin/settings/");
     const button = (text: string) => wrapper.findAll("button").find((each) => each.text() === text)!;

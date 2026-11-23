@@ -55,6 +55,10 @@ const OPERATIONAL_ERRORS: Record<string, string> = {
   profile_refresh_batch_size: "Le nombre de profils rafraîchis par cycle est hors limites.",
 };
 
+const OVERRIDE_ERRORS: Record<string, string> = {
+  DISCORD_INVITE: "L'invitation Discord doit être un code (PQtFvW9JGE) ou un lien (https://discord.gg/PQtFvW9JGE).",
+};
+
 const outcome = ref<ActionStatus | null>(null);
 const { busy, run } = useAction();
 
@@ -82,7 +86,7 @@ function saveOverrides(): Promise<void> {
   const values = Object.fromEntries(
     Object.entries(overrides.value).map(([key, value]) => [key, value.trim() || null]),
   );
-  return save({ overrides: values }, {});
+  return save({ overrides: values }, OVERRIDE_ERRORS);
 }
 
 const groups = computed(() => {

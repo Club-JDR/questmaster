@@ -597,14 +597,6 @@ class Discord:
         """
         return self._request(endpoint=f"/guilds/{self.guild_id}/roles/member-counts", method="GET")
 
-    def get_guild_widget(self) -> dict:
-        """Fetch the guild's public widget (needs the widget enabled in the server settings).
-
-        Returns:
-            Widget payload, including ``instant_invite`` when an invite channel is set.
-        """
-        return self._request(endpoint=f"/guilds/{self.guild_id}/widget.json", method="GET")
-
     def get_role(self, role_id: str) -> dict:
         """Fetch a guild role by ID.
 

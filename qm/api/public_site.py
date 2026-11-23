@@ -166,7 +166,7 @@ def get_layout():
 
     Returns:
         JSON with ``menu`` (pages listed in the navigation, each with its
-        ``children``), ``discord_url`` (invite link, or None when unknown) and
+        ``children``), ``discord_url`` (invite link, or None when invalid) and
         ``questmaster_url``.
     """
     return jsonify(

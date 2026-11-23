@@ -29,7 +29,7 @@ def fresh_cache():
 
 @pytest.fixture(autouse=True)
 def no_discord():
-    """No Discord widget call: the invite link is fixed."""
+    """The invite link is fixed, whatever the settings."""
     with patch(
         "qm.api.public_site.showcase_service.get_discord_url",
         return_value="https://discord.com/invite/club-jdr",

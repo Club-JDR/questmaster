@@ -1,7 +1,7 @@
 """Settings service resolving configuration from the database, then the env.
 
-Operational Discord identifiers (guild, role and channel IDs) may be overridden
-at runtime by an admin and stored in the ``app_setting`` table. Any key that is
+Operational Discord identifiers (guild, role and channel IDs, invite) may be
+overridden at runtime by an admin and stored in the ``app_setting`` table. Any key that is
 not overridden falls back to the environment-backed ``app.config`` value loaded
 at startup. Secrets (bot token, client secret, JWT key, database URI) are never
 overridable and always come from the environment.
@@ -31,6 +31,7 @@ from config.constants import (
 from core.exceptions import ValidationError
 from core.extensions import db
 from core.repositories.setting import SettingRepository
+from core.utils.discord_invite import parse_invite_code
 from core.utils.logger import sanitize_log_value
 
 logger = logging.getLogger(__name__)
@@ -67,6 +68,10 @@ CATEGORY_NAME_TEMPLATES_KEY = "discord_category_name_templates"
 _GROUP_SERVER = "Serveur Discord"
 _GROUP_ROLES = "Rôles Discord"
 _GROUP_CHANNELS = "Salons Discord"
+_GROUP_SITE = "Site public"
+
+# Stored as an invite code, whether a code or a link was typed.
+DISCORD_INVITE_KEY = "DISCORD_INVITE"
 
 # Keys an admin may override from the database, with display metadata for the
 # admin UI. The ``group`` field is only used to organise the settings page.
@@ -78,6 +83,11 @@ OVERRIDABLE_SETTINGS: list[dict[str, str]] = [
     {"key": "DISCORD_PLAYER_ROLE_ID", "label": "ID du rôle Joueur", "group": _GROUP_ROLES},
     {"key": "POSTS_CHANNEL_ID", "label": "ID du salon des annonces", "group": _GROUP_CHANNELS},
     {"key": "ADMIN_CHANNEL_ID", "label": "ID du salon admin", "group": _GROUP_CHANNELS},
+    {
+        "key": DISCORD_INVITE_KEY,
+        "label": "Invitation Discord (code ou lien)",
+        "group": _GROUP_SITE,
+    },
 ]
 
 OVERRIDABLE_KEYS: frozenset[str] = frozenset(item["key"] for item in OVERRIDABLE_SETTINGS)
@@ -167,6 +177,28 @@ class SettingsService:
             )
         return result
 
+    @staticmethod
+    def _clean_override(key: str, value: str | None) -> str:
+        """Normalise the value of an override before storing it.
+
+        Args:
+            key: Overridable configuration key.
+            value: Value typed by the admin.
+
+        Returns:
+            The value to store, empty to clear the override.
+
+        Raises:
+            ValidationError: If the Discord invite is neither a code nor a link.
+        """
+        cleaned = (value or "").strip()
+        if key != DISCORD_INVITE_KEY or not cleaned:
+            return cleaned
+        code = parse_invite_code(cleaned)
+        if code is None:
+            raise ValidationError("Invalid Discord invite.", field=DISCORD_INVITE_KEY)
+        return code
+
     def set(self, key: str, value: str | None, updated_by_id: str | None = None) -> None:
         """Create, update or clear a single override.
 
@@ -179,12 +211,13 @@ class SettingsService:
             updated_by_id: Discord ID of the admin performing the change.
 
         Raises:
-            ValidationError: If the key is not in the overridable allowlist.
+            ValidationError: If the key is not in the overridable allowlist or the
+                value is invalid.
         """
         if key not in OVERRIDABLE_KEYS:
             raise ValidationError(f"Setting '{key}' cannot be overridden.", field="key")
 
-        cleaned = (value or "").strip()
+        cleaned = self._clean_override(key, value)
         if cleaned:
             self.repo.upsert(key, cleaned, updated_by_id)
         else:
@@ -309,7 +342,8 @@ class SettingsService:
             updated_by_id: Discord ID of the admin performing the change.
 
         Raises:
-            ValidationError: If any key is not in the overridable allowlist.
+            ValidationError: If any key is not in the overridable allowlist or any
+                value is invalid (nothing is then stored).
         """
         unknown = set(values) - OVERRIDABLE_KEYS
         if unknown:
@@ -317,8 +351,8 @@ class SettingsService:
                 f"Settings cannot be overridden: {', '.join(sorted(unknown))}.", field="key"
             )
 
-        for key, value in values.items():
-            cleaned = (value or "").strip()
+        cleaned_values = {key: self._clean_override(key, raw) for key, raw in values.items()}
+        for key, cleaned in cleaned_values.items():
             if cleaned:
                 self.repo.upsert(key, cleaned, updated_by_id)
             else:

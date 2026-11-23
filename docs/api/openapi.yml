@@ -3093,11 +3093,11 @@ components:
             $ref: "#/components/schemas/PublicMenuItem"
         discord_url:
           type: [string, "null"]
-          description: The server widget's invite, else the server link; null when unknown
+          description: The configured invite (setting `DISCORD_INVITE`); null when invalid
         questmaster_url: {type: string}
       example:
         menu: [{path: /faq/, label: FAQ, children: []}]
-        discord_url: https://discord.com/invite/abc123
+        discord_url: https://discord.gg/PQtFvW9JGE
         questmaster_url: https://questmaster.club-jdr.fr
 
     PublicGame:

@@ -71,6 +71,24 @@ class TestSettingsService:
         # Empty value was not stored.
         assert db_session.get(AppSetting, "DISCORD_PLAYER_ROLE_ID") is None
 
+    def test_discord_invite_is_stored_as_a_code(self, db_session):
+        """A pasted invite link is reduced to its code."""
+        service = SettingsService()
+        service.set_many({"DISCORD_INVITE": "https://discord.gg/abc123"})
+        assert service.get("DISCORD_INVITE") == "abc123"
+        service.set("DISCORD_INVITE", "")
+        assert service.get("DISCORD_INVITE") == current_app.config["DISCORD_INVITE"]
+
+    def test_invalid_discord_invite_stores_nothing(self, db_session):
+        """An invalid invite is refused, with the other overrides of the call."""
+        service = SettingsService()
+        with pytest.raises(ValidationError) as error:
+            service.set_many(
+                {"DISCORD_GM_ROLE_ID": "ok", "DISCORD_INVITE": "https://example.com/x"}
+            )
+        assert error.value.field == "DISCORD_INVITE"
+        assert db_session.get(AppSetting, "DISCORD_GM_ROLE_ID") is None
+
     def test_direct_permissions_default_disabled(self, db_session):
         """With no stored value, direct-permission mode is off."""
         service = SettingsService()

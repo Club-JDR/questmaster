@@ -8621,13 +8621,13 @@ export interface components {
          *           "children": []
          *         }
          *       ],
-         *       "discord_url": "https://discord.com/invite/abc123",
+         *       "discord_url": "https://discord.gg/PQtFvW9JGE",
          *       "questmaster_url": "https://questmaster.club-jdr.fr"
          *     }
          */
         PublicLayout: {
             menu: components["schemas"]["PublicMenuItem"][];
-            /** @description The server widget's invite, else the server link; null when unknown */
+            /** @description The configured invite (setting `DISCORD_INVITE`); null when invalid */
             discord_url: string | null;
             questmaster_url: string;
         };

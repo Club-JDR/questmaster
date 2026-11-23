@@ -51,6 +51,8 @@ class Settings:
     DISCORD_GM_ROLE_ID = os.environ.get("DISCORD_GM_ROLE_ID")
     DISCORD_ADMIN_ROLE_ID = os.environ.get("DISCORD_ADMIN_ROLE_ID")
     DISCORD_PLAYER_ROLE_ID = os.environ.get("DISCORD_PLAYER_ROLE_ID")
+    # Invite of the public site's Discord links: a code or a link.
+    DISCORD_INVITE = os.environ.get("DISCORD_INVITE") or "PQtFvW9JGE"
     POSTS_CHANNEL_ID = os.environ.get("POSTS_CHANNEL_ID")
     ADMIN_CHANNEL_ID = os.environ.get("ADMIN_CHANNEL_ID")
     SQLALCHEMY_DATABASE_URI = f"""postgresql+psycopg://{os.environ.get("POSTGRES_USER")}:{os.environ.get("POSTGRES_PASSWORD")}@{os.environ.get("POSTGRES_HOST")}:5432/{os.environ.get("POSTGRES_DB")}"""

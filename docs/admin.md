@@ -342,7 +342,8 @@ sends only its own part: `operational` or `overrides`).
 
 ### Configuration overrides (DB → env)
 
-A subset of operational Discord identifiers (guild, role and channel IDs) can be overridden
+A subset of operational Discord identifiers (guild, role and channel IDs) and the public
+site's Discord invite (`DISCORD_INVITE`, a code or a link) can be overridden
 at runtime and stored in the `app_setting` table, taking precedence over the
 environment-backed `app.config`. Secrets (bot token, client secret, JWT key, database URI)
 are **never** overridable and always come from the environment. Resolution and the

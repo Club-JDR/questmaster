@@ -79,6 +79,7 @@ QUESTMASTER_BASE_URL="https://questmaster.club-jdr.fr"
 MEDIA_ROOT="/srv/media"                           # where uploads are stored (Docker volume media_data)
 MEDIA_BASE_URL="https://club-jdr.fr/media"        # defaults to SITE_BASE_URL + /media
 MEDIA_MAX_UPLOAD_BYTES="10485760"                 # 10 MB
+DISCORD_INVITE="PQtFvW9JGE"                       # Discord invite (code or link), also in the admin settings
 SITE_PREVIEW_SECRET=""                            # signs draft preview links; defaults to FLASK_AUTH_SECRET
 ```
 
