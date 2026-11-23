@@ -1,5 +1,7 @@
 """Tests for API JSON error handlers."""
 
+import pytest
+
 
 class TestJsonErrorHandlers:
     """Tests for JSON error responses on API routes."""
@@ -19,12 +21,12 @@ class TestJsonErrorHandlers:
         assert response.status_code == 405
         assert response.content_type == "application/json"
 
-    def test_non_api_404_is_not_json(self, api_client):
-        """Non-existent non-API route does NOT return JSON."""
-        response = api_client.get("/nonexistent-page")
+    @pytest.mark.parametrize("path", ["/", "/annonces/", "/login/", "/static/img/os.png"])
+    def test_no_page_is_served(self, api_client, path):
+        """Pages and static files are the front container's: JSON 404 here."""
+        response = api_client.get(path)
         assert response.status_code == 404
-        # Should be HTML, not JSON
-        assert "text/html" in response.content_type
+        assert response.get_json()["code"] == "NOT_FOUND"
 
     def test_405_lists_allowed_methods(self, api_client):
         """A 405 under the API carries the ``Allow`` header and the API error code."""
@@ -39,7 +41,7 @@ class TestJsonErrorHandlers:
         assert response.get_json()["code"] == "NOT_FOUND"
 
     def test_domain_error_is_json_even_when_html_is_preferred(self, api_client, auth_headers_user):
-        """A domain error raised by an API view uses the API handlers, not the HTML page."""
+        """A domain error raised by an API view is JSON too."""
         response = api_client.get(
             "/api/v1/games/no-such-game/",
             headers={**auth_headers_user, "Accept": "text/html"},

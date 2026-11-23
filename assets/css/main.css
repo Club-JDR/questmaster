@@ -7,7 +7,7 @@
 @import "../brand/fonts.css";
 @import "../brand/generated/tokens.css";
 @import "../brand/generated/daisyui-themes.css";
-/* Shared club components: header (core/web/templates/club/_header.j2),
+/* Shared club components: header (front/shared/components/ClubHeader.vue),
    btn-orange, the `nav:` breakpoint. */
 @import "../brand/components.css";
 @plugin "@tailwindcss/typography";
@@ -26,7 +26,7 @@
    these utilities are unaffected by theme changes.
    Same hue families users know (green one-shot/joueur, blue campagne/MJ,
    green → yellow → red restrictions), tuned to the club palette's saturation.
-   Also used by _stats_charts.j2; mirrored as literals in calendar_widget.j2
+   Mirrored as literals in front/qm/calendrier/widget/widget.css
    (standalone page) and api/stats.py (hex).
    Nuit text on every fill: green 6.9, blue 5.6, yellow ~11, red 5.1 (AA). The
    red is crimson (hue 18) to stay distinct from the brand Orange CTA.
@@ -361,7 +361,7 @@ main h1 > i.ph {
   }
 }
 
-/* ── Page backdrop (qm/templates/_backdrop.j2) ────────────────────────────────
+/* ── Page backdrop (front/qm/components/AppBackdrop.vue) ────────────────────────────────
    Club banner reminders behind the content: a corner-to-corner haze in the
    banner's colours (Or top-left → orange → red → Violet bottom-right) and ten
    faint dice outlines in the margins. Fixed to the window, decorative only
@@ -450,7 +450,7 @@ html {
 
 /* Light/dark themes: generated from assets/brand/tokens.json and imported at
    the top of this file. Below, QuestMaster-only per-theme extras (stat icons,
-   page backdrop); html always carries data-theme (set in base.j2). */
+   page backdrop); html always carries data-theme (set in front/qm/index.html). */
 [data-theme="light"] {
   --stat-icon-mix: 40%;
   /* Page backdrop (light): faint Violet / deep-gold dice, haze opacity from tokens.json (themes.light.frost.haze). */
@@ -509,7 +509,7 @@ html {
   }
 }
 
-/* "Signaler" button (game_details.j2): solid warning yellow in light, where it
+/* "Signaler" button (game page): solid warning yellow in light, where it
    stands apart from the Violet primary, in the deepened 16+ yellow
    (--cj-plus16). In dark the Or primary and the warning yellow are too close
    side by side, so it turns into a warning-accent outline (border, text and
@@ -545,7 +545,7 @@ html {
   --frost-rim: color-mix(in oklab, var(--cj-ivoire) 11%, transparent);
 }
 
-/* ── FullCalendar (calendar.j2) ───────────────────────────────────────────────
+/* ── FullCalendar ───────────────────────────────────────────────
    Button rebrand lives in assets/css/calendar-theme.css, imported by
    calendar.js after the theme's own CSS — it has to load later than the
    theme's palette to win the cascade, which this stylesheet can't guarantee.

@@ -1,6 +1,6 @@
 /**
  * Browser end-to-end suite, against the running stack (docker-compose.e2e.yml):
- * real Flask, PostgreSQL, Redis and the built Vue front. See e2e/README.md.
+ * the front container, real Flask, PostgreSQL and Redis. See e2e/README.md.
  */
 import { defineConfig, devices } from "@playwright/test";
 
@@ -8,6 +8,8 @@ export const BASE_URL = process.env.E2E_BASE_URL ?? "http://localhost:8100";
 
 export default defineConfig({
   testDir: ".",
+  // The public site has its own suite (npm run test:e2e:site).
+  testIgnore: "site/**",
   outputDir: "../test-results/e2e",
   globalSetup: "./global-setup.ts",
   fullyParallel: true,

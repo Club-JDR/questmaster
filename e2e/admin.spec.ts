@@ -109,7 +109,7 @@ test.describe("as an admin", () => {
     await page.goto(`/admin/special-events/${event.id}/games`);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(event.name);
     await expect(page.getByRole("link", { name: `${game.name} (nouvel onglet)` })).toBeVisible();
-    // An admin may open the game's raw editor (still on Jinja).
+    // An admin may open the game's raw editor.
     await expect(page.getByRole("link", { name: `Éditer ${game.name}` })).toHaveAttribute(
       "href",
       /^\/admin\/games\/\d+\/edit$/,

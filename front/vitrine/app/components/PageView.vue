@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * An editable page (Flask `page.j2`): breadcrumb, title, visual, table of
+ * An editable page: breadcrumb, title, visual, table of
  * contents on long pages, rendered body, sub-page cards. A page left empty
  * only groups its sub-pages: their cards then replace the body.
  */

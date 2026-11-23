@@ -1,7 +1,6 @@
 /**
- * Admin lists (the Jinja `get_list_params`, `search_bar` and `pager`): the
- * search and the page live in the query string (`?q=`, `?page=`), as on the
- * Jinja admin, so a list can be linked to and survives a reload.
+ * Admin lists: the search and the page live in the query string (`?q=`,
+ * `?page=`), so a list can be linked to and survives a reload.
  */
 
 import { computed, ref, type ComputedRef, type Ref } from "vue";
@@ -62,7 +61,7 @@ export function pageWindow(page: number, pages: number): (number | null)[] {
 
 /**
  * Whether a row matches the admin search: its id exactly, or a name containing
- * the text (case and accents ignored), as the Jinja lists' `search` filter.
+ * the text (case and accents ignored).
  *
  * @param search - The searched text.
  * @param id - The row's id.
@@ -108,7 +107,7 @@ export function useListQuery(): ListQuery {
   };
 }
 
-/** What an admin action did, shown above the list (the Jinja flash). */
+/** What an admin action did, shown above the list. */
 export interface ActionStatus {
   ok: boolean;
   message: string;

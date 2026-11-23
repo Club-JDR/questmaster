@@ -1,5 +1,5 @@
 /**
- * Shared values of the CSS-only charts (as in `qm/templates/_stats_charts.j2`).
+ * Shared values of the CSS-only charts.
  * Club JDR tokens (assets/brand/tokens.json): blue = campagne/MJ, green = one
  * shot/joueur·euse, then the age-rating palette.
  */

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The game lists' advanced search (`searchbar.j2`): name, system, VTT, then
+ * The game lists' advanced search: name, system, VTT, then
  * type / status / public toggles. Submitting emits the filters; the page puts
  * them in the URL, which drives the list.
  */

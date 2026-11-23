@@ -1,8 +1,9 @@
+# Production: `docker compose up -d` runs the released images (TAG), nothing else.
+# Only `front` and `site` are published, for the reverse proxy.
+# Local development and tests add docker-compose.dev.yml; the browser E2E stack
+# is docker-compose.e2e.yml.
 services:
-  app:
-    build:
-      context: .
-      target: app
+  back:
     image: ghcr.io/club-jdr/questmaster:${TAG:-latest}
     restart: unless-stopped
     healthcheck:
@@ -11,12 +12,11 @@ services:
       timeout: 3s
       retries: 5
       start_period: 15s
-    ports:
-      - "8000:8000"
+    # Not published: reached through `front`.
     env_file:
       - .env
     environment:
-      - TAG=${TAG}
+      - TAG=${TAG:-}
       # Containers reach the databases by service name, whatever .env says
       # (a local .env usually points at localhost for `flask run`).
       - POSTGRES_HOST=db
@@ -32,14 +32,30 @@ services:
     links:
       - db
       - redis
+  # QuestMaster's Vue front (front/qm/), static; the stack's entry point. One
+  # origin: /api/ and /discord/ go to `back`.
+  front:
+    image: ghcr.io/club-jdr/questmaster-front:${TAG:-latest}
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz" ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    ports:
+      - "8000:8080"
+    environment:
+      - API_UPSTREAM=http://back:8000
+      - QM_VERSION=${TAG:-dev}
+      - SITE_BASE_URL=${SITE_BASE_URL:-https://club-jdr.fr}
+    depends_on:
+      back:
+        condition: service_healthy
   scheduler:
-    build:
-      context: .
-      target: app
     image: ghcr.io/club-jdr/questmaster:${TAG:-latest}
     entrypoint: [ "python", "scheduler_entrypoint.py" ]
     restart: always
-    # Disable the image's baked-in HEALTHCHECK (curl localhost:8000/): this
+    # Disable the image's baked-in HEALTHCHECK (curl the API's health): this
     # service never starts a web server, so that check can never succeed.
     # Nothing depends on this service's health, so this is purely cosmetic —
     # docker/compose just shouldn't report a false "unhealthy".
@@ -48,24 +64,21 @@ services:
     env_file:
       - .env
     environment:
-      - TAG=${TAG}
+      - TAG=${TAG:-}
       - QM_RUN_SCHEDULER=1
       - POSTGRES_HOST=db
       - REDIS_HOST=redis
     depends_on:
-      app:
+      back:
         condition: service_healthy
     links:
       - db
       - redis
   # Public site (club-jdr.fr) on Nuxt (front/vitrine/): reads QuestMaster's
   # anonymous /api/v1/public/ inside the stack, never the database or Redis. It
-  # serves the media volume (read-only) itself, as no reverse proxy is in front
-  # here; port 8002 is where a local MEDIA_BASE_URL points.
+  # serves the media volume (read-only) itself when the reverse proxy does not;
+  # port 8002 is where a local MEDIA_BASE_URL points.
   site:
-    build:
-      context: .
-      target: site
     image: ghcr.io/club-jdr/club-jdr-site:${TAG:-latest}
     restart: unless-stopped
     ports:
@@ -73,33 +86,15 @@ services:
     volumes:
       - media_data:/srv/media:ro
     environment:
-      - NUXT_API_BASE=http://app:8000/api/v1
+      - NUXT_API_BASE=http://back:8000/api/v1
       - NUXT_PUBLIC_SITE_URL=${SITE_BASE_URL:-https://club-jdr.fr}
       - NUXT_MEDIA_ROOT=/srv/media
     depends_on:
-      app:
+      back:
         condition: service_healthy
-  app-test:
-    build:
-      context: .
-      target: app-test
-    volumes:
-      - ./test-results:/questmaster/test-results/
-    env_file:
-      - .env
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    links:
-      - db
-      - redis
   db:
     image: postgres:18-alpine
     restart: always
-    ports:
-      - "5432:5432"
     env_file:
       - .env
     volumes:
@@ -127,25 +122,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 5
-    ports:
-      - '6379:6379'
-  pgadmin:
-    container_name: pgadmin
-    image: dpage/pgadmin4
-    restart: unless-stopped
-    ports:
-      - "8001:80"
-    depends_on:
-      - db
-    links:
-      - db
-    environment:
-      PGADMIN_DEFAULT_EMAIL: club@jdr.fr
-      PGADMIN_DEFAULT_PASSWORD: admin
-    volumes:
-      - pgadmin_data:/var/lib/pgadmin
 
 volumes:
   db_data:
   media_data:
-  pgadmin_data:

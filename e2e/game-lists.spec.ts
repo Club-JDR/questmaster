@@ -69,9 +69,9 @@ test.describe("anonymous visitor", () => {
   });
 
   test("is sent to the login page by the personal lists", async ({ page }) => {
-    await page.route("**/login/", (route) => route.fulfill({ body: "login" }));
+    await page.route("**/auth/discord/login/*", (route) => route.fulfill({ body: "login" }));
     await page.goto("/mes_parties/");
-    await expect(page).toHaveURL("/login/");
+    await expect(page).toHaveURL("/api/v1/auth/discord/login/?next=%2Fmes_parties%2F");
   });
 });
 

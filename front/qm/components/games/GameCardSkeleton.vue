@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** A placeholder card while the games load (what the Jinja skeleton card was); hidden from assistive tech. */
+/** A placeholder card while the games load; hidden from assistive tech. */
 </script>
 
 <template>

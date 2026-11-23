@@ -3,19 +3,18 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" href="/static/dist/brand/favicon.ico" sizes="48x48" />
-    <link rel="icon" type="image/png" href="/static/dist/brand/favicon.png" />
-    <link rel="apple-touch-icon" href="/static/dist/brand/apple-touch-icon.png" />
+    <link rel="icon" href="/brand/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" href="/brand/favicon.png" />
+    <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
     <script>
       document.documentElement.dataset.theme =
         localStorage.getItem("theme") ||
         (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     </script>
-    <!--qm-front-config-->
     <title>QuestMaster</title>
   </head>
   <body class="min-h-screen bg-base-200 font-sans">
     <div id="app"></div>
-    <script type="module" src="./main.ts"></script>
+    <script type="module" src="/main.ts"></script>
   </body>
 </html>

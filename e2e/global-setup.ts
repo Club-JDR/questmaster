@@ -1,5 +1,5 @@
 /**
- * Seeds the E2E data set in the running app container (`flask e2e-seed`) and
+ * Seeds the E2E data set in the running back container (`flask e2e-seed`) and
  * keeps its output (fixture names, one refresh token per logged-in test) for
  * the tests: see the `loggedIn` fixture in fixtures.ts.
  */
@@ -10,7 +10,7 @@ import { SEED_FILE, SESSIONS, STATE_DIR } from "./fixtures";
 
 const SEED_COMMAND =
   process.env.E2E_SEED_COMMAND ??
-  "docker compose -f docker-compose.yml -f docker-compose.e2e.yml exec -T app flask --app qm e2e-seed";
+  "docker compose -f docker-compose.yml -f docker-compose.e2e.yml exec -T back flask --app qm e2e-seed";
 const PREFIX = "E2E_SESSION=";
 
 export default function globalSetup(): void {

@@ -22,7 +22,7 @@ const findLink = (menus: ReturnType<typeof buildMenus>, href: string) =>
   menus.flatMap((m) => m.entries).find((e): e is NavLink => e.kind === "link" && e.href === href)!;
 
 describe("navigation", () => {
-  it("disables member and GM entries as base.j2 does", () => {
+  it("disables member and GM entries for who may not follow them", () => {
     const menus = buildMenus(null, []);
     expect(isAllowed(findLink(menus, "/mes_parties/"), null)).toBe(false);
     expect(isAllowed(findLink(menus, "/badges/classement/"), null)).toBe(true);

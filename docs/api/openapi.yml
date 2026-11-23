@@ -22,9 +22,9 @@ components:
         QuestMaster JWT access token (15 minutes). Browsers get it from
         `POST /auth/refresh/` (refresh cookie, after `/auth/discord/login/`) and
         keep it in memory; non-browser clients from `POST /auth/token/`. The
-        only credential the API accepts: the QuestMaster session cookie is
-        ignored, so an endpoint open to anonymous callers serves a cookie-only
-        request as anonymous.
+        only credential the API accepts: there is no session cookie, and
+        an endpoint open to anonymous callers serves a request without it
+        as anonymous.
     refreshCookie:
       type: apiKey
       in: cookie

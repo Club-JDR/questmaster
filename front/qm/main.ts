@@ -1,4 +1,4 @@
-// Phosphor icon fonts, as on the Jinja pages (assets/js/main.js).
+// Phosphor icon fonts.
 import "@phosphor-icons/web/regular";
 import "@phosphor-icons/web/bold";
 import "@phosphor-icons/web/fill";
@@ -7,10 +7,13 @@ import "./main.css";
 import { createApp } from "vue";
 
 import { installRouteA11y } from "@shared/a11y";
+import { loadConfig } from "@shared/config";
 import { installEasterEgg } from "@shared/easterEgg";
 
 import App from "./App.vue";
 import { makeRouter } from "./router";
+
+void loadConfig();
 
 const router = makeRouter();
 const app = createApp(App).use(router);

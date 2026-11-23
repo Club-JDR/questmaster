@@ -15,7 +15,7 @@ function toForm(event: Schemas["SpecialEvent"] | null) {
   return {
     name: event?.name ?? "",
     emoji: event?.emoji ?? "",
-    // The colour input always has a value: black when none was chosen, as on the Jinja form.
+    // The colour input always has a value: black when none was chosen.
     color: hexColor(event?.color) ?? "#000000",
     active: event?.active ?? false,
   };

@@ -13,6 +13,7 @@ concurrency:
 
 env:
   IMAGE_NAME: ghcr.io/club-jdr/questmaster
+  FRONT_IMAGE_NAME: ghcr.io/club-jdr/questmaster-front
   SITE_IMAGE_NAME: ghcr.io/club-jdr/club-jdr-site
 
 jobs:
@@ -34,8 +35,6 @@ jobs:
     outputs:
       # 'true' when EVERY changed file is in the safe list below,
       # i.e. nothing the test suite or the Docker build can validate.
-      # Templates are not safe: the view tests render them, and the
-      # Tailwind build scans them.
       only-safe: ${{ steps.filter.outputs.safe }}
     steps:
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -44,7 +43,6 @@ jobs:
           predicate-quantifier: 'every'
           filters: |
             safe:
-              - 'qm/static/**'
               - 'docs/**'
               - 'mkdocs.yml'
               - '**/*.md'
@@ -108,6 +106,8 @@ jobs:
       !cancelled() &&
       (needs.changes.result == 'skipped' || needs.changes.outputs.only-safe != 'true')
     runs-on: ubuntu-latest
+    env:
+      COMPOSE_FILE: docker-compose.yml:docker-compose.dev.yml
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -121,7 +121,6 @@ jobs:
           DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
           DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
-          DISCORD_REDIRECT_URI: ${{ secrets.DISCORD_REDIRECT_URI }}
           DISCORD_GUILD_NAME: "Club JDR TEST"
           POSTGRES_USER: "clubjdr"
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
@@ -141,10 +140,10 @@ jobs:
         run: docker compose up -d db redis
 
       - name: Build Docker images
-        run: docker compose build app app-test site
+        run: docker compose build back back-test front site
 
       - name: Save Docker images
-        run: docker save $IMAGE_NAME $SITE_IMAGE_NAME -o app-image.tar
+        run: docker save $IMAGE_NAME $FRONT_IMAGE_NAME $SITE_IMAGE_NAME -o app-image.tar
 
       - name: Upload Docker image artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -153,21 +152,29 @@ jobs:
           path: app-image.tar
           retention-days: 1
 
-      - name: Run app
+      - name: Run back
         run: |
-          docker compose up -d app
+          docker compose up -d back
           for i in {1..20}; do
-            status=$(docker inspect --format='{{.State.Health.Status}}' questmaster-app-1 || echo "unknown")
+            status=$(docker inspect --format='{{.State.Health.Status}}' questmaster-back-1 || echo "unknown")
             echo "Health status: $status"
             if [ "$status" = "healthy" ]; then
-              echo "App is healthy ✅"
+              echo "Back is healthy ✅"
               exit 0
             fi
             sleep 3
           done
-          echo "❌ App did not become healthy in time"
-          docker compose logs app
+          echo "❌ Back did not become healthy in time"
+          docker compose logs back
           exit 1
+
+      - name: Run front
+        run: |
+          docker compose up -d --no-build --wait --wait-timeout 60 front || (docker compose logs front; exit 1)
+          curl -fsS http://localhost:8000/annonces/ | grep -q 'id="app"'
+          curl -fsS http://localhost:8000/calendrier/widget/ | grep -q month-games-calendar
+          curl -fsS http://localhost:8000/config.json | grep -q siteUrl
+          curl -fsS http://localhost:8000/api/v1/health/ > /dev/null
 
       - name: Run public site
         run: |
@@ -187,21 +194,13 @@ jobs:
           docker compose logs site
           exit 1
 
-      - name: Extract built frontend assets from Docker image
-        run: |
-          rm -rf qm/static/dist/
-          id=$(docker create $IMAGE_NAME)
-          docker cp "$id:/questmaster/qm/static/dist" - > /tmp/dist.tar
-          docker rm "$id"
-          tar --no-same-permissions -xf /tmp/dist.tar -C qm/static/
-
       - name: Run tests with coverage
         run: |
           docker compose run \
             --rm \
             --volume "$(pwd)":/github/workspace \
             --workdir /github/workspace \
-            app-test \
+            back-test \
             python -m pytest tests/ \
               --drop-db \
               --cov core --cov qm \
@@ -244,7 +243,6 @@ jobs:
           DISCORD_CLIENT_ID=0
           DISCORD_CLIENT_SECRET=e2e
           DISCORD_BOT_TOKEN=e2e
-          DISCORD_REDIRECT_URI=http://localhost:8100/callback/
           DISCORD_GUILD_ID=0
           DISCORD_GM_ROLE_ID=e2e-gm-role
           DISCORD_ADMIN_ROLE_ID=e2e-admin-role
@@ -265,7 +263,7 @@ jobs:
         run: docker load -i app-image.tar
 
       - name: Start the E2E stack
-        run: $COMPOSE up -d --no-build --wait --wait-timeout 120 app || ($COMPOSE logs app; exit 1)
+        run: $COMPOSE up -d --no-build --wait --wait-timeout 120 front || ($COMPOSE logs back front; exit 1)
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
@@ -291,9 +289,9 @@ jobs:
             test-results/e2e/
           retention-days: 7
 
-      - name: App logs
+      - name: Back and front logs
         if: ${{ failure() }}
-        run: $COMPOSE logs app
+        run: $COMPOSE logs back front
 
       - name: Shut down containers
         if: ${{ always() }}
@@ -335,11 +333,11 @@ jobs:
       - name: Load Docker images
         run: docker load -i app-image.tar
 
-      # Both images (QuestMaster and the public site) share one version: they
-      # are built from the same commit and the same `core/` package.
+      # The images (QuestMaster's API and front, the public site) share one
+      # version: they are built from the same commit.
       - name: Push latest images
         run: |
-          for image in $IMAGE_NAME $SITE_IMAGE_NAME; do
+          for image in $IMAGE_NAME $FRONT_IMAGE_NAME $SITE_IMAGE_NAME; do
             docker tag $image $image:latest
             docker push $image:latest
           done
@@ -347,7 +345,7 @@ jobs:
       - name: Push release tags
         if: needs.release.outputs.release_created == 'true'
         run: |
-          for image in $IMAGE_NAME $SITE_IMAGE_NAME; do
+          for image in $IMAGE_NAME $FRONT_IMAGE_NAME $SITE_IMAGE_NAME; do
             docker tag $image $image:${{ needs.release.outputs.tag_name }}
             docker push $image:${{ needs.release.outputs.tag_name }}
           done

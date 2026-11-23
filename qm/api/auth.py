@@ -14,8 +14,8 @@ Provides token encode/decode, the auth decorators, and the auth endpoints:
   claim (RFC 8693's actor), read by ``/users/me/`` and the logs.
 
 The refresh cookie is ``HttpOnly``, ``SameSite=Strict`` and scoped to
-``/api/v1/auth/`` (``core.web.refresh_cookie``; the Jinja login sets it too). Its endpoints are CSRF-exempt like the rest of the API but
-check the ``Origin`` header instead (``SameSite`` alone does not help:
+``/api/v1/auth/`` (``core.web.refresh_cookie``). Its endpoints check the
+``Origin`` header in place of a CSRF token (``SameSite`` alone does not help:
 club-jdr.fr subdomains are the same site). Refresh-token rules live in
 ``core.services.api_auth``.
 """
@@ -143,9 +143,9 @@ def _mint_token(user, impersonator=None) -> dict:
 def _authenticate_request(*, required: bool = True) -> None:
     """Authenticate the current request from its JWT Bearer token.
 
-    The API is JWT-only: the QuestMaster session cookie is never read, so the
-    CSRF-exempt endpoints cannot be driven by a cookie-carrying cross-site (or
-    same-site, cross-subdomain) request. Populates ``g.current_user`` with the
+    The API is JWT-only: no session cookie is ever read, so its endpoints
+    cannot be driven by a cookie-carrying cross-site (or same-site,
+    cross-subdomain) request. Populates ``g.current_user`` with the
     JWT payload (``sub``, ``is_gm``, ``is_admin``, ``is_player``).
 
     Args:

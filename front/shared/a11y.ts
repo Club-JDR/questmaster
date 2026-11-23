@@ -9,7 +9,7 @@ import type { Router } from "vue-router";
 
 export const APP_NAME = "QuestMaster";
 
-/** The page title, Jinja-style: "QuestMaster - <page>". */
+/** The page title: "QuestMaster - <page>". */
 export function pageTitle(title: string | undefined): string {
   return title ? `${APP_NAME} - ${title}` : APP_NAME;
 }

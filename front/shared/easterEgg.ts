@@ -1,6 +1,5 @@
 /**
- * Konami code easter egg (↑ ↑ ↓ ↓ ← → ← → B A), on the Vue front and the
- * Jinja error pages (assets/js/main.js).
+ * Konami code easter egg (↑ ↑ ↓ ↓ ← → ← → B A).
  *
  * Plays one random effect starring an item from the club illustration
  * (artwork by Melchior Ascaride): the d20 crashing into the screen, the car

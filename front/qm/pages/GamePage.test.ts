@@ -21,7 +21,7 @@ vi.mock("@shared/api/client", async (importOriginal) => ({
   apiSend: (...args: unknown[]) => apiSend(...args),
 }));
 vi.mock("@shared/composables/useSession", () => ({
-  LOGIN_URL: "/login/",
+  loginUrl: (next: string) => `/login/?next=${next}`,
   useSession: () => ({ session, ready: Promise.resolve() }),
 }));
 
@@ -143,7 +143,7 @@ describe("GamePage", () => {
 
     expect(wrapper.find("h1").text()).toBe("La Nuit des Dés");
     expect(wrapper.html()).toContain("<strong>Gras</strong>");
-    expect(wrapper.find('a[href="/login/"]').text()).toContain("Connectez-vous");
+    expect(wrapper.find('a[href^="/login/"]').text()).toContain("Connectez-vous");
     expect(wrapper.find("#actionsPanel").exists()).toBe(false);
     expect(wrapper.find("#event-list").exists()).toBe(false);
     expect(document.title).toContain("La Nuit des Dés");

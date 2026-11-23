@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** What the last admin action did (the Jinja flash), announced politely. */
+/** What the last admin action did, announced politely. */
 import type { ActionStatus } from "../../admin/lists";
 
 defineProps<{ status: ActionStatus | null }>();

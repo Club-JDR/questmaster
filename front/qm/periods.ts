@@ -17,8 +17,7 @@ export const PERIODS: { key: Period; label: string }[] = [
  * The period a query string asks for.
  *
  * @param query - The route's query.
- * @returns The requested period; the default (`all`) when absent or unknown,
- *   as on the Jinja pages.
+ * @returns The requested period; the default (`all`) when absent or unknown.
  */
 export function parsePeriod(query: LocationQuery): Period {
   const requested = query.period;

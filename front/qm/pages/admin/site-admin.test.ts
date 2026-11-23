@@ -28,7 +28,7 @@ vi.mock("@shared/composables/useSession", () => ({
   useSession: () => ({ session, ready: Promise.resolve() }),
 }));
 vi.mock("@shared/config", () => ({
-  frontConfig: () => ({ version: "2.0.0", siteUrl: "https://club-jdr.fr", flashes: [] }),
+  frontConfig: () => ({ version: "2.0.0", siteUrl: "https://club-jdr.fr" }),
 }));
 // EasyMDE needs CodeMirror, which jsdom cannot run: a plain textarea stands in.
 vi.mock("../../components/forms/MarkdownEditor.vue", () => ({

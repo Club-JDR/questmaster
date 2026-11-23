@@ -1,6 +1,6 @@
 /**
- * QuestMaster's menus, as in `qm/templates/base.j2`: same entries, same
- * "disabled until logged in / GM" rules (`navigation.parity.json` checks both).
+ * QuestMaster's menus, and their "disabled until logged in / GM" rules
+ * (`navigation.menus.json` lists what each profile gets).
  */
 
 import type { Schemas } from "@shared/api/client";

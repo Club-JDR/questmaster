@@ -3,7 +3,7 @@
  * "Mes parties"): read from the URL's query string, written back to it, and
  * turned into a `GET /games/` query.
  *
- * The query string keeps the Jinja search form's format (`?open=on&16%2B=on
+ * The query string keeps a plain HTML form's format (`?open=on&16%2B=on
  * &system=3&page=2`), so existing links and bookmarks still work. A group left
  * at its defaults is not written: the URL only carries what the visitor changed.
  */
@@ -33,7 +33,7 @@ export interface GameFilters {
   page: number;
 }
 
-/** What each list shows when the visitor picked nothing (the Jinja views' defaults). */
+/** What each list shows when the visitor picked nothing. */
 export function defaultFilters(kind: GameListKind): GameFilters {
   const mine = kind === "gm" || kind === "player";
   return {
@@ -109,7 +109,7 @@ export function filtersToQuery(filters: GameFilters, kind: GameListKind): Record
     [filters.restriction, defaults.restriction],
   ];
   for (const [picked, fallback] of groups) {
-    // An empty group means "the defaults", like an unchecked Jinja form.
+    // An empty group means "the defaults", like an unchecked HTML form.
     if (picked.length && !sameSet(picked, fallback)) for (const key of picked) query[key] = "on";
   }
   if (filters.page > 1) query.page = String(filters.page);

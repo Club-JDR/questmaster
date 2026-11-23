@@ -10,7 +10,7 @@ import { RouterLink, useRoute } from "vue-router";
 import { apiGet, apiPost } from "@shared/api/client";
 import { pageTitle } from "@shared/a11y";
 import LoadStatus from "@shared/components/LoadStatus.vue";
-import { LOGIN_URL, useSession } from "@shared/composables/useSession";
+import { loginUrl, useSession } from "@shared/composables/useSession";
 import { useResource } from "@shared/composables/useResource";
 
 type Role = "player" | "gm";
@@ -117,7 +117,7 @@ const searchUrl = computed(() => `/annonces/?system=${systemId.value}`);
             </div>
           </div>
 
-          <!-- Sanitized server-side (core/web/markdown.py), like the Jinja `markdown` filter. -->
+          <!-- Sanitized server-side (core/web/markdown.py). -->
           <div
             v-if="page.data.value.system.description_html"
             class="prose prose-sm max-w-none leading-relaxed mt-4"
@@ -189,7 +189,7 @@ const searchUrl = computed(() => `/annonces/?system=${systemId.value}`);
       <div v-else-if="session.status === 'anonymous'" role="alert" class="alert alert-info text-sm">
         <i class="ph ph-info" aria-hidden="true"></i>
         <span
-          ><a :href="LOGIN_URL" class="link font-semibold">Connectez-vous</a> pour déclarer votre
+          ><a :href="loginUrl(route.fullPath)" class="link font-semibold">Connectez-vous</a> pour déclarer votre
           intérêt.</span
         >
       </div>

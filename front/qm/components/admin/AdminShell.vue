@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The admin layout (`admin/base.html`): the sidebar of the sections the user
+ * The admin layout: the sidebar of the sections the user
  * may open, and the page. The page is only rendered once the session is known
  * and lets the user in (`meta.admin`), so a refused page never calls the API;
  * the API checks every call again.

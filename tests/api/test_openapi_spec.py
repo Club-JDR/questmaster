@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from openapi_spec_validator import OpenAPIV30SpecValidator, OpenAPIV31SpecValidator
 
 SPEC_PATH = Path(__file__).resolve().parents[2] / "docs" / "api" / "openapi.yml"
 API_PREFIX = "/api/v1"
@@ -20,6 +21,14 @@ HTTP_METHODS = {"get", "post", "put", "patch", "delete"}
 def spec():
     """The parsed OpenAPI document."""
     return yaml.safe_load(SPEC_PATH.read_text(encoding="utf-8"))
+
+
+def test_spec_is_structurally_valid(spec):
+    """The document follows the OpenAPI specification it declares."""
+    v31 = spec["openapi"].startswith("3.1")
+    validator = OpenAPIV31SpecValidator if v31 else OpenAPIV30SpecValidator
+    errors = [f"{list(e.absolute_path)}: {e.message}" for e in validator(spec).iter_errors()]
+    assert errors == []
 
 
 def _normalise(path: str) -> str:

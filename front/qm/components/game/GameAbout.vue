@@ -40,7 +40,7 @@ const hasClassification = computed(() => Object.keys(classification.value).lengt
   <div class="card bg-base-100 shadow-md overflow-hidden">
     <div class="card-body p-4">
       <h2 class="sr-only">Description</h2>
-      <!-- Sanitized server-side (core/web/markdown.py), like the Jinja `markdown` filter. -->
+      <!-- Sanitized server-side (core/web/markdown.py). -->
       <div
         v-if="game.description_html"
         class="prose prose-sm max-w-none leading-relaxed"

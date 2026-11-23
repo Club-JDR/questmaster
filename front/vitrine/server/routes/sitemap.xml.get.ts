@@ -1,4 +1,4 @@
-/** The XML sitemap of indexable public content (Flask `sitemap.xml.j2`). */
+/** The XML sitemap of indexable public content. */
 import { joinURL } from "ufo";
 
 interface SitemapEntry {

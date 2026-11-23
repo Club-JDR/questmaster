@@ -1,22 +1,23 @@
 <script setup lang="ts">
 /** QuestMaster's header: the club header with the app's menus, theme toggle and user menu. */
 import { computed, onMounted, ref } from "vue";
-import { RouterLink } from "vue-router";
+import { RouterLink, useRoute } from "vue-router";
 
 import { apiGet, type Schemas } from "@shared/api/client";
 import ClubHeader from "@shared/components/ClubHeader.vue";
-import { LOGIN_URL, LOGOUT_URL, logout, useSession } from "@shared/composables/useSession";
+import { loginUrl, logout, useSession } from "@shared/composables/useSession";
 
 import { visibleGroups } from "../admin/sections";
 import { buildMenus, showsAdmin } from "../navigation";
 import NavEntries from "./NavEntries.vue";
 import ThemeToggle from "./ThemeToggle.vue";
 
+const route = useRoute();
 const { session } = useSession();
 const user = computed(() => session.user as Schemas["User"] | null);
 const activeEvents = ref<Schemas["SpecialEvent"][]>([]);
 
-// Active events are listed to everyone, as in base.j2; the menu works without them.
+// Active events are listed to everyone; the menu works without them.
 onMounted(async () => {
   try {
     activeEvents.value = (await apiGet("/special-events/")).filter((event) => event.active);
@@ -92,14 +93,14 @@ const userMenuOpen = ref(false);
               ><i class="ph ph-sliders-horizontal" aria-hidden="true"></i> Mes préférences</RouterLink
             >
           </li>
-          <li><a :href="LOGOUT_URL" @click.prevent="logout">Me déconnecter</a></li>
+          <li><button type="button" @click="logout">Me déconnecter</button></li>
         </ul>
       </div>
       <a
         v-else-if="session.status === 'anonymous'"
         id="loginButton"
         data-tour="nav-login"
-        :href="LOGIN_URL"
+        :href="loginUrl(route.fullPath)"
         class="btn btn-sm btn-orange"
         >Me connecter</a
       >

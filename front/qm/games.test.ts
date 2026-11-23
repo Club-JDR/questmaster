@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { apiQuery, defaultFilters, filtersToQuery, isFiltered, parseFilters } from "./games";
 
 describe("parseFilters", () => {
-  it("reads the Jinja search form's query string", () => {
+  it("reads the search form's query string", () => {
     const filters = parseFilters(
       { name: " dragon ", system: "3", vtt: "x", closed: "on", "16+": "on", page: "2" },
       "all",

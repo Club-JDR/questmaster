@@ -1,8 +1,7 @@
 /**
- * Pages migrated to the Vue front. Flask serves the shell for exactly these
- * paths (`FRONT_PATHS` in qm/views/front.py, kept in sync by
- * tests/views/test_front.py): same URLs as the Jinja pages they replace.
- * A path parameter is `:name(\\d+)` here and `<int:name>` there.
+ * QuestMaster's pages. Game URLs live in Discord embeds and bookmarks: a path
+ * never changes without a redirect. `/calendrier/widget/` is not here: it is a
+ * standalone page (`calendrier/widget/index.html`).
  */
 
 import type { RouteRecordRaw } from "vue-router";
@@ -135,7 +134,7 @@ export const routes: RouteRecordRaw[] = [
     component: () => import("./pages/DiscordCommandsPage.vue"),
     meta: { title: "Commandes Discord" },
   },
-  // ── Admin (in the admin shell, `meta.admin`; sections still on Jinja are plain links) ──
+  // ── Admin (in the admin shell, `meta.admin`) ──
   {
     path: "/admin/",
     name: "admin",
@@ -413,5 +412,11 @@ export const routes: RouteRecordRaw[] = [
     name: "admin-charte",
     component: () => import("./pages/admin/CharteAdminPage.vue"),
     meta: { title: "Charte graphique – Admin", requiresAuth: true, admin: { permission: "site.edit" } },
+  },
+  {
+    path: "/:pathMatch(.*)*",
+    name: "not-found",
+    component: () => import("./pages/NotFoundPage.vue"),
+    meta: { title: "Page introuvable" },
   },
 ];

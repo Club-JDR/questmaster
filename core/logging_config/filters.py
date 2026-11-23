@@ -6,7 +6,7 @@ import os
 import re
 
 # Third-party imports
-from flask import g, has_request_context, request, session
+from flask import g, has_request_context, request
 
 #: Environment variables whose values must never appear in a log line.
 SECRET_ENV_VARS = (
@@ -33,8 +33,8 @@ class ContextFilter(logging.Filter):
     """Inject Flask request context fields onto every log record.
 
     Adds ``trace_id`` (from ``g``), ``user_id``/``username`` (who performed
-    the action: the API request's access token, else the Jinja session) and
-    ``endpoint`` (from the request) so formatters and the database handler can
+    the action: the request's access token, if any) and ``endpoint`` (from the
+    request) so formatters and the database handler can
     emit structured fields. Outside a request context the fields are set to
     ``None`` so format strings never raise.
 
@@ -72,9 +72,6 @@ class ContextFilter(logging.Filter):
                 record.username = claims.get("username")
                 record.impersonator_id = actor.get("sub")
                 record.impersonator_username = actor.get("username")
-            else:
-                record.user_id = session.get("user_id")
-                record.username = session.get("username")
         return True
 
 

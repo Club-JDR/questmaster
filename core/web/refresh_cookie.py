@@ -1,9 +1,8 @@
-"""The API refresh-token cookie, shared by the API auth endpoints and the Jinja login.
+"""The API refresh-token cookie of the browser sessions.
 
 ``HttpOnly``, ``SameSite=Strict`` and scoped to ``/api/v1/auth/``: only the
 refresh/logout endpoints ever receive it. ``__Secure-`` prefixed when Secure.
-Set by the API's Discord login callback and, while the Jinja pages and the Vue
-front coexist, by the Jinja login too (one Discord login opens both sessions).
+Set by the API's Discord login callback.
 """
 
 from flask import Response, current_app

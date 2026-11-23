@@ -1,18 +1,12 @@
 <script setup lang="ts">
 /**
- * The messages a Jinja route flashed before redirecting here (base.j2's flash
- * block): shown on the page the redirect landed on, dismissible, gone once the
- * visitor moves to another page. The front's own (`flashOnNextPage`) show up
- * after the next navigation.
+ * Messages queued for the page being entered (`flashOnNextPage`): dismissible,
+ * gone once the visitor moves to another page.
  */
 import { onBeforeUnmount, ref } from "vue";
 import { START_LOCATION, useRouter } from "vue-router";
 
-import type { Flash } from "@shared/config";
-
-import { takePendingFlashes } from "../flash";
-
-const props = defineProps<{ flashes: Flash[] }>();
+import { takePendingFlashes, type Flash } from "../flash";
 
 const STYLES: Record<string, { alert: string; icon: string }> = {
   danger: { alert: "alert-error", icon: "ph-x-circle" },
@@ -26,11 +20,13 @@ function styled(flashes: Flash[]) {
   return flashes.map((flash) => ({ ...flash, id: nextId++, ...(STYLES[flash.category] ?? INFO) }));
 }
 
-const shown = ref(styled(props.flashes));
+const shown = ref<ReturnType<typeof styled>>([]);
 
-// The first navigation is the page load the messages are for (the app mounts before it).
-const stop = useRouter().afterEach((to, from) => {
-  if (from !== START_LOCATION && to.path !== from.path) shown.value = styled(takePendingFlashes());
+// The first navigation counts (a refused login comes back on a page load): the app
+// mounts before it ends.
+const stop = useRouter().afterEach((to, from, failure) => {
+  if (failure) return;
+  if (from === START_LOCATION || to.path !== from.path) shown.value = styled(takePendingFlashes());
 });
 onBeforeUnmount(stop);
 

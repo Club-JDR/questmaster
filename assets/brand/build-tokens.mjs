@@ -8,7 +8,7 @@
  *   - assets/brand/generated/daisyui-themes.css the light/dark
  *     `@plugin "daisyui/theme"` blocks, values resolved to oklch literals;
  *   - assets/public/brand/tokens.json           resolved tokens (oklch + hex)
- *     and measured contrast pairs, served at /static/dist/brand/tokens.json by
+ *     and measured contrast pairs, served at /brand/tokens.json by
  *     every app and read by QuestMaster's "Charte graphique" admin page.
  *
  * Every run measures the contrast pairs (WCAG 2.2 relative luminance), plus

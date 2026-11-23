@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
- * Club JDR shared header: the Vue twin of `core/web/templates/club/_header.j2`
- * (same markup and classes; styles in assets/brand/components.css). Always on
+ * Club JDR shared header (styles in assets/brand/components.css). Always on
  * the fixed "nuit" theme. Slots: `wordmark`, `nav` and `mobile` (<li> menu
  * items), `actions` (controls next to the burger).
  *
@@ -24,14 +23,14 @@ withDefaults(
     brandId: undefined,
     overlay: false,
     navPosition: "center",
-    logoSrc: "/static/dist/brand/logo-256.webp",
+    logoSrc: "/brand/logo-256.webp",
   },
 );
 
 const LABEL = "Navigation principale";
 const root = ref<HTMLElement | null>(null);
 
-// Close an open <details> menu when clicking elsewhere (as main.js does on Jinja pages).
+// Close an open <details> menu when clicking elsewhere.
 function closeMenus(event: MouseEvent): void {
   root.value?.querySelectorAll<HTMLDetailsElement>("details[open]").forEach((details) => {
     if (!details.contains(event.target as Node)) details.removeAttribute("open");

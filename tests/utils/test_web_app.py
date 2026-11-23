@@ -1,4 +1,4 @@
-"""Tests for the base Flask app shared by QuestMaster and the public site."""
+"""Tests for the base Flask app."""
 
 from unittest.mock import MagicMock
 
@@ -15,13 +15,12 @@ def test_base_app_shared_configuration():
     app = create_base_app(__name__)
 
     assert app.url_map.strict_slashes is False
-    assert app.jinja_env.autoescape is True
+    # No pages here: the fronts serve their own files.
+    assert app.static_folder is None
     assert app.config["SITE_BASE_URL"]
     assert isinstance(app.wsgi_app, ProxyFix)
-    # Shared club macros are on the template search path.
-    assert app.jinja_env.get_template("club/_header.j2")
-    # Database, cache and CSRF protection come with every app.
-    assert {"sqlalchemy", "cache", "csrf"} <= set(app.extensions)
+    # Database and cache come with every app.
+    assert {"sqlalchemy", "cache"} <= set(app.extensions)
 
 
 def test_base_app_tags_responses_with_a_trace_id():
@@ -42,7 +41,6 @@ def test_base_app_tags_responses_with_a_trace_id():
 def test_only_upload_endpoints_accept_large_bodies(path, status):
     app = create_base_app(__name__, upload_endpoints=frozenset({"upload"}))
     app.config.update(MAX_CONTENT_LENGTH=1_000, MEDIA_MAX_UPLOAD_BYTES=100_000)
-    app.config["WTF_CSRF_ENABLED"] = False
 
     @app.route("/upload", methods=["POST"])
     def upload():

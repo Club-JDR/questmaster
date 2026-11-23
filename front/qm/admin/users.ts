@@ -6,7 +6,7 @@
 import { fromNaiveUtc, fromParisInput, toParisInput } from "@shared/format";
 
 /**
- * The date shown in the users list (the Jinja `%Y-%m-%d`), in Paris time.
+ * The date shown in the users list (YYYY-MM-DD), in Paris time.
  *
  * @param stored - `not_player_as_of` as the API sends it.
  * @returns E.g. "2026-11-22".

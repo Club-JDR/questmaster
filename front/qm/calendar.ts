@@ -1,7 +1,4 @@
-/**
- * The club calendar's FullCalendar options (as in `assets/js/calendar.js`,
- * which still drives the embeddable widget `/calendrier/widget/`).
- */
+/** The club calendar's data and layout rules (rendering: `calendarView.ts`). */
 
 import { apiGet, type Schemas } from "@shared/api/client";
 
@@ -18,6 +15,12 @@ export function layoutFor(mobile: boolean) {
       ? { left: "prev,next", center: "title", right: "listMonth" }
       : { left: "prev,next today", center: "title", right: "dayGridMonth,listMonth" },
   };
+}
+
+/** A visible range, as FullCalendar gives it. */
+export interface CalendarRange {
+  startStr: string;
+  endStr: string;
 }
 
 export interface CalendarEntry {
@@ -49,10 +52,7 @@ export function toEntry(event: Schemas["CalendarEvent"]): CalendarEntry {
  * @param range - The visible range, as FullCalendar gives it.
  * @returns The range's sessions as calendar entries.
  */
-export async function fetchEntries(range: {
-  startStr: string;
-  endStr: string;
-}): Promise<CalendarEntry[]> {
+export async function fetchEntries(range: CalendarRange): Promise<CalendarEntry[]> {
   const events = await apiGet("/calendar/events/", {}, { start: range.startStr, end: range.endStr });
   return events.map(toEntry);
 }

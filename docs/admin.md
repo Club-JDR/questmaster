@@ -26,7 +26,7 @@ shell's sidebar list the sections the user may open.
 ## Sections
 
 Sections are grouped by domain in the header's menu, the sidebar and on the dashboard
-(`front/qm/admin/sections.json`; `tests/views/test_admin_sections.py` checks each is a front
+(`front/qm/admin/sections.json`; `tests/test_admin_sections.py` checks each is a front
 page gated by a known capability). A section is a path, highlighted on its own pages and below them. The capability column is what
 unlocks a section for a delegated user (— = admins only).
 
@@ -46,7 +46,7 @@ unlocks a section for a delegated user (— = admins only).
 | Site | Pages | `/admin/site/pages/` | `site.edit` | Public site pages (one level of sub-pages), with redirections at `/admin/site/redirects/` (see [Public site content](#public-site-content)) |
 | Site | Actualités | `/admin/site/posts/` | `site.edit` | Public site news articles |
 | Site | Médiathèque | `/admin/media/` | `media.upload` | Upload, describe and delete images and PDFs used by the site, systems and VTTs ( `POST /api/v1/media/`, multipart) |
-| Site | Charte graphique | `/admin/charte/` | `site.edit` | Read-only Club JDR design system reference: palette, fonts, live light/dark theme samples, measured contrast pairs, frosted surfaces, logos (reads `/static/dist/brand/tokens.json`) |
+| Site | Charte graphique | `/admin/charte/` | `site.edit` | Read-only Club JDR design system reference: palette, fonts, live light/dark theme samples, measured contrast pairs, frosted surfaces, logos (reads `/brand/tokens.json`) |
 | Système | Permissions | `/admin/permissions/` | `permissions.manage` | Grant/revoke granular admin capabilities to Discord roles or users (RBAC, see below) |
 | Système | Paramètres | `/admin/settings/` | — | Runtime configuration overrides and operational settings (see below) |
 | Système | Audit des annonces | `/admin/game-events/` | `game_event.view` | Read-only game audit trail (most recent events, Paris time), searched by action, description, game slug or user; each row links to the game |
@@ -109,8 +109,8 @@ individual capabilities (RBAC grants) cannot start one, no matter what they're g
   admin role) revokes the view-as session and opens a new session of the admin's own.
 - **While it lasts**, each refresh (every 15 minutes at most) checks the *admin* is still an
   admin and a player; otherwise the view-as session is revoked (`NOT_AN_ADMIN`).
-- **Logging out** while impersonating ends the whole session (`POST /api/v1/auth/logout/`
-  then the Jinja `/logout/`), rather than restoring the admin.
+- **Logging out** while impersonating ends the whole session (`POST /api/v1/auth/logout/`),
+  rather than restoring the admin.
 
 ### Audit trail
 
@@ -126,8 +126,7 @@ impersonation shows a "via *{admin}*" badge next to the acting user.
 
 Implemented in `UserService.validate_impersonation_target` (validation only — target exists,
 no self-impersonation) and `ApiAuthService.start_impersonation`/`stop_impersonation` (the
-session swap); the front's side is `ViewAsButton.vue` and `ViewAsBanner.vue`. The Jinja
-session never impersonates: the admin pages still on Jinja show the admin.
+session swap); the front's side is `ViewAsButton.vue` and `ViewAsBanner.vue`.
 
 ## Channel Categories
 

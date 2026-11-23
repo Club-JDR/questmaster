@@ -332,7 +332,7 @@ export async function apiLogout(): Promise<void> {
   try {
     await fetch(`${API_ROOT}/auth/logout/`, { method: "POST", credentials: "same-origin" });
   } catch {
-    // Offline or refused: the Jinja logout clears the cookie anyway.
+    // Offline: the cookie stays, the next page load tells the session is still open.
   }
   resetSession();
 }

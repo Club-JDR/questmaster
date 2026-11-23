@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The club's design system reference (`/admin/charte/`, `site.edit`): the
- * resolved tokens of the build (`/static/dist/brand/tokens.json`) with live
+ * resolved tokens of the build (`/brand/tokens.json`) with live
  * samples of the theme components. Swatches are decorative (`aria-hidden`):
  * every colour is also given as text.
  */
@@ -64,7 +64,7 @@ function frostPair(theme: ThemeTokens, fg: string, surface: string) {
           régénérer les fichiers.
         </p>
         <p>
-          Version machine : <a class="link" href="/static/dist/brand/tokens.json">tokens.json</a>. En CSS, utilisez
+          Version machine : <a class="link" href="/brand/tokens.json">tokens.json</a>. En CSS, utilisez
           <code>var(--cj-…)</code> plutôt qu'une valeur en dur.
         </p>
       </div>
@@ -393,10 +393,10 @@ function frostPair(theme: ThemeTokens, fg: string, surface: string) {
         <li v-for="logo in LOGOS" :key="logo.file" class="card bg-base-100 border border-base-300">
           <div class="card-body p-4 items-center text-center gap-2">
             <div class="rounded-box bg-[var(--cj-nuit)] p-3">
-              <img :src="`/static/dist/brand/${logo.file}`" alt="" :width="logo.size" :height="logo.size" />
+              <img :src="`/brand/${logo.file}`" alt="" :width="logo.size" :height="logo.size" />
             </div>
-            <a class="link font-semibold" :href="`/static/dist/brand/${logo.file}`" download>{{ logo.label }}</a>
-            <span class="text-xs font-mono text-base-content/70">/static/dist/brand/{{ logo.file }}</span>
+            <a class="link font-semibold" :href="`/brand/${logo.file}`" download>{{ logo.label }}</a>
+            <span class="text-xs font-mono text-base-content/70">/brand/{{ logo.file }}</span>
           </div>
         </li>
       </ul>

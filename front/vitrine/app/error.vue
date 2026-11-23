@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The French error pages (Flask `404.j2` and `500.j2`), in the site's frame.
+ * The French error pages, in the site's frame.
  * Their links reload the page, leaving the error state behind.
  */
 import type { NuxtError } from "#app";

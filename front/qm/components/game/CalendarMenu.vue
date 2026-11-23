@@ -1,8 +1,7 @@
 <script setup lang="ts">
 /**
  * "Add to my agenda" for one session: Google Agenda and Outlook.com links, or
- * an `.ics` file (Apple Calendar, desktop Outlook, any other agenda). Replaces
- * the add-to-calendar-button widget the Jinja page loaded from a CDN.
+ * an `.ics` file (Apple Calendar, desktop Outlook, any other agenda).
  */
 import { computed } from "vue";
 

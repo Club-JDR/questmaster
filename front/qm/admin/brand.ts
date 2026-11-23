@@ -1,7 +1,7 @@
 /**
  * The club's design tokens as the build resolves them
  * (`assets/brand/tokens.json` → `assets/brand/build-tokens.mjs` →
- * `/static/dist/brand/tokens.json`), shown by the "Charte graphique".
+ * `/brand/tokens.json`), shown by the "Charte graphique".
  */
 
 export interface TokenColor {
@@ -69,7 +69,7 @@ export interface DesignTokens {
 }
 
 /** Where the build puts the resolved tokens (a static file, not the API). */
-export const TOKENS_URL = "/static/dist/brand/tokens.json";
+export const TOKENS_URL = "/brand/tokens.json";
 
 /** The glass surfaces of a theme's frost table, in column order. */
 export const FROST_SURFACES = ["verre", "voile", "zébrage"] as const;
@@ -93,7 +93,7 @@ export function ratio(value: number): string {
   return `${value.toFixed(2)}:1`;
 }
 
-/** A frost opacity as a percentage ("85"), without trailing zeros (Jinja's `%g`). */
+/** A frost opacity as a percentage ("85"), without trailing zeros. */
 export function percent(value: number): string {
   return String(Number((value * 100).toFixed(4)));
 }

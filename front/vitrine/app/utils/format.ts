@@ -1,5 +1,5 @@
 /**
- * French dates for the public site, like QuestMaster's Jinja filters:
+ * French dates for the public site:
  * always in the club's time zone, names independent of the runtime's locale
  * data (same lists as `core/utils/dates.py`).
  */

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-/** The page shell: base.j2's layout (backdrop, skip link, header, main, footer). */
-import { ref } from "vue";
+/** The page shell: backdrop, skip link, header, main, footer. */
+import { onBeforeUnmount, ref } from "vue";
+import { useRouter } from "vue-router";
 
 import { frontConfig } from "@shared/config";
 
@@ -8,10 +9,25 @@ import AdminShell from "./components/admin/AdminShell.vue";
 import AppBackdrop from "./components/AppBackdrop.vue";
 import AppHeader from "./components/AppHeader.vue";
 import FlashMessages from "./components/FlashMessages.vue";
+import PageLoadError from "./components/PageLoadError.vue";
 import ViewAsBanner from "./components/ViewAsBanner.vue";
 
 const config = frontConfig();
 const announcement = ref("");
+
+// The page whose code could not be loaded, until another one is reached.
+const failedPage = ref<string | null>(null);
+const router = useRouter();
+const stops = [
+  router.onError((error, to) => {
+    console.error(`Page ${to.fullPath} failed to load`, error);
+    failedPage.value = to.fullPath;
+  }),
+  router.afterEach((_to, _from, failure) => {
+    if (!failure) failedPage.value = null;
+  }),
+];
+onBeforeUnmount(() => stops.forEach((stop) => stop()));
 
 /** Write to the polite live region (route changes, see @shared/a11y). */
 function announce(message: string): void {
@@ -33,9 +49,10 @@ defineExpose({ announce });
   </a>
   <AppHeader />
   <ViewAsBanner />
-  <FlashMessages :flashes="config.flashes" />
+  <FlashMessages />
   <main id="main-content" tabindex="-1" class="container mx-auto p-4 min-h-screen">
-    <RouterView v-slot="{ Component, route }">
+    <PageLoadError v-if="failedPage" :target="failedPage" />
+    <RouterView v-else v-slot="{ Component, route }">
       <AdminShell v-if="route.meta.admin">
         <component :is="Component" />
       </AdminShell>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * A game's card (`game_card.j2`): full-bleed image, name and player count on
+ * A game's card: full-bleed image, name and player count on
  * top, GM / system / date / public on a dark panel below. The whole card links
  * to the game's page. A special event tints the border, the top gradient and
  * its badge with the event's colour.

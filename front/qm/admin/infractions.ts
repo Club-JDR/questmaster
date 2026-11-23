@@ -8,7 +8,7 @@ import { toParisInput } from "@shared/format";
 
 export type Infraction = Schemas["Infraction"];
 
-/** Severity → label, in the Jinja order (note, reminder, warning). */
+/** Severity → label, in display order (note, reminder, warning). */
 export const SEVERITY_LABELS: Record<number, string> = {
   0: "Note",
   1: "Rappel à l'ordre",

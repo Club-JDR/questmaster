@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The game lists (`games.j2`): every announcement (`/annonces/`, refreshed
- * every 10 s like the Jinja page), a special event's (`/annonces/evenement/<id>/`),
+ * The game lists: every announcement (`/annonces/`, refreshed
+ * every 10 s), a special event's (`/annonces/evenement/<id>/`),
  * "Mes annonces" (as GM) and "Mes parties" (as player). Which one comes from
  * the route's `meta.gameList`; the filters live in the query string.
  */

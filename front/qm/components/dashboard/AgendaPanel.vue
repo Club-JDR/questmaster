@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * "Mon agenda" (`dashboard_panels.j2`): the latest past sessions, then the
+ * "Mon agenda": the latest past sessions, then the
  * next ones, each linking to its game. The dates come formatted (French,
  * Europe/Paris) from the API.
  */

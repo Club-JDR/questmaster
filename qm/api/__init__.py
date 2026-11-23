@@ -1,25 +1,19 @@
 """QuestMaster REST API blueprint factory.
 
-Creates the ``/api/v1/`` blueprint, registers sub-blueprints, and
-exempts the API from CSRF protection (Bearer tokens are used instead
-of cookies; the cookie-authenticated refresh/logout endpoints check
-``Origin`` instead, see ``qm.api.auth``).
-
-JSON error handling lives in ``qm.api.errors``, registered on this
-blueprint: ``qm/api`` never imports ``qm.views`` (and vice versa, except the
-registration in ``qm/views/__init__.py``).
+Creates the ``/api/v1/`` blueprint and registers its sub-blueprints. No CSRF
+token: requests carry a Bearer token, never a session cookie; the
+cookie-authenticated auth endpoints check ``Origin`` instead (see
+``qm.api.auth``). JSON error handling (``qm.api.errors``) is app-wide.
 """
 
 from flask import Blueprint
 
-from core.extensions import csrf
 from qm.api.admin_games import admin_games_bp
 from qm.api.audit import audit_bp
 from qm.api.auth import auth_bp
 from qm.api.dashboard import dashboard_bp
 from qm.api.discord_admin import discord_admin_bp
 from qm.api.discord_messages import discord_messages_bp
-from qm.api.errors import register_error_handlers
 from qm.api.game_page import game_page_bp
 from qm.api.games import games_bp
 from qm.api.health import health_bp
@@ -72,14 +66,8 @@ def create_api_blueprint() -> Blueprint:
         Configured Flask Blueprint mounted at ``/api/v1``.
     """
     api_bp = Blueprint("api", __name__, url_prefix="/api/v1")
-    register_error_handlers(api_bp)
 
     for sub_blueprint in SUB_BLUEPRINTS:
         api_bp.register_blueprint(sub_blueprint)
-        # The API is JWT-only (``_authenticate_request`` never reads the session
-        # cookie), so it needs no CSRF token. Exempting the parent blueprint does
-        # not cover its nested ones (Flask-WTF matches ``request.blueprint``, the
-        # nested blueprint's dotted name), so each sub-blueprint is exempted.
-        csrf.exempt(sub_blueprint)
 
     return api_bp

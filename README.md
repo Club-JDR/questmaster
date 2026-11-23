@@ -15,30 +15,29 @@ The repository also hosts the club's public site ([club-jdr.fr](https://club-jdr
 ## Project structure
 
 ```text
-assets/               # Frontend source (CSS, JS entry points — built by Vite)
+assets/               # Design tokens, stylesheets and public images of the fronts
 core/                 # Shared domain, reusable by every Flask app
   models/             #   SQLAlchemy models with serialization support
   repositories/       #   Data access layer (queries, generic CRUD)
   services/           #   Business logic layer (transactions, validation)
   client/             #   External service clients (Discord API)
   utils/              #   Flask-free helpers (embeds, form parsers, filters, French dates, media URLs)
-  web/                #   Shared Flask helpers (base app, assets, markdown) + Jinja macros (club header)
+  web/                #   Shared Flask helpers (base app, markdown, refresh cookie)
   exceptions/         #   Structured exception hierarchy
   logging_config/     #   Logging setup (filters, formatters, handlers)
-  extensions.py       #   Flask extensions (db, migrate, csrf, cache, oauth)
+  extensions.py       #   Flask extensions (db, migrate, cache)
   permissions.py      #   Delegable capability catalog
   bot.py              #   Discord bot instance
-qm/                   # QuestMaster Flask application
-  views/              #   Flask blueprints (thin controllers), incl. the admin (and site CMS)
-  api/                #   REST API blueprints
-  templates/          #   Jinja2 templates
-  static/             #   Images and legacy JS; built assets output to static/dist/
+qm/                   # QuestMaster Flask application (no page: API only)
+  api/                #   REST API blueprints (thin controllers)
+  discord_interactions.py # Slash-command endpoint
   scheduler.py        #   APScheduler background jobs
   cli.py              #   Flask CLI commands
 front/                # Vue fronts (TypeScript)
-  qm/                 #   QuestMaster's pages
+  qm/                 #   QuestMaster's pages (static build, `front` container)
   vitrine/            #   Club JDR public site (club-jdr.fr), Nuxt, server-rendered
   shared/             #   API client, generated API types, shared components
+docker/front/         # nginx configuration of the `front` container
 tests/                # Pytest test suite (mirrors core/ and qm/)
 migrations/           # Alembic database migrations
 config/               # App configuration
@@ -74,23 +73,15 @@ If you're just looking to play tabletop RPGs with us, that's also fine, just hea
 This roadmap isn't a Product roadmap. It doesn't include feature requests or bugfixes, only
 tech stack improvements.
 
-The **North Star** is an **API-first backend with a separate frontend**: move the UI out of
-Flask into a standalone SPA (Vue.js is the default candidate) that consumes the `/api/v1/` REST
-API, page by page, leaving Flask as an API-only backend once the SPA reaches feature parity
-with the server-rendered templates.
+The **North Star**, an **API-first backend with a separate frontend**, is reached: QuestMaster is
+a Vue 3 front (`front/qm/`) on the `/api/v1/` REST API, in separate containers, and the public site
+a Nuxt app on the same API.
 
 - **Logging** — persistent app logs with an admin browsing page and redaction. ✅ _Done._
-- **REST API write layer** — complete the write API (game lifecycle & registration, admin
-  endpoints) on top of the existing read API, every endpoint reusing the `core/` services and
-  shipped with tests and OpenAPI docs (~90% coverage). Game CRUD is done; lifecycle and admin
-  endpoints remain.
-- **Frontend extraction** — scaffold the SPA (Vite, the club design system's tokens and
-  DaisyUI themes), then move pages one at a time once the API covers them, retiring each
-  server-rendered page as its replacement ships.
-- **Full-stack E2E testing** — run the complete stack via docker-compose and drive it with a
-  browser E2E suite (Playwright) wired into CI.
-- **Performances** — eliminate N+1 queries, add indexes, and layer caching (repository →
-  service → view) before the SPA drives heavier API traffic.
+- **REST API write layer** ✅ _Done._
+- **Frontend extraction** ✅ _Done._
+- **Full-stack E2E testing** (Playwright, in CI) ✅ _Done._
+- **Performances** ✅ _Done._
 
 Smaller self-contained improvements (Discord role/channel colour on game-type change, a Discord
 slash-command "sidekick" bot) can ship alongside the roadmap above.

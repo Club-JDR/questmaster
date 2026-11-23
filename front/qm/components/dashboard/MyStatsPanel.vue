@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * "Mes statistiques" (`dashboard_panels.j2`) for a period: headline figures,
+ * "Mes statistiques" for a period: headline figures,
  * the role and type donuts, the rhythm, the top systems and the "Réseau"
  * (GMs and table-mates, listed in a dialog). The period is the route's
  * `?period=`; the ratios' basis (per game or per session) is local.

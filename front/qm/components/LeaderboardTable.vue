@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** One top-10 table (the `leaderboard_table` macro of the former Jinja page). */
+/** One top-10 table. */
 import { computed, useId } from "vue";
 
 import type { Schemas } from "@shared/api/client";

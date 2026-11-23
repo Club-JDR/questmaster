@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * What frames every page, the Flask `base.j2`: fixed illustration, skip link,
+ * What frames every page: fixed illustration, skip link,
  * club header (transparent over the hero, menu at the end), footer, and the
  * live region announcing client-side page changes (plugins/route-a11y).
  */

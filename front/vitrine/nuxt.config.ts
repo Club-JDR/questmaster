@@ -7,7 +7,7 @@ const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 // anonymous `/api/v1/public/`.
 //
 // Data: pages fetch through `usePublicApi`, from the API directly when
-// rendering on the server (`NUXT_API_BASE`, the `app` container) and through
+// rendering on the server (`NUXT_API_BASE`, the `back` container) and through
 // the same-origin `/_api/public/` proxy (server/routes/_api/) once hydrated:
 // the browser never calls questmaster.club-jdr.fr, so still no CORS.
 export default defineNuxtConfig({

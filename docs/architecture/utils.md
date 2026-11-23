@@ -20,14 +20,12 @@ The utils layer lives in `core/utils/` and provides **helper functions** shared 
 
 ## Web helpers (`core/web/`)
 
-Flask helpers shared by every app (QuestMaster and the public site):
+Flask helpers:
 
 | Module | Description |
 | --- | --- |
-| `app` | `create_base_app(__name__, upload_endpoints=...)`: what both app factories share (settings, logging, trace ID, autoescape, shared templates, database, cache, CSRF, upload size limit, ProxyFix); `set_request_profile_lookup(app, mode_for)`: how users loaded during a request resolve their Discord profile, never through Discord (`CACHED`: Redis only, every QuestMaster request; `OFF`: stored names, QuestMaster admin and every public site request) |
-| `assets` | Resolve hashed Vite bundle URLs from the app's manifest (`asset`, `asset_css`) |
+| `app` | `create_base_app(__name__, upload_endpoints=...)`: the base of an app factory (settings, logging, trace ID, database, cache, upload size limit, ProxyFix); `set_request_profile_lookup(app, mode_for)`: how users loaded during a request resolve their Discord profile, never through Discord (`CACHED`: Redis only, every QuestMaster request; `OFF`: stored names) |
 | `markdown` | Render Markdown to sanitized HTML (`markdown-it-py` + `nh3`): a strict profile for member text, a richer one (HTML, images, tables, table of contents) for site content |
-| `templates` | `register_shared_templates(app)`: load the shared Jinja macros of `core/web/templates/` (club header) |
 
 ## API Reference
 
@@ -43,21 +41,11 @@ Flask helpers shared by every app (QuestMaster and the public site):
       show_root_heading: true
       members_order: source
 
-::: core.web.assets
-    options:
-      show_root_heading: true
-      members_order: source
-
 ::: core.web.markdown
     options:
       show_root_heading: true
       members_order: source
 
-    options:
-      show_root_heading: true
-      members_order: source
-
-::: core.web.templates
     options:
       show_root_heading: true
       members_order: source

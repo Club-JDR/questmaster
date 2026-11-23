@@ -1,33 +1,31 @@
 /**
- * Runtime values Flask injects into the shell (`qm/views/front.py`): the few
- * things Jinja pages get from context processors. No user data.
+ * Runtime values of the deployment, served by the front container as
+ * `/config.json` (docker/front/default.conf.template). No user data.
  */
 
-/** A message a Jinja route flashed before redirecting to a front page. */
-export interface Flash {
-  /** Flask's category: "success", "warning", "danger", anything else is info. */
-  category: string;
-  message: string;
-}
+import { reactive, readonly } from "vue";
 
 export interface FrontConfig {
   version: string;
   siteUrl: string;
-  flashes: Flash[];
 }
 
-const FALLBACK: FrontConfig = { version: "", siteUrl: "https://club-jdr.fr", flashes: [] };
+const config = reactive<FrontConfig>({ version: "", siteUrl: "https://club-jdr.fr" });
 
-let cached: FrontConfig | null = null;
+/** The runtime config: the defaults until `loadConfig()` answers, then the deployment's. */
+export function frontConfig(): Readonly<FrontConfig> {
+  return readonly(config);
+}
 
-/** The injected config, or safe defaults when absent (unit tests, `vite preview`). */
-export function frontConfig(): FrontConfig {
-  if (cached) return cached;
-  const element = document.getElementById("qm-front-config");
+/** Load the deployment's config; the defaults stay when there is none (`vite`, offline). */
+export async function loadConfig(): Promise<void> {
   try {
-    cached = { ...FALLBACK, ...(element ? JSON.parse(element.textContent ?? "{}") : {}) };
+    const response = await fetch("/config.json", { credentials: "omit" });
+    if (!response.ok) return;
+    const loaded = (await response.json()) as Partial<FrontConfig>;
+    if (loaded.version) config.version = loaded.version;
+    if (loaded.siteUrl) config.siteUrl = loaded.siteUrl;
   } catch {
-    cached = FALLBACK;
+    // Not JSON (the dev server's fallback page) or no network.
   }
-  return cached as FrontConfig;
 }

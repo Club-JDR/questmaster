@@ -19,7 +19,7 @@ const ROUTES: RouteRecordRaw[] = [
   { path: "/admin/charte/", component: CharteAdminPage, meta: { admin: { permission: "site.edit" } } },
 ];
 
-// The real resolved tokens (what the build copies to /static/dist/brand/tokens.json).
+// The real resolved tokens (what the build copies to /brand/tokens.json).
 const TOKENS = built as unknown as DesignTokens;
 
 const fetchMock = vi.fn();
@@ -35,7 +35,7 @@ afterEach(() => {
 describe("the charte", () => {
   it("renders every token of the build", async () => {
     const { wrapper } = await mountAdmin(ROUTES, "/admin/charte/");
-    expect(fetchMock).toHaveBeenCalledWith("/static/dist/brand/tokens.json", { credentials: "omit" });
+    expect(fetchMock).toHaveBeenCalledWith("/brand/tokens.json", { credentials: "omit" });
     const text = wrapper.text();
     for (const color of [...TOKENS.brand, ...TOKENS.semantic]) {
       expect(text).toContain(color.name);

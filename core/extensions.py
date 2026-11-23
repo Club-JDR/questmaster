@@ -1,19 +1,15 @@
 """Flask extension instances and CLI commands."""
 
 import click
-from authlib.integrations.flask_client import OAuth
 from flask.cli import with_appcontext
 from flask_caching import Cache
 from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
-from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import inspect
 
 db = SQLAlchemy()
 migrate = Migrate()
 cache = Cache()
-csrf = CSRFProtect()
-oauth = OAuth()
 
 
 def _is_db_initialized():

@@ -1,0 +1,22 @@
+/* Embedded on other sites: always on white, whatever the visitor's theme. */
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: white;
+}
+
+#month-games-calendar {
+  max-width: 100%;
+  height: 100%;
+}
+
+/* --cj-oneshot and --cj-campaign: this page does not load the design tokens. */
+.event-oneshot {
+  color: oklch(68% 0.135 152) !important;
+}
+
+.event-campaign {
+  color: oklch(64% 0.14 255) !important;
+}

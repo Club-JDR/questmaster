@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Light/dark switch, compatible with the Jinja pages' theme-change toggle:
- * same `theme` key in localStorage, same `data-theme` on <html>.
+ * Light/dark switch: the `theme` key in localStorage (read by index.html before
+ * the first paint), `data-theme` on <html>.
  */
 import { ref } from "vue";
 

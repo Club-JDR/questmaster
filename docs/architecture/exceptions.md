@@ -21,7 +21,7 @@ QuestMasterError             # Base for all application errors
 
 ## Usage
 
-Services raise these exceptions. Views catch them and translate to appropriate HTTP responses.
+Services raise these exceptions. The API translates them to JSON errors (`qm/api/errors.py`), the front words them in French by their `code`.
 
 ```python
 from core.exceptions import GameFullError

@@ -87,29 +87,21 @@ def test_context_fields_default_to_none_outside_request():
 
 
 def test_context_fields_populated_inside_request(test_app):
-    with test_app.test_request_context("/"):
+    with test_app.test_request_context("/api/v1/health/"):
         g.trace_id = "trace-1234"
-        from flask import session
-
-        session["user_id"] = "42"
-        session["username"] = "gm_maxime"
         record = _record("inside a request")
         ContextFilter().filter(record)
 
     assert record.trace_id == "trace-1234"
-    assert record.user_id == "42"
-    assert record.username == "gm_maxime"
+    assert record.user_id is None
     assert record.endpoint is not None
     assert record.impersonator_id is None
     assert record.impersonator_username is None
 
 
 def test_context_fields_come_from_the_access_token(test_app):
-    """An API request is attributed to its token's subject, not the session cookie."""
+    """A request is attributed to its token's subject."""
     with test_app.test_request_context("/api/v1/stats/"):
-        from flask import session
-
-        session["user_id"] = "jinja"
         g.current_user = {"sub": "42", "username": "member"}
         record = _record("API action")
         ContextFilter().filter(record)

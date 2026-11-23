@@ -6,16 +6,15 @@
     "node": ">=26"
   },
   "scripts": {
-    "dev": "vite build --watch",
-    "dev:front": "vite build --watch -c vite.front.config.js",
+    "dev": "vite",
     "tokens": "node assets/brand/build-tokens.mjs",
     "tokens:check": "node assets/brand/build-tokens.mjs --check",
     "front:types": "openapi-typescript docs/api/openapi.yml -o front/shared/api/schema.d.ts",
     "front:types:check": "openapi-typescript docs/api/openapi.yml -o front/shared/api/schema.d.ts --check",
     "front:typecheck": "vue-tsc --noEmit -p front/tsconfig.json",
-    "build:front": "npm run front:types:check && npm run front:typecheck && vite build -c vite.front.config.js",
-    "build": "npm run tokens:check && vite build && npm run build:front",
-    "test:front": "vitest run -c vite.front.config.js",
+    "build:front": "npm run front:types:check && npm run front:typecheck && vite build",
+    "build": "npm run tokens:check && npm run build:front",
+    "test:front": "vitest run",
     "test:e2e": "playwright test -c e2e/playwright.config.ts",
     "dev:site": "nuxt dev front/vitrine --port 3000",
     "site:typecheck": "nuxt typecheck front/vitrine",
@@ -48,7 +47,6 @@
     "easymde": "^2.21.0",
     "fullcalendar": "^7.0.2",
     "temporal-polyfill": "^1.0.4",
-    "theme-change": "^3.0.0",
     "vue": "^3.5.45",
     "vue-router": "^5.5.1"
   }

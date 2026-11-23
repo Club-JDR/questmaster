@@ -152,7 +152,7 @@ class ApiAuthService:
     def open_session(self, discord_user: dict) -> tuple[User, IssuedRefreshToken]:
         """Open a browser session (new refresh-token family) for a Discord user.
 
-        Mirrors the Jinja login: only players of the Discord server may log in.
+        Only players of the Discord server may log in.
 
         Args:
             discord_user: Discord user object (``/users/@me``).
@@ -170,9 +170,7 @@ class ApiAuthService:
     def open_session_for(self, user: User) -> IssuedRefreshToken:
         """Open a browser session for a user the caller already authenticated.
 
-        For the Jinja login, which runs its own Discord code exchange and player
-        check: while the Jinja pages and the Vue front coexist, one Discord login
-        opens both sessions. Callers must have checked ``user.is_player``.
+        Callers must have checked ``user.is_player``.
 
         Args:
             user: The logged-in user.
@@ -451,20 +449,6 @@ class ApiAuthService:
         self.repo.revoke_family(row.family_id, now_utc())
         db.session.commit()
         logger.info(f"API session {row.family_id} logged out")
-
-    def revoke_session(self, family_id: str | None) -> None:
-        """Log out a session by its family id (the Jinja logout, which never sees the cookie).
-
-        Unknown or already revoked families are ignored (logout always succeeds).
-
-        Args:
-            family_id: ``IssuedRefreshToken.family_id`` kept at login, if any.
-        """
-        if not family_id:
-            return
-        if self.repo.revoke_family(family_id, now_utc()):
-            logger.info(f"API session {sanitize_log_value(family_id)} logged out")
-        db.session.commit()
 
     def revoke_all_for_user(self, user_id: str) -> int:
         """Revoke every API session of a user (all devices) and commit.

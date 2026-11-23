@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** The news list (Flask `posts.j2`). */
+/** The news list. */
 import type { Site } from "~/composables/usePublicApi";
 
 const { data, error } = await usePublicApi<Site["PublicPostList"]>("/public/posts/");

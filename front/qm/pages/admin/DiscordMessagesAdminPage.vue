@@ -33,7 +33,7 @@ const messages = useResource(() =>
 );
 watch([search, page], () => void messages.load());
 
-/** The page's messages by channel, in the list's order (the Jinja `groupby`). */
+/** The page's messages by channel, in the list's order. */
 const groups = computed(() => {
   const byLabel = new Map<string, DiscordMessage[]>();
   for (const message of messages.data.value?.items ?? []) {

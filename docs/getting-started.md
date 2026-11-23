@@ -8,7 +8,7 @@ The app authenticates users via Discord OAuth2 and interacts with a Discord serv
 
 1. **A Discord application** — create one at the [Discord Developer Portal](https://discord.com/developers/applications):
     - Under **OAuth2**, note the **Client ID** and **Client Secret**.
-    - Add `http://localhost:8000/callback` as a redirect URI.
+    - Add `http://localhost:8000/api/v1/auth/discord/callback/` as a redirect URI.
     - Under **Bot**, create a bot and copy its **Token**.
     - The bot needs the **Manage Roles** and **Manage Channels** permissions.
 
@@ -29,7 +29,8 @@ JWT_SECRET_KEY=""
 DISCORD_CLIENT_ID=""
 DISCORD_CLIENT_SECRET=""
 DISCORD_BOT_TOKEN=""
-DISCORD_REDIRECT_URI="http://localhost:8000/callback"
+QUESTMASTER_BASE_URL="http://localhost:8000"
+QM_SESSION_COOKIE_SECURE="0"  # plain HTTP (local) only: drops the refresh cookie's Secure flag
 DISCORD_GUILD_NAME="Club JDR TEST"
 POSTGRES_USER="clubjdr"
 POSTGRES_PASSWORD=""
@@ -57,17 +58,14 @@ secrets.token_urlsafe(64)
 
 If `JWT_SECRET_KEY` is not set, it falls back to `FLASK_AUTH_SECRET`. Using a dedicated key is recommended in production.
 
-### API browser login (optional)
+### Login (optional)
 
-The REST API has its own server-side Discord login for the upcoming frontend
-(`/api/v1/auth/discord/login/`, see the API Reference). Its callback must be registered as a
-second redirect URI of the Discord application, next to the Jinja one:
+The Discord login is server-side (`/api/v1/auth/discord/login/`, see the API Reference). Both
+values derive from `QUESTMASTER_BASE_URL`; set them to override:
 
 ```ini
-QUESTMASTER_BASE_URL="http://localhost:8000"
-DISCORD_API_REDIRECT_URI="http://localhost:8000/api/v1/auth/discord/callback/"  # default: QUESTMASTER_BASE_URL + that path
-QM_API_TRUSTED_ORIGINS="http://localhost:8000"   # Origins allowed to call /auth/refresh/ and /auth/logout/
-QM_SESSION_COOKIE_SECURE="0"                     # plain HTTP only: also drops the refresh cookie's Secure flag
+DISCORD_API_REDIRECT_URI="http://localhost:8000/api/v1/auth/discord/callback/"  # registered in the Discord application
+QM_API_TRUSTED_ORIGINS="http://localhost:8000,http://localhost:5173"            # origins allowed to call /auth/refresh/ and /auth/logout/ (5173: npm run dev)
 ```
 
 ### Public site and media library (optional)
@@ -129,31 +127,41 @@ hand with `flask drain-discord-outbox`.
 
 ## Using Docker Compose (recommended)
 
-Build and start the complete stack:
+`docker-compose.yml` is the production stack: released images, and only `front` and `site`
+published. `docker-compose.dev.yml` adds, on top, the image builds, the database ports on the
+host, pgAdmin (port 8001) and the test runner. Select both once, in `.env`:
+
+```ini
+COMPOSE_PATH_SEPARATOR=":"
+COMPOSE_FILE="docker-compose.yml:docker-compose.dev.yml"
+```
+
+Never set these in production. Then build and start the complete stack:
 
 ```sh
 docker compose up -d --build
 ```
 
-This starts `app` (the web workers) alongside a dedicated `scheduler` service that runs the
-background jobs — see [Scheduler](#scheduler) above. `scheduler` waits for `app`'s healthcheck
+QuestMaster answers on <http://localhost:8000>: `front` (nginx) serves the Vue build and passes
+`/api/` and `/discord/` to `back` (the API workers, not published). This also starts a dedicated `scheduler` service that runs the
+background jobs — see [Scheduler](#scheduler) above. `scheduler` waits for `back`'s healthcheck
 (migrations applied, server up) before starting, and reuses the same image with a different
 entrypoint, so no separate build step is needed.
 
 On the first start, run the migrations to initialize the database:
 
 ```sh
-docker compose run app flask db upgrade
+docker compose run back flask db upgrade
 ```
 
 Run the tests:
 
 ```sh
 # Unit tests only (no Discord credentials needed)
-docker compose run app-test python -m pytest tests/ -m "not integration"
+docker compose run --rm back-test python -m pytest tests/ -m "not integration"
 
 # All tests including E2E and live Discord API tests
-docker compose run app-test python -m pytest tests/
+docker compose run --rm back-test python -m pytest tests/
 ```
 
 ## Local development
@@ -180,37 +188,30 @@ source .venv/bin/activate        # Linux / macOS
 .venv\Scripts\Activate.ps1       # Windows PowerShell
 ```
 
-Build the frontend assets (requires [Node.js](https://nodejs.org/) 26+):
-
-```sh
-npm install
-npm run build       # QuestMaster and the Vue front; or watch mode: npm run dev (QuestMaster) /
-                    # npm run dev:front (Vue front)
-```
-
-Pages already moved to the Vue front (`front/`, e.g. `/badges/classement/`) answer with a
-"front not built" page until `npm run build` (or `npm run build:front`) has run.
-
-> **Docker Compose users**: skip this step — the Docker build runs `npm ci && npm run build` automatically in a dedicated `frontend-builder` stage.
-
 Start the database and redis:
 
 ```sh
 docker compose up -d db redis
 ```
 
-Run the migrations and start the app:
+Run the migrations and start the API (it serves no page):
 
 ```sh
 flask db upgrade
-flask run -p 8000
+flask run -p 8000                # or: flask --app qm --debug run -p 8000 (auto-reload)
 ```
 
-To run in debug mode (auto-reload on code changes):
+Start the front (requires [Node.js](https://nodejs.org/) 26+): QuestMaster is then on
+<http://localhost:5173>, its API calls passed to port 8000.
 
 ```sh
-flask --app qm --debug run -p 8000
+npm install
+npm run dev
 ```
+
+To log in there, set `QUESTMASTER_BASE_URL` to `http://localhost:5173` (leave
+`DISCORD_API_REDIRECT_URI` and `QM_API_TRUSTED_ORIGINS` unset) and register
+`http://localhost:5173/api/v1/auth/discord/callback/` in the Discord application.
 
 The public site is a Nuxt app reading QuestMaster's anonymous `/api/v1/public/` (it has no
 database access); start it once QuestMaster answers on port 8000:
@@ -236,6 +237,40 @@ The test tables and reference data are set up automatically when running the tes
 ```sh
 flask setup-test-db
 ```
+
+## Deployment
+
+`TAG=<version> docker compose up -d` (without the two variables above) starts the production stack
+from the released images. One container per role, all on one version tag:
+
+| Container | Image | Role |
+| --- | --- | --- |
+| `front` | `ghcr.io/club-jdr/questmaster-front` | QuestMaster's pages (nginx, port 8080, static) |
+| `back` | `ghcr.io/club-jdr/questmaster` | The API (gunicorn, port 8000); runs the migrations at start |
+| `scheduler` | same as `back`, entrypoint `python scheduler_entrypoint.py` | Background jobs, Discord outbox |
+| `site` | `ghcr.io/club-jdr/club-jdr-site` | The public site (Node, port 3000) |
+
+The reverse proxy terminates TLS and keeps one origin per site:
+
+- `questmaster.club-jdr.fr`: everything to `front`, which passes `/api/` and `/discord/` to `back`
+  (`API_UPSTREAM`, default `http://back:8000`). The proxy may send these two to `back` itself.
+  It must pass the `Host`, set `X-Forwarded-Proto`, and accept 10 MB bodies (media uploads).
+- `club-jdr.fr`: `/media/` from the media volume, everything else to `site`.
+
+`front` also reads `QM_VERSION` and `SITE_BASE_URL` (served to the browser as `/config.json`), and
+needs the Docker network's DNS to find `back`. Health checks: `/healthz` (`front`, `site`),
+`/api/v1/health/` (`back`).
+
+Upgrading from 1.x:
+
+- register `https://questmaster.club-jdr.fr/api/v1/auth/discord/callback/` in the Discord
+  application's OAuth2 redirects (the former `/callback/` can go after the release);
+- `db` and `redis` are no longer published on the host (use `docker compose exec`); pgAdmin and the
+  tests are out of the production file: `docker compose up -d --remove-orphans`;
+- drop `DISCORD_REDIRECT_URI` from the environment;
+- rename the `app` service to `back` (or set `API_UPSTREAM` on `front` and `NUXT_API_BASE` on `site`);
+- add the `front` container and point the proxy at it; `back` answers 404 to every page;
+- members log in again once: the Flask session is gone.
 
 ## Building the documentation locally
 

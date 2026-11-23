@@ -6,11 +6,12 @@ import { requireLogin } from "./router";
 const session = { status: "anonymous" as "anonymous" | "authenticated", user: null };
 
 vi.mock("@shared/composables/useSession", () => ({
-  LOGIN_URL: "/login/",
+  loginUrl: (next: string) => `/login/?next=${next}`,
   useSession: () => ({ session, ready: Promise.resolve() }),
 }));
 
-const to = (requiresAuth?: boolean) => ({ meta: { requiresAuth } }) as RouteLocationNormalized;
+const to = (requiresAuth?: boolean) =>
+  ({ meta: { requiresAuth }, fullPath: "/badges/?user_id=1" }) as unknown as RouteLocationNormalized;
 
 beforeEach(() => {
   session.status = "anonymous";
@@ -26,7 +27,7 @@ describe("requireLogin", () => {
   it("sends an anonymous visitor of a members' page to the login", async () => {
     const redirect = vi.fn();
     expect(await requireLogin(to(true), redirect)).toBe(false);
-    expect(redirect).toHaveBeenCalledWith("/login/");
+    expect(redirect).toHaveBeenCalledWith("/login/?next=/badges/?user_id=1");
   });
 
   it("lets a member in", async () => {

@@ -3,15 +3,29 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY assets/ ./assets/
-COPY vite.config.js vite.front.config.js ./
+COPY vite.config.js ./
 # Vue fronts (front/: QuestMaster and the public site): their TypeScript types
 # are checked against the API spec.
 COPY front/ ./front/
 COPY docs/api/openapi.yml ./docs/api/openapi.yml
-# Templates Tailwind scans for classes: QuestMaster + the shared club macros.
-COPY qm/templates/ ./qm/templates/
-COPY core/web/templates/ ./core/web/templates/
+
+FROM frontend-builder AS front-builder
 RUN npm run build
+
+# QuestMaster's Vue front (questmaster.club-jdr.fr), static. Image:
+# ghcr.io/club-jdr/questmaster-front. Serves every page path, and passes /api/ and
+# /discord/ to the `back` container (API_UPSTREAM).
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS front
+ENV API_UPSTREAM=http://back:8000 \
+  SITE_BASE_URL=https://club-jdr.fr \
+  QM_VERSION=dev \
+  NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
+  NGINX_ENVSUBST_FILTER="^(API_UPSTREAM|SITE_BASE_URL|QM_VERSION|NGINX_LOCAL_RESOLVERS)$"
+COPY docker/front/default.conf.template /etc/nginx/templates/default.conf.template
+COPY --from=front-builder /app/front/qm/dist/ /usr/share/nginx/html/
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1
 
 
 FROM python:3.14-alpine3.23 AS builder
@@ -60,33 +74,31 @@ COPY --from=builder --chmod=555 /install /usr/local
 COPY --chmod=555 config ./config
 COPY --chmod=555 core/ ./core
 
-# QuestMaster (questmaster.club-jdr.fr): owns migrations, scheduler and bot.
+# QuestMaster's API: owns migrations, scheduler, CLI and bot. No page, no static file.
 FROM common AS base
 COPY --chmod=555 migrations/ ./migrations
 COPY --chmod=555 qm/ ./qm
 COPY --chmod=555 wsgi_qm.py ./
 COPY --chmod=555 scheduler_entrypoint.py ./
-COPY --from=frontend-builder --chmod=555 /app/qm/static/dist/ ./qm/static/dist/
-COPY --from=frontend-builder --chmod=555 /app/qm/static/front/ ./qm/static/front/
 
-FROM base AS app-test
+FROM base AS back-test
 COPY --from=ghcr.io/astral-sh/uv:0.12.7 /uv /bin/uv
 COPY pyproject.toml uv.lock ./
 RUN uv export --frozen --no-emit-project --extra test --extra lint -o /tmp/requirements-test.txt \
   && pip install --require-hashes --only-binary :all: --no-cache-dir -r /tmp/requirements-test.txt
 COPY --chmod=555 tests/ ./tests
 
-FROM base AS app
+FROM base AS back
 COPY --chmod=555 entrypoint.sh /entrypoint.sh
 USER questmaster
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD curl -f http://localhost:8000/ || exit 1
+  CMD curl -f http://localhost:8000/api/v1/health/ || exit 1
 ENTRYPOINT ["/entrypoint.sh"]
 
 # Public site (club-jdr.fr) on Nuxt (front/vitrine/), server-rendered. Image:
 # ghcr.io/club-jdr/club-jdr-site. Reads QuestMaster's anonymous /api/v1/public/
-# (NUXT_API_BASE, the `app` container); no database or Redis access. /media/ is
+# (NUXT_API_BASE, the `back` container); no database or Redis access. /media/ is
 # the reverse proxy's; without one (dev, CI), NUXT_MEDIA_ROOT serves the volume.
 FROM frontend-builder AS site-builder
 RUN NUXT_TELEMETRY_DISABLED=1 npm run build:site

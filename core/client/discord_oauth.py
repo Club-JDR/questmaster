@@ -1,8 +1,6 @@
-"""Discord OAuth2 client for the API's server-side login (authorization code flow).
+"""Discord OAuth2 client for the server-side login (authorization code flow).
 
-The Jinja login goes through Authlib, which keeps its OAuth state in the Flask
-session; the API never relies on that cookie, so its login talks to Discord's
-OAuth2 endpoints directly. Called by ``ApiAuthService`` only.
+Called by ``ApiAuthService`` only.
 """
 
 from dataclasses import dataclass

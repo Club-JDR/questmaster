@@ -24,7 +24,7 @@ test.describe("anonymous visitor", () => {
     await expect(page.getByText(gm.name)).toBeVisible();
     await expect(page.getByRole("link", { name: "Connectez-vous" })).toHaveAttribute(
       "href",
-      "/login/",
+      `/api/v1/auth/discord/login/?next=${encodeURIComponent(`/systemes/${system.id}/`)}`,
     );
     await expect(page.getByRole("button", { name: /Je veux jouer/ })).toHaveCount(0);
   });
@@ -77,10 +77,10 @@ test.describe("anonymous visitor", () => {
   });
 
   test("is sent to the login page by the badges", async ({ page }) => {
-    // The Jinja /login/ would go on to Discord: stop there.
-    await page.route("**/login/", (route) => route.fulfill({ body: "login" }));
+    // The login would go on to Discord: stop there.
+    await page.route("**/auth/discord/login/*", (route) => route.fulfill({ body: "login" }));
     await page.goto("/badges/");
-    await expect(page).toHaveURL("/login/");
+    await expect(page).toHaveURL("/api/v1/auth/discord/login/?next=%2Fbadges%2F");
   });
 });
 

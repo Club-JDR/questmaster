@@ -1,5 +1,5 @@
 {
-  "_comment": "The admin sections (the admin shell's sidebar and dashboard), mirrored by ADMIN_GROUPS in qm/views/admin/__init__.py for the Jinja admin pages; tests/views/test_admin_sections_parity.py keeps both equal. `permission` null = admins only; `activeOn` = extra path prefixes that highlight the section.",
+  "_comment": "The admin sections (the admin shell's sidebar and dashboard); tests/test_admin_sections.py checks it. `permission` null = admins only; `activeOn` = extra path prefixes that highlight the section.",
   "groups": [
     {
       "label": "Parties",

@@ -1,8 +1,6 @@
 /**
  * The admin sections: the admin shell's sidebar and dashboard, and who may
- * open each one. Same list as the Jinja admin's `ADMIN_GROUPS`
- * (`sections.json`, checked on the Python side): sections still on Jinja are
- * plain links, migrated ones router links.
+ * open each one (`sections.json`, checked by tests/test_admin_sections.py).
  */
 
 import type { Schemas } from "@shared/api/client";

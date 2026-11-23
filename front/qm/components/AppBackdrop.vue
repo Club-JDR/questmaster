@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Decorative page backdrop: copy of qm/templates/_backdrop.j2 (styles: .qm-backdrop in assets/css/main.css). */
+/** Decorative page backdrop; styles: .qm-backdrop in assets/css/main.css. */
 </script>
 
 <template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Home page (Flask `home.j2`): hero and figures, the club, next games, news, membership. */
+/** Home page: hero and figures, the club, next games, news, membership. */
 import type { Site } from "~/composables/usePublicApi";
 
 const layout = await useSiteLayout();

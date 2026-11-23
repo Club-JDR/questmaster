@@ -1,5 +1,5 @@
 /**
- * Display helpers the Jinja templates get from filters (`qm/views/filters.py`):
+ * Display helpers:
  * dates in Europe/Paris with French names, and Discord colours.
  */
 
@@ -16,7 +16,7 @@ const shortDate = new Intl.DateTimeFormat("fr-FR", {
 });
 
 /**
- * A game card's date, like Jinja's `format_datetime('%a %d/%m · %Hh%M')`.
+ * A game card's date: weekday, DD/MM, HHhMM.
  *
  * @param iso - An ISO 8601 instant (the API's dates are aware).
  * @returns E.g. "sam. 05/12 · 21h30", in the club's time zone.
@@ -29,7 +29,7 @@ export function formatCardDate(iso: string): string {
 }
 
 /**
- * A Discord colour as CSS (Jinja's `hex_color`).
+ * A Discord colour as CSS.
  *
  * @param color - 0xRRGGBB as an integer, or null.
  * @returns "#rrggbb", or null.
@@ -49,7 +49,7 @@ export function parseHexColor(hex: string): number | null {
 }
 
 /**
- * Black or white text over a colour, by its brightness (Jinja's `text_color`).
+ * Black or white text over a colour, by its brightness.
  *
  * @param hex - "#rrggbb".
  * @returns "black" on light colours, "white" on dark ones.
@@ -141,7 +141,7 @@ export function fromParisInput(local: string): string | null {
 }
 
 /**
- * A log record's time, like Jinja's `format_datetime('%Y-%m-%d %H:%M:%S')`.
+ * A log record's time: YYYY-MM-DD HH:MM:SS.
  *
  * @param iso - An ISO 8601 instant.
  * @returns E.g. "2026-12-05 21:30:07", in the club's time zone.
@@ -152,7 +152,7 @@ export function formatLogTime(iso: string): string {
 }
 
 /**
- * A session's day, like Jinja's `format_datetime('%A %d/%m/%Y')`.
+ * A session's day: weekday, DD/MM/YYYY.
  *
  * @param iso - An ISO 8601 instant.
  * @returns E.g. "samedi 05/12/2026".
@@ -174,7 +174,7 @@ export function formatTime(iso: string): string {
 }
 
 /**
- * A short date and time, like Jinja's `format_datetime('%d/%m %H:%M')`.
+ * A short date and time: DD/MM HH:MM.
  *
  * @param iso - An ISO 8601 instant.
  * @returns E.g. "05/12 21:30".

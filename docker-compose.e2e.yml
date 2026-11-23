@@ -1,8 +1,8 @@
 # Browser end-to-end stack (Playwright suite in e2e/), isolated from the dev
 # stack: own project name, so its own containers and volumes (a fresh
-# database), and no host ports but the app's.
+# database), and no host ports but the front's.
 #
-#   docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --wait app
+#   docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --wait front
 #   npm run test:e2e
 #   docker compose -f docker-compose.yml -f docker-compose.e2e.yml down -v
 #
@@ -11,11 +11,18 @@
 name: questmaster-e2e
 
 services:
-  app:
+  front:
+    build:
+      context: .
+      target: front
     ports: !override
-      - "8100:8000"
+      - "8100:8080"
+  back:
+    build:
+      context: .
+      target: back
     environment:
-      - TAG=${TAG}
+      - TAG=${TAG:-}
       - POSTGRES_HOST=db
       - REDIS_HOST=redis
       - QM_E2E=1
@@ -26,7 +33,3 @@ services:
       # No worker recycling: one full suite is ~1000 requests per worker, and both
       # workers restarting together stalled pages past the 5 s expect timeout.
       - GUNICORN_MAX_REQUESTS=0
-  db:
-    ports: !reset []
-  redis:
-    ports: !reset []

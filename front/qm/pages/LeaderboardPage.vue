@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * Badge leaderboard (`/badges/classement/`): global top 10s per badge, or a
- * special event's top players/GMs (`?event=<id>`). First page of the Vue front.
- * Public, like the Jinja page it replaces: the endpoints serve anonymous callers.
+ * special event's top players/GMs (`?event=<id>`).
+ * Public: the endpoints serve anonymous callers.
  */
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";

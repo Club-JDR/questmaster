@@ -20,7 +20,7 @@ vi.mock("@shared/api/client", async (importOriginal) => ({
   apiPost: (...args: unknown[]) => apiPost(...args),
 }));
 vi.mock("@shared/composables/useSession", () => ({
-  LOGIN_URL: "/login/",
+  loginUrl: (next: string) => `/login/?next=${next}`,
   useSession: () => ({ session, ready: Promise.resolve() }),
 }));
 
@@ -87,7 +87,7 @@ describe("SystemPage", () => {
   it("invites anonymous visitors to log in instead of the toggles", async () => {
     const wrapper = await mountAt("/systemes/3/");
     expect(wrapper.find("button").exists()).toBe(false);
-    expect(wrapper.get('a[href="/login/"]').text()).toBe("Connectez-vous");
+    expect(wrapper.get('a[href^="/login/"]').text()).toBe("Connectez-vous");
   });
 
   it("toggles a member's interest and refreshes the lists", async () => {

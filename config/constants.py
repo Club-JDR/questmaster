@@ -294,12 +294,6 @@ RESTRICTION_LABELS = {
     RESTRICTION_18_PLUS: "18 ans et +",
 }
 
-# Routes: Vue front pages, with no Flask endpoint to url_for.
-DASHBOARD_PATH = "/"
-GAMES_LIST_PATH = "/annonces/"
-# A game's page: GAME_DETAILS_PATH.format(slug=...).
-GAME_DETAILS_PATH = "/annonces/{slug}/"
-
 # Time Formats
 DEFAULT_TIMEFORMAT = "%Y-%m-%d %H:%M"
 HUMAN_TIMEFORMAT = "%a %d/%m - %Hh%M"
@@ -323,11 +317,6 @@ CACHE_TARGET_LABELS = {
     "stats": "Statistiques personnelles",
     "discord": "Discord",
 }
-
-# Error Templates
-TEMPLATE_403 = "403.html"
-TEMPLATE_404 = "404.html"
-TEMPLATE_500 = "500.html"
 
 # API browser sessions (refresh token in an HttpOnly cookie, see core/services/api_auth.py)
 API_REFRESH_TOKEN_LIFETIME = timedelta(days=30)  # idle timeout: each rotation renews it

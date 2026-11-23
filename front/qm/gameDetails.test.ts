@@ -16,7 +16,7 @@ import {
 const session = (start: string, end = start) => ({ id: 1, start, end });
 
 describe("systemStatsLines", () => {
-  it("pluralises like the Jinja tooltip", () => {
+  it("pluralises each count", () => {
     expect(systemStatsLines({ oneshots: 3, campaigns: 1, sessions: 12 })).toEqual([
       "3 OS",
       "1 campagne",

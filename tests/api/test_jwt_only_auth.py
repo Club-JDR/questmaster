@@ -1,8 +1,7 @@
 """Tests for the API's JWT-only authentication and ``api_login_optional``.
 
-The API never reads the QuestMaster session cookie: a cookie-carrying client
-without a Bearer token is anonymous, for reads and writes alike. Server-rendered
-pages reach logged-in data through session-authenticated Jinja routes instead.
+The API never reads a session cookie: a cookie-carrying client without a Bearer
+token is anonymous, for reads and writes alike.
 """
 
 from datetime import datetime
@@ -45,7 +44,7 @@ class TestSessionCookieIgnored:
 
     @patch("qm.api.users.user_service")
     def test_cookie_only_user_search_rejected(self, mock_service, session_client_user):
-        """The API user search is JWT-only (the typeahead uses the Jinja route)."""
+        """The user search is JWT-only."""
         response = session_client_user.get("/api/v1/users/search/?q=foo")
         assert response.status_code == 403
         mock_service.search.assert_not_called()

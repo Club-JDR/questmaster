@@ -1,5 +1,5 @@
-/* The Jinja pages' stylesheet, unchanged: design tokens, DaisyUI themes, frosted
-   surfaces and their contrast checks all carry over (assets/brand/tokens.json). */
+/* Design tokens, DaisyUI themes, frosted surfaces and their contrast checks
+   (assets/brand/tokens.json). */
 @import "../../assets/css/main.css";
 /* Vite's root is front/qm/: also scan the shared components for classes. */
 @source "../shared";

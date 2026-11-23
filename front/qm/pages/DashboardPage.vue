@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * The dashboard (`/`, `dashboard.j2`): for members, "Mon agenda" and "Mes
+ * The dashboard (`/`): for members, "Mon agenda" and "Mes
  * statistiques" (`?period=`); for everyone, the open games, refreshed every
- * 10 s like the Jinja page (paused in a hidden tab).
+ * 10 s (paused in a hidden tab).
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";

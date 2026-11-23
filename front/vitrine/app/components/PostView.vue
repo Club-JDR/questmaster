@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** A news article (Flask `post.j2`): title, excerpt, byline, cover, body, related articles. */
+/** A news article: title, excerpt, byline, cover, body, related articles. */
 import type { Site } from "~/composables/usePublicApi";
 
 defineProps<{ post: Site["PublicPost"] }>();

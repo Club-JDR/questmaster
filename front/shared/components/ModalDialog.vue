@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * A DaisyUI modal over the native `<dialog>` (as the Jinja pages use it): the
+ * A DaisyUI modal over the native `<dialog>`: the
  * browser makes the rest of the page inert, moves focus in, closes on Escape
  * and gives focus back to the opener. Open it with `v-model:open`; the title
  * labels the dialog. Closing by Escape or the backdrop updates the model.

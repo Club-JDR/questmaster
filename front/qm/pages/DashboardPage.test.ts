@@ -16,7 +16,7 @@ vi.mock("@shared/api/client", async (importOriginal) => ({
   apiGet: (...args: unknown[]) => apiGet(...args),
 }));
 vi.mock("@shared/composables/useSession", () => ({
-  LOGIN_URL: "/login/",
+  loginUrl: (next: string) => `/login/?next=${next}`,
   useSession: () => ({ session, ready: Promise.resolve() }),
 }));
 

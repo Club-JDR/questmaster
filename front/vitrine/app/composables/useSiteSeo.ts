@@ -1,6 +1,6 @@
 /**
  * A page's `<head>`: title, description, canonical URL, social card and
- * robots, as the Flask `base.j2` writes them.
+ * robots.
  */
 import type { MaybeRefOrGetter } from "vue";
 

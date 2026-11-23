@@ -1,0 +1,65 @@
+# Local development and tests, on top of the production file: images built from the
+# sources, databases reachable from the host (`flask run`, pytest), pgAdmin, and
+# the test runner (only when asked for: `docker compose ... run --rm back-test`).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+#
+# Or once, in .env: COMPOSE_PATH_SEPARATOR=: and
+# COMPOSE_FILE=docker-compose.yml:docker-compose.dev.yml, then plain `docker compose`.
+# Not named docker-compose.override.yml: Compose would load it in production too.
+services:
+  back:
+    build:
+      context: .
+      target: back
+  front:
+    build:
+      context: .
+      target: front
+  scheduler:
+    build:
+      context: .
+      target: back
+  site:
+    build:
+      context: .
+      target: site
+  back-test:
+    profiles: [ "test" ]
+    build:
+      context: .
+      target: back-test
+    volumes:
+      - ./test-results:/questmaster/test-results/
+    env_file:
+      - .env
+    environment:
+      - POSTGRES_HOST=db
+      - REDIS_HOST=redis
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  db:
+    ports:
+      - "5432:5432"
+  redis:
+    ports:
+      - "6379:6379"
+  pgadmin:
+    container_name: pgadmin
+    image: dpage/pgadmin4
+    restart: unless-stopped
+    ports:
+      - "8001:80"
+    depends_on:
+      - db
+    environment:
+      PGADMIN_DEFAULT_EMAIL: club@jdr.fr
+      PGADMIN_DEFAULT_PASSWORD: admin
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+
+volumes:
+  pgadmin_data:

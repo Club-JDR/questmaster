@@ -1,8 +1,7 @@
 /* Club JDR shared components, for every Tailwind v4 + DaisyUI v5 app.
  *
  * Import after tailwindcss, tokens.css and daisyui-themes.css. Markup lives in
- * the shared Jinja macros (core/web/templates/club/), which each app's Tailwind
- * build must scan.
+ * front/shared/components/, which each app's Tailwind build must scan.
  */
 
 /* Breakpoint where the club header swaps its menu for the hamburger: the
@@ -26,7 +25,7 @@
   }
 }
 
-/* ── Club header (core/web/templates/club/_header.j2) ─────────────────────────
+/* ── Club header (front/shared/components/ClubHeader.vue) ─────────────────────────
    Always on the fixed "nuit" theme (data-theme="nuit"), whatever the page
    theme: Nuit background, Ivoire text, Or for hover / current page / focus /
    menu titles, brand fonts. Two placements:

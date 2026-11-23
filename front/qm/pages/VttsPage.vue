@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** The virtual tabletops (`/vtts/`). Public, like the Jinja page it replaces. */
+/** The virtual tabletops (`/vtts/`). Public. */
 import { apiGet } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useResource } from "@shared/composables/useResource";

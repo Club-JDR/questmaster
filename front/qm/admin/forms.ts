@@ -1,5 +1,5 @@
 /**
- * An admin create/edit page (the Jinja `new` and `<id>/edit` routes): the
+ * An admin create/edit page (the `new` and `<id>/edit` routes): the
  * route's `:id` picks edit, its absence create. Saving goes back to the list
  * with a message for it; a refused save stays on the form with the French
  * wording of the refusal. Ids are numbers unless `parseId` says otherwise (a

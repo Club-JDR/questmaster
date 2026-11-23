@@ -4,10 +4,10 @@
  * players, and every action on it — sign up, follow, report; for its GM and
  * the admins: roster, sessions, notification, publish/close/reopen, archive,
  * and the roster step after "One-shot ponctuel" (`?branch_from=<slug>`).
- * Public, like the Jinja page; a draft is its GM's and the admins'.
+ * Public; a draft is its GM's and the admins'.
  *
  * Each action calls the API, reloads the page's data and says what happened
- * in a live region (the Jinja flashes); a dialog shows its own errors.
+ * in a live region; a dialog shows its own errors.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";

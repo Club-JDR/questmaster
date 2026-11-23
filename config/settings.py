@@ -46,7 +46,6 @@ class Settings:
     # Discord application ID (equals the client ID for a single-app setup)
     DISCORD_APP_ID = os.environ.get("DISCORD_APP_ID", os.environ.get("DISCORD_CLIENT_ID"))
     DISCORD_BOT_TOKEN = os.environ.get("DISCORD_BOT_TOKEN")
-    DISCORD_REDIRECT_URI = os.environ.get("DISCORD_REDIRECT_URI")
     DISCORD_GUILD_NAME = os.environ.get("DISCORD_GUILD_NAME")
     DISCORD_GUILD_ID = os.environ.get("DISCORD_GUILD_ID")
     DISCORD_GM_ROLE_ID = os.environ.get("DISCORD_GM_ROLE_ID")
@@ -72,7 +71,6 @@ class Settings:
     CACHE_REDIS_DB = 0
     CACHE_DEFAULT_TIMEOUT = 300  # 5 minutes
     CACHE_KEY_PREFIX = "QuestMaster:"
-    PERMANENT_SESSION_LIFETIME = timedelta(days=7)
 
     # Members never upload files (the game form's "img" field is a URL, not a
     # file), so this only needs to be generous enough for the largest legitimate
@@ -80,13 +78,6 @@ class Settings:
     # admin media upload route alone is raised to MEDIA_MAX_UPLOAD_BYTES (see
     # ``raise_upload_limit`` in core/web/app.py).
     MAX_CONTENT_LENGTH = int(os.environ.get("QM_MAX_CONTENT_LENGTH", 1 * 1024 * 1024))  # 1 MB
-
-    # Session cookie hardening. The app sits behind a TLS-terminating proxy
-    # (see ProxyFix in qm/__init__.py), so SECURE defaults on; only
-    # local `flask run`/docker dev over plain HTTP needs to opt out via
-    # QM_SESSION_COOKIE_SECURE=0.
-    SESSION_COOKIE_SECURE = os.environ.get("QM_SESSION_COOKIE_SECURE", "1") == "1"
-    SESSION_COOKIE_SAMESITE = "Lax"
 
     # Logging (see core/logging_config/)
     LOG_FORMAT = os.environ.get("QM_LOG_FORMAT", "human")  # "human" or "json"
@@ -136,7 +127,7 @@ class Settings:
 
     # API browser sessions (server-side Discord login, refresh cookie). The
     # callback URL must be registered in the Discord application's OAuth2
-    # redirects, next to DISCORD_REDIRECT_URI (the Jinja login's).
+    # redirects.
     DISCORD_API_REDIRECT_URI = os.environ.get(
         "DISCORD_API_REDIRECT_URI", f"{QUESTMASTER_BASE_URL}/api/v1/auth/discord/callback/"
     )
@@ -147,6 +138,8 @@ class Settings:
         for origin in os.environ.get("QM_API_TRUSTED_ORIGINS", QUESTMASTER_BASE_URL).split(",")
         if origin.strip()
     ]
-    # Same switch as the session cookie: plain-HTTP local dev opts out, which
-    # also drops the cookie's ``__Secure-`` prefix (browsers require Secure for it).
-    API_REFRESH_COOKIE_SECURE = SESSION_COOKIE_SECURE
+    # The app sits behind a TLS-terminating proxy (see ProxyFix in
+    # core/web/app.py), so the refresh cookie is Secure by default; plain-HTTP
+    # local dev opts out with QM_SESSION_COOKIE_SECURE=0, which also drops the
+    # cookie's ``__Secure-`` prefix (browsers require Secure for it).
+    API_REFRESH_COOKIE_SECURE = os.environ.get("QM_SESSION_COOKIE_SECURE", "1") == "1"

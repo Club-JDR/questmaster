@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Game cards in a grid, or on phones a horizontal carousel with position dots
- * and a one-time swipe hint (what `cards.js` did for the Jinja lists).
+ * and a one-time swipe hint.
  * Without games yet (`games: null`), placeholder cards and a loading status.
  */
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";

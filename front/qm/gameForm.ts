@@ -1,6 +1,5 @@
 /**
- * The game form's rules and wording (`game_form.j2` and `game-form.js` before
- * it): its option lists, its starting values for each mode, the body it sends
+ * The game form's rules and wording: its option lists, its starting values for each mode, the body it sends
  * and what it says once saved. Kept out of the components so they can be tested.
  */
 

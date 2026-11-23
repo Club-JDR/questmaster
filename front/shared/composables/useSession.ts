@@ -2,11 +2,9 @@
  * The logged-in user, shared by every component (no store library: one
  * reactive object is enough until a page needs more).
  *
- * Login and logout go through the Jinja routes while both UIs coexist: the
- * Jinja login opens the front's API session too (refresh cookie); logging out
- * closes the API session (`POST /auth/logout/`, which a view-as session needs:
- * the Jinja session does not know it) then the Jinja one. At the cut-over they
- * become `/api/v1/auth/discord/login/` and `POST /auth/logout/` alone.
+ * Login is a navigation to the API's server-side Discord login, which comes back
+ * to the page it left with the refresh cookie set (or `?auth_error=<code>`, see
+ * `front/qm/authError.ts`). Logout is `POST /auth/logout/`.
  *
  * An admin's view-as swaps the API session: the page is then reloaded from the
  * dashboard, so that nothing loaded as the previous user stays on screen.
@@ -16,8 +14,18 @@ import { reactive, readonly } from "vue";
 
 import { apiGet, apiLogout, refresh, startViewAs, stopViewAs, type Schemas } from "../api/client";
 
-export const LOGIN_URL = "/login/";
-export const LOGOUT_URL = "/logout/";
+/** Where a logout lands: the game list is public. */
+const AFTER_LOGOUT = "/annonces/";
+
+/**
+ * The Discord login's URL.
+ *
+ * @param next - Local path to come back to once logged in (`route.fullPath`).
+ * @returns The URL to navigate to (a full load, not a router link).
+ */
+export function loginUrl(next: string): string {
+  return `/api/v1/auth/discord/login/?next=${encodeURIComponent(next)}`;
+}
 
 type Status = "loading" | "anonymous" | "authenticated";
 
@@ -77,10 +85,13 @@ export async function stopViewing(): Promise<void> {
   window.location.assign(AFTER_SWAP);
 }
 
-/** Log out of both sessions: the API's, then the Jinja one (which redirects). */
+/**
+ * Log out, then load the game list: every page state is the member's. If the API
+ * could not be reached, that page shows the member still logged in.
+ */
 export async function logout(): Promise<void> {
   await apiLogout();
-  window.location.assign(LOGOUT_URL);
+  window.location.assign(AFTER_LOGOUT);
 }
 
 /** Test helper: forget the loaded session. */

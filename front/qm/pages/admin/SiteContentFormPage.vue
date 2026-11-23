@@ -47,7 +47,7 @@ const route = useRoute();
 const router = useRouter();
 const { session } = useSession();
 const canPublish = computed(() => canOpen(session.user as Schemas["User"] | null, "site.publish"));
-const siteUrl = frontConfig().siteUrl;
+const config = frontConfig();
 
 const kind = computed<ContentKind>(() => (route.path.startsWith("/admin/site/posts") ? "post" : "page"));
 const isPost = computed(() => kind.value === "post");
@@ -83,7 +83,7 @@ const pathPrefix = computed(() => {
   const parent = page.data.value?.parents.find((choice) => choice.id === form.value.parentId);
   return parent ? `/${parent.slug}/` : "/";
 });
-const siteHost = siteUrl.replace(/^https?:\/\//, "");
+const siteHost = computed(() => config.siteUrl.replace(/^https?:\/\//, ""));
 
 // ── Live SEO ──
 const effectiveSlug = computed(() => form.value.slug.trim() || slugPreview(form.value.title));
@@ -98,7 +98,7 @@ const analysis = computed(() =>
     keyphrase: form.value.focusKeyphrase.trim(),
     body: form.value.bodyMd,
     hasShareImage: form.value.ogImageMediaId !== null || form.value.coverMediaId !== null,
-    siteUrl,
+    siteUrl: config.siteUrl,
   }),
 );
 const level = computed(() => SEO_BADGES[seoLevel(analysis.value.score)]);
@@ -113,7 +113,7 @@ const CHECK_STYLE = {
 } as const;
 
 const serp = computed(() => ({
-  url: `${siteHost}${pathPrefix.value}${effectiveSlug.value ? `${effectiveSlug.value}/` : ""}`,
+  url: `${siteHost.value}${pathPrefix.value}${effectiveSlug.value ? `${effectiveSlug.value}/` : ""}`,
   title: `${form.value.seoTitle.trim() || form.value.title.trim() || "Titre de la page"} · Club JDR`,
   description:
     form.value.metaDescription.trim() ||

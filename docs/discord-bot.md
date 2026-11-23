@@ -39,7 +39,7 @@ paths, exactly as the web buttons do. A user-facing help page is available in th
 The bot uses Discord's **HTTP Interactions** model — no long-lived gateway process:
 
 1. Discord signs each interaction with the application's Ed25519 key and POSTs it to
-   `/discord/interactions` (`qm/views/discord_interactions.py`).
+   `/discord/interactions` (`qm/discord_interactions.py`).
 2. The blueprint verifies the signature over the raw request body against
    `DISCORD_PUBLIC_KEY`. Invalid or missing signatures get a `401`. **The signature is the
    authentication** — no OAuth, JWT, or session is involved; the verified payload already
@@ -50,7 +50,7 @@ The bot uses Discord's **HTTP Interactions** model — no long-lived gateway pro
 4. `DiscordCommandService` (`core/services/discord_command.py`) resolves the invoking user
    (`UserService.get_or_create` + `refresh_roles()`) and the game
    (`GameRepository.get_by_channel`), enforces the same GM/admin/participant rules as the web
-   views, and calls the **existing services** — no business logic is duplicated.
+   API, and calls the **existing services** — no business logic is duplicated.
 
 ## Setup
 
@@ -94,7 +94,7 @@ reachable over HTTPS.
     The endpoint must be publicly reachable for live testing — use a tunnel such as
     `cloudflared`. For everyday development the pipeline is covered by unit tests that POST
     payloads signed with a locally generated Ed25519 key
-    (`tests/views/test_discord_interactions.py`).
+    (`tests/test_discord_interactions.py`).
 
 ## Security notes
 
@@ -102,6 +102,6 @@ reachable over HTTPS.
   `timestamp + raw_body` verifies against `DISCORD_PUBLIC_KEY`.
 - The bot trusts only the signed `member.user.id`; it never accepts a user ID as a command
   argument.
-- The endpoint is CSRF-exempt (like the JWT API) but signature-protected.
-- Mutating commands enforce the same authorization rules as the web views; unauthorized
+- The endpoint is signature-protected.
+- Mutating commands enforce the same authorization rules as the API; unauthorized
   callers get an ephemeral refusal and no action is taken.

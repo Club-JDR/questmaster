@@ -1,16 +1,18 @@
 <script setup lang="ts">
 /**
  * The game page's actions: sign up (after a 10-second read of the
- * announcement, as on the Jinja page), follow as a spectator, the Discord
+ * announcement), follow as a spectator, the Discord
  * channel and the report button for the people taking part, then the GM's
- * panel. Edit, clone and "One-shot ponctuel" are still Jinja forms (links).
+ * panel.
  */
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { RouterLink } from "vue-router";
+import { RouterLink, useRoute } from "vue-router";
 
-import { LOGIN_URL } from "@shared/composables/useSession";
+import { loginUrl } from "@shared/composables/useSession";
 
 import type { GamePage } from "../../gameDetails";
+
+const route = useRoute();
 
 const props = defineProps<{
   game: GamePage;
@@ -82,7 +84,7 @@ onBeforeUnmount(() => clearInterval(timer));
 <template>
   <div class="space-y-2 sticky top-24">
     <template v-if="showSignup">
-      <a v-if="!loggedIn" :href="LOGIN_URL" class="btn btn-success btn-block gap-2" data-tour="game-signup">
+      <a v-if="!loggedIn" :href="loginUrl(route.fullPath)" class="btn btn-success btn-block gap-2" data-tour="game-signup">
         <i class="ph ph-sign-in" aria-hidden="true"></i> Connectez-vous pour vous inscrire
       </a>
       <template v-else>

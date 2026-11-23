@@ -45,7 +45,7 @@ export function embedHasContent(embed: EmbedForm): boolean {
 }
 
 /**
- * The form's values: from a sent message, or blank (one empty embed block, as the Jinja form).
+ * The form's values: from a sent message, or blank (one empty embed block).
  *
  * @param message - The edited message, or null.
  * @returns The form.

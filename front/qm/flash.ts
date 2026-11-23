@@ -1,10 +1,14 @@
 /**
- * Messages for the next page, the front's `flash()`: an action that leaves
- * the page (deleting a draft) says what it did on the page it lands on.
- * `FlashMessages.vue` shows them after the next navigation.
+ * Messages for the next page: an action that leaves the page (deleting a
+ * draft) says what it did on the page it lands on. `FlashMessages.vue` shows
+ * them after the next navigation.
  */
 
-import type { Flash } from "@shared/config";
+export interface Flash {
+  /** "success", "warning", "danger"; anything else is info. */
+  category: string;
+  message: string;
+}
 
 const pending: Flash[] = [];
 

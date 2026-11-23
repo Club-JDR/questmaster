@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The game form's fields (`game_form.j2`'s left column): name, type, system
+ * The game form's fields (the left column): name, type, system
  * and VTT, dates and length, the table, the texts, restriction, classification
  * and ambience. Outside a draft the name and the event are locked, as the
  * service would ignore them (a one-shot may still become a campaign).

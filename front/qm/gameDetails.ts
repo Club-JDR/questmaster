@@ -1,6 +1,6 @@
 /**
  * The game page's rules and wording, kept out of the components so they can be
- * tested: what the Jinja template (`game_details.j2`) computed inline.
+ * tested.
  */
 
 import { ApiError, type Schemas } from "@shared/api/client";
@@ -208,7 +208,7 @@ function formatWallClock(date: Date): string {
 }
 
 /**
- * The add-session dialog's default dates, as the Jinja page computed them: one
+ * The add-session dialog's default dates: one
  * period after the latest session for a regular campaign, else the announced
  * date (today at that time once it is past); the end one session length later.
  *

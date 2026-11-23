@@ -45,8 +45,7 @@ clubjdr.sql
 
 # Frontend build
 node_modules/
-qm/static/dist/
-qm/static/front/
+front/qm/dist/
 # Public site (Nuxt)
 front/vitrine/.nuxt/
 front/vitrine/.output/

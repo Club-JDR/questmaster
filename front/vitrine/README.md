@@ -23,7 +23,7 @@ Markdown arrives rendered and sanitized (`body_html`), media with absolute URLs
 `/media/`; without one (local stack, CI), `NUXT_MEDIA_ROOT` (the volume, mounted
 read-only) lets the site serve it (`server/routes/media/`, WebP and PDF only).
 
-- `usePublicApi<Site["…"]>(path)` fetches server-side from `NUXT_API_BASE` (the `app`
+- `usePublicApi<Site["…"]>(path)` fetches server-side from `NUXT_API_BASE` (the `back`
   container) and, in the browser, through the same-origin proxy `/_api/public/…`
   (`server/routes/_api/`: GET on `/public/` only, cookies dropped), so no CORS.
 - A failed read goes through `answerMissing(error)`: a CMS redirection if one matches the path,

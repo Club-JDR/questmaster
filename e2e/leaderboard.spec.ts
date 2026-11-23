@@ -13,7 +13,10 @@ test.describe("anonymous visitor", () => {
     await page.goto(PATH);
 
     await expect(page).toHaveTitle("QuestMaster - Classement des badges");
-    await expect(page.locator("#loginButton")).toHaveAttribute("href", "/login/");
+    await expect(page.locator("#loginButton")).toHaveAttribute(
+      "href",
+      "/api/v1/auth/discord/login/?next=%2Fbadges%2Fclassement%2F",
+    );
     await expect(page.getByRole("table", { name: "Top 10 joueurs — OS" })).toContainText(
       player.name,
     );
@@ -21,7 +24,7 @@ test.describe("anonymous visitor", () => {
 
     await page.goto(`${PATH}?event=${event.id}`);
     await expect(page.getByRole("table", { name: "Top 10 joueurs" })).toContainText(player.name);
-    // Active events are in the nav for everyone, as on the Jinja pages.
+    // Active events are in the nav for everyone.
     await page.locator("#annoncesMenu").click();
     await expect(page.getByRole("link", { name: new RegExp(event.name) }).first()).toBeVisible();
   });
