@@ -31,6 +31,14 @@ function uniqueName(kind: string): string {
 test.describe("as an admin", () => {
   test.use({ asAdmin: true });
 
+  test("opens a section from the header's admin menu", async ({ page }) => {
+    await page.goto("/");
+    await page.locator("#adminMenu").click();
+    await page.getByRole("link", { name: "Charte graphique" }).first().click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Charte graphique");
+    await expect(page.getByRole("heading", { name: "Palette du club" })).toBeVisible();
+  });
+
   test("opens the dashboard and reaches a section from it", async ({ page }) => {
     await page.goto("/admin/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("QuestMaster Admin");
@@ -495,6 +503,7 @@ test.describe("as an admin", () => {
       "/admin/site/posts/new",
       "/admin/site/redirects/",
       "/admin/media/",
+      "/admin/charte/",
     ],
     users: ({ member }) => ["/admin/users/", `/admin/users/${member.id}/edit`, "/admin/infractions/"],
     // The category's edit page is checked by its scenario, which then deletes it.

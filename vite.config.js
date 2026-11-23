@@ -15,7 +15,6 @@ export default defineConfig({
         main: "assets/js/main.js",
         style: "assets/css/main.css",
         calendar: "assets/js/calendar.js",
-        markdownEditor: "assets/js/markdown-editor.js",
       },
     },
     emptyOutDir: true,

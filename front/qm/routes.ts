@@ -408,4 +408,10 @@ export const routes: RouteRecordRaw[] = [
     component: () => import("./pages/admin/MediaFormPage.vue"),
     meta: { title: "Média – Admin", requiresAuth: true, admin: { permission: "media.upload" } },
   },
+  {
+    path: "/admin/charte/",
+    name: "admin-charte",
+    component: () => import("./pages/admin/CharteAdminPage.vue"),
+    meta: { title: "Charte graphique – Admin", requiresAuth: true, admin: { permission: "site.edit" } },
+  },
 ];

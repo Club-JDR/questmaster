@@ -7,6 +7,7 @@ import { apiGet, type Schemas } from "@shared/api/client";
 import ClubHeader from "@shared/components/ClubHeader.vue";
 import { LOGIN_URL, LOGOUT_URL, logout, useSession } from "@shared/composables/useSession";
 
+import { visibleGroups } from "../admin/sections";
 import { buildMenus, showsAdmin } from "../navigation";
 import NavEntries from "./NavEntries.vue";
 import ThemeToggle from "./ThemeToggle.vue";
@@ -25,6 +26,8 @@ onMounted(async () => {
 });
 
 const menus = computed(() => buildMenus(user.value, activeEvents.value));
+// The admin sections the user may open (the admin shell's sidebar).
+const adminGroups = computed(() => visibleGroups(user.value));
 const userMenuOpen = ref(false);
 </script>
 
@@ -43,7 +46,18 @@ const userMenuOpen = ref(false);
         </details>
       </li>
       <li v-if="showsAdmin(user)">
-        <RouterLink id="adminMenu" to="/admin/" class="font-bold text-error">Admin</RouterLink>
+        <details>
+          <summary id="adminMenu" class="font-bold text-error">Admin</summary>
+          <ul class="bg-base-100 text-base-content z-50 w-64 p-2 max-h-[80vh] overflow-y-auto flex-nowrap">
+            <li><RouterLink to="/admin/">Tableau de bord</RouterLink></li>
+            <template v-for="group in adminGroups" :key="group.label">
+              <li class="menu-title">{{ group.label }}</li>
+              <li v-for="section in group.sections" :key="section.href">
+                <RouterLink :to="section.href">{{ section.label }}</RouterLink>
+              </li>
+            </template>
+          </ul>
+        </details>
       </li>
     </template>
     <template #actions>
@@ -100,7 +114,18 @@ const userMenuOpen = ref(false);
         </details>
       </li>
       <li v-if="showsAdmin(user)">
-        <RouterLink to="/admin/" class="font-bold text-error">Admin</RouterLink>
+        <details>
+          <summary class="font-bold text-error">Admin</summary>
+          <ul>
+            <li><RouterLink to="/admin/">Tableau de bord</RouterLink></li>
+            <template v-for="group in adminGroups" :key="group.label">
+              <li class="menu-title">{{ group.label }}</li>
+              <li v-for="section in group.sections" :key="section.href">
+                <RouterLink :to="section.href">{{ section.label }}</RouterLink>
+              </li>
+            </template>
+          </ul>
+        </details>
       </li>
     </template>
   </ClubHeader>

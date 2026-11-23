@@ -1,66 +1,56 @@
 # Admin Panel
 
-QuestMaster ships a custom administration panel mounted at **`/admin/`**, built with the
-same DaisyUI + Tailwind layout as the rest of the app (it replaced the legacy Flask-Admin
-panel). It is moving to the Vue front section by section: the dashboard, **Annonces** (the raw games editor), **Événements**,
-**Systèmes**, **VTTs**, **Badges** (with a user's badges), **Utilisateurs** (with a user's games), **Modération**, **Pages**, **Actualités** (with the redirections), **Médiathèque**, **Catégories (salons)**, **Messages Discord**, **Tâches
-Discord**, **Permissions**, **Paramètres**, **Audit des annonces** and **Journaux applicatifs** are front pages (`front/qm/pages/admin/`, in the admin shell
-`AdminShell.vue`) on the admin API; every other section is still a thin Flask view in
-`qm/views/admin/`. Both delegate to the same [service layer](architecture/services.md) — no
-business logic lives in the admin pages.
+QuestMaster ships an administration panel at **`/admin/`**, a part of the Vue front
+(`front/qm/pages/admin/`, inside the admin shell `AdminShell.vue`) on the admin API. Every
+page delegates to the same [service layer](architecture/services.md) as the rest of the app —
+no business logic lives in the admin pages. (It replaced a Jinja admin, itself the
+replacement of Flask-Admin.)
 
 ## Access
 
 The panel is open to **administrators** and to **delegated users** who hold at least one
-granted capability (see [Permissions](#permissions-rbac)). A `before_request` guard on the
-admin blueprint rejects any session that is neither an admin (`session["is_admin"]`) nor
-holds any permission, raising an `UnauthorizedError` (HTTP 403). The admin role is derived
-from Discord at login (the `DISCORD_ADMIN_ROLE_ID` role).
+granted capability (see [Permissions](#permissions-rbac)). The admin role is derived from
+Discord (the `DISCORD_ADMIN_ROLE_ID` role).
 
 - **Admins** are superusers: they implicitly hold the full capability catalog and see
   every sub-section.
 - **Delegated users** see — and can reach — only the sub-sections their granted
-  capabilities unlock. Each route is additionally fenced by a `require_permission`
-  decorator, so the panel guard alone is not enough to act on a section.
+  capabilities unlock.
 
-The navbar **Admin** dropdown and the in-panel sidebar are filtered to the sections the
-current session may use.
-
-On the front pages the same rules apply from the JWT side: the admin shell renders a page
-only for an admin or a holder of its section's capability (`meta.admin` on the route; the
-dashboard is open to anyone the admin menu shows to), and every API call is gated again by
-`api_permission_required` (`api_admin_required` for admin-only sections), reading roles
-and grants live.
+The admin shell renders a page only for an admin or a holder of its section's capability
+(`meta.admin` on the route; the dashboard is open to anyone the admin menu shows to), and
+every API call is gated again by `api_permission_required` (`api_admin_required` for
+admin-only sections), reading roles and grants live. The header's **Admin** menu and the
+shell's sidebar list the sections the user may open.
 
 ## Sections
 
-Sections are grouped by domain in the sidebar and on the dashboard (`ADMIN_GROUPS` in
-`qm/views/admin/__init__.py` for the Jinja pages, `front/qm/admin/sections.json` for the
-front's admin shell; `tests/views/test_admin_sections_parity.py` keeps both equal). A
-section is a path, highlighted on its own pages and below them. The capability column is what
+Sections are grouped by domain in the header's menu, the sidebar and on the dashboard
+(`front/qm/admin/sections.json`; `tests/views/test_admin_sections.py` checks each is a front
+page gated by a known capability). A section is a path, highlighted on its own pages and below them. The capability column is what
 unlocks a section for a delegated user (— = admins only).
 
 | Group | Section | Route | Capability | What it does |
 | --- | --- | --- | --- | --- |
-| — | Dashboard | `/admin/` | any | Landing page with links to every section the session may use (Vue front) |
-| Parties | Annonces | `/admin/games/` | — | List games (searched by the API); full-field edit (incl. participant roster, see below); an archived game's badges awarded or taken back; delete (Vue front) |
-| Parties | Événements | `/admin/special-events/` | `special_event.manage` | CRUD for special (themed) events; view an event's games, drafts included (Vue front) |
-| Parties | Systèmes | `/admin/systems/` | `system.manage` | CRUD for RPG systems (icon picked from the media library) (Vue front) |
-| Parties | VTTs | `/admin/vtts/` | `vtt.manage` | CRUD for virtual tabletops (icon picked from the media library) (Vue front) |
-| Communauté | Utilisateurs | `/admin/users/` | `users.view` | List users (searched by the API); edit display name, activity status and posting right; every user action (games, badges, moderation, [view-as](#view-as-user-impersonation)) from the edit page (Vue front) |
-| Communauté | Modération | `/admin/infractions/` | `moderation.manage` | Moderation log (notes, reminders, warnings), searched and filterable by severity; per-user history and new entries (Vue front; dates in Paris time) |
-| Communauté | Badges | `/admin/trophies/` | `trophy.manage` | CRUD for trophy **definitions**; a user's badges at `/admin/users/<id>/trophies` (Vue front) |
-| Discord | Catégories (salons) | `/admin/channels/` | `channel.manage` | Manage Discord channel categories — create, auto-provision, reconcile sizes (see below) (Vue front) |
-| Discord | Messages Discord | `/admin/discord/` | `discord.send` | Manage postable channels; compose, send, edit and delete Discord messages (see below) (Vue front) |
-| Discord | Tâches Discord | `/admin/discord/tasks/` | `discord_task.manage` | The Discord outbox queue: pending, failed, done and cancelled tasks (`?status=`); retry or cancel one (see below) (Vue front) |
-| Site | Pages | `/admin/site/pages/` | `site.edit` | Public site pages (one level of sub-pages), with redirections at `/admin/site/redirects/` (see [Public site content](#public-site-content)) (Vue front) |
-| Site | Actualités | `/admin/site/posts/` | `site.edit` | Public site news articles (Vue front) |
-| Site | Médiathèque | `/admin/media/` | `media.upload` | Upload, describe and delete images and PDFs used by the site, systems and VTTs (Vue front; `POST /api/v1/media/`, multipart) |
-| Site | Charte graphique | `/admin/charte/` | `site.edit` | Read-only Club JDR design system reference: palette, fonts, live light/dark theme samples, measured contrast pairs, frosted surfaces, logos |
-| Système | Permissions | `/admin/permissions/` | `permissions.manage` | Grant/revoke granular admin capabilities to Discord roles or users (RBAC, see below) (Vue front) |
-| Système | Paramètres | `/admin/settings/` | — | Runtime configuration overrides and operational settings (see below) (Vue front) |
-| Système | Audit des annonces | `/admin/game-events/` | `game_event.view` | Read-only game audit trail (most recent events, Paris time), searched by action, description, game slug or user; each row links to the game (Vue front) |
-| Système | Journaux applicatifs | `/admin/app-logs/` | `app_log.view` | Read-only application logs, filterable by date range (typed and shown in Paris time), minimum level, logger and free-text search; the filters live in the URL and survive paging; a multi-line record (a traceback) opens in a dialog (Vue front) |
+| — | Dashboard | `/admin/` | any | Landing page with links to every section the session may use |
+| Parties | Annonces | `/admin/games/` | — | List games (searched by the API); full-field edit (incl. participant roster, see below); an archived game's badges awarded or taken back; delete |
+| Parties | Événements | `/admin/special-events/` | `special_event.manage` | CRUD for special (themed) events; view an event's games, drafts included |
+| Parties | Systèmes | `/admin/systems/` | `system.manage` | CRUD for RPG systems (icon picked from the media library) |
+| Parties | VTTs | `/admin/vtts/` | `vtt.manage` | CRUD for virtual tabletops (icon picked from the media library) |
+| Communauté | Utilisateurs | `/admin/users/` | `users.view` | List users (searched by the API); edit display name, activity status and posting right; every user action (games, badges, moderation, [view-as](#view-as-user-impersonation)) from the edit page |
+| Communauté | Modération | `/admin/infractions/` | `moderation.manage` | Moderation log (notes, reminders, warnings), searched and filterable by severity; per-user history and new entries ( dates in Paris time) |
+| Communauté | Badges | `/admin/trophies/` | `trophy.manage` | CRUD for trophy **definitions**; a user's badges at `/admin/users/<id>/trophies` |
+| Discord | Catégories (salons) | `/admin/channels/` | `channel.manage` | Manage Discord channel categories — create, auto-provision, reconcile sizes (see below) |
+| Discord | Messages Discord | `/admin/discord/` | `discord.send` | Manage postable channels; compose, send, edit and delete Discord messages (see below) |
+| Discord | Tâches Discord | `/admin/discord/tasks/` | `discord_task.manage` | The Discord outbox queue: pending, failed, done and cancelled tasks (`?status=`); retry or cancel one (see below) |
+| Site | Pages | `/admin/site/pages/` | `site.edit` | Public site pages (one level of sub-pages), with redirections at `/admin/site/redirects/` (see [Public site content](#public-site-content)) |
+| Site | Actualités | `/admin/site/posts/` | `site.edit` | Public site news articles |
+| Site | Médiathèque | `/admin/media/` | `media.upload` | Upload, describe and delete images and PDFs used by the site, systems and VTTs ( `POST /api/v1/media/`, multipart) |
+| Site | Charte graphique | `/admin/charte/` | `site.edit` | Read-only Club JDR design system reference: palette, fonts, live light/dark theme samples, measured contrast pairs, frosted surfaces, logos (reads `/static/dist/brand/tokens.json`) |
+| Système | Permissions | `/admin/permissions/` | `permissions.manage` | Grant/revoke granular admin capabilities to Discord roles or users (RBAC, see below) |
+| Système | Paramètres | `/admin/settings/` | — | Runtime configuration overrides and operational settings (see below) |
+| Système | Audit des annonces | `/admin/game-events/` | `game_event.view` | Read-only game audit trail (most recent events, Paris time), searched by action, description, game slug or user; each row links to the game |
+| Système | Journaux applicatifs | `/admin/app-logs/` | `app_log.view` | Read-only application logs, filterable by date range (typed and shown in Paris time), minimum level, logger and free-text search; the filters live in the URL and survive paging; a multi-line record (a traceback) opens in a dialog |
 
 List views support a search box (`?q=`) and pagination where relevant.
 

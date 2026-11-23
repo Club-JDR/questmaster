@@ -7,7 +7,7 @@ from urllib.parse import urljoin, urlparse
 import requests as http_requests
 from flask import Blueprint, current_app, redirect, request, session, url_for
 
-from config.constants import GAMES_LIST_PATH, MSG_ADMIN_ACCESS_REQUIRED
+from config.constants import GAMES_LIST_PATH
 from core.exceptions import NotFoundError, UnauthorizedError
 from core.extensions import oauth
 from core.services.api_auth import ApiAuthService
@@ -88,70 +88,6 @@ def login_required(view):
         return view(**kwargs)
 
     return wrapped_view
-
-
-def admin_only(view):
-    """View decorator restricting access to superuser admins.
-
-    Used for admin sections that have no delegated capability (e.g. games,
-    settings); delegated users that pass the blueprint guard via another
-    capability are still rejected here.
-
-    Args:
-        view: The view function to protect.
-
-    Returns:
-        The wrapped view.
-    """
-
-    @functools.wraps(view)
-    def wrapped_view(**kwargs):
-        if "user_id" not in session:
-            return redirect(url_for("auth.login"))
-        if session.get("is_admin"):
-            return view(**kwargs)
-        raise UnauthorizedError(MSG_ADMIN_ACCESS_REQUIRED, action="admin")
-
-    return wrapped_view
-
-
-def has_permission(key: str) -> bool:
-    """Whether the logged-in session holds an RBAC capability (admins hold all).
-
-    Args:
-        key: Permission key to check.
-
-    Returns:
-        True for an admin, or a user granted ``key``.
-    """
-    return bool(session.get("is_admin") or key in session.get("permissions", []))
-
-
-def require_permission(key):
-    """View decorator requiring a specific RBAC capability (admins bypass).
-
-    Redirects anonymous users to login; raises ``UnauthorizedError`` for an
-    authenticated user lacking the capability.
-
-    Args:
-        key: Permission key the view requires.
-
-    Returns:
-        The view decorator.
-    """
-
-    def decorator(view):
-        @functools.wraps(view)
-        def wrapped_view(**kwargs):
-            if "user_id" not in session:
-                return redirect(url_for("auth.login"))
-            if has_permission(key):
-                return view(**kwargs)
-            raise UnauthorizedError(MSG_ADMIN_ACCESS_REQUIRED, action=key)
-
-        return wrapped_view
-
-    return decorator
 
 
 @auth_bp.route("/login/", methods=["GET"])

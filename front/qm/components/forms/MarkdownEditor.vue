@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
- * A Markdown field with a formatting toolbar and a preview (EasyMDE), as on the
- * Jinja forms (`assets/js/markdown-editor.js`): only the Markdown source is
+ * A Markdown field with a formatting toolbar and a preview (EasyMDE): only the Markdown source is
  * edited and saved. The label is the parent's (`labelId`), tied to the editor's
  * own input. A required field's emptiness is the parent's to check on submit
  * (`invalid`): the browser cannot validate the hidden `<textarea>`.

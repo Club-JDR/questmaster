@@ -92,6 +92,7 @@ FRONT_PATHS = (
     "/admin/site/redirects/",
     "/admin/media/",
     "/admin/media/<int:id>/edit",
+    "/admin/charte/",
 )
 
 FRONT_INDEX = Path(__file__).resolve().parent.parent / "static" / "front" / "index.html"

@@ -89,20 +89,8 @@
       </details>
     </li>
     {% if payload['is_admin'] or payload['permissions'] %}
-    <li>
-      <details>
-        <summary id="adminMenu" class="font-bold text-error">Admin</summary>
-        <ul class="bg-base-100 text-base-content z-50 w-64 p-2 max-h-[80vh] overflow-y-auto flex-nowrap">
-          <li><a href="/admin/">Tableau de bord</a></li>
-          {% for group in admin_groups %}
-          <li class="menu-title">{{ group.label }}</li>
-          {% for section in group.sections %}
-          <li><a href="{{ section.href }}">{{ section.label }}</a></li>
-          {% endfor %}
-          {% endfor %}
-        </ul>
-      </details>
-    </li>
+    {# The admin's sections are the Vue front's (front/qm/admin/sections.json). #}
+    <li><a id="adminMenu" href="/admin/" class="font-bold text-error">Admin</a></li>
     {% endif %}
   {% elif slot == 'actions' %}
   {# Theme toggle #}
@@ -188,20 +176,7 @@
       </details>
     </li>
     {% if payload['is_admin'] or payload['permissions'] %}
-    <li>
-      <details>
-        <summary class="font-bold text-error">Admin</summary>
-        <ul>
-          <li><a href="/admin/">Tableau de bord</a></li>
-          {% for group in admin_groups %}
-          <li class="menu-title">{{ group.label }}</li>
-          {% for section in group.sections %}
-          <li><a href="{{ section.href }}">{{ section.label }}</a></li>
-          {% endfor %}
-          {% endfor %}
-        </ul>
-      </details>
-    </li>
+    <li><a href="/admin/" class="font-bold text-error">Admin</a></li>
     {% endif %}
   {% endif %}
   {% endcall %}
