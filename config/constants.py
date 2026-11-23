@@ -320,7 +320,7 @@ CACHE_TARGET_LABELS = {
 
 # API browser sessions (refresh token in an HttpOnly cookie, see core/services/api_auth.py)
 API_REFRESH_TOKEN_LIFETIME = timedelta(days=30)  # idle timeout: each rotation renews it
-API_REFRESH_REUSE_GRACE = timedelta(seconds=30)  # concurrent-tab window, see RefreshTokenService
+API_REFRESH_REUSE_GRACE = timedelta(seconds=30)  # repeats allowed, see ApiAuthService
 API_REFRESH_TOKEN_RETENTION = timedelta(days=7)  # expired/revoked rows kept this long
 API_REFRESH_COOKIE_NAME = "qm_refresh"  # "__Secure-" prefixed when the cookie is Secure
 API_REFRESH_COOKIE_PATH = "/api/v1/auth/"

@@ -36,6 +36,11 @@ describe("explainAuthError", () => {
     expect(takePendingFlashes()[0]!.message).toContain("réservée aux membres");
   });
 
+  it("tells that Discord is unavailable", async () => {
+    expect(await visit("/badges/?auth_error=DISCORD_UNAVAILABLE")).toBe("/");
+    expect(takePendingFlashes()[0]!.message).toContain("Discord ne répond pas");
+  });
+
   it("has a message for an unknown code", () => {
     expect(authErrorMessage("toString")).toBe("La connexion a échoué. Réessayez.");
     expect(authErrorMessage(null)).toBe("La connexion a échoué. Réessayez.");

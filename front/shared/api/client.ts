@@ -104,12 +104,9 @@ async function requestRefresh(): Promise<Response> {
 }
 
 async function doRefresh(): Promise<boolean> {
-  let response = await requestRefresh();
-  if (response.status === 403) {
-    const error = await readError(response);
-    // Another tab rotated the cookie first: the browser now holds the new one.
-    if (error.code === "REFRESH_TOKEN_ROTATED") response = await requestRefresh();
-  }
+  // A network drop may have lost the answer after the API rotated the cookie: the
+  // API lets the same one through again for a few seconds.
+  const response = await requestRefresh().catch(requestRefresh);
   if (!response.ok) {
     accessToken = null;
     expiresAt = 0;

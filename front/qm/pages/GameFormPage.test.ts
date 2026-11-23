@@ -240,6 +240,12 @@ describe("new game", () => {
     expect(wrapper.find("[role=alert]").text()).toContain("Vous devez être MJ");
     expect(apiGet).not.toHaveBeenCalledWith("/users/me/game-form-defaults/");
   });
+
+  it("is refused to an admin who is not a GM", async () => {
+    session.user = { id: "9", is_gm: false, is_admin: true, can_post_games: true };
+    const { wrapper } = await mountAt("/annonce/");
+    expect(wrapper.find("[role=alert]").text()).toContain("Vous devez être MJ");
+  });
 });
 
 describe("edit", () => {
@@ -306,6 +312,19 @@ describe("clone and branch", () => {
     });
     expect(router.currentRoute.value.fullPath).toBe("/annonces/nouvelle/?branch_from=la-nuit");
     expect(takePendingFlashes()[0]!.message).toBe("One-shot « Rattrapage » créé.");
+  });
+
+  it.each(["cloner", "brancher"])("lets an admin who is not a GM in (%s)", async (action) => {
+    current = game({ type: "campaign", status: "open", gm_id: "1" });
+    session.user = { id: "9", is_gm: false, is_admin: true, can_post_games: true };
+    const { wrapper } = await mountAt(`/annonces/la-nuit/${action}/`);
+    expect(wrapper.find("#game_name").exists()).toBe(true);
+  });
+
+  it.each(["cloner", "brancher"])("is refused to a player (%s)", async (action) => {
+    session.user = { id: "5", is_gm: false, is_admin: false, can_post_games: true };
+    const { wrapper } = await mountAt(`/annonces/la-nuit/${action}/`);
+    expect(wrapper.find("[role=alert]").text()).toContain("Vous devez être MJ");
   });
 
   it("refuses to branch a one-shot", async () => {

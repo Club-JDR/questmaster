@@ -10,12 +10,12 @@ short-lived JWT access token in memory and an opaque refresh token in an
   per Discord login);
 * reuse detection: presenting an already-rotated token again revokes the whole
   family, since a stolen copy is being replayed (or the legitimate one was).
-  Two tabs refreshing at the same instant both send the same cookie; the loser
-  arrives within ``API_REFRESH_REUSE_GRACE`` of the rotation and is only
-  refused (``REFRESH_TOKEN_ROTATED``), without revocation: by then the browser's
-  cookie jar holds the new token, so the front retries once;
+  Within ``API_REFRESH_REUSE_GRACE`` of the rotation it is a benign repeat
+  instead (two tabs refreshing at once, or a page reloaded before the answer
+  arrived) and gets a successor of its own;
 * revoked on logout and when the user no longer holds the Discord player role
-  (left the server, banned), checked on every refresh;
+  (left the server, banned), checked on every refresh. When Discord cannot say,
+  the session goes on without any role until it can;
 * admin view-as: an admin may open a session *as* another member (the family
   records the admin as ``impersonator_id``), replacing their own; stopping it
   opens a new session of their own. While it lasts, every refresh checks the
@@ -39,7 +39,7 @@ from config.constants import (
 )
 from core.client import discord_oauth
 from core.client.discord_oauth import DiscordOAuthConfig
-from core.exceptions import UnauthorizedError, ValidationError
+from core.exceptions import DiscordAPIError, UnauthorizedError, ValidationError
 from core.extensions import db
 from core.models import ApiRefreshToken, User
 from core.repositories.api_refresh_token import ApiRefreshTokenRepository
@@ -125,6 +125,7 @@ class ApiAuthService:
         Raises:
             ValidationError: If Discord rejects the code.
             UnauthorizedError: If the user is not a player of the Discord server.
+            DiscordAPIError: If Discord cannot be reached.
         """
         discord_token = discord_oauth.exchange_code(config, code)
         return self.open_session(discord_oauth.fetch_current_user(discord_token))
@@ -144,6 +145,7 @@ class ApiAuthService:
         Raises:
             ValidationError: If Discord rejects the token.
             UnauthorizedError: If the user is not a player of the Discord server.
+            DiscordAPIError: If Discord cannot be reached.
         """
         user = self._upsert_user(discord_oauth.fetch_current_user(discord_access_token))
         self._ensure_player(user)
@@ -162,6 +164,7 @@ class ApiAuthService:
 
         Raises:
             UnauthorizedError: If the user is not a player of the Discord server.
+            DiscordAPIError: If Discord cannot say whether they are.
         """
         user = self._upsert_user(discord_user)
         self._ensure_player(user)
@@ -184,8 +187,20 @@ class ApiAuthService:
         return issued
 
     @staticmethod
-    def _ensure_player(user: User) -> None:
+    def _ensure_roles_known(user: User) -> None:
+        """Refuse a decision on roles Discord could not give (nothing is revoked).
+
+        Raises:
+            DiscordAPIError: If the user's last role lookup failed.
+        """
+        if not user.roles_known:
+            db.session.rollback()
+            raise DiscordAPIError("Member roles are unavailable", status_code=503)
+
+    @classmethod
+    def _ensure_player(cls, user: User) -> None:
         """Only players of the club's Discord server may log in (as on the website)."""
+        cls._ensure_roles_known(user)
         if not user.is_player:
             raise UnauthorizedError(
                 "User is not a player on the Discord server.",
@@ -232,6 +247,13 @@ class ApiAuthService:
     def rotate(self, raw: str) -> tuple[User, IssuedRefreshToken]:
         """Consume a refresh token and issue its successor in the same family.
 
+        A token rotated less than ``API_REFRESH_REUSE_GRACE`` ago gets another
+        successor: its first answer may never have reached the browser. The
+        window runs from the first rotation.
+
+        If Discord cannot give the member's roles, the session is renewed
+        without any role (``user.roles_known`` is False).
+
         Args:
             raw: The raw token from the cookie.
 
@@ -240,11 +262,12 @@ class ApiAuthService:
 
         Raises:
             UnauthorizedError: With code ``INVALID_REFRESH_TOKEN`` (unknown,
-                expired or revoked), ``REFRESH_TOKEN_ROTATED`` (just rotated by a
-                concurrent request: retry with the new cookie),
-                ``REFRESH_TOKEN_REUSED`` (replayed: the family is revoked) or
-                ``NOT_A_PLAYER`` (lost the Discord player role: the family is
-                revoked).
+                expired or revoked), ``REFRESH_TOKEN_REUSED`` (replayed: the
+                family is revoked), ``NOT_A_PLAYER`` (lost the Discord player
+                role: the family is revoked) or ``NOT_AN_ADMIN`` (view-as: the
+                admin lost theirs, the family is revoked).
+            DiscordAPIError: If Discord cannot give the roles of a view-as
+                session's admin (the token is neither consumed nor revoked).
         """
         now = now_utc()
         row = self.repo.get_by_hash_for_update(hash_token(raw)) if raw else None
@@ -255,14 +278,7 @@ class ApiAuthService:
                 "Invalid refresh token.", action="refresh", code="INVALID_REFRESH_TOKEN"
             )
 
-        if row.used_at is not None:
-            if now - row.used_at <= API_REFRESH_REUSE_GRACE:
-                db.session.rollback()
-                raise UnauthorizedError(
-                    "Refresh token was just rotated.",
-                    action="refresh",
-                    code="REFRESH_TOKEN_ROTATED",
-                )
+        if row.used_at is not None and now - row.used_at > API_REFRESH_REUSE_GRACE:
             self._revoke_family(row, now, reason="reuse of a rotated token")
             raise UnauthorizedError(
                 "Refresh token reuse detected; session revoked.",
@@ -275,7 +291,7 @@ class ApiAuthService:
         user.refresh_roles()
         if row.impersonator_id is not None:
             self._check_impersonator(row, now)
-        elif not user.is_player:
+        elif user.roles_known and not user.is_player:
             self._revoke_family(row, now, reason="no longer a player")
             raise UnauthorizedError(
                 "User is not a player on the Discord server.",
@@ -284,7 +300,7 @@ class ApiAuthService:
                 code="NOT_A_PLAYER",
             )
 
-        row.used_at = now
+        row.used_at = row.used_at or now
         issued = self._issue(user.id, row.family_id, row.impersonator_id)
         db.session.commit()
         return user, issued
@@ -294,9 +310,11 @@ class ApiAuthService:
 
         Raises:
             UnauthorizedError: ``NOT_AN_ADMIN`` (the family is revoked) otherwise.
+            DiscordAPIError: If Discord cannot say (nothing is revoked).
         """
         admin = self.user_service.get_by_id(row.impersonator_id)
         admin.refresh_roles()
+        self._ensure_roles_known(admin)
         if not (admin.is_admin and admin.is_player):
             self._revoke_family(row, now, reason="the impersonating admin lost the admin role")
             raise UnauthorizedError(
@@ -396,6 +414,8 @@ class ApiAuthService:
             UnauthorizedError: ``INVALID_REFRESH_TOKEN`` if the cookie is not a
                 current view-as session, ``NOT_A_PLAYER`` if the admin may no longer
                 log in (the view-as session is revoked anyway).
+            DiscordAPIError: If Discord cannot say whether they may (the view-as
+                session is kept: stop it again later).
         """
         row = self._current_row(raw, "stop_impersonation")
         if row.impersonator_id is None:
@@ -405,9 +425,10 @@ class ApiAuthService:
                 action="stop_impersonation",
                 code="INVALID_REFRESH_TOKEN",
             )
-        self.repo.revoke_family(row.family_id, now_utc())
         admin = self.user_service.get_by_id(row.impersonator_id)
         admin.refresh_roles()
+        self._ensure_roles_known(admin)
+        self.repo.revoke_family(row.family_id, now_utc())
         logger.info(
             f"Admin {sanitize_log_value(admin.id)} stopped viewing the site as user "
             f"{sanitize_log_value(row.user_id)}"

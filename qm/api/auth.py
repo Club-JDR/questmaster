@@ -36,7 +36,7 @@ from config.constants import (
     API_LOGIN_STATE_MAX_AGE_SECONDS,
 )
 from core.client.discord_oauth import DiscordOAuthConfig
-from core.exceptions import UnauthorizedError, ValidationError
+from core.exceptions import DiscordAPIError, UnauthorizedError, ValidationError
 from core.permissions import PERMISSION_KEYS
 from core.services.api_auth import ApiAuthService
 from core.services.user import UserService
@@ -473,7 +473,7 @@ def discord_callback():
     On success sets the refresh cookie and redirects to the ``next`` path given
     to the login step. On failure redirects there with ``?auth_error=<code>``
     (``access_denied``, ``invalid_state``, ``NOT_A_PLAYER``,
-    ``DISCORD_CODE_REJECTED``), so the front can explain it.
+    ``DISCORD_CODE_REJECTED``, ``DISCORD_UNAVAILABLE``), so the front can explain it.
 
     Returns:
         Redirect to the front.
@@ -491,6 +491,9 @@ def discord_callback():
         except (UnauthorizedError, ValidationError) as exc:
             logger.info("API Discord login refused: %s", exc.code)
             error = exc.code
+        except DiscordAPIError as exc:
+            logger.warning("API Discord login failed, Discord unavailable: %s", exc)
+            error = "DISCORD_UNAVAILABLE"
 
     response = redirect(_with_auth_error(next_url, error) if error else next_url)
     response.delete_cookie(API_LOGIN_STATE_COOKIE_NAME, path=API_LOGIN_STATE_COOKIE_PATH)
@@ -503,25 +506,21 @@ def discord_callback():
 def refresh_token():
     """Rotate the refresh cookie and return a new access token.
 
-    Authenticated by the refresh cookie alone (no body, no Bearer). A
-    ``REFRESH_TOKEN_ROTATED`` error means a concurrent request (another tab)
-    rotated it first: retry once, the browser now holds the new cookie.
+    Authenticated by the refresh cookie alone (no body, no Bearer). Repeating a
+    call whose answer was lost works for a few seconds
+    (``API_REFRESH_REUSE_GRACE``).
 
     Returns:
         JSON ``{"access_token": "<jwt>", "expires_in": <seconds>}`` and a new
-        refresh cookie; or the error, with the cookie cleared unless the error
-        is ``REFRESH_TOKEN_ROTATED``.
+        refresh cookie; or the refusal, with the cookie cleared.
 
     Raises:
-        UnauthorizedError: If the Origin is not trusted, or on
-            ``REFRESH_TOKEN_ROTATED`` (the cookie is kept).
+        UnauthorizedError: If the Origin is not trusted.
     """
     _require_trusted_origin("refresh")
     try:
         user, issued = auth_service.rotate(request.cookies.get(refresh_cookie_name(), ""))
     except UnauthorizedError as exc:
-        if exc.code == "REFRESH_TOKEN_ROTATED":
-            raise
         response = jsonify(exc.to_dict())
         response.status_code = exc.http_status
         clear_refresh_cookie(response)

@@ -1,7 +1,10 @@
 """Admin view-as on the API's browser sessions (``/auth/view-as/``)."""
 
+from unittest.mock import patch
+
 import pytest
 
+from core.exceptions import DiscordAPIError
 from core.models import ApiRefreshToken
 from core.services.api_auth import ApiAuthService, hash_token
 from qm.api.auth import decode_token, refresh_cookie_name
@@ -175,3 +178,17 @@ class TestStop:
 
     def test_without_cookie(self, api_client, origin):
         assert api_client.post(STOP_PATH, headers=origin).status_code == 403
+
+
+@pytest.mark.parametrize("path", [REFRESH_PATH, STOP_PATH])
+def test_discord_outage_keeps_the_view_as_session(
+    api_client, admin_session, origin, cookie_name, path
+):
+    _start(api_client, admin_session, origin, cookie_name)
+
+    with patch("core.models.user.get_user_roles", side_effect=DiscordAPIError("down", 503)):
+        response = api_client.post(path, headers=origin)
+    assert response.status_code == 502
+    assert _cookie_value(response, cookie_name) is None
+
+    assert api_client.post(path, headers=origin).status_code == 200

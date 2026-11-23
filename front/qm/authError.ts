@@ -11,6 +11,7 @@ const MESSAGES: Record<string, string> = {
   access_denied: "Connexion annulée.",
   invalid_state: "La connexion a expiré. Réessayez.",
   NOT_A_PLAYER: "La connexion est réservée aux membres du serveur Discord du club.",
+  DISCORD_UNAVAILABLE: "Discord ne répond pas pour le moment. Réessayez dans quelques minutes.",
   DISCORD_CODE_REJECTED: "Discord a refusé la connexion. Réessayez.",
 };
 const DEFAULT = "La connexion a échoué. Réessayez.";

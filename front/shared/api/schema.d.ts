@@ -89,7 +89,7 @@ export interface paths {
         };
         /**
          * Finish a browser login
-         * @description Called by Discord. Exchanges the code server-side, opens a session (refresh token in the `__Secure-qm_refresh` cookie: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/v1/auth/`, 30-day idle lifetime) and redirects to the login's `next` path. On failure the redirect carries `?auth_error=` `access_denied` (cancelled on Discord), `invalid_state`, `NOT_A_PLAYER` (not on the club's Discord) or `DISCORD_CODE_REJECTED`. The front then calls `POST /auth/refresh/` for its first access token.
+         * @description Called by Discord. Exchanges the code server-side, opens a session (refresh token in the `__Secure-qm_refresh` cookie: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/v1/auth/`, 30-day idle lifetime) and redirects to the login's `next` path. On failure the redirect carries `?auth_error=` `access_denied` (cancelled on Discord), `invalid_state`, `NOT_A_PLAYER` (not on the club's Discord), `DISCORD_CODE_REJECTED` or `DISCORD_UNAVAILABLE` (try again later). The front then calls `POST /auth/refresh/` for its first access token.
          */
         get: {
             parameters: {
@@ -133,7 +133,7 @@ export interface paths {
         put?: never;
         /**
          * Get an access token from the refresh cookie (rotates it)
-         * @description Authenticated by the refresh cookie alone; the `Origin` header must be QuestMaster's (CSRF guard). Each call consumes the refresh token and sets its successor. Error codes: `INVALID_REFRESH_TOKEN` (missing, unknown, expired, revoked: log in again), `REFRESH_TOKEN_REUSED` (an old token was replayed: the session is revoked), `NOT_A_PLAYER` (left the club's Discord: the session is revoked), `REFRESH_TOKEN_ROTATED` (another tab refreshed at the same time: retry once, the cookie is kept), `BAD_ORIGIN`. Every error but `REFRESH_TOKEN_ROTATED` clears the cookie.
+         * @description Authenticated by the refresh cookie alone; the `Origin` header must be QuestMaster's (CSRF guard). Each call consumes the refresh token and sets its successor; repeating it within 30 seconds (another tab, a lost answer) gives another successor. While Discord cannot give the member's roles, the session is renewed without any role. Error codes: `INVALID_REFRESH_TOKEN` (missing, unknown, expired, revoked: log in again), `REFRESH_TOKEN_REUSED` (an old token was replayed: the session is revoked), `NOT_A_PLAYER` (left the club's Discord: the session is revoked), `NOT_AN_ADMIN` (view-as: the admin lost the role, the session is revoked), `BAD_ORIGIN`. Every refusal but `BAD_ORIGIN` clears the cookie. A view-as session whose admin's roles Discord cannot give answers 502 and is kept.
          */
         post: {
             parameters: {

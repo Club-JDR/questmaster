@@ -48,16 +48,24 @@ describe("refresh", () => {
     expect(calls).toHaveLength(1);
   });
 
-  it("retries once when another tab rotated the cookie first", async () => {
+  it("retries once when the network drops the answer", async () => {
     let first = true;
     mockFetch(() => {
       if (first) {
         first = false;
-        return json(403, { error: "rotated", code: "REFRESH_TOKEN_ROTATED" });
+        throw new TypeError("network");
       }
       return token("a2");
     });
     expect(await refresh()).toBe(true);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("gives up after one retry", async () => {
+    mockFetch(() => {
+      throw new TypeError("offline");
+    });
+    await expect(refresh()).rejects.toThrow("offline");
     expect(calls).toHaveLength(2);
   });
 

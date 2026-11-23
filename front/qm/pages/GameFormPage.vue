@@ -121,7 +121,9 @@ async function loadForm(): Promise<Ready | Refused> {
   await ready;
   const user = session.user;
   if (mode.value !== "edit") {
-    if (!user?.is_gm) return refused(NOT_A_GM);
+    // An admin may clone or branch any game without being a GM (`loadStart`).
+    const allowed = user?.is_gm || (mode.value !== "new" && user?.is_admin);
+    if (!user || !allowed) return refused(NOT_A_GM);
     if (!user.can_post_games) return refused(POSTING_BLOCKED);
   }
   const [start, systems, vtts, events] = await Promise.all([

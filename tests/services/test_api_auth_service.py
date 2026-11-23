@@ -7,7 +7,7 @@ import pytest
 
 from config.constants import API_REFRESH_REUSE_GRACE, API_REFRESH_TOKEN_RETENTION
 from core.client.discord_oauth import DiscordOAuthConfig
-from core.exceptions import UnauthorizedError
+from core.exceptions import DiscordAPIError, UnauthorizedError
 from core.models import ApiRefreshToken
 from core.services.api_auth import ApiAuthService, hash_token
 from core.utils.timezone import now_utc
@@ -23,13 +23,20 @@ def roles(test_app):
 
     class Roles:
         player = True
+        error = None  # what Discord answers instead
 
     state = Roles()
     player_role = test_app.config["DISCORD_PLAYER_ROLE_ID"]
+
+    def lookup(_uid):
+        if state.error:
+            raise state.error
+        return [player_role] if state.player else []
+
     with (
         patch(
             "core.models.user.get_user_roles",
-            side_effect=lambda _uid: [player_role] if state.player else [],
+            side_effect=lookup,
         ),
         patch(
             "core.models.user.get_user_profile",
@@ -69,6 +76,11 @@ class TestOpenSession:
         with pytest.raises(UnauthorizedError) as exc:
             service.open_session(DISCORD_USER)
         assert exc.value.code == "NOT_A_PLAYER"
+
+    def test_discord_outage_is_not_a_missing_role(self, db_session, roles, service):
+        roles.error = DiscordAPIError("down", status_code=503)
+        with pytest.raises(DiscordAPIError):
+            service.open_session(DISCORD_USER)
 
     def test_login_with_code_exchanges_then_fetches_the_user(self, db_session, roles, service):
         with (
@@ -127,18 +139,27 @@ class TestRotate:
             service.rotate(issued.token)
         assert exc.value.code == "INVALID_REFRESH_TOKEN"
 
-    def test_concurrent_reuse_within_grace_is_refused_without_revoking(
-        self, db_session, roles, service
-    ):
+    def test_repeat_within_grace_gets_another_successor(self, db_session, roles, service):
+        _, issued = service.open_session(DISCORD_USER)
+        _, lost = service.rotate(issued.token)
+        first_use = _row(db_session, issued.token).used_at
+
+        _, received = service.rotate(issued.token)
+
+        assert received.token != lost.token
+        assert received.family_id == issued.family_id
+        assert _row(db_session, issued.token).used_at == first_use  # the window is not extended
+        service.rotate(lost.token)
+        service.rotate(received.token)
+
+    def test_repeat_within_grace_is_refused_once_logged_out(self, db_session, roles, service):
         _, issued = service.open_session(DISCORD_USER)
         _, rotated = service.rotate(issued.token)
+        service.revoke(rotated.token)
 
         with pytest.raises(UnauthorizedError) as exc:
             service.rotate(issued.token)
-
-        assert exc.value.code == "REFRESH_TOKEN_ROTATED"
-        assert _row(db_session, rotated.token).revoked_at is None
-        service.rotate(rotated.token)  # the winner's successor still works
+        assert exc.value.code == "INVALID_REFRESH_TOKEN"
 
     def test_reuse_after_grace_revokes_the_family(self, db_session, roles, service):
         _, issued = service.open_session(DISCORD_USER)
@@ -178,6 +199,31 @@ class TestRotate:
 
         assert exc.value.code == "NOT_A_PLAYER"
         assert _row(db_session, issued.token).revoked_at is not None
+
+    def test_leaving_the_server_revokes_the_family(self, db_session, roles, service):
+        _, issued = service.open_session(DISCORD_USER)
+        roles.error = DiscordAPIError("Unknown Member", status_code=404)
+
+        with pytest.raises(UnauthorizedError) as exc:
+            service.rotate(issued.token)
+
+        assert exc.value.code == "NOT_A_PLAYER"
+        assert _row(db_session, issued.token).revoked_at is not None
+
+    @pytest.mark.parametrize(
+        "error", [DiscordAPIError("down", 503), DiscordAPIError("slow down", 429), OSError("x")]
+    )
+    def test_discord_outage_keeps_the_session(self, db_session, roles, service, error):
+        _, issued = service.open_session(DISCORD_USER)
+        roles.error = error
+
+        user, during = service.rotate(issued.token)
+        assert user.roles_known is False
+        assert not (user.is_player or user.is_gm or user.is_admin or user.permissions)
+
+        roles.error = None
+        user, _ = service.rotate(during.token)
+        assert user.roles_known and user.is_player
 
 
 class TestRevoke:

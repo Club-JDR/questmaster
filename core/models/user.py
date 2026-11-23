@@ -223,6 +223,10 @@ class User(db.Model, SerializableMixin):
 
     __tablename__ = "user"
 
+    # Whether the last ``refresh_roles()`` got an answer from Discord. False means
+    # the role flags are unknown (all off), not that the member lost their roles.
+    roles_known = False
+
     _exclude_fields = []
     _relationship_fields = ["games_gm", "trophies"]
 
@@ -345,7 +349,9 @@ class User(db.Model, SerializableMixin):
         """Refresh role info from Discord (cached for 5 minutes).
 
         Also resolves the user's granular RBAC permission set (admins
-        implicitly hold every capability).
+        implicitly hold every capability). When Discord cannot answer, every
+        role is off and ``roles_known`` is False; a member who left the server
+        (404) has no role, and that is known.
         """
         from core.services.permission import PermissionService
         from core.services.setting import SettingsService
@@ -356,7 +362,11 @@ class User(db.Model, SerializableMixin):
             self.is_gm = settings.get("DISCORD_GM_ROLE_ID") in roles
             self.is_admin = settings.get("DISCORD_ADMIN_ROLE_ID") in roles
             self.is_player = settings.get("DISCORD_PLAYER_ROLE_ID") in roles
-        except Exception:
+            self.roles_known = True
+        except Exception as exc:
+            self.roles_known = isinstance(exc, DiscordAPIError) and exc.status_code == 404
+            if not self.roles_known:
+                logger.warning(f"[refresh_roles] Role lookup failed for user {self.id}: {exc}")
             self.is_gm = False
             self.is_admin = False
             self.is_player = False

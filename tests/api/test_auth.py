@@ -1,11 +1,12 @@
 """Tests for the API auth endpoints and JWT decorators."""
 
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+import requests
 
-from core.exceptions import UnauthorizedError, ValidationError
+from core.exceptions import DiscordAPIError, UnauthorizedError, ValidationError
 from core.models import ApiRefreshToken
 from core.services.api_auth import hash_token
 from tests.api.conftest import make_jwt_token
@@ -187,6 +188,31 @@ class TestDiscordCallback:
         assert _set_cookie(response, cookie_name) is None
 
     @pytest.mark.parametrize(
+        "discord",
+        [
+            {"side_effect": requests.Timeout("slow")},
+            {"side_effect": requests.ConnectionError("down")},
+            {"return_value": Mock(status_code=503)},
+            {"return_value": Mock(status_code=429)},
+        ],
+    )
+    def test_discord_unavailable_comes_back_to_the_front(self, discord, api_client, cookie_name):
+        state = _login(api_client)
+        with patch("core.client.discord_oauth.requests.request", **discord):
+            response = api_client.get(f"/api/v1/auth/discord/callback/?code=abc&state={state}")
+        assert response.status_code == 302
+        assert response.headers["Location"] == "/annonces/x/?auth_error=DISCORD_UNAVAILABLE"
+        assert _set_cookie(response, cookie_name) is None
+
+    def test_rejected_code_is_not_an_outage(self, api_client):
+        state = _login(api_client)
+        with patch(
+            "core.client.discord_oauth.requests.request", return_value=Mock(status_code=400)
+        ):
+            response = api_client.get(f"/api/v1/auth/discord/callback/?code=abc&state={state}")
+        assert response.headers["Location"].endswith("auth_error=DISCORD_CODE_REJECTED")
+
+    @pytest.mark.parametrize(
         "next_url", ["https://evil.example/", "//evil.example/", "/\\evil.example", ""]
     )
     def test_foreign_next_falls_back_to_root(self, api_client, next_url):
@@ -229,18 +255,34 @@ class TestRefresh:
         assert response.get_json()["code"] == "INVALID_REFRESH_TOKEN"
         assert "Max-Age=0" in _set_cookie(response, cookie_name)
 
-    def test_concurrent_reuse_keeps_the_cookie(
-        self, api_client, origin, cookie_name, session_token
-    ):
+    def test_lost_answer_can_be_repeated(self, api_client, origin, cookie_name, session_token):
         _with_cookie(api_client, cookie_name, session_token)
-        api_client.post(REFRESH_PATH, headers=origin)
-        _with_cookie(api_client, cookie_name, session_token)  # the other tab's stale cookie
+        lost = api_client.post(REFRESH_PATH, headers=origin)
+        _with_cookie(api_client, cookie_name, session_token)  # its Set-Cookie never arrived
 
         response = api_client.post(REFRESH_PATH, headers=origin)
 
-        assert response.status_code == 403
-        assert response.get_json()["code"] == "REFRESH_TOKEN_ROTATED"
-        assert _set_cookie(response, cookie_name) is None
+        assert response.status_code == 200
+        assert _cookie_value(response, cookie_name) not in (
+            None,
+            session_token,
+            _cookie_value(lost, cookie_name),
+        )
+
+    def test_discord_outage_keeps_the_session(
+        self, test_app, api_client, origin, cookie_name, session_token
+    ):
+        _with_cookie(api_client, cookie_name, session_token)
+        with patch("core.models.user.get_user_roles", side_effect=DiscordAPIError("down", 503)):
+            response = api_client.post(REFRESH_PATH, headers=origin)
+
+        assert response.status_code == 200
+        from qm.api.auth import decode_token
+
+        with test_app.app_context():
+            assert decode_token(response.get_json()["access_token"])["is_player"] is False
+        _with_cookie(api_client, cookie_name, _cookie_value(response, cookie_name))
+        assert api_client.post(REFRESH_PATH, headers=origin).status_code == 200
 
     @pytest.mark.parametrize("headers", [{}, {"Origin": "https://old.club-jdr.fr"}])
     def test_untrusted_origin_is_refused(self, api_client, cookie_name, session_token, headers):

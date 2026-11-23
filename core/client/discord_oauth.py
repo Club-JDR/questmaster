@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 import requests
 
 from config.constants import DISCORD_API_BASE_URL
-from core.exceptions import ValidationError
+from core.exceptions import DiscordAPIError, ValidationError
 
 AUTHORIZE_URL = "https://discord.com/oauth2/authorize"
 TOKEN_URL = f"{DISCORD_API_BASE_URL}/oauth2/token"
@@ -54,6 +54,29 @@ def build_authorize_url(config: DiscordOAuthConfig, state: str) -> str:
     return f"{AUTHORIZE_URL}?{query}"
 
 
+def _call(method: str, url: str, **kwargs) -> requests.Response:
+    """Send a request to Discord, its network failures as ``DiscordAPIError``.
+
+    Args:
+        method: HTTP method.
+        url: Absolute URL.
+        **kwargs: Passed to ``requests.request``.
+
+    Returns:
+        Discord's answer, a refusal (4xx) included.
+
+    Raises:
+        DiscordAPIError: If Discord cannot be reached, or answers a 5xx or a 429.
+    """
+    try:
+        resp = requests.request(method, url, timeout=TIMEOUT_SECONDS, **kwargs)
+    except requests.RequestException as exc:
+        raise DiscordAPIError(f"Discord request failed: {exc}", status_code=503) from exc
+    if resp.status_code == 429 or resp.status_code >= 500:
+        raise DiscordAPIError("Discord is unavailable", status_code=resp.status_code)
+    return resp
+
+
 def exchange_code(config: DiscordOAuthConfig, code: str) -> str:
     """Exchange an authorization code for a Discord access token.
 
@@ -66,8 +89,10 @@ def exchange_code(config: DiscordOAuthConfig, code: str) -> str:
 
     Raises:
         ValidationError: If Discord rejects the code (expired, reused, wrong redirect).
+        DiscordAPIError: If Discord is unavailable.
     """
-    resp = requests.post(
+    resp = _call(
+        "POST",
         TOKEN_URL,
         data={
             "grant_type": "authorization_code",
@@ -76,7 +101,6 @@ def exchange_code(config: DiscordOAuthConfig, code: str) -> str:
         },
         auth=(config.client_id, config.client_secret),
         headers={"Content-Type": "application/x-www-form-urlencoded"},
-        timeout=TIMEOUT_SECONDS,
     )
     if resp.status_code != 200:
         raise ValidationError(
@@ -99,11 +123,12 @@ def fetch_current_user(discord_access_token: str) -> dict:
 
     Raises:
         ValidationError: If the Discord API rejects the token.
+        DiscordAPIError: If Discord is unavailable.
     """
-    resp = requests.get(
+    resp = _call(
+        "GET",
         f"{DISCORD_API_BASE_URL}/users/@me",
         headers={"Authorization": f"Bearer {discord_access_token}"},
-        timeout=TIMEOUT_SECONDS,
     )
     if resp.status_code != 200:
         raise ValidationError(

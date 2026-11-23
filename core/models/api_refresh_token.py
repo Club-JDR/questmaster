@@ -17,8 +17,8 @@ class ApiRefreshToken(db.Model, SerializableMixin):
     ``HttpOnly`` cookie; the table keeps its SHA-256 hash. Each use rotates it:
     the row is marked ``used_at`` and a new row of the same ``family_id`` (the
     login session) is issued. Presenting an already-used token again means it
-    leaked (or a race between tabs, see ``RefreshTokenService``) and revokes the
-    whole family.
+    leaked and revokes the whole family, except just after its rotation (see
+    ``ApiAuthService.rotate``).
 
     Attributes:
         id: Primary key.
