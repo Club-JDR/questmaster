@@ -214,6 +214,28 @@ describe("GamePage", () => {
     expect(wrapper.text()).toContain("1/3 sessions renseignées");
   });
 
+  it("removes the marked players, past a refusal and someone already gone", async () => {
+    login({ id: GM.id, is_gm: true });
+    const others = ["6", "7"].map((id) => ({ id, name: `J${id}`, avatar: "/p.webp" }));
+    current = gamePage({ players: [PLAYER, ...others] });
+    const { wrapper } = await mountAt();
+    for (const name of [PLAYER.name, "J6", "J7"])
+      await wrapper.get(`button[aria-label="Retirer ${name}"]`).trigger("click");
+
+    apiSend.mockImplementation(async (_method: string, _path: string, { userId }: { userId: string }) => {
+      if (userId === PLAYER.id) throw new ApiError(400, "NOT_REGISTERED", "gone");
+      if (userId === "6") throw new ApiError(500, "INTERNAL_ERROR", "no");
+      current = gamePage({ players: [others[0]] });
+    });
+    const confirm = wrapper.findAll("#roster-removal button")[0]!;
+    await confirm.trigger("click");
+    await flushPromises();
+
+    expect(apiSend.mock.calls.map(([, , params]) => params.userId)).toEqual([PLAYER.id, "6", "7"]);
+    expect(wrapper.get("#roster-removal").text()).toContain("1 joueur·euse : J6");
+    expect(wrapper.get("#playerListCard [role=alert]").text()).not.toBe("");
+  });
+
   it("closes registrations", async () => {
     login({ id: GM.id, is_gm: true });
     const { wrapper } = await mountAt();

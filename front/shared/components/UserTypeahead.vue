@@ -93,6 +93,7 @@ function onKeydown(event: KeyboardEvent): void {
     event.preventDefault();
     select(active.value);
   } else if (event.key === "Escape") {
+    event.stopPropagation(); // closes the suggestions, not what holds the field
     close();
   }
 }
@@ -115,8 +116,20 @@ function resolve(): string | null {
   return null;
 }
 
+/** Empty the field, for the next member. */
+function clear(): void {
+  latest += 1; // a search still running is dropped
+  clearTimeout(timer);
+  term.value = "";
+  picked.value = null;
+  error.value = "";
+  close();
+}
+
+const input = ref<HTMLInputElement | null>(null);
+
 onBeforeUnmount(() => clearTimeout(timer));
-defineExpose({ resolve });
+defineExpose({ resolve, clear, focus: () => input.value?.focus() });
 </script>
 
 <template>
@@ -124,6 +137,7 @@ defineExpose({ resolve });
     <label :for="inputId" class="sr-only">{{ label }}</label>
     <input
       :id="inputId"
+      ref="input"
       v-model="term"
       type="text"
       class="input input-bordered w-full"

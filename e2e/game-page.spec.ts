@@ -86,6 +86,31 @@ test.describe("the game's GM", () => {
     await expect(page.getByRole("status").filter({ hasText: "Session supprimée." })).toBeVisible();
     await expect(page.getByText("Aucune session planifiée")).toBeVisible();
 
+    // Add the player from the card, then mark and remove them.
+    const { player } = seed();
+    const roster = page.getByRole("region", { name: "Joueur·euses" });
+    await roster.getByRole("button", { name: "Ajouter un·e joueur·euse" }).click();
+    const field = roster.getByRole("combobox");
+    await field.fill(player.id);
+    await page.keyboard.press("Enter");
+    const mark = roster.getByRole("button", { name: `Retirer ${player.name}` });
+    await expect(mark).toBeVisible();
+    await expect(field).toHaveValue("");
+    await expect(field).toBeFocused();
+    await roster.getByRole("button", { name: "Fermer" }).click();
+
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
+      await expectAccessible(page);
+      await mark.click();
+      await expect(mark).toHaveAttribute("aria-pressed", "true");
+      await expectAccessible(page);
+      if (theme === "dark") await mark.click();
+    }
+    await roster.getByRole("button", { name: "Retirer", exact: true }).click();
+    await expect(mark).toHaveCount(0);
+    await expect(roster.getByRole("button", { name: "Ajouter un·e joueur·euse" })).toBeFocused();
+
     await page.getByRole("button", { name: "Fermer les inscriptions" }).click();
     await expect(
       page.getByRole("status").filter({ hasText: `Annonce ${gmGame.name} fermée.` }),
@@ -132,10 +157,11 @@ for (const theme of ["light", "dark"] as const) {
         await expect(page.getByRole("heading", { name: "Activité" })).toBeVisible();
         await expectAccessible(page);
 
-        await page.getByRole("button", { name: "Gérer" }).click();
-        await expect(page.getByRole("dialog", { name: "Gérer les joueur·euses" })).toBeVisible();
+        await page.getByRole("button", { name: "Ajouter un·e joueur·euse" }).click();
+        await expect(page.getByRole("combobox", { name: "Rechercher un·e joueur·euse" })).toBeFocused();
         await expectAccessible(page);
         await page.keyboard.press("Escape");
+        await expect(page.getByRole("button", { name: "Ajouter un·e joueur·euse" })).toBeFocused();
 
         await page.getByRole("button", { name: "Archiver" }).click();
         await expect(page.getByRole("dialog", { name: "Partie terminée ?" })).toBeVisible();

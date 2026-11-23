@@ -1,9 +1,11 @@
 <script setup lang="ts">
 /**
  * The players card: count, avatars (four per row, each with its experience on
- * the system), free seats, the game's audience, then its spectators.
+ * the system), free seats, the game's audience, then its spectators. Its GM and
+ * the admins mark players with "×" then confirm their removal, and add members
+ * (`RosterTools.vue`): only the marked players are ever removed.
  */
-import { computed } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 
 import {
   charactersLabel,
@@ -12,9 +14,20 @@ import {
   xpLabel,
   type GamePage,
 } from "../../gameDetails";
+import RosterTools from "./RosterTools.vue";
 import SystemStatsTip from "./SystemStatsTip.vue";
 
-const props = defineProps<{ game: GamePage; canManage: boolean }>();
+const props = defineProps<{
+  game: GamePage;
+  canManage: boolean;
+  busy: boolean;
+  /** The last roster change's failure. */
+  error: string;
+  /** Removes players; whether it worked for all of them. */
+  remove: (ids: string[]) => Promise<boolean>;
+  /** Adds a member; whether it worked. */
+  add: (id: string) => Promise<boolean>;
+}>();
 
 const free = computed(() => emptySlots(props.game));
 const extra = computed(() => props.game.players.length - props.game.party_size);
@@ -24,6 +37,61 @@ function align(index: number): "start" | "end" | undefined {
   if (column === 0) return "start";
   if (column === 3) return "end";
   return undefined;
+}
+
+// ── The GM's changes ───────────────────────────────────────────────────────
+
+const canEdit = computed(
+  () => props.canManage && (props.game.status === "open" || props.game.status === "closed"),
+);
+const marks = ref<string[]>([]);
+const marked = computed(() => props.game.players.filter((player) => marks.value.includes(player.id)));
+watch(
+  () => props.game.players,
+  (players) => {
+    marks.value = marks.value.filter((id) => players.some((player) => player.id === id));
+  },
+);
+
+const adding = ref(false);
+const addButton = ref<HTMLButtonElement | null>(null);
+const list = ref<HTMLElement | null>(null);
+const tools = ref<InstanceType<typeof RosterTools> | null>(null);
+
+watch(adding, (open) => {
+  if (open) void tools.value?.focusField();
+  else addButton.value?.focus();
+});
+
+function toggle(id: string): void {
+  marks.value = marks.value.includes(id)
+    ? marks.value.filter((each) => each !== id)
+    : [...marks.value, id];
+}
+
+/** Focus a player's "×", or the add button when there is none. */
+async function focusPlayer(id: string | undefined): Promise<void> {
+  await nextTick();
+  const button = id && list.value?.querySelector<HTMLElement>(`[data-mark="${id}"]`);
+  (button || addButton.value)?.focus();
+}
+
+async function cancel(): Promise<void> {
+  const first = marked.value[0]?.id;
+  marks.value = [];
+  await focusPlayer(first);
+}
+
+async function confirm(): Promise<void> {
+  const ids = marked.value.map((player) => player.id);
+  if (!ids.length || props.busy) return;
+  const first = props.game.players.findIndex((player) => player.id === ids[0]);
+  if (await props.remove(ids)) {
+    marks.value = [];
+    await focusPlayer(props.game.players[Math.min(first, props.game.players.length - 1)]?.id);
+  } else {
+    void tools.value?.focusConfirm();
+  }
 }
 </script>
 
@@ -47,27 +115,52 @@ function align(index: number): "start" | "end" | undefined {
         </h2>
       </div>
 
-      <div class="p-4">
-        <ul class="grid grid-cols-4 gap-2">
+      <div class="p-4" :data-tour="canEdit ? 'manage-players' : undefined">
+        <ul ref="list" class="grid grid-cols-4 gap-2">
           <li
             v-for="(player, index) in game.players"
             :key="player.id"
             class="player-avatar-wrapper flex flex-col items-center"
           >
-            <div class="tooltip">
-              <div class="avatar" tabindex="0">
-                <div class="w-10 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2">
-                  <img :src="player.avatar" alt="" />
+            <div class="relative">
+              <div class="tooltip">
+                <div class="avatar" tabindex="0">
+                  <div
+                    class="w-10 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2"
+                    :class="{ 'opacity-40 grayscale': marks.includes(player.id) }"
+                  >
+                    <img :src="player.avatar" alt="" />
+                  </div>
                 </div>
+                <SystemStatsTip
+                  :system-name="game.system.name"
+                  :lines="systemStatsLines(game.system_stats.players[player.id])"
+                  :title="player.name"
+                  :align="align(index)"
+                />
               </div>
-              <SystemStatsTip
-                :system-name="game.system.name"
-                :lines="systemStatsLines(game.system_stats.players[player.id])"
-                :title="player.name"
-                :align="align(index)"
-              />
+              <button
+                v-if="canEdit"
+                type="button"
+                class="btn btn-xs btn-circle absolute -top-2 -right-3"
+                :class="{ 'btn-error': marks.includes(player.id) }"
+                :data-mark="player.id"
+                :aria-label="`Retirer ${player.name}`"
+                :aria-pressed="marks.includes(player.id)"
+                :disabled="busy"
+                @click="toggle(player.id)"
+              >
+                <i
+                  class="ph"
+                  :class="marks.includes(player.id) ? 'ph-arrow-counter-clockwise' : 'ph-x'"
+                  aria-hidden="true"
+                ></i>
+              </button>
             </div>
-            <div class="text-[0.6rem] mt-0.5 truncate w-full text-center leading-tight">
+            <div
+              class="text-[0.6rem] mt-0.5 truncate w-full text-center leading-tight"
+              :class="{ 'line-through': marks.includes(player.id) }"
+            >
               {{ player.name }}
             </div>
           </li>
@@ -75,7 +168,33 @@ function align(index: number): "start" | "end" | undefined {
             <i class="ph ph-user stat-icon text-[1.3rem]" aria-hidden="true"></i>
             <div class="text-[0.6rem] mt-0.5 leading-tight text-base-content/70">Libre</div>
           </li>
+          <li v-if="canEdit" class="flex flex-col items-center">
+            <button
+              ref="addButton"
+              type="button"
+              class="btn btn-sm btn-circle btn-primary"
+              aria-label="Ajouter un·e joueur·euse"
+              aria-controls="roster-add"
+              :aria-expanded="adding"
+              @click="adding = !adding"
+            >
+              <i class="ph ph-plus" aria-hidden="true"></i>
+            </button>
+            <div class="text-[0.6rem] mt-0.5 leading-tight" aria-hidden="true">Ajouter</div>
+          </li>
         </ul>
+
+        <RosterTools
+          v-if="canEdit"
+          ref="tools"
+          v-model:adding="adding"
+          :marked="marked"
+          :busy="busy"
+          :error="error"
+          :add="add"
+          @remove="confirm"
+          @cancel="cancel"
+        />
 
         <div v-if="extra > 0 && canManage" role="alert" class="alert alert-warning mt-3 py-2 text-sm">
           <i class="ph ph-warning" aria-hidden="true"></i>

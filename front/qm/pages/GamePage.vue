@@ -9,7 +9,7 @@
  * Each action calls the API, reloads the page's data and says what happened
  * in a live region; a dialog shows its own errors.
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { apiGet, apiSend, ApiError, type Schemas } from "@shared/api/client";
@@ -30,7 +30,6 @@ import GameActivity from "../components/game/GameActivity.vue";
 import GameHero from "../components/game/GameHero.vue";
 import GameRoster from "../components/game/GameRoster.vue";
 import GameSessions from "../components/game/GameSessions.vue";
-import ManagePlayersDialog from "../components/game/ManagePlayersDialog.vue";
 import MessageDialog from "../components/game/MessageDialog.vue";
 import SessionDialog from "../components/game/SessionDialog.vue";
 import { flashOnNextPage } from "../flash";
@@ -100,6 +99,7 @@ const { busy, run } = useAction();
 const success = ref("");
 const failure = ref("");
 const dialogError = ref("");
+const rosterError = ref("");
 
 async function reload(): Promise<void> {
   await page.refresh();
@@ -108,7 +108,7 @@ async function reload(): Promise<void> {
 
 /**
  * Run an action: on success reload and say so; on failure show the French
- * message, in the open dialog when there is one (`inDialog`).
+ * message, in the open dialog or the players card when it comes from there (`errorIn`).
  *
  * @returns Whether the action succeeded (false too when another one is still running).
  */
@@ -116,21 +116,23 @@ async function act(
   task: () => Promise<unknown>,
   done: string,
   fallback: string,
-  { inDialog = false, overrides = {} }: { inDialog?: boolean; overrides?: Record<string, string> } = {},
+  {
+    errorIn = failure,
+    overrides = {},
+  }: { errorIn?: Ref<string>; overrides?: Record<string, string> } = {},
 ): Promise<boolean> {
   return run(
     async () => {
       success.value = "";
       failure.value = "";
       dialogError.value = "";
+      rosterError.value = "";
       await task();
       await reload();
       success.value = done;
     },
     async (error) => {
-      const message = actionError(error, fallback, overrides);
-      if (inDialog) dialogError.value = message;
-      else failure.value = message;
+      errorIn.value = actionError(error, fallback, overrides);
       // Part of a multi-step action (removing several players) may have applied.
       await reload();
     },
@@ -205,7 +207,7 @@ async function sendAlert(message: string): Promise<void> {
     () => apiSend("post", "/games/{slug}/alert/", params.value, { message }),
     "Signalement effectué.",
     "Une erreur est survenue lors du signalement.",
-    { inDialog: true, overrides: { VALIDATION_ERROR: "Décrivez les faits avant d'envoyer." } },
+    { errorIn: dialogError, overrides: { VALIDATION_ERROR: "Décrivez les faits avant d'envoyer." } },
   );
   if (ok) alertOpen.value = false;
 }
@@ -266,7 +268,7 @@ async function archive(awardTrophies: boolean): Promise<void> {
     () => apiSend("post", "/games/{slug}/archive/", params.value, { award_trophies: awardTrophies }),
     `Annonce ${name} archivée.`,
     "Une erreur est survenue pendant la modification de statut.",
-    { inDialog: true },
+    { errorIn: dialogError },
   );
   if (ok) archiveOpen.value = false;
 }
@@ -286,28 +288,34 @@ async function deleteDraft(): Promise<void> {
 }
 
 // Roster
-const manageOpen = ref(false);
 const ROSTER_ERRORS = {
   GM_CANNOT_REGISTER: "Le·a MJ ne peut pas s'inscrire à sa propre partie.",
 };
-function removePlayers(ids: string[]): void {
-  void act(
+function removePlayers(ids: string[]): Promise<boolean> {
+  return act(
     async () => {
+      const failures: unknown[] = [];
       for (const userId of ids) {
-        await apiSend("delete", "/games/{slug}/players/{userId}/", { slug: slug.value, userId });
+        try {
+          await apiSend("delete", "/games/{slug}/players/{userId}/", { slug: slug.value, userId });
+        } catch (error) {
+          // One refusal does not stop the others; someone already gone is no refusal.
+          if (!(error instanceof ApiError && error.code === "NOT_REGISTERED")) failures.push(error);
+        }
       }
+      if (failures.length) throw failures[0];
     },
     "Liste des joueur·euses mise à jour.",
     "Erreur pendant la mise à jour des joueur·euses.",
-    { inDialog: true, overrides: ROSTER_ERRORS },
+    { errorIn: rosterError, overrides: ROSTER_ERRORS },
   );
 }
-function addPlayer(userId: string): void {
-  void act(
+function addPlayer(userId: string): Promise<boolean> {
+  return act(
     () => apiSend("put", "/games/{slug}/players/{userId}/", { slug: slug.value, userId }),
     "Liste des joueur·euses mise à jour.",
     "Erreur pendant l'inscription.",
-    { inDialog: true, overrides: ROSTER_ERRORS },
+    { errorIn: rosterError, overrides: ROSTER_ERRORS },
   );
 }
 
@@ -353,7 +361,7 @@ async function saveSession(dates: { start: string; end: string }): Promise<void>
         : apiSend("post", "/games/{slug}/sessions/", params.value, dates),
     edited ? "Session modifiée." : "Session ajoutée.",
     "Une erreur est survenue pendant l'enregistrement de la session.",
-    { inDialog: true, overrides: { VALIDATION_ERROR: INVALID_DATES } },
+    { errorIn: dialogError, overrides: { VALIDATION_ERROR: INVALID_DATES } },
   );
   if (ok) sessionOpen.value = false;
 }
@@ -376,12 +384,12 @@ async function removeSession(): Promise<void> {
       }),
     "Session supprimée.",
     "Erreur lors de la suppression de la session.",
-    { inDialog: true },
+    { errorIn: dialogError },
   );
   if (ok) removeOpen.value = false;
 }
 
-const dialogs = { alert: alertOpen, notify: notifyOpen, manage: manageOpen, archive: archiveOpen };
+const dialogs = { alert: alertOpen, notify: notifyOpen, archive: archiveOpen };
 function show(name: keyof typeof dialogs): void {
   dialogError.value = "";
   dialogs[name].value = true;
@@ -429,7 +437,7 @@ async function carryOver(ids: string[]): Promise<void> {
       }),
     "Liste des joueur·euses reportée sur le one-shot.",
     "Une erreur est survenue pendant le report des joueur·euses.",
-    { inDialog: true },
+    { errorIn: dialogError },
   );
   if (ok) branchOpen.value = false;
 }
@@ -502,7 +510,15 @@ async function carryOver(ids: string[]): Promise<void> {
         </div>
 
         <div class="w-full lg:w-72 xl:w-80 flex-shrink-0 space-y-4">
-          <GameRoster :game="game" :can-manage="canManage" data-tour="game-roster" />
+          <GameRoster
+            data-tour="game-roster"
+            :game="game"
+            :can-manage="canManage"
+            :busy="busy"
+            :error="rosterError"
+            :remove="removePlayers"
+            :add="addPlayer"
+          />
           <GameActions
             data-tour="game-actions"
             :game="game"
@@ -518,7 +534,6 @@ async function carryOver(ids: string[]): Promise<void> {
             @unfollow="follow(false)"
             @alert="show('alert')"
             @notify="show('notify')"
-            @manage="show('manage')"
             @add-session="openAddSession"
             @publish="publish"
             @close="setRegistrations(false)"
@@ -560,14 +575,6 @@ async function carryOver(ids: string[]): Promise<void> {
           :busy="busy"
           :error="dialogError"
           @submit="notify"
-        />
-        <ManagePlayersDialog
-          v-model:open="manageOpen"
-          :players="game.players"
-          :busy="busy"
-          :error="dialogError"
-          @remove="removePlayers"
-          @add="addPlayer"
         />
         <ArchiveDialog
           v-model:open="archiveOpen"

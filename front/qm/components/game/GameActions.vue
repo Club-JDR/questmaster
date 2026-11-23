@@ -32,7 +32,6 @@ const emit = defineEmits<{
   unfollow: [];
   alert: [];
   notify: [];
-  manage: [];
   addSession: [];
   publish: [];
   close: [];
@@ -161,17 +160,6 @@ onBeforeUnmount(() => clearInterval(timer));
         <RouterLink id="editButton" data-tour="manage-edit" :to="`${base}/editer/`" class="btn btn-primary btn-sm flex-1 gap-1">
           <i class="ph ph-note-pencil" aria-hidden="true"></i> Éditer
         </RouterLink>
-        <button
-          v-if="status !== 'draft'"
-          id="manageButton"
-          data-tour="manage-players"
-          type="button"
-          class="btn btn-primary btn-sm flex-1 gap-1"
-          :disabled="busy"
-          @click="emit('manage')"
-        >
-          <i class="ph ph-users" aria-hidden="true"></i> Gérer
-        </button>
       </div>
 
       <button

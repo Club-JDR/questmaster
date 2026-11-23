@@ -78,7 +78,7 @@ party-size/toggle fields; these apply at once, apart from the form:
   (`Game.open_to_viewers`); admins can flip it without going through the GM.
 - **Joueur·euses** — the registered roster, with a per-row remove button and an "Ajouter"
   field taking a member's name or Discord ID (`GameService.add_player`/`remove_player` with
-  `allow_archived=True`: the trusted add of the public "Gérer" modal; on an archived game, a
+  `allow_archived=True`: the trusted add of the game page's players card; on an archived game, a
   record-only correction).
 - **Spectateur·ices** — everyone following the game as a viewer (a personal-agenda signal,
   not a registration — see the public game page), with a per-row remove button

@@ -131,8 +131,7 @@ export const MANAGE_TOUR: TourStep[] = [
     target: "manage-players",
     optional: true,
     title: "Gérer les joueur·euses",
-    text: "Inscrire ou désinscrire des joueur·euses vous-même.",
-    warning: "Lisez bien les consignes de la fenêtre avant d'agir.",
+    text: "« + » inscrit quelqu'un vous-même ; « × » marque un·e joueur·euse à retirer, puis vous confirmez.",
   },
   {
     target: "manage-notify",
@@ -156,7 +155,7 @@ export const MANAGE_TOUR: TourStep[] = [
     target: "manage-status",
     optional: true,
     title: "Ouvrir ou fermer les inscriptions",
-    text: "Ouverte, tout le monde peut s'inscrire ; fermée, seul « Gérer » inscrit encore quelqu'un.",
+    text: "Ouverte, tout le monde peut s'inscrire ; fermée, seul le « + » de la liste des joueur·euses inscrit encore quelqu'un.",
   },
   {
     target: "manage-clone",
