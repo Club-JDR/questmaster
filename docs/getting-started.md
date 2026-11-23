@@ -70,7 +70,7 @@ QM_API_TRUSTED_ORIGINS="http://localhost:8000"  # origins allowed to call /auth/
 
 ### Public site and media library (optional)
 
-The public site (`front/vitrine/`, Nuxt, port 8002 locally) and the admin media
+The public site (`front/vitrine/`, Nuxt, port 8080 locally) and the admin media
 library read these variables; the defaults suit production:
 
 ```ini
@@ -85,9 +85,9 @@ SITE_PREVIEW_SECRET=""                            # signs draft preview links; d
 For local development, point them to the local apps:
 
 ```ini
-SITE_BASE_URL="http://localhost:8002"
+SITE_BASE_URL="http://localhost:8080"
 QUESTMASTER_BASE_URL="http://localhost:8000"
-MEDIA_BASE_URL="http://localhost:8002/media"
+MEDIA_BASE_URL="http://localhost:8080/media"
 ```
 
 Outside Docker, `MEDIA_ROOT` is a writable folder: `./media`, which `npm run dev:site` serves.
@@ -135,7 +135,7 @@ reload on each edit:
 | db, redis, scheduler, pgAdmin | `docker compose up -d` | 5432, 6379, pgAdmin on 8001 |
 | API | `uv run flask run --debug` | 5000 (behind the front) |
 | QuestMaster's front (Vite) | `npm run dev` | <http://localhost:8000> |
-| Public site (Nuxt) | `npm run dev:site` | <http://localhost:8002> |
+| Public site (Nuxt) | `npm run dev:site` | <http://localhost:8080> |
 
 Add to `.env`, once (never in production):
 
@@ -145,8 +145,8 @@ COMPOSE_FILE="docker-compose.yml:docker-compose.dev.yml"
 POSTGRES_HOST="localhost"
 REDIS_HOST="localhost"
 QUESTMASTER_BASE_URL="http://localhost:8000"
-SITE_BASE_URL="http://localhost:8002"
-MEDIA_BASE_URL="http://localhost:8002/media"
+SITE_BASE_URL="http://localhost:8080"
+MEDIA_BASE_URL="http://localhost:8080/media"
 MEDIA_ROOT="./media"
 NUXT_API_BASE="http://127.0.0.1:5000/api/v1"  # where the public site reads the API (the default)
 QM_SESSION_COOKIE_SECURE="0"

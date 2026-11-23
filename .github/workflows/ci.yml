@@ -183,8 +183,8 @@ jobs:
             status=$(docker inspect --format='{{.State.Health.Status}}' questmaster-site-1 || echo "unknown")
             echo "Health status: $status"
             if [ "$status" = "healthy" ]; then
-              curl -fsS http://localhost:8002/ > /dev/null
-              curl -fsS http://localhost:8002/sitemap.xml > /dev/null
+              curl -fsS http://localhost:8080/ > /dev/null
+              curl -fsS http://localhost:8080/sitemap.xml > /dev/null
               echo "Public site is healthy ✅"
               exit 0
             fi

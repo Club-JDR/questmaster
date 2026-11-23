@@ -78,12 +78,12 @@ services:
   # Public site (club-jdr.fr) on Nuxt (front/vitrine/): reads QuestMaster's
   # anonymous /api/v1/public/ inside the stack, never the database or Redis. It
   # serves the media volume (read-only) itself when the reverse proxy does not;
-  # port 8002 is where a local MEDIA_BASE_URL points.
+  # port 8080 is where a local MEDIA_BASE_URL points.
   site:
     image: ghcr.io/club-jdr/club-jdr-site:${TAG:-latest}
     restart: unless-stopped
     ports:
-      - "8002:3000"
+      - "8080:3000"
     volumes:
       - media_data:/srv/media:ro
     environment:

@@ -47,7 +47,7 @@ export default defineNuxtConfig({
     runtimeConfig: {
       apiBase: "http://127.0.0.1:5000/api/v1",
       mediaRoot: here("../../media"),
-      public: { siteUrl: "http://localhost:8002" },
+      public: { siteUrl: "http://localhost:8080" },
     },
   },
 

@@ -21,8 +21,8 @@ describe("loadConfig", () => {
 
   it("reads the deployment's values, for who already holds the config too", async () => {
     const held = frontConfig();
-    answer(JSON.stringify({ version: "v2.0.0", siteUrl: "http://localhost:8002" }));
+    answer(JSON.stringify({ version: "v2.0.0", siteUrl: "http://localhost:8080" }));
     await loadConfig();
-    expect(held).toEqual({ version: "v2.0.0", siteUrl: "http://localhost:8002" });
+    expect(held).toEqual({ version: "v2.0.0", siteUrl: "http://localhost:8080" });
   });
 });

@@ -42,7 +42,7 @@ Both fronts use [DaisyUI v5](https://daisyui.com/) + [Tailwind v4](https://tailw
 npm install
 npm run dev           # QuestMaster's front, hot reload on port 8000 (API: `uv run flask run --debug`)
 npm run build         # production build (runs tokens:check first)
-npm run dev:site      # the public site (Nuxt dev server, port 8002)
+npm run dev:site      # the public site (Nuxt dev server, port 8080)
 ```
 
 The Docker build does it for the `front` image.

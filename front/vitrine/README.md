@@ -50,7 +50,7 @@ read-only) lets the site serve it (`server/routes/media/`, WebP and PDF only).
 ## Commands
 
 ```sh
-npm run dev:site                  # http://localhost:8002, API on 127.0.0.1:5000 (uv run flask run)
+npm run dev:site                  # http://localhost:8080, API on 127.0.0.1:5000 (uv run flask run)
 npm run build:site                # API types --check + nuxt typecheck + build
 npm run start:site                # the built server, port 3000 (PORT)
 npm run test:front                # includes test/ (dates, prose links)
@@ -62,7 +62,7 @@ SITE_SWEEP=1 SITE_URL=http://localhost:3000 npm run test:e2e:site  # axe on ever
 `NUXT_MEDIA_ROOT` or `NUXT_PUBLIC_SITE_URL` there to change the defaults (`nuxt.config.ts`).
 
 Docker: target `site` (`node:26-alpine`, port 3000), image `ghcr.io/club-jdr/club-jdr-site`,
-compose service `site` (host port 8002).
+compose service `site` (host port 8080).
 
 ## Pitfalls
 

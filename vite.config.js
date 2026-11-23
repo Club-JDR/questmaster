@@ -13,7 +13,7 @@ const devConfig = {
   configureServer(server) {
     server.middlewares.use("/config.json", (_request, response) => {
       response.setHeader("Content-Type", "application/json");
-      response.end(JSON.stringify({ version: "dev", siteUrl: process.env.SITE_BASE_URL ?? "http://localhost:8002" }));
+      response.end(JSON.stringify({ version: "dev", siteUrl: process.env.SITE_BASE_URL ?? "http://localhost:8080" }));
     });
   },
 };
