@@ -2,7 +2,7 @@ import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiGet, resetSession } from "../api/client";
-import { logout, onSessionEnd, resetSessionState, useSession } from "./useSession";
+import { logout, onSessionEnd, resetSessionState, stopViewing, useSession, viewAs } from "./useSession";
 
 /** The tabs' channel, delivered at once to every other instance. */
 class FakeChannel extends EventTarget {
@@ -39,6 +39,7 @@ beforeEach(() => {
     vi.fn(async (url: string) => {
       if (url.endsWith("/auth/refresh/")) return refreshAnswer();
       if (url.endsWith("/auth/logout/")) return new Response(null, { status: 204 });
+      if (url.includes("/auth/view-as/")) return json(200, { access_token: "a2", expires_in: 900 });
       return json(200, { id: "5" });
     }),
   );
@@ -109,6 +110,23 @@ describe("session end", () => {
     expect(session.status).toBe("anonymous");
     other.postMessage("logout");
     expect(ended).toHaveBeenCalledExactlyOnceWith("logout");
+  });
+
+  it.each([
+    ["started", () => viewAs("5")],
+    ["stopped", () => stopViewing()],
+  ])("is told to the other tabs when a view-as is %s", async (_name, swap) => {
+    await logIn();
+    const heard = vi.fn();
+    const other = new FakeChannel("qm-session");
+    other.addEventListener("message", (event) => heard((event as MessageEvent).data));
+    vi.stubGlobal("location", { assign: vi.fn() });
+    await swap();
+    expect(heard).toHaveBeenCalledExactlyOnceWith("swap");
+    expect(ended).not.toHaveBeenCalled();
+
+    other.postMessage("swap");
+    expect(ended).toHaveBeenCalledExactlyOnceWith("swap");
   });
 
   it("is told to the other tabs, not to the tab logging out", async () => {

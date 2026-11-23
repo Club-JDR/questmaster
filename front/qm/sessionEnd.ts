@@ -1,12 +1,13 @@
 /**
  * The session ending while a page is open: refused by the API (revoked, player
- * role lost) or logged out in another tab. A members' page goes to the login,
- * which comes back to it; a public one stays, as a visitor sees it.
+ * role lost), logged out or swapped (view-as) in another tab. A members' page goes
+ * to the login, which comes back to it; a public one stays, as a visitor sees it.
+ * A swap starts over from the dashboard, as the tab that asked for it.
  */
 
 import type { Router } from "vue-router";
 
-import { loginUrl, onSessionEnd } from "@shared/composables/useSession";
+import { AFTER_SWAP, loginUrl, onSessionEnd } from "@shared/composables/useSession";
 
 import { flashNow } from "./flash";
 
@@ -33,7 +34,8 @@ const BROWSER: Leave = {
 export function installSessionEnd(router: Router, leave: Leave = BROWSER): () => void {
   return onSessionEnd((reason) => {
     const route = router.currentRoute.value;
-    if (route.meta.requiresAuth) leave.to(loginUrl(route.fullPath));
+    if (reason === "swap") leave.to(AFTER_SWAP);
+    else if (route.meta.requiresAuth) leave.to(loginUrl(route.fullPath));
     else if (reason === "logout") leave.reload();
     else flashNow({ category: "warning", message: SESSION_LOST });
   });

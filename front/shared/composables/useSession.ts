@@ -7,7 +7,7 @@
  * `front/qm/authError.ts`). Logout is `POST /auth/logout/`.
  *
  * An admin's view-as swaps the API session: the page is then reloaded from the
- * dashboard, so that nothing loaded as the previous user stays on screen.
+ * dashboard, in every tab, so that nothing loaded as the previous user stays on screen.
  */
 
 import { reactive, readonly } from "vue";
@@ -45,11 +45,10 @@ interface SessionState {
 const state = reactive<SessionState>({ status: "loading", user: null });
 let started: Promise<void> | null = null;
 
-/** Why a session ended: refused by the API, or logged out in another tab. */
-export type SessionEnd = "lost" | "logout";
+/** Why a session ended: refused by the API, logged out or swapped (view-as) in another tab. */
+export type SessionEnd = "lost" | "logout" | "swap";
 
 const CHANNEL = "qm-session";
-const LOGOUT = "logout";
 const listeners = new Set<(reason: SessionEnd) => void>();
 let channel: BroadcastChannel | null = null;
 
@@ -66,8 +65,14 @@ function listen(): void {
   if (channel || typeof BroadcastChannel === "undefined") return;
   channel = new BroadcastChannel(CHANNEL);
   channel.addEventListener("message", (event) => {
-    if ((event as MessageEvent).data === LOGOUT) end("logout");
+    const { data } = event as MessageEvent;
+    if (data === "logout" || data === "swap") end(data);
   });
+}
+
+/** Tell the other tabs: they share the cookie. */
+function tell(reason: "logout" | "swap"): void {
+  channel?.postMessage(reason);
 }
 
 /**
@@ -110,7 +115,7 @@ export function useSession() {
 }
 
 /** Where a session swap lands (a full load: every page state is the previous user's). */
-const AFTER_SWAP = "/";
+export const AFTER_SWAP = "/";
 
 /**
  * View the site as another member (admins only), then reload from the dashboard.
@@ -120,6 +125,7 @@ const AFTER_SWAP = "/";
  */
 export async function viewAs(userId: string): Promise<void> {
   await startViewAs(userId);
+  tell("swap");
   window.location.assign(AFTER_SWAP);
 }
 
@@ -130,6 +136,7 @@ export async function viewAs(userId: string): Promise<void> {
  */
 export async function stopViewing(): Promise<void> {
   await stopViewAs();
+  tell("swap");
   window.location.assign(AFTER_SWAP);
 }
 
@@ -140,7 +147,7 @@ export async function stopViewing(): Promise<void> {
  */
 export async function logout(): Promise<void> {
   await apiLogout();
-  channel?.postMessage(LOGOUT);
+  tell("logout");
   window.location.assign(AFTER_LOGOUT);
 }
 

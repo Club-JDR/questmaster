@@ -4,8 +4,9 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import { onFlashNow } from "./flash";
 import { installSessionEnd, SESSION_LOST } from "./sessionEnd";
 
-let end: (reason: "lost" | "logout") => void = () => {};
+let end: (reason: "lost" | "logout" | "swap") => void = () => {};
 vi.mock("@shared/composables/useSession", () => ({
+  AFTER_SWAP: "/",
   loginUrl: (next: string) => `/login/?next=${next}`,
   onSessionEnd: (listener: typeof end) => {
     end = listener;
@@ -42,6 +43,13 @@ describe("installSessionEnd", () => {
     end(reason);
     expect(leave.to).toHaveBeenCalledExactlyOnceWith("/login/?next=/badges/?user_id=1");
     expect(flashed).not.toHaveBeenCalled();
+  });
+
+  it.each(["/badges/", "/annonces/"])("starts over after a view-as in another tab (%s)", async (url) => {
+    await visit(url);
+    end("swap");
+    expect(leave.to).toHaveBeenCalledExactlyOnceWith("/");
+    expect(leave.reload).not.toHaveBeenCalled();
   });
 
   it("keeps a public page and says the session is over", async () => {
