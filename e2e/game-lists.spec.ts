@@ -37,6 +37,54 @@ test.describe("anonymous visitor", () => {
     await expect(card(page, game.slug)).toBeVisible();
   });
 
+  for (const theme of ["light", "dark"] as const) {
+    test(`no card is hidden behind the pager, whose links start over from the top (${theme})`, async ({
+      page,
+    }) => {
+      await useTheme(page, theme);
+      // Three pages of twelve: more games than the seed has.
+      await page.route(/\/api\/v1\/games\/\?/, async (route) => {
+        const answer = await route.fetch();
+        const body = await answer.json();
+        const items = Array.from({ length: 12 }, (_, index) => ({
+          ...body.items[0],
+          id: 1000 + index,
+          slug: `e2e-page-${index}`,
+        }));
+        const current = Number(new URL(route.request().url()).searchParams.get("page") ?? 1);
+        await route.fulfill({ response: answer, json: { ...body, items, page: current, pages: 3, total: 36 } });
+      });
+      await page.goto("/annonces/");
+      await loaded(page);
+      const last = card(page, "e2e-page-11");
+      const next = page.getByRole("link", { name: "Suivantes" });
+      await next.scrollIntoViewIfNeeded();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      for (let index = 0; index < 12; index++) {
+        const each = card(page, `e2e-page-${index}`);
+        await each.focus();
+        // Nothing lies over the focused card, at its centre and along its bottom edge.
+        const covered = await each.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          const inView = (y: number) => y >= 0 && y < window.innerHeight;
+          return [box.top + box.height / 2, box.bottom - 12]
+            .filter(inView)
+            .some((y) => !element.contains(document.elementFromPoint(box.left + box.width / 2, y)));
+        });
+        expect(covered, `card ${index}`).toBe(false);
+      }
+      await expect(last).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(next).toBeFocused();
+      await expectAccessible(page);
+
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/page=2/);
+      await expect(page.getByRole("heading", { level: 1, name: "Annonces" })).toBeFocused();
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    });
+  }
+
   test("opens a special event's list", async ({ page }) => {
     const { event, game } = seed();
     await page.goto(`/annonces/evenement/${event.id}/`);

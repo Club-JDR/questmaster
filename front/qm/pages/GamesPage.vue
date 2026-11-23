@@ -62,6 +62,8 @@ const games = useResource(
   { immediate: false },
 );
 
+const heading = ref<HTMLElement | null>(null);
+const pager = ref<HTMLElement | null>(null);
 const title = computed(() => {
   if (kind.value === "event" && event.data.value) return `Annonces – ${event.data.value.name}`;
   return route.meta.title ?? "Annonces";
@@ -78,7 +80,11 @@ watch(
 );
 watch(
   () => filters.value.page,
-  () => window.scrollTo({ top: 0 }),
+  () => {
+    window.scrollTo({ top: 0 });
+    // The pager, below the cards, would keep the focus at the end of the new page.
+    if (pager.value?.contains(document.activeElement)) heading.value?.focus({ preventScroll: true });
+  },
 );
 
 /** The event's id is unknown: say so instead of an empty list. */
@@ -114,7 +120,7 @@ defineExpose({ poll });
 
 <template>
   <div>
-    <h1 class="text-center font-black text-2xl my-4">
+    <h1 ref="heading" tabindex="-1" class="text-center font-black text-2xl my-4">
       <i class="ph ph-megaphone" aria-hidden="true"></i> {{ title }}
     </h1>
 
@@ -163,8 +169,9 @@ defineExpose({ poll });
 
       <nav
         v-if="pagination"
+        ref="pager"
         aria-label="Pages d'annonces"
-        class="fixed bottom-0 left-0 right-0 z-40 flex justify-center py-3 bg-base-200/80 backdrop-blur-sm border-t border-base-300"
+        class="flex justify-center mt-6"
       >
         <div class="join">
           <RouterLink
