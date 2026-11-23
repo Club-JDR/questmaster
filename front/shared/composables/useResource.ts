@@ -6,6 +6,7 @@
 import { ref, shallowRef, type Ref, type ShallowRef } from "vue";
 
 import { ApiError } from "../api/client";
+import { logUnexpected } from "../errors";
 
 export type LoadState = "loading" | "ready" | "not-found" | "failed";
 
@@ -50,6 +51,7 @@ export function useResource<T>(
       data.value = result;
       state.value = "ready";
     } catch (error) {
+      logUnexpected("Load failed", error);
       if (call !== latest) return;
       data.value = null;
       state.value = error instanceof ApiError && error.status === 404 ? "not-found" : "failed";
@@ -64,7 +66,8 @@ export function useResource<T>(
       data.value = result;
       state.value = "ready";
       return true;
-    } catch {
+    } catch (error) {
+      logUnexpected("Refresh failed", error);
       return false;
     }
   }

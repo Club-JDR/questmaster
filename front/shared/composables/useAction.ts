@@ -6,6 +6,8 @@
 
 import { readonly, ref, type Ref } from "vue";
 
+import { logUnexpected } from "../errors";
+
 export interface Action {
   /** Whether a write is running (disables the buttons). */
   busy: Readonly<Ref<boolean>>;
@@ -42,6 +44,7 @@ export function useAction(): Action {
       await task();
       return true;
     } catch (error) {
+      logUnexpected("Action failed", error);
       await onError(error);
       return false;
     } finally {
