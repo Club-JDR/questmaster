@@ -3019,6 +3019,310 @@ components:
         per_page: 20
         pages: 3
 
+    # ---- Public site (club-jdr.fr, anonymous) ----
+    PublicImage:
+      type: object
+      description: >-
+        A media library image, ready for `<img>`: absolute URLs (`MEDIA_BASE_URL`),
+        `alt` empty for a decorative image.
+      required: [src, src_card, srcset, width, height, alt]
+      properties:
+        src: {type: string, description: Large variant (about 1280 px wide), else the file}
+        src_card: {type: string, description: Card variant (about 640 px wide), else the file}
+        srcset: {type: string}
+        width: {type: [integer, "null"]}
+        height: {type: [integer, "null"]}
+        alt: {type: string}
+      example:
+        src: https://club-jdr.fr/media/2026/11/0b7c.webp
+        src_card: https://club-jdr.fr/media/2026/11/0b7c-640.webp
+        srcset: https://club-jdr.fr/media/2026/11/0b7c-640.webp 640w, https://club-jdr.fr/media/2026/11/0b7c.webp 1200w
+        width: 1200
+        height: 630
+        alt: Une table de jeu éclairée à la bougie
+
+    PublicSeo:
+      type: object
+      required: [title, description, noindex, image]
+      properties:
+        title: {type: string, description: SEO title, else the title}
+        description: {type: [string, "null"]}
+        noindex: {type: boolean}
+        image:
+          description: Sharing image (`og:image`)
+          oneOf:
+            - $ref: "#/components/schemas/PublicImage"
+            - type: "null"
+      example:
+        title: Foire aux questions
+        description: Toutes les réponses sur le club.
+        noindex: false
+        image: null
+
+    PublicMenuLink:
+      type: object
+      required: [path, label]
+      properties:
+        path: {type: string}
+        label: {type: string}
+      example: {path: /jeux/dnd/, label: D&D 5e}
+
+    PublicMenuItem:
+      type: object
+      required: [path, label, children]
+      properties:
+        path: {type: string}
+        label: {type: string}
+        children:
+          type: array
+          description: Sub-pages listed as a sub-menu
+          items:
+            $ref: "#/components/schemas/PublicMenuLink"
+      example:
+        path: /jeux/
+        label: Jeux
+        children: [{path: /jeux/dnd/, label: D&D 5e}]
+
+    PublicLayout:
+      type: object
+      required: [menu, discord_url, questmaster_url]
+      properties:
+        menu:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicMenuItem"
+        discord_url:
+          type: [string, "null"]
+          description: The server widget's invite, else the server link; null when unknown
+        questmaster_url: {type: string}
+      example:
+        menu: [{path: /faq/, label: FAQ, children: []}]
+        discord_url: https://discord.com/invite/abc123
+        questmaster_url: https://questmaster.club-jdr.fr
+
+    PublicGame:
+      type: object
+      description: An open game advertised on the home page
+      required: [slug, name, type, date, system, gm, party_size, player_count]
+      properties:
+        slug: {type: string}
+        name: {type: string}
+        type: {type: string, enum: [oneshot, campaign]}
+        date: {type: string, format: date-time}
+        system: {type: string}
+        gm: {type: string, description: The GM's display name}
+        party_size: {type: integer}
+        player_count: {type: integer}
+      example:
+        slug: les-masques-de-nyarlathotep-notsag
+        name: Les Masques de Nyarlathotep
+        type: campaign
+        date: "2026-12-05T20:30:00+00:00"
+        system: L'Appel de Cthulhu
+        gm: notsag
+        party_size: 5
+        player_count: 3
+
+    PublicPostSummary:
+      type: object
+      required: [slug, path, title, excerpt, published_at]
+      properties:
+        slug: {type: string}
+        path: {type: string}
+        title: {type: string}
+        excerpt: {type: [string, "null"]}
+        published_at: {type: [string, "null"], format: date-time}
+      example:
+        slug: assemblee-generale-2026
+        path: /actualites/assemblee-generale-2026/
+        title: Assemblée générale 2026
+        excerpt: Rendez-vous le 12 décembre.
+        published_at: "2026-11-20T18:00:00+00:00"
+
+    PublicHome:
+      type: object
+      required: [figures, games, posts]
+      properties:
+        figures:
+          type: object
+          required: [players, gms, open_games, games_total, systems]
+          properties:
+            players: {type: [integer, "null"], description: Discord player role holders, null when unreachable}
+            gms: {type: [integer, "null"], description: Discord GM role holders, null when unreachable}
+            open_games: {type: integer}
+            games_total: {type: integer}
+            systems: {type: integer}
+        games:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicGame"
+        posts:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicPostSummary"
+      example:
+        figures: {players: 412, gms: 38, open_games: 12, games_total: 950, systems: 64}
+        games: []
+        posts: []
+
+    PublicPostList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicPostSummary"
+      example:
+        items:
+          - slug: assemblee-generale-2026
+            path: /actualites/assemblee-generale-2026/
+            title: Assemblée générale 2026
+            excerpt: Rendez-vous le 12 décembre.
+            published_at: "2026-11-20T18:00:00+00:00"
+
+    PublicPost:
+      type: object
+      required: [slug, path, title, excerpt, published_at, updated_at, author, cover, body_html,
+                 seo, related]
+      properties:
+        slug: {type: string}
+        path: {type: string}
+        title: {type: string}
+        excerpt: {type: [string, "null"]}
+        published_at:
+          type: [string, "null"]
+          format: date-time
+          description: Null only in a preview of an unpublished article
+        updated_at: {type: [string, "null"], format: date-time}
+        author: {type: [string, "null"], description: The author's display name}
+        cover:
+          oneOf:
+            - $ref: "#/components/schemas/PublicImage"
+            - type: "null"
+        body_html: {type: string, description: Rendered and sanitized Markdown}
+        seo:
+          $ref: "#/components/schemas/PublicSeo"
+        related:
+          type: array
+          description: Other recent articles
+          items:
+            $ref: "#/components/schemas/PublicPostSummary"
+      example:
+        slug: assemblee-generale-2026
+        path: /actualites/assemblee-generale-2026/
+        title: Assemblée générale 2026
+        excerpt: Rendez-vous le 12 décembre.
+        published_at: "2026-11-20T18:00:00+00:00"
+        updated_at: "2026-11-21T09:12:00+00:00"
+        author: notsag
+        cover: null
+        body_html: <p>Ordre du jour…</p>
+        seo: {title: Assemblée générale 2026, description: Rendez-vous le 12 décembre., noindex: false, image: null}
+        related: []
+
+    PublicSubpage:
+      type: object
+      required: [path, title, summary, image]
+      properties:
+        path: {type: string}
+        title: {type: string}
+        summary: {type: string, description: The SEO description, else the start of the text}
+        image:
+          oneOf:
+            - $ref: "#/components/schemas/PublicImage"
+            - type: "null"
+      example:
+        path: /jeux/dnd/
+        title: Donjons & Dragons
+        summary: Le grand classique du jeu de rôle.
+        image: null
+
+    PublicPage:
+      type: object
+      required: [path, title, parent, body_html, toc, seo, subpages]
+      properties:
+        path: {type: string}
+        title: {type: string}
+        parent:
+          oneOf:
+            - type: object
+              required: [path, title]
+              properties:
+                path: {type: string}
+                title: {type: string}
+            - type: "null"
+        body_html:
+          type: string
+          description: >-
+            Rendered and sanitized Markdown, its sections' headings carrying the
+            `toc` ids; empty when the page only groups its sub-pages
+        toc:
+          type: array
+          items:
+            type: object
+            required: [id, title]
+            properties:
+              id: {type: string}
+              title: {type: string}
+        seo:
+          $ref: "#/components/schemas/PublicSeo"
+        subpages:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicSubpage"
+      example:
+        path: /jeux/
+        title: Jeux
+        parent: null
+        body_html: <h2 id="nos-jeux">Nos jeux</h2><p>…</p>
+        toc: [{id: nos-jeux, title: Nos jeux}]
+        seo: {title: Jeux, description: null, noindex: false, image: null}
+        subpages: []
+
+    PublicPreview:
+      type: object
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [page, post]}
+        page:
+          $ref: "#/components/schemas/PublicPage"
+        post:
+          $ref: "#/components/schemas/PublicPost"
+      example:
+        kind: page
+        page:
+          path: /faq/
+          title: Foire aux questions
+          parent: null
+          body_html: <p>…</p>
+          toc: []
+          seo: {title: Foire aux questions, description: null, noindex: false, image: null}
+          subpages: []
+
+    PublicRedirect:
+      type: object
+      required: [target_url, status_code]
+      properties:
+        target_url: {type: string, description: Site path or absolute URL}
+        status_code: {type: integer, enum: [301, 302]}
+      example: {target_url: /actualites/, status_code: 301}
+
+    PublicSitemap:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [path, lastmod]
+            properties:
+              path: {type: string}
+              lastmod: {type: string, format: date}
+      example:
+        items: [{path: /faq/, lastmod: "2026-11-12"}]
+
 paths:
   # ---- Health ----
   /health/:
@@ -6294,3 +6598,160 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/InUse"
+
+  # ---- Public site (club-jdr.fr): anonymous, read-only ----
+  /public/layout/:
+    get:
+      summary: Get the site's navigation and links
+      description: What every page of the public site frames its content with.
+      security: []
+      tags: [Public site]
+      responses:
+        "200":
+          description: Menu, Discord and QuestMaster links
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicLayout"
+  /public/home/:
+    get:
+      summary: Get the home page's figures, upcoming games and latest news
+      security: []
+      tags: [Public site]
+      responses:
+        "200":
+          description: The home page's data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicHome"
+  /public/posts/:
+    get:
+      summary: List the published news articles, newest first
+      security: []
+      tags: [Public site]
+      responses:
+        "200":
+          description: Article summaries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicPostList"
+  /public/posts/{slug}/:
+    get:
+      summary: Get a published news article
+      security: []
+      tags: [Public site]
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema: {type: string, example: assemblee-generale-2026}
+      responses:
+        "200":
+          description: The article, its body rendered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicPost"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /public/pages/{slug}/:
+    get:
+      summary: Get a published top-level page
+      security: []
+      tags: [Public site]
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema: {type: string, example: faq}
+      responses:
+        "200":
+          description: The page, its body rendered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicPage"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /public/pages/{parentSlug}/{slug}/:
+    get:
+      summary: Get a published sub-page
+      security: []
+      tags: [Public site]
+      parameters:
+        - in: path
+          name: parentSlug
+          required: true
+          schema: {type: string, example: jeux}
+        - in: path
+          name: slug
+          required: true
+          schema: {type: string, example: dnd}
+      responses:
+        "200":
+          description: The page, its body rendered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicPage"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /public/preview/{token}/:
+    get:
+      summary: Get a page or an article whatever its status, from a signed preview link
+      description: >-
+        The token is built by the admin (`preview_url` of `/site/pages/{pageId}/`)
+        and expires after an hour. Served `Cache-Control: no-store`; the site
+        marks the page `noindex`.
+      security: []
+      tags: [Public site]
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: The content, under `page` or `post` according to `kind`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicPreview"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /public/redirect/:
+    get:
+      summary: Find where a moved site URL now lives
+      description: The site asks on a 404; the path is tried with and without its trailing slash.
+      security: []
+      tags: [Public site]
+      parameters:
+        - in: query
+          name: path
+          required: true
+          schema: {type: string, example: /blog/}
+      responses:
+        "200":
+          description: The redirection to answer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicRedirect"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /public/sitemap/:
+    get:
+      summary: List the indexable published pages and articles
+      security: []
+      tags: [Public site]
+      responses:
+        "200":
+          description: Sitemap entries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicSitemap"

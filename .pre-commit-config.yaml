@@ -3,15 +3,15 @@ repos:
     rev: v0.16.5
     hooks:
       - id: ruff
-        args: ["--fix", "core/", "qm/", "vitrine/", "config/", "tests/"]
+        args: ["--fix", "core/", "qm/", "config/", "tests/"]
         pass_filenames: false
       - id: ruff-format
-        args: ["core/", "qm/", "vitrine/", "config/", "tests/"]
+        args: ["core/", "qm/", "config/", "tests/"]
         pass_filenames: false
 
   - repo: https://github.com/jsh9/pydoclint
     rev: 0.9.1
     hooks:
       - id: pydoclint
-        args: ["--style=google", "core/", "qm/", "vitrine/"]
+        args: ["--style=google", "core/", "qm/"]
         pass_filenames: false

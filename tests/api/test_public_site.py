@@ -1,0 +1,289 @@
+"""Tests for the public site's read-only API (``/api/v1/public/``), anonymous."""
+
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
+from uuid import uuid4
+
+import pytest
+
+from core.services.content import ContentService
+from core.utils.preview import make_preview_token
+from tests.factories import (
+    GameFactory,
+    MediaFactory,
+    PageFactory,
+    PostFactory,
+    RedirectFactory,
+)
+
+BASE = "/api/v1/public"
+
+
+@pytest.fixture(autouse=True)
+def fresh_cache():
+    """Menu, sitemap and redirections are cached in the shared Redis."""
+    ContentService.clear_cache()
+    yield
+    ContentService.clear_cache()
+
+
+@pytest.fixture(autouse=True)
+def no_discord():
+    """No Discord widget call: the invite link is fixed."""
+    with patch(
+        "qm.api.public_site.showcase_service.get_discord_url",
+        return_value="https://discord.com/invite/club-jdr",
+    ):
+        yield
+
+
+def _uid() -> str:
+    return uuid4().hex[:8]
+
+
+def _published_post(db_session, **overrides):
+    """A visible post, newer than the content already in the database."""
+    published_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+    return PostFactory(db_session, status="published", published_at=published_at, **overrides)
+
+
+class TestLayout:
+    def test_menu_discord_and_questmaster_links(self, api_client, db_session, test_app):
+        uid = _uid()
+        parent = PageFactory(
+            db_session, slug=f"jeux-{uid}", title="Jeux", status="published", show_in_menu=True
+        )
+        PageFactory(
+            db_session,
+            slug="dnd",
+            title="Donjons & Dragons",
+            menu_label="D&D 5e",
+            parent_id=parent.id,
+            status="published",
+            show_in_menu=True,
+        )
+        draft = PageFactory(db_session, status="draft", show_in_menu=True)
+
+        response = api_client.get(f"{BASE}/layout/")
+
+        assert response.status_code == 200
+        data = response.get_json()
+        assert {
+            "path": f"/jeux-{uid}/",
+            "label": "Jeux",
+            "children": [{"path": f"/jeux-{uid}/dnd/", "label": "D&D 5e"}],
+        } in data["menu"]
+        assert all(item["path"] != draft.path for item in data["menu"])
+        assert data["discord_url"] == "https://discord.com/invite/club-jdr"
+        assert data["questmaster_url"] == test_app.config["QUESTMASTER_BASE_URL"].rstrip("/")
+
+
+class TestHome:
+    def test_figures_games_and_posts(self, api_client, db_session):
+        game = GameFactory(db_session, status="open", party_size=5, type="campaign")
+        post = _published_post(db_session)
+        figures = {"players": 10, "gms": 2, "open_games": 1, "games_total": 3, "systems": 4}
+
+        with (
+            patch("qm.api.public_site.showcase_service.get_key_figures", return_value=figures),
+            patch("qm.api.public_site.showcase_service.list_upcoming_games", return_value=[game]),
+        ):
+            data = api_client.get(f"{BASE}/home/").get_json()
+
+        assert data["figures"] == figures
+        assert data["games"] == [
+            {
+                "slug": game.slug,
+                "name": game.name,
+                "type": "campaign",
+                "date": game.date.isoformat(),
+                "system": game.system.name,
+                "gm": game.gm.name,
+                "party_size": 5,
+                "player_count": 0,
+            }
+        ]
+        assert post.slug in [p["slug"] for p in data["posts"]]
+
+
+class TestPosts:
+    def test_lists_only_visible_posts(self, api_client, db_session):
+        visible = _published_post(db_session)
+        draft = PostFactory(db_session, status="draft")
+        scheduled = PostFactory(
+            db_session,
+            status="published",
+            published_at=datetime.now(timezone.utc) + timedelta(days=3),
+        )
+
+        slugs = [p["slug"] for p in api_client.get(f"{BASE}/posts/").get_json()["items"]]
+
+        assert visible.slug in slugs
+        assert draft.slug not in slugs
+        assert scheduled.slug not in slugs
+
+    def test_post_with_rendered_body_cover_and_seo_fallbacks(self, api_client, db_session):
+        cover = MediaFactory(db_session, width=1600, height=900, alt_text="Une table")
+        post = _published_post(
+            db_session,
+            body_md="## Ordre du jour\n\n<script>x</script>Texte.",
+            cover_media_id=cover.id,
+        )
+        other = _published_post(db_session)
+
+        response = api_client.get(f"{BASE}/posts/{post.slug}/")
+
+        assert response.status_code == 200
+        data = response.get_json()
+        assert data["path"] == f"/actualites/{post.slug}/"
+        assert "<h2>Ordre du jour</h2>" in data["body_html"]
+        assert "<script>" not in data["body_html"]
+        assert data["cover"]["alt"] == "Une table"
+        assert data["cover"]["src"].endswith("-1280.webp")
+        assert data["cover"]["src_card"].endswith("-640.webp")
+        # Sharing falls back to the cover, the description to the excerpt.
+        assert data["seo"]["image"] == data["cover"]
+        assert data["seo"]["description"] == post.excerpt
+        assert data["seo"]["title"] == post.title
+        assert other.slug in [p["slug"] for p in data["related"]]
+        assert post.slug not in [p["slug"] for p in data["related"]]
+
+    def test_decorative_cover_has_empty_alt(self, api_client, db_session):
+        cover = MediaFactory(db_session, alt_text=None, is_decorative=True)
+        post = _published_post(db_session, cover_media_id=cover.id)
+
+        data = api_client.get(f"{BASE}/posts/{post.slug}/").get_json()
+
+        assert data["cover"]["alt"] == ""
+
+    def test_draft_post_is_not_found(self, api_client, db_session):
+        draft = PostFactory(db_session, status="draft")
+
+        response = api_client.get(f"{BASE}/posts/{draft.slug}/")
+
+        assert response.status_code == 404
+        assert response.get_json()["code"] == "NOT_FOUND"
+
+
+class TestPages:
+    def test_page_with_table_of_contents(self, api_client, db_session):
+        page = PageFactory(
+            db_session,
+            title="Foire aux questions",
+            body_md="## Adhérer\n\nA\n\n## Jouer\n\nB\n\n## Contact\n\nC",
+            meta_description="Toutes les réponses.",
+            status="published",
+        )
+
+        data = api_client.get(f"{BASE}/pages/{page.slug}/").get_json()
+
+        assert data["path"] == f"/{page.slug}/"
+        assert data["parent"] is None
+        assert [s["title"] for s in data["toc"]] == ["Adhérer", "Jouer", "Contact"]
+        assert '<h2 id="adherer">Adhérer</h2>' in data["body_html"]
+        assert data["seo"] == {
+            "title": "Foire aux questions",
+            "description": "Toutes les réponses.",
+            "noindex": False,
+            "image": None,
+        }
+
+    def test_sub_page_and_parent_listing(self, api_client, db_session):
+        slug = f"univers-{_uid()}"
+        parent = PageFactory(
+            db_session, slug=slug, title="Univers", body_md="  ", status="published"
+        )
+        long_text = "Un monde de légendes. " * 20
+        PageFactory(
+            db_session,
+            slug="laelith",
+            title="Laelith",
+            body_md=f"**Laelith**, la cité. {long_text}",
+            parent_id=parent.id,
+            status="published",
+        )
+        PageFactory(db_session, slug="cache", parent_id=parent.id, status="draft")
+
+        sub = api_client.get(f"{BASE}/pages/{slug}/laelith/").get_json()
+        listing = api_client.get(f"{BASE}/pages/{slug}/").get_json()
+
+        assert sub["parent"] == {"path": f"/{slug}/", "title": "Univers"}
+        assert listing["body_html"] == ""
+        assert listing["toc"] == []
+        assert [s["path"] for s in listing["subpages"]] == [f"/{slug}/laelith/"]
+        summary = listing["subpages"][0]["summary"]
+        assert summary.startswith("Laelith, la cité. Un monde de légendes.")
+        assert summary.endswith("...")
+        assert len(summary) <= 160
+        assert "<" not in summary
+
+    def test_draft_page_is_not_found(self, api_client, db_session):
+        page = PageFactory(db_session, status="draft")
+
+        assert api_client.get(f"{BASE}/pages/{page.slug}/").status_code == 404
+
+
+class TestPreview:
+    def test_draft_page_from_a_signed_token(self, api_client, db_session, test_app):
+        page = PageFactory(db_session, title="En chantier", status="draft")
+        token = make_preview_token("page", page.id, test_app.config["SITE_PREVIEW_SECRET"])
+
+        response = api_client.get(f"{BASE}/preview/{token}/")
+
+        assert response.status_code == 200
+        assert response.headers["Cache-Control"] == "no-store"
+        data = response.get_json()
+        assert data["kind"] == "page"
+        assert data["page"]["title"] == "En chantier"
+
+    def test_unpublished_post(self, api_client, db_session, test_app):
+        post = PostFactory(db_session, status="draft")
+        token = make_preview_token("post", post.id, test_app.config["SITE_PREVIEW_SECRET"])
+
+        data = api_client.get(f"{BASE}/preview/{token}/").get_json()
+
+        assert data["kind"] == "post"
+        assert data["post"]["published_at"] is None
+
+    def test_forged_token(self, api_client, db_session):
+        token = make_preview_token("page", 1, "not-the-secret")
+
+        assert api_client.get(f"{BASE}/preview/{token}/").status_code == 404
+
+
+class TestRedirect:
+    def test_found_with_or_without_trailing_slash(self, api_client, db_session):
+        source = f"/ancien-{_uid()}/"
+        RedirectFactory(db_session, source_path=source, target_url="/actualites/", status_code=301)
+
+        for path in (source, source.rstrip("/")):
+            response = api_client.get(f"{BASE}/redirect/", query_string={"path": path})
+            assert response.status_code == 200
+            assert response.get_json() == {"target_url": "/actualites/", "status_code": 301}
+
+    def test_unknown_path(self, api_client, db_session):
+        response = api_client.get(
+            f"{BASE}/redirect/", query_string={"path": f"/nulle-part-{_uid()}/"}
+        )
+
+        assert response.status_code == 404
+
+    @pytest.mark.parametrize("path", ["", "blog/", "/" + "a" * 2048])
+    def test_invalid_path(self, api_client, path):
+        response = api_client.get(f"{BASE}/redirect/", query_string={"path": path})
+
+        assert response.status_code == 400
+        assert response.get_json()["code"] == "VALIDATION_ERROR"
+
+
+class TestSitemap:
+    def test_indexable_content_only(self, api_client, db_session):
+        page = PageFactory(db_session, status="published")
+        hidden = PageFactory(db_session, status="published", noindex=True)
+        post = _published_post(db_session)
+
+        paths = [e["path"] for e in api_client.get(f"{BASE}/sitemap/").get_json()["items"]]
+
+        assert page.path in paths
+        assert hidden.path not in paths
+        assert f"/actualites/{post.slug}/" in paths

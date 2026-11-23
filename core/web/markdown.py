@@ -172,7 +172,20 @@ def render_content_markdown(text: str | None) -> Markup:
         set_tag_attribute_values={"img": {"loading": "lazy"}},
         attribute_filter=_filter_content_attribute,
     )
-    return Markup(clean)
+    return Markup(_wrap_tables(clean))
+
+
+# A wide table scrolls sideways inside the text column: the scrolling box must
+# be reachable and named for keyboard users (WCAG 2.1.1, axe
+# "scrollable-region-focusable"). Added after sanitizing: content cannot set it.
+_TABLE_OPEN_RE = re.compile(r"<table\b")
+_TABLE_SCROLLER = '<div class="tableau-defile" role="region" tabindex="0" aria-label="Tableau">'
+
+
+def _wrap_tables(rendered: str) -> str:
+    """Wrap each table of sanitized HTML in a focusable, labelled scroll box."""
+    wrapped = _TABLE_OPEN_RE.sub(_TABLE_SCROLLER + "<table", rendered)
+    return wrapped.replace("</table>", "</table></div>")
 
 
 # Table of contents: section headings of the rendered content get an anchor.
@@ -228,3 +241,28 @@ def render_content_with_toc(text: str | None) -> tuple[Markup, list[dict[str, st
         last = match.end()
     pieces.append(rendered[last:])
     return Markup("".join(pieces)), toc
+
+
+# Leeway and ellipsis of Jinja's ``truncate`` filter, which the Flask site used.
+_SUMMARY_LEEWAY = 5
+_SUMMARY_END = "..."
+
+
+def content_summary(text: str | None, length: int) -> str:
+    """Plain-text start of public site content, for a preview card.
+
+    The content is rendered, its tags stripped and whitespace collapsed, then
+    cut at a word boundary like Jinja's ``striptags | truncate(length)``: a
+    text up to ``length`` + 5 characters is kept whole.
+
+    Args:
+        text: Markdown source text, possibly mixed with HTML, or None/empty.
+        length: Maximum length of the summary, ellipsis included.
+
+    Returns:
+        The summary (empty for empty content).
+    """
+    plain = render_content_markdown(text).striptags()
+    if len(plain) <= length + _SUMMARY_LEEWAY:
+        return plain
+    return plain[: length - len(_SUMMARY_END)].rsplit(" ", 1)[0] + _SUMMARY_END

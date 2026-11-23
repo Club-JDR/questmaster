@@ -5473,6 +5473,356 @@ export interface paths {
         };
         trace?: never;
     };
+    "/public/layout/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the site's navigation and links
+         * @description What every page of the public site frames its content with.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Menu, Discord and QuestMaster links */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicLayout"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/home/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the home page's figures, upcoming games and latest news */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The home page's data */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicHome"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/posts/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the published news articles, newest first */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Article summaries */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicPostList"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/posts/{slug}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a published news article */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The article, its body rendered */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicPost"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/pages/{slug}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a published top-level page */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The page, its body rendered */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicPage"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/pages/{parentSlug}/{slug}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a published sub-page */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    parentSlug: string;
+                    slug: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The page, its body rendered */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicPage"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/preview/{token}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a page or an article whatever its status, from a signed preview link
+         * @description The token is built by the admin (`preview_url` of `/site/pages/{pageId}/`) and expires after an hour. Served `Cache-Control: no-store`; the site marks the page `noindex`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    token: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The content, under `page` or `post` according to `kind` */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicPreview"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/redirect/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find where a moved site URL now lives
+         * @description The site asks on a 404; the path is tried with and without its trailing slash.
+         */
+        get: {
+            parameters: {
+                query: {
+                    path: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The redirection to answer */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicRedirect"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/sitemap/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the indexable published pages and articles */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Sitemap entries */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicSitemap"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -8196,6 +8546,322 @@ export interface components {
             page: number;
             per_page: number;
             pages: number;
+        };
+        /**
+         * @description A media library image, ready for `<img>`: absolute URLs (`MEDIA_BASE_URL`), `alt` empty for a decorative image.
+         * @example {
+         *       "src": "https://club-jdr.fr/media/2026/11/0b7c.webp",
+         *       "src_card": "https://club-jdr.fr/media/2026/11/0b7c-640.webp",
+         *       "srcset": "https://club-jdr.fr/media/2026/11/0b7c-640.webp 640w, https://club-jdr.fr/media/2026/11/0b7c.webp 1200w",
+         *       "width": 1200,
+         *       "height": 630,
+         *       "alt": "Une table de jeu éclairée à la bougie"
+         *     }
+         */
+        PublicImage: {
+            /** @description Large variant (about 1280 px wide) */
+            src: string;
+            /** @description Card variant (about 640 px wide) */
+            src_card: string;
+            srcset: string;
+            width: number | null;
+            height: number | null;
+            alt: string;
+        };
+        /**
+         * @example {
+         *       "title": "Foire aux questions",
+         *       "description": "Toutes les réponses sur le club.",
+         *       "noindex": false,
+         *       "image": null
+         *     }
+         */
+        PublicSeo: {
+            /** @description SEO title */
+            title: string;
+            description: string | null;
+            noindex: boolean;
+            /** @description Sharing image (`og:image`) */
+            image: components["schemas"]["PublicImage"] | null;
+        };
+        /**
+         * @example {
+         *       "path": "/jeux/dnd/",
+         *       "label": "D&D 5e"
+         *     }
+         */
+        PublicMenuLink: {
+            path: string;
+            label: string;
+        };
+        /**
+         * @example {
+         *       "path": "/jeux/",
+         *       "label": "Jeux",
+         *       "children": [
+         *         {
+         *           "path": "/jeux/dnd/",
+         *           "label": "D&D 5e"
+         *         }
+         *       ]
+         *     }
+         */
+        PublicMenuItem: {
+            path: string;
+            label: string;
+            /** @description Sub-pages listed as a sub-menu */
+            children: components["schemas"]["PublicMenuLink"][];
+        };
+        /**
+         * @example {
+         *       "menu": [
+         *         {
+         *           "path": "/faq/",
+         *           "label": "FAQ",
+         *           "children": []
+         *         }
+         *       ],
+         *       "discord_url": "https://discord.com/invite/abc123",
+         *       "questmaster_url": "https://questmaster.club-jdr.fr"
+         *     }
+         */
+        PublicLayout: {
+            menu: components["schemas"]["PublicMenuItem"][];
+            /** @description The server widget's invite, else the server link; null when unknown */
+            discord_url: string | null;
+            questmaster_url: string;
+        };
+        /**
+         * @description An open game advertised on the home page
+         * @example {
+         *       "slug": "les-masques-de-nyarlathotep-notsag",
+         *       "name": "Les Masques de Nyarlathotep",
+         *       "type": "campaign",
+         *       "date": "2026-12-05T20:30:00+00:00",
+         *       "system": "L'Appel de Cthulhu",
+         *       "gm": "notsag",
+         *       "party_size": 5,
+         *       "player_count": 3
+         *     }
+         */
+        PublicGame: {
+            slug: string;
+            name: string;
+            /** @enum {string} */
+            type: "oneshot" | "campaign";
+            /** Format: date-time */
+            date: string;
+            system: string;
+            /** @description The GM's display name */
+            gm: string;
+            party_size: number;
+            player_count: number;
+        };
+        /**
+         * @example {
+         *       "slug": "assemblee-generale-2026",
+         *       "path": "/actualites/assemblee-generale-2026/",
+         *       "title": "Assemblée générale 2026",
+         *       "excerpt": "Rendez-vous le 12 décembre.",
+         *       "published_at": "2026-11-20T18:00:00+00:00"
+         *     }
+         */
+        PublicPostSummary: {
+            slug: string;
+            path: string;
+            title: string;
+            excerpt: string | null;
+            /** Format: date-time */
+            published_at: string | null;
+        };
+        /**
+         * @example {
+         *       "figures": {
+         *         "players": 412,
+         *         "gms": 38,
+         *         "open_games": 12,
+         *         "games_total": 950,
+         *         "systems": 64
+         *       },
+         *       "games": [],
+         *       "posts": []
+         *     }
+         */
+        PublicHome: {
+            figures: {
+                /** @description Discord player role holders */
+                players: number | null;
+                /** @description Discord GM role holders */
+                gms: number | null;
+                open_games: number;
+                games_total: number;
+                systems: number;
+            };
+            games: components["schemas"]["PublicGame"][];
+            posts: components["schemas"]["PublicPostSummary"][];
+        };
+        /**
+         * @example {
+         *       "items": [
+         *         {
+         *           "slug": "assemblee-generale-2026",
+         *           "path": "/actualites/assemblee-generale-2026/",
+         *           "title": "Assemblée générale 2026",
+         *           "excerpt": "Rendez-vous le 12 décembre.",
+         *           "published_at": "2026-11-20T18:00:00+00:00"
+         *         }
+         *       ]
+         *     }
+         */
+        PublicPostList: {
+            items: components["schemas"]["PublicPostSummary"][];
+        };
+        /**
+         * @example {
+         *       "slug": "assemblee-generale-2026",
+         *       "path": "/actualites/assemblee-generale-2026/",
+         *       "title": "Assemblée générale 2026",
+         *       "excerpt": "Rendez-vous le 12 décembre.",
+         *       "published_at": "2026-11-20T18:00:00+00:00",
+         *       "updated_at": "2026-11-21T09:12:00+00:00",
+         *       "author": "notsag",
+         *       "cover": null,
+         *       "body_html": "<p>Ordre du jour…</p>",
+         *       "seo": {
+         *         "title": "Assemblée générale 2026",
+         *         "description": "Rendez-vous le 12 décembre.",
+         *         "noindex": false,
+         *         "image": null
+         *       },
+         *       "related": []
+         *     }
+         */
+        PublicPost: {
+            slug: string;
+            path: string;
+            title: string;
+            excerpt: string | null;
+            /**
+             * Format: date-time
+             * @description Null only in a preview of an unpublished article
+             */
+            published_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+            /** @description The author's display name */
+            author: string | null;
+            cover: components["schemas"]["PublicImage"] | null;
+            /** @description Rendered and sanitized Markdown */
+            body_html: string;
+            seo: components["schemas"]["PublicSeo"];
+            /** @description Other recent articles */
+            related: components["schemas"]["PublicPostSummary"][];
+        };
+        /**
+         * @example {
+         *       "path": "/jeux/dnd/",
+         *       "title": "Donjons & Dragons",
+         *       "summary": "Le grand classique du jeu de rôle.",
+         *       "image": null
+         *     }
+         */
+        PublicSubpage: {
+            path: string;
+            title: string;
+            /** @description The SEO description */
+            summary: string;
+            image: components["schemas"]["PublicImage"] | null;
+        };
+        /**
+         * @example {
+         *       "path": "/jeux/",
+         *       "title": "Jeux",
+         *       "parent": null,
+         *       "body_html": "<h2 id=\"nos-jeux\">Nos jeux</h2><p>…</p>",
+         *       "toc": [
+         *         {
+         *           "id": "nos-jeux",
+         *           "title": "Nos jeux"
+         *         }
+         *       ],
+         *       "seo": {
+         *         "title": "Jeux",
+         *         "description": null,
+         *         "noindex": false,
+         *         "image": null
+         *       },
+         *       "subpages": []
+         *     }
+         */
+        PublicPage: {
+            path: string;
+            title: string;
+            parent: {
+                path: string;
+                title: string;
+            } | null;
+            /** @description Rendered and sanitized Markdown, its sections' headings carrying the `toc` ids; empty when the page only groups its sub-pages */
+            body_html: string;
+            toc: {
+                id: string;
+                title: string;
+            }[];
+            seo: components["schemas"]["PublicSeo"];
+            subpages: components["schemas"]["PublicSubpage"][];
+        };
+        /**
+         * @example {
+         *       "kind": "page",
+         *       "page": {
+         *         "path": "/faq/",
+         *         "title": "Foire aux questions",
+         *         "parent": null,
+         *         "body_html": "<p>…</p>",
+         *         "toc": [],
+         *         "seo": {
+         *           "title": "Foire aux questions",
+         *           "description": null,
+         *           "noindex": false,
+         *           "image": null
+         *         },
+         *         "subpages": []
+         *       }
+         *     }
+         */
+        PublicPreview: {
+            /** @enum {string} */
+            kind: "page" | "post";
+            page?: components["schemas"]["PublicPage"];
+            post?: components["schemas"]["PublicPost"];
+        };
+        /**
+         * @example {
+         *       "target_url": "/actualites/",
+         *       "status_code": 301
+         *     }
+         */
+        PublicRedirect: {
+            /** @description Site path or absolute URL */
+            target_url: string;
+            /** @enum {integer} */
+            status_code: 301 | 302;
+        };
+        /**
+         * @example {
+         *       "items": [
+         *         {
+         *           "path": "/faq/",
+         *           "lastmod": "2026-11-12"
+         *         }
+         *       ]
+         *     }
+         */
+        PublicSitemap: {
+            items: {
+                path: string;
+                /** Format: date */
+                lastmod: string;
+            }[];
         };
     };
     responses: {

@@ -2,7 +2,12 @@
 
 from markupsafe import Markup
 
-from core.web.markdown import render_content_markdown, render_content_with_toc, render_markdown
+from core.web.markdown import (
+    content_summary,
+    render_content_markdown,
+    render_content_with_toc,
+    render_markdown,
+)
 
 
 class TestRenderMarkdownFormatting:
@@ -152,6 +157,22 @@ def test_content_markdown_renders_tables_and_images():
     assert "<table>" in html
 
 
+def test_content_markdown_wraps_tables_in_a_focusable_scroll_box():
+    html = str(
+        render_content_markdown("| a |\n|---|\n| 1 |\n\n<table><tr><td>x</td></tr></table>")
+    )
+
+    box = '<div class="tableau-defile" role="region" tabindex="0" aria-label="Tableau">'
+    assert html.count(box + "<table>") == 2
+    assert html.count("</table></div>") == 2
+
+
+def test_content_markdown_cannot_forge_the_table_box():
+    html = str(render_content_markdown('<div tabindex="0" role="region">x</div>'))
+
+    assert "tabindex" not in html
+
+
 def test_content_markdown_keeps_collapsible_blocks_with_their_anchor():
     html = str(
         render_content_markdown(
@@ -193,3 +214,19 @@ def test_content_markdown_keeps_definition_lists():
     html = str(render_content_markdown("<dl><dt>Genre</dt><dd>High fantasy</dd></dl>"))
 
     assert html == "<dl><dt>Genre</dt><dd>High fantasy</dd></dl>"
+
+
+def test_content_summary_strips_tags_and_cuts_at_a_word():
+    text = "**Un** monde &amp; ses légendes.\n\n" + "Encore du texte. " * 20
+
+    summary = content_summary(text, 40)
+
+    assert summary == "Un monde & ses légendes. Encore du..."
+    assert len(summary) <= 40
+
+
+def test_content_summary_keeps_a_short_text_whole():
+    assert content_summary("Court *texte*.", 160) == "Court texte."
+    # Up to five characters of leeway, like Jinja's truncate.
+    assert content_summary("a" * 44, 40) == "a" * 44
+    assert content_summary(None, 160) == ""
