@@ -91,6 +91,23 @@ test("a refused login never loops on a members' page", async ({ page }) => {
 test.describe("logged-in player", () => {
   test.use({ loggedIn: true });
 
+  test("is sent to the login by a logout in another tab", async ({ page, context }) => {
+    // Discord itself is never reached.
+    await context.route("https://discord.com/**", (route) => route.fulfill({ body: "Discord" }));
+    await page.goto("/badges/");
+    await expect(page.getByRole("button", { name: "Menu utilisateur" })).toBeVisible();
+
+    const other = await context.newPage();
+    await other.goto("/stats/");
+    await other.getByRole("button", { name: "Menu utilisateur" }).click();
+    const login = page.waitForRequest((request) => request.url().includes("/auth/discord/login/"));
+    await other.getByRole("button", { name: "Me déconnecter" }).click();
+
+    expect(new URL((await login).url()).searchParams.get("next")).toBe("/badges/");
+    await expect(page).not.toHaveURL(/badges/);
+    await expect(other).toHaveURL("/annonces/");
+  });
+
   test("logs out, for good", async ({ page }) => {
     await page.goto("/stats/");
     await page.getByRole("button", { name: "Menu utilisateur" }).click();

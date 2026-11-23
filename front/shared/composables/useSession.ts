@@ -12,7 +12,15 @@
 
 import { reactive, readonly } from "vue";
 
-import { apiGet, apiLogout, refresh, startViewAs, stopViewAs, type Schemas } from "../api/client";
+import {
+  apiGet,
+  apiLogout,
+  refresh,
+  setSessionLostListener,
+  startViewAs,
+  stopViewAs,
+  type Schemas,
+} from "../api/client";
 
 /** Where a logout lands: the game list is public. */
 const AFTER_LOGOUT = "/annonces/";
@@ -37,6 +45,43 @@ interface SessionState {
 const state = reactive<SessionState>({ status: "loading", user: null });
 let started: Promise<void> | null = null;
 
+/** Why a session ended: refused by the API, or logged out in another tab. */
+export type SessionEnd = "lost" | "logout";
+
+const CHANNEL = "qm-session";
+const LOGOUT = "logout";
+const listeners = new Set<(reason: SessionEnd) => void>();
+let channel: BroadcastChannel | null = null;
+
+function end(reason: SessionEnd): void {
+  if (state.status !== "authenticated") return;
+  state.user = null;
+  state.status = "anonymous";
+  listeners.forEach((listener) => listener(reason));
+}
+
+/** Hear the API's refusals and the other tabs (old browsers have no channel: they wait). */
+function listen(): void {
+  setSessionLostListener(() => end("lost"));
+  if (channel || typeof BroadcastChannel === "undefined") return;
+  channel = new BroadcastChannel(CHANNEL);
+  channel.addEventListener("message", (event) => {
+    if ((event as MessageEvent).data === LOGOUT) end("logout");
+  });
+}
+
+/**
+ * Be told when the session ends while the page is open (not by its own logout,
+ * which leaves the page). The session state is already reset.
+ *
+ * @param listener - Receives the reason.
+ * @returns Stops listening.
+ */
+export function onSessionEnd(listener: (reason: SessionEnd) => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 async function load(): Promise<void> {
   try {
     if (await refresh()) {
@@ -57,7 +102,10 @@ async function load(): Promise<void> {
  * @returns The read-only session state and a promise settled once it is known.
  */
 export function useSession() {
-  started ??= load();
+  if (!started) {
+    listen();
+    started = load();
+  }
   return { session: readonly(state), ready: started };
 }
 
@@ -86,17 +134,21 @@ export async function stopViewing(): Promise<void> {
 }
 
 /**
- * Log out, then load the game list: every page state is the member's. If the API
- * could not be reached, that page shows the member still logged in.
+ * Log out, here and in the other tabs, then load the game list: every page state
+ * is the member's. If the API could not be reached, that page shows the member
+ * still logged in.
  */
 export async function logout(): Promise<void> {
   await apiLogout();
+  channel?.postMessage(LOGOUT);
   window.location.assign(AFTER_LOGOUT);
 }
 
 /** Test helper: forget the loaded session. */
 export function resetSessionState(): void {
   started = null;
+  channel?.close();
+  channel = null;
   state.status = "loading";
   state.user = null;
 }

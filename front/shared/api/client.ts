@@ -79,6 +79,26 @@ export class ApiError extends Error {
 let accessToken: string | null = null;
 let expiresAt = 0;
 let pendingRefresh: Promise<boolean> | null = null;
+// Whether this page load had a session, and what to do when the API ends it.
+let sessionOpen = false;
+let onLost: () => void = () => {};
+
+/** Refusals of `POST /auth/refresh/` that end the session, unlike an outage. */
+const SESSION_OVER = new Set([
+  "INVALID_REFRESH_TOKEN",
+  "REFRESH_TOKEN_REUSED",
+  "NOT_A_PLAYER",
+  "NOT_AN_ADMIN",
+]);
+
+/**
+ * Be told, once, when the API refuses to renew the session this page had.
+ *
+ * @param listener - Replaces the previous one.
+ */
+export function setSessionLostListener(listener: () => void): void {
+  onLost = listener;
+}
 
 async function readError(response: Response): Promise<ApiError> {
   let code = "HTTP_ERROR";
@@ -110,11 +130,17 @@ async function doRefresh(): Promise<boolean> {
   if (!response.ok) {
     accessToken = null;
     expiresAt = 0;
+    const { code } = await readError(response);
+    if (sessionOpen && SESSION_OVER.has(code)) {
+      sessionOpen = false;
+      onLost();
+    }
     return false;
   }
   const body = (await response.json()) as Schemas["TokenResponse"];
   accessToken = body.access_token;
   expiresAt = Date.now() + body.expires_in * 1000;
+  sessionOpen = true;
   return true;
 }
 
@@ -326,6 +352,8 @@ export function stopViewAs(): Promise<void> {
 
 /** End the API session (its refresh cookie), whatever the answer. */
 export async function apiLogout(): Promise<void> {
+  // A refresh refused from here on is the logout's doing.
+  sessionOpen = false;
   try {
     await fetch(`${API_ROOT}/auth/logout/`, { method: "POST", credentials: "same-origin" });
   } catch {
@@ -339,4 +367,5 @@ export function resetSession(): void {
   accessToken = null;
   expiresAt = 0;
   pendingRefresh = null;
+  sessionOpen = false;
 }
