@@ -21,6 +21,7 @@ services:
       # (a local .env usually points at localhost for `flask run`).
       - POSTGRES_HOST=db
       - REDIS_HOST=redis
+      - MEDIA_ROOT=/srv/media
     # Media library: written by the QuestMaster admin, read by the public site.
     volumes:
       - media_data:/srv/media

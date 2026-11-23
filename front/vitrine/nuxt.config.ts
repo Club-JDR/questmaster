@@ -17,7 +17,11 @@ export default defineNuxtConfig({
 
   // Tailwind v4 + DaisyUI v5 on the club tokens, like QuestMaster.
   css: [here("../../assets/vitrine/css/main.css")],
-  vite: { plugins: [tailwindcss()] },
+  vite: {
+    plugins: [tailwindcss()],
+    // The fonts sit in the repository's node_modules, above this folder (dev server).
+    server: { fs: { allow: [here("../..")] } },
+  },
   alias: { "@shared": here("../shared") },
 
   // public/: the site's own images (illustration, seal, sharing image), /img/…
@@ -34,6 +38,16 @@ export default defineNuxtConfig({
     public: {
       // Canonical and sharing URLs (NUXT_PUBLIC_SITE_URL).
       siteUrl: "https://club-jdr.fr",
+    },
+  },
+
+  // Defaults of `npm run dev:site`, overridden by NUXT_* in the root .env: the local
+  // API (`uv run flask run`), media folder (MEDIA_ROOT) and origin.
+  $development: {
+    runtimeConfig: {
+      apiBase: "http://127.0.0.1:5000/api/v1",
+      mediaRoot: here("../../media"),
+      public: { siteUrl: "http://localhost:8002" },
     },
   },
 

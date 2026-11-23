@@ -1,29 +1,41 @@
-# Local development and tests, on top of the production file: images built from the
-# sources, databases reachable from the host (`flask run`, pytest), pgAdmin, and
-# the test runner (only when asked for: `docker compose ... run --rm back-test`).
+# Local development and tests, on top of the production file. `up` starts what the
+# native processes need: db, redis (both reachable from the host), the scheduler and
+# pgAdmin. The API and the fronts run natively (`uv run flask run --debug`,
+# `npm run dev`, `npm run dev:site`).
 #
-#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
-#
-# Or once, in .env: COMPOSE_PATH_SEPARATOR=: and
+# Once, in .env: COMPOSE_PATH_SEPARATOR=: and
 # COMPOSE_FILE=docker-compose.yml:docker-compose.dev.yml, then plain `docker compose`.
 # Not named docker-compose.override.yml: Compose would load it in production too.
+#
+# Built stack instead: `docker compose --profile full up -d --build`.
+# Tests in a container: `docker compose run --rm back-test`.
 services:
   back:
+    profiles: [ "full" ]
     build:
       context: .
       target: back
   front:
+    profiles: [ "full" ]
     build:
       context: .
       target: front
+  site:
+    profiles: [ "full" ]
+    build:
+      context: .
+      target: site
+  # Runs the image: after a code change, `docker compose up -d --build scheduler`.
   scheduler:
     build:
       context: .
       target: back
-  site:
-    build:
-      context: .
-      target: site
+    # No `back` to wait for: the migrations are yours (`uv run flask db upgrade`).
+    depends_on: !override
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
   back-test:
     profiles: [ "test" ]
     build:

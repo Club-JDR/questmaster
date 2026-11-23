@@ -4,8 +4,19 @@ import vue from "@vitejs/plugin-vue";
 import tailwindcss from "@tailwindcss/vite";
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
-// Where `npm run dev` sends the API calls (the compose stack's front, or `flask run`).
-const api = process.env.QM_API_URL ?? "http://localhost:8000";
+// Where `npm run dev` sends the API calls (`uv run flask run`).
+const api = process.env.QM_API_URL ?? "http://127.0.0.1:5000";
+
+// The dev server's `/config.json` (the front container's nginx serves it once built).
+const devConfig = {
+  name: "qm-dev-config",
+  configureServer(server) {
+    server.middlewares.use("/config.json", (_request, response) => {
+      response.setHeader("Content-Type", "application/json");
+      response.end(JSON.stringify({ version: "dev", siteUrl: process.env.SITE_BASE_URL ?? "http://localhost:8002" }));
+    });
+  },
+};
 
 // QuestMaster's Vue front (front/qm/), a static build served by the `front`
 // container (docker/front/). The public site is front/vitrine/ (Nuxt).
@@ -15,6 +26,7 @@ export default defineConfig({
     // Absolute URLs (/brand/..., /static/img/...) are public files: keep them as is.
     vue({ template: { transformAssetUrls: { includeAbsolute: false } } }),
     tailwindcss(),
+    devConfig,
   ],
   resolve: {
     alias: { "@shared": here("./front/shared") },
@@ -30,9 +42,10 @@ export default defineConfig({
     },
   },
   server: {
-    port: 5173,
+    // QuestMaster's local origin: QUESTMASTER_BASE_URL, the registered Discord callback.
+    port: 8000,
     strictPort: true,
-    proxy: { "/api": api, "/config.json": api },
+    proxy: { "/api/": api, "/discord/": api },
     // assets/ and the specs sit above the root.
     fs: { allow: [here(".")] },
   },

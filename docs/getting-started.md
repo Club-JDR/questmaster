@@ -65,12 +65,12 @@ values derive from `QUESTMASTER_BASE_URL`; set them to override:
 
 ```ini
 DISCORD_API_REDIRECT_URI="http://localhost:8000/api/v1/auth/discord/callback/"  # registered in the Discord application
-QM_API_TRUSTED_ORIGINS="http://localhost:8000,http://localhost:5173"            # origins allowed to call /auth/refresh/ and /auth/logout/ (5173: npm run dev)
+QM_API_TRUSTED_ORIGINS="http://localhost:8000"  # origins allowed to call /auth/refresh/ and /auth/logout/
 ```
 
 ### Public site and media library (optional)
 
-The public site (`front/vitrine/`, Nuxt, served on port 8002 by Docker Compose) and the admin media
+The public site (`front/vitrine/`, Nuxt, port 8002 locally) and the admin media
 library read these variables; the defaults suit production:
 
 ```ini
@@ -90,7 +90,7 @@ QUESTMASTER_BASE_URL="http://localhost:8000"
 MEDIA_BASE_URL="http://localhost:8002/media"
 ```
 
-Outside Docker, also set `MEDIA_ROOT` to a writable folder (e.g. `./media`), shared by both apps.
+Outside Docker, `MEDIA_ROOT` is a writable folder: `./media`, which `npm run dev:site` serves.
 
 ### Logging (optional)
 
@@ -125,109 +125,72 @@ request: they record `discord_task` rows in the same transaction, and the drain 
 queued, so for a local `flask run` either set `QM_RUN_SCHEDULER=1` on it or flush the queue by
 hand with `flask drain-discord-outbox`.
 
-## Using Docker Compose (recommended)
+## Local development (recommended)
 
-`docker-compose.yml` is the production stack: released images, and only `front` and `site`
-published. `docker-compose.dev.yml` adds, on top, the image builds, the database ports on the
-host, pgAdmin (port 8001) and the test runner. Select both once, in `.env`:
+Docker Compose runs the databases and the scheduler; the API and the fronts run natively and
+reload on each edit:
+
+| Process | Command | Address |
+| --- | --- | --- |
+| db, redis, scheduler, pgAdmin | `docker compose up -d` | 5432, 6379, pgAdmin on 8001 |
+| API | `uv run flask run --debug` | 5000 (behind the front) |
+| QuestMaster's front (Vite) | `npm run dev` | <http://localhost:8000> |
+| Public site (Nuxt) | `npm run dev:site` | <http://localhost:8002> |
+
+Add to `.env`, once (never in production):
 
 ```ini
 COMPOSE_PATH_SEPARATOR=":"
 COMPOSE_FILE="docker-compose.yml:docker-compose.dev.yml"
+POSTGRES_HOST="localhost"
+REDIS_HOST="localhost"
+QUESTMASTER_BASE_URL="http://localhost:8000"
+SITE_BASE_URL="http://localhost:8002"
+MEDIA_BASE_URL="http://localhost:8002/media"
+MEDIA_ROOT="./media"
+NUXT_API_BASE="http://127.0.0.1:5000/api/v1"  # where the public site reads the API (the default)
+QM_SESSION_COOKIE_SECURE="0"
 ```
 
-Never set these in production. Then build and start the complete stack:
-
-```sh
-docker compose up -d --build
-```
-
-QuestMaster answers on <http://localhost:8000>: `front` (nginx) serves the Vue build and passes
-`/api/` and `/discord/` to `back` (the API workers, not published). This also starts a dedicated `scheduler` service that runs the
-background jobs — see [Scheduler](#scheduler) above. `scheduler` waits for `back`'s healthcheck
-(migrations applied, server up) before starting, and reuses the same image with a different
-entrypoint, so no separate build step is needed.
-
-On the first start, run the migrations to initialize the database:
-
-```sh
-docker compose run back flask db upgrade
-```
-
-Run the tests:
-
-```sh
-# Unit tests only (no Discord credentials needed)
-docker compose run --rm back-test python -m pytest tests/ -m "not integration"
-
-# All tests including E2E and live Discord API tests
-docker compose run --rm back-test python -m pytest tests/
-```
-
-## Local development
-
-Edit the `.env` to change `POSTGRES_HOST` and `REDIS_HOST` to `localhost`.
-
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) if you don't have it:
-
-```sh
-pip install uv
-```
-
-Install the dependencies into a local virtual environment:
+Requires [uv](https://docs.astral.sh/uv/getting-started/installation/) and
+[Node.js](https://nodejs.org/) 26+. The first time:
 
 ```sh
 uv sync --extra test --extra lint
-```
-
-This creates a `.venv` in the project root. Either activate it for the session, or prefix every command below with `uv run`:
-
-```sh
-# activate (one time per shell session)
-source .venv/bin/activate        # Linux / macOS
-.venv\Scripts\Activate.ps1       # Windows PowerShell
-```
-
-Start the database and redis:
-
-```sh
-docker compose up -d db redis
-```
-
-Run the migrations and start the API (it serves no page):
-
-```sh
-flask db upgrade
-flask run -p 8000                # or: flask --app qm --debug run -p 8000 (auto-reload)
-```
-
-Start the front (requires [Node.js](https://nodejs.org/) 26+): QuestMaster is then on
-<http://localhost:5173>, its API calls passed to port 8000.
-
-```sh
 npm install
-npm run dev
+docker compose up -d --build
+uv run flask db upgrade
+uv run flask seed-trophies
 ```
 
-To log in there, set `QUESTMASTER_BASE_URL` to `http://localhost:5173` (leave
-`DISCORD_API_REDIRECT_URI` and `QM_API_TRUSTED_ORIGINS` unset) and register
-`http://localhost:5173/api/v1/auth/discord/callback/` in the Discord application.
-
-The public site is a Nuxt app reading QuestMaster's anonymous `/api/v1/public/` (it has no
-database access); start it once QuestMaster answers on port 8000:
-
-```sh
-npm run dev:site    # http://localhost:3000; NUXT_MEDIA_ROOT=<media dir> to serve /media/
-```
+Then one terminal for each of the last three commands of the table. The scheduler runs its image:
+`docker compose up -d --build scheduler` after changing code it uses.
 
 Run the tests:
 
 ```sh
 # Unit tests only (no Discord credentials needed)
-python -m pytest tests/ -m "not integration"
+uv run pytest tests/ -m "not integration"
 
-# All tests including E2E and live Discord API tests (requires .env with Discord credentials)
-python -m pytest tests/
+# All tests including live Discord API tests (requires .env with Discord credentials)
+uv run pytest tests/
+```
+
+## Built stack with Docker Compose
+
+`docker-compose.yml` alone is the production stack: released images, and only `front` and `site`
+published. With `docker-compose.dev.yml` (selected in `.env` above), the same stack is built from the
+sources; stop the native processes first, it uses the same ports:
+
+```sh
+docker compose --profile full up -d --build
+```
+
+`front` (nginx) serves the Vue build on <http://localhost:8000> and passes `/api/` and `/discord/` to
+`back`, which runs the migrations at start. The tests also run in a container:
+
+```sh
+docker compose run --rm back-test python -m pytest tests/ -m "not integration"
 ```
 
 ## Setup test database

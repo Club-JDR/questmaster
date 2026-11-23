@@ -16,10 +16,10 @@
     "build": "npm run tokens:check && npm run build:front",
     "test:front": "vitest run",
     "test:e2e": "playwright test -c e2e/playwright.config.ts",
-    "dev:site": "nuxt dev front/vitrine --port 3000",
+    "dev:site": "nuxt dev front/vitrine --dotenv ../../.env --port 8002",
     "site:typecheck": "nuxt typecheck front/vitrine",
     "build:site": "npm run front:types:check && npm run site:typecheck && nuxt build front/vitrine",
-    "start:site": "node front/vitrine/.output/server/index.mjs",
+    "start:site": "node --env-file-if-exists=.env front/vitrine/.output/server/index.mjs",
     "test:e2e:site": "playwright test -c e2e/site/playwright.config.ts"
   },
   "devDependencies": {

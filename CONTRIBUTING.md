@@ -40,12 +40,12 @@ Both fronts use [DaisyUI v5](https://daisyui.com/) + [Tailwind v4](https://tailw
 
 ```sh
 npm install
-npm run dev           # QuestMaster's front, hot reload on port 5173 (see "Vue front")
+npm run dev           # QuestMaster's front, hot reload on port 8000 (API: `uv run flask run --debug`)
 npm run build         # production build (runs tokens:check first)
-npm run dev:site      # the public site (Nuxt dev server, port 3000)
+npm run dev:site      # the public site (Nuxt dev server, port 8002)
 ```
 
-Docker Compose users don't need to run this locally: the Docker build does it for the `front` image.
+The Docker build does it for the `front` image.
 
 #### Club JDR design system
 
@@ -97,13 +97,13 @@ front/
 ```
 
 ```sh
-npm run dev             # Vite dev server on port 5173; API calls go to QM_API_URL (default http://localhost:8000)
+npm run dev             # Vite dev server on port 8000; API calls go to QM_API_URL (default http://127.0.0.1:5000)
 npm run build:front     # types vs the spec (--check), vue-tsc, then Vite → front/qm/dist/ (gitignored)
 npm run test:front      # Vitest (unit + component tests, *.test.ts next to the code)
 npm run front:types     # regenerate front/shared/api/schema.d.ts after editing docs/api/openapi.yml
 ```
 
-Logging in on the dev server: see [Getting started](https://club-jdr.github.io/questmaster/getting-started/#local-development).
+Running everything locally: see [Getting started](https://club-jdr.github.io/questmaster/getting-started/#local-development-recommended).
 
 Adding a page:
 
