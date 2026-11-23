@@ -142,8 +142,12 @@ async function confirm(): Promise<void> {
               <button
                 v-if="canEdit"
                 type="button"
-                class="btn btn-xs btn-circle absolute -top-2 -right-3"
-                :class="{ 'btn-error': marks.includes(player.id) }"
+                class="btn btn-xs btn-circle absolute z-[1] -top-2.5 -right-4 border-2"
+                :class="
+                  marks.includes(player.id)
+                    ? 'btn-error'
+                    : 'bg-base-100 border-error text-error-accent hover:bg-error hover:text-error-content'
+                "
                 :data-mark="player.id"
                 :aria-label="`Retirer ${player.name}`"
                 :aria-pressed="marks.includes(player.id)"
@@ -151,7 +155,7 @@ async function confirm(): Promise<void> {
                 @click="toggle(player.id)"
               >
                 <i
-                  class="ph"
+                  class="ph-bold text-sm"
                   :class="marks.includes(player.id) ? 'ph-arrow-counter-clockwise' : 'ph-x'"
                   aria-hidden="true"
                 ></i>
