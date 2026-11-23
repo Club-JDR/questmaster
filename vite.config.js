@@ -3,6 +3,8 @@ import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 import tailwindcss from "@tailwindcss/vite";
 
+import { bundleBudget } from "./front/bundleBudget.js";
+
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 // Where `npm run dev` sends the API calls (`uv run flask run`).
 const api = process.env.QM_API_URL ?? "http://127.0.0.1:5000";
@@ -27,6 +29,8 @@ export default defineConfig({
     vue({ template: { transformAssetUrls: { includeAbsolute: false } } }),
     tailwindcss(),
     devConfig,
+    // First load, gzipped (2026-11-23: app 52 KiB, widget 70). Raise only for code every page needs.
+    bundleBudget({ app: 60, widget: 80 }),
   ],
   resolve: {
     alias: { "@shared": here("./front/shared") },
@@ -38,7 +42,10 @@ export default defineConfig({
     outDir: here("./front/qm/dist"),
     emptyOutDir: true,
     rollupOptions: {
-      input: [here("./front/qm/index.html"), here("./front/qm/calendrier/widget/index.html")],
+      input: {
+        app: here("./front/qm/index.html"),
+        widget: here("./front/qm/calendrier/widget/index.html"),
+      },
     },
   },
   server: {
