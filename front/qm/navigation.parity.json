@@ -1,5 +1,5 @@
 {
-  "_comment": "Expected QuestMaster menus per profile, checked against both shells: front/qm/navigation.parity.test.ts (Vue) and tests/views/test_nav_parity.py (base.j2). Change a menu here, then in both shells. Entries: [\"link\", label, href, enabled], [\"title\", label], [\"separator\"]. Active events and the admin menu are not covered (data-driven; the admin is a plain link on the front until it migrates).",
+  "_comment": "Expected QuestMaster menus per profile, checked against both shells: front/qm/navigation.parity.test.ts (Vue) and tests/views/test_nav_parity.py (base.j2). Change a menu here, then in both shells. Entries: [\"link\", label, href, enabled], [\"title\", label], [\"separator\"]. The admin menu is not covered: its sections are front/qm/admin/sections.json, checked by tests/views/test_admin_sections.py; base.j2 has a plain link.",
   "profiles": {
     "anonymous": {
       "user": null,
@@ -149,6 +149,59 @@
             ["separator"],
             ["title", "MJs"],
             ["link", "Mes annonces", "/mes_annonces/", true],
+            ["link", "Poster une annonce", "/annonce/", false]
+          ]
+        },
+        {
+          "id": "infoMenu",
+          "label": "Informations",
+          "entries": [
+            ["link", "Badges", "/badges/", true],
+            ["link", "Classement", "/badges/classement/", true],
+            ["link", "Calendrier", "/calendrier/", true],
+            ["link", "Statistiques", "/stats/", true],
+            ["link", "Systèmes", "/systemes/", true],
+            ["link", "VTTs", "/vtts/", true]
+          ]
+        },
+        {
+          "id": "helpMenu",
+          "label": "Aide",
+          "entries": [
+            ["title", "Visites guidées"],
+            ["link", "Découvrir QuestMaster", "/?visite=1", true],
+            ["link", "Poster une annonce (MJ)", "/annonce/?visite=1", false],
+            ["separator"],
+            ["link", "Commandes Discord", "/aide/commandes-discord/", true]
+          ]
+        }
+      ]
+    },
+    "player_with_active_events": {
+      "user": {
+        "is_gm": false,
+        "can_post_games": true
+      },
+      "active_events": [
+        { "id": 3, "name": "Halloween", "emoji": "🎃", "color": null, "active": true },
+        { "id": 7, "name": "Convention d'été", "emoji": null, "color": null, "active": true }
+      ],
+      "menus": [
+        {
+          "id": "annoncesMenu",
+          "label": "Annonces",
+          "entries": [
+            ["title", "Événements"],
+            ["link", "🎃 Halloween", "/annonces/evenement/3/", true],
+            ["link", "Convention d'été", "/annonces/evenement/7/", true],
+            ["separator"],
+            ["link", "Tableau de bord", "/", true],
+            ["title", "Joueur·euses"],
+            ["link", "Annonces ouvertes", "/annonces/", true],
+            ["link", "Mes parties", "/mes_parties/", true],
+            ["separator"],
+            ["title", "MJs"],
+            ["link", "Mes annonces", "/mes_annonces/", false],
             ["link", "Poster une annonce", "/annonce/", false]
           ]
         },

@@ -12,6 +12,14 @@ import parity from "./navigation.parity.json";
 
 type Expected = (string | boolean)[];
 
+interface Profile {
+  user: { is_gm: boolean; can_post_games: boolean } | null;
+  active_events?: Schemas["SpecialEvent"][];
+  menus: { id: string; label: string; entries: Expected[] }[];
+}
+
+const profiles: Record<string, Profile> = parity.profiles;
+
 const user = (flags: { is_gm: boolean; can_post_games: boolean }): Schemas["User"] => ({
   id: "1",
   name: "Alice",
@@ -36,10 +44,10 @@ function flatten(entry: NavEntry, viewer: Schemas["User"] | null): Expected {
 }
 
 describe("menus match navigation.parity.json", () => {
-  for (const [name, profile] of Object.entries(parity.profiles)) {
+  for (const [name, profile] of Object.entries(profiles)) {
     it(`for the ${name} profile`, () => {
       const viewer = profile.user ? user(profile.user) : null;
-      const menus = buildMenus(viewer, []).map((menu) => ({
+      const menus = buildMenus(viewer, profile.active_events ?? []).map((menu) => ({
         id: menu.id,
         label: menu.label,
         entries: menu.entries.map((entry) => flatten(entry, viewer)),

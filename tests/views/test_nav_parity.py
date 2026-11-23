@@ -51,7 +51,10 @@ def test_jinja_menus_match_the_parity_file(test_app, name):
     profile = PARITY["profiles"][name]
     with (
         test_app.test_request_context("/somewhere/"),
-        patch("core.services.SpecialEventService.get_active", return_value=[]),
+        patch(
+            "core.services.SpecialEventService.get_active",
+            return_value=profile.get("active_events", []),
+        ),
     ):
         if profile["user"]:
             session.update(

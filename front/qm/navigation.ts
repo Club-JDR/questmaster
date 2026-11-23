@@ -1,7 +1,6 @@
 /**
  * QuestMaster's menus, as in `qm/templates/base.j2`: same entries, same
- * "disabled until logged in / GM" rules. Entries on a migrated path are
- * router links; the others are plain links to the Jinja pages.
+ * "disabled until logged in / GM" rules (`navigation.parity.json` checks both).
  */
 
 import type { Schemas } from "@shared/api/client";

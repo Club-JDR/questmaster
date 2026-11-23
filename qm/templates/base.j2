@@ -38,7 +38,7 @@
           {% if payload.active_events %}
           <li class="menu-title">Événements</li>
           {% for event in payload.active_events %}
-          <li><a href="/annonces/evenement/{{ event.id }}/"{{ nav_current('/annonces/evenement/' ~ event.id ~ '/') }}>{{ event.emoji }} {{ event.name }}</a></li>
+          <li><a href="/annonces/evenement/{{ event.id }}/"{{ nav_current('/annonces/evenement/' ~ event.id ~ '/') }}>{% if event.emoji %}{{ event.emoji }} {% endif %}{{ event.name }}</a></li>
           {% endfor %}
           <li></li>
           {% endif %}
@@ -128,7 +128,7 @@
         <ul>
           {% if payload.active_events %}
           {% for event in payload.active_events %}
-          <li><a href="/annonces/evenement/{{ event.id }}/"{{ nav_current('/annonces/evenement/' ~ event.id ~ '/') }}>{{ event.emoji }} {{ event.name }}</a></li>
+          <li><a href="/annonces/evenement/{{ event.id }}/"{{ nav_current('/annonces/evenement/' ~ event.id ~ '/') }}>{% if event.emoji %}{{ event.emoji }} {% endif %}{{ event.name }}</a></li>
           {% endfor %}
           {% endif %}
           {% if payload['username'] %}
