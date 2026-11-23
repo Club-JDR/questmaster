@@ -443,6 +443,10 @@ body {
 html {
   scroll-padding-top: 6rem;
 }
+/* Same under an error message pinned below the header (FlashMessages.vue). */
+html:has(.flash-pinned) {
+  scroll-padding-top: 12rem;
+}
 
 @plugin "daisyui" {
   themes: false;

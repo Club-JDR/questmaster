@@ -2,7 +2,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 
-import { flashOnNextPage, type Flash } from "../flash";
+import { flashNow, flashOnNextPage, type Flash } from "../flash";
 import FlashMessages from "./FlashMessages.vue";
 
 const Empty = { template: "<div />" };
@@ -45,6 +45,23 @@ describe("FlashMessages", () => {
 
     await router.push("/annonces/?page=2"); // same page: still there
     expect(wrapper.findAll('[role="alert"]')).toHaveLength(1);
+    await router.push("/stats/");
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  });
+
+  it("shows an immediate message at once, again once dismissed, until the next page", async () => {
+    const { wrapper, router } = await mountWith([]);
+    flashNow({ category: "danger", message: "Erreur." });
+    flashNow({ category: "danger", message: "Erreur." });
+    await flushPromises();
+    expect(wrapper.findAll('[role="alert"]')).toHaveLength(1);
+    expect(wrapper.find(".flash-pinned").exists()).toBe(true);
+
+    await wrapper.get('button[aria-label="Fermer"]').trigger("click");
+    flashNow({ category: "danger", message: "Erreur." });
+    await flushPromises();
+    expect(wrapper.findAll('[role="alert"]')).toHaveLength(1);
+
     await router.push("/stats/");
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
   });

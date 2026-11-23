@@ -11,12 +11,14 @@ import { loadConfig } from "@shared/config";
 import { installEasterEgg } from "@shared/easterEgg";
 
 import App from "./App.vue";
+import { installErrorHandler } from "./errorHandler";
 import { makeRouter } from "./router";
 
 void loadConfig();
 
 const router = makeRouter();
 const app = createApp(App).use(router);
+installErrorHandler(app, router);
 const shell = app.mount("#app") as unknown as { announce: (message: string) => void };
 installRouteA11y(router, (message) => shell.announce(message));
 installEasterEgg();
