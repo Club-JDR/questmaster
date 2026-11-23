@@ -498,7 +498,7 @@ class TestGameService:
     @patch("core.utils.form_parsers.get_classification")
     @patch("core.utils.form_parsers.get_ambience")
     @patch("core.utils.form_parsers.parse_restriction_tags")
-    def test_update_published_game_does_not_change_slug(
+    def test_rename_published_game_renames_slug_role_and_channel(
         self,
         mock_tags,
         mock_ambience,
@@ -515,10 +515,14 @@ class TestGameService:
         sample_game.status = "open"
         sample_game.msg_id = "existing_msg"
         db_session.commit()
+        sample_game.role = "role_1"
+        sample_game.channel = "chan_1"
+        sample_game.slug = game_service.generate_slug(sample_game.name, sample_game.gm.slug_name)
+        db_session.commit()
         old_slug = sample_game.slug
 
         data = {
-            "name": "New Name That Should Be Ignored",
+            "name": "Un Nouveau Nom",
             "type": "oneshot",
             "system": default_system.id,
             "description": "Updated description",
@@ -533,8 +537,20 @@ class TestGameService:
 
         game = game_service.update(old_slug, data)
 
-        assert game.slug == old_slug
-        assert game.name == sample_game.name
+        new_slug = game.slug
+        assert game.name == "Un Nouveau Nom"
+        assert new_slug.startswith("un-nouveau-nom-par-")
+        game_service.outbox.drain()
+        mock_discord.rename_role.assert_called_once_with("role_1", f"PJ_{new_slug}")
+        mock_discord.rename_channel.assert_called_once_with("chan_1", new_slug)
+        mock_discord.update_game_details.assert_called_once_with(game)
+
+        # The announcement is edited: its title and its link button follow.
+        (edited,) = mock_discord.send_game_embed.call_args_list
+        assert edited.args[0].slug == new_slug
+        assert edited.kwargs["embed_type"] == "annonce"
+        with pytest.raises(NotFoundError):
+            game_service.get_by_slug(old_slug)
 
     @patch("core.utils.form_parsers.get_classification")
     @patch("core.utils.form_parsers.get_ambience")
@@ -1520,6 +1536,7 @@ class TestGameServiceDirectPermissions:
 
         # Second publish: open for real. Must reuse the existing resources.
         mock_discord.send_game_embed.return_value = "announce_msg"
+        service.reopen(sample_game.slug)
         game = service.publish(sample_game.slug, silent=False)
         service.outbox.drain()
 

@@ -156,6 +156,21 @@ class DiscordService:
         """
         return self.bot.update_role_color(role_id, color)
 
+    def rename_role(self, role_id: str, name: str) -> dict:
+        """Rename a Discord role.
+
+        Args:
+            role_id: Discord role ID.
+            name: New role name.
+
+        Returns:
+            Updated role data.
+
+        Raises:
+            DiscordAPIError: If the API request fails.
+        """
+        return self.bot.rename_role(role_id, name)
+
     def list_roles(self) -> list:
         """Return all roles defined in the guild.
 
@@ -378,6 +393,21 @@ class DiscordService:
         """
         return self.bot.update_channel_parent(channel_id, parent_id)
 
+    def rename_channel(self, channel_id: str, name: str) -> dict:
+        """Rename a Discord channel.
+
+        Args:
+            channel_id: Discord channel ID.
+            name: New channel name.
+
+        Returns:
+            Updated channel data.
+
+        Raises:
+            DiscordAPIError: If the API request fails.
+        """
+        return self.bot.rename_channel(channel_id, name)
+
     # -------------------------------------------------------------------------
     # Message operations
     # -------------------------------------------------------------------------
@@ -550,6 +580,34 @@ class DiscordService:
             DiscordAPIError: If the API request fails.
         """
         return self.bot.pin_message(message_id, channel_id)
+
+    def update_game_details(self, game: Game) -> bool:
+        """Edit the pinned ``annonce_details`` message of a game's channel.
+
+        The game has no column for this message: it is the pin with its title.
+
+        Args:
+            game: Game with a channel.
+
+        Returns:
+            Whether the message was found (it may have been unpinned or deleted).
+
+        Raises:
+            DiscordAPIError: If the API request fails.
+        """
+        from core.utils.game_embeds import build_annonce_details_embed
+
+        embed, channel_id = build_annonce_details_embed(game)
+        for message in self.bot.list_pins(channel_id):
+            embeds = message.get("embeds") or []
+            if (
+                message["author"].get("bot")
+                and embeds
+                and embeds[0].get("title") == embed["title"]
+            ):
+                self.edit_embed(message["id"], embed, channel_id)
+                return True
+        return False
 
     # -------------------------------------------------------------------------
     # Interaction (slash command) operations

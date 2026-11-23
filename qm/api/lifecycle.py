@@ -50,8 +50,9 @@ def publish_game(slug):
     Raises:
         UnauthorizedError: If the caller is neither the GM nor an admin, or the
             GM is blocked from posting (``GAME_POSTING_BLOCKED``).
-        ValidationError: If the game is already published, full, or still being
-            set up on Discord (``PUBLISH_PENDING``).
+        ValidationError: If the game is already published, full, still being
+            set up on Discord (``PUBLISH_PENDING``), or closed to registrations
+            (``REGISTRATIONS_CLOSED``).
         PastDateError: If the start date is past and not confirmed.
     """
     _game, user = _require_game_editor(slug)

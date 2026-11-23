@@ -233,6 +233,33 @@ class TestRolesAndMessages:
         assert req.call_args.kwargs["method"] == "PATCH"
         assert req.call_args.kwargs["json"] == {"color": 0x0D6EFD}
 
+    def test_list_pins_reads_every_page(self, client):
+        """list_pins follows has_more, from the oldest pin of each page."""
+        pages = [
+            {"items": [{"pinned_at": "t2", "message": {"id": "b"}}], "has_more": True},
+            {"items": [{"pinned_at": "t1", "message": {"id": "a"}}], "has_more": False},
+        ]
+        with patch.object(Discord, "_request", side_effect=pages) as req:
+            assert client.list_pins("chan_1") == [{"id": "b"}, {"id": "a"}]
+
+        first, second = (call.kwargs for call in req.call_args_list)
+        assert first["endpoint"] == "/channels/chan_1/messages/pins"
+        assert first["params"] == {"limit": 50}
+        assert second["params"] == {"limit": 50, "before": "t2"}
+
+    def test_rename_role_and_channel(self, client):
+        """rename_role and rename_channel PATCH the new name."""
+        with patch.object(Discord, "_request", return_value={}) as req:
+            client.rename_role("role_9", "PJ_x")
+            client.rename_channel("chan_1", "x")
+
+        role, channel = (call.kwargs for call in req.call_args_list)
+        assert role["endpoint"] == "/guilds/guild_1/roles/role_9"
+        assert role["json"] == {"name": "PJ_x"}
+        assert channel["endpoint"] == "/channels/chan_1"
+        assert channel["json"] == {"name": "x"}
+        assert role["method"] == channel["method"] == "PATCH"
+
     def test_update_channel_parent(self, client):
         """update_channel_parent PATCHes the channel with the new parent_id."""
         with patch.object(Discord, "_request", return_value={"id": "chan_1"}) as req:

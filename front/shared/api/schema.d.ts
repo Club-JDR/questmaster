@@ -476,7 +476,10 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        /** Update a game */
+        /**
+         * Update a game
+         * @description A partial body is accepted; an omitted field keeps its value. A new `name` changes the `slug` (see the response) and, once published, renames the Discord role and channel and updates the announcement; the former slug is not kept.
+         */
         patch: {
             parameters: {
                 query?: never;
@@ -492,13 +495,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Game updated */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
+                200: components["responses"]["GameDetail"];
             };
         };
         trace?: never;
@@ -665,7 +662,7 @@ export interface paths {
         put?: never;
         /**
          * Publish a draft (GM of the game or admin)
-         * @description Opens the game and creates its first session at once; its Discord channel (and role in role mode) and the announcement, unless `silent` (opens the game as `closed`, no announcement), are created asynchronously: the response has `discord_sync: pending` and `channel`/`msg_id` fill in once the setup is done. A silently published game can be published again to post its announcement. A start date already past needs `allow_past_date` (otherwise `PAST_DATE`, 409). A GM blocked from posting gets `GAME_POSTING_BLOCKED` (403); a publish still being set up answers `PUBLISH_PENDING` (400).
+         * @description Opens the game and creates its first session at once; its Discord channel (and role in role mode) and the announcement, unless `silent` (opens the game as `closed`, no announcement), are created asynchronously: the response has `discord_sync: pending` and `channel`/`msg_id` fill in once the setup is done. A silently published game can be published again to post its announcement, once reopened (`REGISTRATIONS_CLOSED`, 400). A start date already past needs `allow_past_date` (otherwise `PAST_DATE`, 409). A GM blocked from posting gets `GAME_POSTING_BLOCKED` (403); a publish still being set up answers `PUBLISH_PENDING` (400).
          */
         post: {
             parameters: {
@@ -8323,17 +8320,19 @@ export interface components {
             overview: components["schemas"]["StatsOverview"];
         };
         /**
-         * @description Session times; offset-less values are Europe/Paris wall-clock time. At most 24 hours, end after start. Both required on `POST`, either on `PATCH`.
+         * @description Session times; offset-less values are Europe/Paris wall-clock time. At most 24 hours, end after start. The end is `end`, else `start` plus `duration`; with neither, `POST` uses the game's session length and `PATCH` keeps the current end. `start` is required on `POST`. A malformed duration is refused (`INVALID_DURATION`, 400).
          * @example {
          *       "start": "2026-12-05T21:30",
-         *       "end": "2026-12-06T01:30"
+         *       "duration": "4h"
          *     }
          */
         SessionWrite: {
             /** Format: date-time */
-            start: string;
+            start?: string;
             /** Format: date-time */
-            end: string;
+            end?: string;
+            /** @description Typed duration (`3h`, `2h30`, `2.5`), ignored when `end` is given. */
+            duration?: string;
         };
         /**
          * @description Starting values of the game form, under the `GameWrite` names: the GM's saved preferences where set and still valid, else the application's. Every field has a value (`system_id`/`vtt_id` may be null: no app default).

@@ -7,7 +7,6 @@ payload; the game is resolved from the channel the command was run in.
 """
 
 import logging
-import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
@@ -37,6 +36,7 @@ from core.services.game_session import GameSessionService
 from core.services.moderation import ModerationService
 from core.services.user import UserService
 from core.utils.logger import log_game_event
+from core.utils.scheduling import resolve_session_end
 from core.utils.timezone import format_local, now_utc, to_utc
 
 logger = logging.getLogger(__name__)
@@ -94,6 +94,9 @@ MSG_NOT_CLOSED = "Cette annonce n'est pas fermée aux inscriptions."
 MSG_NOT_OPEN = "Cette annonce n'est pas ouverte aux inscriptions."
 MSG_ALREADY_PUBLISHED = "Cette annonce est déjà publiée."
 MSG_GAME_PUBLISHED = "Annonce publiée : elle sera postée dans quelques secondes."
+MSG_REGISTRATIONS_CLOSED = (
+    "Les inscriptions sont fermées : ouvrez-les avec `/ouvrir` avant de publier."
+)
 MSG_PUBLISH_PENDING = "La publication de cette annonce est déjà en cours."
 MSG_PAST_DATE = (
     "La date de la partie est dans le passé. Modifiez la date ou publiez "
@@ -108,8 +111,6 @@ MSG_EMPTY_REASON = "La raison de l'infraction est vide."
 SLASH_DATE_FORMAT = "%d/%m/%Y %H:%M"
 
 # Duration option forms: "3h", "2h30", "2", "2.5" (comma accepted as decimal separator)
-_DURATION_HM_RE = re.compile(r"(\d{1,2})h(\d{1,2})?")
-_DURATION_HOURS_RE = re.compile(r"\d{1,2}([.]\d+)?")
 
 
 class _CommandInputError(ValueError):
@@ -452,6 +453,8 @@ class DiscordCommandService:
         except ValidationError as exc:
             if exc.code == "PUBLISH_PENDING":
                 return MSG_PUBLISH_PENDING
+            if exc.code == "REGISTRATIONS_CLOSED":
+                return MSG_REGISTRATIONS_CLOSED
             return MSG_GAME_FULL if exc.field == "party_size" else MSG_ALREADY_PUBLISHED
         return MSG_GAME_PUBLISHED
 
@@ -710,27 +713,6 @@ class DiscordCommandService:
             raise _CommandInputError(MSG_BAD_DATE_FORMAT)
         return to_utc(naive)
 
-    @staticmethod
-    def _parse_duration(raw: str) -> timedelta:
-        """Parse a duration option value such as ``3h``, ``2h30`` or ``2.5``.
-
-        Args:
-            raw: Raw option string (comma accepted as decimal separator).
-
-        Returns:
-            The parsed duration.
-
-        Raises:
-            _CommandInputError: If the value doesn't match a supported form.
-        """
-        cleaned = raw.strip().lower().replace(",", ".").replace(" ", "")
-        match = _DURATION_HM_RE.fullmatch(cleaned)
-        if match:
-            return timedelta(hours=int(match[1]), minutes=int(match[2] or 0))
-        if _DURATION_HOURS_RE.fullmatch(cleaned):
-            return timedelta(hours=float(cleaned))
-        raise _CommandInputError(MSG_BAD_DURATION_FORMAT)
-
     def _resolve_end(
         self,
         payload: dict,
@@ -757,12 +739,13 @@ class DiscordCommandService:
             _CommandInputError: If a provided option value is malformed.
         """
         end_raw = self._option(payload, end_option)
-        if end_raw:
-            return self._parse_datetime(end_raw)
-        duration_raw = self._option(payload, "duree")
-        if duration_raw:
-            return start + self._parse_duration(duration_raw)
-        return start + default_duration
+        end = self._parse_datetime(end_raw) if end_raw else None
+        try:
+            return resolve_session_end(
+                start, end, self._option(payload, "duree"), default_duration
+            )
+        except ValidationError:
+            raise _CommandInputError(MSG_BAD_DURATION_FORMAT)
 
     @staticmethod
     def _find_session(game: Game, start: datetime):

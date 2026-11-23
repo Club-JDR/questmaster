@@ -350,8 +350,8 @@ def create_game():
 def update_game(slug):
     """Update an existing game.
 
-    Accepts a partial body; omitted fields keep their current values. Note
-    that the service only applies name/type changes while the game is a draft.
+    Accepts a partial body; omitted fields keep their current values. A new
+    name changes the slug; the type is limited to one-shot/campaign once the game is published.
 
     Args:
         slug: URL-safe game identifier.

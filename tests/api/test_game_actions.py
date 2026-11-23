@@ -326,14 +326,37 @@ class TestSessions:
         )
         assert response.status_code == 400
 
-    def test_missing_field(self, api_client, auth_headers_gm, game):
+    def test_missing_start(self, api_client, auth_headers_gm, game):
         response = api_client.post(
             f"/api/v1/games/{game.slug}/sessions/",
-            json={"start": "2031-03-08T20:00"},
+            json={"end": "2031-03-08T20:00"},
             headers=auth_headers_gm,
         )
         assert response.status_code == 400
-        assert "end" in response.get_json()["details"]["fields"]
+        assert "start" in response.get_json()["details"]["fields"]
+
+    def test_end_from_the_duration(self, api_client, auth_headers_gm, game):
+        base = f"/api/v1/games/{game.slug}/sessions/"
+        start = datetime.fromisoformat("2031-03-08T19:00:00+00:00")
+
+        created = api_client.post(
+            base, json={"start": "2031-03-08T20:00"}, headers=auth_headers_gm
+        ).get_json()
+        assert datetime.fromisoformat(created["end"]) == start + timedelta(
+            hours=float(game.session_length)
+        )
+
+        path = f"{base}{created['id']}/"
+        edited = api_client.patch(path, json={"duration": "2h30"}, headers=auth_headers_gm)
+        assert edited.get_json()["end"] == "2031-03-08T21:30:00+00:00"
+
+        both = {"duration": "2h30", "end": "2031-03-08T21:00"}
+        edited = api_client.patch(path, json=both, headers=auth_headers_gm)
+        assert edited.get_json()["end"] == "2031-03-08T20:00:00+00:00"
+
+        refused = api_client.patch(path, json={"duration": "longue"}, headers=auth_headers_gm)
+        assert refused.status_code == 400
+        assert refused.get_json()["code"] == "INVALID_DURATION"
 
     def test_overlap_conflicts(self, api_client, auth_headers_gm, game, db_session):
         GameSessionFactory(

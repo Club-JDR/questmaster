@@ -82,6 +82,27 @@ class TestDiscordService:
         mock_bot.update_role_color.assert_called_once_with("role123", 0x0D6EFD)
         assert result["color"] == 0x0D6EFD
 
+    def test_update_game_details_edits_the_pinned_message(self, discord_service, mock_bot):
+        """The bot's pin titled as the details embed is edited, the others left alone."""
+        game = MagicMock(slug="nouveau", role=None, gm_id="9", channel="chan_1")
+        game.name = "Nouveau"
+        details = [{"title": "Tout est prêt."}]
+        mock_bot.list_pins.return_value = [
+            {"id": "1", "author": {"bot": False}, "embeds": []},
+            {"id": "2", "author": {"bot": True}, "embeds": [{"title": "Autre"}]},
+            {"id": "3", "author": {"bot": True}, "embeds": details},
+        ]
+
+        assert discord_service.update_game_details(game) is True
+
+        (message_id, embed, channel_id), _ = mock_bot.edit_embed_message.call_args
+        assert (message_id, channel_id) == ("3", "chan_1")
+        assert "/annonces/nouveau)" in embed["description"]
+
+        mock_bot.list_pins.return_value = []
+        assert discord_service.update_game_details(game) is False
+        mock_bot.edit_embed_message.assert_called_once()
+
     def test_count_roles(self, discord_service, mock_bot):
         """count_roles returns the number of guild roles."""
         mock_bot.list_roles.return_value = [{"id": "1"}, {"id": "2"}, {"id": "3"}]

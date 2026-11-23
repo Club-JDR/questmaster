@@ -41,6 +41,7 @@ from core.services.discord_command import (
     MSG_PLAYER_REGISTERED,
     MSG_PLAYER_UNREGISTERED,
     MSG_PLAYERS_NOTIFIED,
+    MSG_REGISTRATIONS_CLOSED,
     MSG_SESSION_ADDED,
     MSG_SESSION_CONFLICT,
     MSG_SESSION_DELETED,
@@ -626,8 +627,8 @@ class TestPublier:
     def test_publier_publishes_unpublished_game(
         self, db_session, command_service, channel_game, mock_discord
     ):
-        # Silent-publish situation: channel exists, no announcement yet.
-        channel_game.status = "closed"
+        # Opened silently, then reopened: channel exists, no announcement yet.
+        channel_game.status = "open"
         channel_game.msg_id = None
         channel_game.date = datetime(2030, 9, 1, 20, 0, tzinfo=timezone.utc)
         db_session.flush()
@@ -643,6 +644,17 @@ class TestPublier:
         # The channel exists already: only the announcement is posted.
         mock_discord.create_channel.assert_not_called()
         assert mock_discord.send_game_embed.call_args.kwargs["embed_type"] == "annonce"
+
+    def test_publier_refuses_closed_registrations(self, db_session, command_service, channel_game):
+        channel_game.status = "closed"
+        channel_game.msg_id = None
+        db_session.flush()
+        _resolve_as(command_service, _make_user(channel_game.gm_id))
+
+        assert command_service._execute(_payload("publier", channel_game.channel)) == (
+            MSG_REGISTRATIONS_CLOSED
+        )
+        assert channel_game.status == "closed"
 
     def test_publier_already_published_returns_notice(
         self, db_session, command_service, channel_game

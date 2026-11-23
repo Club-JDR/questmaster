@@ -492,6 +492,7 @@ class GameService:
             ValidationError: If data is invalid.
         """
         game = self.get_by_slug(slug)
+        old_name = game.name
 
         try:
             self._validate_img_url(data.get("img"))
@@ -502,9 +503,11 @@ class GameService:
                 self.outbox.enqueue("sync_game_type", {"game_id": game.id}, game_id=game.id)
 
             db.session.commit()
-            log_game_event(
-                "edit", game.id, "Le contenu de l'annonce a été édité.", user_id=user_id
-            )
+            description = "Le contenu de l'annonce a été édité."
+            if game.name != old_name:
+                description += f" Nouveau nom : {game.name} (avant : {old_name})."
+                self.session_service.invalidate_stats(game)
+            log_game_event("edit", game.id, description, user_id=user_id)
             logger.info(f"Game {game.id} changes saved")
             return game
 
@@ -517,13 +520,12 @@ class GameService:
             raise
 
     def _apply_type_and_name(self, game: Game, data: dict) -> bool:
-        """Apply the requested type/name change, respecting draft-only restrictions.
+        """Apply the requested type/name change.
 
-        While a game is a draft, its type and name (and thus slug) may be freely
-        edited. Once published, the name/slug are locked, but the game may still
-        be switched between one-shot and campaign (a session growing beyond its
-        planned scope, or a campaign trimmed down to a single session) — never
-        into/out of a special event.
+        While a game is a draft, its type may be freely edited. Once published,
+        it may only be switched between one-shot and campaign (a session growing
+        beyond its planned scope, or a campaign trimmed down to a single session)
+        — never into/out of a special event. The name may always change.
 
         Args:
             game: Game instance being updated (mutated in place).
@@ -533,14 +535,9 @@ class GameService:
             True if the game's type changed post-publish, meaning its Discord
             channel/role need to be resynced.
         """
+        self._apply_name(game, data.get("name", game.name))
         if game.status == "draft":
-            game_type, special_event_id = self.parse_game_type(data["type"])
-            game.type = game_type
-            game.special_event_id = special_event_id
-            if data["name"] != game.name:
-                gm = self.user_service.get_by_id(game.gm_id)
-                game.slug = self.generate_slug(data["name"], gm.slug_name, exclude_slug=game.slug)
-            game.name = data["name"]
+            game.type, game.special_event_id = self.parse_game_type(data["type"])
             return False
 
         if "type" not in data:
@@ -556,6 +553,29 @@ class GameService:
             game.type = game_type
             return True
         return False
+
+    def _apply_name(self, game: Game, name: str) -> None:
+        """Rename a game: its slug follows and, once published, its Discord role and channel.
+
+        Its announcement's link follows (the update refreshes the embed); older links
+        to the former slug no longer lead to it.
+
+        Args:
+            game: Game instance being updated (mutated in place).
+            name: Requested name.
+        """
+        if name == game.name:
+            return
+        game.name = name
+        old_slug = game.slug
+        gm = self.user_service.get_by_id(game.gm_id)
+        slug = self.generate_slug(name, gm.slug_name, exclude_slug=old_slug)
+        if slug == old_slug:
+            return
+        game.slug = slug
+        if game.status == "draft":
+            return
+        self.outbox.enqueue("rename_game_resources", {"game_id": game.id}, game_id=game.id)
 
     def _apply_updatable_fields(self, game: Game, data: dict) -> None:
         """Assign the flat set of always-editable fields from submitted form data.
@@ -616,7 +636,8 @@ class GameService:
         creates the role and channel, pins the details and posts the
         announcement (unless silent), retrying until done: once accepted, a
         publish eventually fully happens (see :meth:`discord_sync`). A silently
-        published game can be published again to post its announcement.
+        published game can be published again to post its announcement, once its
+        registrations are open (:meth:`reopen`).
 
         Args:
             slug: Game slug.
@@ -632,7 +653,8 @@ class GameService:
             NotFoundError: If game doesn't exist.
             ValidationError: If the game is already published, full, or its
                 previous publish is still being set up on Discord (code
-                ``PUBLISH_PENDING``).
+                ``PUBLISH_PENDING``), or if its registrations are closed (code
+                ``REGISTRATIONS_CLOSED``).
             GamePostingBlockedError: If the game's GM is blocked from posting.
             PastDateError: If the game's start date is in the past and
                 ``allow_past_date`` is False.
@@ -649,6 +671,13 @@ class GameService:
         if self.outbox.setup_status(game.id) in ("pending", "failed"):
             raise ValidationError(
                 "Game publication is still in progress.", field="status", code="PUBLISH_PENDING"
+            )
+
+        if game.status == "closed":
+            raise ValidationError(
+                "Open the registrations before publishing.",
+                field="status",
+                code="REGISTRATIONS_CLOSED",
             )
 
         if len(game.players) >= game.party_size:

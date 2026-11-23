@@ -386,6 +386,27 @@ class Discord:
             method="PUT",
         )
 
+    def list_pins(self, channel_id: str) -> list[dict]:
+        """Fetch every pinned message of a channel, latest pin first.
+
+        Args:
+            channel_id: Channel whose pins are listed.
+
+        Returns:
+            List of message dicts.
+        """
+        messages: list[dict] = []
+        params: dict = {"limit": 50}
+        while True:
+            page = self._request(
+                endpoint=f"/channels/{channel_id}/messages/pins", method="GET", params=params
+            )
+            items = page["items"]
+            messages += [item["message"] for item in items]
+            if not items or not page["has_more"]:
+                return messages
+            params = {"limit": 50, "before": items[-1]["pinned_at"]}
+
     def register_guild_commands(self, application_id: str, commands: list[dict]) -> list:
         """Bulk-overwrite this guild's application (slash) commands.
 
@@ -544,6 +565,20 @@ class Discord:
             endpoint=f"/channels/{channel_id}", method="PATCH", json={"parent_id": parent_id}
         )
 
+    def rename_channel(self, channel_id: str, name: str) -> dict:
+        """Rename a channel.
+
+        Args:
+            channel_id: Channel to rename.
+            name: New channel name.
+
+        Returns:
+            Dict with the updated channel data.
+        """
+        return self._request(
+            endpoint=f"/channels/{channel_id}", method="PATCH", json={"name": name}
+        )
+
     def create_role(self, role_name: str, permissions: str, color: int) -> dict:
         """Create a new guild role.
 
@@ -579,6 +614,22 @@ class Discord:
             endpoint=f"/guilds/{self.guild_id}/roles/{role_id}",
             method="PATCH",
             json={"color": color},
+        )
+
+    def rename_role(self, role_id: str, name: str) -> dict:
+        """Rename a guild role.
+
+        Args:
+            role_id: Role ID to rename.
+            name: New role name.
+
+        Returns:
+            Dict with the updated role data.
+        """
+        return self._request(
+            endpoint=f"/guilds/{self.guild_id}/roles/{role_id}",
+            method="PATCH",
+            json={"name": name},
         )
 
     def list_roles(self) -> list:

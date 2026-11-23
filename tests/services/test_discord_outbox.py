@@ -470,6 +470,11 @@ class TestAsyncPublish:
         publish_service.outbox.drain()
         mock_discord.send_game_embed.return_value = "annonce_msg"
 
+        with pytest.raises(ValidationError) as exc_info:
+            publish_service.publish(sample_game.slug)
+        assert exc_info.value.code == "REGISTRATIONS_CLOSED"
+
+        publish_service.reopen(sample_game.slug)
         game = publish_service.publish(sample_game.slug)
         latest = _tasks(game)[-1]
         assert latest.payload["setup"] is False

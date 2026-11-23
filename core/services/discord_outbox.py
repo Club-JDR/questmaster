@@ -149,6 +149,32 @@ def _sync_game_type(discord: DiscordService, payload: dict) -> None:
         logger.info(f"Role {game.role} recolored for type '{game.type}'")
 
 
+def _role_name(game: Game) -> str:
+    """Name of a game's player role."""
+    return "PJ_" + game.slug
+
+
+def _channel_name(game: Game) -> str:
+    """Name of a game's channel."""
+    return game.slug.lower()
+
+
+def _rename_game_resources(discord: DiscordService, payload: dict) -> None:
+    """After a rename: name the game's role and channel after its slug, fix the pinned link."""
+    game = _load_game(payload)
+    if game is None:
+        return
+    if game.role:
+        discord.rename_role(game.role, _role_name(game))
+        logger.info(f"Role {game.role} renamed for game {game.id}")
+    if game.channel:
+        # First: Discord allows few channel renames in a row, the link need not wait.
+        if not discord.update_game_details(game):
+            logger.info(f"Game {game.id} has no pinned details message to update")
+        discord.rename_channel(game.channel, _channel_name(game))
+        logger.info(f"Channel {game.channel} renamed for game {game.id}")
+
+
 def _delete_game_channel(discord: DiscordService, payload: dict) -> None:
     """Delete an archived game's channel and free its category slot."""
     from core.services.channel import ChannelService
@@ -171,7 +197,7 @@ def _delete_message(discord: DiscordService, payload: dict) -> None:
 def _create_game_role(discord: DiscordService, game: Game) -> None:
     """Create the game's player role (setup step 1)."""
     game.role = discord.create_role(
-        name="PJ_" + game.slug,
+        name=_role_name(game),
         permissions=PLAYER_ROLE_PERMISSION,
         color=Game.COLORS[game.type],
     )["id"]
@@ -185,7 +211,7 @@ def _create_game_channel(discord: DiscordService, game: Game) -> None:
     channels = ChannelService()
     category = channels.get_category(game.type)
     game.channel = discord.create_channel(
-        name=game.slug.lower(),
+        name=_channel_name(game),
         parent_id=category.id,
         role_id=game.role,
         gm_id=game.gm_id,
@@ -255,6 +281,7 @@ TASK_REGISTRY: dict[str, Callable[..., None]] = {
     "revoke_game_access": _revoke_game_access,
     "game_embed": _send_game_embed,
     "sync_game_type": _sync_game_type,
+    "rename_game_resources": _rename_game_resources,
     "delete_game_channel": _delete_game_channel,
     "delete_role": _delete_role,
     "delete_message": _delete_message,

@@ -72,7 +72,8 @@ class SessionSchema(Schema):
     """Validate a game session's times (``POST`` full body, ``PATCH`` partial).
 
     Offset-less datetimes are Europe/Paris wall-clock time; an explicit offset
-    is honoured (``to_utc`` in the view).
+    is honoured (``to_utc`` in the view). The end may be given as a typed
+    ``duration`` instead (``3h``, ``2h30``: ``core.utils.scheduling``).
     """
 
     class Meta:
@@ -81,7 +82,8 @@ class SessionSchema(Schema):
         unknown = EXCLUDE
 
     start = fields.DateTime(required=True)
-    end = fields.DateTime(required=True)
+    end = fields.DateTime()
+    duration = fields.String()
 
 
 class PublishSchema(Schema):

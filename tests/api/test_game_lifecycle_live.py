@@ -251,7 +251,10 @@ def test_e2e_scenario_2(
     # Publishing is asynchronous: run the Discord setup the scheduler would run.
     game_service.outbox.drain()
 
-    # Post game afterwards
+    # Post game afterwards: its registrations must be open
+    response = api_client.post(f"{api}/publish/", json={}, headers=admin)
+    assert response.get_json()["code"] == "REGISTRATIONS_CLOSED"
+    api_client.post(f"{api}/reopen/", headers=admin)
     response = api_client.post(f"{api}/publish/", json={}, headers=admin)
     assert response.status_code == 200
     game_service.outbox.drain()
