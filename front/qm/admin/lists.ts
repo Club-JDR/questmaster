@@ -108,6 +108,19 @@ export function useListQuery(): ListQuery {
   };
 }
 
+/**
+ * Whether the visitor is on a list: pointing at it with a mouse, or in it with the
+ * keyboard. Rows must not move then (a click would land on another one).
+ *
+ * @param list - The list's element.
+ * @returns False when there is no list.
+ */
+export function isInUse(list: HTMLElement | null): boolean {
+  if (!list) return false;
+  const mouse = window.matchMedia?.("(hover: hover)").matches ?? false; // a tap leaves :hover behind
+  return (mouse && list.matches(":hover")) || list.querySelector(":focus-visible") !== null;
+}
+
 /** What an admin action did, shown above the list. */
 export interface ActionStatus {
   ok: boolean;

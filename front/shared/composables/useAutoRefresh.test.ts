@@ -1,0 +1,131 @@
+import { mount, type VueWrapper } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { defineComponent, nextTick } from "vue";
+
+import { useAutoRefresh, type AutoRefresh } from "./useAutoRefresh";
+
+const refresh = vi.fn<() => Promise<boolean>>();
+let held = false;
+let ready = true;
+let hidden = false;
+let auto: AutoRefresh;
+let wrapper: VueWrapper;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
+  refresh.mockReset().mockResolvedValue(true);
+  [held, ready, hidden] = [false, true, false];
+  wrapper = mount(
+    defineComponent({
+      setup() {
+        auto = useAutoRefresh(refresh, { everyMs: 10_000, held: () => held, ready: () => ready });
+      },
+      template: "<p />",
+    }),
+  );
+});
+afterEach(() => {
+  wrapper.unmount();
+  vi.useRealTimers();
+});
+
+const pass = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1_000);
+function show(visible: boolean) {
+  hidden = !visible;
+  document.dispatchEvent(new Event("visibilitychange"));
+  return pass(0);
+}
+
+describe("useAutoRefresh", () => {
+  it("refreshes regularly, until unmounted", async () => {
+    await pass(9);
+    expect(refresh).not.toHaveBeenCalled();
+    await pass(11);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    wrapper.unmount();
+    await pass(60);
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it("pauses in a hidden tab and refreshes when it is shown again", async () => {
+    await show(false);
+    await pass(60);
+    expect(refresh).not.toHaveBeenCalled();
+    await show(true);
+    expect(refresh).toHaveBeenCalledOnce();
+    await pass(10);
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops and starts with the visitor's switch", async () => {
+    auto.enabled.value = false;
+    await nextTick();
+    expect(auto.state.value).toBe("off");
+    await pass(60);
+    await show(false);
+    await show(true);
+    expect(refresh).not.toHaveBeenCalled();
+
+    auto.enabled.value = true;
+    await nextTick();
+    await pass(0);
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(auto.state.value).toBe("on");
+  });
+
+  it("stays off when stopped during a refresh", async () => {
+    let finish: (ok: boolean) => void = () => {};
+    refresh.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
+    await pass(10);
+    auto.enabled.value = false;
+    await nextTick();
+    finish(true);
+    await pass(60);
+    expect(auto.state.value).toBe("off");
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("slows down while it fails, rejections included, then recovers", async () => {
+    refresh.mockResolvedValueOnce(false).mockRejectedValueOnce(new Error("bug"));
+    await pass(10);
+    expect(auto.state.value).toBe("failing");
+    await pass(19);
+    expect(refresh).toHaveBeenCalledOnce();
+    await pass(1);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    await pass(39);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    await pass(1);
+    expect(refresh).toHaveBeenCalledTimes(3);
+    expect(auto.state.value).toBe("on");
+    await pass(10);
+    expect(refresh).toHaveBeenCalledTimes(4);
+  });
+
+  it("waits while the visitor is on the data, then catches up at once", async () => {
+    held = true;
+    await pass(30);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(auto.state.value).toBe("held");
+    held = false;
+    await pass(1);
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(auto.state.value).toBe("on");
+  });
+
+  it("leaves a load of the page alone, and is not failing when replaced by it", async () => {
+    ready = false;
+    await pass(30);
+    expect(refresh).not.toHaveBeenCalled();
+
+    ready = true;
+    refresh.mockImplementation(async () => {
+      ready = false;
+      return false;
+    });
+    await pass(10);
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(auto.state.value).toBe("on");
+  });
+});

@@ -11,12 +11,14 @@ import { useRoute, useRouter, type LocationQueryRaw } from "vue-router";
 import { apiGet, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
+import { useAutoRefresh } from "@shared/composables/useAutoRefresh";
 import { useResource } from "@shared/composables/useResource";
 import { formatLogTime, fromParisInput } from "@shared/format";
 
-import { ADMIN_PAGE_SIZE, useListQuery } from "../../admin/lists";
+import { ADMIN_PAGE_SIZE, isInUse, useListQuery } from "../../admin/lists";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminPager from "../../components/admin/AdminPager.vue";
+import AutoRefreshSwitch from "../../components/admin/AutoRefreshSwitch.vue";
 
 type AppLog = Schemas["AppLog"];
 
@@ -28,6 +30,7 @@ const LEVEL_BADGES: Record<string, string> = {
   ERROR: "badge-error",
   CRITICAL: "badge-error font-bold",
 };
+const REFRESH_MS = 15_000;
 const LABEL = "label py-1";
 const FILTERS = ["start", "end", "level", "logger", "q"] as const;
 type Filters = Record<(typeof FILTERS)[number], string>;
@@ -65,6 +68,14 @@ const logs = useResource(() => {
   return apiGet("/app-logs/", {}, query);
 });
 watch([applied, page], () => void logs.load());
+
+// Background refresh of the first page: further ones would shift under the reader.
+const list = ref<HTMLElement | null>(null);
+const { enabled, state: refreshState } = useAutoRefresh(logs.refresh, {
+  everyMs: REFRESH_MS,
+  ready: () => page.value === 1 && logs.state.value === "ready",
+  held: () => detailsOpen.value || isInUse(list.value),
+});
 
 function firstLine(log: AppLog): string {
   return (log.message ?? "").split("\n", 1)[0] ?? "";
@@ -122,13 +133,14 @@ function showDetails(log: AppLog): void {
     </button>
   </form>
 
+  <AutoRefreshSwitch v-if="page === 1" v-model="enabled" :state="refreshState" :every-ms="REFRESH_MS" />
   <LoadStatus
     :state="logs.state.value"
     loading="Chargement des journaux…"
     failed="Impossible de charger les journaux."
   />
   <template v-if="logs.data.value">
-    <div class="card bg-base-100 shadow-md overflow-x-auto">
+    <div ref="list" class="card bg-base-100 shadow-md overflow-x-auto">
       <table class="table table-zebra table-sm">
         <thead>
           <tr>

@@ -11,13 +11,15 @@ import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 import { useAction } from "@shared/composables/useAction";
+import { useAutoRefresh } from "@shared/composables/useAutoRefresh";
 import { useResource } from "@shared/composables/useResource";
 import { formatLogTime } from "@shared/format";
 
-import { ADMIN_PAGE_SIZE, useListQuery, type ActionStatus } from "../../admin/lists";
+import { ADMIN_PAGE_SIZE, isInUse, useListQuery, type ActionStatus } from "../../admin/lists";
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminPager from "../../components/admin/AdminPager.vue";
+import AutoRefreshSwitch from "../../components/admin/AutoRefreshSwitch.vue";
 
 type Task = Schemas["DiscordTask"];
 type Status = Task["status"];
@@ -53,6 +55,8 @@ const EMBED_TYPE_LABELS: Record<string, string> = {
   "session-reminder": "rappel de session",
 };
 const STATUSES = Object.keys(STATUS_LABELS) as Status[];
+
+const REFRESH_MS = 10_000;
 
 const route = useRoute();
 const { page } = useListQuery();
@@ -130,6 +134,27 @@ function cancel(): Promise<void> {
     "Seule une tâche en attente ou en échec peut être abandonnée.",
   );
 }
+
+// Background refresh of the first page: further ones would shift under the reader.
+const list = ref<HTMLElement | null>(null);
+const { enabled, state: refreshState } = useAutoRefresh(
+  async () => (await Promise.all([tasks.refresh(), counts.refresh()])).every(Boolean),
+  {
+    everyMs: REFRESH_MS,
+    ready: () => page.value === 1 && !busy.value && tasks.state.value === "ready",
+    held: () => confirmOpen.value || isInUse(list.value),
+  },
+);
+
+// The one change worth interrupting for.
+const newFailures = ref("");
+watch(
+  () => counts.data.value?.failed,
+  (failed, before) => {
+    if (failed === undefined || before === undefined || failed === before) return;
+    newFailures.value = failed > before ? `${failed} tâche(s) en échec.` : "";
+  },
+);
 </script>
 
 <template>
@@ -161,10 +186,12 @@ function cancel(): Promise<void> {
     </RouterLink>
   </nav>
 
+  <AutoRefreshSwitch v-if="page === 1" v-model="enabled" :state="refreshState" :every-ms="REFRESH_MS" />
+  <p role="status" class="sr-only">{{ newFailures }}</p>
   <AdminActionStatus :status="outcome" />
   <LoadStatus :state="tasks.state.value" loading="Chargement des tâches…" failed="Impossible de charger les tâches." />
   <template v-if="tasks.data.value">
-    <div class="card bg-base-100 shadow-md overflow-x-auto">
+    <div ref="list" class="card bg-base-100 shadow-md overflow-x-auto">
       <table class="table table-zebra table-sm">
         <thead>
           <tr>

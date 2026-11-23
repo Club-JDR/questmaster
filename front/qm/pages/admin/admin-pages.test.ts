@@ -1,4 +1,4 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, reactive } from "vue";
 import { createMemoryHistory, createRouter, RouterView, type RouteRecordRaw } from "vue-router";
@@ -35,6 +35,9 @@ vi.mock("@shared/api/client", async (importOriginal) => ({
 vi.mock("@shared/composables/useSession", () => ({
   useSession: () => ({ session, ready: Promise.resolve() }),
 }));
+
+// A page left mounted would refresh itself during the next tests.
+enableAutoUnmount(afterEach);
 
 const Blank = defineComponent({ render: () => h("p", "liste") });
 const SYSTEM = { permission: "system.manage" };
@@ -685,5 +688,57 @@ describe("the Discord tasks", () => {
     await flushPromises();
     expect(apiSend).toHaveBeenCalledWith("post", "/discord/tasks/{taskId}/cancel/", { taskId: 5120 });
     expect(wrapper.get("[aria-live=polite]").text()).toContain("Seule une tâche en attente ou en échec");
+  });
+});
+
+describe("background refresh", () => {
+  let logs: Record<string, unknown>[];
+  let failed: number;
+  const log = (id: number) => ({ id, timestamp: "2026-07-03T12:30:00+00:00", level: "INFO", logger: "core", message: `ligne ${id}` });
+  const calls = (path: string) => apiGet.mock.calls.filter(([called]) => called === path).length;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    session.user = { id: "1", is_admin: true, permissions: [] };
+    logs = [log(1)];
+    failed = 1;
+    apiGet.mockImplementation(async (path: string) => {
+      if (path === "/app-logs/") return { items: logs, total: logs.length, page: 1, pages: 2, per_page: 25 };
+      if (path === "/discord/tasks/") return { items: [], total: 0, page: 1, pages: 1, per_page: 25 };
+      if (path === "/discord/tasks/counts/") return { pending: 0, failed, done: 0, cancelled: 0 };
+      throw new Error(`unexpected ${path}`);
+    });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("shows new logs, until the admin stops it", async () => {
+    const { wrapper } = await mountAt("/admin/app-logs/");
+    logs = [log(2), log(1)];
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(wrapper.text()).toContain("ligne 2");
+
+    await wrapper.get('input[type="checkbox"].toggle').setValue(false);
+    expect(wrapper.text()).toContain("Arrêtée");
+    const before = calls("/app-logs/");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(calls("/app-logs/")).toBe(before);
+  });
+
+  it("leaves further pages still", async () => {
+    const { wrapper } = await mountAt("/admin/app-logs/?page=2");
+    expect(wrapper.find("input.toggle").exists()).toBe(false);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(calls("/app-logs/")).toBe(1);
+  });
+
+  it("refreshes the tasks and their counts, and announces new failures only", async () => {
+    const { wrapper } = await mountAt("/admin/discord/tasks/");
+    const announced = () => wrapper.findAll("[role=status]").map((each) => each.text()).join("");
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(calls("/discord/tasks/")).toBe(2);
+    expect(announced()).toBe("");
+    failed = 3;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(announced()).toBe("3 tâche(s) en échec.");
   });
 });
