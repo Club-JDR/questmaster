@@ -18,7 +18,8 @@ import { formatLogTime, fromParisInput } from "@shared/format";
 import { ADMIN_PAGE_SIZE, isInUse, useListQuery } from "../../admin/lists";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminPager from "../../components/admin/AdminPager.vue";
-import AutoRefreshSwitch from "../../components/admin/AutoRefreshSwitch.vue";
+import AutoRefreshSwitch from "../../components/AutoRefreshSwitch.vue";
+import StaleToast from "../../components/StaleToast.vue";
 
 type AppLog = Schemas["AppLog"];
 
@@ -133,7 +134,8 @@ function showDetails(log: AppLog): void {
     </button>
   </form>
 
-  <AutoRefreshSwitch v-if="page === 1" v-model="enabled" :state="refreshState" :every-ms="REFRESH_MS" />
+  <StaleToast :stale="refreshState === 'failing'" />
+  <AutoRefreshSwitch v-if="page === 1" class="!mb-1" v-model="enabled" :state="refreshState" :every-ms="REFRESH_MS" />
   <LoadStatus
     :state="logs.state.value"
     loading="Chargement des journaux…"

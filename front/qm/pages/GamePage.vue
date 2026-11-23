@@ -18,6 +18,7 @@ import LoadStatus from "@shared/components/LoadStatus.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 import PageTour from "@shared/components/PageTour.vue";
 import { useAction } from "@shared/composables/useAction";
+import { useAutoRefresh } from "@shared/composables/useAutoRefresh";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
 import { formatSessionDay, formatTime, toParisInput } from "@shared/format";
@@ -140,6 +141,20 @@ async function act(
 }
 
 const params = computed(() => ({ slug: slug.value }));
+
+// Back on the tab: seats, players and status may have changed. Not while a dialog is open.
+useAutoRefresh(
+  async () => {
+    await reload();
+    return true;
+  },
+  {
+    everyMs: POLL_MS,
+    periodic: () => false,
+    ready: () => page.state.value === "ready" && !busy.value,
+    held: () => document.querySelector("dialog[open]") !== null,
+  },
+);
 
 // ── Discord setup polling ──────────────────────────────────────────────────
 

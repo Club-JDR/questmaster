@@ -702,6 +702,7 @@ describe("background refresh", () => {
     session.user = { id: "1", is_admin: true, permissions: [] };
     logs = [log(1)];
     failed = 1;
+    localStorage.clear();
     apiGet.mockImplementation(async (path: string) => {
       if (path === "/app-logs/") return { items: logs, total: logs.length, page: 1, pages: 2, per_page: 25 };
       if (path === "/discord/tasks/") return { items: [], total: 0, page: 1, pages: 1, per_page: 25 };
@@ -717,8 +718,8 @@ describe("background refresh", () => {
     await vi.advanceTimersByTimeAsync(15_000);
     expect(wrapper.text()).toContain("ligne 2");
 
-    await wrapper.get('input[type="checkbox"].toggle').setValue(false);
-    expect(wrapper.text()).toContain("Arrêtée");
+    await wrapper.get('[role="switch"]').trigger("click");
+    expect(wrapper.get('[role="switch"]').attributes("aria-checked")).toBe("false");
     const before = calls("/app-logs/");
     await vi.advanceTimersByTimeAsync(60_000);
     expect(calls("/app-logs/")).toBe(before);
@@ -726,7 +727,7 @@ describe("background refresh", () => {
 
   it("leaves further pages still", async () => {
     const { wrapper } = await mountAt("/admin/app-logs/?page=2");
-    expect(wrapper.find("input.toggle").exists()).toBe(false);
+    expect(wrapper.find('[role="switch"]').exists()).toBe(false);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(calls("/app-logs/")).toBe(1);
   });

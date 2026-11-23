@@ -2,17 +2,20 @@
 /**
  * The dashboard (`/`): for members, "Mon agenda" and "Mes
  * statistiques" (`?period=`); for everyone, the open games, refreshed every
- * 10 s (paused in a hidden tab).
+ * 10 s unless stopped; the rest when going back to the tab.
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
 import { apiGet } from "@shared/api/client";
+import { useAutoRefresh } from "@shared/composables/useAutoRefresh";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
 
 import PageTour from "@shared/components/PageTour.vue";
 
+import AutoRefreshSwitch from "../components/AutoRefreshSwitch.vue";
+import StaleToast from "../components/StaleToast.vue";
 import AgendaPanel from "../components/dashboard/AgendaPanel.vue";
 import MyStatsPanel from "../components/dashboard/MyStatsPanel.vue";
 import GameCardGrid from "../components/games/GameCardGrid.vue";
@@ -53,16 +56,15 @@ const allLink = computed(() => {
 });
 
 // Live refresh of the open games (other members register, GMs post).
-const stale = ref(false);
-let timer: number | undefined;
-async function poll(): Promise<void> {
-  if (document.hidden || openGames.state.value !== "ready") return;
-  stale.value = !(await openGames.refresh());
-}
-onMounted(() => (timer = window.setInterval(() => void poll(), REFRESH_MS)));
-onBeforeUnmount(() => window.clearInterval(timer));
-
-defineExpose({ poll });
+const { enabled, state: refreshState } = useAutoRefresh(openGames.refresh, {
+  everyMs: REFRESH_MS,
+  ready: () => openGames.state.value === "ready",
+});
+useAutoRefresh(mine.refresh, {
+  everyMs: REFRESH_MS,
+  periodic: () => false,
+  ready: () => member.value && mine.state.value === "ready",
+});
 </script>
 
 <template>
@@ -132,6 +134,7 @@ defineExpose({ poll });
       >
         <i class="ph ph-megaphone" aria-hidden="true"></i> Annonces ouvertes
       </h2>
+      <AutoRefreshSwitch v-model="enabled" :state="refreshState" :every-ms="REFRESH_MS" />
       <GameCardGrid :games="openGames.data.value?.items ?? null" />
       <div class="text-center mt-4">
         <RouterLink to="/annonces/" class="btn btn-sm btn-ghost" data-tour="dashboard-all-games">
@@ -140,13 +143,6 @@ defineExpose({ poll });
       </div>
     </section>
 
-    <!-- Always rendered: a live region inserted with its text is often not announced. -->
-    <p role="status" class="sr-only">{{ stale ? "Connexion perdue — données figées" : "" }}</p>
-    <div v-if="stale" class="toast toast-end toast-bottom z-50" aria-hidden="true">
-      <div class="alert alert-warning shadow-lg py-2 px-3 text-sm gap-2">
-        <i class="ph ph-wifi-slash"></i>
-        <span>Connexion perdue — données figées</span>
-      </div>
-    </div>
+    <StaleToast :stale="refreshState === 'failing'" />
   </div>
 </template>

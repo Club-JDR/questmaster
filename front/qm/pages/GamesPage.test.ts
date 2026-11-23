@@ -1,5 +1,5 @@
-import { flushPromises, mount } from "@vue/test-utils";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reactive } from "vue";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 
@@ -89,6 +89,8 @@ function gamesQuery(call = -1) {
   const calls = apiGet.mock.calls.filter(([path]) => path === "/games/");
   return calls.at(call)?.[2];
 }
+
+enableAutoUnmount(afterEach);
 
 beforeEach(() => {
   apiGet.mockReset();
@@ -187,10 +189,29 @@ describe("GamesPage", () => {
     );
   });
 
+  it("refreshes the full list alone by itself, unless stopped", async () => {
+    vi.useFakeTimers();
+    try {
+      await mountAt("/mes_parties/");
+      await vi.advanceTimersByTimeAsync(30_000);
+      const calls = () => apiGet.mock.calls.filter(([path]) => path === "/games/").length;
+      expect(calls()).toBe(1);
+      const { wrapper } = await mountAt("/annonces/");
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(calls()).toBe(3);
+      await wrapper.get('[role="switch"]').trigger("click");
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(calls()).toBe(3);
+    } finally {
+      vi.useRealTimers();
+      localStorage.clear();
+    }
+  });
+
   it("keeps the cards and says so when a refresh fails", async () => {
     const { wrapper } = await mountAt("/annonces/");
     gamesFail = true;
-    await (wrapper.vm as unknown as { poll: () => Promise<void> }).poll();
+    document.dispatchEvent(new Event("visibilitychange"));
     await flushPromises();
 
     expect(wrapper.find('a[href="/annonces/la-nuit-des-des/"]').exists()).toBe(true);

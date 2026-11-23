@@ -10,20 +10,32 @@ let ready = true;
 let hidden = false;
 let auto: AutoRefresh;
 let wrapper: VueWrapper;
+let periodic = true;
+
+function mountIt() {
+  wrapper = mount(
+    defineComponent({
+      setup() {
+        auto = useAutoRefresh(refresh, {
+          everyMs: 10_000,
+          periodic: () => periodic,
+          held: () => held,
+          ready: () => ready,
+        });
+      },
+      template: "<p />",
+    }),
+  );
+}
 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
   refresh.mockReset().mockResolvedValue(true);
   [held, ready, hidden] = [false, true, false];
-  wrapper = mount(
-    defineComponent({
-      setup() {
-        auto = useAutoRefresh(refresh, { everyMs: 10_000, held: () => held, ready: () => ready });
-      },
-      template: "<p />",
-    }),
-  );
+  periodic = true;
+  localStorage.clear();
+  mountIt();
 });
 afterEach(() => {
   wrapper.unmount();
@@ -112,6 +124,51 @@ describe("useAutoRefresh", () => {
     await pass(1);
     expect(refresh).toHaveBeenCalledOnce();
     expect(auto.state.value).toBe("on");
+  });
+
+  it("remembers that the visitor stopped it, on every page", async () => {
+    auto.enabled.value = false;
+    await nextTick();
+    wrapper.unmount();
+    mountIt();
+    expect(auto.state.value).toBe("off");
+    await pass(60);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("may refresh only when going back to the tab, stopped or not", async () => {
+    auto.enabled.value = false;
+    await nextTick();
+    wrapper.unmount();
+    periodic = false;
+    mountIt();
+    await pass(60);
+    expect(refresh).not.toHaveBeenCalled();
+    await show(false);
+    await show(true);
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(auto.state.value).toBe("off");
+
+    // Held then: caught up once released.
+    await show(false);
+    held = true;
+    await show(true);
+    expect(refresh).toHaveBeenCalledOnce();
+    held = false;
+    await pass(1);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    await pass(60);
+    expect(refresh).toHaveBeenCalledTimes(2);
+
+    // Failed: tried again on its own, then quiet.
+    refresh.mockResolvedValueOnce(false);
+    await show(false);
+    await show(true);
+    expect(auto.state.value).toBe("failing");
+    await pass(20);
+    expect(auto.state.value).toBe("off");
+    await pass(60);
+    expect(refresh).toHaveBeenCalledTimes(4);
   });
 
   it("leaves a load of the page alone, and is not failing when replaced by it", async () => {

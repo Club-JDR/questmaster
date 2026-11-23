@@ -19,7 +19,8 @@ import { ADMIN_PAGE_SIZE, isInUse, useListQuery, type ActionStatus } from "../..
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminPager from "../../components/admin/AdminPager.vue";
-import AutoRefreshSwitch from "../../components/admin/AutoRefreshSwitch.vue";
+import AutoRefreshSwitch from "../../components/AutoRefreshSwitch.vue";
+import StaleToast from "../../components/StaleToast.vue";
 
 type Task = Schemas["DiscordTask"];
 type Status = Task["status"];
@@ -186,7 +187,8 @@ watch(
     </RouterLink>
   </nav>
 
-  <AutoRefreshSwitch v-if="page === 1" v-model="enabled" :state="refreshState" :every-ms="REFRESH_MS" />
+  <StaleToast :stale="refreshState === 'failing'" />
+  <AutoRefreshSwitch v-if="page === 1" class="!mb-1" v-model="enabled" :state="refreshState" :every-ms="REFRESH_MS" />
   <p role="status" class="sr-only">{{ newFailures }}</p>
   <AdminActionStatus :status="outcome" />
   <LoadStatus :state="tasks.state.value" loading="Chargement des tâches…" failed="Impossible de charger les tâches." />

@@ -5,15 +5,18 @@
  * "Mes annonces" (as GM) and "Mes parties" (as player). Which one comes from
  * the route's `meta.gameList`; the filters live in the query string.
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 
 import { apiGet } from "@shared/api/client";
 import { pageTitle } from "@shared/a11y";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import { useAutoRefresh } from "@shared/composables/useAutoRefresh";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
 
+import AutoRefreshSwitch from "../components/AutoRefreshSwitch.vue";
+import StaleToast from "../components/StaleToast.vue";
 import GameCardGrid from "../components/games/GameCardGrid.vue";
 import GameSearchBar from "../components/games/GameSearchBar.vue";
 import { apiQuery, filtersToQuery, parseFilters, type GameFilters } from "../games";
@@ -103,19 +106,13 @@ const pagination = computed(() => {
   return { previous: data.page > 1, next: data.page < data.pages, page: data.page };
 });
 
-// Live refresh of the full list (other members register, GMs post).
-const stale = ref(false);
-let timer: number | undefined;
-async function poll(): Promise<void> {
-  if (document.hidden || games.state.value !== "ready") return;
-  stale.value = !(await games.refresh());
-}
-onMounted(() => {
-  if (kind.value === "all") timer = window.setInterval(() => void poll(), REFRESH_MS);
+// Live refresh of the full list (other members register, GMs post); the others, when
+// going back to the tab.
+const { enabled, state: refreshState } = useAutoRefresh(games.refresh, {
+  everyMs: REFRESH_MS,
+  periodic: () => kind.value === "all",
+  ready: () => games.state.value === "ready",
 });
-onBeforeUnmount(() => window.clearInterval(timer));
-
-defineExpose({ poll });
 </script>
 
 <template>
@@ -152,6 +149,13 @@ defineExpose({ poll });
         @search="search"
       />
 
+      <AutoRefreshSwitch
+        v-if="kind === 'all'"
+        v-model="enabled"
+        class="mt-1"
+        :state="refreshState"
+        :every-ms="REFRESH_MS"
+      />
       <LoadStatus
         v-if="games.state.value === 'failed' || games.state.value === 'not-found'"
         state="failed"
@@ -198,13 +202,6 @@ defineExpose({ poll });
       </nav>
     </template>
 
-    <!-- Always rendered: a live region inserted with its text is often not announced. -->
-    <p role="status" class="sr-only">{{ stale ? "Connexion perdue — données figées" : "" }}</p>
-    <div v-if="stale" class="toast toast-end toast-bottom z-50" aria-hidden="true">
-      <div class="alert alert-warning shadow-lg py-2 px-3 text-sm gap-2">
-        <i class="ph ph-wifi-slash"></i>
-        <span>Connexion perdue — données figées</span>
-      </div>
-    </div>
+    <StaleToast :stale="refreshState === 'failing'" />
   </div>
 </template>

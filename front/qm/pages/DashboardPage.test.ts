@@ -1,4 +1,4 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reactive } from "vue";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
@@ -140,6 +140,8 @@ function logIn() {
   session.user = { id: "1", name: "Riri", is_gm: false, is_admin: false };
 }
 
+enableAutoUnmount(afterEach);
+
 beforeEach(() => {
   apiGet.mockReset();
   openGames = { items: [card("a"), card("b")], hidden: 0 };
@@ -273,12 +275,12 @@ describe("DashboardPage", () => {
     const { wrapper } = await mountAt();
     openGames = { items: [card("c")], hidden: 0 };
 
-    await (wrapper.vm as unknown as { poll: () => Promise<void> }).poll();
+    document.dispatchEvent(new Event("visibilitychange"));
     await flushPromises();
     expect(wrapper.text()).toContain("Partie c");
 
     openFail = true;
-    await (wrapper.vm as unknown as { poll: () => Promise<void> }).poll();
+    document.dispatchEvent(new Event("visibilitychange"));
     await flushPromises();
     expect(wrapper.text()).toContain("Partie c"); // kept
     expect(wrapper.get("p[role='status']:last-of-type").text()).toContain("Connexion perdue");

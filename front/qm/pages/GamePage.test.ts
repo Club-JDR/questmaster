@@ -318,6 +318,25 @@ describe("GamePage", () => {
     expect(router.currentRoute.value.query).toEqual({});
   });
 
+  it("shows what changed when going back to the tab, not under an open dialog", async () => {
+    login({ id: GM.id, is_gm: true });
+    const { wrapper } = await mountAt();
+    current = gamePage({ players: [PLAYER, { id: "6", name: "Nouvelle", avatar: "/n.webp" }] });
+
+    await wrapper.find("#notifyButton").trigger("click");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await flushPromises();
+    expect(wrapper.find("#playerListCard").text()).not.toContain("Nouvelle");
+    wrapper.unmount();
+
+    current = gamePage();
+    const again = await mountAt();
+    current = gamePage({ players: [PLAYER, { id: "6", name: "Nouvelle", avatar: "/n.webp" }] });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await flushPromises();
+    expect(again.wrapper.find("#playerListCard").text()).toContain("Nouvelle");
+  });
+
   it("polls while the Discord setup is pending", async () => {
     vi.useFakeTimers();
     login({ id: GM.id, is_gm: true });
