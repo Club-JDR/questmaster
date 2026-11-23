@@ -3,8 +3,10 @@
  * and what it says once saved. Kept out of the components so they can be tested.
  */
 
-import type { Schemas } from "@shared/api/client";
+import { ApiError, type Schemas } from "@shared/api/client";
 import { toParisInput } from "@shared/format";
+
+import { actionError } from "./gameDetails";
 
 export type GameDetail = Schemas["GameDetail"];
 export type GameFormDefaults = Schemas["GameFormDefaults"];
@@ -208,6 +210,40 @@ export function toPayload(values: GameFormValues): GameWrite {
     complement: values.complement.trim() ? values.complement : null,
     img: values.img.trim() || null,
   };
+}
+
+/** Active events, plus the edited game's own (it may have ended since). */
+export function offeredEvents(
+  events: Schemas["SpecialEvent"][],
+  game: Pick<GameDetail, "special_event"> | null,
+): Schemas["SpecialEvent"][] {
+  const offered = events.filter((event) => event.active);
+  const own = game?.special_event;
+  if (own && !offered.some((event) => event.id === own.id)) offered.push(own);
+  return offered;
+}
+
+/** What changed, as a partial `PATCH /games/{slug}/` body (the rest keeps its value). */
+export function changedPayload(values: GameFormValues, original: GameFormValues): Partial<GameWrite> {
+  const before = toPayload(original);
+  return Object.fromEntries(
+    Object.entries(toPayload(values)).filter(
+      ([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key as keyof GameWrite]),
+    ),
+  );
+}
+
+const SAVE_FAILED = "Une erreur est survenue pendant l'enregistrement de l'annonce.";
+const INVALID = "Certaines informations de l'annonce sont invalides : vérifiez le formulaire.";
+const INVALID_IMG =
+  "Ce lien ne pointe pas vers une image valide : collez le lien direct de l'image.";
+
+/** A refused save, in French. */
+export function saveError(failure: unknown): string {
+  if (failure instanceof ApiError && failure.code === "VALIDATION_ERROR") {
+    return failure.details.field === "img" ? INVALID_IMG : INVALID;
+  }
+  return actionError(failure, SAVE_FAILED);
 }
 
 // ── Rules ───────────────────────────────────────────────────────────────────

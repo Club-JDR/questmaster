@@ -4,7 +4,7 @@
  * when the page is closed or reloaded.
  */
 
-import { onBeforeUnmount, shallowReactive } from "vue";
+import { computed, onBeforeUnmount, ref, shallowReactive, type ComputedRef } from "vue";
 
 interface Guard {
   isDirty: () => boolean;
@@ -57,14 +57,19 @@ function snapshot(values: unknown): string {
  * Ask before leaving the page while the form's values are not the saved ones.
  *
  * @param values - The form's values (read when leaving: plain data).
- * @returns `saved`, to call each time the form is filled or its values are saved.
+ * @returns `saved`, to call each time the form is filled or its values are saved;
+ *     `dirty`, whether there is something to lose (from reactive values).
  */
-export function useUnsavedGuard(values: () => unknown): { saved: () => void } {
-  let reference = snapshot(values());
+export function useUnsavedGuard(values: () => unknown): {
+  saved: () => void;
+  dirty: ComputedRef<boolean>;
+} {
+  const reference = ref(snapshot(values()));
+  const isDirty = () => snapshot(values()) !== reference.value;
   function release(): void {
-    reference = snapshot(values());
+    reference.value = snapshot(values());
   }
-  const guard: Guard = { isDirty: () => snapshot(values()) !== reference, release };
+  const guard: Guard = { isDirty, release };
   guards.add(guard);
 
   function onBeforeUnload(event: BeforeUnloadEvent): void {
@@ -76,5 +81,5 @@ export function useUnsavedGuard(values: () => unknown): { saved: () => void } {
     guards.delete(guard);
     window.removeEventListener("beforeunload", onBeforeUnload);
   });
-  return { saved: release };
+  return { saved: release, dirty: computed(isDirty) };
 }

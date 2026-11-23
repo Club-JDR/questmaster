@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * The game page's banner: image, type and status pills, the name, then GM ·
- * system / VTT · date on a dark bar (like the game card's bottom panel).
+ * system / VTT · date on a dark bar (like the game card's bottom panel). The
+ * `action` slot ends that bar.
  */
 import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
@@ -93,7 +94,9 @@ const gmLines = computed(() => systemStatsLines(props.game.system_stats.gm));
 
     <div class="relative flex flex-col">
       <div class="h-32 sm:h-44 md:h-52"></div>
-      <div class="bg-gradient-to-b from-transparent via-black/60 to-black/80 px-4 sm:px-6 pt-8 pb-3">
+      <div
+        class="bg-gradient-to-b from-transparent via-black/60 to-black/80 px-4 sm:px-6 pt-8 pb-3"
+      >
         <h1
           class="text-2xl sm:text-3xl md:text-4xl font-black leading-tight text-white drop-shadow-lg"
         >
@@ -165,6 +168,10 @@ const gmLines = computed(() => systemStatsLines(props.game.system_stats.gm));
             <span v-if="frequency" class="text-white/80 italic hidden sm:inline"
               >· {{ frequency }}</span
             >
+          </div>
+
+          <div v-if="$slots.action" class="ml-auto">
+            <slot name="action"></slot>
           </div>
         </div>
       </div>

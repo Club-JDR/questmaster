@@ -185,8 +185,8 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
         role="gm"
         :examples="['/publier']"
       >
-        Utile après une publication silencieuse : publie l'embed d'annonce de la partie du salon. Un
-        brouillon sans salon Discord se publie depuis le site.
+        Utile après une publication silencieuse : publie l'embed d'annonce de la partie du salon, une
+        fois ses inscriptions ouvertes (<code>/ouvrir</code>). Un brouillon sans salon Discord se publie depuis le site.
       </DiscordCommand>
     </section>
 

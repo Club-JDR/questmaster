@@ -116,16 +116,41 @@ export const GAME_TOUR: TourStep[] = [
 /** A game page, for its GM (`first_manage`). */
 export const MANAGE_TOUR: TourStep[] = [
   {
-    target: "manage-panel",
-    title: "Vos actions de MJ",
-    text: "Toutes les actions sur votre annonce sont réunies ici. Passons-les en revue.",
-  },
-  {
     target: "manage-edit",
     optional: true,
     title: "Éditer",
-    text: "Revenir au formulaire pour modifier le contenu de l'annonce.",
-    warning: "Une fois l'annonce ouverte, son type et son nom ne changent plus.",
+    text: "« Édition » remplace les textes de la page par des champs ; enregistrez pour les mettre à jour, sur Discord aussi.",
+    note: "Changer le nom renomme aussi le salon et le rôle Discord.",
+  },
+  {
+    target: "manage-publish",
+    optional: true,
+    title: "Publier",
+    text: "Poster l'annonce sur Discord quand elle a été ouverte sans annonce, une fois les inscriptions ouvertes.",
+  },
+  {
+    target: "game-sessions",
+    title: "Les sessions",
+    text: "Chaque session se modifie ou se supprime depuis sa ligne ; le calendrier et les statistiques suivent.",
+  },
+  {
+    target: "manage-add-session",
+    optional: true,
+    title: "Ajouter une session",
+    text: "« + » planifie une session : elle est inscrite au calendrier, comptée dans les statistiques, et un message avec sa date est posté dans le salon de la partie.",
+    note: "La durée s'écrit 3h ou 2h30, comme avec les commandes Discord.",
+  },
+  {
+    target: "game-activity",
+    optional: true,
+    title: "Le journal",
+    text: "Toutes les opérations sur votre annonce : inscriptions, modifications, sessions.",
+  },
+  {
+    target: "manage-status",
+    optional: true,
+    title: "Ouvrir ou fermer les inscriptions",
+    text: "Ouvertes, tout le monde peut s'inscrire ; fermées, seul le « + » de la liste des joueur·euses inscrit encore quelqu'un.",
   },
   {
     target: "manage-players",
@@ -134,52 +159,10 @@ export const MANAGE_TOUR: TourStep[] = [
     text: "« + » inscrit quelqu'un vous-même ; « × » marque un·e joueur·euse à retirer, puis vous confirmez.",
   },
   {
-    target: "manage-notify",
-    optional: true,
-    title: "Notifier",
-    text: "Envoyer un message à tous les inscrit·es, dans le salon de la partie.",
-  },
-  {
-    target: "manage-add-session",
-    optional: true,
-    title: "Ajouter une session",
-    text: "Planifier une nouvelle session de jeu : elle est inscrite au calendrier, comptée dans les statistiques, et un message avec sa date est posté dans le salon de la partie.",
-  },
-  {
-    target: "manage-publish",
-    optional: true,
-    title: "Publier",
-    text: "Poster l'annonce sur Discord quand elle a été ouverte sans annonce.",
-  },
-  {
-    target: "manage-status",
-    optional: true,
-    title: "Ouvrir ou fermer les inscriptions",
-    text: "Ouverte, tout le monde peut s'inscrire ; fermée, seul le « + » de la liste des joueur·euses inscrit encore quelqu'un.",
-  },
-  {
-    target: "manage-clone",
-    optional: true,
-    title: "Cloner ou one-shot ponctuel",
-    text: "Repartir de cette annonce pour en poster une nouvelle, pré-remplie ; ou, pour une campagne, remplacer une session annulée par un one-shot.",
-  },
-  {
-    target: "manage-archive",
-    optional: true,
-    title: "Archiver",
-    text: "Clore une partie terminée.",
-    warning: "Archiver supprime le salon et le rôle Discord de la partie, et distribue les badges.",
-  },
-  {
-    target: "game-sessions",
-    title: "Les sessions",
-    text: "Chaque session se modifie ou se supprime depuis sa ligne ; le calendrier et les statistiques suivent.",
-  },
-  {
-    target: "game-activity",
-    optional: true,
-    title: "Le journal",
-    text: "Toutes les opérations sur votre annonce : inscriptions, modifications, sessions.",
+    target: "manage-panel",
+    title: "Gérer l'annonce",
+    text: "Notifier les inscrit·es, cloner l'annonce, proposer un one-shot à la place d'une session de campagne annulée, archiver la partie terminée.",
+    warning: "Archiver supprime le salon et le rôle Discord de la partie.",
   },
 ];
 

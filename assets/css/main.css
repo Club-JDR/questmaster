@@ -443,8 +443,10 @@ body {
 html {
   scroll-padding-top: 6rem;
 }
-/* Same under an error message pinned below the header (FlashMessages.vue). */
-html:has(.flash-pinned) {
+/* Same under an error message pinned below the header (FlashMessages.vue), or the
+   bar of an announcement being edited (EditBar.vue). */
+html:has(.flash-pinned),
+html:has(.edit-bar) {
   scroll-padding-top: 12rem;
 }
 

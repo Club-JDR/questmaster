@@ -138,6 +138,34 @@ export function sessionNudge(game: Pick<GamePage, "status" | "length" | "session
 }
 
 /**
+ * Whether a game without its Discord announcement may post it: its registrations
+ * must be open (a silent opening leaves them closed).
+ */
+export function canPublish(
+  game: Pick<GamePage, "status" | "msg_id" | "discord_sync" | "players" | "party_size">,
+): boolean {
+  return (
+    game.status === "open" &&
+    !game.msg_id &&
+    game.discord_sync === "done" &&
+    game.players.length < game.party_size
+  );
+}
+
+/** Whether a running game's planned sessions are all scheduled and over. */
+export function seemsFinished(
+  game: Pick<GamePage, "status" | "length" | "sessions">,
+  now: number = Date.now(),
+): boolean {
+  return (
+    (game.status === "open" || game.status === "closed") &&
+    game.sessions.length > 0 &&
+    sessionNudge(game) === null &&
+    game.sessions.every((session) => Date.parse(session.end) < now)
+  );
+}
+
+/**
  * The archive dialog's warning when the sessions do not match the announced length.
  *
  * @returns The warning, or null.
@@ -314,7 +342,9 @@ const ERROR_MESSAGES: Record<string, string> = {
     "Modifiez la date ou confirmez la publication.",
   GAME_POSTING_BLOCKED:
     "Vous n'êtes pas autorisé·e à poster des annonces. Contactez un·e administrateur·rice.",
+  REGISTRATIONS_CLOSED: "Les inscriptions sont fermées : ouvrez-les avant de publier l'annonce.",
   PUBLISH_PENDING: "La publication de cette annonce est déjà en cours sur Discord.",
+  INVALID_DURATION: "Durée illisible : écrivez par exemple 3h ou 2h30.",
   DISCORD_API_ERROR: "Discord n'a pas répondu. Réessayez dans un instant.",
   UNAUTHORIZED: "Vous n'êtes pas autorisé·e à faire cette action.",
 };

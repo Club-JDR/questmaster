@@ -26,7 +26,7 @@ const add = vi.fn<(id: string) => Promise<boolean>>();
 
 function mountRoster(props: Partial<{ game: GamePage; canManage: boolean; error: string; busy: boolean }> = {}) {
   return mount(GameRoster, {
-    props: { game: game(), canManage: true, busy: false, error: "", remove, add, ...props },
+    props: { game: game(), canManage: true, busy: false, locked: false, error: "", remove, add, ...props },
     attachTo: document.body,
   });
 }

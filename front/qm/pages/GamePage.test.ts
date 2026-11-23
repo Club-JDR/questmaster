@@ -1,6 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { reactive } from "vue";
+import { defineComponent, h, reactive } from "vue";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 
 import { ApiError } from "@shared/api/client";
@@ -23,6 +23,14 @@ vi.mock("@shared/api/client", async (importOriginal) => ({
 vi.mock("@shared/composables/useSession", () => ({
   loginUrl: (next: string) => `/login/?next=${next}`,
   useSession: () => ({ session, ready: Promise.resolve() }),
+}));
+
+// CodeMirror does not run in jsdom: a plain textarea stands for the editor.
+vi.mock("../components/forms/MarkdownEditor.vue", () => ({
+  default: defineComponent({
+    props: { modelValue: { type: String, required: true } },
+    setup: (props) => () => h("textarea", { value: props.modelValue }),
+  }),
 }));
 
 const GM = { id: "9", name: "Notsag", avatar: "/gm.webp" };
@@ -100,6 +108,9 @@ function respond() {
         },
       ];
     }
+    if (path === "/games/{slug}/") return current;
+    if (path === "/systems/") return [{ id: 3, name: "L'Appel de Cthulhu", icon: null }];
+    if (path === "/vtts/" || path === "/special-events/") return [];
     throw new Error(`unexpected ${path}`);
   });
 }
@@ -107,6 +118,14 @@ function respond() {
 function login(user: { id: string; is_gm?: boolean; is_admin?: boolean }) {
   session.status = "authenticated";
   session.user = { is_gm: false, is_admin: false, ...user };
+}
+
+type Wrapper = Awaited<ReturnType<typeof mountAt>>["wrapper"];
+
+function button(wrapper: Wrapper, text: string) {
+  const found = wrapper.findAll("button").find((each) => each.text() === text);
+  if (!found) throw new Error(`no button ${text}`);
+  return found;
 }
 
 async function mountAt(url = "/annonces/la-nuit/") {
@@ -126,7 +145,7 @@ async function mountAt(url = "/annonces/la-nuit/") {
 beforeEach(() => {
   apiGet.mockReset();
   apiSend.mockReset();
-  apiSend.mockResolvedValue(undefined);
+  apiSend.mockImplementation(async () => current);
   current = gamePage();
   session.status = "anonymous";
   session.user = null;
@@ -240,7 +259,7 @@ describe("GamePage", () => {
     login({ id: GM.id, is_gm: true });
     const { wrapper } = await mountAt();
 
-    await wrapper.find("#statusButton").trigger("click");
+    await wrapper.find("#statusSwitch").setValue(false);
     await flushPromises();
 
     expect(apiSend).toHaveBeenCalledWith("post", "/games/{slug}/close/", { slug: "la-nuit" });
@@ -252,17 +271,100 @@ describe("GamePage", () => {
     const { wrapper } = await mountAt();
 
     await wrapper.find("#addSessionButton").trigger("click");
-    const inputs = wrapper.findAll('input[type="datetime-local"]');
-    expect((inputs[0]?.element as HTMLInputElement).value).toBe("2031-12-12T20:30");
-    await inputs[0]?.element.closest("form")?.dispatchEvent(new Event("submit"));
+    const form = wrapper.get('form[aria-label="Ajouter une session"]');
+    expect((form.get('input[type="date"]').element as HTMLInputElement).value).toBe("2031-12-12");
+    expect(form.text()).toContain("vendredi 12/12/2031, 20:30 → 00:30 le lendemain (4h)");
+    await form.get('input[type="text"]').setValue("2h30");
+    await form.trigger("submit");
     await flushPromises();
 
     expect(apiSend).toHaveBeenCalledWith(
       "post",
       "/games/{slug}/sessions/",
       { slug: "la-nuit" },
-      { start: "2031-12-12T20:30", end: "2031-12-13T00:30" },
+      { start: "2031-12-12T20:30", duration: "2h30" },
     );
+    expect(wrapper.find('form[aria-label="Ajouter une session"]').exists()).toBe(true);
+  });
+
+  it("moves a session, keeping its duration", async () => {
+    login({ id: GM.id, is_gm: true });
+    const { wrapper } = await mountAt();
+
+    await wrapper.get('button[aria-label="Éditer la session 1"]').trigger("click");
+    const form = wrapper.get('form[aria-label="Éditer la session 1"]');
+    await form.get('input[type="date"]').setValue("2031-12-06");
+    await form.trigger("submit");
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenCalledWith(
+      "patch",
+      "/games/{slug}/sessions/{sessionId}/",
+      { slug: "la-nuit", sessionId: 11 },
+      { start: "2031-12-06T20:30", duration: "4h" },
+    );
+    expect(wrapper.find('form[aria-label="Éditer la session 1"]').exists()).toBe(false);
+  });
+
+  it("cancels a session once confirmed in its row", async () => {
+    login({ id: GM.id, is_gm: true });
+    const { wrapper } = await mountAt();
+
+    await wrapper.get('button[aria-label="Supprimer la session 1"]').trigger("click");
+    expect(apiSend).not.toHaveBeenCalled();
+    const group = wrapper.get('[role="group"][aria-label="Annuler la session 1"]');
+    expect(document.activeElement?.textContent).toContain("Garder");
+    await group.findAll("button")[0]!.trigger("click");
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenCalledWith("delete", "/games/{slug}/sessions/{sessionId}/", {
+      slug: "la-nuit",
+      sessionId: 11,
+    });
+  });
+
+  it("keeps a refused session's form open with the reason", async () => {
+    login({ id: GM.id, is_gm: true });
+    apiSend.mockRejectedValue(new ApiError(409, "SESSION_CONFLICT", "no"));
+    const { wrapper } = await mountAt();
+
+    await wrapper.get("#addSessionButton").trigger("click");
+    const form = wrapper.get('form[aria-label="Ajouter une session"]');
+    await form.trigger("submit");
+    await flushPromises();
+    expect(form.get('[role="alert"]').text()).toContain("chevauche");
+  });
+
+  it("folds the past sessions behind the coming ones", async () => {
+    const old = { id: 10, start: "2020-01-01T19:30:00+00:00", end: "2020-01-01T23:30:00+00:00" };
+    current = gamePage({ sessions: [old, ...gamePage().sessions] });
+    const { wrapper } = await mountAt();
+    expect(wrapper.findAll("#sessions-list > li")).toHaveLength(1);
+
+    await wrapper.get('button[aria-controls="sessions-list"]').trigger("click");
+    expect(wrapper.findAll("#sessions-list > li")).toHaveLength(2);
+    wrapper.unmount();
+
+    current = gamePage({ sessions: [old] });
+    const again = await mountAt();
+    expect(again.wrapper.findAll("#sessions-list > li")).toHaveLength(1);
+  });
+
+  it("offers to publish only a game opened without its announcement", async () => {
+    login({ id: GM.id, is_gm: true });
+    current = gamePage({ msg_id: null });
+    const { wrapper } = await mountAt();
+    await wrapper.get("#publishButton").trigger("click");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith("post", "/games/{slug}/publish/", { slug: "la-nuit" }, {});
+    wrapper.unmount();
+
+    for (const hidden of [gamePage(), gamePage({ msg_id: null, status: "closed" })]) {
+      current = hidden;
+      const again = await mountAt();
+      expect(again.wrapper.find("#publishButton").exists()).toBe(false);
+      again.wrapper.unmount();
+    }
   });
 
   it("reports the notification's overflow in the dialog", async () => {
@@ -351,5 +453,121 @@ describe("GamePage", () => {
     expect(wrapper.find("#channel-btn").attributes("href")).toBe(
       "https://discord.com/channels/1/123",
     );
+  });
+
+  describe("edition in place", () => {
+    const edition = (wrapper: Wrapper) =>
+      wrapper.get<HTMLInputElement>("#editSwitch");
+
+    async function edit() {
+      login({ id: GM.id, is_gm: true });
+      const mounted = await mountAt();
+      await edition(mounted.wrapper).setValue(true);
+      await settle();
+      return mounted;
+    }
+    /** Navigation, data, then the fields' chunks. */
+    async function settle() {
+      await vi.dynamicImportSettled();
+      await flushPromises();
+    }
+
+    it("replaces the texts with fields and sends only what changed", async () => {
+      const { wrapper, router } = await edit();
+      expect(router.currentRoute.value.query).toEqual({ edition: "1" });
+      expect(edition(wrapper).element.checked).toBe(true);
+      expect(document.title).toContain("La Nuit des Dés");
+      expect(wrapper.get("#manageButton").attributes("disabled")).toBeDefined();
+      expect(wrapper.get("#addSessionButton").attributes("disabled")).toBeDefined();
+
+      await wrapper.get("#restriction_tags").setValue("gore, deuil");
+      await wrapper.get("#party_size_input").setValue(5);
+      expect(wrapper.text()).toContain("Modifications non enregistrées");
+      await button(wrapper, "Enregistrer").trigger("click");
+      await settle();
+
+      expect(apiSend).toHaveBeenCalledExactlyOnceWith(
+        "patch",
+        "/games/{slug}/",
+        { slug: "la-nuit" },
+        { restriction_tags: "gore, deuil", party_size: 5 },
+      );
+      expect(wrapper.find("#restriction_tags").exists()).toBe(false);
+      expect(router.currentRoute.value.query).toEqual({});
+      expect(wrapper.text()).toContain("Annonce modifiée.");
+    });
+
+    it("follows a renamed announcement to its new address", async () => {
+      const { wrapper, router } = await edit();
+      await wrapper.get("#game_name").setValue("La Nuit Noire");
+      apiSend.mockImplementation(async () => {
+        current = gamePage({ slug: "la-nuit-noire", name: "La Nuit Noire" });
+        return current;
+      });
+      await button(wrapper, "Enregistrer").trigger("click");
+      await settle();
+      expect(router.currentRoute.value.fullPath).toBe("/annonces/la-nuit-noire/");
+      expect(wrapper.get("h1").text()).toBe("La Nuit Noire");
+      expect(document.title).toContain("La Nuit Noire");
+      expect(wrapper.text()).toContain("Annonce modifiée.");
+    });
+
+    it("turns off at once with nothing changed", async () => {
+      const { wrapper } = await edit();
+      await edition(wrapper).setValue(false);
+      await settle();
+      expect(wrapper.find("#restriction_tags").exists()).toBe(false);
+      expect(apiSend).not.toHaveBeenCalled();
+    });
+
+    it("asks what to do with unsaved changes when turned off", async () => {
+      const { wrapper } = await edit();
+      await wrapper.get("#restriction_tags").setValue("autre");
+      await edition(wrapper).setValue(false);
+      await settle();
+      expect(edition(wrapper).element.checked).toBe(true);
+      expect(wrapper.text()).toContain("Enregistrer vos modifications avant de repasser en lecture ?");
+
+      await button(wrapper, "Continuer l'édition").trigger("click");
+      expect((wrapper.get("#restriction_tags").element as HTMLInputElement).value).toBe("autre");
+      await edition(wrapper).setValue(false);
+      await button(wrapper, "Abandonner").trigger("click");
+      await settle();
+      expect(wrapper.find("#restriction_tags").exists()).toBe(false);
+      expect(apiSend).not.toHaveBeenCalled();
+    });
+
+    it("keeps the fields when the save is refused", async () => {
+      const { wrapper } = await edit();
+      apiSend.mockRejectedValue(new ApiError(400, "VALIDATION_ERROR", "img", { field: "img" }));
+      await wrapper.get("#restriction_tags").setValue("autre");
+      await button(wrapper, "Enregistrer").trigger("click");
+      await settle();
+      expect(wrapper.get(".edit-bar [role=alert]").text()).toContain("lien direct de l'image");
+      expect(wrapper.find("#restriction_tags").exists()).toBe(true);
+    });
+
+    it("refuses an invalid field", async () => {
+      const { wrapper } = await edit();
+      await wrapper.get("#party_size_input").setValue("");
+      await button(wrapper, "Enregistrer").trigger("click");
+      await settle();
+      expect(apiSend).not.toHaveBeenCalled();
+    });
+
+    it("is neither for players nor for drafts", async () => {
+      login({ id: PLAYER.id });
+      const { wrapper } = await mountAt("/annonces/la-nuit/?edition=1");
+      await settle();
+      expect(wrapper.find("#editSwitch").exists()).toBe(false);
+      expect(wrapper.find("#restriction_tags").exists()).toBe(false);
+      wrapper.unmount();
+
+      login({ id: GM.id, is_gm: true });
+      current = gamePage({ status: "draft", discord_sync: null });
+      const draft = await mountAt();
+      expect(draft.wrapper.find("#editSwitch").exists()).toBe(false);
+      expect(draft.wrapper.get("#editButton").attributes("href")).toBe("/annonces/la-nuit/editer/");
+    });
   });
 });

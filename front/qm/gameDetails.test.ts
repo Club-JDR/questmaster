@@ -8,6 +8,7 @@ import {
   calendarLinks,
   emptySlots,
   nextSessionDefaults,
+  seemsFinished,
   sessionBadge,
   sessionNudge,
   systemStatsLines,
@@ -38,6 +39,20 @@ describe("sessionNudge", () => {
     expect(sessionNudge(game)).toBe("1/3 sessions renseignées — pensez à planifier la suite !");
     expect(sessionNudge({ ...game, status: "archived" })).toBeNull();
     expect(sessionNudge({ ...game, length: "1 session" })).toBeNull();
+  });
+});
+
+describe("seemsFinished", () => {
+  const now = Date.parse("2026-12-01T12:00:00Z");
+  const game = { status: "closed" as const, length: "1 session", sessions: [session("2026-11-30T20:00:00Z")] };
+
+  it("once every planned session is over", () => {
+    expect(seemsFinished(game, now)).toBe(true);
+    expect(seemsFinished({ ...game, sessions: [] }, now)).toBe(false);
+    expect(seemsFinished({ ...game, length: "3 sessions" }, now)).toBe(false);
+    expect(seemsFinished({ ...game, length: "10+ sessions" }, now)).toBe(false);
+    expect(seemsFinished({ ...game, sessions: [session("2026-12-30T20:00:00Z")] }, now)).toBe(false);
+    expect(seemsFinished({ ...game, status: "archived" }, now)).toBe(false);
   });
 });
 

@@ -4,7 +4,8 @@
  * `.../brancher/`), its mode from the route (`meta.gameForm`):
  *
  * - new: the GM's saved defaults (`/users/me/game-form-defaults/`);
- * - edit: the game's values; publishing is only offered for a draft;
+ * - edit: the game's values, publishing offered for a draft (an open or closed
+ *   game is edited on its own page instead: `GamePage.vue`, `?edition=1`);
  * - clone: a new game starting from another's values;
  * - branch ("One-shot ponctuel"): a new one-shot with the campaign's system,
  *   VTT and headcount, created then opened silently, landing on the game page
@@ -28,11 +29,12 @@ import { useSession } from "@shared/composables/useSession";
 import GameFormFields from "../components/forms/GameFormFields.vue";
 import ImageUrlField from "../components/forms/ImageUrlField.vue";
 import { flashOnNextPage } from "../flash";
-import { actionError } from "../gameDetails";
 import { POST_TOUR } from "../tours";
 import {
   FORM_TITLES,
   isPastDate,
+  offeredEvents,
+  saveError,
   savedMessage,
   toPayload,
   valuesFromDefaults,
@@ -64,15 +66,17 @@ interface Refused {
   back: string | null;
 }
 
+/** Edited on its own page. */
+interface Moved {
+  kind: "moved";
+  to: string;
+}
+
 const NOT_A_GM = "Vous devez être MJ pour poster une annonce.";
 const POSTING_BLOCKED =
   "Vous n'êtes pas autorisé·e à poster des annonces. Contactez un·e administrateur·rice.";
 const NOT_THE_GM = "Seul·e le·a MJ de cette annonce ou un·e administrateur·rice peut la modifier.";
 const NOT_BRANCHABLE = "Seule une campagne publiée peut être branchée en one-shot.";
-const SAVE_FAILED = "Une erreur est survenue pendant l'enregistrement de l'annonce.";
-const INVALID = "Certaines informations de l'annonce sont invalides : vérifiez le formulaire.";
-const INVALID_IMG =
-  "Ce lien ne pointe pas vers une image valide : collez le lien direct de l'image.";
 
 const route = useRoute();
 const router = useRouter();
@@ -87,16 +91,8 @@ function refused(message: string, back: string | null = null): Refused {
   return { kind: "refused", message, back };
 }
 
-/** Active events, plus the edited game's own (it may have ended since). */
-function offeredEvents(events: SpecialEvent[], game: GameDetail | null): SpecialEvent[] {
-  const offered = events.filter((event) => event.active);
-  const own = game?.special_event;
-  if (own && !offered.some((event) => event.id === own.id)) offered.push(own);
-  return offered;
-}
-
 async function loadStart(): Promise<
-  Pick<Ready, "values" | "game" | "source"> | Refused
+  Pick<Ready, "values" | "game" | "source"> | Refused | Moved
 > {
   if (mode.value === "new") {
     return { values: valuesFromDefaults(await apiGet("/users/me/game-form-defaults/")), game: null, source: null };
@@ -116,10 +112,13 @@ async function loadStart(): Promise<
   const game = await apiGet("/games/{slug}/", { slug: slug.value });
   const user = session.user;
   if (!user || (game.gm_id !== user.id && !user.is_admin)) return refused(NOT_THE_GM, gamePath(game.slug));
+  if (mode.value === "edit" && (game.status === "open" || game.status === "closed")) {
+    return { kind: "moved", to: `${gamePath(game.slug)}?edition=1` };
+  }
   return { values: valuesFromGame(game), game, source: null };
 }
 
-async function loadForm(): Promise<Ready | Refused> {
+async function loadForm(): Promise<Ready | Refused | Moved> {
   await ready;
   const user = session.user;
   if (mode.value !== "edit") {
@@ -144,13 +143,19 @@ const refusal = computed(() => (form.data.value?.kind === "refused" ? form.data.
 
 const values = ref<GameFormValues | null>(null);
 const { saved: markSaved } = useUnsavedGuard(() => values.value);
+watch(
+  () => form.data.value,
+  (data) => {
+    if (data?.kind === "moved") void router.replace(data.to);
+  },
+);
 watch(loaded, (data) => {
   values.value = data ? structuredClone(data.values) : null;
   markSaved();
 });
 watch([mode, slug], () => void form.load(), { immediate: true });
 
-/** Editing a game already published: name and event locked, no publishing. */
+/** Editing a game already published: event locked, no publishing. */
 const published = computed(() => mode.value === "edit" && loaded.value?.game?.status !== "draft");
 
 // ── Saving ──────────────────────────────────────────────────────────────────
@@ -168,13 +173,6 @@ watch(
     if (description?.trim()) descriptionInvalid.value = false;
   },
 );
-
-function saveError(failure: unknown): string {
-  if (failure instanceof ApiError && failure.code === "VALIDATION_ERROR") {
-    return failure.details.field === "img" ? INVALID_IMG : INVALID;
-  }
-  return actionError(failure, SAVE_FAILED);
-}
 
 /** Create or update the game; its slug, or null when it failed. */
 async function write(data: GameFormValues): Promise<string | null> {
@@ -200,7 +198,7 @@ async function publish(gameSlug: string, action: GameFormAction, allowPastDate: 
     });
     return true;
   } catch (failure) {
-    const message = actionError(failure, SAVE_FAILED);
+    const message = saveError(failure);
     if (mode.value === "edit") {
       error.value = message;
       if (failure instanceof ApiError && failure.code === "PAST_DATE") pastDateOpen.value = true;
@@ -246,7 +244,7 @@ async function save(action: GameFormAction, allowPastDate = false): Promise<void
     },
     (failure) => {
       // `write` and `publish` word the API's refusals themselves: anything else.
-      error.value = actionError(failure, SAVE_FAILED);
+      error.value = saveError(failure);
     },
   );
 }

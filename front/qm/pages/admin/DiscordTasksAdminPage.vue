@@ -42,6 +42,7 @@ const TASK_TYPE_LABELS: Record<string, string> = {
   revoke_game_access: "Retrait de l'accès au salon",
   game_embed: "Message",
   sync_game_type: "Changement de type",
+  rename_game_resources: "Changement de nom (rôle, salon)",
   delete_game_channel: "Suppression du salon",
   delete_role: "Suppression du rôle",
   delete_message: "Suppression de l'annonce",

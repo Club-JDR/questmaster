@@ -3,7 +3,9 @@
  * The players card: count, avatars (four per row, each with its experience on
  * the system), free seats, the game's audience, then its spectators. Its GM and
  * the admins mark players with "×" then confirm their removal, and add members
- * (`RosterTools.vue`): only the marked players are ever removed.
+ * (`RosterTools.vue`): only the marked players are ever removed. They open and
+ * close the registrations with a switch. The `edit` slot replaces the audience
+ * while the announcement is edited.
  */
 import { computed, nextTick, ref, watch } from "vue";
 
@@ -21,6 +23,8 @@ const props = defineProps<{
   game: GamePage;
   canManage: boolean;
   busy: boolean;
+  /** Nothing can be changed here for now (the announcement is being edited). */
+  locked: boolean;
   /** The last roster change's failure. */
   error: string;
   /** Removes players; whether it worked for all of them. */
@@ -28,6 +32,16 @@ const props = defineProps<{
   /** Adds a member; whether it worked. */
   add: (id: string) => Promise<boolean>;
 }>();
+
+const emit = defineEmits<{ registrations: [open: boolean] }>();
+
+function switchRegistrations(event: Event): void {
+  const box = event.target as HTMLInputElement;
+  const open = box.checked;
+  // Shows the game's status: what is asked for only once it is done.
+  box.checked = props.game.status === "open";
+  if (!props.busy) emit("registrations", open);
+}
 
 const free = computed(() => emptySlots(props.game));
 const extra = computed(() => props.game.players.length - props.game.party_size);
@@ -115,6 +129,21 @@ async function confirm(): Promise<void> {
         </h2>
       </div>
 
+      <div v-if="canEdit" class="px-4 pt-3" data-tour="manage-status">
+        <label class="flex items-center justify-between gap-3 cursor-pointer text-sm font-semibold">
+          Inscriptions ouvertes
+          <input
+            id="statusSwitch"
+            type="checkbox"
+            role="switch"
+            class="toggle toggle-success"
+            :checked="game.status === 'open'"
+            :disabled="locked"
+            @change="switchRegistrations"
+          />
+        </label>
+      </div>
+
       <div class="p-4" :data-tour="canEdit ? 'manage-players' : undefined">
         <ul ref="list" class="grid grid-cols-4 gap-2">
           <li
@@ -151,7 +180,7 @@ async function confirm(): Promise<void> {
                 :data-mark="player.id"
                 :aria-label="`Retirer ${player.name}`"
                 :aria-pressed="marks.includes(player.id)"
-                :disabled="busy"
+                :disabled="busy || locked"
                 @click="toggle(player.id)"
               >
                 <i
@@ -180,6 +209,7 @@ async function confirm(): Promise<void> {
               aria-label="Ajouter un·e joueur·euse"
               aria-controls="roster-add"
               :aria-expanded="adding"
+              :disabled="locked"
               @click="adding = !adding"
             >
               <i class="ph ph-plus" aria-hidden="true"></i>
@@ -189,7 +219,7 @@ async function confirm(): Promise<void> {
         </ul>
 
         <RosterTools
-          v-if="canEdit"
+          v-if="canEdit && !locked"
           ref="tools"
           v-model:adding="adding"
           :marked="marked"
@@ -209,11 +239,13 @@ async function confirm(): Promise<void> {
       <div
         class="bg-base-200 rounded-b-box px-4 py-3 text-center text-xs text-base-content/70 space-y-0.5"
       >
-        <div>{{ xpLabel(game.xp) }}</div>
-        <div>{{ charactersLabel(game.characters) }}</div>
-        <div v-if="game.open_to_viewers" class="flex items-center justify-center gap-1">
-          <i class="ph ph-eye" aria-hidden="true"></i> Ouverte aux spectateur·ices
-        </div>
+        <slot name="edit">
+          <div>{{ xpLabel(game.xp) }}</div>
+          <div>{{ charactersLabel(game.characters) }}</div>
+          <div v-if="game.open_to_viewers" class="flex items-center justify-center gap-1">
+            <i class="ph ph-eye" aria-hidden="true"></i> Ouverte aux spectateur·ices
+          </div>
+        </slot>
 
         <div v-if="game.viewers.length" class="border-t border-base-300 mt-2 pt-2">
           <h3 class="font-semibold uppercase tracking-wider flex items-center justify-center gap-1">

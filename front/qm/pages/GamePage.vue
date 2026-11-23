@@ -3,28 +3,28 @@
  * A game's page (`/annonces/<slug>/`): the announcement, its sessions and
  * players, and every action on it — sign up, follow, report; for its GM and
  * the admins: roster, sessions, notification, publish/close/reopen, archive,
+ * the edition in place (`?edition=1`; a draft has its form, `GameFormPage.vue`),
  * and the roster step after "One-shot ponctuel" (`?branch_from=<slug>`).
  * Public; a draft is its GM's and the admins'.
  *
  * Each action calls the API, reloads the page's data and says what happened
  * in a live region; a dialog shows its own errors.
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from "vue";
+import { onBeforeRouteUpdate, RouterLink, useRoute, useRouter } from "vue-router";
 
 import { apiGet, apiSend, ApiError, type Schemas } from "@shared/api/client";
 import { pageTitle } from "@shared/a11y";
 import LoadStatus from "@shared/components/LoadStatus.vue";
-import ModalDialog from "@shared/components/ModalDialog.vue";
 import PageTour from "@shared/components/PageTour.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useAutoRefresh } from "@shared/composables/useAutoRefresh";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
-import { formatSessionDay, formatTime, toParisInput } from "@shared/format";
 
 import ArchiveDialog from "../components/game/ArchiveDialog.vue";
 import BranchRosterDialog from "../components/game/BranchRosterDialog.vue";
+import EditBar from "../components/game/EditBar.vue";
 import GameAbout from "../components/game/GameAbout.vue";
 import GameActions from "../components/game/GameActions.vue";
 import GameActivity from "../components/game/GameActivity.vue";
@@ -32,18 +32,23 @@ import GameHero from "../components/game/GameHero.vue";
 import GameRoster from "../components/game/GameRoster.vue";
 import GameSessions from "../components/game/GameSessions.vue";
 import MessageDialog from "../components/game/MessageDialog.vue";
-import SessionDialog from "../components/game/SessionDialog.vue";
 import { flashOnNextPage } from "../flash";
-import { actionError, nextSessionDefaults } from "../gameDetails";
+import { actionError, canPublish, seemsFinished } from "../gameDetails";
+import { useGameEditor } from "../gameEditor";
+import { INVALID_DATES, type SessionBody } from "../sessionForm";
 import { GAME_TOUR, MANAGE_TOUR } from "../tours";
 
-type Session = Schemas["GameSession"];
+// The edition's fields, loaded when it starts.
+const GameBasicsFields = defineAsyncComponent(() => import("../components/forms/GameBasicsFields.vue"));
+const GameScheduleFields = defineAsyncComponent(() => import("../components/forms/GameScheduleFields.vue"));
+const GamePartyFields = defineAsyncComponent(() => import("../components/forms/GamePartyFields.vue"));
+const GameTextFields = defineAsyncComponent(() => import("../components/forms/GameTextFields.vue"));
+const GameToneFields = defineAsyncComponent(() => import("../components/forms/GameToneFields.vue"));
+const ImageUrlField = defineAsyncComponent(() => import("../components/forms/ImageUrlField.vue"));
 
 const POLL_MS = 5_000;
 const GIVE_UP_MS = 120_000;
 const NOTIFY_MAX_LENGTH = 1800;
-const INVALID_DATES =
-  "Dates de session invalides : la fin doit suivre le début et la session ne peut excéder 24 heures.";
 const PUBLISHED =
   "Annonce publiée. Le salon Discord et l'annonce sont en cours de création.";
 
@@ -86,6 +91,13 @@ watch(game, async (data, previous) => {
     heading.focus();
   }
 });
+// A change of query (the edition) puts the route's title back.
+watch(
+  () => route.fullPath,
+  () => {
+    if (game.value?.slug === slug.value) document.title = pageTitle(game.value.name);
+  },
+);
 watch(
   [canManage, slug],
   ([manage]) => {
@@ -101,6 +113,7 @@ const success = ref("");
 const failure = ref("");
 const dialogError = ref("");
 const rosterError = ref("");
+const sessionError = ref("");
 
 async function reload(): Promise<void> {
   await page.refresh();
@@ -109,7 +122,7 @@ async function reload(): Promise<void> {
 
 /**
  * Run an action: on success reload and say so; on failure show the French
- * message, in the open dialog or the players card when it comes from there (`errorIn`).
+ * message, in the open dialog or the card when it comes from there (`errorIn`).
  *
  * @returns Whether the action succeeded (false too when another one is still running).
  */
@@ -128,6 +141,7 @@ async function act(
       failure.value = "";
       dialogError.value = "";
       rosterError.value = "";
+      sessionError.value = "";
       await task();
       await reload();
       success.value = done;
@@ -142,7 +156,8 @@ async function act(
 
 const params = computed(() => ({ slug: slug.value }));
 
-// Back on the tab: seats, players and status may have changed. Not while a dialog is open.
+// Back on the tab: seats, players and status may have changed. Not while a dialog is open
+// or the announcement edited.
 useAutoRefresh(
   async () => {
     await reload();
@@ -152,9 +167,115 @@ useAutoRefresh(
     everyMs: POLL_MS,
     periodic: () => false,
     ready: () => page.state.value === "ready" && !busy.value,
-    held: () => document.querySelector("dialog[open]") !== null,
+    held: () => editor.state.value !== "closed" || document.querySelector("dialog[open]") !== null,
   },
 );
+
+// ── Edition in place ───────────────────────────────────────────────────────
+
+const editor = useGameEditor(slug);
+const { values: editValues, options: editOptions, dirty: editDirty } = editor;
+const editing = computed(() => editor.state.value === "open");
+/** Asking what to do with the unsaved changes. */
+const leaving = ref(false);
+const descriptionInvalid = ref(false);
+const texts = ref<{ focusDescription: () => void } | null>(null);
+const editSwitch = ref<HTMLInputElement | null>(null);
+
+const editable = computed(
+  () => canManage.value && (game.value?.status === "open" || game.value?.status === "closed"),
+);
+const editionAsked = computed(() => route.query.edition === "1");
+
+async function askEdition(on: boolean): Promise<void> {
+  const { edition: _dropped, ...query } = route.query;
+  if (on) await router.push({ query: { ...query, edition: "1" } });
+  else await router.replace({ query });
+}
+
+/** Back to reading, what was typed forgotten. */
+async function stopEditing(): Promise<void> {
+  leaving.value = false;
+  descriptionInvalid.value = false;
+  editor.close();
+  await askEdition(false);
+  await nextTick();
+  editSwitch.value?.focus();
+}
+
+watch(
+  [editionAsked, editable, slug],
+  async ([asked, allowed, now], [, , before]) => {
+    if (before !== undefined && now !== before) editor.close();
+    if (!asked || !allowed) {
+      if (editor.state.value === "loading" || (!asked && !editDirty.value)) editor.close();
+      return;
+    }
+    if (editor.state.value !== "closed") return;
+    success.value = "";
+    failure.value = "";
+    try {
+      await editor.open();
+    } catch (error) {
+      failure.value = actionError(error, "Impossible de charger les champs de l'annonce.");
+      await stopEditing();
+    }
+  },
+  { immediate: true },
+);
+
+// The browser's Back leaves the edition: not without asking.
+onBeforeRouteUpdate((to, from) => {
+  if (to.path !== from.path || to.query.edition === "1" || !editing.value || !editDirty.value) return true;
+  leaving.value = true;
+  return false;
+});
+
+function switchEdition(event: Event): void {
+  const box = event.target as HTMLInputElement;
+  const on = box.checked;
+  // Shows the mode: the one asked for only once the page is in it.
+  box.checked = editing.value;
+  if (on) void askEdition(true);
+  else if (editDirty.value) leaving.value = true;
+  else void stopEditing();
+}
+
+watch(
+  () => editValues.value?.description,
+  (description) => {
+    if (description?.trim()) descriptionInvalid.value = false;
+  },
+);
+
+async function saveEdition(): Promise<void> {
+  if (editor.busy.value) return;
+  leaving.value = false;
+  if (!editValues.value?.description.trim()) {
+    descriptionInvalid.value = true;
+    texts.value?.focusDescription();
+    return;
+  }
+  const fields = document.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
+    "[data-game-edit] input, [data-game-edit] select",
+  );
+  const invalid = [...fields].find((field) => !field.checkValidity());
+  if (invalid) {
+    invalid.reportValidity();
+    return;
+  }
+  const changed = editDirty.value;
+  const saved = await editor.save();
+  if (!saved) return;
+  await stopEditing();
+  if (!changed) return;
+  // Renamed: its address follows.
+  if (saved !== slug.value) await router.replace(`/annonces/${saved}/`);
+  await reload();
+  success.value = "Annonce modifiée.";
+  await nextTick();
+  editSwitch.value?.focus();
+}
 
 // ── Discord setup polling ──────────────────────────────────────────────────
 
@@ -335,73 +456,31 @@ function addPlayer(userId: string): Promise<boolean> {
 }
 
 // Sessions
-const sessionOpen = ref(false);
-const sessionForm = ref<{
-  session: Session | null;
-  number: number;
-  start: string;
-  end: string;
-}>({ session: null, number: 0, start: "", end: "" });
-
-function openAddSession(): void {
-  if (!game.value) return;
-  dialogError.value = "";
-  sessionForm.value = { session: null, number: 0, ...nextSessionDefaults(game.value) };
-  sessionOpen.value = true;
+function saveSession(task: () => Promise<unknown>, done: string): Promise<boolean> {
+  return act(task, done, "Une erreur est survenue pendant l'enregistrement de la session.", {
+    errorIn: sessionError,
+    overrides: { VALIDATION_ERROR: INVALID_DATES },
+  });
 }
-function openEditSession(session: Session, number: number): void {
-  dialogError.value = "";
-  sessionForm.value = {
-    session,
-    number,
-    start: toParisInput(session.start),
-    end: toParisInput(session.end),
-  };
-  sessionOpen.value = true;
-}
-function sessionLabel(session: Session): string {
-  return `${formatSessionDay(session.start)}, ${formatTime(session.start)} — ${formatTime(session.end)}`;
-}
-async function saveSession(dates: { start: string; end: string }): Promise<void> {
-  const edited = sessionForm.value.session;
-  const ok = await act(
-    () =>
-      edited
-        ? apiSend(
-            "patch",
-            "/games/{slug}/sessions/{sessionId}/",
-            { slug: slug.value, sessionId: edited.id },
-            dates,
-          )
-        : apiSend("post", "/games/{slug}/sessions/", params.value, dates),
-    edited ? "Session modifiée." : "Session ajoutée.",
-    "Une erreur est survenue pendant l'enregistrement de la session.",
-    { errorIn: dialogError, overrides: { VALIDATION_ERROR: INVALID_DATES } },
+function addSession(body: SessionBody): Promise<boolean> {
+  return saveSession(
+    () => apiSend("post", "/games/{slug}/sessions/", params.value, body),
+    "Session ajoutée.",
   );
-  if (ok) sessionOpen.value = false;
 }
-
-const removeOpen = ref(false);
-const removing = ref<{ session: Session; number: number } | null>(null);
-function openRemoveSession(session: Session, number: number): void {
-  dialogError.value = "";
-  removing.value = { session, number };
-  removeOpen.value = true;
+function editSession(sessionId: number, body: SessionBody): Promise<boolean> {
+  return saveSession(
+    () => apiSend("patch", "/games/{slug}/sessions/{sessionId}/", { slug: slug.value, sessionId }, body),
+    "Session modifiée.",
+  );
 }
-async function removeSession(): Promise<void> {
-  const target = removing.value;
-  if (!target) return;
-  const ok = await act(
-    () =>
-      apiSend("delete", "/games/{slug}/sessions/{sessionId}/", {
-        slug: slug.value,
-        sessionId: target.session.id,
-      }),
+function removeSession(sessionId: number): Promise<boolean> {
+  return act(
+    () => apiSend("delete", "/games/{slug}/sessions/{sessionId}/", { slug: slug.value, sessionId }),
     "Session supprimée.",
     "Erreur lors de la suppression de la session.",
-    { errorIn: dialogError },
+    { errorIn: sessionError },
   );
-  if (ok) removeOpen.value = false;
 }
 
 const dialogs = { alert: alertOpen, notify: notifyOpen, archive: archiveOpen };
@@ -487,13 +566,99 @@ async function carryOver(ids: string[]): Promise<void> {
         text="Une visite de la page d'une annonce : le scénario, les sessions, l'inscription."
         :steps="GAME_TOUR"
       />
-      <GameHero :game="game" />
+      <GameHero :game="game">
+        <template v-if="canManage" #action>
+          <RouterLink
+            v-if="game.status === 'draft'"
+            id="editButton"
+            data-tour="manage-edit"
+            :to="`/annonces/${game.slug}/editer/`"
+            class="btn btn-sm gap-1 -my-1"
+          >
+            <i class="ph ph-note-pencil" aria-hidden="true"></i> Éditer
+          </RouterLink>
+          <label
+            v-else-if="editable"
+            data-theme="nuit"
+            data-tour="manage-edit"
+            class="inline-flex items-center gap-2 rounded-full bg-base-100 text-base-content px-3 py-1 -my-1 text-sm font-bold cursor-pointer"
+          >
+            Édition
+            <input
+              id="editSwitch"
+              ref="editSwitch"
+              type="checkbox"
+              role="switch"
+              class="toggle toggle-primary toggle-sm"
+              :checked="editing"
+              @change="switchEdition"
+            />
+          </label>
+        </template>
+      </GameHero>
+
+      <template v-if="editing && editValues">
+        <EditBar
+          :dirty="editDirty"
+          :leaving="leaving"
+          :busy="editor.busy.value"
+          :error="editor.error.value"
+          @save="saveEdition"
+          @discard="stopEditing"
+          @stay="leaving = false"
+        />
+        <section data-game-edit class="card bg-base-100 shadow-md mb-4" aria-labelledby="edit-heading">
+          <div class="card-body p-4">
+            <h2
+              id="edit-heading"
+              class="card-title text-sm font-bold uppercase tracking-wider text-base-content/70"
+            >
+              Infos pratiques
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <GameBasicsFields v-model="editValues" v-bind="editOptions" class="space-y-3" published />
+              <GameScheduleFields v-model="editValues" class="space-y-3" />
+              <ImageUrlField v-model="editValues.img" />
+            </div>
+          </div>
+        </section>
+      </template>
 
       <div role="status" class="empty:hidden mb-4">
         <div v-if="success" class="alert alert-success">
           <i class="ph ph-check-circle text-lg" aria-hidden="true"></i>
           <span>{{ success }}</span>
         </div>
+      </div>
+      <div
+        v-if="canManage && !editing && canPublish(game)"
+        class="alert alert-info mb-4"
+        data-tour="manage-publish"
+      >
+        <i class="ph ph-megaphone-simple text-lg" aria-hidden="true"></i>
+        <span>Pas encore annoncée sur Discord.</span>
+        <button
+          id="publishButton"
+          type="button"
+          class="btn btn-sm btn-neutral gap-1"
+          :disabled="busy"
+          @click="publish"
+        >
+          <i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> Publier sur Discord
+        </button>
+      </div>
+      <div v-if="canManage && !editing && seemsFinished(game)" class="alert alert-warning mb-4">
+        <i class="ph ph-flag-checkered text-lg" aria-hidden="true"></i>
+        <span>Toutes les sessions sont passées : partie terminée ?</span>
+        <button
+          id="finishedButton"
+          type="button"
+          class="btn btn-sm btn-neutral gap-1"
+          :disabled="busy"
+          @click="show('archive')"
+        >
+          <i class="ph ph-archive" aria-hidden="true"></i> Archiver…
+        </button>
       </div>
       <div v-if="failure" role="alert" class="alert alert-error mb-4">
         <i class="ph ph-x-circle text-lg" aria-hidden="true"></i>
@@ -502,7 +667,15 @@ async function carryOver(ids: string[]): Promise<void> {
 
       <div class="flex flex-col lg:flex-row gap-4">
         <div class="flex-1 min-w-0 space-y-4">
-          <GameAbout :game="game" data-tour="game-about" />
+          <div v-if="editing && editValues" data-game-edit class="space-y-4">
+            <GameTextFields
+              ref="texts"
+              v-model="editValues"
+              :description-invalid="descriptionInvalid"
+            />
+            <GameToneFields v-model="editValues" />
+          </div>
+          <GameAbout v-else :game="game" data-tour="game-about" />
           <div class="flex flex-col lg:flex-row gap-4">
             <GameSessions
               data-tour="game-sessions"
@@ -510,9 +683,11 @@ async function carryOver(ids: string[]): Promise<void> {
               :game="game"
               :can-manage="canManage"
               :busy="busy"
-              @add="openAddSession"
-              @edit="openEditSession"
-              @remove="openRemoveSession"
+              :locked="editing"
+              :error="sessionError"
+              :add="addSession"
+              :edit="editSession"
+              :remove="removeSession"
             />
             <GameActivity
               v-if="canManage"
@@ -530,10 +705,20 @@ async function carryOver(ids: string[]): Promise<void> {
             :game="game"
             :can-manage="canManage"
             :busy="busy"
+            :locked="editing"
             :error="rosterError"
             :remove="removePlayers"
             :add="addPlayer"
-          />
+            @registrations="setRegistrations"
+          >
+            <template v-if="editing && editValues" #edit>
+              <GamePartyFields
+                v-model="editValues"
+                data-game-edit
+                class="space-y-3 text-left text-sm text-base-content"
+              />
+            </template>
+          </GameRoster>
           <GameActions
             data-tour="game-actions"
             :game="game"
@@ -543,16 +728,13 @@ async function carryOver(ids: string[]): Promise<void> {
             :is-player="isPlayer"
             :is-viewer="isViewer"
             :busy="busy"
+            :locked="editing"
             :discord-gave-up="discordGaveUp"
             @register="register"
             @follow="follow(true)"
             @unfollow="follow(false)"
             @alert="show('alert')"
             @notify="show('notify')"
-            @add-session="openAddSession"
-            @publish="publish"
-            @close="setRegistrations(false)"
-            @reopen="setRegistrations(true)"
             @archive="show('archive')"
           />
         </div>
@@ -599,43 +781,6 @@ async function carryOver(ids: string[]): Promise<void> {
           @archive="archive"
           @delete="deleteDraft"
         />
-        <SessionDialog
-          v-model:open="sessionOpen"
-          :title="
-            sessionForm.session ? `Éditer la session ${sessionForm.number}` : 'Ajouter une session'
-          "
-          :icon="sessionForm.session ? 'ph-pencil-simple' : 'ph-plus-circle'"
-          :subtitle="sessionForm.session ? sessionLabel(sessionForm.session) : undefined"
-          :submit-label="sessionForm.session ? 'Modifier' : 'Ajouter'"
-          :start="sessionForm.start"
-          :end="sessionForm.end"
-          :busy="busy"
-          :error="dialogError"
-          @submit="saveSession"
-        />
-        <ModalDialog
-          v-model:open="removeOpen"
-          :title="`Supprimer la session ${removing?.number ?? ''}`"
-          icon="ph-trash"
-          icon-class=""
-        >
-          <p v-if="removing" class="text-sm text-base-content/70">
-            {{ sessionLabel(removing.session) }}
-          </p>
-          <div class="alert alert-error text-sm mt-3">
-            <i class="ph ph-warning" aria-hidden="true"></i>
-            <span>Cette action est irréversible.</span>
-          </div>
-          <p v-if="dialogError" role="alert" class="text-sm text-error-accent mt-3">
-            {{ dialogError }}
-          </p>
-          <div class="modal-action">
-            <button type="button" class="btn" @click="removeOpen = false">Annuler</button>
-            <button type="button" class="btn btn-error" :disabled="busy" @click="removeSession">
-              Supprimer
-            </button>
-          </div>
-        </ModalDialog>
         <BranchRosterDialog
           v-model:open="branchOpen"
           :players="branchPlayers"

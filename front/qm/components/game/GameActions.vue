@@ -3,7 +3,7 @@
  * The game page's actions: sign up (after a 10-second read of the
  * announcement), follow as a spectator, the Discord
  * channel and the report button for the people taking part, then the GM's
- * panel.
+ * actions, unfolded by one button.
  */
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
@@ -22,6 +22,8 @@ const props = defineProps<{
   isPlayer: boolean;
   isViewer: boolean;
   busy: boolean;
+  /** The GM's actions wait (the announcement is being edited). */
+  locked: boolean;
   /** The Discord setup is still pending after the page stopped waiting for it. */
   discordGaveUp: boolean;
 }>();
@@ -32,10 +34,6 @@ const emit = defineEmits<{
   unfollow: [];
   alert: [];
   notify: [];
-  addSession: [];
-  publish: [];
-  close: [];
-  reopen: [];
   archive: [];
 }>();
 
@@ -49,13 +47,6 @@ const showFollow = computed(
 const participant = computed(() => props.canManage || props.isPlayer);
 const running = computed(() => status.value !== "archived" && status.value !== "draft");
 const sync = computed(() => props.game.discord_sync);
-const showPublish = computed(
-  () =>
-    running.value &&
-    !props.game.msg_id &&
-    sync.value === "done" &&
-    props.game.players.length < props.game.party_size,
-);
 const branchable = computed(() => props.game.type === "campaign" && running.value);
 const base = computed(() => `/annonces/${props.game.slug}`);
 
@@ -78,6 +69,17 @@ watch(
   { immediate: true },
 );
 onBeforeUnmount(() => clearInterval(timer));
+
+// The GM's actions.
+const unfolded = ref(false);
+const managing = computed(() => unfolded.value && !props.locked);
+const manageButton = ref<HTMLButtonElement | null>(null);
+const ITEM = "btn btn-ghost btn-sm btn-block justify-start gap-2";
+
+function fold(): void {
+  unfolded.value = false;
+  manageButton.value?.focus();
+}
 </script>
 
 <template>
@@ -153,99 +155,61 @@ onBeforeUnmount(() => clearInterval(timer));
       </button>
     </div>
 
-    <section v-if="canManage" id="actionsPanel" data-tour="manage-panel" aria-labelledby="gm-actions-heading" class="space-y-2">
-      <h2 id="gm-actions-heading" class="divider text-xs text-base-content/70">Actions MJ</h2>
-
-      <div v-if="status !== 'archived'" class="flex gap-2">
-        <RouterLink id="editButton" data-tour="manage-edit" :to="`${base}/editer/`" class="btn btn-primary btn-sm flex-1 gap-1">
-          <i class="ph ph-note-pencil" aria-hidden="true"></i> Éditer
-        </RouterLink>
-      </div>
-
+    <section v-if="canManage" id="actionsPanel" data-tour="manage-panel" aria-label="Actions MJ">
       <button
-        v-if="running && game.channel"
-        id="notifyButton"
-        data-tour="manage-notify"
+        id="manageButton"
+        ref="manageButton"
         type="button"
-        class="btn btn-primary btn-sm btn-block gap-1"
-        :disabled="busy"
-        @click="emit('notify')"
+        class="btn btn-block justify-between"
+        aria-controls="manage-actions"
+        :aria-expanded="managing"
+        :disabled="locked"
+        @click="unfolded = !unfolded"
       >
-        <i class="ph ph-megaphone" aria-hidden="true"></i> Notifier les joueur·euses
+        <span class="flex items-center gap-2">
+          <i class="ph ph-sliders-horizontal" aria-hidden="true"></i> Gérer l'annonce
+        </span>
+        <i class="ph" :class="managing ? 'ph-caret-up' : 'ph-caret-down'" aria-hidden="true"></i>
       </button>
-
-      <button
-        v-if="status !== 'draft'"
-        id="addSessionButton"
-        data-tour="manage-add-session"
-        type="button"
-        class="btn btn-primary btn-sm btn-block gap-1"
-        :disabled="busy"
-        @click="emit('addSession')"
+      <ul
+        v-show="managing"
+        id="manage-actions"
+        class="rounded-box border border-base-300 bg-base-100 mt-2 p-2 space-y-1"
+        @keydown.esc="fold"
       >
-        <i class="ph ph-plus-circle" aria-hidden="true"></i> Ajouter une session
-      </button>
-
-      <template v-if="status !== 'archived'">
-        <button
-          v-if="showPublish"
-          id="publishButton"
-          data-tour="manage-publish"
-          type="button"
-          class="btn btn-primary btn-sm btn-block gap-1"
-          :disabled="busy"
-          @click="emit('publish')"
-        >
-          <i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> Publier
-        </button>
-        <button
-          v-if="status === 'open'"
-          id="statusButton"
-          data-tour="manage-status"
-          type="button"
-          class="btn btn-primary btn-sm btn-block gap-1"
-          :disabled="busy"
-          @click="emit('close')"
-        >
-          <i class="ph ph-lock" aria-hidden="true"></i> Fermer les inscriptions
-        </button>
-        <button
-          v-else-if="status === 'closed'"
-          id="statusButton"
-          data-tour="manage-status"
-          type="button"
-          class="btn btn-primary btn-sm btn-block gap-1"
-          :disabled="busy"
-          @click="emit('reopen')"
-        >
-          <i class="ph ph-lock-open" aria-hidden="true"></i> Ouvrir les inscriptions
-        </button>
-        <button
-          id="archiveButton"
-          data-tour="manage-archive"
-          type="button"
-          class="btn btn-sm btn-block btn-error gap-1"
-          :disabled="busy"
-          @click="emit('archive')"
-        >
-          <template v-if="status === 'draft'">
-            <i class="ph ph-trash" aria-hidden="true"></i> Supprimer le brouillon
-          </template>
-          <template v-else><i class="ph ph-archive" aria-hidden="true"></i> Archiver</template>
-        </button>
-      </template>
-
-      <template v-if="branchable">
-        <RouterLink id="branchButton" data-tour="manage-clone" :to="`${base}/brancher/`" class="btn btn-sm btn-block gap-1" aria-describedby="branch-hint">
-          <i class="ph ph-flow-arrow" aria-hidden="true"></i> One-shot ponctuel
-        </RouterLink>
-        <p id="branch-hint" class="text-xs text-base-content/70 text-center">
-          Pour remplacer une session annulée, en reprenant tout ou partie du groupe actuel.
-        </p>
-      </template>
-      <RouterLink v-else id="cloneButton" data-tour="manage-clone" :to="`${base}/cloner/`" class="btn btn-sm btn-block gap-1">
-        <i class="ph ph-copy" aria-hidden="true"></i> Cloner
-      </RouterLink>
+        <li v-if="running && game.channel">
+          <button id="notifyButton" type="button" :class="ITEM" :disabled="busy" @click="emit('notify')">
+            <i class="ph ph-megaphone" aria-hidden="true"></i> Notifier les joueur·euses
+          </button>
+        </li>
+        <li v-if="branchable">
+          <RouterLink id="branchButton" :to="`${base}/brancher/`" :class="ITEM" aria-describedby="branch-hint">
+            <i class="ph ph-flow-arrow" aria-hidden="true"></i> Proposer un one-shot ponctuel
+          </RouterLink>
+          <p id="branch-hint" class="text-xs text-base-content/70 px-3">
+            Pour remplacer une session annulée, en reprenant tout ou partie du groupe actuel.
+          </p>
+        </li>
+        <li>
+          <RouterLink id="cloneButton" :to="`${base}/cloner/`" :class="ITEM">
+            <i class="ph ph-copy" aria-hidden="true"></i> Cloner
+          </RouterLink>
+        </li>
+        <li v-if="status !== 'archived'" class="border-t border-base-300 pt-1">
+          <button
+            id="archiveButton"
+            type="button"
+            :class="[ITEM, 'text-error-accent']"
+            :disabled="busy"
+            @click="emit('archive')"
+          >
+            <template v-if="status === 'draft'">
+              <i class="ph ph-trash" aria-hidden="true"></i> Supprimer le brouillon
+            </template>
+            <template v-else><i class="ph ph-archive" aria-hidden="true"></i> Archiver</template>
+          </button>
+        </li>
+      </ul>
     </section>
   </div>
 </template>

@@ -261,10 +261,15 @@ describe("edit", () => {
     expect(takePendingFlashes()[0]!.message).toMatch(/^Annonce modifiée et postée\./);
   });
 
-  it("locks the name and publishing once published", async () => {
-    current = game({ status: "open", special_event_id: 7, special_event: { id: 7, name: "Halloween", active: true } });
+  it("sends an open game to its page's edition", async () => {
+    current = game({ status: "open" });
+    const { router } = await mountAt("/annonces/la-nuit/editer/");
+    expect(router.currentRoute.value.fullPath).toBe("/annonces/la-nuit/?edition=1");
+  });
+
+  it("locks the event and publishing of an archived game", async () => {
+    current = game({ status: "archived", special_event_id: 7, special_event: { id: 7, name: "Halloween", active: true } });
     const { wrapper } = await mountAt("/annonces/la-nuit/editer/");
-    expect(wrapper.find("#game_name").attributes("readonly")).toBeDefined();
     expect(wrapper.find('button[value="open"]').attributes("disabled")).toBeDefined();
     expect(wrapper.find('input[value="campaign"]').attributes("disabled")).toBeDefined();
     expect((wrapper.find('input[value="event-7"]').element as HTMLInputElement).checked).toBe(true);

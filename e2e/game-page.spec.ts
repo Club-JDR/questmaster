@@ -18,7 +18,7 @@ test.describe("anonymous visitor", () => {
     await expect(page).toHaveTitle(`QuestMaster - ${openGame.name}`);
     await expect(page.getByText(gm.name).first()).toBeVisible();
     await expect(page.getByRole("link", { name: "Connectez-vous pour vous inscrire" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Actions MJ" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Gérer l'annonce" })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Activité" })).toHaveCount(0);
   });
 
@@ -63,26 +63,38 @@ test.describe("the game's GM", () => {
   test.use({ asGm: true });
 
   test("schedules and cancels a session, closes and reopens registrations", async ({ page }) => {
+    test.slow(); // seven accessibility checks
     const { gmGame } = seed();
     await page.goto(`/annonces/${gmGame.slug}/`);
     await loaded(page);
-    await expect(page.getByRole("heading", { name: "Actions MJ" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Gérer l'annonce" })).toBeVisible();
     await expect(page.getByText("Aucune session planifiée")).toBeVisible();
 
     await page.getByRole("button", { name: "Ajouter une session" }).click();
-    const dialog = page.getByRole("dialog", { name: "Ajouter une session" });
-    await expect(dialog.getByLabel("Début")).not.toHaveValue("");
-    await dialog.getByRole("button", { name: "Ajouter" }).click();
+    const form = page.getByRole("form", { name: "Ajouter une session" });
+    await expect(form.getByLabel("Date")).not.toHaveValue("");
+    await form.getByLabel("Durée").fill("longue");
+    await expect(form.getByText("Durée illisible")).toBeVisible();
+    await form.getByLabel("Durée").fill("2h30");
+    await expect(form.getByText("(2h30)")).toBeVisible();
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
+      await expectAccessible(page);
+    }
+    await form.getByRole("button", { name: "Ajouter" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Session ajoutée." })).toBeVisible();
     await expect(page.getByText("1/3 sessions renseignées — pensez à planifier")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Activité" })).toBeVisible();
     await expect(page.getByText("Session ajoutée", { exact: true }).last()).toBeVisible();
 
+    await form.getByRole("button", { name: "Fermer" }).click();
+    await expect(page.getByRole("button", { name: "Ajouter une session" })).toBeFocused();
+
     await page.getByRole("button", { name: "Supprimer la session 1" }).click();
-    await page
-      .getByRole("dialog", { name: "Supprimer la session 1" })
-      .getByRole("button", { name: "Supprimer" })
-      .click();
+    const asked = page.getByRole("group", { name: "Annuler la session 1" });
+    await expect(asked.getByRole("button", { name: "Garder" })).toBeFocused();
+    await expectAccessible(page);
+    await asked.getByRole("button", { name: "Supprimer" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Session supprimée." })).toBeVisible();
     await expect(page.getByText("Aucune session planifiée")).toBeVisible();
 
@@ -111,11 +123,13 @@ test.describe("the game's GM", () => {
     await expect(mark).toHaveCount(0);
     await expect(roster.getByRole("button", { name: "Ajouter un·e joueur·euse" })).toBeFocused();
 
-    await page.getByRole("button", { name: "Fermer les inscriptions" }).click();
+    const registrations = page.getByRole("switch", { name: "Inscriptions ouvertes" });
+    await registrations.click();
     await expect(
       page.getByRole("status").filter({ hasText: `Annonce ${gmGame.name} fermée.` }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Ouvrir les inscriptions" }).click();
+    await expect(registrations).not.toBeChecked();
+    await registrations.click();
     await expect(
       page.getByRole("status").filter({ hasText: `Annonce ${gmGame.name} ouverte.` }),
     ).toBeVisible();
@@ -163,9 +177,32 @@ for (const theme of ["light", "dark"] as const) {
         await page.keyboard.press("Escape");
         await expect(page.getByRole("button", { name: "Ajouter un·e joueur·euse" })).toBeFocused();
 
+        await page.getByRole("button", { name: "Gérer l'annonce" }).click();
+        await expectAccessible(page);
         await page.getByRole("button", { name: "Archiver" }).click();
         await expect(page.getByRole("dialog", { name: "Partie terminée ?" })).toBeVisible();
         await expectAccessible(page);
+      });
+
+      test("the edition in place", async ({ page }) => {
+        const { gmGame } = seed();
+        await useTheme(page, theme);
+        await page.goto(`/annonces/${gmGame.slug}/editer/`);
+        await expect(page).toHaveURL(`/annonces/${gmGame.slug}/?edition=1`);
+        await expect(page.locator(".CodeMirror").first()).toBeVisible();
+        await expectAccessible(page);
+
+        const edition = page.getByRole("switch", { name: "Édition" });
+        await page.getByLabel("Thèmes").fill("brume");
+        await edition.click();
+        await expect(page.getByText("avant de repasser en lecture ?")).toBeVisible();
+        await expect(page.getByRole("button", { name: "Enregistrer" })).toBeFocused();
+        await expectAccessible(page);
+        await page.getByRole("button", { name: "Abandonner" }).click();
+        await expect(edition).not.toBeChecked();
+        await expect(edition).toBeFocused();
+        await expect(page).toHaveURL(`/annonces/${gmGame.slug}/`);
+        await expect(page).toHaveTitle(`QuestMaster - ${gmGame.name}`);
       });
     });
   });
