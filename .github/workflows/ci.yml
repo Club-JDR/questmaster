@@ -201,7 +201,7 @@ jobs:
             --volume "$(pwd)":/github/workspace \
             --workdir /github/workspace \
             back-test \
-            python -m pytest tests/ \
+            python -m pytest tests/ -m 'not integration' \
               --drop-db \
               --cov core --cov qm \
               --cov-report xml:test-results/coverage.xml \
@@ -222,6 +222,56 @@ jobs:
       - name: Shut down containers
         run: docker compose down
 
+  # The real Discord test server (the E2E job covers the same journeys on a fake).
+  # Nothing waits for this job: a Discord outage never blocks a release.
+  discord-live:
+    name: Live Discord Tests (non-blocking)
+    needs: changes
+    # Pull requests from forks have no secrets.
+    if: >-
+      !cancelled() &&
+      (needs.changes.result == 'skipped' || needs.changes.outputs.only-safe != 'true') &&
+      (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 20
+    env:
+      COMPOSE_FILE: docker-compose.yml:docker-compose.dev.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Create .env file
+        uses: iamsauravsharma/create-dotenv@89d637291004897518689e16bce1f46dabbdafb1 # v4.0.0
+        env:
+          FLASK_AUTH_SECRET: ${{ secrets.FLASK_AUTH_SECRET }}
+          DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
+          DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_GUILD_NAME: "Club JDR TEST"
+          POSTGRES_USER: "clubjdr"
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          POSTGRES_DB: "clubjdr"
+          POSTGRES_HOST: "db"
+          REDIS_HOST: "redis"
+          UNITTEST_CHANNEL_ID: ${{ secrets.UNITTEST_CHANNEL_ID }}
+          POSTS_CHANNEL_ID: ${{ secrets.POSTS_CHANNEL_ID }}
+          ADMIN_CHANNEL_ID: ${{ secrets.ADMIN_CHANNEL_ID }}
+          DISCORD_GUILD_ID: ${{ secrets.DISCORD_GUILD_ID }}
+          DISCORD_GM_ROLE_ID: ${{ secrets.DISCORD_GM_ROLE_ID }}
+          DISCORD_ADMIN_ROLE_ID: ${{ secrets.DISCORD_ADMIN_ROLE_ID }}
+          DISCORD_PLAYER_ROLE_ID: ${{ secrets.DISCORD_PLAYER_ROLE_ID }}
+          FLASK_APP: "qm"
+
+      - name: Run the live Discord tests
+        run: |
+          docker compose build back-test
+          docker compose run --rm --volume "$(pwd)":/github/workspace --workdir /github/workspace             back-test python -m pytest tests/ -m integration --drop-db
+
+      - name: Shut down containers
+        if: ${{ always() }}
+        run: docker compose down
+
   e2e:
     name: E2E Tests (Playwright)
     needs: tests
@@ -232,21 +282,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      # Throwaway values: the E2E stack never talks to Discord (fixture users
-      # with primed role/profile caches, see qm/e2e.py), so it needs no secret
+      # Throwaway values: the E2E stack's Discord is a fake (e2e/fake_discord/,
+      # its ids and token are in docker-compose.e2e.yml), so it needs no secret
       # and runs on pull requests from forks too.
       - name: Create .env file
         run: |
           cat > .env <<'EOF'
           FLASK_APP=qm
           FLASK_AUTH_SECRET=e2e-not-a-secret
-          DISCORD_CLIENT_ID=0
-          DISCORD_CLIENT_SECRET=e2e
-          DISCORD_BOT_TOKEN=e2e
-          DISCORD_GUILD_ID=0
-          DISCORD_GM_ROLE_ID=e2e-gm-role
-          DISCORD_ADMIN_ROLE_ID=e2e-admin-role
-          DISCORD_PLAYER_ROLE_ID=e2e-player-role
           POSTGRES_USER=clubjdr
           POSTGRES_PASSWORD=e2e
           POSTGRES_DB=clubjdr
@@ -289,9 +332,9 @@ jobs:
             test-results/e2e/
           retention-days: 7
 
-      - name: Back and front logs
+      - name: Back, front and fake Discord logs
         if: ${{ failure() }}
-        run: $COMPOSE logs back front
+        run: $COMPOSE logs back front discord
 
       - name: Shut down containers
         if: ${{ always() }}
