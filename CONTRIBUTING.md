@@ -144,7 +144,7 @@ New logic should go in the **service layer**. API endpoints should stay thin.
 
 ### Browser end-to-end tests (Playwright)
 
-`e2e/` drives a real browser against the complete stack (Flask, PostgreSQL, Redis, built front) started with `docker-compose.e2e.yml`, an isolated project (`questmaster-e2e`: own containers and a fresh database, `front` on port 8100). It needs no Discord account: `flask e2e-seed` (only registered with `QM_E2E=1`, see `qm/e2e.py`) creates fixture users with primed role/profile caches and opens their API sessions. See [e2e/README.md](e2e/README.md).
+`e2e/` drives a real browser against the complete stack (Flask, PostgreSQL, Redis, built front) started with `docker-compose.e2e.yml`, an isolated project (`questmaster-e2e`: own containers and a fresh database, `front` on port 8100). It needs no Discord account: Discord is a fake (`e2e/fake_discord/`), and `flask e2e-seed` (only registered with `QM_E2E=1`, see `qm/e2e.py`) creates fixture users with primed role/profile caches and opens their API sessions. See [e2e/README.md](e2e/README.md).
 
 ```sh
 docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build --wait front
@@ -152,6 +152,12 @@ npx playwright install chromium   # once
 npm run test:e2e
 docker compose -f docker-compose.yml -f docker-compose.e2e.yml down -v
 ```
+
+### Live Discord tests
+
+The `integration` tests call the real Discord test server (credentials in `.env`). What they create there
+is named with the run's tag (`tests/discord_live.py`: start a name with `PREFIX` or `SLUG_PREFIX`) and deleted at the end
+of the session, pass or fail; the next session sweeps what an interrupted run left. Messages may stay.
 
 ### Test database lifecycle
 
@@ -178,6 +184,7 @@ Every pull request is checked by the CI pipeline which runs:
 - **Frontend build** — `npm ci && npm run build` runs in a dedicated Docker stage; the result is the `front` image (nginx).
 - **Front tests** — Vitest (`npm run test:front`); the Docker build also checks the generated API types against `docs/api/openapi.yml` and type-checks the front (`vue-tsc`).
 - **Tests and coverage** — pytest (structural validation of `docs/api/openapi.yml` included) runs with coverage reported to [SonarCloud](https://sonarcloud.io/dashboard?id=Club-JDR_questmaster) for code quality analysis.
+- **Live Discord tests** — the `integration` tests, on the real Discord test server. Non-blocking: nothing waits for them.
 - **E2E tests** — after the tests job, Playwright runs against the images it built (`docker-compose.e2e.yml`, no secrets needed). Releases and image pushes wait for it.
 
 On merge to `main`, [release-please](https://github.com/googleapis/release-please) creates or updates a release PR. Merging that PR creates a GitHub release and a version tag automatically, the CI also pushes the Docker images (`questmaster`, `questmaster-front`, `club-jdr-site`) to GHCR.

@@ -2,6 +2,7 @@ import pytest
 
 from core.exceptions import DiscordAPIError
 from tests.constants import TEST_ADMIN_USER_ID
+from tests.discord_live import SLUG_PREFIX
 
 pytestmark = pytest.mark.integration
 
@@ -91,7 +92,7 @@ def test_role_workflow(discord_session, bot_user_id):
     """
     Test creating a role, assigning it to a know user (the bot id), removing the role from the user and finally deleting the role
     """
-    role_name = "testrole"
+    role_name = SLUG_PREFIX + "role"
     permissions = "3072"
     color = 15844367
     # Role creation
@@ -123,7 +124,7 @@ def test_channel_workflow(discord_session, oneshot_channel):
     """
     Test creating and deleting a channel
     """
-    role_name = "testrole"
+    role_name = SLUG_PREFIX + "role"
     permissions = "3072"
     gm_id = TEST_ADMIN_USER_ID
     color = 15844367
@@ -133,7 +134,7 @@ def test_channel_workflow(discord_session, oneshot_channel):
     assert role_name == response["name"]
     assert permissions == response["permissions"]
     assert color == response["color"]
-    channel_name = "testchannel"
+    channel_name = SLUG_PREFIX + "channel"
     # Channel creation
     response = discord_session.create_channel(channel_name, oneshot_channel.id, role_id, gm_id)
     channel_id = response["id"]

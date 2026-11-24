@@ -32,6 +32,7 @@ from tests.constants import (
     TEST_SYSTEM_NAME,
     TEST_VTT_NAME,
 )
+from tests.discord_live import sweep_leftovers, sweep_run
 
 
 def pytest_addoption(parser):
@@ -139,6 +140,21 @@ def count_queries(test_app):
 def discord_session():
     """Provide a Discord API client (requires live credentials)."""
     return Discord(os.getenv("DISCORD_GUILD_ID"), os.getenv("DISCORD_BOT_TOKEN"))
+
+
+@pytest.fixture(scope="session", autouse=True)
+def clean_live_discord(request):
+    """Leave the live Discord test server without this run's channels and roles.
+
+    Only when ``integration`` tests are selected; sweeps an interrupted run's first.
+    """
+    if not any(item.get_closest_marker("integration") for item in request.session.items):
+        yield
+        return
+    discord = Discord(os.getenv("DISCORD_GUILD_ID"), os.getenv("DISCORD_BOT_TOKEN"))
+    sweep_leftovers(discord)
+    yield
+    sweep_run(discord)
 
 
 @pytest.fixture

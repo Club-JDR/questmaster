@@ -8,21 +8,22 @@ credentials to run.
 For focused, mocked tests of individual endpoints see tests/api/.
 
 These scenarios must stay idempotent against a non-empty database: game
-names carry a per-run suffix (slugs would otherwise collide with existing
-games by the same GM), session ids are read from the API's answers
+names start with the run's tag (slugs would otherwise collide with existing
+games by the same GM; it is also how ``tests/discord_live.py`` finds their
+roles and channels to delete), session ids are read from the API's answers
 (PostgreSQL sequences never roll back, so ids cannot be hardcoded), and
 stats assertions avoid absolute counts that depend on pre-existing data.
 """
-
-import uuid
 
 import pytest
 
 from core.extensions import cache
 from qm.api.games import game_service
 from tests.api.conftest import make_jwt_token
+from tests.discord_live import PREFIX, SLUG_PREFIX
 
-pytestmark = pytest.mark.integration
+# Rolled back: a running scheduler must not see (and execute) these games' Discord tasks.
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("db_session")]
 
 
 @pytest.fixture(autouse=True)
@@ -43,6 +44,13 @@ def _created_slug(response) -> str:
     return response.get_json()["slug"]
 
 
+def _assert_discord_cleaned(slug: str, discord) -> None:
+    """Archiving deletes the game's role and channel, once the outbox runs."""
+    game_service.outbox.drain()
+    assert slug not in [channel["name"] for channel in discord.list_guild_channels()]
+    assert f"PJ_{slug}" not in [role["name"] for role in discord.list_roles()]
+
+
 def test_e2e_scenario_1(
     test_app,
     api_client,
@@ -50,10 +58,10 @@ def test_e2e_scenario_1(
     default_system,
     default_vtt,
     regular_user,
+    discord_session,
 ):
     # Create open Game
-    suffix = uuid.uuid4().hex[:6]
-    title = f"Les Masques de Nyarlathotep {suffix}"
+    title = f"{PREFIX}Les Masques de Nyarlathotep"
     # The game form is a Vue front page (e2e/game-form.spec.ts): it posts this body.
     data = {
         "name": title,
@@ -84,7 +92,7 @@ Quelques années plus tard, Jackson Elias, un reporter spécialisé dans les cul
     assert (response.status_code, response.get_json()["code"]) == (403, "UNAUTHORIZED")
     response = api_client.post("/api/v1/games/", json=data, headers=admin)
     slug = _created_slug(response)
-    assert slug == f"les-masques-de-nyarlathotep-{suffix}-par-notsag"
+    assert slug == f"{SLUG_PREFIX}les-masques-de-nyarlathotep-par-notsag"
     # The fixed date is in the past: publishing needs it confirmed.
     publish = f"/api/v1/games/{slug}/publish/"
     response = api_client.post(publish, json={}, headers=admin)
@@ -178,6 +186,7 @@ Quelques années plus tard, Jackson Elias, un reporter spécialisé dans les cul
     assert response.status_code == 200
     assert response.get_json()["status"] == "archived"
     assert response.get_json()["trophies_awarded"] is True
+    _assert_discord_cleaned(slug, discord_session)
 
     # The badges and the leaderboard are Vue front pages now (e2e/, Playwright): check the badges archiving awarded, by API.
     response = api_client.get(f"/api/v1/users/{regular_user.id}/badges/", headers=user)
@@ -197,10 +206,10 @@ def test_e2e_scenario_2(
     regular_user,
     default_system,
     default_vtt,
+    discord_session,
 ):
     # Create draft Game
-    suffix = uuid.uuid4().hex[:6]
-    title = f"La Nécropole {suffix}"
+    title = f"{PREFIX}La Nécropole"
     data = {
         "name": title,
         "type": "oneshot",
@@ -222,7 +231,7 @@ def test_e2e_scenario_2(
     admin = {"Authorization": f"Bearer {make_jwt_token(test_app, admin_user.id, is_admin=True)}"}
     response = api_client.post("/api/v1/games/", json=data, headers=admin)
     slug = _created_slug(response)
-    base_slug = f"la-necropole-{suffix}-par-notsag"
+    base_slug = f"{SLUG_PREFIX}la-necropole-par-notsag"
     assert slug == base_slug
     api = f"/api/v1/games/{slug}"
     page = api_client.get(f"{api}/page/", headers=admin).get_json()
@@ -262,6 +271,7 @@ def test_e2e_scenario_2(
     # Archive Game
     response = api_client.post(f"{api}/archive/", json={"award_trophies": False}, headers=admin)
     assert response.get_json()["status"] == "archived"
+    _assert_discord_cleaned(slug, discord_session)
 
     # Clone Game in draft (the clone form posts the game's values as a new game)
     data["special_event_id"] = 1000

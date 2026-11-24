@@ -173,7 +173,8 @@ Run the tests:
 # Unit tests only (no Discord credentials needed)
 uv run pytest tests/ -m "not integration"
 
-# All tests including live Discord API tests (requires .env with Discord credentials)
+# All tests including live Discord API tests (requires .env with Discord credentials; what they
+# create on the server is deleted at the end)
 uv run pytest tests/
 ```
 

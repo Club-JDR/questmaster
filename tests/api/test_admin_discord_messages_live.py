@@ -1,17 +1,17 @@
 """The admin Discord messages against the live Discord test server.
 
 Sending, editing, moving and deleting a message call Discord at once (a
-person-composed message, not state sync): the browser suite (Discord-free,
-``e2e/``) cannot cover them, so this scenario drives the API the admin page
-calls with the real bot, in two scratch channels (``tests/api/discord_live.py``)
-swept before and after. The database side rolls back with ``db_session``.
+person-composed message, not state sync). The browser suite covers the pages on a
+fake Discord; this scenario drives the same API with the real bot, in two scratch
+channels deleted at the end of the session (``tests/discord_live.py``). The
+database side rolls back with ``db_session``.
 """
 
 import pytest
 
 from core.exceptions import DiscordAPIError
-from tests.api.discord_live import CHANNEL_PREFIX, PREFIX, sweep
 from tests.constants import TEST_ADMIN_USER_ID
+from tests.discord_live import PREFIX, SLUG_PREFIX
 
 pytestmark = pytest.mark.integration
 
@@ -20,17 +20,15 @@ API = "/api/v1/discord"
 
 @pytest.fixture
 def scratch_channels(discord_session):
-    """Two text channels in a scratch category, swept before and after."""
-    sweep(discord_session)
+    """Two text channels in a scratch category."""
     category = discord_session.create_category(PREFIX + "messages")
     channels = [
         discord_session.create_channel(
-            f"{CHANNEL_PREFIX}{name}", category["id"], None, TEST_ADMIN_USER_ID
+            f"{SLUG_PREFIX}{name}", category["id"], None, TEST_ADMIN_USER_ID
         )
         for name in ("annonces", "general")
     ]
-    yield discord_session, [channel["id"] for channel in channels]
-    sweep(discord_session)
+    return discord_session, [channel["id"] for channel in channels]
 
 
 def _on_discord(discord, channel_id: str, message_id: str) -> dict | None:
