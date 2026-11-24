@@ -23,5 +23,19 @@ export default defineConfig({
     locale: "fr-FR",
     trace: "retain-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    {
+      name: "chromium",
+      testIgnore: ["site/**", "discord.spec.ts"],
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      // After the others: draining the outbox also runs the tasks they leave in it.
+      name: "discord",
+      testMatch: "discord.spec.ts",
+      dependencies: ["chromium"],
+      fullyParallel: false, // one outbox, one Discord
+      use: { ...devices["Desktop Chrome"] },
+    },
+  ],
 });

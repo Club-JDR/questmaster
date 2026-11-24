@@ -33,6 +33,8 @@ from qm.e2e import (
     ADMIN_SESSIONS,
     AUDIT_DESCRIPTION,
     CATEGORY,
+    DISCORD_CATEGORIES,
+    DISCORD_GAMES,
     FORM_GAME_PREFIX,
     GAME_SLUG,
     GM,
@@ -46,7 +48,7 @@ from qm.e2e import (
     SYSTEM_NAME,
     e2e_seed,
 )
-from tests.factories import UserFactory
+from tests.factories import GameSessionFactory, UserFactory
 
 
 def _seed(test_app, *args: str) -> dict:
@@ -231,3 +233,27 @@ def test_seed_resets_the_member(test_app, db_session):
         True,
     )
     assert db_session.query(Infraction).filter_by(user_id=MEMBER["id"]).count() == 0
+
+
+def test_seed_makes_the_discord_games_again(test_app, db_session):
+    """The Discord scenarios publish, rename and fill their games: drafts again on each seed."""
+    first = _seed(test_app)["discordGames"]
+    assert set(first) == set(DISCORD_GAMES)
+    game = db_session.query(Game).filter_by(slug=first["journey"]["slug"]).one()
+    game.slug, game.name, game.status = "renomme", game.name + " bis", "open"
+    game.channel, game.role, game.msg_id = "1", "2", "3"
+    game.players.append(db_session.get(User, PLAYER["id"]))
+    GameSessionFactory(db_session, game_id=game.id)
+    db_session.add(DiscordTask(task_type="game_embed", payload={}, game_id=game.id))
+    category = db_session.get(Channel, DISCORD_CATEGORIES["campaign"])
+    category.size = 4
+    db_session.flush()
+
+    assert _seed(test_app)["discordGames"] == first
+
+    assert db_session.query(Game).filter_by(slug="renomme").count() == 0
+    game = db_session.query(Game).filter_by(slug=first["journey"]["slug"]).one()
+    assert (game.status, game.channel, game.role, game.msg_id) == ("draft", None, None, None)
+    assert (game.players, game.sessions) == ([], [])
+    db_session.refresh(category)
+    assert category.size == 0

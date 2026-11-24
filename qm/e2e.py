@@ -16,6 +16,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import click
+import requests
 from flask import current_app
 from flask.cli import with_appcontext
 
@@ -25,6 +26,9 @@ from config.constants import (
     BADGE_OS_GM_ID,
     BADGE_OS_ID,
     DEFAULT_AVATAR,
+    DISCORD_CHANNEL_TYPE_CATEGORY,
+    DISCORD_CHANNEL_TYPE_TEXT,
+    E2E_DISCORD_URL,
 )
 from core.extensions import cache, db
 from core.models import (
@@ -34,6 +38,7 @@ from core.models import (
     Game,
     GameEvent,
     GameSession,
+    GameViewer,
     Infraction,
     Media,
     Page,
@@ -67,6 +72,9 @@ GM = {"id": "100000000000000002", "name": "E2E Meneur", "username": "e2e-meneur"
 ADMIN = {"id": "100000000000000003", "name": "E2E Admin", "username": "e2e-admin"}
 # A member the admin users scenario edits (no session, no cached profile): reset on each seed.
 MEMBER = {"id": "100000000000000004", "name": "E2E Membre", "username": "e2e-membre"}
+# Known to the fake Discord only: logs in for the first time, or is refused (no player role).
+NEWCOMER = {"id": "100000000000000005", "name": "E2E Nouvelle", "username": "e2e-nouvelle"}
+STRANGER = {"id": "100000000000000006", "name": "E2E Inconnue", "username": "e2e-inconnue"}
 EVENT_NAME = "E2E Nuit des Dés"
 SYSTEM_NAME = "E2E Système"
 GAME_SLUG = "e2e-partie-de-l-evenement"
@@ -75,6 +83,11 @@ AUDIT_DESCRIPTION = "Annonce E2E créée (audit)."
 OUTBOX_ERROR = "DiscordAPIError: [403] Missing Permissions (E2E)"
 # A tracked Discord category (admin categories page): type and size reset on each seed.
 CATEGORY = {"id": "100000000000000010", "type": "oneshot", "size": 3}
+# The categories the Discord scenarios' game channels go to; their size is reset on each seed.
+DISCORD_CATEGORIES = {"oneshot": "100000000000000011", "campaign": "100000000000000012"}
+# The GM's drafts the Discord scenarios publish (e2e/discord.spec.ts), made again on each seed.
+DISCORD_GAME_PREFIX = "E2E Discord "
+DISCORD_GAMES = {"journey": "Parcours", "failure": "Panne", "direct": "Sans rôle"}
 # The Discord user the admin permissions scenario grants a capability to (no account):
 # its grants are deleted on each seed.
 GRANTEE_ID = "100000000000000020"
@@ -94,9 +107,9 @@ BADGES = (  # (user, badge, quantity): who ranks where on the global leaderboard
     (GM, BADGE_CAMPAIGN_GM_ID, 2),
 )
 # The GM's sessions (the game page scenarios logged in as the GM).
-GM_SESSIONS = 20
+GM_SESSIONS = 30
 # The admin's sessions (the admin scenarios).
-ADMIN_SESSIONS = 48
+ADMIN_SESSIONS = 54
 # Prefix of the output line Playwright reads (app logs may share stdout).
 OUTPUT_PREFIX = "E2E_SESSION="
 # Long enough for a CI run; the seed is re-run before each suite anyway.
@@ -224,9 +237,7 @@ def _reset_outbox_task(game: Game) -> DiscordTask:
 def _reset_category() -> Channel:
     """The E2E category back to its type and size, the category settings to their defaults.
 
-    The admin scenario edits, then stops tracking, this category and changes the
-    threshold. Creating and recounting write to Discord, which the stack has not:
-    ``tests/api/test_admin_categories_live.py`` runs them on the Discord test server.
+    The admin scenario edits, then stops tracking, this category and changes the threshold.
     """
     category = db.session.get(Channel, CATEGORY["id"])
     if category is None:
@@ -238,6 +249,90 @@ def _reset_category() -> Channel:
     ).delete(synchronize_session=False)
     db.session.flush()
     return category
+
+
+def _reset_discord_categories() -> None:
+    for game_type, category_id in DISCORD_CATEGORIES.items():
+        category = db.session.get(Channel, category_id)
+        if category is None:
+            category = Channel(id=category_id, type=game_type)
+            db.session.add(category)
+        category.size = 0
+
+
+def _delete_discord_games() -> None:
+    """Forget the Discord scenarios' games, whatever state a former run left them in."""
+    leftovers = db.session.query(Game).filter(Game.name.startswith(DISCORD_GAME_PREFIX)).all()
+    for game in leftovers:
+        game.players = []
+        db.session.query(DiscordTask).filter_by(game_id=game.id).delete(synchronize_session=False)
+        db.session.query(GameViewer).filter_by(game_id=game.id).delete(synchronize_session=False)
+        for session in list(game.sessions):
+            db.session.delete(session)
+        db.session.flush()
+        db.session.query(Game).filter_by(id=game.id).delete(synchronize_session=False)
+
+
+def _make_discord_games(system: System) -> dict[str, dict]:
+    """The GM's drafts the Discord scenarios publish: ``{key: {slug, name}}``."""
+    date = datetime.now(UTC).replace(hour=19, minute=0, second=0, microsecond=0)
+    seeded = {}
+    for key, name in DISCORD_GAMES.items():
+        game = Game(
+            name=DISCORD_GAME_PREFIX + name,
+            slug=f"e2e-discord-{key}",
+            type="campaign",
+            length="3 sessions",
+            gm_id=GM["id"],
+            system_id=system.id,
+            description="Partie de test (suite E2E, Discord).",
+            restriction="all",
+            party_size=2,
+            xp="all",
+            session_length=Decimal("3.0"),
+            frequency="weekly",
+            characters="with_gm",
+            status="draft",
+            date=date + timedelta(days=60),
+        )
+        db.session.add(game)
+        seeded[key] = {"slug": game.slug, "name": game.name}
+    return seeded
+
+
+def _fake_discord_world() -> dict:
+    """Members and channels of the fake Discord server, as it starts."""
+    settings = SettingsService()
+    player, gm, admin = (
+        settings.get(f"DISCORD_{role}_ROLE_ID") for role in ("PLAYER", "GM", "ADMIN")
+    )
+    members = (
+        (PLAYER, [player]),
+        (GM, [player, gm]),
+        (ADMIN, [player, admin]),
+        (NEWCOMER, [player]),
+        (STRANGER, []),
+    )
+    categories = [
+        {"id": category_id, "type": DISCORD_CHANNEL_TYPE_CATEGORY, "name": f"E2E {game_type}"}
+        for game_type, category_id in DISCORD_CATEGORIES.items()
+    ]
+    channels = [
+        {"id": settings.get(key), "type": DISCORD_CHANNEL_TYPE_TEXT, "name": key.lower()}
+        for key in ("POSTS_CHANNEL_ID", "ADMIN_CHANNEL_ID")
+    ]
+    return {
+        "members": [{**member, "roles": roles} for member, roles in members],
+        "channels": categories + channels,
+    }
+
+
+def _reset_fake_discord() -> None:
+    """Start the fake Discord over (the E2E stack only)."""
+    if E2E_DISCORD_URL:
+        requests.post(
+            f"{E2E_DISCORD_URL}/__fake__/reset", json=_fake_discord_world(), timeout=5
+        ).raise_for_status()
 
 
 def _ensure_open_game(system: System) -> Game:
@@ -410,11 +505,15 @@ def e2e_seed(sessions: int) -> None:
     _reset_hints()
     _delete_admin_rows()
     _reset_category()
+    _reset_discord_categories()
+    _delete_discord_games()
+    discord_games = _make_discord_games(system)
     # Each suite starts with no declared interest (a scenario toggles one).
     db.session.query(UserSystemInterest).filter(
         UserSystemInterest.user_id.in_([PLAYER["id"], GM["id"]])
     ).delete(synchronize_session=False)
     db.session.commit()
+    _reset_fake_discord()
 
     TrophyService.clear_leaderboard_cache()
     SpecialEventService().clear_leaderboard_cache()
@@ -451,6 +550,14 @@ def e2e_seed(sessions: int) -> None:
                 "outboxTask": {"id": outbox_task.id},
                 "category": CATEGORY,
                 "grantee": {"id": GRANTEE_ID},
+                "newcomer": NEWCOMER,
+                "stranger": STRANGER,
+                "discordGames": discord_games,
+                "discordCategories": DISCORD_CATEGORIES,
+                "discordChannels": {
+                    "posts": SettingsService().get("POSTS_CHANNEL_ID"),
+                    "admin": SettingsService().get("ADMIN_CHANNEL_ID"),
+                },
             }
         )
     )

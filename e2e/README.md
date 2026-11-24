@@ -15,8 +15,8 @@ docker compose -f docker-compose.yml -f docker-compose.e2e.yml down -v   # drop 
 The stack (`docker-compose.e2e.yml`) is its own Compose project (`questmaster-e2e`):
 own containers, a fresh database, only the `front` container published (http://localhost:8100: pages, and the API behind it),
 so it runs next to the dev stack. Point the suite elsewhere with `E2E_BASE_URL`, and
-change how the seed runs with `E2E_SEED_COMMAND` (default: `docker compose ... exec back
-flask --app qm e2e-seed`). Its gunicorn never recycles workers (`GUNICORN_MAX_REQUESTS=0`):
+change how `flask` commands run with `E2E_FLASK_COMMAND` (default: `docker compose ... exec back
+flask --app qm`). Its gunicorn never recycles workers (`GUNICORN_MAX_REQUESTS=0`):
 one suite is about 1000 requests per worker, and a recycle mid-run stalled pages past the
 5 s expect timeout, failing a different test each run. `expectAccessible` waits for running
 transitions first (a dialog fading in has half-transparent text).
@@ -34,6 +34,21 @@ claims its own (`fixtures.ts`): its browser starts with the refresh cookie a Dis
 would have set. A scenario that changes data
 works on fixtures nobody else reads: the GM's campaign (`gmGame`) is reset on each seed, and
 the rows the admin scenarios create (`E2E Admin …`) are deleted by it.
+
+## Discord
+
+The stack's Discord is a fake (`fake_discord/server.py`, standard library only, port 8101 on the
+host). The app calls it in place of `discord.com` (`QM_E2E_DISCORD_URL`, only read with `QM_E2E=1`).
+It refuses what Discord refuses (unknown channel, role, member…), keeps the resulting server and a journal of the bot's requests,
+and starts over with each seed. A new Discord call in `core/client/` needs its route there.
+
+`discord.spec.ts` covers the journeys that touch Discord: publish, sessions, sign-up, notification, report,
+access reconcile, rename, archive, refusals, the roleless mode, categories, messages, the login. `discord.ts` reads the
+server (`discordState()`), runs the outbox (`drain()`: the stack has no scheduler) or the daily access check
+(`reconcile()`), and makes the next requests fail (`failNext()`).
+
+It is its own Playwright project, one test at a time, after the others (draining runs every due task, theirs
+included). Alone: `npx playwright test -c e2e --project discord --no-deps`.
 
 ## Writing a scenario
 

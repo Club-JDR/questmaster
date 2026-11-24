@@ -66,6 +66,8 @@ test("the embeddable calendar lists the sessions, on its own", async ({ page }) 
 
 test("the login goes to Discord and remembers the page", async ({ page }) => {
   await page.goto("/annonces/?open=on");
+  // Until the router settles, the link leads back to the home page.
+  await expect(page.locator("#loginButton")).toHaveAttribute("href", /annonces/);
   const login = await page.locator("#loginButton").getAttribute("href");
   const response = await page.request.get(login!, { maxRedirects: 0 });
   expect(response.status()).toBe(302);

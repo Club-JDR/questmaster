@@ -82,6 +82,8 @@ test.describe("anonymous visitor", () => {
       await expect(page).toHaveURL(/page=2/);
       await expect(page.getByRole("heading", { level: 1, name: "Annonces" })).toBeFocused();
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      // The handler may still be answering for the second page.
+      await page.unrouteAll({ behavior: "wait" });
     });
   }
 

@@ -7,10 +7,25 @@
 #   docker compose -f docker-compose.yml -f docker-compose.e2e.yml down -v
 #
 # QM_E2E=1 registers `flask e2e-seed` (qm/e2e.py): fixture users, badges and an
-# API session, with no real Discord login.
+# API session, with no real Discord login. Discord itself is `discord`, a fake
+# (e2e/fake_discord/): the ids and the token below belong to it, whatever .env says.
 name: questmaster-e2e
 
 services:
+  discord:
+    # The back image, for its Python only.
+    image: ghcr.io/club-jdr/questmaster:${TAG:-latest}
+    entrypoint: [ "python", "/fake/server.py" ]
+    volumes:
+      - ./e2e/fake_discord:/fake:ro
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8200/__fake__/state" ]
+      interval: 2s
+      timeout: 3s
+      retries: 10
+    # Read by the scenarios (e2e/discord.ts).
+    ports:
+      - "8101:8200"
   front:
     build:
       context: .
@@ -26,6 +41,17 @@ services:
       - POSTGRES_HOST=db
       - REDIS_HOST=redis
       - QM_E2E=1
+      - QM_E2E_DISCORD_URL=http://discord:8200
+      - DISCORD_BOT_TOKEN=e2e
+      - DISCORD_CLIENT_ID=100000000000000030
+      - DISCORD_CLIENT_SECRET=e2e
+      - DISCORD_GUILD_ID=100000000000000031
+      - DISCORD_PLAYER_ROLE_ID=100000000000000032
+      - DISCORD_GM_ROLE_ID=100000000000000033
+      - DISCORD_ADMIN_ROLE_ID=100000000000000034
+      - POSTS_CHANNEL_ID=100000000000000035
+      - ADMIN_CHANNEL_ID=100000000000000036
+      - DISCORD_ERROR_WEBHOOK_URL=
       # Plain HTTP on localhost: no Secure cookies (named qm_refresh, unprefixed).
       - QM_SESSION_COOKIE_SECURE=0
       - QUESTMASTER_BASE_URL=http://localhost:8100
@@ -33,3 +59,6 @@ services:
       # No worker recycling: one full suite is ~1000 requests per worker, and both
       # workers restarting together stalled pages past the 5 s expect timeout.
       - GUNICORN_MAX_REQUESTS=0
+    depends_on:
+      discord:
+        condition: service_healthy

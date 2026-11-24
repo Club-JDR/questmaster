@@ -1,12 +1,12 @@
 import { closeSync, mkdirSync, openSync, readFileSync } from "node:fs";
 
 import AxeBuilder from "@axe-core/playwright";
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 export const STATE_DIR = `${import.meta.dirname}/../test-results/e2e-state`;
 export const SEED_FILE = `${STATE_DIR}/seed.json`;
 // Refresh tokens are single-use: global-setup asks for this many sessions, one per test.
-export const SESSIONS = 40;
+export const SESSIONS = 48;
 
 export interface Seed {
   cookie: { name: string; path: string; secure: boolean };
@@ -31,6 +31,14 @@ export interface Seed {
   category: { id: string; type: string; size: number };
   /** A Discord user with no account, granted a capability by the permissions scenario (grants deleted on each seed). */
   grantee: { id: string };
+  /** Members the fake Discord knows and the app does not: one is a player, the other is not. */
+  newcomer: { id: string; name: string };
+  stranger: { id: string; name: string };
+  /** The GM's drafts the Discord scenarios publish, made again on each seed. */
+  discordGames: Record<"journey" | "failure" | "direct", { slug: string; name: string }>;
+  /** The Discord categories their channels go to. */
+  discordCategories: { oneshot: string; campaign: string };
+  discordChannels: { posts: string; admin: string };
   /** A member with no session, renamed and marked inactive by the users scenario (reset on each seed). */
   member: { id: string; name: string; username: string };
 }
@@ -64,6 +72,26 @@ function sessionToken(data: Seed, profile: Profile): string {
   return claimToken(tokens, profile);
 }
 
+/** Give a browser the refresh cookie a Discord login would have set. */
+export async function logIn(
+  context: BrowserContext,
+  profile: Profile,
+  baseURL = "http://localhost:8100",
+): Promise<void> {
+  const data = seed();
+  await context.addCookies([
+    {
+      name: data.cookie.name,
+      value: sessionToken(data, profile),
+      domain: new URL(baseURL).hostname,
+      path: data.cookie.path,
+      httpOnly: true,
+      secure: data.cookie.secure,
+      sameSite: "Strict",
+    },
+  ]);
+}
+
 /**
  * `loggedIn` tests start with the player's refresh cookie, as after a Discord
  * login; `asGm` ones with the GM's, `asAdmin` ones with the admin's.
@@ -74,25 +102,13 @@ export const test = base.extend<{ loggedIn: boolean; asGm: boolean; asAdmin: boo
   asAdmin: [false, { option: true }],
   context: async ({ context, loggedIn, asGm, asAdmin, baseURL }, use) => {
     if (loggedIn || asGm || asAdmin) {
-      const data = seed();
-      const profile: Profile = asAdmin ? "admin" : asGm ? "gm" : "player";
-      await context.addCookies([
-        {
-          name: data.cookie.name,
-          value: sessionToken(data, profile),
-          domain: new URL(baseURL ?? "http://localhost:8100").hostname,
-          path: data.cookie.path,
-          httpOnly: true,
-          secure: data.cookie.secure,
-          sameSite: "Strict",
-        },
-      ]);
+      await logIn(context, asAdmin ? "admin" : asGm ? "gm" : "player", baseURL);
     }
     await use(context);
   },
 });
 
-export { expect };
+export { expect, type Browser, type Page };
 
 /** No WCAG 2.2 A/AA violation on the page as it is now (axe-core rules). */
 export async function expectAccessible(page: Page): Promise<void> {

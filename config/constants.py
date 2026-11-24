@@ -1,5 +1,6 @@
 """Application-wide constants and enumerations."""
 
+import os
 from datetime import timedelta
 
 # Game Types
@@ -149,6 +150,11 @@ EVENT_ACTIONS = (
 
 # Discord
 DISCORD_API_BASE_URL = "https://discord.com/api/v10"
+# The E2E stack's fake Discord (e2e/fake_discord/). Only honored with QM_E2E=1, so a
+# stray variable never sends the bot token elsewhere.
+E2E_DISCORD_URL = os.environ.get("QM_E2E_DISCORD_URL") if os.environ.get("QM_E2E") == "1" else None
+if E2E_DISCORD_URL:
+    DISCORD_API_BASE_URL = f"{E2E_DISCORD_URL}/api/v10"
 PLAYER_ROLE_PERMISSION = "563362270661696"
 GM_ROLE_PERMISSION = "2815265163693120"
 # (connect, read) timeout for every outbound Discord/CDN call, so a stalled
