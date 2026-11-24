@@ -5,7 +5,7 @@
  * to the game's page. A special event tints the border, the top gradient and
  * its badge with the event's colour.
  */
-import { computed, ref } from "vue";
+import { computed, ref, type StyleValue } from "vue";
 import { RouterLink } from "vue-router";
 
 import type { Schemas } from "@shared/api/client";
@@ -61,18 +61,46 @@ const image = ref(props.game.img || PLACEHOLDER);
 function useFallbackImage(): void {
   image.value = PLACEHOLDER;
 }
+
+const MAX_TILT = 10;
+const tilt = ref<StyleValue>();
+
+/** Tilt the card in 3D after the mouse: not on touch, nor under reduced motion. */
+function followMouse(event: PointerEvent): void {
+  if (event.pointerType !== "mouse") return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    tilt.value = undefined;
+    return;
+  }
+  // The wrapper does not rotate, so its box stays put while the card moves.
+  const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  const rotateX = (0.5 - (event.clientY - box.top) / box.height) * 2 * MAX_TILT;
+  const rotateY = ((event.clientX - box.left) / box.width - 0.5) * 2 * MAX_TILT;
+  tilt.value = {
+    transition: "transform 0.08s ease, box-shadow 0.15s ease",
+    transform: `rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale(1.02)`,
+    boxShadow: "0 20px 40px rgba(0, 0, 0, 0.18)",
+  };
+}
+
+function levelOut(): void {
+  if (!tilt.value) return;
+  tilt.value = { transition: "transform 0.4s ease, box-shadow 0.4s ease" };
+}
 </script>
 
 <template>
   <div
     class="col [perspective:1200px] [aspect-ratio:63/88] self-start shrink-0 w-[85vw] snap-start sm:w-auto"
     :data-game-id="game.slug"
+    @pointermove="followMouse"
+    @pointerleave="levelOut"
   >
     <RouterLink
       :to="`/annonces/${game.slug}/`"
       class="block no-underline overflow-hidden h-full rounded-2xl border-4 game-card shiny [transform-style:preserve-3d] shadow-md relative"
       :class="campaign ? 'border-campaign' : 'border-oneshot'"
-      :style="eventColor ? { borderColor: eventColor } : undefined"
+      :style="[eventColor ? { borderColor: eventColor } : undefined, tilt]"
     >
       <div
         v-if="ribbon"
