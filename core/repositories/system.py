@@ -3,6 +3,7 @@
 from sqlalchemy import ColumnElement, func
 
 from config.constants import (
+    FORMER_MEMBER_ID,
     GAME_STATUS_DRAFT,
     GAME_TYPE_CAMPAIGN,
     GAME_TYPE_ONESHOT,
@@ -76,6 +77,7 @@ class SystemRepository(BaseRepository[System]):
                 Game.system_id == system_id,
                 Game.status != GAME_STATUS_DRAFT,
                 User.name != USER_PLACEHOLDER_NAME,
+                User.id != FORMER_MEMBER_ID,
             )
             .distinct()
             .order_by(User.name)

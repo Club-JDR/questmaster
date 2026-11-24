@@ -2,6 +2,7 @@
 
 from typing import Optional
 
+from config.constants import FORMER_MEMBER_ID
 from core.models import User
 from core.repositories.base import BaseRepository
 
@@ -61,7 +62,7 @@ class UserRepository(BaseRepository[User]):
             List of user ID strings where not_player_as_of is set.
         """
         rows = self.session.query(User.id).filter(User.not_player_as_of.isnot(None)).all()
-        return [row[0] for row in rows]
+        return [row[0] for row in rows if row[0] != FORMER_MEMBER_ID]
 
     def update_fields(self, user_id: str, values: dict) -> None:
         """Apply a partial column update without loading the ORM object.

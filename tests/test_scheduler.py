@@ -340,5 +340,6 @@ class TestStartScheduler:
         assert jobs["drain_discord_outbox"]["executor"] == "outbox"
         assert jobs["drain_discord_outbox"]["seconds"] == OUTBOX_DRAIN_FREQUENCY_SECONDS
         assert "prune_discord_tasks" in jobs
+        assert jobs["purge_inactive_members"]["hours"] == 24
         assert jobs["refresh_missing_profiles"]["seconds"] == MISSING_PROFILE_REFRESH_SECONDS
         assert jobs["reconcile_game_access"]["hours"] == 24

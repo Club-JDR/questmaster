@@ -19,6 +19,7 @@ from config.constants import (
     DASHBOARD_STATS_CACHE_TIMEOUT,
     DASHBOARD_TOP_SYSTEMS,
     DEFAULT_AVATAR,
+    FORMER_MEMBER_ID,
     GAME_TYPE_CAMPAIGN,
     GAME_TYPE_ONESHOT,
     GAME_TYPES,
@@ -588,7 +589,7 @@ class StatsService:
         for g in games:
             n = len(g.sessions)
             counts[g.type] = counts.get(g.type, 0) + n
-            if g.gm and n:
+            if g.gm and n and g.gm_id != FORMER_MEMBER_ID:
                 gm_sessions[g.gm.name] += n
             if with_games and n:
                 system = g.system.name if g.system else "—"
@@ -615,7 +616,7 @@ class StatsService:
         gm_counter: Counter = Counter()
         gm_meta = {}
         for g in player_games:
-            if g.gm:
+            if g.gm and g.gm_id != FORMER_MEMBER_ID:
                 gm_counter[g.gm.id] += 1
                 gm_meta[g.gm.id] = g.gm
 

@@ -5,6 +5,7 @@ import re
 from datetime import datetime, timezone
 
 from config.constants import (
+    FORMER_MEMBER_ID,
     ONBOARDING_HINTS,
     USER_ACTIVITY_PRECISION,
     USER_PLACEHOLDER_NAME,
@@ -135,7 +136,8 @@ class UserService:
         """
         if not term or not term.strip():
             return []
-        return self.repo.paginate(page=1, per_page=limit, search=term.strip()).items
+        found = self.repo.paginate(page=1, per_page=limit, search=term.strip()).items
+        return [user for user in found if user.id != FORMER_MEMBER_ID]
 
     def resolve_input(self, value: str) -> User | None:
         """Resolve a Discord ID or a username/display name to a known user.

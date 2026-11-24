@@ -18,6 +18,7 @@ from config.constants import (
     CACHE_USER_PROFILE_TIMEOUT,
     DEFAULT_AVATAR,
     DISCORD_REQUEST_TIMEOUT,
+    FORMER_MEMBER_ID,
     USER_PLACEHOLDER_NAME,
 )
 from core.bot import get_bot
@@ -302,9 +303,9 @@ class User(db.Model, SerializableMixin):
         self.permissions = set()
 
         mode = _profile_lookup.get()
-        if get_bot() is None or mode is ProfileLookup.OFF:
+        if get_bot() is None or mode is ProfileLookup.OFF or self.id == FORMER_MEMBER_ID:
             # No Discord client in this process (e.g. the public site without a
-            # bot token), or lookups turned off: keep the stored profile.
+            # bot token), lookups turned off, or nobody to look up: keep the stored profile.
             self._keep_stored_profile()
             return
 

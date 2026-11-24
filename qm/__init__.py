@@ -18,7 +18,9 @@ from qm.api import create_api_blueprint
 from qm.api.errors import register_error_handlers
 from qm.cli import (
     clear_cache,
+    delete_member_command,
     drain_discord_outbox_command,
+    purge_inactive_members_command,
     reconcile_game_access_command,
     sync_discord_commands,
 )
@@ -79,6 +81,8 @@ def create_app():
     app.cli.add_command(clear_cache)
     app.cli.add_command(drain_discord_outbox_command)
     app.cli.add_command(reconcile_game_access_command)
+    app.cli.add_command(purge_inactive_members_command)
+    app.cli.add_command(delete_member_command)
     if app.config["E2E_MODE"]:
         from qm.e2e import e2e_seed
 

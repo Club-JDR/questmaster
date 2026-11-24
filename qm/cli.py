@@ -7,7 +7,7 @@ from flask import current_app
 from flask.cli import with_appcontext
 
 from config.constants import INFRACTION_SEVERITY_LABELS
-from core.exceptions import ValidationError
+from core.exceptions import NotFoundError, ValidationError
 from core.extensions import cache
 
 # Discord application-command definitions (type 1 = CHAT_INPUT, option type 3 = STRING,
@@ -342,3 +342,44 @@ def reconcile_game_access_command():
         f"unexplained overwrites: {report.extra}, skipped: {report.skipped}, "
         f"errors: {report.errors}."
     )
+
+
+@click.command("purge-inactive-members")
+@click.option(
+    "--apply", "apply_", is_flag=True, help="Delete them (they are only listed otherwise)."
+)
+@click.option("--force", is_flag=True, help="Delete although abnormally many are due.")
+@with_appcontext
+def purge_inactive_members_command(apply_: bool, force: bool):
+    """List the members inactive for three years, or delete their data (--apply).
+
+    Same deletion as the daily scheduler job, as many at a time.
+    """
+    from core.services.member_purge import MemberPurgeService
+
+    service = MemberPurgeService()
+    if apply_:
+        click.echo(f"Deleted: {service.purge(force=force)}.")
+        return
+    due = service.list_inactive()
+    for user_id, last in due:
+        click.echo(f"{user_id}  last active {last:%Y-%m-%d}")
+    click.echo(f"Due: {len(due)}.")
+
+
+@click.command("delete-member")
+@click.argument("user_id")
+@click.option("--apply", "apply_", is_flag=True, help="Delete them (only checked otherwise).")
+@with_appcontext
+def delete_member_command(user_id: str, apply_: bool):
+    """Delete the data of member USER_ID (a Discord id), on their request.
+
+    Same deletion as the inactivity purge: their infractions and archived games stay.
+    """
+    from core.services.member_purge import MemberPurgeService
+
+    try:
+        MemberPurgeService().delete_member(user_id, dry_run=not apply_)
+    except (NotFoundError, ValidationError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo("Deleted." if apply_ else "Can be deleted: run again with --apply.")

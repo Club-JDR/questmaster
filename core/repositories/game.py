@@ -5,7 +5,7 @@ from typing import Optional
 from sqlalchemy import and_, case, false, func, or_
 from sqlalchemy.orm import joinedload, selectinload, subqueryload
 
-from config.constants import GAME_STATUS_DRAFT
+from config.constants import FORMER_MEMBER_ID, GAME_STATUS_DRAFT
 from core.models import Game, GameEvent, GameViewer, User
 from core.repositories.base import BaseRepository, Pagination, paginate_query
 from core.utils.timezone import now_utc
@@ -385,6 +385,7 @@ class GameRepository(BaseRepository[Game]):
             self.session.query(User, func.count(Game.id).label("total"))
             .join(Game, Game.gm_id == User.id)
             .filter(
+                User.id != FORMER_MEMBER_ID,
                 Game.special_event_id == event_id,
                 Game.trophies_awarded.is_(True),
             )

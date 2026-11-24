@@ -375,3 +375,19 @@ Redis: one button per named target (`systems`, `vtts`, `club-stats`, `badges`, `
 DB fix that bypassed a service's own invalidation, or during debugging. Backed by the same
 dispatch table as `flask clear-cache` (`POST /api/v1/settings/cache/clear/`) — see [CLI Commands](architecture/cli.md#clear-cache-targets)
 for what each target clears.
+
+## Inactive members
+
+A daily job deletes the data of the members inactive for **three years**, as the privacy page says. Activity is
+the latest of their logins and slash commands, the games and sessions they run or play (future ones included), what
+they follow, the events recorded about them and their infractions. A member never seen since 2.0 counts from the day
+they left the Discord server, or else from the job's first run. Nobody with an open or closed game is deleted.
+
+Deleted: profile, sign-ups, badges, interests, follows, preferences, permissions, drafts. Their **infractions stay**, under their
+Discord id (a member coming back finds them again), and their archived games stay, run by "Ancien membre", at an address without their username.
+
+At most 20 members are deleted a day. If more than 50 are due, none is and a critical log says so: check the list with
+`flask purge-inactive-members`, then `--apply --force`.
+
+**On request**: `flask delete-member <Discord id>` checks that a member can be deleted (no open or closed game), and
+deletes them with `--apply`. They must also leave the Discord server, or their next login creates a new account.

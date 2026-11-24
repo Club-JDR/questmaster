@@ -118,12 +118,13 @@ def UserFactory(session, **overrides):
     Args:
         session: The SQLAlchemy session.
         **overrides: Any User column values to override.
-            Supports ``not_player_as_of`` which is set after construction.
+            Supports ``not_player_as_of`` and ``last_seen_at``, set after construction.
 
     Returns:
         A flushed User instance.
     """
     not_player_as_of = overrides.pop("not_player_as_of", None)
+    last_seen_at = overrides.pop("last_seen_at", None)
     uid = _unique_id()
     defaults = {
         "id": _unique_discord_id(),
@@ -134,6 +135,7 @@ def UserFactory(session, **overrides):
     user = User(**defaults)
     if not_player_as_of is not None:
         user.not_player_as_of = not_player_as_of
+    user.last_seen_at = last_seen_at
     session.add(user)
     session.flush()
     return user

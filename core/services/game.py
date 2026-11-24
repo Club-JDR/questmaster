@@ -1298,15 +1298,24 @@ class GameService:
                 details={"status": game.status},
             )
         affected = [game.gm_id, *(p.id for p in game.players)]
+        game_id = game.id
+        self.delete_draft(game)
+        db.session.commit()
+        logger.info(f"Game {game_id} has been deleted.")
+        self._invalidate_dashboard_stats(*affected)
+
+    def delete_draft(self, game: Game) -> None:
+        """Delete a draft and what refers to it, in the caller's transaction.
+
+        Args:
+            game: The draft.
+        """
         game.players = []
         self.viewer_repo.delete_for_game(game.id)
         for session in list(game.sessions):
             db.session.delete(session)
         db.session.flush()
         self.repo.delete_by_id(game.id)
-        db.session.commit()
-        logger.info(f"Game {game.id} has been deleted.")
-        self._invalidate_dashboard_stats(*affected)
 
     def register_player(
         self,

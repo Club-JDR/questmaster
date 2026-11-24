@@ -348,6 +348,28 @@ def prune_api_refresh_tokens(app):
             app.logger.warning(f"[Scheduler] API refresh token pruning failed: {e}")
 
 
+def purge_inactive_members(app):
+    """Daily: delete the data of the members inactive for three years.
+
+    Args:
+        app: Flask application instance for context.
+    """
+    from core.exceptions import ValidationError
+    from core.services.member_purge import MemberPurgeService
+
+    with app.app_context():
+        try:
+            deleted = MemberPurgeService().purge()
+            app.logger.info(f"[Scheduler] Deleted {deleted} inactive member(s)")
+        except ValidationError as e:
+            app.logger.critical(
+                f"[Scheduler] Inactive members not deleted: {e} "
+                "See `flask purge-inactive-members`."
+            )
+        except Exception as e:
+            app.logger.warning(f"[Scheduler] Inactive member purge failed: {e}")
+
+
 def start_scheduler(app):
     """Initialize and start the APScheduler background scheduler.
 
@@ -420,6 +442,7 @@ def start_scheduler(app):
         ("prune_discord_tasks", prune_discord_tasks, 24),
         ("reconcile_game_access", reconcile_game_access, 24),
         ("prune_api_refresh_tokens", prune_api_refresh_tokens, 24),
+        ("purge_inactive_members", purge_inactive_members, 24),
     ]
     for job_id, func, hours in long_jobs:
         scheduler.add_job(
