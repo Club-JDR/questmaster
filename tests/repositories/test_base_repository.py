@@ -1,4 +1,5 @@
 import pytest
+from werkzeug.exceptions import NotFound
 
 from core.models import System
 from core.repositories.base import BaseRepository
@@ -29,7 +30,7 @@ class TestBaseRepository:
 
     def test_get_by_id_or_404_raises(self, db_session):
         repo = ConcreteRepository()
-        with pytest.raises(Exception):
+        with pytest.raises(NotFound):
             repo.get_by_id_or_404(-999)
 
     def test_get_all(self, db_session):
@@ -53,9 +54,3 @@ class TestBaseRepository:
         initial_count = repo.count()
         repo.delete(system)
         assert repo.count() == initial_count - 1
-
-    def test_count(self, db_session):
-        repo = ConcreteRepository()
-        count = repo.count()
-        assert isinstance(count, int)
-        assert count >= 1

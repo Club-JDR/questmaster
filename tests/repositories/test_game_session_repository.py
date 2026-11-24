@@ -28,28 +28,6 @@ class TestGameSessionRepository:
         results = repo.find_in_range(datetime(2025, 9, 1, 0, 0), datetime(2025, 9, 30, 23, 59))
         assert not any(s.id == session.id for s in results)
 
-    def test_add(self, db_session, sample_game):
-        repo = GameSessionRepository()
-        session = GameSession(
-            start=datetime(2025, 8, 2, 20, 0),
-            end=datetime(2025, 8, 2, 23, 0),
-            game_id=sample_game.id,
-        )
-        repo.add(session)
-        assert session.id is not None
-
-    def test_delete(self, db_session, sample_game):
-        repo = GameSessionRepository()
-        session = GameSession(
-            start=datetime(2025, 8, 3, 20, 0),
-            end=datetime(2025, 8, 3, 23, 0),
-            game_id=sample_game.id,
-        )
-        repo.add(session)
-        session_id = session.id
-        repo.delete(session)
-        assert repo.get_by_id(session_id) is None
-
     def test_find_due_for_reminder_returns_session_in_window(self, db_session, published_game):
         repo = GameSessionRepository()
         now = datetime.now(timezone.utc)

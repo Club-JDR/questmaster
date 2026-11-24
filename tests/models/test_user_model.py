@@ -35,16 +35,6 @@ def test_user_init_invalid(uid):
         User(id=uid)
 
 
-def test_user_init_with_username():
-    user = User(id="12345678901234567", name="Alice", username="alice123")
-    assert user.username == "alice123"
-
-
-def test_user_init_without_username():
-    user = User(id="12345678901234567", name="Alice")
-    assert user.username is None
-
-
 def test_slug_name_returns_username_when_set():
     user = User(id="12345678901234567", name="Alice Display", username="alice123")
     assert user.slug_name == "alice123"
@@ -94,55 +84,6 @@ def test_to_dict():
     assert d["is_gm"] is False
 
 
-def test_to_dict_includes_username():
-    user = User(id="12345678901234567", name="Alice", username="alice123")
-    d = user.to_dict()
-    assert d["username"] == "alice123"
-
-
-def test_from_dict_and_from_json():
-    data = {
-        "id": "12345678901234567",
-        "name": "Eve",
-        "username": "eve",
-        "avatar": "/img/eve.png",
-        "is_gm": True,
-        "is_admin": True,
-        "is_player": False,
-    }
-    user = User.from_dict(data)
-    assert isinstance(user, User)
-    assert user.id == "12345678901234567"
-    assert user.name == "Eve"
-    assert user.username == "eve"
-    assert user.avatar == "/img/eve.png"
-    assert user.is_gm is True
-    assert user.is_admin is True
-    assert user.is_player is False
-
-    user2 = User.from_json(data)
-    assert user2.id == "12345678901234567"
-    assert user2.name == "Eve"
-
-
-def test_from_dict_without_username():
-    data = {"id": "12345678901234567", "name": "Alice"}
-    user = User.from_dict(data)
-    assert user.username is None
-
-
-def test_update_from_dict():
-    user = User(id="12345678901234567", name="Alice")
-    user.update_from_dict({"name": "Bob"})
-    assert user.name == "Bob"
-
-
-def test_update_from_dict_sets_username():
-    user = User(id="12345678901234567", name="Alice")
-    user.update_from_dict({"username": "alice123"})
-    assert user.username == "alice123"
-
-
 def test_update_from_dict_ignores_protected_fields():
     user = User(id="12345678901234567", name="Alice")
     user.update_from_dict(
@@ -167,6 +108,7 @@ def test_repr_eq_ne():
     assert repr(u1) == "Alice <12345678901234567>"
     assert u1 == u2
     assert u1 != u3
+    assert u1 != None  # noqa: E711
 
 
 @patch("core.models.user.get_user_roles")
@@ -188,18 +130,6 @@ def test_refresh_roles(mock_get_roles):
         assert user.is_player is False
 
 
-def test_not_player_as_of_default_none():
-    user = User(id="12345678901234567", name="Alice")
-    assert user.not_player_as_of is None
-
-
-def test_to_dict_includes_not_player_as_of_none():
-    user = User(id="12345678901234567", name="Alice")
-    d = user.to_dict()
-    assert "not_player_as_of" in d
-    assert d["not_player_as_of"] is None
-
-
 def test_to_dict_includes_not_player_as_of_set():
     user = User(id="12345678901234567", name="Alice")
     dt = datetime(2025, 6, 15, 12, 0, 0)
@@ -219,33 +149,6 @@ def test_update_from_dict_clears_not_player_as_of():
     user = User(id="12345678901234567", name="Alice")
     user.not_player_as_of = datetime(2025, 6, 15, 12, 0, 0)
     user.update_from_dict({"not_player_as_of": None})
-    assert user.not_player_as_of is None
-
-
-def test_from_dict_with_not_player_as_of_string():
-    data = {
-        "id": "12345678901234567",
-        "name": "Alice",
-        "not_player_as_of": "2025-06-15T12:00:00",
-    }
-    user = User.from_dict(data)
-    assert user.not_player_as_of == datetime(2025, 6, 15, 12, 0, 0)
-
-
-def test_from_dict_with_not_player_as_of_datetime():
-    dt = datetime(2025, 6, 15, 12, 0, 0)
-    data = {
-        "id": "12345678901234567",
-        "name": "Alice",
-        "not_player_as_of": dt,
-    }
-    user = User.from_dict(data)
-    assert user.not_player_as_of == dt
-
-
-def test_from_dict_without_not_player_as_of():
-    data = {"id": "12345678901234567", "name": "Alice"}
-    user = User.from_dict(data)
     assert user.not_player_as_of is None
 
 

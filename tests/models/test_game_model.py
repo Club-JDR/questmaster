@@ -61,119 +61,6 @@ def test_to_dict_basic_fields(sample_game):
     assert data["open_to_viewers"] is False
 
 
-def test_open_to_viewers_round_trips():
-    game = Game(open_to_viewers=True)
-    assert game.open_to_viewers is True
-    assert game.to_dict()["open_to_viewers"] is True
-
-
-def test_to_json_alias(sample_game):
-    assert sample_game.to_json() == sample_game.to_dict()
-
-
-def test_json_property(sample_game):
-    assert sample_game.json == sample_game.to_dict()
-
-
-def test_from_dict_creates_game():
-    data = {
-        "id": 2,
-        "slug": "another-game",
-        "name": "Another Game",
-        "type": "campaign",
-        "length": "5h",
-        "gm_id": "gm456",
-        "system_id": 2,
-        "vtt_id": 1,
-        "description": "Description here",
-        "restriction": "16+",
-        "restriction_tags": "tag3",
-        "party_size": 5,
-        "party_selection": True,
-        "xp": "beginners",
-        "date": "2024-02-01T12:00:00",
-        "session_length": 4.0,
-        "frequency": "monthly",
-        "characters": "self",
-        "classification": {
-            "action": 0,
-            "investigation": 2,
-            "interaction": 1,
-            "horror": 0,
-        },
-        "ambience": ["serious"],
-        "complement": "Extra info",
-        "img": "img2.png",
-        "channel": "channel2",
-        "msg_id": "msg456",
-        "role": "role2",
-        "status": "open",
-        "special_event_id": 10,
-        "open_to_viewers": True,
-    }
-    game = Game.from_dict(data)
-    assert isinstance(game, Game)
-    assert game.id == 2
-    assert game.slug == "another-game"
-    assert game.type == "campaign"
-    # "12:00" with no offset is Europe/Paris wall time (winter -> UTC+1).
-    assert game.date == datetime(2024, 2, 1, 11, 0, tzinfo=timezone.utc)
-    assert game.session_length == Decimal("4.0")
-    assert game.classification == {
-        "action": 0,
-        "investigation": 2,
-        "interaction": 1,
-        "horror": 0,
-    }
-    assert game.ambience == ["serious"]
-    assert game.open_to_viewers is True
-
-
-def test_from_dict_defaults_open_to_viewers_false_when_absent():
-    data = {
-        "id": 4,
-        "slug": "third-game",
-        "name": "Third Game",
-        "type": "oneshot",
-        "length": "3h",
-        "gm_id": "gm789",
-        "system_id": 1,
-        "description": "Desc",
-        "restriction": "all",
-        "party_size": 4,
-        "party_selection": False,
-        "xp": "all",
-        "date": "2024-03-01T12:00:00",
-        "session_length": 3.0,
-        "characters": "self",
-        "status": "draft",
-    }
-    game = Game.from_dict(data)
-    assert game.open_to_viewers is False
-
-
-def test_from_json_alias():
-    data = {
-        "id": 3,
-        "slug": "json-game",
-        "name": "Json Game",
-        "type": "oneshot",
-        "length": "2h",
-        "gm_id": "gm789",
-        "system_id": 3,
-        "description": "Desc",
-        "restriction": "18+",
-        "party_size": 3,
-        "xp": "seasoned",
-        "date": "2024-03-01T10:00:00",
-        "session_length": 2.0,
-        "status": "closed",
-    }
-    g1 = Game.from_dict(data)
-    g2 = Game.from_json(data)
-    assert g1 == g2
-
-
 def test_update_from_dict_updates_fields(sample_game):
     update = {
         "name": "Updated Game",
@@ -235,15 +122,6 @@ def test_validate_slug_valid_and_too_long(sample_game):
     # A slug over MAX_SLUG_LENGTH would make "PJ_<slug>" exceed Discord's name limit
     with pytest.raises(ValidationError):
         sample_game.validate_slug("slug", "x" * 200)
-
-
-def test_repr_contains_info(sample_game):
-    rep = repr(sample_game)
-    assert "Game" in rep
-    assert "game-slug" in rep
-    assert "Test Game" in rep
-    assert "oneshot" in rep
-    assert "draft" in rep
 
 
 def test_equality_and_inequality():

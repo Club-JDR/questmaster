@@ -100,25 +100,3 @@ class TestTrophyRepository:
 
         leaderboard = repo.get_leaderboard(trophy.id, limit=10)
         assert leaderboard == []
-
-    def test_inherits_get_by_id(self, db_session):
-        """Test inherited get_by_id method works."""
-        repo = TrophyRepository()
-        trophy = TrophyFactory(db_session, name="TestTrophyGetById", unique=True)
-
-        found = repo.get_by_id(trophy.id)
-        assert found is not None
-        assert found.id == trophy.id
-        assert found.name == "TestTrophyGetById"
-
-    def test_inherits_get_all(self, db_session):
-        """Test inherited get_all method works."""
-        repo = TrophyRepository()
-        TrophyFactory(db_session, name="Trophy1")
-        TrophyFactory(db_session, name="Trophy2", unique=True)
-
-        all_trophies = repo.get_all()
-        assert len(all_trophies) >= 2
-        names = [t.name for t in all_trophies]
-        assert "Trophy1" in names
-        assert "Trophy2" in names

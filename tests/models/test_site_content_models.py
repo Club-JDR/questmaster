@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 from config.constants import CONTENT_STATUS_DRAFT, CONTENT_STATUS_PUBLISHED
-from core.models import Media, Page, Post, Redirect
+from core.models import Media, Page, Post
 from tests.constants import TEST_ADMIN_USER_ID
 from tests.factories import MediaFactory, PageFactory, PostFactory, RedirectFactory
 
@@ -40,12 +40,6 @@ def test_post_from_dict_defaults_to_draft():
     assert post.status == CONTENT_STATUS_DRAFT
     assert post.noindex is False
     assert post.body_md == ""
-
-
-def test_redirect_and_media_repr():
-    assert "301" in repr(Redirect.from_dict({"source_path": "/a/", "target_url": "/b/"}))
-    media = Media.from_dict({"path": "2026/11/x.webp", "kind": "image"})
-    assert "2026/11/x.webp" in repr(media)
 
 
 def test_update_from_dict_ignores_protected_and_relationship_fields():

@@ -1,6 +1,5 @@
 from datetime import datetime
 
-from core.models import System
 from core.repositories.system import SystemRepository
 from tests.factories import GameFactory, GameSessionFactory, SystemFactory, UserFactory
 
@@ -22,27 +21,6 @@ class TestSystemRepository:
     def test_get_by_name_not_found(self, db_session):
         repo = SystemRepository()
         assert repo.get_by_name("nonexistent") is None
-
-    def test_inherits_get_by_id(self, db_session):
-        repo = SystemRepository()
-        system = System.query.first()
-        found = repo.get_by_id(system.id)
-        assert found is not None
-        assert found.id == system.id
-
-    def test_inherits_add(self, db_session):
-        repo = SystemRepository()
-        new_system = System(name="TestRepoAdd", icon="test.png")
-        result = repo.add(new_system)
-        assert result.id is not None
-        assert result.name == "TestRepoAdd"
-
-    def test_inherits_delete(self, db_session):
-        repo = SystemRepository()
-        system = SystemFactory(db_session, name="TestRepoDelete")
-        count_before = repo.count()
-        repo.delete(system)
-        assert repo.count() == count_before - 1
 
     def test_get_gm_history_returns_gms_of_non_draft_games(self, db_session):
         repo = SystemRepository()

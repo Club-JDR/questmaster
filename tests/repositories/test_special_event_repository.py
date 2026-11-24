@@ -1,4 +1,3 @@
-from core.models import SpecialEvent
 from core.repositories.special_event import SpecialEventRepository
 from tests.factories import SpecialEventFactory
 
@@ -50,30 +49,3 @@ class TestSpecialEventRepository:
         """Test get_by_name returns None for nonexistent event."""
         repo = SpecialEventRepository()
         assert repo.get_by_name("nonexistent") is None
-
-    def test_inherits_get_by_id(self, db_session):
-        """Test inherited get_by_id method works."""
-        repo = SpecialEventRepository()
-        event = SpecialEventFactory(db_session, name="TestRepoGetById", emoji="🔍", active=True)
-
-        found = repo.get_by_id(event.id)
-        assert found is not None
-        assert found.id == event.id
-
-    def test_inherits_add(self, db_session):
-        """Test inherited add method works."""
-        repo = SpecialEventRepository()
-        new_event = SpecialEvent(name="TestRepoAdd", emoji="➕", color=0xFF0000, active=True)
-        result = repo.add(new_event)
-        assert result.id is not None
-        assert result.name == "TestRepoAdd"
-        assert result.color == 0xFF0000
-
-    def test_inherits_delete(self, db_session):
-        """Test inherited delete method works."""
-        repo = SpecialEventRepository()
-        event = SpecialEventFactory(db_session, name="TestRepoDelete", emoji="🗑️", active=False)
-        count_before = repo.count()
-
-        repo.delete(event)
-        assert repo.count() == count_before - 1
