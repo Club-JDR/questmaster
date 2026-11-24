@@ -8,7 +8,7 @@ response is the updated game with its relationships.
 from flask import Blueprint, g, jsonify
 
 from core.services.game import GameService
-from qm.api.access import ensure_game_editor
+from qm.api.access import ensure_game_editor, ensure_game_visible
 from qm.api.auth import api_login_required, load_current_user
 from qm.api.games import game_detail
 
@@ -74,6 +74,7 @@ def follow(slug):
         ValidationError: The game is not open to viewers, or the caller is its GM
             or a registered player.
     """
+    ensure_game_visible(game_service.get_by_slug(slug), load_current_user())
     return _game_response(game_service.follow(slug, g.current_user["sub"]))
 
 
@@ -88,6 +89,7 @@ def unfollow(slug):
     Returns:
         The game, HTTP 200.
     """
+    ensure_game_visible(game_service.get_by_slug(slug), load_current_user())
     return _game_response(game_service.unfollow(slug, g.current_user["sub"]))
 
 

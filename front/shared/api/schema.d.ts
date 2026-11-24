@@ -453,7 +453,10 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        /** Delete a game */
+        /**
+         * Delete a draft
+         * @description A published game is archived instead (400 `INVALID_STATUS`).
+         */
         delete: {
             parameters: {
                 query?: never;

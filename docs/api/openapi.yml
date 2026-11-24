@@ -3682,7 +3682,8 @@ paths:
           $ref: "#/components/responses/GameDetail"
 
     delete:
-      summary: Delete a game
+      summary: Delete a draft
+      description: A published game is archived instead (400 `INVALID_STATUS`).
       tags: [Games]
       parameters:
         - in: path

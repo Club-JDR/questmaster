@@ -11,7 +11,7 @@ from core.services.trophy import TrophyService
 from core.services.user import UserService
 from qm.api.access import ensure_gm
 from qm.api.auth import api_login_required, api_permission_required, load_current_user
-from qm.api.games import form_defaults_json
+from qm.api.games import form_defaults_json, search_payload
 from qm.api.pagination import paginated_response, parse_pagination_args
 from qm.api.schemas import admin_user_schema, load_json_body, preferences_schema
 
@@ -121,12 +121,7 @@ def get_my_games():
     if game_type:
         filters["game_type"] = game_type
 
-    user_payload = {
-        "user_id": user_id,
-        "is_admin": g.current_user.get("is_admin", False),
-    }
-
-    result = game_service.search(filters, page, per_page, user_payload)
+    result = game_service.search(filters, page, per_page, search_payload(status))
     game_service.load_history(result.items)
     return paginated_response(
         [game.to_dict(include_relationships=True) for game in result.items],
@@ -161,12 +156,7 @@ def get_my_gm_games():
     if game_type:
         filters["game_type"] = game_type
 
-    user_payload = {
-        "user_id": user_id,
-        "is_admin": g.current_user.get("is_admin", False),
-    }
-
-    result = game_service.search(filters, page, per_page, user_payload)
+    result = game_service.search(filters, page, per_page, search_payload(status))
     game_service.load_history(result.items)
     return paginated_response(
         [game.to_dict(include_relationships=True) for game in result.items],

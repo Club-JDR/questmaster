@@ -355,6 +355,9 @@ def _safe_next(target: str | None) -> str:
     """
     if not target or not target.startswith("/") or target.startswith("//") or "\\" in target:
         return "/"
+    # Browsers drop tabs and newlines: "/\t/host" would lead to "//host".
+    if not target.isprintable():
+        return "/"
     return target
 
 

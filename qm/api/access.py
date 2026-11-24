@@ -5,12 +5,12 @@ Pure checks on an already-loaded game and user (with live roles from
 service instance, so tests can patch that module's ``game_service``.
 """
 
-from core.exceptions import UnauthorizedError
+from core.exceptions import NotFoundError, UnauthorizedError
 from core.models import Game, User
 
 
 def ensure_game_editor(game: Game, user: User) -> None:
-    """Ensure a user may manage a game: its GM or any admin (as the Jinja views).
+    """Ensure a user may manage a game: its GM or any admin.
 
     Args:
         game: The game.
@@ -50,6 +50,20 @@ def can_manage_game(game: Game, user: User | None) -> bool:
         True for the game's GM and for admins.
     """
     return user is not None and (game.gm_id == user.id or user.is_admin)
+
+
+def ensure_game_visible(game: Game, user: User | None) -> None:
+    """Ensure a user may see a game: a draft is its GM's and the admins'.
+
+    Args:
+        game: The game.
+        user: The authenticated user with live roles, or None (anonymous).
+
+    Raises:
+        NotFoundError: For someone else's draft, as if it did not exist.
+    """
+    if game.status == "draft" and not can_manage_game(game, user):
+        raise NotFoundError("Game not found", resource_type="Game", resource_id=game.slug)
 
 
 def is_game_participant(game: Game, user: User | None) -> bool:

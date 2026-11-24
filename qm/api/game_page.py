@@ -1,7 +1,7 @@
 """The game page's endpoints: its public read model, the report and the GM's notification.
 
 ``GET /games/<slug>/page/`` is what the game details page shows, readable by
-anyone like the Jinja page was: users as public users, the Markdown rendered
+anyone: users as public users, the Markdown rendered
 server-side, each person's experience with the game's system, and the Discord
 channel link for the people who may open it. Drafts stay their GM's and the
 admins'. ``GameDetail`` (``GET /games/<slug>/``) stays the full, members-only
@@ -10,16 +10,15 @@ representation the write endpoints answer with.
 
 from flask import Blueprint, g, jsonify
 
-from core.exceptions import NotFoundError
 from core.models import Game, User
 from core.services.game import GameService
 from core.services.setting import SettingsService
 from core.services.system import SystemService
 from core.web.markdown import render_markdown
 from qm.api.access import (
-    can_manage_game,
     ensure_game_editor,
     ensure_game_participant,
+    ensure_game_visible,
     is_game_participant,
 )
 from qm.api.auth import api_login_optional, api_login_required, load_current_user
@@ -101,8 +100,7 @@ def get_game_page(slug):
     """
     user = load_current_user() if g.current_user else None
     game = game_service.get_by_slug(slug)
-    if game.status == "draft" and not can_manage_game(game, user):
-        raise NotFoundError("Game not found", resource_type="Game", resource_id=slug)
+    ensure_game_visible(game, user)
     return jsonify(game_page(game, user))
 
 

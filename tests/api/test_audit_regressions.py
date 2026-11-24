@@ -1,0 +1,84 @@
+"""Findings of the pre-2.0 audit, at the HTTP level."""
+
+import pytest
+
+from qm.api.auth import _safe_next
+from tests.api.conftest import make_jwt_token
+from tests.constants import TEST_GM_USER_ID, TEST_REGULAR_USER_ID
+from tests.factories import GameFactory
+
+
+@pytest.fixture
+def draft(db_session, mock_discord_lookups):
+    game = GameFactory(db_session, status="draft", gm_id=TEST_GM_USER_ID, open_to_viewers=True)
+    db_session.commit()
+    return game
+
+
+@pytest.fixture
+def gm(test_app):
+    return {"Authorization": f"Bearer {make_jwt_token(test_app, TEST_GM_USER_ID, is_gm=True)}"}
+
+
+@pytest.mark.parametrize(
+    "target", ["//evil.com", "/\\evil.com", "/\t/evil.com", "/\n/evil.com", "https://evil.com", ""]
+)
+def test_the_login_only_leads_back_to_the_app(target):
+    assert _safe_next(target) == "/"
+
+
+def test_the_login_keeps_a_local_page():
+    assert _safe_next("/annonces/?name=été") == "/annonces/?name=été"
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [("get", ""), ("get", "sessions/"), ("post", "follow/"), ("post", "unfollow/")],
+)
+def test_a_draft_is_its_gm_s(api_client, draft, gm, auth_headers_user, method, path):
+    url = f"/api/v1/games/{draft.slug}/{path}"
+    assert getattr(api_client, method)(url, headers=auth_headers_user).status_code == 404
+    assert getattr(api_client, method)(url, headers=gm).status_code != 404
+
+
+@pytest.mark.parametrize("path", ["/api/v1/games/", "/api/v1/users/me/games/"])
+def test_drafts_are_listed_by_live_roles_not_the_token_s(api_client, test_app, draft, path):
+    stale = make_jwt_token(test_app, TEST_REGULAR_USER_ID, is_admin=True)
+    response = api_client.get(f"{path}?status=draft", headers={"Authorization": f"Bearer {stale}"})
+    assert response.get_json()["items"] == []
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "status=bogus",
+        "type=bogus",
+        "page=999999999999999999999",
+        "system_id=99999999999999",
+        "name=%00",
+    ],
+)
+def test_a_value_the_database_refuses_is_a_400(api_client, db_session, query):
+    assert api_client.get(f"/api/v1/games/?{query}").status_code == 400
+
+
+def test_an_unknown_system_is_a_409(api_client, draft, gm):
+    response = api_client.patch(
+        f"/api/v1/games/{draft.slug}/", json={"system_id": 99999999}, headers=gm
+    )
+    assert (response.status_code, response.get_json()["code"]) == (409, "CONFLICT")
+
+
+def test_a_draft_with_players_can_be_deleted(api_client, db_session, draft, gm, regular_user):
+    draft.players.append(regular_user)
+    db_session.commit()
+    url = f"/api/v1/games/{draft.slug}/"
+    assert api_client.delete(url, headers=gm).status_code == 204
+
+
+@pytest.mark.parametrize("status", ["open", "closed", "archived"])
+def test_only_a_draft_can_be_deleted(api_client, db_session, draft, gm, status):
+    draft.status = status
+    db_session.commit()
+    response = api_client.delete(f"/api/v1/games/{draft.slug}/", headers=gm)
+    assert (response.status_code, response.get_json()["code"]) == (400, "INVALID_STATUS")

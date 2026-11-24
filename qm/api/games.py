@@ -6,7 +6,7 @@ from marshmallow import ValidationError as MarshmallowValidationError
 from core.exceptions import UnauthorizedError, ValidationError
 from core.services.game import GameService
 from core.services.setting import SettingsService
-from qm.api.access import ensure_game_editor
+from qm.api.access import ensure_game_editor, ensure_game_visible
 from qm.api.auth import api_login_optional, api_login_required, load_current_user
 from qm.api.pagination import paginated_response, parse_pagination_args
 from qm.api.schemas import game_schema
@@ -58,6 +58,22 @@ def game_card(game) -> dict:
         "player_count": len(game.players),
         "display_date": game_service.display_date(game).isoformat(),
     }
+
+
+def search_payload(status: list[str]) -> dict | None:
+    """Who is searching games, for the drafts they may see.
+
+    Args:
+        status: The statuses asked for.
+
+    Returns:
+        ``user_id`` and ``is_admin`` (read live, only when drafts are asked
+        for), or None (anonymous).
+    """
+    if not g.current_user:
+        return None
+    is_admin = "draft" in status and load_current_user().is_admin
+    return {"user_id": g.current_user["sub"], "is_admin": is_admin}
 
 
 def form_defaults_json(defaults: dict) -> dict:
@@ -165,7 +181,7 @@ def _clean_to_service_data(clean: dict) -> dict:
 def list_games():
     """List games with filtering and pagination.
 
-    Public, like the Jinja game list: anonymous callers see the published
+    Public: anonymous callers see the published
     games (drafts need their GM's or an admin's token).
 
     Query parameters:
@@ -221,17 +237,7 @@ def list_games():
     if request.args.get("special_event_id"):
         filters["special_event_id"] = request.args.get("special_event_id", type=int)
 
-    # Map JWT claims to the user_payload format expected by the repository
-    user_payload = (
-        {
-            "user_id": g.current_user["sub"],
-            "is_admin": g.current_user.get("is_admin", False),
-        }
-        if g.current_user
-        else None
-    )
-
-    result = game_service.search(filters, page, per_page, user_payload)
+    result = game_service.search(filters, page, per_page, search_payload(status))
     return paginated_response(
         [game_card(game) for game in result.items], result.total, page, per_page
     )
@@ -252,6 +258,7 @@ def get_game(slug):
         NotFoundError: If game does not exist.
     """
     game = game_service.get_by_slug(slug)
+    ensure_game_visible(game, load_current_user())
     return jsonify(game_detail(game, game_service))
 
 
@@ -270,6 +277,7 @@ def list_game_sessions(slug):
         NotFoundError: If game does not exist.
     """
     game = game_service.get_by_slug(slug)
+    ensure_game_visible(game, load_current_user())
     return jsonify([s.to_dict() for s in game.sessions])
 
 
@@ -408,7 +416,7 @@ def get_branch_defaults(slug):
 @games_bp.route("/games/<slug>/", methods=["DELETE"])
 @api_login_required
 def delete_game(slug):
-    """Permanently delete a game.
+    """Permanently delete a draft (a published game is archived instead).
 
     Args:
         slug: URL-safe game identifier.

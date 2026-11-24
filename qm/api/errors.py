@@ -8,9 +8,11 @@ route (404) or no method (405) included: the app serves no page.
 import logging
 
 from flask import Flask, jsonify
+from sqlalchemy.exc import DataError, IntegrityError
 from werkzeug.exceptions import HTTPException, InternalServerError
 
 from core.exceptions import DatabaseError, DiscordAPIError, QuestMasterError
+from core.extensions import db
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +68,34 @@ def handle_database_error(exc: DatabaseError):
     return jsonify({"error": "Internal server error", "code": "DATABASE_ERROR"}), 500
 
 
+def handle_data_error(exc: DataError):
+    """Answer a value the database cannot hold (unknown enum, NUL, huge number) with a 400.
+
+    Args:
+        exc: The database's refusal.
+
+    Returns:
+        Tuple of (JSON response, 400).
+    """
+    db.session.rollback()
+    logger.info("Value refused by the database: %s", type(exc.orig).__name__)
+    return jsonify({"error": "Invalid value", "code": "VALIDATION_ERROR"}), 400
+
+
+def handle_integrity_error(exc: IntegrityError):
+    """Answer a reference to a missing row, or a duplicate, with a 409.
+
+    Args:
+        exc: The database's refusal.
+
+    Returns:
+        Tuple of (JSON response, 409).
+    """
+    db.session.rollback()
+    logger.warning("Integrity error: %s", exc.orig)
+    return jsonify({"error": "Conflicting data", "code": "CONFLICT"}), 409
+
+
 def handle_questmaster_error(exc: QuestMasterError):
     """Answer a domain error with its own message, code and HTTP status.
 
@@ -116,6 +146,8 @@ def register_error_handlers(app: Flask) -> None:
     """
     app.register_error_handler(DiscordAPIError, handle_discord_api_error)
     app.register_error_handler(DatabaseError, handle_database_error)
+    app.register_error_handler(DataError, handle_data_error)
+    app.register_error_handler(IntegrityError, handle_integrity_error)
     app.register_error_handler(QuestMasterError, handle_questmaster_error)
     app.register_error_handler(HTTPException, handle_http_exception)
     app.register_error_handler(InternalServerError, handle_server_error)
