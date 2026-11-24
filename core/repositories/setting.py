@@ -1,7 +1,10 @@
 """AppSetting repository for configuration override data access."""
 
+from sqlalchemy.dialects.postgresql import insert
+
 from core.models import AppSetting
 from core.repositories.base import BaseRepository
+from core.utils.timezone import now_utc
 
 
 class SettingRepository(BaseRepository[AppSetting]):
@@ -39,15 +42,14 @@ class SettingRepository(BaseRepository[AppSetting]):
         Returns:
             The persisted AppSetting instance.
         """
-        setting = self.get_by_key(key)
-        if setting is None:
-            setting = AppSetting(key=key, value=value, updated_by_id=updated_by_id)
-            self.session.add(setting)
-        else:
-            setting.value = value
-            setting.updated_by_id = updated_by_id
-        self.session.flush()
-        return setting
+        values = {"value": value, "updated_by_id": updated_by_id, "updated_at": now_utc()}
+        # One statement: two admins saving a new setting at once both succeed.
+        self.session.execute(
+            insert(AppSetting)
+            .values(key=key, **values)
+            .on_conflict_do_update(index_elements=[AppSetting.key], set_=values)
+        )
+        return self.session.get(AppSetting, key, populate_existing=True)
 
     def delete_by_key(self, key: str) -> None:
         """Delete a setting override by key, if present.
