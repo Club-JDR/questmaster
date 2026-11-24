@@ -46,6 +46,16 @@ test("the page is revalidated, its bundles never", async ({ page, request }) => 
   await expect(page.getByRole("link", { name: "Club JDR (site du club" })).toBeVisible();
 });
 
+test("only the embeddable calendar may be framed by another site", async ({ request }) => {
+  for (const path of ["/", "/annonces/", "/config.json", "/api/v1/health/"]) {
+    const headers = (await request.get(path)).headers();
+    expect(headers["content-security-policy"], path).toContain("frame-ancestors 'self'");
+    expect(headers["x-content-type-options"], path).toBe("nosniff");
+  }
+  const widget = (await request.get("/calendrier/widget/")).headers();
+  expect(widget["content-security-policy"]).not.toContain("frame-ancestors");
+});
+
 test("the embeddable calendar lists the sessions, on its own", async ({ page }) => {
   const { game } = seed();
   const refreshes: string[] = [];

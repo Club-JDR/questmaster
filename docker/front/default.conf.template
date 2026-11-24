@@ -7,8 +7,15 @@ map $http_x_forwarded_proto $qm_proto {
   ""      $scheme;
 }
 
+# No page is framed by another site, but the embeddable calendar.
+map $uri $qm_csp {
+  default                  "frame-ancestors 'self'; base-uri 'self'; object-src 'none'";
+  "~^/calendrier/widget(/|$)" "base-uri 'self'; object-src 'none'";
+}
+
 server {
   listen 8080;
+  include /etc/nginx/security_headers.conf;
   root /usr/share/nginx/html;
   absolute_redirect off;
   server_tokens off;
@@ -39,17 +46,20 @@ server {
 
   location = /config.json {
     default_type application/json;
+    include /etc/nginx/security_headers.conf;
     add_header Cache-Control "no-cache";
     return 200 '{"version":"${QM_VERSION}","siteUrl":"${SITE_BASE_URL}"}';
   }
 
   # Hashed names: a file never changes. A missing one is a 404, never the app's page.
   location ^~ /assets/ {
+    include /etc/nginx/security_headers.conf;
     add_header Cache-Control "public, max-age=31536000, immutable";
     try_files $uri =404;
   }
 
   location ~ ^/(brand|static)/ {
+    include /etc/nginx/security_headers.conf;
     add_header Cache-Control "public, max-age=86400";
     try_files $uri =404;
   }
@@ -65,6 +75,7 @@ server {
 
   # Any other path is the app's router's. `no-cache`: the page names the current bundles.
   location / {
+    include /etc/nginx/security_headers.conf;
     add_header Cache-Control "no-cache";
     try_files $uri $uri/index.html /index.html;
   }

@@ -22,6 +22,7 @@ ENV API_UPSTREAM=http://back:8000 \
   NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
   NGINX_ENVSUBST_FILTER="^(API_UPSTREAM|SITE_BASE_URL|QM_VERSION|NGINX_LOCAL_RESOLVERS)$"
 COPY docker/front/default.conf.template /etc/nginx/templates/default.conf.template
+COPY docker/front/security_headers.conf /etc/nginx/security_headers.conf
 COPY --from=front-builder /app/front/qm/dist/ /usr/share/nginx/html/
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
