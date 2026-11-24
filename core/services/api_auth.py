@@ -1,6 +1,6 @@
 """API authentication service: Discord login and rotating refresh tokens.
 
-The API's browser sessions (see CONSOLIDATED_PLAN, "Direction"): the browser
+The API's browser sessions: the browser
 logs in through Discord server-side (authorization code flow), then holds a
 short-lived JWT access token in memory and an opaque refresh token in an
 ``HttpOnly`` cookie. This service owns the refresh tokens:

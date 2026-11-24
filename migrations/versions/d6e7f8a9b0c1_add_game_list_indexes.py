@@ -3,8 +3,7 @@
 ``game (status, date)`` for the lists, ``game (gm_id, date)`` replacing the
 single-column ``gm_id`` index it covers, ``game.system_id`` and
 ``game.special_event_id`` (system pages, event lists), ``game_session.start``
-(calendar, reminders) and ``game_viewer.user_id``. See CONSOLIDATED_PLAN,
-Priority 6.
+(calendar, reminders) and ``game_viewer.user_id``.
 
 Revision ID: d6e7f8a9b0c1
 Revises: c5d6e7f8a9b0

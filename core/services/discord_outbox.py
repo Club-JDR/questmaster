@@ -3,7 +3,7 @@
 Services never call Discord after ``commit()`` for state-pushing actions. They
 enqueue a ``discord_task`` row *before* committing, so the task commits or rolls
 back with the change that caused it, and the scheduler's drain job executes it
-shortly after, retrying with backoff. See CONSOLIDATED_PLAN item L.
+shortly after, retrying with backoff.
 
 Payloads hold stable identifiers only (game, user, message ids). Executors
 resolve a game's *current* role/channel at drain time, and treat a game that

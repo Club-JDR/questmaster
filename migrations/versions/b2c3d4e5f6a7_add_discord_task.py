@@ -1,8 +1,7 @@
 """Add the discord_task table (transactional Discord outbox)
 
 Services enqueue the Discord actions a state change implies in the same
-transaction as the change; a scheduler job drains them with retries. See
-CONSOLIDATED_PLAN item L.
+transaction as the change; a scheduler job drains them with retries.
 
 Revision ID: b2c3d4e5f6a7
 Revises: a3b4c5d6e7f8

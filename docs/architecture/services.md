@@ -72,8 +72,6 @@ announcement and the roster by hand ("One-shot ponctuel"). It composes
    player); resources already exist at this point, so they get real Discord
    channel access, not just a database record.
 
-See `improvements/CONSOLIDATED_PLAN.md` (item I) for the original design notes.
-
 ## API Reference
 
 ::: core.services

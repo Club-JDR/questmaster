@@ -1,8 +1,7 @@
 """Add the api_refresh_token table (rotating refresh tokens of API browser sessions)
 
 The API's browser sessions keep an opaque refresh token in an HttpOnly cookie;
-this table stores its hash, rotated on every use with reuse detection. See
-CONSOLIDATED_PLAN, Priority 5 Phase 4 step 0.
+this table stores its hash, rotated on every use with reuse detection.
 
 Revision ID: c5d6e7f8a9b0
 Revises: b2c3d4e5f6a7
