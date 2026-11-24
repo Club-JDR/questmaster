@@ -499,6 +499,3 @@ class User(db.Model, SerializableMixin):
         if not isinstance(other, User):
             return NotImplemented
         return self.id == other.id and self.name == other.name
-
-    def __ne__(self, other):
-        return not self.__eq__(other)

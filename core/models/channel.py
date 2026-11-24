@@ -46,6 +46,3 @@ class Channel(db.Model, SerializableMixin):
         if not isinstance(other, Channel):
             return NotImplemented
         return self.id == other.id and self.type == other.type and self.size == other.size
-
-    def __ne__(self, other):
-        return not self.__eq__(other)

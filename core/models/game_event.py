@@ -74,6 +74,3 @@ class GameEvent(db.Model, SerializableMixin):
             and self.description == other.description
             and self.user_id == other.user_id
         )
-
-    def __ne__(self, other):
-        return not self.__eq__(other)
