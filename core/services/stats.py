@@ -288,7 +288,7 @@ class StatsService:
 
     @staticmethod
     def _session_row(session, game, role) -> dict:
-        """Serialise a single agenda row for the template."""
+        """Serialise a single agenda row."""
         vtt = game.vtt.name if game.vtt else None
         meta = f"{game.system.name} · {vtt}" if vtt else game.system.name
         start = to_local(session.start)

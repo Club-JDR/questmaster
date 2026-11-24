@@ -36,14 +36,5 @@ class AppSetting(db.Model, SerializableMixin):
     )
     updated_by_id = db.Column(db.String(), nullable=True)
 
-    @classmethod
-    def from_dict(cls, data):
-        """Create an AppSetting instance from a Python dict."""
-        return cls(
-            key=data.get("key"),
-            value=data.get("value"),
-            updated_by_id=data.get("updated_by_id"),
-        )
-
     def __repr__(self):
         return f"<AppSetting key='{self.key}' value='{self.value}'>"

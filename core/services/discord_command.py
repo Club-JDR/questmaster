@@ -125,7 +125,7 @@ class DiscordCommandService:
     """Dispatch Discord slash commands to QuestMaster actions.
 
     Resolves the invoking user and the game (from the interaction channel),
-    enforces the same GM/admin/participant rules as the web views, and calls
+    enforces the same GM/admin/participant rules as the API, and calls
     the existing services. All replies are French strings destined for
     ephemeral Discord messages.
     """
@@ -252,7 +252,7 @@ class DiscordCommandService:
         return handler(game, user, payload)
 
     # -------------------------------------------------------------------------
-    # Command handlers (mirror the web views, reuse the same services)
+    # Command handlers (mirror the API, reuse the same services)
     # -------------------------------------------------------------------------
 
     def _handle_alert(self, game: Game | None, user: User, payload: dict) -> str:

@@ -85,26 +85,5 @@ class Page(db.Model, SerializableMixin, SeoMixin):
             return f"/{self.parent.slug}/{self.slug}/"
         return f"/{self.slug}/"
 
-    @classmethod
-    def from_dict(cls, data):
-        return cls(
-            id=data.get("id"),
-            slug=data.get("slug"),
-            parent_id=data.get("parent_id"),
-            title=data.get("title"),
-            body_md=data.get("body_md", ""),
-            status=data.get("status", CONTENT_STATUS_DRAFT),
-            position=data.get("position", 0),
-            show_in_menu=data.get("show_in_menu", False),
-            menu_label=data.get("menu_label"),
-            seo_title=data.get("seo_title"),
-            meta_description=data.get("meta_description"),
-            focus_keyphrase=data.get("focus_keyphrase"),
-            noindex=data.get("noindex", False),
-            seo_score=data.get("seo_score"),
-            og_image_media_id=data.get("og_image_media_id"),
-            updated_by_id=data.get("updated_by_id"),
-        )
-
     def __repr__(self):
         return f"<Page id={self.id} slug={self.slug!r} status={self.status}>"

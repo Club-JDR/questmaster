@@ -30,16 +30,6 @@ class GameSession(db.Model, SerializableMixin):
     end = db.Column(db.DateTime(timezone=True), nullable=False)
     reminder_sent = db.Column(db.Boolean(), nullable=False, default=False, server_default="false")
 
-    @classmethod
-    def from_dict(cls, data):
-        return cls(
-            id=data.get("id"),
-            game_id=data.get("game_id"),
-            start=data.get("start"),
-            end=data.get("end"),
-            reminder_sent=data.get("reminder_sent", False),
-        )
-
     def update_from_dict(self, data):
         super().update_from_dict(data)
         return self

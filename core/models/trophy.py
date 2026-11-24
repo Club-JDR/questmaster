@@ -24,15 +24,6 @@ class Trophy(db.Model, SerializableMixin):
     unique = db.Column(db.Boolean, default=False)
     icon = db.Column(db.String(), nullable=True)
 
-    @classmethod
-    def from_dict(cls, data):
-        return cls(
-            id=data.get("id"),
-            name=data.get("name"),
-            unique=data.get("unique", False),
-            icon=data.get("icon"),
-        )
-
     def update_from_dict(self, data):
         super().update_from_dict(data)
         return self
@@ -61,14 +52,6 @@ class UserTrophy(db.Model, SerializableMixin):
 
     user = db.relationship("User", back_populates="trophies")
     trophy = db.relationship("Trophy")
-
-    @classmethod
-    def from_dict(cls, data):
-        return cls(
-            user_id=data.get("user_id"),
-            trophy_id=data.get("trophy_id"),
-            quantity=data.get("quantity", 1),
-        )
 
     def update_from_dict(self, data):
         super().update_from_dict(data)

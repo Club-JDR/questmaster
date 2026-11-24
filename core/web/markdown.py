@@ -60,7 +60,7 @@ def render_markdown(text: str | None) -> Markup:
     Returns:
         A ``Markup`` instance wrapping HTML that has been through
         markdown-it-py (raw HTML disabled) and then nh3 (tags/attributes/URL
-        schemes allowlisted), safe to render unescaped in Jinja.
+        schemes allowlisted), safe to embed unescaped.
     """
     if not text:
         return Markup("")
@@ -158,7 +158,7 @@ def render_content_markdown(text: str | None) -> Markup:
         text: Markdown source text, possibly mixed with HTML, or None/empty.
 
     Returns:
-        A ``Markup`` instance, safe to render unescaped in Jinja.
+        A ``Markup`` instance, safe to embed unescaped.
     """
     if not text:
         return Markup("")
@@ -243,7 +243,7 @@ def render_content_with_toc(text: str | None) -> tuple[Markup, list[dict[str, st
     return Markup("".join(pieces)), toc
 
 
-# Leeway and ellipsis of Jinja's ``truncate`` filter, which the Flask site used.
+# Leeway and ellipsis of Jinja's ``truncate`` filter.
 _SUMMARY_LEEWAY = 5
 _SUMMARY_END = "..."
 

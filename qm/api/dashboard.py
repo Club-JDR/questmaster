@@ -1,7 +1,7 @@
 """Dashboard endpoints for the QuestMaster API (the landing page, ``/``).
 
 Two reads, so the period switch reloads only the member's figures: the open
-games' preview (public, like the Jinja dashboard's) and the member's agenda and
+games' preview (public) and the member's agenda and
 statistics.
 """
 

@@ -59,7 +59,7 @@ def get_system(id):
 
     Returns:
         JSON system object, with its Markdown description also rendered to
-        sanitized HTML (``description_html``, same rendering as the Jinja pages).
+        sanitized HTML (``description_html``).
 
     Raises:
         NotFoundError: If system does not exist.

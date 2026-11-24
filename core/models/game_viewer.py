@@ -33,13 +33,6 @@ class GameViewer(db.Model, SerializableMixin):
     game = db.relationship("Game")
     user = db.relationship("User")
 
-    @classmethod
-    def from_dict(cls, data):
-        """
-        Create a GameViewer instance from a Python dict.
-        """
-        return cls(game_id=data.get("game_id"), user_id=data.get("user_id"))
-
     def __repr__(self):
         return f"<GameViewer game_id={self.game_id} user_id={self.user_id}>"
 

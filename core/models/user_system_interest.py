@@ -38,18 +38,6 @@ class UserSystemInterest(db.Model, SerializableMixin):
     user = db.relationship("User")
     system = db.relationship("System")
 
-    @classmethod
-    def from_dict(cls, data):
-        """
-        Create a UserSystemInterest instance from a Python dict.
-        """
-        return cls(
-            user_id=data.get("user_id"),
-            system_id=data.get("system_id"),
-            role=data.get("role"),
-            note=data.get("note"),
-        )
-
     def update_from_dict(self, data):
         """
         Update the UserSystemInterest instance from a dict (in place).

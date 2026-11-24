@@ -79,26 +79,5 @@ class Post(db.Model, SerializableMixin, SeoMixin):
         db.Index("ix_post_status_published_at", "status", "published_at"),
     )
 
-    @classmethod
-    def from_dict(cls, data):
-        return cls(
-            id=data.get("id"),
-            slug=data.get("slug"),
-            title=data.get("title"),
-            excerpt=data.get("excerpt"),
-            body_md=data.get("body_md", ""),
-            status=data.get("status", CONTENT_STATUS_DRAFT),
-            published_at=data.get("published_at"),
-            cover_media_id=data.get("cover_media_id"),
-            author_id=data.get("author_id"),
-            seo_title=data.get("seo_title"),
-            meta_description=data.get("meta_description"),
-            focus_keyphrase=data.get("focus_keyphrase"),
-            noindex=data.get("noindex", False),
-            seo_score=data.get("seo_score"),
-            og_image_media_id=data.get("og_image_media_id"),
-            updated_by_id=data.get("updated_by_id"),
-        )
-
     def __repr__(self):
         return f"<Post id={self.id} slug={self.slug!r} status={self.status}>"

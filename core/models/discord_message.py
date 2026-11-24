@@ -71,18 +71,5 @@ class DiscordMessage(db.Model, SerializableMixin):
                 return embed.get("title") or embed.get("description") or ""
         return ""
 
-    @classmethod
-    def from_dict(cls, data):
-        """Create a DiscordMessage instance from a Python dict."""
-        return cls(
-            id=data.get("id"),
-            discord_msg_id=data.get("discord_msg_id"),
-            channel_id=data.get("channel_id"),
-            channel_label=data.get("channel_label"),
-            content=data.get("content"),
-            embeds=data.get("embeds"),
-            buttons=data.get("buttons"),
-        )
-
     def __repr__(self):
         return f"<DiscordMessage id={self.id} channel='{self.channel_id}'>"

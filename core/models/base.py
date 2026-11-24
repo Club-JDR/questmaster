@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, Self
+from typing import Any
 
 
 class SerializableMixin:
@@ -41,11 +41,6 @@ class SerializableMixin:
                 data[rel_name] = self._serialize_relationship(getattr(self, rel_name, None))
 
         return data
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> Self:
-        """Create an instance from a dictionary. Must be implemented by subclasses."""
-        raise NotImplementedError
 
     def update_from_dict(self, data: dict[str, Any]) -> None:
         """Update the instance from a dictionary."""

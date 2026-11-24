@@ -6,40 +6,11 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 from config.constants import CONTENT_STATUS_DRAFT, CONTENT_STATUS_PUBLISHED
-from core.models import Media, Page, Post
+from core.models import Media, Post
 from tests.constants import TEST_ADMIN_USER_ID
 from tests.factories import MediaFactory, PageFactory, PostFactory, RedirectFactory
 
 # ── Pure model behaviour (no database) ──────────────────────────────────────
-
-
-def test_page_from_dict_round_trip():
-    page = Page.from_dict(
-        {
-            "slug": "le-club",
-            "title": "Le club",
-            "body_md": "# Bienvenue",
-            "status": CONTENT_STATUS_PUBLISHED,
-            "show_in_menu": True,
-            "seo_title": "Le Club JDR",
-            "meta_description": "Présentation du club.",
-            "focus_keyphrase": "club jdr",
-        }
-    )
-    data = page.to_dict()
-    assert data["slug"] == "le-club"
-    assert data["status"] == CONTENT_STATUS_PUBLISHED
-    assert data["show_in_menu"] is True
-    assert data["seo_title"] == "Le Club JDR"
-    assert data["focus_keyphrase"] == "club jdr"
-    assert "og_image_media_id" in data
-
-
-def test_post_from_dict_defaults_to_draft():
-    post = Post.from_dict({"slug": "rentree", "title": "Rentrée"})
-    assert post.status == CONTENT_STATUS_DRAFT
-    assert post.noindex is False
-    assert post.body_md == ""
 
 
 def test_update_from_dict_ignores_protected_and_relationship_fields():

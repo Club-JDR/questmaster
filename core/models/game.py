@@ -38,7 +38,6 @@ players_table = db.Table(
     "game_players",
     db.Column("game_id", db.ForeignKey("game.id"), primary_key=True),
     db.Column("player_id", db.ForeignKey("user.id"), primary_key=True, index=True),
-    db.UniqueConstraint("game_id", "player_id", name="uix_game_user"),
 )
 
 
@@ -218,80 +217,6 @@ class Game(db.Model):
             data["player_ids"] = [p.id for p in self.players]
 
         return data
-
-    def to_json(self, include_relationships=False):
-        """
-        Alias for to_dict() for API compatibility.
-        """
-        return self.to_dict(include_relationships=include_relationships)
-
-    @property
-    def json(self):
-        """
-        Property alias for JSON serialization.
-        """
-        return self.to_dict()
-
-    @classmethod
-    def from_dict(cls, data):
-        """
-        Create a Game instance from a Python dict.
-        Note: This does not handle relationships (gm, players, sessions, etc.).
-        Those should be set separately after creation.
-        """
-        from decimal import Decimal
-
-        from core.utils.timezone import parse_wall_clock_datetime
-
-        # Convert date string to datetime if needed. Naive/offset-less strings
-        # are treated as Europe/Paris wall-clock time, matching form input.
-        date_value = data.get("date")
-        if isinstance(date_value, str):
-            date_value = parse_wall_clock_datetime(date_value)
-
-        # Convert session_length to Decimal if needed
-        session_length_value = data.get("session_length")
-        if session_length_value is not None and not isinstance(session_length_value, Decimal):
-            session_length_value = Decimal(str(session_length_value))
-
-        return cls(
-            id=data.get("id"),
-            slug=data.get("slug"),
-            name=data.get("name"),
-            type=data.get("type"),
-            length=data.get("length"),
-            gm_id=data.get("gm_id"),
-            system_id=data.get("system_id"),
-            vtt_id=data.get("vtt_id"),
-            description=data.get("description"),
-            restriction=data.get("restriction"),
-            restriction_tags=data.get("restriction_tags"),
-            party_size=data.get("party_size"),
-            party_selection=data.get("party_selection"),
-            xp=data.get("xp"),
-            date=date_value,
-            session_length=session_length_value,
-            frequency=data.get("frequency"),
-            characters=data.get("characters"),
-            classification=data.get("classification"),
-            ambience=data.get("ambience"),
-            complement=data.get("complement"),
-            img=data.get("img"),
-            channel=data.get("channel"),
-            msg_id=data.get("msg_id"),
-            role=data.get("role"),
-            status=data.get("status"),
-            special_event_id=data.get("special_event_id"),
-            trophies_awarded=data.get("trophies_awarded", False),
-            open_to_viewers=data.get("open_to_viewers", False),
-        )
-
-    @classmethod
-    def from_json(cls, data):
-        """
-        Alias for from_dict() for API compatibility.
-        """
-        return cls.from_dict(data)
 
     def update_from_dict(self, data):
         """

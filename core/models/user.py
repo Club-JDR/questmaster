@@ -4,7 +4,6 @@ import logging
 import random
 import re
 from contextvars import ContextVar, Token
-from datetime import datetime
 from enum import StrEnum
 
 import requests
@@ -447,47 +446,6 @@ class User(db.Model, SerializableMixin):
 
         return data
 
-    @classmethod
-    def from_dict(cls, data: dict):
-        """Create a User object from a dictionary.
-
-        Expected keys: 'id' (required), 'name' (optional).
-        Additional keys (avatar/is_gm/is_admin/is_player) will be set as attributes
-        on the created instance if present.
-        """
-        if "id" not in data:
-            raise ValidationError("Missing id when creating User from dict.", field="id")
-        user = cls(
-            id=str(data["id"]),
-            name=data.get("name", USER_PLACEHOLDER_NAME),
-            username=data.get("username"),
-        )
-
-        # Optional attrs that are convenient to set from API payloads
-        if "avatar" in data:
-            user.avatar = data["avatar"]
-        if "is_gm" in data:
-            user.is_gm = bool(data["is_gm"])
-        if "is_admin" in data:
-            user.is_admin = bool(data["is_admin"])
-        if "is_player" in data:
-            user.is_player = bool(data["is_player"])
-        if "not_player_as_of" in data:
-            value = data["not_player_as_of"]
-            if isinstance(value, str):
-                user.not_player_as_of = datetime.fromisoformat(value)
-            else:
-                user.not_player_as_of = value
-        if "can_post_games" in data:
-            user.can_post_games = bool(data["can_post_games"])
-
-        return user
-
-    @classmethod
-    def from_json(cls, data):
-        """Alias for from_dict() for API compatibility."""
-        return cls.from_dict(data)
-
     def update_from_dict(self, data: dict):
         """Update the user from a dictionary of fields."""
         for field in ["name", "username", "not_player_as_of", "can_post_games"]:
@@ -500,4 +458,7 @@ class User(db.Model, SerializableMixin):
     def __eq__(self, other):
         if not isinstance(other, User):
             return NotImplemented
-        return self.id == other.id and self.name == other.name
+        return self.id == other.id
+
+    def __hash__(self):
+        return hash(self.id)

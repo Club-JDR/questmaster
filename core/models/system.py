@@ -44,19 +44,6 @@ class System(db.Model, SerializableMixin):
         """Return a list of all Systems, ordered by name."""
         return System.query.order_by("name").all()
 
-    @classmethod
-    def from_dict(cls, data):
-        """
-        Create a System instance from a Python dict.
-        """
-        return cls(
-            id=data.get("id"),
-            name=data.get("name"),
-            icon=data.get("icon"),
-            description=data.get("description"),
-            reference_url=data.get("reference_url"),
-        )
-
     def update_from_dict(self, data):
         """
         Update the System instance from a dict (in place).

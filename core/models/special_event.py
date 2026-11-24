@@ -28,16 +28,6 @@ class SpecialEvent(db.Model, SerializableMixin):
 
     games = db.relationship("Game", back_populates="special_event")
 
-    @classmethod
-    def from_dict(cls, data):
-        return cls(
-            id=data.get("id"),
-            name=data.get("name"),
-            emoji=data.get("emoji"),
-            color=data.get("color"),
-            active=data.get("active", False),
-        )
-
     def update_from_dict(self, data):
         super().update_from_dict(data)
         return self

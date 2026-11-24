@@ -70,21 +70,5 @@ class Media(db.Model, SerializableMixin):
         db.Index("ix_media_created_at", "created_at"),
     )
 
-    @classmethod
-    def from_dict(cls, data):
-        return cls(
-            id=data.get("id"),
-            original_name=data.get("original_name"),
-            path=data.get("path"),
-            mime=data.get("mime"),
-            kind=data.get("kind", MEDIA_KIND_IMAGE),
-            size=data.get("size"),
-            width=data.get("width"),
-            height=data.get("height"),
-            alt_text=data.get("alt_text"),
-            is_decorative=data.get("is_decorative", False),
-            uploaded_by_id=data.get("uploaded_by_id"),
-        )
-
     def __repr__(self):
         return f"<Media id={self.id} path={self.path!r} kind={self.kind}>"

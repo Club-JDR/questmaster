@@ -36,15 +36,6 @@ class Vtt(db.Model, SerializableMixin):
         """Return a list of all Vtts, ordered by name."""
         return Vtt.query.order_by("name").all()
 
-    @classmethod
-    def from_dict(cls, data):
-        """Create a Vtt instance from a Python dict."""
-        return cls(
-            id=data.get("id"),
-            name=data.get("name"),
-            icon=data.get("icon"),
-        )
-
     def update_from_dict(self, data):
         """Update the Vtt instance from a dict (in place)."""
         super().update_from_dict(data)

@@ -74,7 +74,7 @@ def list_image_choices():
     """List every image, most recent first, for the media picker of the admin forms.
 
     Open to the sections whose forms pick an image (systems, VTTs, site
-    contents), not only to the media library's managers: the Jinja forms list
+    contents), not only to the media library's managers: the forms list
     the same images to them.
 
     Returns:

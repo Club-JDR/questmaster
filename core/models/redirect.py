@@ -48,14 +48,5 @@ class Redirect(db.Model, SerializableMixin):
         ),
     )
 
-    @classmethod
-    def from_dict(cls, data):
-        return cls(
-            id=data.get("id"),
-            source_path=data.get("source_path"),
-            target_url=data.get("target_url"),
-            status_code=data.get("status_code", 301),
-        )
-
     def __repr__(self):
         return f"<Redirect {self.source_path!r} -> {self.target_url!r} ({self.status_code})>"

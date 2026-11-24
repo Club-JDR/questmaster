@@ -43,18 +43,6 @@ class GameEvent(db.Model, SerializableMixin):
         db.Index("ix_gameevent_game", "game_id"),
     )
 
-    @classmethod
-    def from_dict(cls, data):
-        """Create a GameEvent instance from a Python dict."""
-        return cls(
-            id=data.get("id"),
-            timestamp=data.get("timestamp"),
-            action=data.get("action"),
-            game_id=data.get("game_id"),
-            description=data.get("description"),
-            user_id=data.get("user_id"),
-        )
-
     def update_from_dict(self, data):
         """Update the GameEvent instance from a dict (in place)."""
         super().update_from_dict(data)

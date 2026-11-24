@@ -25,15 +25,6 @@ class Channel(db.Model, SerializableMixin):
     type = db.Column(ENUM(*GAME_TYPES, name="game_type_enum", create_type=False), nullable=False)
     size = db.Column(db.Integer(), nullable=False, default=0)
 
-    @classmethod
-    def from_dict(cls, data):
-        """Create a Channel instance from a Python dict."""
-        return cls(
-            id=data.get("id"),
-            type=data.get("type"),
-            size=data.get("size", 0),
-        )
-
     def update_from_dict(self, data):
         """Update the Channel instance from a dict (in place)."""
         super().update_from_dict(data)
