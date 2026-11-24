@@ -965,9 +965,11 @@ components:
         id:
           type: integer
         user:
-          $ref: "#/components/schemas/PublicUser"
+          description: Once their account is deleted, only `id` is theirs
+          allOf:
+            - $ref: "#/components/schemas/PublicUser"
         admin:
-          description: The moderator who issued it (null for imported history)
+          description: The moderator who issued it (null for imported history or a deleted account)
           oneOf:
             - $ref: "#/components/schemas/PublicUser"
             - type: "null"

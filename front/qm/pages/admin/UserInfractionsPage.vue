@@ -7,7 +7,7 @@
 import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 
-import { apiGet, apiSend } from "@shared/api/client";
+import { ApiError, apiGet, apiSend } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
@@ -29,13 +29,18 @@ const route = useRoute();
 const userId = computed(() => String(route.params.id));
 
 const page = useResource(async () => {
-  const [user, infractions] = await Promise.all([
-    apiGet("/users/{userId}/", { userId: userId.value }),
-    apiGet("/users/{userId}/infractions/", { userId: userId.value }),
-  ]);
-  return { user, infractions };
+  const infractions = await apiGet("/users/{userId}/infractions/", { userId: userId.value });
+  try {
+    const { name } = await apiGet("/users/{userId}/", { userId: userId.value });
+    return { name, infractions, deleted: false };
+  } catch (error) {
+    // A deleted account: its infractions are all that is left.
+    const [last] = infractions;
+    if (!last || !(error instanceof ApiError && error.status === 404)) throw error;
+    return { name: last.user.name, infractions, deleted: true };
+  }
 });
-const title = computed(() => (page.data.value ? `Infractions de ${page.data.value.user.name}` : "Infractions"));
+const title = computed(() => (page.data.value ? `Infractions de ${page.data.value.name}` : "Infractions"));
 
 const form = ref(toInfractionForm(null));
 const { saved: markSaved } = useUnsavedGuard(() => form.value);
@@ -82,7 +87,10 @@ watch(deletion.status, (status) => {
   />
   <template v-if="page.data.value">
     <AdminActionStatus :status="outcome" />
-    <div class="card bg-base-100 shadow-md mb-6 max-w-xl">
+    <p v-if="page.data.value.deleted" class="mb-4">
+      Ce compte a été supprimé ; ses infractions sont conservées.
+    </p>
+    <div v-else class="card bg-base-100 shadow-md mb-6 max-w-xl">
       <form id="new-infraction" class="card-body space-y-3" @submit.prevent="create">
         <h2 class="card-title text-base">
           <i class="ph ph-plus-circle" aria-hidden="true"></i> Nouvelle infraction

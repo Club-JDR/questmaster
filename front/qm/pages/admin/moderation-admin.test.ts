@@ -148,3 +148,20 @@ describe("the infraction form", () => {
     expect(takePendingFlashes()).toEqual([{ category: "success", message: "Infraction mise à jour." }]);
   });
 });
+
+describe("a deleted member", () => {
+  it("keeps a readable history, without a new infraction", async () => {
+    const known = apiGet.getMockImplementation()!;
+    const gone = { ...INFRACTION, user: { ...ALICE, name: `Ancien membre (${ALICE.id})` } };
+    apiGet.mockImplementation(async (path: string) => {
+      if (path === "/users/{userId}/") throw new ApiError(404, "NOT_FOUND", "User not found");
+      if (path === "/users/{userId}/infractions/") return [gone];
+      return known(path);
+    });
+    const { wrapper } = await mountAdmin(ROUTES, `/admin/infractions/user/${ALICE.id}`);
+    expect(wrapper.get("h1").text()).toContain(`Ancien membre (${ALICE.id})`);
+    expect(wrapper.text()).toContain("Ce compte a été supprimé");
+    expect(wrapper.text()).toContain("Propos déplacés");
+    expect(wrapper.find("#new-infraction").exists()).toBe(false);
+  });
+});

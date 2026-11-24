@@ -6432,8 +6432,9 @@ export interface components {
          */
         Infraction: {
             id: number;
+            /** @description Once their account is deleted, only `id` is theirs */
             user: components["schemas"]["PublicUser"];
-            /** @description The moderator who issued it (null for imported history) */
+            /** @description The moderator who issued it (null for imported history or a deleted account) */
             admin: components["schemas"]["PublicUser"] | null;
             /**
              * @description 0 note, 1 reminder (rappel à l'ordre), 2 warning (avertissement)

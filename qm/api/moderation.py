@@ -7,7 +7,7 @@ caller, never a body field.
 
 from flask import Blueprint, g, jsonify, request
 
-from config.constants import INFRACTION_SEVERITY_LABELS
+from config.constants import DEFAULT_AVATAR, FORMER_MEMBER_NAME, INFRACTION_SEVERITY_LABELS
 from core.models import Infraction
 from core.services.moderation import ModerationService
 from core.services.user import UserService
@@ -24,6 +24,17 @@ user_service = UserService()
 _PERMISSION = "moderation.manage"
 
 
+def _warned_user(infraction: Infraction) -> dict:
+    """The warned member as a public user; their id is all that is left of a deleted one."""
+    if infraction.user:
+        return infraction.user.to_public_dict()
+    return {
+        "id": infraction.user_id,
+        "name": f"{FORMER_MEMBER_NAME} ({infraction.user_id})",
+        "avatar": DEFAULT_AVATAR,
+    }
+
+
 def _infraction_dict(infraction: Infraction) -> dict:
     """Serialise an infraction (the ``Infraction`` schema).
 
@@ -35,7 +46,7 @@ def _infraction_dict(infraction: Infraction) -> dict:
     """
     return {
         "id": infraction.id,
-        "user": infraction.user.to_public_dict(),
+        "user": _warned_user(infraction),
         "admin": infraction.admin.to_public_dict() if infraction.admin else None,
         "severity": infraction.severity,
         "rule_article": infraction.rule_article,
@@ -83,7 +94,7 @@ def list_infractions():
 @moderation_bp.route("/users/<user_id>/infractions/", methods=["GET"])
 @api_permission_required(_PERMISSION)
 def list_user_infractions(user_id):
-    """List every infraction issued against a user, newest first.
+    """List every infraction issued against a user, newest first (a deleted one included).
 
     Args:
         user_id: Discord user ID.
@@ -92,10 +103,12 @@ def list_user_infractions(user_id):
         JSON array of infractions.
 
     Raises:
-        NotFoundError: If the user does not exist.
+        NotFoundError: If the user does not exist and has no infraction.
     """
-    user_service.get_by_id(user_id)
-    return jsonify([_infraction_dict(i) for i in moderation_service.list_for_user(user_id)])
+    infractions = moderation_service.list_for_user(user_id)
+    if not infractions:
+        user_service.get_by_id(user_id)
+    return jsonify([_infraction_dict(i) for i in infractions])
 
 
 @moderation_bp.route("/users/<user_id>/infractions/", methods=["POST"])

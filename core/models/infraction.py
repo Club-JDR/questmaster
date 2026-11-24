@@ -16,14 +16,14 @@ class Infraction(db.Model, SerializableMixin):
 
     Attributes:
         id: Primary key.
-        user_id: Discord ID of the warned user (FK to ``user``).
+        user_id: Discord ID of the warned user, kept once their account is deleted.
         rule_article: The rule/article violated.
         severity: Integer severity (0 = note, 1 = reminder, 2 = warning).
         message_link: Optional link to the Discord moderation post.
         reason: Free-text detail describing the infraction.
         admin_id: Discord ID of the admin who issued it (FK to ``user``).
         created_at: When the infraction was issued (admin-editable to backfill).
-        user: The warned user.
+        user: The warned user (None once deleted).
         admin: The admin who issued the infraction.
     """
 
@@ -33,9 +33,8 @@ class Infraction(db.Model, SerializableMixin):
     _relationship_fields = ["user", "admin"]
 
     id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(
-        db.String(), db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True
-    )
+    # Not a foreign key: the infraction outlives the account (see core/services/member_purge.py).
+    user_id = db.Column(db.String(), nullable=False, index=True)
     rule_article = db.Column(db.String(), nullable=True)
     severity = db.Column(
         db.Integer, nullable=False, default=INFRACTION_SEVERITY_REMINDER, server_default="1"
@@ -49,7 +48,11 @@ class Infraction(db.Model, SerializableMixin):
         nullable=False,
     )
 
-    user = db.relationship("User", foreign_keys=[user_id])
+    user = db.relationship(
+        "User",
+        primaryjoin="foreign(Infraction.user_id) == User.id",
+        viewonly=True,
+    )
     admin = db.relationship("User", foreign_keys=[admin_id])
 
     __table_args__ = (db.Index("ix_infraction_created_at", "created_at"),)

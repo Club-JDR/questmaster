@@ -243,6 +243,15 @@ AVATAR_BASE_URL = "https://cdn.discordapp.com/avatars/{}/{}"
 # resolved (left the server, deleted account, etc.). Never a real, contactable
 # person, so it must be excluded from any "who can I ask" recommendation list.
 USER_PLACEHOLDER_NAME = "Inconnu"
+# The account deleted members' games are attributed to. No Discord id is zero.
+FORMER_MEMBER_ID = "0" * 17
+FORMER_MEMBER_NAME = "Ancien membre"
+# Inactivity purge (core/services/member_purge.py), as the privacy page says.
+INACTIVE_MEMBER_RETENTION = timedelta(days=3 * 365 + 1)
+# Members deleted per daily run.
+MEMBER_PURGE_BATCH = 20
+# More due than this is a mistake until an operator says otherwise.
+MEMBER_PURGE_ABNORMAL = 50
 
 # Guided-tour hints (the front's first-time suggestions): each one is shown once per account.
 # first_visit: the dashboard; first_game: a game page; first_manage: a game page of one's own game;

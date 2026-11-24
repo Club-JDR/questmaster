@@ -153,3 +153,30 @@ class TestReadUpdateDelete:
         client, headers = admin_api
         assert client.get("/api/v1/infractions/999999/", headers=headers).status_code == 404
         assert client.delete("/api/v1/infractions/999999/", headers=headers).status_code == 404
+
+
+def test_the_infractions_of_a_deleted_member_stay_readable(admin_api, db_session):
+    client, headers = admin_api
+    gone = "222222222222222222"
+    infraction = InfractionFactory(db_session, user_id=gone, reason="Conservée")
+    db_session.commit()
+    expected = {"id": gone, "name": f"Ancien membre ({gone})"}
+
+    for url in (
+        f"/api/v1/infractions/{infraction.id}/",
+        f"/api/v1/infractions/?search={gone}",
+        f"/api/v1/users/{gone}/infractions/",
+    ):
+        body = client.get(url, headers=headers).get_json()
+        row = body["items"][0] if "items" in body else body[0] if isinstance(body, list) else body
+        assert {k: row["user"][k] for k in expected} == expected, url
+
+    # No account, no infraction: unknown; and nothing new against a deleted account.
+    assert (
+        client.get("/api/v1/users/333333333333333333/infractions/", headers=headers).status_code
+        == 404
+    )
+    response = client.post(
+        f"/api/v1/users/{gone}/infractions/", json={"reason": "x"}, headers=headers
+    )
+    assert response.status_code == 404
