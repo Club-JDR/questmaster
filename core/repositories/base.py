@@ -4,6 +4,7 @@ import math
 
 from sqlalchemy import String, cast, or_
 
+from core.exceptions import NotFoundError
 from core.extensions import db
 
 
@@ -171,7 +172,7 @@ class BaseRepository[T]:
         return self.session.get(self.model_class, id)
 
     def get_by_id_or_404(self, id: int) -> T:
-        """Retrieve an entity by ID or abort with 404.
+        """Retrieve an entity by ID, which must exist.
 
         Args:
             id: Primary key value.
@@ -180,9 +181,13 @@ class BaseRepository[T]:
             Entity instance.
 
         Raises:
-            NotFound: If entity does not exist.
+            NotFoundError: If entity does not exist.
         """
-        return db.get_or_404(self.model_class, id)
+        entity = self.get_by_id(id)
+        if entity is None:
+            name = self.model_class.__name__
+            raise NotFoundError(f"{name} not found", resource_type=name, resource_id=id)
+        return entity
 
     def get_all(self) -> list[T]:
         """Retrieve all entities of this type.

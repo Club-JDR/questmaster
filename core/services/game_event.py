@@ -43,19 +43,27 @@ class GameEventService:
         return self.repo.paginate(page=page, per_page=per_page, search=search)
 
     def log_event(
-        self, action: str, game_id: int, description: str | None = None, user_id: str | None = None
+        self,
+        action: str,
+        game_id: int,
+        description: str | None = None,
+        user_id: str | None = None,
+        *,
+        commit: bool = True,
     ) -> GameEvent:
-        """Log a game event and commit the transaction.
+        """Log a game event.
 
         Args:
             action: Event action type (create, edit, delete, etc.).
             game_id: ID of the related game.
             description: Optional human-readable description.
             user_id: Optional ID of the user that performed the action.
+            commit: Commit (default); False: it goes with the caller's transaction.
 
         Returns:
             Created GameEvent instance.
         """
         event = self.repo.log(action, game_id, description, user_id)
-        db.session.commit()
+        if commit:
+            db.session.commit()
         return event

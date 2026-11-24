@@ -1,7 +1,5 @@
 """Tests for GameRepository."""
 
-import pytest
-
 from core.repositories.game import GameRepository
 from tests.constants import TEST_SPECIAL_EVENT_ID
 from tests.factories import GameFactory, SpecialEventFactory
@@ -31,19 +29,6 @@ class TestGameRepository:
         repo = GameRepository()
         game = repo.get_by_slug("nonexistent-slug")
         assert game is None
-
-    def test_get_by_slug_or_404(self, db_session, sample_game):
-        repo = GameRepository()
-        game = repo.get_by_slug_or_404(sample_game.slug)
-        assert game is not None
-        assert game.slug == sample_game.slug
-
-    def test_get_by_slug_or_404_raises(self, db_session):
-        from werkzeug.exceptions import NotFound
-
-        repo = GameRepository()
-        with pytest.raises(NotFound):
-            repo.get_by_slug_or_404("nonexistent-slug")
 
     def test_get_all_slugs(self, db_session, sample_game, published_game):
         repo = GameRepository()

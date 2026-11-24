@@ -40,3 +40,11 @@ class GameViewerRepository(BaseRepository[GameViewer]):
             .order_by(User.name)
             .all()
         )
+
+    def delete_for_game(self, game_id: int) -> None:
+        """Remove every follow of a game.
+
+        Args:
+            game_id: Game ID.
+        """
+        self.session.query(GameViewer).filter_by(game_id=game_id).delete()

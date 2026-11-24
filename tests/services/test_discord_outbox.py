@@ -266,6 +266,7 @@ class TestExecutors:
         outbox.enqueue_game_embed(open_game, "add-session", start="a", end="b")
         db_session.commit()
         task_id = _tasks(open_game)[0].id
+        open_game.status = "draft"  # the only status deletion accepts
         game_service.delete(open_game.slug)
 
         outbox.drain()

@@ -102,20 +102,6 @@ class GameRepository(BaseRepository[Game]):
         """
         return self.session.query(Game).filter_by(slug=slug).first()
 
-    def get_by_slug_or_404(self, slug: str) -> Game:
-        """Get game by slug or raise 404.
-
-        Args:
-            slug: URL-safe game identifier.
-
-        Returns:
-            Game instance.
-
-        Raises:
-            NotFound: If game with slug doesn't exist.
-        """
-        return self.session.query(Game).filter_by(slug=slug).first_or_404()
-
     def get_by_channel(self, channel_id: str) -> Optional[Game]:
         """Get the game whose Discord channel is ``channel_id``.
 
@@ -411,7 +397,8 @@ class GameRepository(BaseRepository[Game]):
     def get_for_update(self, game_id: int) -> Optional[Game]:
         """Get game with pessimistic lock for updates.
 
-        Uses SELECT FOR UPDATE to prevent race conditions during registration.
+        Uses SELECT FOR UPDATE to prevent race conditions during registration. What
+        was already loaded of the game is read again: it may have changed before the lock.
 
         Args:
             game_id: Game ID to lock.
@@ -419,7 +406,16 @@ class GameRepository(BaseRepository[Game]):
         Returns:
             Game instance with exclusive lock, or None if not found.
         """
-        return self.session.query(Game).filter_by(id=game_id).with_for_update().first()
+        game = (
+            self.session.query(Game)
+            .filter_by(id=game_id)
+            .populate_existing()
+            .with_for_update()
+            .first()
+        )
+        if game is not None:
+            self.session.expire(game, ["players", "sessions"])
+        return game
 
     def get_with_relations(self, game_id: int) -> Optional[Game]:
         """Get game with all relationships eagerly loaded.

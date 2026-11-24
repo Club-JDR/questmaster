@@ -117,11 +117,9 @@ class TestSpecialEventService:
         assert db_session.get(SpecialEvent, event_id) is None
 
     def test_delete_not_found(self, db_session):
-        """Test delete raises 404 for nonexistent event."""
-        from werkzeug.exceptions import NotFound
-
+        """Test delete raises for nonexistent event."""
         service = SpecialEventService()
-        with pytest.raises(NotFound):
+        with pytest.raises(NotFoundError):
             service.delete(-999)
 
     def test_get_leaderboard(self, db_session, admin_user, regular_user, default_system):

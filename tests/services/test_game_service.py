@@ -730,9 +730,12 @@ class TestGameService:
             "characters": "self",
         }
 
-        game = game_service.update(sample_game.slug, data)
+        with pytest.raises(ValidationError) as refused:
+            game_service.update(sample_game.slug, data)
         game_service.outbox.drain()
 
+        assert refused.value.code == "TYPE_LOCKED"
+        game = sample_game
         assert game.type == "oneshot"
         assert game.special_event_id == event.id
         mock_discord.update_channel_parent.assert_not_called()

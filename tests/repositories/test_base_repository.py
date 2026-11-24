@@ -1,6 +1,6 @@
 import pytest
-from werkzeug.exceptions import NotFound
 
+from core.exceptions import NotFoundError
 from core.models import System
 from core.repositories.base import BaseRepository
 from tests.factories import SystemFactory
@@ -30,7 +30,7 @@ class TestBaseRepository:
 
     def test_get_by_id_or_404_raises(self, db_session):
         repo = ConcreteRepository()
-        with pytest.raises(NotFound):
+        with pytest.raises(NotFoundError):
             repo.get_by_id_or_404(-999)
 
     def test_get_all(self, db_session):

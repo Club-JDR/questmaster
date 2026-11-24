@@ -121,6 +121,23 @@ class GameService:
             "open_hidden": max(result.total - len(result.items), 0),
         }
 
+    def _lock_by_slug(self, slug: str) -> Game:
+        """Get a game by slug, its row locked until the commit and its state current.
+
+        Args:
+            slug: Game slug.
+
+        Returns:
+            The locked game.
+
+        Raises:
+            NotFoundError: If the game doesn't exist.
+        """
+        game = self.repo.get_for_update(self.get_by_slug(slug).id)
+        if game is None:
+            raise NotFoundError("Game not found", resource_type="Game", resource_id=slug)
+        return game
+
     @staticmethod
     def _invalidate_dashboard_stats(*user_ids: str) -> None:
         """Drop cached dashboard stats for the given users (ignoring falsy IDs).
@@ -278,20 +295,6 @@ class GameService:
                 resource_id=slug,
             )
         return game
-
-    def get_by_slug_or_404(self, slug: str) -> Game:
-        """Get game by slug or raise 404 (for Flask routes).
-
-        Args:
-            slug: URL-safe game identifier.
-
-        Returns:
-            Game instance.
-
-        Raises:
-            NotFound: Flask 404 error.
-        """
-        return self.repo.get_by_slug_or_404(slug)
 
     def get_by_channel(self, channel_id: str) -> Optional[Game]:
         """Get the game associated with a Discord channel, if any.
@@ -534,6 +537,9 @@ class GameService:
         Returns:
             True if the game's type changed post-publish, meaning its Discord
             channel/role need to be resynced.
+
+        Raises:
+            ValidationError: Code ``TYPE_LOCKED``, for a refused change.
         """
         self._apply_name(game, data.get("name", game.name))
         if game.status == "draft":
@@ -552,6 +558,12 @@ class GameService:
         ):
             game.type = game_type
             return True
+        if (game_type, special_event_id) != (game.type, game.special_event_id):
+            raise ValidationError(
+                "A published game's special event cannot change.",
+                field="type",
+                code="TYPE_LOCKED",
+            )
         return False
 
     def _apply_name(self, game: Game, name: str) -> None:
@@ -659,7 +671,7 @@ class GameService:
             PastDateError: If the game's start date is in the past and
                 ``allow_past_date`` is False.
         """
-        game = self.get_by_slug(slug)
+        game = self._lock_by_slug(slug)
 
         self._ensure_can_post_games(game.gm)
 
@@ -779,7 +791,7 @@ class GameService:
             ValidationError: If the game is a draft (publish it instead) or archived
                 (code ``INVALID_STATUS``).
         """
-        game = self.get_by_slug(slug)
+        game = self._lock_by_slug(slug)
         self._ensure_published(game, "close")
         if game.status == "closed":
             return game
@@ -810,7 +822,7 @@ class GameService:
             ValidationError: If the game is a draft (publish it instead) or archived
                 (code ``INVALID_STATUS``).
         """
-        game = self.get_by_slug(slug)
+        game = self._lock_by_slug(slug)
         self._ensure_published(game, "reopen")
         if game.status == "open":
             return game
@@ -874,7 +886,7 @@ class GameService:
             started before the archive call. A GM archiving right after a
             session starts (before its scheduled ``end``) still counts as run.
         """
-        game = self.get_by_slug(slug)
+        game = self._lock_by_slug(slug)
         if game.status == "archived":
             return
 
@@ -1129,6 +1141,7 @@ class GameService:
             game.id,
             "Annonce fermée automatiquement après avoir atteint le nombre "
             f"max de joueur·euses ({game.party_size}).",
+            commit=False,
         )
         logger.info(f"Game status for {game.id} has been updated to closed")
 
@@ -1152,6 +1165,7 @@ class GameService:
             "edit",
             game.id,
             "Annonce rouverte automatiquement après désinscription.",
+            commit=False,
         )
         return True
 
@@ -1245,32 +1259,48 @@ class GameService:
                         return other
         return None
 
-    def _log_registration_event(self, game: Game, user: User, force: bool) -> None:
+    def _log_registration_event(self, game: Game, user: User, *, added_by_gm: bool) -> None:
         """Log a registration event, distinguishing self-registration from a GM add.
 
         Args:
             game: Game the user was registered to.
             user: User that was registered.
-            force: If True, the player was added by the GM.
+            added_by_gm: Whether the GM added them (they signed up otherwise).
         """
         msg = (
             "Le·a joueur·euse a été ajouté·e à la partie par le MJ."
-            if force
+            if added_by_gm
             else "Le·a joueur·euse s'est inscrit·e sur l'annonce."
         )
         log_game_event("register", game.id, msg, user_id=user.id)
 
     def delete(self, slug: str) -> None:
-        """Delete a game permanently.
+        """Delete a draft permanently, with the players the GM already added.
+
+        A published game is archived instead: it has Discord resources to remove
+        and a place in the members' history.
 
         Args:
             slug: Game slug.
 
         Raises:
             NotFoundError: If game doesn't exist.
+            ValidationError: If it is not a draft (code ``INVALID_STATUS``).
         """
-        game = self.get_by_slug(slug)
+        game = self._lock_by_slug(slug)
+        if game.status != "draft":
+            raise ValidationError(
+                "Only a draft can be deleted; archive the game instead.",
+                field="status",
+                code="INVALID_STATUS",
+                details={"status": game.status},
+            )
         affected = [game.gm_id, *(p.id for p in game.players)]
+        game.players = []
+        self.viewer_repo.delete_for_game(game.id)
+        for session in list(game.sessions):
+            db.session.delete(session)
+        db.session.flush()
         self.repo.delete_by_id(game.id)
         db.session.commit()
         logger.info(f"Game {game.id} has been deleted.")
@@ -1349,7 +1379,7 @@ class GameService:
 
             db.session.commit()
 
-            self._log_registration_event(locked_game, user, force)
+            self._log_registration_event(locked_game, user, added_by_gm=skip_schedule_check)
             logger.info(f"User {user.id} registered to Game {locked_game.id}")
 
             self._invalidate_dashboard_stats(user.id, locked_game.gm_id)
@@ -1382,7 +1412,7 @@ class GameService:
             NotFoundError: If game or user doesn't exist.
             ValidationError: If user is not registered (code ``NOT_REGISTERED``).
         """
-        game = self.get_by_slug(slug)
+        game = self._lock_by_slug(slug)
         user = self.user_service.get_by_id(user_id)
 
         if user not in game.players:

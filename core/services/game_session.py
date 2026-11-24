@@ -259,7 +259,7 @@ class GameSessionService:
         return len(sessions)
 
     def get_by_id_or_404(self, session_id: int) -> GameSession:
-        """Get session by ID or abort with 404.
+        """Get session by ID, which must exist.
 
         Args:
             session_id: Session ID.
@@ -268,7 +268,7 @@ class GameSessionService:
             GameSession instance.
 
         Raises:
-            NotFound: Flask 404 error.
+            NotFoundError: If it does not.
         """
         return self.repo.get_by_id_or_404(session_id)
 
