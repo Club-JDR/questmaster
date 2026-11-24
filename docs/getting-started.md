@@ -219,7 +219,9 @@ The reverse proxy terminates TLS and keeps one origin per site:
 
 - `questmaster.club-jdr.fr`: everything to `front`, which passes `/api/` and `/discord/` to `back`
   (`API_UPSTREAM`, default `http://back:8000`). The proxy may send these two to `back` itself.
-  It must pass the `Host`, set `X-Forwarded-Proto`, and accept 10 MB bodies (media uploads).
+  It must pass the `Host`, set `X-Forwarded-Proto` and `X-Forwarded-For` (the client's address, for the
+  rate limits), and accept 10 MB bodies (media uploads). `QM_PROXY_HOPS` on `back` is the number of proxies
+  a request goes through: 2 by default (the proxy, then `front`), 1 if the proxy sends `/api/` to `back` itself.
 - `club-jdr.fr`: `/media/` from the media volume, everything else to `site`.
 
 `front` also reads `QM_VERSION` and `SITE_BASE_URL` (served to the browser as `/config.json`), and

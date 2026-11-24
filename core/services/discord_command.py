@@ -26,6 +26,7 @@ from core.exceptions import (
     NotFoundError,
     PastDateError,
     QuestMasterError,
+    RateLimitedError,
     SessionConflictError,
     ValidationError,
 )
@@ -34,6 +35,7 @@ from core.services.discord import DiscordService
 from core.services.game import GameService
 from core.services.game_session import GameSessionService
 from core.services.moderation import ModerationService
+from core.services.rate_limit import ALERT_LIMIT, RateLimitService
 from core.services.user import UserService
 from core.utils.logger import log_game_event
 from core.utils.scheduling import resolve_session_end
@@ -102,6 +104,7 @@ MSG_PAST_DATE = (
     "La date de la partie est dans le passé. Modifiez la date ou publiez "
     "depuis le site pour confirmer."
 )
+MSG_RATE_LIMITED = "Trop de messages en peu de temps. Réessayez dans quelques minutes."
 MSG_NO_BADGES = "Aucun badge pour ce membre."
 MSG_NO_AGENDA = "Aucune session à venir."
 MSG_NO_INFRACTIONS = "Aucune infraction pour ce membre."
@@ -148,6 +151,7 @@ class DiscordCommandService:
         self.discord = discord_service or DiscordService()
         self.users = user_service or UserService()
         self.moderation = moderation_service or ModerationService()
+        self.rate_limits = RateLimitService()
 
     # -------------------------------------------------------------------------
     # Entry points (called by the interactions blueprint)
@@ -249,7 +253,10 @@ class DiscordCommandService:
         if game is None and name not in self.CHANNEL_OPTIONAL_COMMANDS:
             return MSG_NOT_A_GAME_CHANNEL
         user = self._resolve_user(payload)
-        return handler(game, user, payload)
+        try:
+            return handler(game, user, payload)
+        except RateLimitedError:
+            return MSG_RATE_LIMITED
 
     # -------------------------------------------------------------------------
     # Command handlers (mirror the API, reuse the same services)
@@ -264,10 +271,12 @@ class DiscordCommandService:
         """
         message = self._option(payload, "message")
         if game is None:
+            self.rate_limits.hit(ALERT_LIMIT, user.id)
             self._send_general_alert(user, message)
             return MSG_ALERT_SENT
         if not self._is_participant(game, user):
             return MSG_NOT_PARTICIPANT
+        self.rate_limits.hit(ALERT_LIMIT, user.id)
         self.discord.send_game_embed(
             game, embed_type="alert", alert_message=message, player=user.id
         )

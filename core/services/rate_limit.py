@@ -1,0 +1,123 @@
+"""How often someone may do what costs Discord a call or a person their attention.
+
+Fixed windows counted in Redis, shared by every worker. Best effort: without
+Redis nothing is limited, the action matters more than its limit.
+"""
+
+import ipaddress
+import logging
+from dataclasses import dataclass
+from datetime import timedelta
+
+import redis
+from flask import current_app
+
+from core.exceptions import RateLimitedError
+from core.utils.logger import sanitize_log_value
+
+logger = logging.getLogger(__name__)
+
+KEY_PREFIX = "QuestMaster:rate:"
+# A request must never wait on a struggling Redis.
+SOCKET_TIMEOUT_SECONDS = 0.5
+
+
+@dataclass(frozen=True)
+class RateLimit:
+    """A number of actions per window.
+
+    Attributes:
+        scope: What is counted.
+        count: Actions allowed per window.
+        window: Length of the window, from the first action.
+    """
+
+    scope: str
+    count: int
+    window: timedelta
+
+
+#: Discord logins and token exchanges, per client address.
+AUTH_LIMIT = RateLimit("auth", 20, timedelta(minutes=1))
+#: Reports to the admins, per member.
+ALERT_LIMIT = RateLimit("alert", 5, timedelta(minutes=10))
+#: Messages to a game's players, per sender.
+NOTIFY_LIMIT = RateLimit("notify", 10, timedelta(minutes=10))
+
+
+class RateLimitService:
+    """Count actions and refuse those over their limit."""
+
+    _client: redis.Redis | None = None
+
+    @property
+    def client(self) -> redis.Redis:
+        """The cache's Redis server (connected on first use).
+
+        Returns:
+            The Redis client, shared by every instance.
+        """
+        if RateLimitService._client is None:
+            config = current_app.config
+            RateLimitService._client = redis.Redis(
+                host=config["CACHE_REDIS_HOST"],
+                port=config["CACHE_REDIS_PORT"],
+                db=config["CACHE_REDIS_DB"],
+                socket_timeout=SOCKET_TIMEOUT_SECONDS,
+                socket_connect_timeout=SOCKET_TIMEOUT_SECONDS,
+            )
+        return RateLimitService._client
+
+    def hit(self, limit: RateLimit, key: str) -> None:
+        """Count an action about to be done.
+
+        Args:
+            limit: The limit it falls under.
+            key: Who does it (member id, client address).
+
+        Raises:
+            RateLimitedError: If they already did it as often as allowed.
+        """
+        if not current_app.config["RATE_LIMITS_ENABLED"]:
+            return
+        name = f"{KEY_PREFIX}{limit.scope}:{key}"
+        try:
+            pipeline = self.client.pipeline()
+            pipeline.incr(name)
+            pipeline.expire(name, int(limit.window.total_seconds()), nx=True)
+            pipeline.ttl(name)
+            count, _, ttl = pipeline.execute()
+        except redis.RedisError as exc:
+            logger.warning(f"Rate limit '{limit.scope}' not checked: {exc}")
+            return
+        if count > limit.count:
+            if count == limit.count + 1:  # once per window: a flood must not flood the logs
+                logger.warning(f"Rate limit '{limit.scope}' hit by {sanitize_log_value(key)}")
+            raise RateLimitedError("Too many requests.", retry_after=max(1, ttl))
+
+    def hit_from_address(self, limit: RateLimit, address: str | None) -> None:
+        """Count an action of an anonymous client; an IPv6 network (/64) is one client.
+
+        Args:
+            limit: The limit it falls under.
+            address: The client's address.
+
+        Raises:
+            RateLimitedError: If it already did it as often as allowed.
+        """
+        self.hit(limit, _client_key(address))
+
+    def reset(self) -> None:
+        """Forget every count (E2E seed)."""
+        for name in self.client.scan_iter(f"{KEY_PREFIX}*"):
+            self.client.delete(name)
+
+
+def _client_key(address: str | None) -> str:
+    try:
+        ip = ipaddress.ip_address(address or "")
+    except ValueError:
+        return "unknown"
+    if ip.version == 6 and ip.ipv4_mapped is None:
+        return str(ipaddress.ip_network((ip, 64), strict=False).network_address)
+    return str(ip)

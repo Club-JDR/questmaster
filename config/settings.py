@@ -119,6 +119,12 @@ class Settings:
     # `flask e2e-seed` fixture command (qm/e2e.py). Never set in production.
     E2E_MODE = os.environ.get("QM_E2E", "0") == "1"
 
+    # Reverse proxies in front of the API, each adding to X-Forwarded-For: too few and
+    # every visitor has the same address (rate limits), too many and it can be forged.
+    PROXY_HOPS = int(os.environ.get("QM_PROXY_HOPS", "1"))
+    # See core/services/rate_limit.py.
+    RATE_LIMITS_ENABLED = os.environ.get("QM_RATE_LIMITS", "1") == "1"
+
     # JWT settings
     JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY", os.environ.get("FLASK_AUTH_SECRET"))
     JWT_ALGORITHM = "HS256"

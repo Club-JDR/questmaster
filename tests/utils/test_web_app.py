@@ -19,6 +19,7 @@ def test_base_app_shared_configuration():
     assert app.static_folder is None
     assert app.config["SITE_BASE_URL"]
     assert isinstance(app.wsgi_app, ProxyFix)
+    assert app.wsgi_app.x_for == app.config["PROXY_HOPS"]
     # Database and cache come with every app.
     assert {"sqlalchemy", "cache"} <= set(app.extensions)
 

@@ -56,6 +56,7 @@ from core.models.trophy import UserTrophy
 from core.services.api_auth import ApiAuthService
 from core.services.game import GameService
 from core.services.media import MediaService
+from core.services.rate_limit import RateLimitService
 from core.services.setting import (
     CATEGORY_AUTO_THRESHOLD_KEY,
     CATEGORY_NAME_TEMPLATES_KEY,
@@ -514,6 +515,7 @@ def e2e_seed(sessions: int) -> None:
     ).delete(synchronize_session=False)
     db.session.commit()
     _reset_fake_discord()
+    RateLimitService().reset()
 
     TrophyService.clear_leaderboard_cache()
     SpecialEventService().clear_leaderboard_cache()

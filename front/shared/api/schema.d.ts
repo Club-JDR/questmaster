@@ -323,6 +323,7 @@ export interface paths {
                     };
                 };
                 400: components["responses"]["BadRequest"];
+                429: components["responses"]["RateLimited"];
             };
         };
         delete?: never;
@@ -1282,6 +1283,7 @@ export interface paths {
                 400: components["responses"]["BadRequest"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
+                429: components["responses"]["RateLimited"];
                 /** @description Discord refused the message (`DISCORD_API_ERROR`) */
                 502: {
                     headers: {
@@ -1335,6 +1337,7 @@ export interface paths {
                 400: components["responses"]["BadRequest"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
+                429: components["responses"]["RateLimited"];
                 /** @description Discord refused the message (`DISCORD_API_ERROR`) */
                 502: {
                     headers: {
@@ -8916,6 +8919,24 @@ export interface components {
                  *       "details": {
                  *         "resource_type": "Game",
                  *         "resource_id": "unknown-slug"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Too many requests (`RATE_LIMITED`); `Retry-After` in seconds */
+        RateLimited: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": "Too many requests.",
+                 *       "code": "RATE_LIMITED",
+                 *       "details": {
+                 *         "retry_after": 42
                  *       }
                  *     }
                  */

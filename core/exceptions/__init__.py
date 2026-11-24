@@ -1,6 +1,11 @@
 """Custom exception hierarchy for the QuestMaster application."""
 
-from core.exceptions.base import NotFoundError, QuestMasterError, UnauthorizedError
+from core.exceptions.base import (
+    NotFoundError,
+    QuestMasterError,
+    RateLimitedError,
+    UnauthorizedError,
+)
 from core.exceptions.business import (
     DuplicateRegistrationError,
     GameClosedError,
@@ -23,6 +28,7 @@ from core.exceptions.validation import ValidationError
 __all__ = [
     "QuestMasterError",
     "NotFoundError",
+    "RateLimitedError",
     "UnauthorizedError",
     "ValidationError",
     "DatabaseError",

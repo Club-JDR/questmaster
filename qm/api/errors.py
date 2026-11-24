@@ -105,7 +105,10 @@ def handle_questmaster_error(exc: QuestMasterError):
     Returns:
         Tuple of (JSON response, status code).
     """
-    return jsonify(exc.to_dict()), exc.http_status or 500
+    response = jsonify(exc.to_dict())
+    if "retry_after" in exc.details:
+        response.headers["Retry-After"] = str(exc.details["retry_after"])
+    return response, exc.http_status or 500
 
 
 def handle_http_exception(exc: HTTPException):

@@ -346,6 +346,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   PUBLISH_PENDING: "La publication de cette annonce est déjà en cours sur Discord.",
   TYPE_LOCKED: "L'événement spécial d'une annonce publiée ne peut plus changer.",
   INVALID_STATUS: "Le statut de l'annonce ne permet pas cette action.",
+  RATE_LIMITED: "Trop de messages en peu de temps. Réessayez dans quelques minutes.",
   INVALID_DURATION: "Durée illisible : écrivez par exemple 3h ou 2h30.",
   DISCORD_API_ERROR: "Discord n'a pas répondu. Réessayez dans un instant.",
   UNAUTHORIZED: "Vous n'êtes pas autorisé·e à faire cette action.",

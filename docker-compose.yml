@@ -22,6 +22,8 @@ services:
       - POSTGRES_HOST=db
       - REDIS_HOST=redis
       - MEDIA_ROOT=/srv/media
+      # The reverse proxy, then `front`; 1 if the proxy sends /api/ here itself.
+      - QM_PROXY_HOPS=${QM_PROXY_HOPS:-2}
     # Media library: written by the QuestMaster admin, read by the public site.
     volumes:
       - media_data:/srv/media

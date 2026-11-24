@@ -37,6 +37,7 @@ from core.repositories.base import Pagination
 from core.repositories.game import GameRepository
 from core.repositories.game_viewer import GameViewerRepository
 from core.services.game_session import GameSessionService
+from core.services.rate_limit import ALERT_LIMIT, NOTIFY_LIMIT, RateLimitService
 from core.services.trophy import TrophyService
 from core.services.user import UserService
 from core.utils.logger import log_game_event
@@ -81,6 +82,7 @@ class GameService:
         self.trophy_service = trophy_service or TrophyService()
         self.discord = discord_service or DiscordService()
         self.settings_service = settings_service or SettingsService()
+        self.rate_limits = RateLimitService()
         self.viewer_repo = viewer_repository or GameViewerRepository()
         # State-pushing Discord calls go through the outbox (enqueued before
         # commit, executed by the scheduler), publish() included; only reads
@@ -1573,6 +1575,7 @@ class GameService:
             NotFoundError: If the game doesn't exist.
             ValidationError: If the message is empty, the game has no channel, or the
                 message (with mentions added) exceeds Discord's length limit.
+            RateLimitedError: If the sender notified players too often.
             DiscordAPIError: If the Discord request fails.
         """
         from core.utils.game_embeds import build_notify_content
@@ -1595,6 +1598,8 @@ class GameService:
                 details={"overflow": overflow, "limit": DISCORD_MESSAGE_MAX_LENGTH},
             )
 
+        if user_id is not None:
+            self.rate_limits.hit(NOTIFY_LIMIT, user_id)
         self.discord.send_message(
             content,
             game.channel,
@@ -1629,12 +1634,14 @@ class GameService:
         Raises:
             NotFoundError: If the game doesn't exist.
             ValidationError: If the message is empty.
+            RateLimitedError: If the reporter reported too often.
             DiscordAPIError: If the Discord request fails.
         """
         game = self.get_by_slug(slug)
         cleaned = (message or "").strip()
         if not cleaned:
             raise ValidationError("Alert message is required.", field="message")
+        self.rate_limits.hit(ALERT_LIMIT, user_id)
         self.discord.send_game_embed(
             game, embed_type="alert", alert_message=cleaned, player=user_id
         )

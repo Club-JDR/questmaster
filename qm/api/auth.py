@@ -36,9 +36,10 @@ from config.constants import (
     API_LOGIN_STATE_MAX_AGE_SECONDS,
 )
 from core.client.discord_oauth import DiscordOAuthConfig
-from core.exceptions import DiscordAPIError, UnauthorizedError, ValidationError
+from core.exceptions import DiscordAPIError, RateLimitedError, UnauthorizedError, ValidationError
 from core.permissions import PERMISSION_KEYS
 from core.services.api_auth import ApiAuthService
+from core.services.rate_limit import AUTH_LIMIT, RateLimitService
 from core.services.user import UserService
 from core.web.refresh_cookie import (
     clear_refresh_cookie,
@@ -51,6 +52,7 @@ logger = logging.getLogger(__name__)
 auth_bp = Blueprint("api_auth", __name__, url_prefix="/auth")
 
 auth_service = ApiAuthService()
+rate_limits = RateLimitService()
 
 
 # ---------------------------------------------------------------------------
@@ -432,7 +434,9 @@ def exchange_token():
 
     Raises:
         ValidationError: If body is missing or Discord token is invalid.
+        RateLimitedError: Too many exchanges or logins from this address (429).
     """
+    rate_limits.hit_from_address(AUTH_LIMIT, request.remote_addr)
     data = request.get_json(silent=True) or {}
     discord_access_token = data.get("discord_access_token")
     if not discord_access_token:
@@ -476,7 +480,7 @@ def discord_callback():
     On success sets the refresh cookie and redirects to the ``next`` path given
     to the login step. On failure redirects there with ``?auth_error=<code>``
     (``access_denied``, ``invalid_state``, ``NOT_A_PLAYER``,
-    ``DISCORD_CODE_REJECTED``, ``DISCORD_UNAVAILABLE``), so the front can explain it.
+    ``DISCORD_CODE_REJECTED``, ``DISCORD_UNAVAILABLE``, ``RATE_LIMITED``), so the front can explain it.
 
     Returns:
         Redirect to the front.
@@ -488,10 +492,11 @@ def discord_callback():
     issued = None
     if error is None:
         try:
+            rate_limits.hit_from_address(AUTH_LIMIT, request.remote_addr)
             _user, issued = auth_service.login_with_discord_code(
                 _discord_oauth_config(), request.args["code"]
             )
-        except (UnauthorizedError, ValidationError) as exc:
+        except (RateLimitedError, UnauthorizedError, ValidationError) as exc:
             logger.info("API Discord login refused: %s", exc.code)
             error = exc.code
         except DiscordAPIError as exc:

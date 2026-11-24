@@ -82,7 +82,7 @@ def create_base_app(import_name: str, upload_endpoints: frozenset[str] = frozens
     db.init_app(app)
     cache.init_app(app)
 
-    app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=app.config["PROXY_HOPS"], x_proto=1, x_host=1)
     return app
 
 

@@ -49,6 +49,19 @@ class NotFoundError(QuestMasterError):
         super().__init__(message, details=details, **kwargs)
 
 
+class RateLimitedError(QuestMasterError):
+    """Raised when someone does something too often."""
+
+    http_status = 429
+
+    def __init__(self, message: str, retry_after=None, **kwargs):
+        kwargs.setdefault("code", "RATE_LIMITED")
+        details = kwargs.pop("details", {})
+        if retry_after is not None:
+            details["retry_after"] = retry_after
+        super().__init__(message, details=details, **kwargs)
+
+
 class UnauthorizedError(QuestMasterError):
     """User not authorized to perform this action."""
 

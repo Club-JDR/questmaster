@@ -16,6 +16,7 @@ from core.exceptions import (
     NotFoundError,
     PastDateError,
     QuestMasterError,
+    RateLimitedError,
     ResourceInUseError,
     ScheduleConflictError,
     SessionConflictError,
@@ -29,6 +30,7 @@ from core.exceptions import (
 CONTRACT = [
     # (class, code, HTTP status, keyword arguments that go to the details)
     (NotFoundError, "NOT_FOUND", 404, {"resource_type": "Game", "resource_id": 42}),
+    (RateLimitedError, "RATE_LIMITED", 429, {"retry_after": 30}),
     (UnauthorizedError, "UNAUTHORIZED", 403, {"user_id": "u1", "action": "edit"}),
     (ValidationError, "VALIDATION_ERROR", 400, {"field": "name"}),
     (DatabaseError, "DATABASE_ERROR", 500, {"operation": "insert"}),
