@@ -117,7 +117,8 @@ class DatabaseLogHandler(logging.Handler):
 
             message = record.getMessage()
             if record.exc_info:
-                message = f"{message}\n{''.join(traceback.format_exception(*record.exc_info))}"
+                trace = record.exc_text or "".join(traceback.format_exception(*record.exc_info))
+                message = f"{message}\n{trace}"
 
             with db.engine.begin() as conn:
                 conn.execute(

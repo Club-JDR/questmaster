@@ -1,10 +1,12 @@
 """Tests for logging filters (secret redaction and context enrichment)."""
 
 import logging
+import sys
 
 from flask import g
 
 from core.logging_config.filters import REDACTED, ContextFilter, SecretRedactionFilter
+from core.logging_config.formatters import CustomJsonFormatter
 
 
 def _record(msg, args=None, level=logging.INFO):
@@ -69,6 +71,25 @@ def test_interpolates_args_and_clears_them(monkeypatch):
     assert secret not in record.getMessage()
     # Re-reading the message (as each handler does) stays redacted.
     assert secret not in record.getMessage()
+
+
+def test_redacts_the_traceback(monkeypatch):
+    secret = "a-secret-in-an-exception-1234"
+    monkeypatch.setenv("DISCORD_BOT_TOKEN", secret)
+    record = _record("it failed")
+    try:
+        raise RuntimeError(f"Bot {secret}")
+    except RuntimeError:
+        record.exc_info = sys.exc_info()
+
+    SecretRedactionFilter().filter(record)
+    for text in (
+        logging.Formatter().format(record),
+        CustomJsonFormatter().format(record),
+        record.exc_text,
+    ):
+        assert secret not in text
+        assert "RuntimeError" in text
 
 
 # -- ContextFilter -------------------------------------------------------------

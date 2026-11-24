@@ -41,5 +41,5 @@ class CustomJsonFormatter(logging.Formatter):
             "impersonator_username": getattr(record, "impersonator_username", None),
         }
         if record.exc_info:
-            payload["exc_info"] = self.formatException(record.exc_info)
+            payload["exc_info"] = record.exc_text or self.formatException(record.exc_info)
         return json.dumps(payload, ensure_ascii=False, default=str)

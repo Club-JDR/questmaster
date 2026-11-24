@@ -4,6 +4,7 @@
 import logging
 import os
 import re
+import traceback
 
 # Third-party imports
 from flask import g, has_request_context, request
@@ -14,6 +15,7 @@ SECRET_ENV_VARS = (
     "DISCORD_CLIENT_SECRET",
     "JWT_SECRET_KEY",
     "FLASK_AUTH_SECRET",
+    "SITE_PREVIEW_SECRET",
     "POSTGRES_PASSWORD",
     "DISCORD_ERROR_WEBHOOK_URL",
 )
@@ -76,7 +78,7 @@ class ContextFilter(logging.Filter):
 
 
 class SecretRedactionFilter(logging.Filter):
-    """Redact secrets from log messages before any handler emits them.
+    """Redact secrets from log messages and tracebacks before any handler emits them.
 
     Two redaction strategies are combined:
 
@@ -107,11 +109,16 @@ class SecretRedactionFilter(logging.Filter):
         Returns:
             Always True (the record is never dropped).
         """
-        message = record.getMessage()
-        for secret in self._secrets:
-            message = message.replace(secret, REDACTED)
-        message = _BEARER_PATTERN.sub(f"Bearer {REDACTED}", message)
-        message = _KEY_VALUE_PATTERN.sub(rf"\1\2{REDACTED}", message)
-        record.msg = message
+        record.msg = self._redact(record.getMessage())
         record.args = None
+        if record.exc_info and record.exc_info[0] is not None:
+            # What the handlers write of the exception (logging's own cache of its text).
+            trace = "".join(traceback.format_exception(*record.exc_info)).rstrip("\n")
+            record.exc_text = self._redact(trace)
         return True
+
+    def _redact(self, text: str) -> str:
+        for secret in self._secrets:
+            text = text.replace(secret, REDACTED)
+        text = _BEARER_PATTERN.sub(f"Bearer {REDACTED}", text)
+        return _KEY_VALUE_PATTERN.sub(rf"\1\2{REDACTED}", text)
