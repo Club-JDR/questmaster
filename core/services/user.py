@@ -4,7 +4,11 @@ import logging
 import re
 from datetime import datetime, timezone
 
-from config.constants import ONBOARDING_HINTS, USER_PLACEHOLDER_NAME
+from config.constants import (
+    ONBOARDING_HINTS,
+    USER_ACTIVITY_PRECISION,
+    USER_PLACEHOLDER_NAME,
+)
 from core.exceptions import NotFoundError, ValidationError
 from core.extensions import db
 from core.models import User
@@ -12,6 +16,7 @@ from core.models.user import get_user_profile as _get_user_profile
 from core.repositories.base import Pagination
 from core.repositories.user import UserRepository
 from core.utils.logger import sanitize_log_value
+from core.utils.timezone import now_utc
 
 logger = logging.getLogger(__name__)
 
@@ -339,6 +344,22 @@ class UserService:
             db.session.commit()
             logger.info(f"User {sanitize_log_value(user_id)} saw the {hint} hint")
         return sorted(hint_name for hint_name, seen in user.seen_hints.items() if seen)
+
+    @staticmethod
+    def record_activity(user: User, *, commit: bool = False) -> None:
+        """Note that a member is active now (``last_seen_at``), to the hour.
+
+        By default it goes with the caller's transaction.
+
+        Args:
+            user: The member acting (never the target of an admin's view-as).
+            commit: Commit it, for a caller without a transaction of its own.
+        """
+        now = now_utc()
+        if user.last_seen_at is None or now - user.last_seen_at >= USER_ACTIVITY_PRECISION:
+            user.last_seen_at = now
+            if commit:
+                db.session.commit()
 
     def mark_inactive(self, user_id: str) -> User:
         """Mark a user as inactive (left the Discord server).

@@ -149,6 +149,8 @@ class ApiAuthService:
         """
         user = self._upsert_user(discord_oauth.fetch_current_user(discord_access_token))
         self._ensure_player(user)
+        self.user_service.record_activity(user)
+        db.session.commit()
         return user
 
     def open_session(self, discord_user: dict) -> tuple[User, IssuedRefreshToken]:
@@ -181,6 +183,7 @@ class ApiAuthService:
         Returns:
             Refresh token of the new session (new family).
         """
+        self.user_service.record_activity(user)
         issued = self._issue(user.id, uuid.uuid4().hex)
         db.session.commit()
         logger.info(f"API session opened for user {sanitize_log_value(user.id)}")
@@ -301,6 +304,8 @@ class ApiAuthService:
             )
 
         row.used_at = row.used_at or now
+        if row.impersonator_id is None:
+            self.user_service.record_activity(user)
         issued = self._issue(user.id, row.family_id, row.impersonator_id)
         db.session.commit()
         return user, issued

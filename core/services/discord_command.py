@@ -633,6 +633,7 @@ class DiscordCommandService:
         )
         if created:
             logger.info(f"User {user.id} created from a Discord interaction")
+        self.users.record_activity(user, commit=True)
         user.refresh_roles()
         return user
 

@@ -971,3 +971,10 @@ class TestResolutionAndFollowup:
         mock_discord.send_interaction_followup.assert_called_once_with(
             test_app.config["DISCORD_APP_ID"], "interaction-token", MSG_UNKNOWN_COMMAND
         )
+
+
+def test_a_command_is_the_caller_s_activity(db_session, mock_discord_lookups):
+    caller = UserFactory(db_session)
+    service = DiscordCommandService()
+    service._resolve_user({"member": {"user": {"id": caller.id, "username": "x"}}})
+    assert caller.last_seen_at is not None

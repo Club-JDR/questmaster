@@ -8,10 +8,10 @@ import pytest
 from config.constants import API_REFRESH_REUSE_GRACE, API_REFRESH_TOKEN_RETENTION
 from core.client.discord_oauth import DiscordOAuthConfig
 from core.exceptions import DiscordAPIError, UnauthorizedError
-from core.models import ApiRefreshToken
+from core.models import ApiRefreshToken, User
 from core.services.api_auth import ApiAuthService, hash_token
 from core.utils.timezone import now_utc
-from tests.constants import TEST_REGULAR_USER_ID
+from tests.constants import TEST_ADMIN_USER_ID, TEST_REGULAR_USER_ID
 
 OAUTH = DiscordOAuthConfig("client", "secret", "https://qm.test/api/v1/auth/discord/callback/")
 DISCORD_USER = {"id": TEST_REGULAR_USER_ID, "username": "testuser", "global_name": "Test"}
@@ -53,6 +53,36 @@ def service():
 
 def _row(db_session, raw):
     return db_session.query(ApiRefreshToken).filter_by(token_hash=hash_token(raw)).one()
+
+
+class TestLastSeen:
+    def test_recorded_to_the_hour_by_login_and_renewal(self, db_session, roles, service):
+        user, issued = service.open_session(DISCORD_USER)
+        assert now_utc() - user.last_seen_at < timedelta(minutes=1)
+
+        recent = now_utc() - timedelta(minutes=30)
+        user.last_seen_at = recent
+        _, issued = service.rotate(issued.token)
+        assert user.last_seen_at == recent
+
+        user.last_seen_at = now_utc() - timedelta(hours=2)
+        service.rotate(issued.token)
+        assert now_utc() - user.last_seen_at < timedelta(minutes=1)
+
+    def test_recorded_by_the_token_exchange(self, db_session, roles, service):
+        with patch(
+            "core.services.api_auth.discord_oauth.fetch_current_user", return_value=DISCORD_USER
+        ):
+            user = service.user_from_discord_token("token")
+        assert user.last_seen_at is not None
+
+    def test_an_admin_viewing_as_a_member_is_not_their_activity(self, db_session, service):
+        target = db_session.get(User, TEST_REGULAR_USER_ID)
+        target.last_seen_at = None
+        raw = service._issue(target.id, "family", TEST_ADMIN_USER_ID).token
+        with patch.object(service, "_check_impersonator"):
+            service.rotate(raw)
+        assert target.last_seen_at is None
 
 
 class TestOpenSession:

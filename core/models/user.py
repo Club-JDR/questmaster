@@ -237,6 +237,8 @@ class User(db.Model, SerializableMixin):
     # Read through ``avatar`` (resolved at load time).
     avatar_url = db.Column(db.String(), nullable=True)
     not_player_as_of = db.Column(db.DateTime, nullable=True)
+    # Last login, session renewal or slash command; NULL: none since it is recorded (2.0).
+    last_seen_at = db.Column(db.DateTime(timezone=True), nullable=True)
     can_post_games = db.Column(db.Boolean, nullable=False, default=True, server_default="true")
     game_defaults = db.Column(MutableDict.as_mutable(JSONB))
     # Guided-tour hints already shown to this user: {hint: True} (see ONBOARDING_HINTS).
