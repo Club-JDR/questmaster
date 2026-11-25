@@ -151,6 +151,7 @@ class GameSessionService:
         *,
         notify: bool = False,
         actor_id: str | None = None,
+        commit: bool = True,
     ) -> GameSession:
         """Update a session's start/end times.
 
@@ -163,6 +164,9 @@ class GameSessionService:
             new_end: New end datetime.
             notify: Announce the new times in the game channel (``edit-session`` embed).
             actor_id: User rescheduling the session, recorded in the event log.
+            commit: Commit (default). False only flushes (the event included), for a
+                caller owning the transaction (``GameService.update``): it then
+                commits and invalidates the stats itself.
 
         Returns:
             Updated GameSession instance.
@@ -192,7 +196,10 @@ class GameSessionService:
                 old_start=_human(old_start),
                 old_end=_human(old_end),
             )
-        db.session.commit()
+        if commit:
+            db.session.commit()
+        else:
+            db.session.flush()
         logger.info(f"Session {session.id} updated to {new_start} - {new_end}")
         if actor_id is not None:
             log_game_event(
@@ -201,8 +208,10 @@ class GameSessionService:
                 f"Une session a été éditée : {_human(old_start)} → {_human(old_end)}, "
                 f"remplacée par {_human(new_start)} → {_human(new_end)}.",
                 user_id=actor_id,
+                commit=commit,
             )
-        self.invalidate_stats(game)
+        if commit:
+            self.invalidate_stats(game)
         return session
 
     def get_sessions_needing_reminder(

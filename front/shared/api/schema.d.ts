@@ -6117,6 +6117,8 @@ export interface components {
             ambience?: ("chill" | "serious" | "comic" | "epic")[];
             complement?: string | null;
             img?: string | null;
+            /** @description `PATCH` only (ignored otherwise): also move the first session to `date`, its length kept, and say so in the game's channel. Refused (400 `FIRST_SESSION_LOCKED`) unless the game is open or closed and both that session and `date` are in the future; 409 `SESSION_CONFLICT` when it would overlap another session. Nothing is saved when refused. */
+            move_first_session?: boolean;
         };
         /**
          * @example {

@@ -233,6 +233,8 @@ export function changedPayload(values: GameFormValues, original: GameFormValues)
   );
 }
 
+const MOVE_CONFLICT =
+  "La première session chevaucherait une autre session de la partie : décochez son déplacement ou changez la date.";
 const SAVE_FAILED = "Une erreur est survenue pendant l'enregistrement de l'annonce.";
 const INVALID = "Certaines informations de l'annonce sont invalides : vérifiez le formulaire.";
 const INVALID_IMG =
@@ -243,7 +245,7 @@ export function saveError(failure: unknown): string {
   if (failure instanceof ApiError && failure.code === "VALIDATION_ERROR") {
     return failure.details.field === "img" ? INVALID_IMG : INVALID;
   }
-  return actionError(failure, SAVE_FAILED);
+  return actionError(failure, SAVE_FAILED, { SESSION_CONFLICT: MOVE_CONFLICT });
 }
 
 // ── Rules ───────────────────────────────────────────────────────────────────
@@ -256,6 +258,34 @@ export function saveError(failure: unknown): string {
  */
 export function isPastDate(date: string, now: Date = new Date()): boolean {
   return !!date && date < toParisInput(now.toISOString());
+}
+
+/** A game's first session, as the date's edition sees it. */
+export interface FirstSession {
+  /** Its start, Europe/Paris wall clock. */
+  start: string;
+  /** It starts at the announced date: it is moved with it by default. */
+  aligned: boolean;
+}
+
+/** The first session of an open or closed game, null without one still to come. */
+export function upcomingFirstSession(game: GameDetail, now: Date = new Date()): FirstSession | null {
+  if (game.status !== "open" && game.status !== "closed") return null;
+  const starts = (game.sessions ?? []).map((session) => Date.parse(session.start));
+  const first = starts.length ? Math.min(...starts) : 0;
+  if (first <= now.getTime()) return null;
+  const start = toParisInput(new Date(first).toISOString());
+  return { start, aligned: start === toParisInput(game.date) };
+}
+
+/** Whether to offer moving the first session to a date just typed (Europe/Paris wall clock). */
+export function canMoveFirstSession(
+  session: FirstSession | null,
+  date: string,
+  originalDate: string,
+  now: Date = new Date(),
+): boolean {
+  return !!session && !!date && date !== originalDate && date !== session.start && date > toParisInput(now.toISOString());
 }
 
 /**

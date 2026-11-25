@@ -167,6 +167,8 @@ def _clean_to_service_data(clean: dict) -> dict:
         data["complement"] = clean["complement"]
     if clean.get("img"):
         data["img"] = clean["img"]
+    if clean.get("move_first_session"):
+        data["move_first_session"] = True
 
     for key, value in (clean.get("classification") or {}).items():
         data[f"class-{key}"] = value
@@ -360,6 +362,7 @@ def update_game(slug):
 
     Accepts a partial body; omitted fields keep their current values. A new
     name changes the slug; the type is limited to one-shot/campaign once the game is published.
+    With ``move_first_session``, the first session, still to come, follows the date.
 
     Args:
         slug: URL-safe game identifier.
@@ -370,7 +373,8 @@ def update_game(slug):
     Raises:
         NotFoundError: If the game does not exist.
         UnauthorizedError: If the user is neither the GM nor an admin.
-        ValidationError: If the request body is invalid.
+        ValidationError: If the request body is invalid, or ``FIRST_SESSION_LOCKED``.
+        SessionConflictError: If the moved session overlaps another one (409).
     """
     game, user = _require_game_editor(slug)
 

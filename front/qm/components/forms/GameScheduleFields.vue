@@ -1,8 +1,18 @@
 <script setup lang="ts">
 /** Date, number and length of the sessions, frequency. */
+import { formatCardDate, fromParisInput } from "@shared/format";
+
 import { FREQUENCY_OPTIONS, LENGTH_OPTIONS, type GameFormValues } from "../../gameForm";
 
 const values = defineModel<GameFormValues>({ required: true });
+/** Move the first session to the new date too. */
+const moveSession = defineModel<boolean>("moveSession", { default: false });
+defineProps<{
+  /** The first session's start (Europe/Paris wall clock), when the new date may take it along. */
+  movableSession?: string | null;
+}>();
+
+const readable = (local: string) => formatCardDate(fromParisInput(local) ?? local);
 
 const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 </script>
@@ -12,6 +22,12 @@ const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
     <div class="flex flex-col gap-1">
       <label for="game_date" :class="LABEL">Date</label>
       <input id="game_date" v-model="values.date" type="datetime-local" name="date" class="input input-bordered w-full" required />
+      <div role="status">
+        <label v-if="movableSession" class="flex items-start gap-2 mt-1 text-sm cursor-pointer">
+          <input id="move_first_session" v-model="moveSession" type="checkbox" class="checkbox checkbox-primary checkbox-sm mt-0.5" />
+          <span>Déplacer aussi la première session, prévue {{ readable(movableSession) }}. Le salon Discord sera prévenu.</span>
+        </label>
+      </div>
     </div>
 
     <fieldset class="flex flex-col gap-1">

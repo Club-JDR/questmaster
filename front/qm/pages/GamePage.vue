@@ -225,7 +225,7 @@ useAutoRefresh(
 // ── Edition in place ───────────────────────────────────────────────────────
 
 const editor = useGameEditor(slug);
-const { values: editValues, options: editOptions, dirty: editDirty } = editor;
+const { values: editValues, options: editOptions, dirty: editDirty, movableSession, moveFirstSession } = editor;
 const editing = computed(() => editor.state.value === "open");
 /** Asking what to do with the unsaved changes. */
 const leaving = ref(false);
@@ -707,7 +707,12 @@ async function carryOver(ids: string[]): Promise<void> {
             </h2>
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               <GameBasicsFields v-model="editValues" v-bind="editOptions" class="space-y-3" published />
-              <GameScheduleFields v-model="editValues" class="space-y-3" />
+              <GameScheduleFields
+                v-model="editValues"
+                v-model:move-session="moveFirstSession"
+                :movable-session="movableSession"
+                class="space-y-3"
+              />
               <ImageUrlField v-model="editValues.img" />
             </div>
           </div>

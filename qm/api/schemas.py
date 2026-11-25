@@ -69,6 +69,8 @@ class GameSchema(Schema):
     ambience = fields.List(fields.String(validate=validate.OneOf(AMBIENCES)), load_default=list)
     complement = fields.String(allow_none=True)
     img = fields.String(allow_none=True)
+    # An option of the update, not a column.
+    move_first_session = fields.Boolean()
 
 
 game_schema = GameSchema()

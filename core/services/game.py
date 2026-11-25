@@ -27,6 +27,7 @@ from core.exceptions import (
     PastDateError,
     QuestMasterError,
     ScheduleConflictError,
+    SessionConflictError,
     TrophiesAlreadyAwardedError,
     TrophiesNotAwardedError,
     TrophyAwardFailedError,
@@ -493,6 +494,9 @@ class GameService:
     def update(self, slug: str, data: dict, user_id: str | None = None) -> Game:
         """Update an existing game.
 
+        With ``move_first_session`` in the data, the first session follows the
+        game's date, in the same transaction, and its channel is told.
+
         Args:
             slug: Game slug.
             data: Updated game data.
@@ -503,7 +507,9 @@ class GameService:
 
         Raises:
             NotFoundError: If game doesn't exist.
-            ValidationError: If data is invalid.
+            ValidationError: If data is invalid, or (code ``FIRST_SESSION_LOCKED``)
+                the first session cannot follow the date.
+            SessionConflictError: If the moved session would overlap another one.
         """
         game = self.get_by_slug(slug)
         old_name = game.name
@@ -512,6 +518,9 @@ class GameService:
             self._validate_img_url(data.get("img"))
             type_changed = self._apply_type_and_name(game, data)
             self._apply_updatable_fields(game, data)
+            session_moved = "move_first_session" in data and self._move_first_session(
+                game, user_id
+            )
             self._enqueue_announcement_refresh(game)
             if type_changed:
                 self.outbox.enqueue("sync_game_type", {"game_id": game.id}, game_id=game.id)
@@ -520,12 +529,13 @@ class GameService:
             description = "Le contenu de l'annonce a été édité."
             if game.name != old_name:
                 description += f" Nouveau nom : {game.name} (avant : {old_name})."
+            if game.name != old_name or session_moved:
                 self.session_service.invalidate_stats(game)
             log_game_event("edit", game.id, description, user_id=user_id)
             logger.info(f"Game {game.id} changes saved")
             return game
 
-        except ValidationError:
+        except ValidationError, SessionConflictError:
             db.session.rollback()
             raise
         except Exception:
@@ -631,6 +641,49 @@ class GameService:
         game.restriction = data["restriction"]
         game.restriction_tags = parse_restriction_tags(data)
         game.open_to_viewers = "open_to_viewers" in data
+
+    def _move_first_session(self, game: Game, user_id: str | None) -> bool:
+        """Move a game's first session to the game's date, its length kept.
+
+        Must be called before the commit carrying the new date. Only a session
+        still to come moves, and never into the past: what was played stays.
+
+        Args:
+            game: Game whose date was just set.
+            user_id: ID of the user performing the update.
+
+        Returns:
+            True if the session moved, False if it already starts at that date.
+
+        Raises:
+            ValidationError: Code ``FIRST_SESSION_LOCKED``: not open or closed, no
+                session, the first one has started, or the date is past.
+            SessionConflictError: If it would overlap another session.
+        """
+        now = now_utc()
+        first = min(game.sessions, key=lambda session: session.start, default=None)
+        if (
+            game.status not in ("open", "closed")
+            or first is None
+            or first.start <= now
+            or game.date <= now
+        ):
+            raise ValidationError(
+                "The first session cannot follow the game's date.",
+                field="move_first_session",
+                code="FIRST_SESSION_LOCKED",
+            )
+        if first.start == game.date:
+            return False
+        self.session_service.update(
+            first,
+            game.date,
+            game.date + (first.end - first.start),
+            notify=True,
+            actor_id=user_id,
+            commit=False,
+        )
+        return True
 
     def _enqueue_announcement_refresh(self, game: Game) -> None:
         """Enqueue a refresh of the game's announcement embed, when it has one.

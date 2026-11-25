@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  canMoveFirstSession,
   defaultGameDate,
   isPastDate,
   normalizeImgur,
   savedMessage,
   toPayload,
+  upcomingFirstSession,
   valuesFromDefaults,
   valuesFromGame,
   type GameDetail,
@@ -140,5 +142,34 @@ describe("rules", () => {
     expect(savedMessage("edit", "draft", "X")).toBe("Annonce modifiée.");
     expect(savedMessage("edit", "open-silent", "X")).toMatch(/^Annonce modifiée et ouverte\./);
     expect(savedMessage("branch", "open-silent", "X")).toBe("One-shot « X » créé.");
+  });
+});
+
+describe("the first session", () => {
+  const now = new Date("2031-06-01T10:00:00Z");
+  const at = (start: string) => ({ id: 1, game_id: 1, start, end: start }) as NonNullable<GameDetail["sessions"]>[number];
+  const open = (...starts: string[]) => game({ status: "open", sessions: starts.map(at) });
+
+  it("may move while it is to come, by default when at the announced date", () => {
+    const later = "2031-08-01T18:30:00+00:00";
+    expect(upcomingFirstSession(open(later, "2031-07-01T18:30:00+00:00"), now)).toEqual({
+      start: "2031-07-01T20:30",
+      aligned: true,
+    });
+    expect(upcomingFirstSession(open(later), now)?.aligned).toBe(false);
+    expect(upcomingFirstSession(open(later, "2031-05-01T18:30:00+00:00"), now)).toBeNull();
+    expect(upcomingFirstSession(open(), now)).toBeNull();
+    expect(upcomingFirstSession(game({ status: "archived", sessions: [at(later)] }), now)).toBeNull();
+  });
+
+  it("is offered for another date, to come", () => {
+    const session = { start: "2031-07-01T20:30", aligned: false };
+    const offered = (date: string) => canMoveFirstSession(session, date, "2031-06-20T20:30", now);
+    expect(offered("2031-07-08T20:30")).toBe(true);
+    expect(offered("2031-06-20T20:30")).toBe(false);
+    expect(offered("2031-07-01T20:30")).toBe(false);
+    expect(offered("2031-05-01T20:30")).toBe(false);
+    expect(offered("")).toBe(false);
+    expect(canMoveFirstSession(null, "2031-07-08T20:30", "", now)).toBe(false);
   });
 });

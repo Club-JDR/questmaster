@@ -4,16 +4,19 @@
  * changed in one go (each save updates Discord and the activity log).
  */
 
-import { ref, shallowRef, type Ref } from "vue";
+import { computed, ref, shallowRef, type Ref } from "vue";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import { useAction } from "@shared/composables/useAction";
 
 import {
+  canMoveFirstSession,
   changedPayload,
   offeredEvents,
   saveError,
+  upcomingFirstSession,
   valuesFromGame,
+  type FirstSession,
   type GameFormValues,
   type GameWrite,
 } from "./gameForm";
@@ -40,12 +43,24 @@ export function useGameEditor(slug: Readonly<Ref<string>>) {
   let original: GameFormValues | null = null;
   let attempt = 0;
 
+  const firstSession = shallowRef<FirstSession | null>(null);
+  /** The GM's choice, sent only while the move is offered. */
+  const moveFirstSession = ref(false);
+  /** The start of the session a new date may take along, null when there is none. */
+  const movableSession = computed(() => {
+    const date = values.value?.date;
+    if (date === undefined || !original) return null;
+    return canMoveFirstSession(firstSession.value, date, original.date) ? firstSession.value!.start : null;
+  });
+
   /** Forget the typed values and go back to reading. */
   function close(): void {
     attempt += 1;
     state.value = "closed";
     values.value = null;
     original = null;
+    firstSession.value = null;
+    moveFirstSession.value = false;
     error.value = "";
     release();
   }
@@ -69,6 +84,8 @@ export function useGameEditor(slug: Readonly<Ref<string>>) {
       if (current !== attempt) return;
       options.value = { systems, vtts, events: offeredEvents(events, game) };
       original = valuesFromGame(game);
+      firstSession.value = upcomingFirstSession(game);
+      moveFirstSession.value = firstSession.value?.aligned ?? false;
       values.value = valuesFromGame(game);
       release();
       state.value = "open";
@@ -88,6 +105,7 @@ export function useGameEditor(slug: Readonly<Ref<string>>) {
     const typed = values.value;
     if (!typed || !original) return null;
     const changes = changedPayload(typed, original);
+    if (movableSession.value && moveFirstSession.value) changes.move_first_session = true;
     let saved = slug.value;
     if (!Object.keys(changes).length) return saved;
     const ok = await run(
@@ -104,5 +122,5 @@ export function useGameEditor(slug: Readonly<Ref<string>>) {
     return ok ? saved : null;
   }
 
-  return { state, values, options, error, busy, dirty, open, close, save };
+  return { state, values, options, error, busy, dirty, movableSession, moveFirstSession, open, close, save };
 }

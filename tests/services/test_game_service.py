@@ -20,6 +20,7 @@ from core.exceptions import (
     NotFoundError,
     PastDateError,
     ScheduleConflictError,
+    SessionConflictError,
     TrophiesAlreadyAwardedError,
     TrophiesNotAwardedError,
     TrophyAwardFailedError,
@@ -1951,3 +1952,90 @@ class TestFormDefaults:
         game = GameFactory(db_session, type=game_type, status=status, system_id=default_system.id)
         with pytest.raises(GameNotBranchableError):
             game_service.branch_defaults(game.slug, gm_user.id)
+
+
+class TestMoveFirstSession:
+    """``update`` with ``move_first_session``."""
+
+    @staticmethod
+    def _data(game, date, **extra):
+        return {
+            "name": game.name,
+            "type": game.type,
+            "system": game.system_id,
+            "description": game.description,
+            "restriction": game.restriction,
+            "party_size": game.party_size,
+            "xp": game.xp,
+            "date": date.isoformat(),
+            "length": game.length,
+            "session_length": game.session_length,
+            "characters": game.characters,
+            "move_first_session": True,
+            **extra,
+        }
+
+    @staticmethod
+    def _schedule(db_session, game, *starts):
+        game.status = "open"
+        game.channel = "chan"
+        return [
+            GameSessionFactory(
+                db_session, game_id=game.id, start=start, end=start + timedelta(hours=2)
+            )
+            for start in starts
+        ]
+
+    def test_follows_the_date(self, db_session, sample_game, game_service):
+        soon = now_utc().replace(microsecond=0) + timedelta(days=7)
+        later, first = self._schedule(db_session, sample_game, soon + timedelta(days=20), soon)
+        date = soon + timedelta(days=3)
+        game_service.update(
+            sample_game.slug, self._data(sample_game, date), user_id=sample_game.gm_id
+        )
+        assert sample_game.date == first.start == date
+        assert first.end == date + timedelta(hours=2)
+        assert later.start == soon + timedelta(days=20)
+        events = db_session.query(GameEvent).filter_by(game_id=sample_game.id).all()
+        assert {event.action for event in events} == {"edit", "edit-session"}
+        with patch.object(game_service.discord, "send_game_embed") as send:
+            game_service.outbox.drain()
+        assert [c.kwargs.get("embed_type") or c.args[1] for c in send.call_args_list] == [
+            "edit-session"
+        ]
+
+    def test_stays_without_the_option(self, db_session, sample_game, game_service):
+        soon = now_utc().replace(microsecond=0) + timedelta(days=7)
+        (first,) = self._schedule(db_session, sample_game, soon)
+        data = self._data(sample_game, soon + timedelta(days=3))
+        del data["move_first_session"]
+        game_service.update(sample_game.slug, data)
+        assert first.start == soon
+
+    @pytest.mark.parametrize(
+        ("session_days", "date_days", "status"),
+        [(-2, 3, "open"), (7, -1, "open"), (None, 3, "open"), (7, 3, "archived")],
+    )
+    def test_locked(self, db_session, sample_game, game_service, session_days, date_days, status):
+        now = now_utc().replace(microsecond=0)
+        starts = [] if session_days is None else [now + timedelta(days=session_days)]
+        self._schedule(db_session, sample_game, *starts)
+        sample_game.status = status
+        db_session.commit()
+        before = sample_game.date
+        with pytest.raises(ValidationError) as refused:
+            game_service.update(
+                sample_game.slug, self._data(sample_game, now + timedelta(days=date_days))
+            )
+        assert refused.value.code == "FIRST_SESSION_LOCKED"
+        assert sample_game.date == before
+
+    def test_conflict_saves_nothing(self, db_session, sample_game, game_service):
+        soon = now_utc().replace(microsecond=0) + timedelta(days=7)
+        first, second = self._schedule(db_session, sample_game, soon, soon + timedelta(days=7))
+        db_session.commit()
+        before = sample_game.date
+        with pytest.raises(SessionConflictError):
+            game_service.update(sample_game.slug, self._data(sample_game, second.start))
+        assert first.start == soon
+        assert sample_game.date == before

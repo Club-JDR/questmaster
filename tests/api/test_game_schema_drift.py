@@ -35,6 +35,7 @@ SERVICE_KEYS = {
     "characters",
     "complement",
     "img",
+    "move_first_session",
     *AMBIENCES,
 }
 
@@ -60,6 +61,7 @@ FULL_BODY = {
     "ambience": list(AMBIENCES),
     "complement": "c",
     "img": "https://example.org/i.png",
+    "move_first_session": True,
 }
 
 

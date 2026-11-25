@@ -747,6 +747,28 @@ describe("GamePage", () => {
       expect(wrapper.find("#restriction_tags").exists()).toBe(true);
     });
 
+    it("moves the first session with the date, unless told not to", async () => {
+      const { wrapper } = await edit();
+      const box = () => wrapper.find<HTMLInputElement>("#move_first_session");
+      expect(box().exists()).toBe(false);
+      await wrapper.get("#game_date").setValue("2031-12-12T20:30");
+      expect(box().element.checked).toBe(true);
+      await box().setValue(false);
+      apiSend.mockRejectedValue(new ApiError(409, "SESSION_CONFLICT", "no"));
+      await button(wrapper, "Enregistrer").trigger("click");
+      await settle();
+      expect(apiSend).toHaveBeenLastCalledWith("patch", "/games/{slug}/", { slug: "la-nuit" }, { date: "2031-12-12T20:30" });
+
+      await box().setValue(true);
+      await button(wrapper, "Enregistrer").trigger("click");
+      await settle();
+      expect(apiSend).toHaveBeenLastCalledWith("patch", "/games/{slug}/", { slug: "la-nuit" }, {
+        date: "2031-12-12T20:30",
+        move_first_session: true,
+      });
+      expect(wrapper.get(".edit-bar [role=alert]").text()).toContain("La première session chevaucherait");
+    });
+
     it("refuses an invalid field", async () => {
       const { wrapper } = await edit();
       await wrapper.get("#party_size_input").setValue("");

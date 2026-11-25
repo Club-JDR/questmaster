@@ -354,6 +354,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   GAME_CLOSED: "La partie est fermée aux inscriptions.",
   SCHEDULE_CONFLICT: "Vous avez déjà une partie prévue à cette date et heure.",
   SESSION_CONFLICT: "Cette session chevauche une autre session de la partie.",
+  FIRST_SESSION_LOCKED:
+    "La première session ne peut plus suivre la date de l'annonce : décochez son déplacement ou changez la date.",
   NOT_A_PLAYER: "Cette personne n'est pas un·e joueur·euse sur le Discord.",
   NOT_REGISTERED: "Cette personne n'est pas inscrite à cette partie.",
   GAME_ARCHIVED: "Impossible de gérer les joueur·euses d'une partie archivée.",
