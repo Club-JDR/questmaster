@@ -5,8 +5,9 @@ import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useResource } from "@shared/composables/useResource";
 
 import IconGrid from "../components/IconGrid.vue";
+import StaleToast from "../components/StaleToast.vue";
 
-const { data: systems, state } = useResource(() => apiGet("/systems/"));
+const { data: systems, state, stale } = useResource(() => apiGet("/systems/"), { key: () => "systems" });
 </script>
 
 <template>
@@ -19,4 +20,5 @@ const { data: systems, state } = useResource(() => apiGet("/systems/"));
     failed="Impossible de charger les systèmes."
   />
   <IconGrid v-if="systems" :items="systems" :link-to="(system) => `/systemes/${system.id}/`" />
+  <StaleToast :stale="stale" />
 </template>

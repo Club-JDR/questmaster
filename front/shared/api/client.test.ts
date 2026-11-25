@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError, apiGet, apiLogout, apiPost, refresh, resetSession, startViewAs, stopViewAs } from "./client";
+import { loadCached, readCache } from "../resourceCache";
 
 type Handler = (url: string, init: RequestInit) => Response;
 
@@ -156,6 +157,15 @@ describe("apiPost", () => {
     expect(authHeader(1)).toBe("Bearer a1");
     const headers = calls[1]?.init.headers as Record<string, string>;
     expect(headers["Content-Type"]).toBe("application/json");
+  });
+
+  it.each([200, 500])("forgets what pages loaded, applied or not (%i)", async (status) => {
+    mockFetch((url) => (url.endsWith("/auth/refresh/") ? token("a1") : json(status, {})));
+    await loadCached("k", async () => 1);
+    await apiGet("/systems/").catch(() => null);
+    expect(readCache("k")).not.toBeNull();
+    await apiPost("/systems/{id}/interests/", { id: 3 }, { role: "gm" }).catch(() => null);
+    expect(readCache("k")).toBeNull();
   });
 
   it("raises ApiError when the write is refused", async () => {

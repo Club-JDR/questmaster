@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 
+import { loadCached, readCache } from "@shared/resourceCache";
+
 import { onFlashNow } from "./flash";
 import { installSessionEnd, SESSION_LOST } from "./sessionEnd";
 
@@ -54,7 +56,9 @@ describe("installSessionEnd", () => {
 
   it("keeps a public page and says the session is over", async () => {
     await visit("/annonces/");
+    await loadCached("k", async () => "the member's");
     end("lost");
+    expect(readCache("k")).toBeNull();
     expect(leave.to).not.toHaveBeenCalled();
     expect(leave.reload).not.toHaveBeenCalled();
     expect(flashed).toHaveBeenCalledWith({ category: "warning", message: SESSION_LOST });

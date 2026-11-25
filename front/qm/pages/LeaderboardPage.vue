@@ -7,12 +7,13 @@
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import { ApiError, apiGet, type Schemas } from "@shared/api/client";
+import { apiGet, type Schemas } from "@shared/api/client";
+import { useResource } from "@shared/composables/useResource";
 
 import LeaderboardTable from "../components/LeaderboardTable.vue";
+import StaleToast from "../components/StaleToast.vue";
 
 type Mode = "global" | "events";
-type LoadState = "idle" | "loading" | "ready" | "failed";
 
 const route = useRoute();
 const router = useRouter();
@@ -26,44 +27,24 @@ const selectedEventId = computed(() => parseEventId(route.query.event));
 const mode = ref<Mode>(selectedEventId.value ? "events" : "global");
 const pickedEvent = ref(selectedEventId.value ? String(selectedEventId.value) : "");
 
-const badges = ref<Schemas["BadgeLeaderboards"] | null>(null);
-const badgesState = ref<LoadState>("idle");
-const events = ref<Schemas["SpecialEvent"][]>([]);
-const eventBoard = ref<Schemas["EventLeaderboard"] | null>(null);
-const eventState = ref<LoadState | "not-found">("idle");
+const global = useResource(
+  async () => {
+    const [boards, events] = await Promise.all([apiGet("/leaderboards/"), apiGet("/special-events/")]);
+    return { boards, events };
+  },
+  { key: () => "leaderboards" },
+);
+const badges = computed(() => global.data.value?.boards ?? null);
+const badgesState = global.state;
+const events = computed(() => global.data.value?.events ?? []);
 
-async function loadGlobal(): Promise<void> {
-  badgesState.value = "loading";
-  try {
-    const [boards, eventList] = await Promise.all([
-      apiGet("/leaderboards/"),
-      apiGet("/special-events/"),
-    ]);
-    badges.value = boards;
-    events.value = eventList;
-    badgesState.value = "ready";
-  } catch {
-    badgesState.value = "failed";
-  }
-}
-
-async function loadEvent(id: number | null): Promise<void> {
-  eventBoard.value = null;
-  if (id === null) {
-    eventState.value = "idle";
-    return;
-  }
-  eventState.value = "loading";
-  try {
-    eventBoard.value = await apiGet("/special-events/{id}/leaderboard/", { id });
-    eventState.value = "ready";
-  } catch (error) {
-    eventState.value = error instanceof ApiError && error.status === 404 ? "not-found" : "failed";
-  }
-}
-
-void loadGlobal();
-watch(selectedEventId, (id) => void loadEvent(id), { immediate: true });
+const board = useResource(
+  () => apiGet("/special-events/{id}/leaderboard/", { id: selectedEventId.value as number }),
+  { immediate: false, key: () => `leaderboard ${selectedEventId.value}` },
+);
+const eventState = computed(() => (selectedEventId.value === null ? "idle" : board.state.value));
+const eventBoard = computed(() => (eventState.value === "ready" ? board.data.value : null));
+watch(selectedEventId, (id) => id !== null && void board.load(), { immediate: true });
 
 function showEvent(): void {
   const query = pickedEvent.value ? { event: pickedEvent.value } : {};
@@ -207,4 +188,5 @@ const swatch = (color: number | null) =>
       <span>Sélectionnez un évènement pour afficher son classement.</span>
     </div>
   </section>
+  <StaleToast :stale="global.stale.value || board.stale.value" />
 </template>

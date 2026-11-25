@@ -97,6 +97,53 @@ test.describe("a member signing up", () => {
     await expect(roster).not.toContainText(player.name);
     await expect(signUp).toBeEnabled({ timeout: 1_000 });
   });
+
+  test("never sees the old seat count on going back to the list", async ({ page }) => {
+    const { gmGame, player } = seed();
+    // Answered here, as above: nothing is written, the GM's scenario goes on undisturbed.
+    let signedUp = false;
+    let list = Promise.resolve();
+    let answerList = (): void => undefined;
+    await page.route(/\/api\/v1\/games\/\?/, async (route) => {
+      await list;
+      const answer = await route.fetch();
+      const body = await answer.json();
+      const card = { ...body.items[0], slug: gmGame.slug, party_size: 7, player_count: signedUp ? 1 : 0 };
+      await route.fulfill({ response: answer, json: { ...body, items: [card], pages: 1, total: 1 } });
+    });
+    const game = (await (await page.request.get(`/api/v1/games/${gmGame.slug}/page/`)).json()) as object;
+    await page.route(`**/api/v1/games/${gmGame.slug}/page/`, (route) =>
+      route.fulfill({
+        json: {
+          ...game,
+          status: "open",
+          players: signedUp ? [{ ...player, avatar: "/static/img/default_avatar.png" }] : [],
+        },
+      }),
+    );
+    await page.route(`**/api/v1/games/${gmGame.slug}/register/`, async (route) => {
+      signedUp = true;
+      await route.fulfill({ json: game });
+    });
+
+    await page.goto("/annonces/");
+    await loaded(page);
+    const link = page.locator(`a[href="/annonces/${gmGame.slug}/"]`);
+    await expect(link).toContainText("0/7");
+    await link.click();
+    const signUp = page.locator("#signup-btn");
+    await expect(signUp).toBeEnabled({ timeout: 15_000 });
+    await signUp.click();
+    await expect(page.getByRole("status").filter({ hasText: "Vous êtes inscrit·e." })).toBeVisible();
+
+    // The list's answer is held: what shows meanwhile could only come from the cache.
+    list = new Promise<void>((resolve) => (answerList = resolve));
+    await page.goBack();
+    await expect(page.getByRole("status").filter({ hasText: "Chargement des annonces" })).toBeAttached();
+    await expect(link).toHaveCount(0);
+    answerList();
+    await expect(link).toContainText("1/7");
+  });
 });
 
 test.describe("the game's GM", () => {

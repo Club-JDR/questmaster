@@ -5,8 +5,9 @@ import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useResource } from "@shared/composables/useResource";
 
 import IconGrid from "../components/IconGrid.vue";
+import StaleToast from "../components/StaleToast.vue";
 
-const { data: vtts, state } = useResource(() => apiGet("/vtts/"));
+const { data: vtts, state, stale } = useResource(() => apiGet("/vtts/"), { key: () => "vtts" });
 </script>
 
 <template>
@@ -15,4 +16,5 @@ const { data: vtts, state } = useResource(() => apiGet("/vtts/"));
   </h1>
   <LoadStatus :state="state" loading="Chargement des VTTs…" failed="Impossible de charger les VTTs." />
   <IconGrid v-if="vtts" :items="vtts" />
+  <StaleToast :stale="stale" />
 </template>

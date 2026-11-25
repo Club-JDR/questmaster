@@ -42,11 +42,11 @@ const INTROS: Partial<Record<string, string>> = {
 const choices = useResource(async () => {
   const [systems, vtts] = await Promise.all([apiGet("/systems/"), apiGet("/vtts/")]);
   return { systems, vtts };
-});
+}, { key: () => "search-choices" });
 
 const event = useResource(
   async () => (eventId.value ? apiGet("/special-events/{id}/", { id: eventId.value }) : null),
-  { immediate: false },
+  { immediate: false, key: () => `event ${eventId.value ?? ""}` },
 );
 
 const games = useResource(
@@ -62,7 +62,10 @@ const games = useResource(
       }),
     );
   },
-  { immediate: false },
+  {
+    immediate: false,
+    key: () => `games ${kind.value} ${eventId.value ?? ""} ${JSON.stringify(filters.value)}`,
+  },
 );
 
 const heading = ref<HTMLElement | null>(null);
@@ -71,9 +74,8 @@ const title = computed(() => {
   if (kind.value === "event" && event.data.value) return `Annonces – ${event.data.value.name}`;
   return route.meta.title ?? "Annonces";
 });
-watch(title, (value) => (document.title = pageTitle(value)));
-
 watch(eventId, () => void event.load(), { immediate: true });
+watch(title, (value) => (document.title = pageTitle(value)), { immediate: true });
 watch(
   () => [kind.value, route.fullPath],
   () => {
@@ -202,6 +204,6 @@ const { enabled, state: refreshState } = useAutoRefresh(games.refresh, {
       </nav>
     </template>
 
-    <StaleToast :stale="refreshState === 'failing'" />
+    <StaleToast :stale="refreshState === 'failing' || games.stale.value" />
   </div>
 </template>

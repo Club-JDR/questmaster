@@ -30,10 +30,13 @@ const { session, ready } = useSession();
 const period = computed(() => parsePeriod(route.query));
 const member = computed(() => session.status === "authenticated");
 
-const openGames = useResource(() => apiGet("/dashboard/open-games/"));
+const openGames = useResource(() => apiGet("/dashboard/open-games/"), {
+  key: () => "open-games",
+});
 
 const mine = useResource(() => apiGet("/users/me/dashboard/", {}, { period: period.value }), {
   immediate: false,
+  key: () => `dashboard ${period.value}`,
 });
 // The previous figures stay on screen (marked busy) while another period loads.
 watch(
@@ -143,6 +146,8 @@ useAutoRefresh(mine.refresh, {
       </div>
     </section>
 
-    <StaleToast :stale="refreshState === 'failing'" />
+    <StaleToast
+      :stale="refreshState === 'failing' || openGames.stale.value || mine.stale.value"
+    />
   </div>
 </template>

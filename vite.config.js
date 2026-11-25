@@ -60,5 +60,6 @@ export default defineConfig({
     dir: here("./front"),
     environment: "jsdom",
     restoreMocks: true,
+    setupFiles: [here("./front/vitest.setup.ts")],
   },
 });

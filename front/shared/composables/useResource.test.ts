@@ -1,7 +1,8 @@
 import { flushPromises } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "../api/client";
+import { FRESH_MS } from "../resourceCache";
 import { useResource } from "./useResource";
 
 describe("useResource", () => {
@@ -58,5 +59,60 @@ describe("useResource", () => {
     expect(await resource.refresh()).toBe(false);
     expect(resource.state.value).toBe("ready");
     expect(resource.data.value).toBe("v2");
+  });
+});
+
+describe("useResource with a key", () => {
+  afterEach(() => vi.useRealTimers());
+
+  const open = (loader: () => Promise<string>) => useResource(loader, { key: () => "k" });
+
+  /** Loaded once, long enough ago to be reloaded. */
+  async function seen() {
+    vi.useFakeTimers();
+    open(async () => "v1");
+    await flushPromises();
+    vi.advanceTimersByTime(FRESH_MS);
+  }
+
+  it("does without a reload just after one", async () => {
+    open(async () => "v1");
+    await flushPromises();
+    const loader = vi.fn(async () => "v2");
+    expect(open(loader).data.value).toBe("v1");
+    expect(loader).not.toHaveBeenCalled();
+  });
+
+  it("shows what it has while it reloads", async () => {
+    await seen();
+    const resource = open(async () => "v2");
+    expect(resource.state.value).toBe("ready");
+    expect(resource.data.value).toBe("v1");
+    await flushPromises();
+    expect(resource.data.value).toBe("v2");
+  });
+
+  it("keeps it, marked stale, when the reload fails, until one works", async () => {
+    await seen();
+    let next: () => Promise<string> = async () => Promise.reject(new Error("network"));
+    const resource = open(() => next());
+    await flushPromises();
+    expect(resource.state.value).toBe("ready");
+    expect(resource.stale.value).toBe(true);
+    next = async () => "v2";
+    await resource.refresh();
+    expect(resource.stale.value).toBe(false);
+  });
+
+  it.each([
+    [404, "not-found"],
+    [403, "failed"],
+  ])("forgets it once refused (%i)", async (status, state) => {
+    await seen();
+    const refused = open(async () => Promise.reject(new ApiError(status, "X", "no")));
+    await flushPromises();
+    expect(refused.data.value).toBeNull();
+    expect(refused.state.value).toBe(state);
+    expect(open(async () => "v2").data.value).toBeNull();
   });
 });

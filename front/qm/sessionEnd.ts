@@ -9,6 +9,8 @@ import type { Router } from "vue-router";
 
 import { AFTER_SWAP, loginUrl, onSessionEnd } from "@shared/composables/useSession";
 
+import { clearCache } from "@shared/resourceCache";
+
 import { flashNow } from "./flash";
 
 export const SESSION_LOST = "Votre session a pris fin. Reconnectez-vous pour continuer.";
@@ -33,6 +35,7 @@ const BROWSER: Leave = {
  */
 export function installSessionEnd(router: Router, leave: Leave = BROWSER): () => void {
   return onSessionEnd((reason) => {
+    clearCache();
     const route = router.currentRoute.value;
     if (reason === "swap") leave.to(AFTER_SWAP);
     else if (route.meta.requiresAuth) leave.to(loginUrl(route.fullPath));

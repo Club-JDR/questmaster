@@ -24,6 +24,7 @@ import { useOptimistic } from "@shared/composables/useOptimistic";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
 
+import StaleToast from "../components/StaleToast.vue";
 import ArchiveDialog from "../components/game/ArchiveDialog.vue";
 import BranchRosterDialog from "../components/game/BranchRosterDialog.vue";
 import EditBar from "../components/game/EditBar.vue";
@@ -69,6 +70,7 @@ const slug = computed(() => String(route.params.slug));
 
 const page = useResource(() => apiGet("/games/{slug}/page/", { slug: slug.value }), {
   immediate: false,
+  key: () => `game ${slug.value}`,
 });
 const events = useResource(() => apiGet("/games/{slug}/events/", { slug: slug.value }), {
   immediate: false,
@@ -99,7 +101,7 @@ watch(
 // After an in-app navigation the router focuses the "Annonce" heading shown while
 // loading (front/shared/a11y.ts); the game's own heading replaces it, so focus follows.
 const loadingHeading = ref<HTMLElement | null>(null);
-watch(game, async (data, previous) => {
+async function onGame(data: GamePage | null, previous?: GamePage | null): Promise<void> {
   if (!data) return;
   document.title = pageTitle(data.name);
   if (previous || document.activeElement !== loadingHeading.value) return;
@@ -109,7 +111,8 @@ watch(game, async (data, previous) => {
     heading.tabIndex = -1;
     heading.focus();
   }
-});
+}
+watch(game, onGame, { immediate: true });
 // A change of query (the edition) puts the route's title back.
 watch(
   () => route.fullPath,
@@ -334,6 +337,7 @@ watch(
       discordGaveUp.value = false;
     }
   },
+  { immediate: true },
 );
 onMounted(() => document.addEventListener("visibilitychange", schedulePoll));
 onBeforeUnmount(() => {
@@ -839,5 +843,6 @@ async function carryOver(ids: string[]): Promise<void> {
         />
       </template>
     </template>
+    <StaleToast :stale="page.stale.value" />
   </div>
 </template>

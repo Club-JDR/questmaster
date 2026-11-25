@@ -19,6 +19,7 @@ import {
   conicGradient,
   type Basis,
 } from "../components/stats/charts";
+import StaleToast from "../components/StaleToast.vue";
 import RankedList from "../components/stats/RankedList.vue";
 import StatsDonut from "../components/stats/StatsDonut.vue";
 import StatsRythme from "../components/stats/StatsRythme.vue";
@@ -36,6 +37,7 @@ const period = computed(() => parsePeriod(route.query));
 
 const stats = useResource(() => apiGet("/stats/", {}, { period: period.value }), {
   immediate: false,
+  key: () => `stats ${period.value}`,
 });
 watch(period, () => void stats.load(), { immediate: true });
 
@@ -376,4 +378,5 @@ const gameLists = computed(() => {
       </div>
     </section>
   </div>
+  <StaleToast :stale="stats.stale.value" />
 </template>

@@ -113,12 +113,12 @@ test.describe("logged-in player", () => {
 
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByRole("main").getByRole("status")).toHaveText("Intérêt enregistré.");
+    await expect(page.getByRole("status").filter({ hasText: "Intérêt enregistré." })).toBeVisible();
     await expect(players).toContainText(player.name);
 
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
-    await expect(page.getByRole("main").getByRole("status")).toHaveText("Intérêt retiré.");
+    await expect(page.getByRole("status").filter({ hasText: "Intérêt retiré." })).toBeVisible();
     await expect(players).not.toContainText(player.name);
   });
 

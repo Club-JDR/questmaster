@@ -4,6 +4,7 @@ import { defineComponent, h, reactive } from "vue";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 
 import { ApiError } from "@shared/api/client";
+import { clearCache } from "@shared/resourceCache";
 
 import { takePendingFlashes } from "../flash";
 import GamePage from "./GamePage.vue";
@@ -443,6 +444,7 @@ describe("GamePage", () => {
     wrapper.unmount();
 
     for (const hidden of [gamePage(), gamePage({ msg_id: null, status: "closed" })]) {
+      clearCache();
       current = hidden;
       const again = await mountAt();
       expect(again.wrapper.find("#publishButton").exists()).toBe(false);
@@ -520,6 +522,36 @@ describe("GamePage", () => {
     document.dispatchEvent(new Event("visibilitychange"));
     await flushPromises();
     expect(again.wrapper.find("#playerListCard").text()).toContain("Nouvelle");
+  });
+
+  it("reopens from the cache, with its title, its polling and a reload", async () => {
+    vi.useFakeTimers();
+    login({ id: GM.id, is_gm: true });
+    current = gamePage({ discord_sync: "pending" });
+    (await mountAt()).wrapper.unmount();
+    vi.advanceTimersByTime(20_000);
+
+    document.title = "";
+    current = gamePage({ name: "Renommée", discord_sync: "pending" });
+    let answer: () => void = () => {};
+    apiGet.mockImplementation(
+      (path: string) =>
+        new Promise((resolve) => {
+          if (path === "/games/{slug}/page/") answer = () => resolve(current);
+          else resolve([]);
+        }),
+    );
+    const { wrapper } = await mountAt();
+    expect(wrapper.get("h1").text()).toBe("La Nuit des Dés");
+    expect(document.title).toContain("La Nuit des Dés");
+    answer();
+    await flushPromises();
+    expect(wrapper.get("h1").text()).toBe("Renommée");
+
+    respond();
+    current = gamePage({ channel_url: "https://discord.com/channels/1/123" });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(wrapper.find("#channel-btn").exists()).toBe(true);
   });
 
   it("polls while the Discord setup is pending", async () => {
@@ -647,6 +679,7 @@ describe("GamePage", () => {
       wrapper.unmount();
 
       login({ id: GM.id, is_gm: true });
+      clearCache();
       current = gamePage({ status: "draft", discord_sync: null });
       const draft = await mountAt();
       expect(draft.wrapper.find("#editSwitch").exists()).toBe(false);

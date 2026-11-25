@@ -12,6 +12,8 @@ import UserTypeahead from "@shared/components/UserTypeahead.vue";
 import { useSession } from "@shared/composables/useSession";
 import { useResource } from "@shared/composables/useResource";
 
+import StaleToast from "../components/StaleToast.vue";
+
 const DISCORD_ID_HELP =
   "https://support.discord.com/hc/fr/articles/206346498-O%C3%B9-trouver-l-ID-de-mon-compte-utilisateur-serveur-message";
 
@@ -34,7 +36,7 @@ const page = useResource(
     badges.sort((a, b) => a.name.localeCompare(b.name, "fr"));
     return { user, badges };
   },
-  { immediate: false },
+  { immediate: false, key: () => `badges ${userId.value}` },
 );
 // The route guard has loaded the session: the viewer's id is known.
 watch(userId, (id) => id && void page.load(), { immediate: true });
@@ -100,4 +102,5 @@ const heading = computed(() =>
     </ul>
     <p v-else class="text-center text-base-content/70">Aucun badge pour l'instant.</p>
   </template>
+  <StaleToast :stale="page.stale.value" />
 </template>

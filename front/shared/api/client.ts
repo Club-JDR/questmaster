@@ -8,6 +8,7 @@
  * an API change that breaks a page fails the front build.
  */
 
+import { clearCache } from "../resourceCache";
 import type { components, paths } from "./schema";
 
 export type Schemas = components["schemas"];
@@ -201,11 +202,16 @@ async function authorizedSend(
   url: string,
   init: { method?: string; body?: unknown } = {},
 ): Promise<Response> {
-  if (!hasFreshToken()) await refresh();
-  let response = await send(url, init);
-  if (response.status === 403 && accessToken && (await refresh())) response = await send(url, init);
-  if (!response.ok) throw await readError(response);
-  return response;
+  try {
+    if (!hasFreshToken()) await refresh();
+    let response = await send(url, init);
+    if (response.status === 403 && accessToken && (await refresh())) response = await send(url, init);
+    if (!response.ok) throw await readError(response);
+    return response;
+  } finally {
+    // Failed or not: a write whose answer was lost may have been applied.
+    if (init.method) clearCache();
+  }
 }
 
 /**

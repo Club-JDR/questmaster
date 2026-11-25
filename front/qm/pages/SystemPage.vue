@@ -14,6 +14,8 @@ import { useAction } from "@shared/composables/useAction";
 import { loginUrl, useSession } from "@shared/composables/useSession";
 import { useResource } from "@shared/composables/useResource";
 
+import StaleToast from "../components/StaleToast.vue";
+
 type Role = "player" | "gm";
 
 const route = useRoute();
@@ -28,12 +30,16 @@ const page = useResource(
     ]);
     return { system, matchmaking };
   },
-  { immediate: false },
+  { immediate: false, key: () => `system ${systemId.value}` },
 );
 watch(systemId, () => void page.load(), { immediate: true });
-watch(page.data, (data) => {
-  if (data) document.title = pageTitle(data.system.name);
-});
+watch(
+  page.data,
+  (data) => {
+    if (data) document.title = pageTitle(data.system.name);
+  },
+  { immediate: true },
+);
 
 const lists = computed(() => {
   const matchmaking = page.data.value?.matchmaking;
@@ -70,8 +76,8 @@ async function toggleInterest(role: Role): Promise<void> {
       saved.value = "";
       failure.value = "";
       const { added } = await apiPost("/systems/{id}/interests/", { id: systemId.value }, { role });
-      const matchmaking = await apiGet("/systems/{id}/matchmaking/", { id: systemId.value });
-      if (page.data.value) page.data.value = { ...page.data.value, matchmaking };
+      // Also supersedes a reload started before the write.
+      if (!(await page.refresh())) throw new Error("Interests not reloaded");
       saved.value = added ? "Intérêt enregistré." : "Intérêt retiré.";
     },
     () => {
@@ -222,5 +228,6 @@ const searchUrl = computed(() => `/annonces/?system=${systemId.value}`);
         </section>
       </div>
     </template>
+    <StaleToast :stale="page.stale.value" />
   </div>
 </template>
