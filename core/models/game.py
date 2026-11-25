@@ -75,7 +75,7 @@ class Game(db.Model):
     players = db.relationship("User", secondary=players_table, backref="games")
     xp = db.Column("experience", Enum(*GAME_XP, name="game_xp_enum"), default="all")
     date = db.Column(db.DateTime(timezone=True), nullable=False)
-    session_length = db.Column(db.DECIMAL(2, 1), nullable=False)
+    session_length = db.Column(db.DECIMAL(3, 1), nullable=False)
     frequency = db.Column("frequency", Enum(*GAME_FREQUENCIES, name="game_frequency_enum"))
     characters = db.Column("characters", Enum(*GAME_CHAR, name="game_char_enum"))
     classification = db.Column(MutableDict.as_mutable(JSONB))

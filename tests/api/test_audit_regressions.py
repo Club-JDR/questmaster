@@ -118,3 +118,13 @@ def test_seats_and_hours_are_bounded(api_client, draft, gm, auth_headers_admin, 
     response = api_client.patch(f"/api/v1/{path}", json=body, headers=headers)
     assert response.status_code == 400
     assert list(body)[0] in response.get_data(as_text=True)
+
+
+@pytest.mark.parametrize("hours", [0.5, 10, 24])
+def test_every_accepted_session_length_is_stored(api_client, db_session, draft, gm, hours):
+    response = api_client.patch(
+        f"/api/v1/games/{draft.slug}/", json={"session_length": hours}, headers=gm
+    )
+    assert response.status_code == 200
+    db_session.refresh(draft)
+    assert float(draft.session_length) == hours
