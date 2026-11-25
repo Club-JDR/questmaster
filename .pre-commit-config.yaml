@@ -1,6 +1,6 @@
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.16.5
+    rev: v0.17.6
     hooks:
       - id: ruff
         args: ["--fix", "core/", "qm/", "config/", "tests/"]
@@ -10,7 +10,7 @@ repos:
         pass_filenames: false
 
   - repo: https://github.com/jsh9/pydoclint
-    rev: 0.9.1
+    rev: 0.12.0
     hooks:
       - id: pydoclint
         args: ["--style=google", "core/", "qm/"]

@@ -41,8 +41,8 @@ test = [
     "openapi-spec-validator==0.9.0",
 ]
 lint = [
-    "ruff==0.16.5",
-    "pydoclint==0.9.1",
+    "ruff==0.17.6",
+    "pydoclint==0.12.0",
 ]
 docs = [
     "mkdocs-material",
