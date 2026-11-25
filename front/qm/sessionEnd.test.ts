@@ -66,7 +66,9 @@ describe("installSessionEnd", () => {
 
   it("reloads a public page logged out from another tab", async () => {
     await visit("/annonces/");
+    localStorage.setItem("qm_game_draft:1:new:", "{}");
     end("logout");
+    expect(localStorage.getItem("qm_game_draft:1:new:")).toBeNull();
     expect(leave.reload).toHaveBeenCalledOnce();
     expect(flashed).not.toHaveBeenCalled();
   });

@@ -8,6 +8,7 @@ import ClubHeader from "@shared/components/ClubHeader.vue";
 import { loginUrl, logout, useSession } from "@shared/composables/useSession";
 
 import { visibleGroups } from "../admin/sections";
+import { closeDrafts } from "../gameDraft";
 import { buildMenus, showsAdmin } from "../navigation";
 import { mayLeave } from "../unsaved";
 import NavEntries from "./NavEntries.vue";
@@ -33,7 +34,9 @@ const adminGroups = computed(() => visibleGroups(user.value));
 const userMenuOpen = ref(false);
 
 async function leave(): Promise<void> {
-  if (await mayLeave()) await logout();
+  if (!(await mayLeave())) return;
+  closeDrafts();
+  await logout();
 }
 </script>
 

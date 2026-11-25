@@ -13,7 +13,8 @@
  *
  * Saving creates or updates the game, then publishes it when asked; a past
  * start date is confirmed first (the API refuses it otherwise). The game page
- * says what happened (`flashOnNextPage`).
+ * says what happened (`flashOnNextPage`). What is typed and not saved is kept in
+ * the browser (`gameDraft.ts`) and offered on the next visit.
  */
 import { computed, nextTick, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
@@ -25,10 +26,12 @@ import PageTour from "@shared/components/PageTour.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
+import { formatShortDateTime } from "@shared/format";
 
 import GameFormFields from "../components/forms/GameFormFields.vue";
 import ImageUrlField from "../components/forms/ImageUrlField.vue";
 import { flashOnNextPage } from "../flash";
+import { draftKey, useGameDraft } from "../gameDraft";
 import { POST_TOUR } from "../tours";
 import {
   FORM_TITLES,
@@ -142,7 +145,9 @@ const loaded = computed(() => (form.data.value?.kind === "ready" ? form.data.val
 const refusal = computed(() => (form.data.value?.kind === "refused" ? form.data.value : null));
 
 const values = ref<GameFormValues | null>(null);
-const { saved: markSaved } = useUnsavedGuard(() => values.value);
+const { saved: markSaved, dirty } = useUnsavedGuard(() => values.value);
+const draft = useGameDraft(values, dirty);
+const found = draft.found;
 watch(
   () => form.data.value,
   (data) => {
@@ -152,7 +157,25 @@ watch(
 watch(loaded, (data) => {
   values.value = data ? structuredClone(data.values) : null;
   markSaved();
+  const user = session.user;
+  // An admin viewing as a member keeps nothing in that member's name.
+  if (data && user) {
+    draft.start(user.impersonator ? null : draftKey(user.id, mode.value, slug.value), data.values);
+  }
 });
+/** The game was saved since (from another tab or device, or by an admin). */
+const outdated = computed(
+  () =>
+    mode.value === "edit" &&
+    found.value !== null &&
+    JSON.stringify(found.value.base) !== JSON.stringify(loaded.value?.values),
+);
+async function decideDraft(restore: boolean): Promise<void> {
+  draft.decide(restore);
+  // Its buttons are gone.
+  await nextTick();
+  document.getElementById("game_name")?.focus();
+}
 watch([mode, slug], () => void form.load(), { immediate: true });
 
 /** Editing a game already published: event locked, no publishing. */
@@ -301,6 +324,32 @@ async function changeDate(): Promise<void> {
       <i class="ph ph-warning text-lg" aria-hidden="true"></i>
       <span>{{ refusal.message }}</span>
       <RouterLink v-if="refusal.back" :to="refusal.back" class="btn btn-sm">Retour à l'annonce</RouterLink>
+    </div>
+
+    <div
+      v-if="loaded && found"
+      role="region"
+      aria-label="Saisie non enregistrée"
+      class="alert alert-info mb-4"
+    >
+      <i class="ph ph-clock-counter-clockwise text-lg" aria-hidden="true"></i>
+      <div>
+        <p>
+          Une saisie non enregistrée du
+          {{ formatShortDateTime(new Date(found.savedAt).toISOString()) }} a été retrouvée
+          <template v-if="found.values.name.trim()">(« {{ found.values.name.trim() }} »)</template>.
+          Tant que vous n'avez pas choisi, ce que vous tapez n'est pas gardé.
+        </p>
+        <p v-if="outdated" class="font-bold">
+          L'annonce a été modifiée depuis : reprendre cette saisie puis enregistrer remplacera ces modifications.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button id="restoreDraft" type="button" class="btn btn-sm btn-neutral" @click="decideDraft(true)">
+          Reprendre
+        </button>
+        <button id="dropDraft" type="button" class="btn btn-sm" @click="decideDraft(false)">Supprimer</button>
+      </div>
     </div>
 
     <form v-if="loaded && values" @submit.prevent="onSubmit">

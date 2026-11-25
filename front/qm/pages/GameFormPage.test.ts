@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import { ApiError } from "@shared/api/client";
 
 import { takePendingFlashes } from "../flash";
+import { closeDrafts, DRAFT_DELAY_MS, DRAFT_MAX_AGE_MS, reopenDrafts } from "../gameDraft";
 import GameFormPage from "./GameFormPage.vue";
 
 const apiGet = vi.fn();
@@ -336,5 +337,100 @@ describe("clone and branch", () => {
     const { wrapper } = await mountAt("/annonces/la-nuit/brancher/");
     expect(wrapper.find("[role=alert]").text()).toContain("Seule une campagne publiée");
     expect(wrapper.find("a").attributes("href")).toBe("/annonces/la-nuit/");
+  });
+});
+
+describe("an unsaved form", () => {
+  const KEY = "qm_game_draft:9:new:";
+  const stored = () => JSON.parse(localStorage.getItem(KEY) ?? "null") as { values: { name: string } } | null;
+  const name = (wrapper: Awaited<ReturnType<typeof mountAt>>["wrapper"]) =>
+    wrapper.get<HTMLInputElement>("#game_name");
+
+  beforeEach(() => {
+    localStorage.clear();
+    reopenDrafts();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    localStorage.clear();
+  });
+
+  async function type(text: string, url = "/annonce/") {
+    const mounted = await mountAt(url);
+    vi.useFakeTimers();
+    await name(mounted.wrapper).setValue(text);
+    vi.advanceTimersByTime(DRAFT_DELAY_MS);
+    return mounted;
+  }
+
+  it("is kept, then offered and put back", async () => {
+    (await type("La Brume")).wrapper.unmount();
+    expect(stored()?.values.name).toBe("La Brume");
+
+    const { wrapper } = await mountAt("/annonce/");
+    expect(name(wrapper).element.value).toBe("");
+    expect(wrapper.text()).toContain("« La Brume »");
+    await name(wrapper).setValue("Autre");
+    vi.advanceTimersByTime(DRAFT_DELAY_MS);
+    expect(stored()?.values.name).toBe("La Brume"); // undecided
+
+    await wrapper.get("#restoreDraft").trigger("click");
+    await flushPromises();
+    expect(name(wrapper).element.value).toBe("La Brume");
+    expect(wrapper.find("#restoreDraft").exists()).toBe(false);
+    expect(document.activeElement).toBe(name(wrapper).element);
+  });
+
+  it("is forgotten on request", async () => {
+    (await type("La Brume")).wrapper.unmount();
+    const { wrapper } = await mountAt("/annonce/");
+    await wrapper.get("#dropDraft").trigger("click");
+    expect(stored()).toBeNull();
+    expect(wrapper.find("#dropDraft").exists()).toBe(false);
+  });
+
+  it("is kept when the page closes before the delay, forgotten once saved", async () => {
+    const { wrapper } = await mountAt("/annonce/");
+    await name(wrapper).setValue("La Brume");
+    window.dispatchEvent(new Event("pagehide"));
+    expect(stored()?.values.name).toBe("La Brume");
+
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledOnce();
+    expect(stored()).toBeNull();
+  });
+
+  it("tells when the game was modified since", async () => {
+    (await type("La Brume", "/annonces/la-nuit/editer/")).wrapper.unmount();
+    current = game({ description: "Réécrite par un admin" });
+    const { wrapper } = await mountAt("/annonces/la-nuit/editer/");
+    expect(wrapper.text()).toContain("L'annonce a été modifiée depuis");
+  });
+
+  it.each([
+    ["expired", () => ({ ...JSON.parse(localStorage.getItem(KEY)!), savedAt: Date.now() - DRAFT_MAX_AGE_MS })],
+    ["from another version", () => ({ savedAt: Date.now(), base: {}, values: { name: "x" } })],
+  ])("is not offered when %s", async (_why, draft) => {
+    (await type("La Brume")).wrapper.unmount();
+    localStorage.setItem(KEY, JSON.stringify(draft()));
+    const { wrapper } = await mountAt("/annonce/");
+    expect(wrapper.find("#restoreDraft").exists()).toBe(false);
+    expect(stored()).toBeNull();
+  });
+
+  it("is never kept after a logout, nor by an admin viewing as the member", async () => {
+    const { wrapper } = await type("La Brume");
+    closeDrafts();
+    window.dispatchEvent(new Event("pagehide"));
+    expect(stored()).toBeNull();
+    wrapper.unmount();
+
+    reopenDrafts();
+    const member = session.user;
+    session.user = { ...member, impersonator: { id: "1", name: "Admin" } };
+    (await type("La Brume")).wrapper.unmount();
+    session.user = member;
+    expect(stored()).toBeNull();
   });
 });

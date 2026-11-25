@@ -91,6 +91,37 @@ test.describe("as a GM", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Statistiques" })).toBeFocused();
   });
 
+  test("offers what was typed before the page closed", async ({ page }) => {
+    const name = uniqueName();
+    const offer = page.getByRole("region", { name: "Saisie non enregistrée" });
+    page.on("dialog", (dialog) => void dialog.accept()); // the browser's "leave?"
+    await page.goto("/annonce/");
+    await loaded(page);
+    await expect(page.locator(".CodeMirror").first()).toBeVisible();
+    await page.getByLabel("Nom de l'annonce").fill(name);
+    await typeMarkdown(page, "Description du scénario", "Une enquête dans la brume.");
+    await page.reload();
+
+    await loaded(page);
+    await expect(offer).toContainText(name);
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
+      await expectAccessible(page);
+    }
+    await offer.getByRole("button", { name: "Reprendre" }).click();
+    await expect(page.getByLabel("Nom de l'annonce")).toHaveValue(name);
+    await expect(page.getByLabel("Nom de l'annonce")).toBeFocused();
+    await expect(page.locator(".CodeMirror").first()).toContainText("Une enquête dans la brume.");
+
+    // Given up: not offered again.
+    await goToStats(page);
+    await page.getByRole("button", { name: "Quitter sans enregistrer" }).click();
+    await expect(page).toHaveURL("/stats/");
+    await page.goto("/annonce/");
+    await loaded(page);
+    await expect(offer).toHaveCount(0);
+  });
+
   test("leaves an untouched form without asking", async ({ page }) => {
     const { gmGame } = seed();
     await page.goto(`/annonces/${gmGame.slug}/editer/`);
