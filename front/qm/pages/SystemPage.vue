@@ -126,11 +126,13 @@ const searchUrl = computed(() => `/annonces/?system=${systemId.value}`);
           </div>
 
           <!-- Sanitized server-side (core/web/markdown.py). -->
+          <!-- eslint-disable vue/no-v-html -- sanitized by the API -->
           <div
             v-if="page.data.value.system.description_html"
             class="prose prose-sm max-w-none leading-relaxed mt-4"
             v-html="page.data.value.system.description_html"
           ></div>
+          <!-- eslint-enable vue/no-v-html -->
 
           <p v-if="page.data.value.system.reference_url" class="mt-3">
             <a

@@ -11,6 +11,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Jobs that need more say so.
+permissions:
+  contents: read
+
 env:
   IMAGE_NAME: ghcr.io/club-jdr/questmaster
   FRONT_IMAGE_NAME: ghcr.io/club-jdr/questmaster-front
@@ -21,6 +25,9 @@ jobs:
     name: Conventional Commits
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -32,31 +39,37 @@ jobs:
     name: Detect Changed Paths
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
-      # 'true' when EVERY changed file is in the safe list below,
-      # i.e. nothing the test suite or the Docker build can validate.
-      only-safe: ${{ steps.filter.outputs.safe }}
+      # 'false' when EVERY changed file is in the safe list below, i.e. nothing
+      # the test suite or the Docker build can validate (docs/api/openapi.yml is
+      # checked by both).
+      unsafe: ${{ steps.filter.outputs.unsafe }}
     steps:
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
+          # A file is unsafe when it matches every rule: none of the safe paths.
           predicate-quantifier: 'every'
           filters: |
-            safe:
-              - 'docs/**'
-              - 'mkdocs.yml'
-              - '**/*.md'
-              - '.github/**'
-              - 'renovate.json'
-              - 'LICENSE'
-              - '.gitignore'
+            unsafe:
+              - '**'
+              - '!docs/*'
+              - '!docs/!(api)/**'
+              - '!mkdocs.yml'
+              - '!**/*.md'
+              - '!renovate.json'
+              - '!LICENSE'
+              - '!.gitignore'
 
   lint:
     name: Lint
     needs: changes
     if: >-
       !cancelled() &&
-      (needs.changes.result == 'skipped' || needs.changes.outputs.only-safe != 'true')
+      (needs.changes.result == 'skipped' || needs.changes.outputs.unsafe != 'false')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -82,7 +95,7 @@ jobs:
     needs: changes
     if: >-
       !cancelled() &&
-      (needs.changes.result == 'skipped' || needs.changes.outputs.only-safe != 'true')
+      (needs.changes.result == 'skipped' || needs.changes.outputs.unsafe != 'false')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -95,6 +108,9 @@ jobs:
       - name: Install dependencies from lockfile
         run: npm ci --ignore-scripts
 
+      - name: Lint with ESLint
+        run: npm run lint:front
+
       # The Docker build runs the rest (types vs docs/api/openapi.yml, vue-tsc).
       - name: Run Vitest
         run: npm run test:front
@@ -104,8 +120,11 @@ jobs:
     needs: changes
     if: >-
       !cancelled() &&
-      (needs.changes.result == 'skipped' || needs.changes.outputs.only-safe != 'true')
+      (needs.changes.result == 'skipped' || needs.changes.outputs.unsafe != 'false')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # SonarCloud
     env:
       COMPOSE_FILE: docker-compose.yml:docker-compose.dev.yml
 
@@ -230,7 +249,7 @@ jobs:
     # Pull requests from forks have no secrets.
     if: >-
       !cancelled() &&
-      (needs.changes.result == 'skipped' || needs.changes.outputs.only-safe != 'true') &&
+      (needs.changes.result == 'skipped' || needs.changes.outputs.unsafe != 'false') &&
       (github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest

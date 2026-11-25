@@ -41,20 +41,24 @@ const hasClassification = computed(() => Object.keys(classification.value).lengt
     <div class="card-body p-4">
       <h2 class="sr-only">Description</h2>
       <!-- Sanitized server-side (core/web/markdown.py). -->
+      <!-- eslint-disable vue/no-v-html -- sanitized by the API -->
       <div
         v-if="game.description_html"
         class="prose prose-sm max-w-none leading-relaxed"
         v-html="game.description_html"
       ></div>
+      <!-- eslint-enable vue/no-v-html -->
       <p v-else class="leading-relaxed text-base-content/90">Aucune description.</p>
       <details v-if="game.complement_html" class="mt-3" open>
         <summary class="text-sm font-semibold text-base-content/70 cursor-pointer">
           <i class="ph ph-info" aria-hidden="true"></i> Informations complémentaires
         </summary>
+        <!-- eslint-disable vue/no-v-html -- sanitized by the API -->
         <div
           class="prose prose-sm max-w-none text-base-content/70 mt-2 leading-relaxed"
           v-html="game.complement_html"
         ></div>
+        <!-- eslint-enable vue/no-v-html -->
       </details>
     </div>
 
