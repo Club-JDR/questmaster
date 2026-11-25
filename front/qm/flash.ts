@@ -8,6 +8,8 @@ export interface Flash {
   /** "success", "warning", "danger"; anything else is info. */
   category: string;
   message: string;
+  /** Where the message sends the visitor, outside the app. */
+  link?: { label: string; href: string };
 }
 
 const pending: Flash[] = [];

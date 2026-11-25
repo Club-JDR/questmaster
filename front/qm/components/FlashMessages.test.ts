@@ -35,6 +35,13 @@ describe("FlashMessages", () => {
     expect(alerts[1]!.classes()).toContain("alert-error");
   });
 
+  it("links where a message sends the visitor", async () => {
+    const link = { label: "Rejoindre", href: "https://discord.gg/abc" };
+    const { wrapper } = await mountWith([{ category: "danger", message: "Refusé.", link }]);
+    expect(wrapper.get('[role="alert"] a').attributes("href")).toBe(link.href);
+    expect(wrapper.get('[role="alert"]').text()).toContain("Refusé. Rejoindre");
+  });
+
   it("can be dismissed, and is gone on the next page", async () => {
     const { wrapper, router } = await mountWith([
       { category: "info", message: "Un." },

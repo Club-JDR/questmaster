@@ -350,6 +350,9 @@ API_REFRESH_COOKIE_PATH = "/api/v1/auth/"
 API_LOGIN_STATE_COOKIE_NAME = "qm_login_state"
 API_LOGIN_STATE_COOKIE_PATH = "/api/v1/auth/discord/"
 API_LOGIN_STATE_MAX_AGE_SECONDS = 600
+# Which Discord account a login was refused for, read (and removed) by front/qm/authError.ts.
+API_LOGIN_REFUSED_COOKIE_NAME = "qm_login_refused"
+API_LOGIN_REFUSED_MAX_AGE_SECONDS = 60
 
 # Upper bounds of a game's seats and of a session's hours (API, form defaults; the
 # Vue forms' inputs say the same).

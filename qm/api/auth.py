@@ -21,16 +21,19 @@ club-jdr.fr subdomains are the same site). Refresh-token rules live in
 """
 
 import functools
+import json
 import logging
 import secrets
 from datetime import datetime, timezone
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 import jwt
 from flask import Blueprint, current_app, g, jsonify, redirect, request
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 from config.constants import (
+    API_LOGIN_REFUSED_COOKIE_NAME,
+    API_LOGIN_REFUSED_MAX_AGE_SECONDS,
     API_LOGIN_STATE_COOKIE_NAME,
     API_LOGIN_STATE_COOKIE_PATH,
     API_LOGIN_STATE_MAX_AGE_SECONDS,
@@ -40,6 +43,7 @@ from core.exceptions import DiscordAPIError, RateLimitedError, UnauthorizedError
 from core.permissions import PERMISSION_KEYS
 from core.services.api_auth import ApiAuthService
 from core.services.rate_limit import AUTH_LIMIT, RateLimitService
+from core.services.showcase import ShowcaseService
 from core.services.user import UserService
 from core.web.refresh_cookie import (
     clear_refresh_cookie,
@@ -368,6 +372,32 @@ def _with_auth_error(target: str, code: str) -> str:
     return f"{target}{separator}{urlencode({'auth_error': code})}"
 
 
+def _set_login_refused_cookie(response, refusal: UnauthorizedError) -> None:
+    """Tell the front which Discord account was refused, and where to join the server.
+
+    A cookie the front reads, not a query parameter: a link must not be able to
+    word the message, nor the account name end up in the access logs.
+
+    Args:
+        response: The callback's redirect.
+        refusal: The ``NOT_A_PLAYER`` refusal.
+    """
+    content = {
+        "name": refusal.details.get("name"),
+        "username": refusal.details.get("username"),
+        "discord_url": ShowcaseService().get_discord_url(),
+    }
+    response.set_cookie(
+        API_LOGIN_REFUSED_COOKIE_NAME,
+        quote(json.dumps(content, ensure_ascii=False), safe=""),
+        max_age=API_LOGIN_REFUSED_MAX_AGE_SECONDS,
+        path="/",
+        secure=current_app.config["API_REFRESH_COOKIE_SECURE"],
+        httponly=False,
+        samesite="Lax",
+    )
+
+
 def _discord_oauth_config() -> DiscordOAuthConfig:
     return DiscordOAuthConfig(
         client_id=current_app.config["DISCORD_CLIENT_ID"],
@@ -482,7 +512,8 @@ def discord_callback():
     On success sets the refresh cookie and redirects to the ``next`` path given
     to the login step. On failure redirects there with ``?auth_error=<code>``
     (``access_denied``, ``invalid_state``, ``NOT_A_PLAYER``,
-    ``DISCORD_CODE_REJECTED``, ``DISCORD_UNAVAILABLE``, ``RATE_LIMITED``), so the front can explain it.
+    ``DISCORD_CODE_REJECTED``, ``DISCORD_UNAVAILABLE``, ``RATE_LIMITED``), so the front can explain it;
+    ``NOT_A_PLAYER`` also leaves a short-lived cookie naming the Discord account.
 
     Returns:
         Redirect to the front.
@@ -492,6 +523,7 @@ def discord_callback():
     error = _callback_error(login_state)
 
     issued = None
+    refusal = None
     if error is None:
         try:
             rate_limits.hit_from_address(AUTH_LIMIT, request.remote_addr)
@@ -501,12 +533,16 @@ def discord_callback():
         except (RateLimitedError, UnauthorizedError, ValidationError) as exc:
             logger.info("API Discord login refused: %s", exc.code)
             error = exc.code
+            if error == "NOT_A_PLAYER":
+                refusal = exc
         except DiscordAPIError as exc:
             logger.warning("API Discord login failed, Discord unavailable: %s", exc)
             error = "DISCORD_UNAVAILABLE"
 
     response = redirect(_with_auth_error(next_url, error) if error else next_url)
     response.delete_cookie(API_LOGIN_STATE_COOKIE_NAME, path=API_LOGIN_STATE_COOKIE_PATH)
+    if refusal is not None:
+        _set_login_refused_cookie(response, refusal)
     if issued is not None:
         set_refresh_cookie(response, issued.token)
     return response

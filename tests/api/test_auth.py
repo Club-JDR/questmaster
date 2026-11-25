@@ -1,7 +1,8 @@
 """Tests for the API auth endpoints and JWT decorators."""
 
+import json
 from unittest.mock import Mock, patch
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 import pytest
 import requests
@@ -192,6 +193,37 @@ class TestDiscordCallback:
         response = api_client.get(f"/api/v1/auth/discord/callback/?code=abc&state={state}")
         assert response.headers["Location"] == "/annonces/?page=2&auth_error=NOT_A_PLAYER"
         assert _set_cookie(response, cookie_name) is None
+
+    @patch(
+        "core.services.showcase.ShowcaseService.get_discord_url",
+        return_value="https://discord.gg/abc",
+    )
+    @patch("core.client.discord_oauth.exchange_code", return_value="discord-token")
+    def test_non_player_is_told_which_account(
+        self, _exchange, _invite, api_client, db_session, cookie_name
+    ):
+        discord_user = {**DISCORD_USER, "username": "zoe", "global_name": "Zoé; 🎲"}
+        profile = {"name": "Inconnu", "avatar": "/a.webp", "username": None, "not_found": True}
+        state = _login(api_client)
+        with (
+            patch("core.client.discord_oauth.fetch_current_user", return_value=discord_user),
+            patch("core.models.user.get_user_roles", return_value=[]),
+            patch("core.models.user.get_user_profile", return_value=profile),
+            patch("core.services.user._get_user_profile", return_value=profile),
+        ):
+            response = api_client.get(f"/api/v1/auth/discord/callback/?code=abc&state={state}")
+
+        assert response.headers["Location"] == "/annonces/x/?auth_error=NOT_A_PLAYER"
+        assert _set_cookie(response, cookie_name) is None
+        cookie = _set_cookie(response, "qm_login_refused")
+        for attribute in ("Max-Age=60", "Path=/", "SameSite=Lax"):
+            assert attribute in cookie
+        assert "HttpOnly" not in cookie  # the front reads it
+        assert json.loads(unquote(_cookie_value(response, "qm_login_refused"))) == {
+            "name": "Zoé; 🎲",
+            "username": "zoe",
+            "discord_url": "https://discord.gg/abc",
+        }
 
     @pytest.mark.parametrize(
         "discord",

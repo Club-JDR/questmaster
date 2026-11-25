@@ -89,7 +89,7 @@ export interface paths {
         };
         /**
          * Finish a browser login
-         * @description Called by Discord. Exchanges the code server-side, opens a session (refresh token in the `__Secure-qm_refresh` cookie: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/v1/auth/`, 30-day idle lifetime) and redirects to the login's `next` path. On failure the redirect carries `?auth_error=` `access_denied` (cancelled on Discord), `invalid_state`, `NOT_A_PLAYER` (not on the club's Discord), `DISCORD_CODE_REJECTED` or `DISCORD_UNAVAILABLE` (try again later). The front then calls `POST /auth/refresh/` for its first access token.
+         * @description Called by Discord. Exchanges the code server-side, opens a session (refresh token in the `__Secure-qm_refresh` cookie: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/v1/auth/`, 30-day idle lifetime) and redirects to the login's `next` path. On failure the redirect carries `?auth_error=` `access_denied` (cancelled on Discord), `invalid_state`, `NOT_A_PLAYER` (not a player on the club's Discord), `DISCORD_CODE_REJECTED` or `DISCORD_UNAVAILABLE` (try again later). `NOT_A_PLAYER` also sets the `qm_login_refused` cookie (one minute, readable by the front): URL-encoded JSON `{name, username, discord_url}`, the refused Discord account and the server's invite. The front then calls `POST /auth/refresh/` for its first access token.
          */
         get: {
             parameters: {

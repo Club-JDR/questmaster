@@ -147,8 +147,9 @@ class ApiAuthService:
             UnauthorizedError: If the user is not a player of the Discord server.
             DiscordAPIError: If Discord cannot be reached.
         """
-        user = self._upsert_user(discord_oauth.fetch_current_user(discord_access_token))
-        self._ensure_player(user)
+        discord_user = discord_oauth.fetch_current_user(discord_access_token)
+        user = self._upsert_user(discord_user)
+        self._ensure_player(user, discord_user)
         self.user_service.record_activity(user)
         db.session.commit()
         return user
@@ -169,7 +170,7 @@ class ApiAuthService:
             DiscordAPIError: If Discord cannot say whether they are.
         """
         user = self._upsert_user(discord_user)
-        self._ensure_player(user)
+        self._ensure_player(user, discord_user)
         return user, self.open_session_for(user)
 
     def open_session_for(self, user: User) -> IssuedRefreshToken:
@@ -201,8 +202,12 @@ class ApiAuthService:
             raise DiscordAPIError("Member roles are unavailable", status_code=503)
 
     @classmethod
-    def _ensure_player(cls, user: User) -> None:
-        """Only players of the club's Discord server may log in (as on the website)."""
+    def _ensure_player(cls, user: User, discord_user: dict) -> None:
+        """Only players of the club's Discord server may log in (as on the website).
+
+        The refusal names the Discord account, as Discord itself describes it: the
+        stored profile of someone who is not on the server is a placeholder.
+        """
         cls._ensure_roles_known(user)
         if not user.is_player:
             raise UnauthorizedError(
@@ -210,6 +215,10 @@ class ApiAuthService:
                 user_id=user.id,
                 action="api_login",
                 code="NOT_A_PLAYER",
+                details={
+                    "name": discord_user.get("global_name") or discord_user.get("username"),
+                    "username": discord_user.get("username"),
+                },
             )
 
     def _upsert_user(self, discord_user: dict) -> User:

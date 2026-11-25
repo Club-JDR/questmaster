@@ -100,6 +100,16 @@ test("the login goes to Discord and remembers the page", async ({ page }) => {
   await expect(page).toHaveURL("/annonces/?open=on");
 });
 
+test("a refused login names the Discord account and links the invite", async ({ page, baseURL }) => {
+  const refused = { name: "Zoé", username: "zoe", discord_url: "https://discord.gg/abc" };
+  const value = encodeURIComponent(JSON.stringify(refused));
+  await page.context().addCookies([{ name: "qm_login_refused", value, url: baseURL! }]);
+  await page.goto("/badges/?auth_error=NOT_A_PLAYER");
+  const alert = page.getByRole("alert").filter({ hasText: "en tant que Zoé (@zoe)" });
+  await expect(alert.getByRole("link")).toHaveAttribute("href", refused.discord_url);
+  await expectAccessible(page);
+});
+
 test("a refused login never loops on a members' page", async ({ page }) => {
   await page.goto("/badges/?auth_error=NOT_A_PLAYER");
   await expect(page).toHaveURL("/");

@@ -58,7 +58,10 @@ function dismiss(id: number): void {
   >
     <div v-for="flash in shown" :key="flash.id" role="alert" class="alert" :class="flash.alert">
       <i class="ph text-lg" :class="flash.icon" aria-hidden="true"></i>
-      <span>{{ flash.message }}</span>
+      <span>
+        {{ flash.message }}
+        <a v-if="flash.link" class="link font-semibold" :href="flash.link.href">{{ flash.link.label }}</a>
+      </span>
       <button
         type="button"
         class="btn btn-sm btn-ghost btn-circle"
