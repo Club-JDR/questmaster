@@ -216,7 +216,11 @@ test.describe("the game's GM", () => {
       await expectAccessible(page);
     }
     await form.getByRole("button", { name: "Ajouter" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Session ajoutée." })).toBeVisible();
+    const said = page.getByRole("status").filter({ hasText: "Session ajoutée." });
+    await expect(said).toBeInViewport();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(said).toBeInViewport();
+    await expectAccessible(page);
     await expect(page.getByText("1/3 sessions renseignées — pensez à planifier")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Activité" })).toBeVisible();
     await expect(page.getByText("Session ajoutée", { exact: true }).last()).toBeVisible();

@@ -60,6 +60,7 @@ const ImageUrlField = defineAsyncComponent(() => import("../components/forms/Ima
 
 const POLL_MS = 5_000;
 const GIVE_UP_MS = 120_000;
+const PIN_MS = 8_000;
 const NOTIFY_MAX_LENGTH = 1800;
 const PUBLISHED =
   "Annonce publiée. Le salon Discord et l'annonce sont en cours de création.";
@@ -137,6 +138,23 @@ const failure = ref("");
 const dialogError = ref("");
 const rosterError = ref("");
 const sessionError = ref("");
+
+// A success is pinned for a while, then stays at its place above the game.
+const pinned = ref(false);
+let pinTimer: ReturnType<typeof setTimeout> | undefined;
+function holdPin(): void {
+  clearTimeout(pinTimer);
+}
+function pinForAWhile(): void {
+  clearTimeout(pinTimer);
+  pinTimer = setTimeout(() => (pinned.value = false), PIN_MS);
+}
+watch(success, (message) => {
+  pinned.value = message !== "";
+  if (message) pinForAWhile();
+  else holdPin();
+});
+onBeforeUnmount(holdPin);
 
 async function reload(): Promise<void> {
   await page.refresh();
@@ -329,8 +347,16 @@ function schedulePoll(): void {
   }, POLL_MS);
 }
 watch(
-  () => game.value?.discord_sync,
-  (sync) => {
+  () => [game.value?.discord_sync, game.value?.slug] as const,
+  ([sync, shownSlug], before) => {
+    // Said once, to those the channel is for.
+    if (before?.[0] === "pending" && before[1] === shownSlug && (canManage.value || isPlayer.value)) {
+      if (sync === "done") success.value = "Le salon Discord est prêt.";
+      else if (sync === "failed") {
+        success.value = "";
+        failure.value = "Le salon Discord n'a pas pu être créé.";
+      }
+    }
     if (sync === "pending") schedulePoll();
     else {
       clearTimeout(pollTimer);
@@ -686,10 +712,22 @@ async function carryOver(ids: string[]): Promise<void> {
         </section>
       </template>
 
-      <div role="status" class="empty:hidden mb-4">
+      <!-- Pinned: the action may be far down the page. -->
+      <div
+        role="status"
+        class="mb-4"
+        :class="{ hidden: !success, 'flash-pinned sticky top-16 sm:top-20 z-40': success && pinned }"
+        @mouseenter="holdPin"
+        @mouseleave="pinForAWhile"
+        @focusin="holdPin"
+        @focusout="pinForAWhile"
+      >
         <div v-if="success" class="alert alert-success">
           <i class="ph ph-check-circle text-lg" aria-hidden="true"></i>
           <span>{{ success }}</span>
+          <button type="button" class="btn btn-sm btn-ghost btn-circle" aria-label="Fermer" @click="success = ''">
+            <i class="ph ph-x text-lg" aria-hidden="true"></i>
+          </button>
         </div>
       </div>
       <div
@@ -722,9 +760,16 @@ async function carryOver(ids: string[]): Promise<void> {
           <i class="ph ph-archive" aria-hidden="true"></i> Archiver…
         </button>
       </div>
-      <div v-if="failure" role="alert" class="alert alert-error mb-4">
+      <div
+        v-if="failure"
+        role="alert"
+        class="alert alert-error mb-4 flash-pinned sticky top-16 sm:top-20 z-40"
+      >
         <i class="ph ph-x-circle text-lg" aria-hidden="true"></i>
         <span>{{ failure }}</span>
+        <button type="button" class="btn btn-sm btn-ghost btn-circle" aria-label="Fermer" @click="failure = ''">
+          <i class="ph ph-x text-lg" aria-hidden="true"></i>
+        </button>
       </div>
 
       <div class="flex flex-col lg:flex-row gap-4">

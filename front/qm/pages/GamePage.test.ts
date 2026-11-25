@@ -620,6 +620,39 @@ describe("GamePage", () => {
     expect(wrapper.find("#channel-btn").attributes("href")).toBe(
       "https://discord.com/channels/1/123",
     );
+    expect(wrapper.get('[role="status"]').text()).toContain("Le salon Discord est prêt.");
+  });
+
+  it("says when the Discord setup fails meanwhile", async () => {
+    vi.useFakeTimers();
+    login({ id: GM.id, is_gm: true });
+    current = gamePage({ discord_sync: "pending" });
+    const { wrapper } = await mountAt();
+    current = gamePage({ discord_sync: "failed" });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(wrapper.get('[role="alert"]').text()).toContain("Le salon Discord n'a pas pu être créé.");
+  });
+
+  it("pins a success for a while, held under the pointer, and lets it be closed", async () => {
+    vi.useFakeTimers();
+    login({ id: GM.id, is_gm: true });
+    const { wrapper } = await mountAt();
+    await wrapper.find("#statusSwitch").setValue(false);
+    await flushPromises();
+    const message = wrapper.get('[role="status"]');
+    const pinned = () => message.classes("sticky");
+    expect(pinned()).toBe(true);
+
+    await message.trigger("mouseenter");
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(pinned()).toBe(true);
+    await message.trigger("mouseleave");
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(pinned()).toBe(false);
+    expect(message.text()).toContain("fermée");
+
+    await message.get('button[aria-label="Fermer"]').trigger("click");
+    expect(message.text()).toBe("");
   });
 
   describe("edition in place", () => {
