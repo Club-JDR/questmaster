@@ -31,6 +31,7 @@ watch([search, page], () => void events.load());
   <AdminSearchBar placeholder="Rechercher (action, annonce, utilisateur…)" />
   <LoadStatus
     :state="events.state.value"
+    :skeleton="events.data.value ? undefined : 'table'"
     loading="Chargement de l'audit…"
     failed="Impossible de charger l'audit des annonces."
   />

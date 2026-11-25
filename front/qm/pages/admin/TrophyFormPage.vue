@@ -31,7 +31,7 @@ const { id, row, form, busy, error, submit } = useAdminForm({
 
 <template>
   <AdminPageHeader :title="id === null ? 'Nouveau badge' : 'Badge'" icon="ph-trophy" />
-  <LoadStatus :state="row.state.value" not-found="Badge introuvable." failed="Impossible de charger le badge." />
+  <LoadStatus :state="row.state.value" :skeleton="row.data.value ? undefined : 'form'" not-found="Badge introuvable." failed="Impossible de charger le badge." />
   <div v-if="row.state.value === 'ready'" class="card bg-base-100 shadow-md max-w-xl">
     <form class="card-body space-y-3" @submit.prevent="submit">
       <div class="flex flex-col gap-1">

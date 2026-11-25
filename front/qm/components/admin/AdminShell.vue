@@ -9,6 +9,7 @@ import { computed } from "vue";
 import { useRoute } from "vue-router";
 
 import type { Schemas } from "@shared/api/client";
+import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useSession } from "@shared/composables/useSession";
 
 import { activeSection, mayOpenPage, visibleGroups } from "../../admin/sections";
@@ -24,7 +25,7 @@ const active = computed(() => activeSection(route.path));
 </script>
 
 <template>
-  <p v-if="session.status === 'loading'" role="status" class="text-center">Chargement…</p>
+  <LoadStatus v-if="session.status === 'loading'" state="loading" skeleton="table" />
   <div v-else-if="!allowed" role="alert" class="alert alert-error max-w-2xl mx-auto">
     <i class="ph ph-lock text-lg" aria-hidden="true"></i>
     <span>Cette page d'administration n'est pas ouverte à votre compte.</span>

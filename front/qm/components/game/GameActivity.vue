@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** The game's activity log, newest first (its GM and the admins only). */
 import type { GetResponse } from "@shared/api/client";
+import LoadStatus from "@shared/components/LoadStatus.vue";
 import type { LoadState } from "@shared/composables/useResource";
 import { formatShortDateTime } from "@shared/format";
 
@@ -26,9 +27,12 @@ function action(event: GameEvent) {
       >
         <i class="ph ph-notebook" aria-hidden="true"></i> Activité
       </h2>
-      <p v-if="state === 'loading'" role="status" class="text-sm text-base-content/70">
-        Chargement de l'activité…
-      </p>
+      <LoadStatus
+        v-if="state === 'loading'"
+        state="loading"
+        loading="Chargement de l'activité…"
+        skeleton="lines"
+      />
       <p v-else-if="state !== 'ready'" role="alert" class="text-sm text-error-accent">
         Impossible de charger l'activité.
       </p>

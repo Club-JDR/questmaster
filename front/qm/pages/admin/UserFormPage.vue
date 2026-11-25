@@ -57,6 +57,7 @@ const { id, row, form, busy, error, submit } = useAdminForm({
   <AdminPageHeader title="Éditer un utilisateur" icon="ph-user" />
   <LoadStatus
     :state="row.state.value"
+    :skeleton="row.data.value ? undefined : 'form'"
     not-found="Utilisateur introuvable."
     failed="Impossible de charger l'utilisateur."
   />

@@ -42,6 +42,7 @@ const deletion = useDeletion(
   <AdminActionStatus :status="deletion.status.value" />
   <LoadStatus
     :state="systems.state.value"
+    :skeleton="systems.data.value ? undefined : 'table'"
     loading="Chargement des systèmes…"
     failed="Impossible de charger les systèmes."
   />

@@ -124,6 +124,7 @@ async function saveSettings(): Promise<void> {
   <AdminActionStatus :status="outcome" />
   <LoadStatus
     :state="categories.state.value"
+    :skeleton="categories.data.value ? undefined : 'table'"
     loading="Chargement des catégories…"
     failed="Impossible de charger les catégories."
   />
@@ -187,6 +188,7 @@ async function saveSettings(): Promise<void> {
       </h2>
       <LoadStatus
         :state="settings.state.value"
+        :skeleton="settings.data.value ? undefined : 'form'"
         loading="Chargement des paramètres…"
         failed="Impossible de charger les paramètres."
       />

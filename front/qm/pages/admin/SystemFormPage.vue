@@ -51,6 +51,7 @@ const { id, row, form, busy, error, submit } = useAdminForm({
   <AdminPageHeader :title="id === null ? 'Nouveau système' : 'Système'" icon="ph-cube" />
   <LoadStatus
     :state="row.state.value"
+    :skeleton="row.data.value ? undefined : 'form'"
     not-found="Système introuvable."
     failed="Impossible de charger le système."
   />

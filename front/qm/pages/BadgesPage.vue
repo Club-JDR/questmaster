@@ -72,6 +72,7 @@ const heading = computed(() =>
 
   <LoadStatus
     :state="page.state.value"
+    :skeleton="page.data.value ? undefined : 'grid'"
     loading="Chargement des badges…"
     failed="Impossible de charger ces badges."
   >

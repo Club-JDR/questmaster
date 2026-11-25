@@ -16,6 +16,7 @@ const { data: systems, state, stale } = useResource(() => apiGet("/systems/"), {
   </h1>
   <LoadStatus
     :state="state"
+    :skeleton="systems ? undefined : 'grid'"
     loading="Chargement des systèmes…"
     failed="Impossible de charger les systèmes."
   />

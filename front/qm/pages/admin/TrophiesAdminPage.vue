@@ -42,6 +42,7 @@ const deletion = useDeletion(
   <AdminActionStatus :status="deletion.status.value" />
   <LoadStatus
     :state="trophies.state.value"
+    :skeleton="trophies.data.value ? undefined : 'table'"
     loading="Chargement des badges…"
     failed="Impossible de charger les badges."
   />

@@ -83,7 +83,7 @@ for (const deletion of [channelRemoval, messageDeletion]) {
   <AdminActionStatus :status="outcome" />
 
   <h2 class="font-semibold text-base mb-2">Salons de publication</h2>
-  <LoadStatus :state="channels.state.value" loading="Chargement des salons…" failed="Impossible de charger les salons." />
+  <LoadStatus :state="channels.state.value" :skeleton="channels.data.value ? undefined : 'table'" loading="Chargement des salons…" failed="Impossible de charger les salons." />
   <div v-if="channels.data.value" class="card bg-base-100 shadow-md overflow-x-auto mb-6">
     <table class="table table-sm">
       <thead>
@@ -117,7 +117,7 @@ for (const deletion of [channelRemoval, messageDeletion]) {
 
   <h2 class="font-semibold text-base mb-2">Messages envoyés</h2>
   <AdminSearchBar placeholder="Rechercher par titre ou contenu…" />
-  <LoadStatus :state="messages.state.value" loading="Chargement des messages…" failed="Impossible de charger les messages." />
+  <LoadStatus :state="messages.state.value" :skeleton="messages.data.value ? undefined : 'table'" loading="Chargement des messages…" failed="Impossible de charger les messages." />
   <template v-if="messages.data.value">
     <div v-for="[label, items] in groups" :key="label" class="card bg-base-100 shadow-md overflow-x-auto mb-4">
       <table class="table table-zebra">

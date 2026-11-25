@@ -631,6 +631,7 @@ async function carryOver(ids: string[]): Promise<void> {
       <h1 ref="loadingHeading" class="text-center font-black text-2xl my-4">Annonce</h1>
       <LoadStatus
         :state="page.state.value"
+        :skeleton="page.data.value ? undefined : 'game'"
         loading="Chargement de l'annonce…"
         not-found="Annonce introuvable."
         failed="Impossible de charger cette annonce."

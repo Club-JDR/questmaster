@@ -42,6 +42,7 @@ const title = computed(() => {
   </RouterLink>
   <LoadStatus
     :state="page.state.value"
+    :skeleton="page.data.value ? undefined : 'table'"
     loading="Chargement des annonces…"
     not-found="Événement introuvable."
     failed="Impossible de charger les annonces de l'événement."

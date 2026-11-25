@@ -103,6 +103,7 @@ const deletion = useDeletion(
   <AdminActionStatus :status="deletion.status.value" />
   <LoadStatus
     :state="infractions.state.value"
+    :skeleton="infractions.data.value ? undefined : 'table'"
     loading="Chargement des infractions…"
     failed="Impossible de charger les infractions."
   />

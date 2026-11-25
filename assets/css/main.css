@@ -443,6 +443,25 @@ body {
 html {
   scroll-padding-top: 6rem;
 }
+/* Loading shapes (PageSkeleton.vue): their place is taken at once, they show after a
+   moment, and stay still for who asked for less motion. */
+.skeleton-page {
+  animation: skeleton-page 0s 150ms both;
+}
+@keyframes skeleton-page {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
 /* Same under an error message pinned below the header (FlashMessages.vue), or the
    bar of an announcement being edited (EditBar.vue). */
 html:has(.flash-pinned),

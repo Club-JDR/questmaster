@@ -79,6 +79,32 @@ test.describe("anonymous visitor", () => {
       .toBeLessThan(5);
   });
 
+  test("sees the page's shape while a game loads", async ({ page }) => {
+    const { openGame } = seed();
+    let answer = (): void => undefined;
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await page.route(`**/api/v1/games/${openGame.slug}/page/`, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(`/annonces/${openGame.slug}/`);
+    await expect(page.locator(".skeleton-page")).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Chargement de l'annonce" })).toBeAttached();
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
+      await expectAccessible(page);
+    }
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const animation = await page
+      .locator(".skeleton")
+      .first()
+      .evaluate((element) => getComputedStyle(element).animationName);
+    expect(animation).toBe("none");
+    answer();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(openGame.name);
+    await expect(page.locator(".skeleton-page")).toHaveCount(0);
+  });
+
   test("is told an unknown game does not exist", async ({ page }) => {
     await page.goto("/annonces/e2e-pas-de-partie/");
     await expect(page.getByRole("alert")).toContainText("Annonce introuvable.");

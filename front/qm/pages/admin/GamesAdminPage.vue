@@ -75,7 +75,7 @@ function when(game: Row): string {
   <AdminPageHeader title="Annonces" icon="ph-scroll" />
   <AdminSearchBar placeholder="Rechercher par nom ou slug…" />
   <AdminActionStatus :status="outcome" />
-  <LoadStatus :state="games.state.value" loading="Chargement des annonces…" failed="Impossible de charger les annonces." />
+  <LoadStatus :state="games.state.value" :skeleton="games.data.value ? undefined : 'table'" loading="Chargement des annonces…" failed="Impossible de charger les annonces." />
   <template v-if="games.data.value">
     <div class="card bg-base-100 shadow-md overflow-x-auto">
       <table class="table table-zebra">

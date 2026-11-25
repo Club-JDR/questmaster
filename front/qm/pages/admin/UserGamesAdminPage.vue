@@ -52,6 +52,7 @@ const title = computed(() => (page.data.value ? `Annonces de ${page.data.value.u
   </RouterLink>
   <LoadStatus
     :state="page.state.value"
+    :skeleton="page.data.value ? undefined : 'table'"
     loading="Chargement des annonces…"
     not-found="Utilisateur introuvable."
     failed="Impossible de charger les annonces de l'utilisateur."

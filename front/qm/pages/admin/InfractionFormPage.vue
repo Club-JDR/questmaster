@@ -58,6 +58,7 @@ async function submit(): Promise<void> {
   <AdminPageHeader title="Modifier une infraction" icon="ph-warning-octagon" />
   <LoadStatus
     :state="infraction.state.value"
+    :skeleton="infraction.data.value ? undefined : 'form'"
     not-found="Infraction introuvable."
     failed="Impossible de charger l'infraction."
   />

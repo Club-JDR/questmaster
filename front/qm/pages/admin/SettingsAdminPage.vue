@@ -116,6 +116,7 @@ async function clearCache(target: string, label: string): Promise<void> {
   <AdminActionStatus :status="outcome" />
   <LoadStatus
     :state="settings.state.value"
+    :skeleton="settings.data.value ? undefined : 'form'"
     loading="Chargement des paramètres…"
     failed="Impossible de charger les paramètres."
   />

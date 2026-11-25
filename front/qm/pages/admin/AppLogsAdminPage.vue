@@ -138,6 +138,7 @@ function showDetails(log: AppLog): void {
   <AutoRefreshSwitch v-if="page === 1" class="!mb-1" v-model="enabled" :state="refreshState" :every-ms="REFRESH_MS" />
   <LoadStatus
     :state="logs.state.value"
+    :skeleton="logs.data.value ? undefined : 'table'"
     loading="Chargement des journaux…"
     failed="Impossible de charger les journaux."
   />

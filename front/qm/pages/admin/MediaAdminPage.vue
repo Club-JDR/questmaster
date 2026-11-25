@@ -109,7 +109,7 @@ async function upload(): Promise<void> {
     </form>
   </div>
   <AdminSearchBar placeholder="Rechercher par nom ou texte alternatif…" />
-  <LoadStatus :state="media.state.value" loading="Chargement de la médiathèque…" failed="Impossible de charger la médiathèque." />
+  <LoadStatus :state="media.state.value" :skeleton="media.data.value ? undefined : 'grid'" loading="Chargement de la médiathèque…" failed="Impossible de charger la médiathèque." />
   <template v-if="media.data.value">
     <ul v-if="media.data.value.items.length" class="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
       <li v-for="item in media.data.value.items" :key="item.id" class="card bg-base-100 shadow-md overflow-hidden">

@@ -48,6 +48,7 @@ const { id, row, form, busy, error, submit } = useAdminForm({
   <AdminPageHeader :title="id === null ? 'Nouvel événement' : 'Événement'" icon="ph-sparkle" />
   <LoadStatus
     :state="row.state.value"
+    :skeleton="row.data.value ? undefined : 'form'"
     not-found="Événement introuvable."
     failed="Impossible de charger l'événement."
   />

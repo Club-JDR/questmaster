@@ -106,6 +106,7 @@ function removeTrophy(row: UserTrophy): Promise<void> {
   <AdminActionStatus :status="status" />
   <LoadStatus
     :state="page.state.value"
+    :skeleton="page.data.value ? undefined : 'table'"
     loading="Chargement des badges…"
     not-found="Utilisateur introuvable."
     failed="Impossible de charger les badges."

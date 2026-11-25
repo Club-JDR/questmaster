@@ -137,6 +137,7 @@ async function save(): Promise<void> {
 
     <LoadStatus
       :state="page.state.value"
+      :skeleton="page.data.value ? undefined : 'form'"
       loading="Chargement des préférences…"
       failed="Impossible de charger vos préférences."
     />

@@ -206,6 +206,7 @@ async function submit(): Promise<void> {
   </div>
   <LoadStatus
     :state="page.state.value"
+    :skeleton="page.data.value ? undefined : 'form'"
     :not-found="isPost ? 'Actualité introuvable.' : 'Page introuvable.'"
     failed="Impossible de charger le contenu."
   />

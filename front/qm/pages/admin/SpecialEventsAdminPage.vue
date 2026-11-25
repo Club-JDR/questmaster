@@ -40,6 +40,7 @@ const deletion = useDeletion(
   <AdminActionStatus :status="deletion.status.value" />
   <LoadStatus
     :state="events.state.value"
+    :skeleton="events.data.value ? undefined : 'table'"
     loading="Chargement des événements…"
     failed="Impossible de charger les événements."
   />

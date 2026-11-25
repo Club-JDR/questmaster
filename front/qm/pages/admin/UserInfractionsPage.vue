@@ -81,6 +81,7 @@ watch(deletion.status, (status) => {
   </RouterLink>
   <LoadStatus
     :state="page.state.value"
+    :skeleton="page.data.value ? undefined : 'table'"
     loading="Chargement des infractions…"
     not-found="Utilisateur introuvable."
     failed="Impossible de charger les infractions."

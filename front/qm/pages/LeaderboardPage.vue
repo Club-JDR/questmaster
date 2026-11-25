@@ -8,6 +8,7 @@ import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { apiGet, type Schemas } from "@shared/api/client";
+import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useResource } from "@shared/composables/useResource";
 
 import LeaderboardTable from "../components/LeaderboardTable.vue";
@@ -89,9 +90,12 @@ const swatch = (color: number | null) =>
     <i class="ph ph-x-circle text-lg" aria-hidden="true"></i>
     <span>Impossible de charger le classement. Réessayez dans un instant.</span>
   </div>
-  <p v-else-if="badgesState !== 'ready'" role="status" class="text-center">
-    Chargement du classement…
-  </p>
+  <LoadStatus
+    v-else-if="badgesState !== 'ready'"
+    state="loading"
+    loading="Chargement du classement…"
+    skeleton="boards"
+  />
 
   <section v-else-if="mode === 'global' && badges" aria-label="Classement global">
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -168,9 +172,12 @@ const swatch = (color: number | null) =>
         />
       </div>
     </template>
-    <p v-else-if="eventState === 'loading'" role="status" class="text-center">
-      Chargement de l'événement…
-    </p>
+    <LoadStatus
+      v-else-if="eventState === 'loading'"
+      state="loading"
+      loading="Chargement de l'événement…"
+      skeleton="boards"
+    />
     <div v-else-if="eventState === 'not-found'" role="alert" class="alert alert-warning">
       <i class="ph ph-warning text-lg" aria-hidden="true"></i>
       <span>Événement introuvable.</span>

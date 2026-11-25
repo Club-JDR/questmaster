@@ -35,7 +35,7 @@ const { id, row, form, busy, error, submit } = useAdminForm({
 
 <template>
   <AdminPageHeader :title="id === null ? 'Nouveau VTT' : 'VTT'" icon="ph-desktop" />
-  <LoadStatus :state="row.state.value" not-found="VTT introuvable." failed="Impossible de charger le VTT." />
+  <LoadStatus :state="row.state.value" :skeleton="row.data.value ? undefined : 'form'" not-found="VTT introuvable." failed="Impossible de charger le VTT." />
   <div v-if="row.state.value === 'ready'" class="card bg-base-100 shadow-md max-w-xl">
     <form class="card-body space-y-3" @submit.prevent="submit">
       <div class="flex flex-col gap-1">

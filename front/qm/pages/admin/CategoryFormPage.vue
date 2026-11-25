@@ -43,6 +43,7 @@ const { id, row, form, busy, error, submit } = useAdminForm({
   <AdminPageHeader :title="id === null ? 'Nouvelle catégorie' : 'Catégorie'" icon="ph-hash" />
   <LoadStatus
     :state="row.state.value"
+    :skeleton="row.data.value ? undefined : 'form'"
     not-found="Catégorie introuvable."
     failed="Impossible de charger la catégorie."
   />

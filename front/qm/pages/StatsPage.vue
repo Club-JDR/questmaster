@@ -131,6 +131,7 @@ const gameLists = computed(() => {
 
   <LoadStatus
     :state="stats.state.value"
+    :skeleton="stats.data.value ? undefined : 'stats'"
     loading="Chargement des statistiques…"
     failed="Impossible de charger les statistiques."
   />

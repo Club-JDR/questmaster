@@ -89,7 +89,7 @@ async function submit(): Promise<void> {
 
 <template>
   <AdminPageHeader :title="messageId === null ? 'Composer un message' : 'Éditer le message'" icon="ph-paper-plane-tilt" />
-  <LoadStatus :state="page.state.value" not-found="Message introuvable." failed="Impossible de charger le message." />
+  <LoadStatus :state="page.state.value" :skeleton="page.data.value ? undefined : 'form'" not-found="Message introuvable." failed="Impossible de charger le message." />
   <template v-if="page.data.value">
     <div v-if="!page.data.value.channels.length" role="alert" class="alert alert-warning mb-4">
       <i class="ph ph-warning" aria-hidden="true"></i>

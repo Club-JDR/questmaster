@@ -53,7 +53,7 @@ watch(deletion.status, (status) => {
   </AdminPageHeader>
   <AdminSearchBar placeholder="Rechercher par titre ou slug…" />
   <AdminActionStatus :status="outcome" />
-  <LoadStatus :state="posts.state.value" loading="Chargement des actualités…" failed="Impossible de charger les actualités." />
+  <LoadStatus :state="posts.state.value" :skeleton="posts.data.value ? undefined : 'table'" loading="Chargement des actualités…" failed="Impossible de charger les actualités." />
   <template v-if="posts.data.value">
     <div class="card bg-base-100 shadow-md overflow-x-auto">
       <table class="table table-zebra">

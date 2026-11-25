@@ -315,6 +315,7 @@ async function changeDate(): Promise<void> {
 
     <LoadStatus
       :state="form.state.value"
+      :skeleton="form.data.value ? undefined : 'form'"
       loading="Chargement du formulaire…"
       not-found="Annonce introuvable."
       failed="Impossible de charger le formulaire."

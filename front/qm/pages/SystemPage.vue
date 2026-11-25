@@ -96,6 +96,7 @@ const searchUrl = computed(() => `/annonces/?system=${systemId.value}`);
     </h1>
     <LoadStatus
       :state="page.state.value"
+      :skeleton="page.data.value ? undefined : 'card'"
       loading="Chargement du système…"
       not-found="Système introuvable."
       failed="Impossible de charger ce système."

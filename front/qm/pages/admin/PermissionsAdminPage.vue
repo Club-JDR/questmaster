@@ -89,6 +89,7 @@ function grantName(row: Grant): string {
   <AdminActionStatus :status="outcome" />
   <LoadStatus
     :state="permissions.state.value"
+    :skeleton="permissions.data.value ? undefined : 'table'"
     loading="Chargement des permissions…"
     failed="Impossible de charger les permissions."
   />

@@ -192,7 +192,7 @@ watch(
   <AutoRefreshSwitch v-if="page === 1" class="!mb-1" v-model="enabled" :state="refreshState" :every-ms="REFRESH_MS" />
   <p role="status" class="sr-only">{{ newFailures }}</p>
   <AdminActionStatus :status="outcome" />
-  <LoadStatus :state="tasks.state.value" loading="Chargement des tâches…" failed="Impossible de charger les tâches." />
+  <LoadStatus :state="tasks.state.value" :skeleton="tasks.data.value ? undefined : 'table'" loading="Chargement des tâches…" failed="Impossible de charger les tâches." />
   <template v-if="tasks.data.value">
     <div ref="list" class="card bg-base-100 shadow-md overflow-x-auto">
       <table class="table table-zebra table-sm">

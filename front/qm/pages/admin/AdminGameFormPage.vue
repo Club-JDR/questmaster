@@ -159,7 +159,7 @@ const removalQuestion = computed(() => {
 
 <template>
   <AdminPageHeader title="Éditer l'annonce" icon="ph-note-pencil" />
-  <LoadStatus :state="page.state.value" not-found="Annonce introuvable." failed="Impossible de charger l'annonce." />
+  <LoadStatus :state="page.state.value" :skeleton="page.data.value ? undefined : 'form'" not-found="Annonce introuvable." failed="Impossible de charger l'annonce." />
   <form v-if="form && game && page.data.value" id="admin-game-form" class="space-y-4" @submit.prevent="submit">
     <div :class="CARD">
       <div class="card-body p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
