@@ -39,7 +39,8 @@ export function installRouteA11y(router: Router, announce: (message: string) => 
     const heading = document.querySelector<HTMLElement>("main h1");
     if (heading) {
       heading.tabIndex = -1;
-      heading.focus();
+      // The scroll position is the router's business (front/qm/scroll.ts).
+      heading.focus({ preventScroll: true });
     }
     announce(`Page chargée : ${title ?? APP_NAME}`);
   });

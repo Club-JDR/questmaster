@@ -4,6 +4,7 @@ import { loginUrl, useSession } from "@shared/composables/useSession";
 
 import { explainAuthError } from "./authError";
 import { routes } from "./routes";
+import { makeScrollBehavior } from "./scroll";
 import { mayLeave } from "./unsaved";
 
 /**
@@ -43,7 +44,11 @@ export async function keepUnsaved(
 
 /** The app's router (HTML5 history). */
 export function makeRouter(): Router {
-  const router = createRouter({ history: createWebHistory(), routes });
+  const router: Router = createRouter({
+    history: createWebHistory(),
+    routes,
+    scrollBehavior: makeScrollBehavior(() => router.currentRoute.value.fullPath),
+  });
   router.beforeEach(keepUnsaved);
   router.beforeEach(explainAuthError);
   router.beforeEach((to) => requireLogin(to));

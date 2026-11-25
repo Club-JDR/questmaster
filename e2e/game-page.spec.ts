@@ -32,6 +32,36 @@ test.describe("anonymous visitor", () => {
     await expect(page.getByRole("heading", { level: 1, name: openGame.name })).toBeFocused();
   });
 
+  test("goes back to the list where it was", async ({ page }) => {
+    const { openGame } = seed();
+    // Long enough to scroll.
+    await page.route(/\/api\/v1\/games\/\?/, async (route) => {
+      const answer = await route.fetch();
+      const body = await answer.json();
+      const items = [
+        ...Array.from({ length: 11 }, (_, i) => ({ ...body.items[0], id: 1000 + i, slug: `e2e-back-${i}` })),
+        { ...body.items[0], slug: openGame.slug, name: openGame.name },
+      ];
+      await route.fulfill({ response: answer, json: { ...body, items, pages: 1, total: 12 } });
+    });
+    await page.goto("/annonces/");
+    await loaded(page);
+    const link = page.locator(`a[href="/annonces/${openGame.slug}/"]`);
+    await link.scrollIntoViewIfNeeded();
+    const before = await page.evaluate(() => window.scrollY);
+    expect(before).toBeGreaterThan(100);
+    await link.click();
+    await expect(page.getByRole("heading", { level: 1, name: openGame.name })).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+    await page.goBack();
+    await expect(page).toHaveTitle("QuestMaster - Annonces");
+    await expect(page.getByRole("heading", { level: 1, name: "Annonces" })).toBeFocused();
+    await expect
+      .poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - before))
+      .toBeLessThan(5);
+  });
+
   test("is told an unknown game does not exist", async ({ page }) => {
     await page.goto("/annonces/e2e-pas-de-partie/");
     await expect(page.getByRole("alert")).toContainText("Annonce introuvable.");

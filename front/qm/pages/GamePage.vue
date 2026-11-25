@@ -109,7 +109,7 @@ async function onGame(data: GamePage | null, previous?: GamePage | null): Promis
   const heading = document.querySelector<HTMLElement>("main h1");
   if (heading) {
     heading.tabIndex = -1;
-    heading.focus();
+    heading.focus({ preventScroll: true });
   }
 }
 watch(game, onGame, { immediate: true });
