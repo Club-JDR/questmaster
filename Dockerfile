@@ -29,8 +29,8 @@ HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
   CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1
 
 
-FROM python:3.14-alpine3.23 AS builder
-COPY --from=ghcr.io/astral-sh/uv:0.12.7 /uv /bin/uv
+FROM python:3.14-alpine3.24 AS builder
+COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /bin/uv
 WORKDIR /app
 RUN apk add --no-cache \
   bash \
@@ -49,7 +49,7 @@ RUN uv export --frozen --no-emit-project -o /tmp/requirements.txt \
 
 
 # Shared runtime: Python deps + the domain package used by every app.
-FROM python:3.14-alpine3.23 AS common
+FROM python:3.14-alpine3.24 AS common
 WORKDIR /questmaster
 RUN apk add --no-cache \
   curl \
@@ -83,7 +83,7 @@ COPY --chmod=555 wsgi_qm.py ./
 COPY --chmod=555 scheduler_entrypoint.py ./
 
 FROM base AS back-test
-COPY --from=ghcr.io/astral-sh/uv:0.12.7 /uv /bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /bin/uv
 COPY pyproject.toml uv.lock ./
 RUN uv export --frozen --no-emit-project --extra test --extra lint -o /tmp/requirements-test.txt \
   && pip install --require-hashes --only-binary :all: --no-cache-dir -r /tmp/requirements-test.txt
