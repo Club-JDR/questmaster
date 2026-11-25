@@ -692,6 +692,7 @@ components:
             - description_html
             - complement_html
             - discord_sync
+            - discord_retry
             - channel_url
             - system_stats
           properties:
@@ -728,6 +729,19 @@ components:
               type: [string, "null"]
               enum: [pending, done, failed, null]
               description: As in `GameDetail`; poll this page while `pending`
+            discord_retry:
+              type: [object, "null"]
+              description: >-
+                After a failed Discord setup, what the GM may still do (for them and the
+                admins; null for everyone else, and while it has not failed)
+              required: [remaining, available_at]
+              properties:
+                remaining:
+                  type: integer
+                available_at:
+                  type: string
+                  format: date-time
+                  description: When the next retry is possible (maybe past)
             channel_url:
               type: [string, "null"]
               description: >-
@@ -790,6 +804,7 @@ components:
         description_html: "<p>Une campagne d'enquête <strong>autour du monde</strong>.</p>"
         complement_html: null
         discord_sync: done
+        discord_retry: null
         channel_url: https://discord.com/channels/111/1180000000000000001
         system_stats:
           gm: {oneshots: 3, campaigns: 1, sessions: 12}
@@ -3847,6 +3862,30 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+
+  /games/{slug}/discord-setup/retry/:
+    post:
+      summary: Try a game's failed Discord setup again (GM of the game or admin)
+      description: >-
+        One attempt, resuming where the setup stopped: poll until `discord_sync` is no
+        longer `pending`. Limited, as `discord_retry` of `GET /games/{slug}/page/` tells:
+        `SETUP_NOT_FAILED` when there is nothing to retry, `SETUP_RETRIES_EXHAUSTED`,
+        `SETUP_RETRY_TOO_SOON` (`details.retry_after`, seconds), `INVALID_STATUS` for a
+        draft or an archived game; `GAME_POSTING_BLOCKED` (403) for a blocked GM.
+      tags: [Lifecycle]
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+      responses:
+        "200":
+          $ref: "#/components/responses/GameDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /games/{slug}/close/:
     post:

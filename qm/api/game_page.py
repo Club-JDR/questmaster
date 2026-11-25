@@ -16,6 +16,7 @@ from core.services.setting import SettingsService
 from core.services.system import SystemService
 from core.web.markdown import render_markdown
 from qm.api.access import (
+    can_manage_game,
     ensure_game_editor,
     ensure_game_participant,
     ensure_game_visible,
@@ -54,6 +55,14 @@ def _system_stats(game: Game) -> dict:
     }
 
 
+def _discord_retry(game: Game, user: User | None) -> dict | None:
+    """The retries left after a failed Discord setup (GM and admins only)."""
+    retry = game_service.discord_retry(game) if can_manage_game(game, user) else None
+    if retry is None:
+        return None
+    return {"remaining": retry.remaining, "available_at": retry.available_at.isoformat()}
+
+
 def game_page(game: Game, user: User | None) -> dict:
     """Serialize a game for its details page (the ``GamePage`` schema).
 
@@ -63,8 +72,9 @@ def game_page(game: Game, user: User | None) -> dict:
 
     Returns:
         The game's fields, its relationships with public users, the rendered
-        Markdown, ``discord_sync``, ``channel_url`` (GM, admins and players
-        only, else null) and ``system_stats``.
+        Markdown, ``discord_sync``, ``discord_retry`` (GM and admins only, else
+        null), ``channel_url`` (GM, admins and players only, else null) and
+        ``system_stats``.
     """
     viewers = game_service.list_viewers(game.id)
     return {
@@ -79,6 +89,7 @@ def game_page(game: Game, user: User | None) -> dict:
         "description_html": _markdown_html(game.description),
         "complement_html": _markdown_html(game.complement),
         "discord_sync": game_service.discord_sync(game),
+        "discord_retry": _discord_retry(game, user),
         "channel_url": _channel_url(game) if is_game_participant(game, user) else None,
         "system_stats": _system_stats(game),
     }

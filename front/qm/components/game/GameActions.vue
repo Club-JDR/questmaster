@@ -10,6 +10,7 @@ import { RouterLink, useRoute } from "vue-router";
 
 import type { OptimisticState } from "@shared/composables/useOptimistic";
 import { loginUrl } from "@shared/composables/useSession";
+import { formatTime } from "@shared/format";
 
 import type { GamePage } from "../../gameDetails";
 
@@ -38,6 +39,7 @@ const emit = defineEmits<{
   alert: [];
   notify: [];
   archive: [];
+  retrySetup: [];
 }>();
 
 const READ_SECONDS = 10;
@@ -72,6 +74,22 @@ watch(
   { immediate: true },
 );
 onBeforeUnmount(() => clearInterval(timer));
+
+// The failed Discord setup: when its GM may have it tried again.
+const retry = computed(() => props.game.discord_retry);
+const retryAt = ref<string | null>(null);
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+watch(
+  retry,
+  (next) => {
+    clearTimeout(retryTimer);
+    const wait = next ? Date.parse(next.available_at) - Date.now() : 0;
+    retryAt.value = next && wait > 0 ? formatTime(next.available_at) : null;
+    if (wait > 0) retryTimer = setTimeout(() => (retryAt.value = null), wait);
+  },
+  { immediate: true },
+);
+onBeforeUnmount(() => clearTimeout(retryTimer));
 
 // The GM's actions.
 const unfolded = ref(false);
@@ -137,7 +155,28 @@ function fold(): void {
         </p>
         <div v-else-if="sync === 'failed'" class="alert alert-warning flex-1 text-sm">
           <i class="ph ph-warning" aria-hidden="true"></i>
-          <span>La création du salon Discord a échoué. Un·e administrateur·rice doit la relancer.</span>
+          <div>
+            <p>
+              La création du salon Discord a échoué.
+              <template v-if="!retry">Prévenez le·a MJ ou un·e administrateur·rice.</template>
+              <template v-else-if="retry.remaining === 0">Contactez un·e administrateur·rice.</template>
+              <template v-else-if="retryAt">Nouvel essai possible à {{ retryAt }}.</template>
+            </p>
+            <template v-if="retry && retry.remaining > 0">
+              <button
+                id="retrySetupButton"
+                type="button"
+                class="btn btn-sm btn-neutral mt-1"
+                :disabled="busy || retryAt !== null"
+                @click="emit('retrySetup')"
+              >
+                <i class="ph ph-arrow-clockwise" aria-hidden="true"></i> Réessayer
+              </button>
+              <p class="text-xs mt-1">
+                {{ retry.remaining === 1 ? "1 essai restant" : `${retry.remaining} essais restants` }}
+              </p>
+            </template>
+          </div>
         </div>
         <a v-else-if="game.channel_url" id="channel-btn" data-tour="game-channel" :href="game.channel_url" class="btn btn-primary flex-1 gap-2">
           <i class="ph ph-discord-logo" aria-hidden="true"></i> Discuter

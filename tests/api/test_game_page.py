@@ -10,6 +10,9 @@ from unittest.mock import patch
 import pytest
 
 from core.exceptions import ValidationError
+from core.models import DiscordTask
+from core.services.discord_outbox import GM_SETUP_RETRY_COOLDOWN
+from core.utils.timezone import now_utc
 from tests.constants import TEST_ADMIN_USER_ID, TEST_GM_USER_ID, TEST_REGULAR_USER_ID
 from tests.factories import GameEventFactory, GameFactory, GameSessionFactory, UserFactory
 
@@ -127,6 +130,45 @@ class TestGamePage:
 
     def test_unknown_game(self, api_client):
         assert api_client.get(PAGE.format("no-such-game")).status_code == 404
+
+
+class TestDiscordRetry:
+    @pytest.fixture
+    def failed(self, db_session, game):
+        db_session.add(
+            DiscordTask(
+                task_type="setup_game_resources",
+                payload={"game_id": game.id},
+                game_id=game.id,
+                status="failed",
+                completed_at=now_utc() - GM_SETUP_RETRY_COOLDOWN,
+            )
+        )
+        db_session.commit()
+        return game
+
+    def _retry(self, api_client, game, headers):
+        return api_client.post(f"/api/v1/games/{game.slug}/discord-setup/retry/", headers=headers)
+
+    def test_told_to_the_gm_only(self, api_client, auth_headers_gm, auth_headers_user, failed):
+        url = PAGE.format(failed.slug)
+        mine = api_client.get(url, headers=auth_headers_gm).get_json()
+        assert mine["discord_retry"]["remaining"] == 2
+        for headers in ({}, auth_headers_user):
+            data = api_client.get(url, headers=headers).get_json()
+            assert (data["discord_sync"], data["discord_retry"]) == ("failed", None)
+
+    def test_gm_retries_once(self, api_client, auth_headers_gm, failed):
+        response = self._retry(api_client, failed, auth_headers_gm)
+        assert response.status_code == 200
+        assert response.get_json()["discord_sync"] == "pending"
+
+        again = self._retry(api_client, failed, auth_headers_gm)
+        assert (again.status_code, again.get_json()["code"]) == (400, "SETUP_NOT_FAILED")
+
+    def test_others_refused(self, api_client, auth_headers_user, failed):
+        assert self._retry(api_client, failed, auth_headers_user).status_code == 403
+        assert self._retry(api_client, failed, {}).status_code == 403
 
 
 class TestGameEvents:

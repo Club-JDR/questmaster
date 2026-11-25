@@ -9,6 +9,7 @@
 import {
   discordState,
   drain,
+  endRetryDelays,
   failNext,
   reconcile,
   rolesOf,
@@ -260,7 +261,7 @@ test.describe("a game's life", () => {
 test.describe("when Discord refuses", () => {
   test.use({ asGm: true });
 
-  test("the setup stops, the GM is told, an admin's retry resumes where it stopped", async ({ page, browser }) => {
+  test("the setup stops, the GM is told and retries, an admin's retry resumes where it stopped", async ({ page, browser }) => {
     const { slug, name } = seed().discordGames.failure;
     await failNext("POST", "/guilds/[^/]+/channels$", 403);
     await publish(page, slug);
@@ -270,7 +271,23 @@ test.describe("when Discord refuses", () => {
     expect(announcements(state, name)).toEqual([]);
     await openGame(page, slug);
     await expect(page.getByText("La création du salon Discord a échoué.")).toBeVisible();
-    await expectAccessible(page);
+    const retry = page.getByRole("button", { name: "Réessayer" });
+    await expect(page.getByText("Nouvel essai possible à")).toBeVisible();
+    await expect(retry).toBeDisabled();
+    endRetryDelays();
+    await openGame(page, slug);
+    await expect(retry).toBeEnabled();
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
+      await expectAccessible(page);
+    }
+
+    await failNext("POST", "/guilds/[^/]+/channels$", 500);
+    await retry.click();
+    await expect(page.getByText("Salon Discord en cours de création")).toBeVisible();
+    await drain();
+    await expect(page.getByText("1 essai restant")).toBeVisible({ timeout: 10_000 });
+    await expect(retry).toBeDisabled();
 
     await asAdmin(browser, async (admin) => {
       await admin.goto("/admin/discord/tasks/?status=failed");

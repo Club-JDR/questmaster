@@ -54,6 +54,7 @@ from core.models import (
 )
 from core.models.trophy import UserTrophy
 from core.services.api_auth import ApiAuthService
+from core.services.discord_outbox import GM_SETUP_RETRY_COOLDOWN
 from core.services.game import GameService
 from core.services.media import MediaService
 from core.services.rate_limit import RateLimitService
@@ -65,6 +66,7 @@ from core.services.setting import (
 from core.services.special_event import SpecialEventService
 from core.services.stats import StatsService
 from core.services.trophy import TrophyService
+from core.utils.timezone import now_utc
 from core.web.refresh_cookie import refresh_cookie_name
 
 # Fake Discord ids, far from real snowflakes' current range.
@@ -469,6 +471,15 @@ def _prime_discord_caches() -> None:
             {"name": data["name"], "avatar": DEFAULT_AVATAR, "username": data["username"]},
             timeout=CACHE_SECONDS,
         )
+
+
+@click.command("e2e-end-retry-delays")
+@with_appcontext
+def e2e_end_retry_delays() -> None:
+    """Let GMs retry the failed Discord setups at once (E2E: nobody waits 15 minutes)."""
+    for task in db.session.query(DiscordTask).filter_by(status="failed"):
+        task.completed_at = now_utc() - GM_SETUP_RETRY_COOLDOWN
+    db.session.commit()
 
 
 @click.command("e2e-seed")

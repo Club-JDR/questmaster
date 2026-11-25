@@ -18,7 +18,8 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from datetime import timedelta
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from config.constants import PLAYER_ROLE_PERMISSION
@@ -39,6 +40,10 @@ logger = logging.getLogger(__name__)
 DRAIN_BATCH_SIZE = 20
 #: Attempts before a task is dead-lettered (``failed``).
 MAX_ATTEMPTS = 8
+#: Times a game's GM may have its failed setup tried again (an admin's retry gives them back).
+GM_SETUP_RETRIES = 2
+#: How long after a setup failed its GM may have it tried again.
+GM_SETUP_RETRY_COOLDOWN = timedelta(minutes=15)
 #: Delay before retry N (1-based); the last value repeats.
 RETRY_BACKOFF = (
     timedelta(minutes=1),
@@ -59,6 +64,19 @@ _CHANNEL_EMBEDS = frozenset(
 _EMBED_KWARGS = ("player", "start", "end", "old_start", "old_end")
 #: Saves a resumable task's progress and commits (``None``: commit the game row only).
 Checkpoint = Callable[[dict | None], None]
+
+
+@dataclass(frozen=True)
+class SetupRetry:
+    """What the GM of a game whose Discord setup failed may still do.
+
+    Attributes:
+        remaining: Retries left.
+        available_at: When the next one is possible (maybe past).
+    """
+
+    remaining: int
+    available_at: datetime
 
 
 # ---------------------------------------------------------------------------
@@ -418,6 +436,65 @@ class DiscordOutboxService:
         task = self.repo.latest_for_game(game_id, SETUP_GAME_RESOURCES_TASK)
         return task.status if task else None
 
+    @staticmethod
+    def _setup_retry(task: DiscordTask) -> SetupRetry:
+        return SetupRetry(
+            remaining=max(0, GM_SETUP_RETRIES - task.payload.get("gm_retries", 0)),
+            available_at=(task.completed_at or now_utc()) + GM_SETUP_RETRY_COOLDOWN,
+        )
+
+    def setup_retry(self, game_id: int) -> SetupRetry | None:
+        """What a GM may do about a game's failed setup.
+
+        Args:
+            game_id: Game primary key.
+
+        Returns:
+            The retries left, or None when the latest setup did not fail.
+        """
+        task = self.repo.latest_for_game(game_id, SETUP_GAME_RESOURCES_TASK)
+        return self._setup_retry(task) if task and task.status == "failed" else None
+
+    def requeue_failed_setup(self, game_id: int) -> DiscordTask:
+        """Put a game's failed setup back in the queue for one attempt (the caller commits).
+
+        It resumes from its checkpoint; a new failure is final at once.
+
+        Args:
+            game_id: Game primary key.
+
+        Returns:
+            The pending task, its row locked.
+
+        Raises:
+            ValidationError: Code ``SETUP_NOT_FAILED``, ``SETUP_RETRIES_EXHAUSTED`` or
+                ``SETUP_RETRY_TOO_SOON`` (``details.retry_after``, seconds).
+        """
+        task = self.repo.latest_for_game(game_id, SETUP_GAME_RESOURCES_TASK)
+        # Only a failed task is locked: the drain holds a pending one while it calls Discord.
+        if task is not None and task.status == "failed":
+            db.session.refresh(task, with_for_update=True)
+        if task is None or task.status != "failed":
+            raise ValidationError("The Discord setup did not fail.", code="SETUP_NOT_FAILED")
+        allowed = self._setup_retry(task)
+        if not allowed.remaining:
+            raise ValidationError(
+                "No retry left: an admin must look into it.", code="SETUP_RETRIES_EXHAUSTED"
+            )
+        wait = (allowed.available_at - now_utc()).total_seconds()
+        if wait > 0:
+            raise ValidationError(
+                "The Discord setup failed too recently to be retried.",
+                code="SETUP_RETRY_TOO_SOON",
+                details={"retry_after": int(wait) + 1},
+            )
+        task.payload = {**task.payload, "gm_retries": task.payload.get("gm_retries", 0) + 1}
+        task.status = "pending"
+        task.attempts = MAX_ATTEMPTS - 1
+        task.next_attempt_at = now_utc()
+        task.completed_at = None
+        return task
+
     # -- Drain (scheduler) ----------------------------------------------------
 
     def drain(self, batch_size: int = DRAIN_BATCH_SIZE) -> int:
@@ -552,6 +629,8 @@ class DiscordOutboxService:
     def retry(self, task_id: int) -> DiscordTask:
         """Put a task back in the queue to run as soon as possible, attempts reset.
 
+        A game setup's GM gets their retries back.
+
         Args:
             task_id: Task primary key.
 
@@ -565,6 +644,7 @@ class DiscordOutboxService:
         task = self._get(task_id)
         if task.status == "done":
             raise ValidationError("A completed task cannot be retried.", field="status")
+        task.payload = {key: value for key, value in task.payload.items() if key != "gm_retries"}
         task.status = "pending"
         task.attempts = 0
         task.next_attempt_at = now_utc()

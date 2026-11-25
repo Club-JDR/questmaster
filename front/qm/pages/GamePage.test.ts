@@ -80,6 +80,7 @@ function gamePage(overrides: Record<string, unknown> = {}) {
     description_html: "<p><strong>Gras</strong></p>",
     complement_html: null,
     discord_sync: "done",
+    discord_retry: null as { remaining: number; available_at: string } | null,
     channel_url: null,
     system_stats: { gm: TALLY, players: { [PLAYER.id]: TALLY } },
     ...overrides,
@@ -552,6 +553,57 @@ describe("GamePage", () => {
     current = gamePage({ channel_url: "https://discord.com/channels/1/123" });
     await vi.advanceTimersByTimeAsync(5_000);
     expect(wrapper.find("#channel-btn").exists()).toBe(true);
+  });
+
+  describe("after a failed Discord setup", () => {
+    const failed = (remaining: number, waitMs: number) =>
+      gamePage({
+        discord_sync: "failed",
+        discord_retry: {
+          remaining,
+          available_at: new Date(Date.now() + waitMs).toISOString(),
+        },
+      });
+
+    it("lets the GM retry, once the delay is over, then polls", async () => {
+      vi.useFakeTimers();
+      login({ id: GM.id, is_gm: true });
+      current = failed(2, 60_000);
+      const { wrapper } = await mountAt();
+      const retry = () => wrapper.find("#retrySetupButton");
+      expect(retry().attributes("disabled")).toBeDefined();
+      expect(wrapper.text()).toContain("Nouvel essai possible à");
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(retry().attributes("disabled")).toBeUndefined();
+
+      current = gamePage({ discord_sync: "pending" });
+      await retry().trigger("click");
+      await flushPromises();
+      expect(apiSend).toHaveBeenCalledWith("post", "/games/{slug}/discord-setup/retry/", {
+        slug: "la-nuit",
+      });
+      expect(wrapper.text()).toContain("Salon Discord en cours de création");
+      current = failed(1, 900_000);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(wrapper.text()).toContain("1 essai restant");
+      expect(retry().attributes("disabled")).toBeDefined();
+    });
+
+    it("sends the GM to the admins once out of retries, and the players to either", async () => {
+      login({ id: GM.id, is_gm: true });
+      current = failed(0, -1);
+      const { wrapper } = await mountAt();
+      expect(wrapper.find("#retrySetupButton").exists()).toBe(false);
+      expect(wrapper.text()).toContain("Contactez un·e administrateur·rice.");
+      wrapper.unmount();
+
+      clearCache();
+      login({ id: PLAYER.id });
+      current = gamePage({ discord_sync: "failed" });
+      const player = await mountAt();
+      expect(player.wrapper.find("#retrySetupButton").exists()).toBe(false);
+      expect(player.wrapper.text()).toContain("Prévenez le·a MJ");
+    });
   });
 
   it("polls while the Discord setup is pending", async () => {

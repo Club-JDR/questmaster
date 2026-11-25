@@ -701,6 +701,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/games/{slug}/discord-setup/retry/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try a game's failed Discord setup again (GM of the game or admin)
+         * @description One attempt, resuming where the setup stopped: poll until `discord_sync` is no longer `pending`. Limited, as `discord_retry` of `GET /games/{slug}/page/` tells: `SETUP_NOT_FAILED` when there is nothing to retry, `SETUP_RETRIES_EXHAUSTED`, `SETUP_RETRY_TOO_SOON` (`details.retry_after`, seconds), `INVALID_STATUS` for a draft or an archived game; `GAME_POSTING_BLOCKED` (403) for a blocked GM.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: components["parameters"]["Slug"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["GameDetail"];
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                429: components["responses"]["RateLimited"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/games/{slug}/close/": {
         parameters: {
             query?: never;
@@ -6245,6 +6282,7 @@ export interface components {
          *       "description_html": "<p>Une campagne d'enquête <strong>autour du monde</strong>.</p>",
          *       "complement_html": null,
          *       "discord_sync": "done",
+         *       "discord_retry": null,
          *       "channel_url": "https://discord.com/channels/111/1180000000000000001",
          *       "system_stats": {
          *         "gm": {
@@ -6278,6 +6316,15 @@ export interface components {
              * @enum {string|null}
              */
             discord_sync: "pending" | "done" | "failed" | null;
+            /** @description After a failed Discord setup, what the GM may still do (for them and the admins; null for everyone else, and while it has not failed) */
+            discord_retry: {
+                remaining: number;
+                /**
+                 * Format: date-time
+                 * @description When the next retry is possible (maybe past)
+                 */
+                available_at: string;
+            } | null;
             /** @description The game's Discord channel, for its GM, the admins and its players only (null for everyone else, and while there is none) */
             channel_url: string | null;
             system_stats: {

@@ -66,6 +66,29 @@ def publish_game(slug):
     return _game_response(slug)
 
 
+@lifecycle_bp.route("/games/<slug>/discord-setup/retry/", methods=["POST"])
+@api_login_required
+def retry_discord_setup(slug):
+    """Try a failed Discord setup again, once (limited: see the page's ``discord_retry``).
+
+    Args:
+        slug: Game slug.
+
+    Returns:
+        The game, its ``discord_sync`` pending, HTTP 200.
+
+    Raises:
+        UnauthorizedError: If the caller is neither the GM nor an admin, or the
+            GM is blocked from posting (``GAME_POSTING_BLOCKED``).
+        ValidationError: ``INVALID_STATUS``, ``SETUP_NOT_FAILED``,
+            ``SETUP_RETRIES_EXHAUSTED`` or ``SETUP_RETRY_TOO_SOON``.
+        RateLimitedError: Retried too often (429).
+    """
+    _game, user = _require_game_editor(slug)
+    game_service.retry_discord_setup(slug, user.id)
+    return _game_response(slug)
+
+
 @lifecycle_bp.route("/games/<slug>/close/", methods=["POST"])
 @api_login_required
 def close_game(slug):

@@ -56,6 +56,11 @@ export async function drain(): Promise<DiscordState> {
   return discordState();
 }
 
+/** As if the delay before a GM may retry a failed setup were over. */
+export function endRetryDelays(): void {
+  flask("e2e-end-retry-delays");
+}
+
 /** Run the daily access check, then the tasks it queued; the server afterwards. */
 export async function reconcile(): Promise<DiscordState> {
   flask("reconcile-game-access");

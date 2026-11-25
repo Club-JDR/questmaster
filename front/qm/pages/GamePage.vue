@@ -441,6 +441,15 @@ function publish(): void {
   );
 }
 
+function retrySetup(): void {
+  void act(
+    () => apiSend("post", "/games/{slug}/discord-setup/retry/", params.value),
+    "Nouvel essai lancé.",
+    "Impossible de relancer la création du salon Discord.",
+    { overrides: { RATE_LIMITED: "Trop d'essais en peu de temps. Réessayez plus tard." } },
+  );
+}
+
 function setRegistrations(open: boolean): void {
   const name = game.value?.name ?? "";
   void act(
@@ -790,6 +799,7 @@ async function carryOver(ids: string[]): Promise<void> {
             @alert="show('alert')"
             @notify="show('notify')"
             @archive="show('archive')"
+            @retry-setup="retrySetup"
           />
         </div>
       </div>

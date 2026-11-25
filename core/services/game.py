@@ -2,7 +2,7 @@
 
 import logging
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 from urllib.parse import urlparse
 
 from slugify import slugify
@@ -37,12 +37,20 @@ from core.repositories.base import Pagination
 from core.repositories.game import GameRepository
 from core.repositories.game_viewer import GameViewerRepository
 from core.services.game_session import GameSessionService
-from core.services.rate_limit import ALERT_LIMIT, NOTIFY_LIMIT, RateLimitService
+from core.services.rate_limit import (
+    ALERT_LIMIT,
+    NOTIFY_LIMIT,
+    SETUP_RETRY_LIMIT,
+    RateLimitService,
+)
 from core.services.trophy import TrophyService
 from core.services.user import UserService
 from core.utils.logger import log_game_event
 from core.utils.scheduling import intervals_overlap
 from core.utils.timezone import now_utc, parse_wall_clock_datetime
+
+if TYPE_CHECKING:
+    from core.services.discord_outbox import SetupRetry
 
 logger = logging.getLogger(__name__)
 
@@ -681,7 +689,7 @@ class GameService:
             raise ValidationError("Game is already published.", field="status")
 
         # Accepted publishes are not repeated: the pending (or dead-lettered,
-        # awaiting an admin) setup task is the publish in progress.
+        # awaiting a retry) setup task is the publish in progress.
         if self.outbox.setup_status(game.id) in ("pending", "failed"):
             raise ValidationError(
                 "Game publication is still in progress.", field="status", code="PUBLISH_PENDING"
@@ -749,13 +757,62 @@ class GameService:
 
         Returns:
             None for a draft; ``pending`` while the publish's setup task is queued
-            or being retried, ``failed`` once it is dead-lettered (an admin must
-            retry it), ``done`` otherwise.
+            or being retried, ``failed`` once it is dead-lettered (see
+            :meth:`retry_discord_setup`), ``done`` otherwise.
         """
         if game.status == "draft":
             return None
         status = self.outbox.setup_status(game.id)
         return status if status in ("pending", "failed") else "done"
+
+    def discord_retry(self, game: Game) -> SetupRetry | None:
+        """What a game's GM may do about its failed Discord setup.
+
+        Args:
+            game: Game to check.
+
+        Returns:
+            The retries left, or None unless :meth:`discord_sync` is ``failed`` and the
+            game still takes place.
+        """
+        if game.status in ("draft", "archived"):
+            return None
+        return self.outbox.setup_retry(game.id)
+
+    def retry_discord_setup(self, slug: str, user_id: str) -> Game:
+        """Try a game's failed Discord setup again, once, on behalf of its GM or an admin.
+
+        Limited (attempts, delay, per member), unlike an admin's retry on the tasks page.
+
+        Args:
+            slug: Game slug.
+            user_id: Who asks.
+
+        Returns:
+            The game, its setup pending.
+
+        Raises:
+            NotFoundError: If the game doesn't exist.
+            ValidationError: ``INVALID_STATUS`` (draft or archived), or as
+                ``DiscordOutboxService.requeue_failed_setup``.
+            GamePostingBlockedError: If the game's GM is blocked from posting.
+            RateLimitedError: If they retried too often, all games together.
+        """
+        game = self.get_by_slug(slug)
+        self._ensure_published(game, "retry the Discord setup of")
+        self._ensure_can_post_games(game.gm)
+        try:
+            self.outbox.requeue_failed_setup(game.id)
+            self.rate_limits.hit(SETUP_RETRY_LIMIT, user_id)
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
+        log_game_event(
+            "edit", game.id, "La création du salon Discord a été relancée.", user_id=user_id
+        )
+        logger.info(f"Discord setup of game {game.id} requeued by {user_id}")
+        return game
 
     @staticmethod
     def display_date(game: Game, now: datetime | None = None) -> datetime:

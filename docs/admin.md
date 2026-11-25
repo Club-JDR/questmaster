@@ -248,6 +248,13 @@ leaves no task, and a committed one is always eventually pushed to Discord.
   grants and channel messages of that game wait for it, since they need its channel. Fix the
   cause, then **Réessayer** (back in the queue, attempts reset; a publication resumes from the
   last step it completed) or **Abandonner** it.
+- **Retry by the GM.** The GM (or an admin) can also press **Réessayer** on the page of a game
+  whose publication failed, unless the GM is blocked from posting or the game is archived. It
+  resumes from the last completed step, with limits: one attempt each time (a new failure is
+  **Échec** at once), 15 minutes after the last failure, 2 retries per publication, 5 per hour
+  per member. Admins are held to them on the game page too, not on this one: **Réessayer** here
+  gives the GM their 2 retries back. Each retry is in the game's activity. A publication that
+  Discord rejects needs its cause fixed first, whoever retries.
 - **Retention.** Done and cancelled tasks are deleted after 7 days by a daily job; failed
   ones stay until handled.
 - **Publishing.** Publishing a game opens it at once and queues one **Publication** task

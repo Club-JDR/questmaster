@@ -6,11 +6,22 @@ from unittest.mock import patch
 import pytest
 from sqlalchemy.exc import SQLAlchemyError
 
-from core.exceptions import DiscordAPIError, NotFoundError, ValidationError
+from core.exceptions import (
+    DiscordAPIError,
+    GamePostingBlockedError,
+    NotFoundError,
+    RateLimitedError,
+    ValidationError,
+)
 from core.extensions import db
 from core.models import DiscordTask
 from core.repositories.discord_task import DiscordTaskRepository
-from core.services.discord_outbox import MAX_ATTEMPTS, DiscordOutboxService
+from core.services.discord_outbox import (
+    GM_SETUP_RETRIES,
+    GM_SETUP_RETRY_COOLDOWN,
+    MAX_ATTEMPTS,
+    DiscordOutboxService,
+)
 from core.utils.timezone import now_utc
 from tests.factories import GameFactory
 
@@ -536,6 +547,111 @@ class TestAsyncPublish:
 
         assert publish_service.discord_sync(game) == "done"
         mock_discord.add_role_to_user.assert_called_once_with(regular_user.id, "mock_role_id")
+
+    @pytest.fixture
+    def failed_setup(self, publish_service, sample_game, mock_discord):
+        """A published game whose setup Discord refused, its delay over."""
+        mock_discord.create_channel.side_effect = DiscordAPIError("Missing Permissions", 403)
+        game = publish_service.publish(sample_game.slug, allow_past_date=True)
+        publish_service.outbox.drain()
+        task = _setup_task(game)
+        self._end_delay(task)
+        return game, task
+
+    @staticmethod
+    def _end_delay(task):
+        task.completed_at = now_utc() - GM_SETUP_RETRY_COOLDOWN
+        db.session.commit()
+
+    def test_gm_retry_resumes_the_setup(
+        self, db_session, publish_service, failed_setup, mock_discord
+    ):
+        game, task = failed_setup
+        mock_discord.create_channel.side_effect = None
+
+        publish_service.retry_discord_setup(game.slug, game.gm_id)
+        assert publish_service.discord_sync(game) == "pending"
+        assert publish_service.discord_retry(game) is None
+        publish_service.outbox.drain()
+
+        assert publish_service.discord_sync(game) == "done"
+        mock_discord.create_role.assert_called_once()
+
+    def test_gm_retry_is_one_attempt_and_they_run_out(
+        self, db_session, publish_service, failed_setup, mock_discord
+    ):
+        game, task = failed_setup
+        mock_discord.create_channel.side_effect = DiscordAPIError("down", 500)
+        for left in (1, 0):
+            publish_service.retry_discord_setup(game.slug, game.gm_id)
+            publish_service.outbox.drain()
+            assert task.status == "failed"  # even for what is usually retried
+            assert publish_service.discord_retry(game).remaining == left
+            self._end_delay(task)
+
+        with pytest.raises(ValidationError) as refused:
+            publish_service.retry_discord_setup(game.slug, game.gm_id)
+        assert refused.value.code == "SETUP_RETRIES_EXHAUSTED"
+
+        publish_service.outbox.retry(task.id)  # an admin's
+        assert task.attempts == 0
+        task.status = "failed"
+        db_session.commit()
+        assert publish_service.discord_retry(game).remaining == GM_SETUP_RETRIES
+
+    def test_gm_retry_waits_after_a_failure(self, db_session, publish_service, failed_setup):
+        game, task = failed_setup
+        task.completed_at = now_utc() - timedelta(minutes=5)
+        db_session.commit()
+
+        with pytest.raises(ValidationError) as refused:
+            publish_service.retry_discord_setup(game.slug, game.gm_id)
+
+        assert refused.value.code == "SETUP_RETRY_TOO_SOON"
+        assert 590 <= refused.value.details["retry_after"] <= 601
+        assert task.status == "failed"
+
+    @pytest.mark.parametrize("status", ["pending", "done", "cancelled"])
+    def test_gm_retry_needs_a_failure(self, db_session, publish_service, failed_setup, status):
+        game, task = failed_setup
+        task.status = status
+        db_session.commit()
+
+        with pytest.raises(ValidationError) as refused:
+            publish_service.retry_discord_setup(game.slug, game.gm_id)
+        assert refused.value.code == "SETUP_NOT_FAILED"
+        assert publish_service.discord_retry(game) is None
+
+    def test_gm_retry_refused_once_archived_or_blocked(
+        self, db_session, publish_service, failed_setup
+    ):
+        game, task = failed_setup
+        game.status = "archived"
+        db_session.commit()
+        with pytest.raises(ValidationError) as refused:
+            publish_service.retry_discord_setup(game.slug, game.gm_id)
+        assert refused.value.code == "INVALID_STATUS"
+        assert publish_service.discord_retry(game) is None
+
+        game.status = "open"
+        game.gm.can_post_games = False
+        db_session.commit()
+        with pytest.raises(GamePostingBlockedError):
+            publish_service.retry_discord_setup(game.slug, game.gm_id)
+        assert task.status == "failed"
+
+    def test_a_limited_gm_loses_no_retry(self, db_session, publish_service, failed_setup):
+        game, task = failed_setup
+        with (
+            patch.object(
+                publish_service.rate_limits, "hit", side_effect=RateLimitedError("slow down")
+            ),
+            pytest.raises(RateLimitedError),
+        ):
+            publish_service.retry_discord_setup(game.slug, game.gm_id)
+
+        assert task.status == "failed"
+        assert publish_service.discord_retry(game).remaining == GM_SETUP_RETRIES
 
     def test_archived_before_drain_skips_setup(
         self, db_session, publish_service, sample_game, mock_discord
