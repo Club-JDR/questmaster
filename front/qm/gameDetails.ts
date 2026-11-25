@@ -8,6 +8,27 @@ import { toParisInput } from "@shared/format";
 
 export type GamePage = Schemas["GamePage"];
 export type SystemTally = Schemas["SystemTally"];
+type PublicUser = Schemas["PublicUser"];
+
+// ── Expected results, shown before the API's answer ─────────────────────────
+// The game's status is left to the API: whether the last seat closes it is its rule.
+
+/** The game once someone has signed up (who then no longer follows it). */
+export function withPlayer(game: GamePage, user: PublicUser): GamePage {
+  if (game.players.some(({ id }) => id === user.id)) return game;
+  return { ...withoutViewer(game, user.id), players: [...game.players, user] };
+}
+
+/** The game once someone follows it. */
+export function withViewer(game: GamePage, user: PublicUser): GamePage {
+  if (game.viewers.some(({ id }) => id === user.id)) return game;
+  return { ...game, viewers: [...game.viewers, user] };
+}
+
+/** The game once someone no longer follows it. */
+export function withoutViewer(game: GamePage, userId: string): GamePage {
+  return { ...game, viewers: game.viewers.filter(({ id }) => id !== userId) };
+}
 
 // ── Labels ──────────────────────────────────────────────────────────────────
 

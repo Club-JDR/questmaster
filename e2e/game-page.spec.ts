@@ -59,6 +59,46 @@ test.describe("registered player", () => {
   });
 });
 
+test.describe("a member signing up", () => {
+  test.use({ loggedIn: true });
+
+  test("is shown at once, and taken back when refused", async ({ page }) => {
+    const { gmGame, player } = seed();
+    // Both answered here: the GM's scenario changes the same roster meanwhile.
+    const body = {
+      ...((await (await page.request.get(`/api/v1/games/${gmGame.slug}/page/`)).json()) as object),
+      status: "open",
+      players: [],
+    };
+    await page.route(`**/api/v1/games/${gmGame.slug}/page/`, (route) => route.fulfill({ json: body }));
+    let refuse = (): void => undefined;
+    const asked = new Promise<void>((resolve) => (refuse = resolve));
+    await page.route(`**/api/v1/games/${gmGame.slug}/register/`, async (route) => {
+      await asked;
+      await route.fulfill({ status: 409, json: { code: "SCHEDULE_CONFLICT", error: "conflict" } });
+    });
+    await page.goto(`/annonces/${gmGame.slug}/`);
+    await loaded(page);
+    const roster = page.getByRole("region", { name: "Joueur·euses" });
+    const signUp = page.locator("#signup-btn");
+    await expect(signUp).toBeEnabled({ timeout: 15_000 });
+    await signUp.click();
+
+    await expect(roster).toContainText(player.name);
+    await expect(signUp).toHaveText("Inscription…");
+    await expect(page.getByRole("button", { name: "Signaler" })).toHaveCount(0);
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
+      await expectAccessible(page);
+    }
+
+    refuse();
+    await expect(page.getByRole("alert")).toContainText("Vous avez déjà une partie prévue");
+    await expect(roster).not.toContainText(player.name);
+    await expect(signUp).toBeEnabled({ timeout: 1_000 });
+  });
+});
+
 test.describe("the game's GM", () => {
   test.use({ asGm: true });
 

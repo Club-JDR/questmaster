@@ -12,7 +12,7 @@ const apiGet = vi.fn();
 const apiSend = vi.fn();
 const session = reactive({
   status: "anonymous" as "anonymous" | "authenticated",
-  user: null as { id: string; is_gm: boolean; is_admin: boolean } | null,
+  user: null as Record<"id" | "name" | "avatar", string> & Record<"is_gm" | "is_admin", boolean> | null,
 });
 
 vi.mock("@shared/api/client", async (importOriginal) => ({
@@ -117,7 +117,7 @@ function respond() {
 
 function login(user: { id: string; is_gm?: boolean; is_admin?: boolean }) {
   session.status = "authenticated";
-  session.user = { is_gm: false, is_admin: false, ...user };
+  session.user = { name: "Moi", avatar: "/m.webp", is_gm: false, is_admin: false, ...user };
 }
 
 type Wrapper = Awaited<ReturnType<typeof mountAt>>["wrapper"];
@@ -220,6 +220,89 @@ describe("GamePage", () => {
     expect(wrapper.find('[role="alert"]').text()).toContain(
       "Vous avez déjà une partie prévue à cette date et heure.",
     );
+  });
+
+  describe("before the answer", () => {
+    const ME = { id: "77", name: "Moi", avatar: "/m.webp" };
+    let answer: (error?: Error) => void;
+
+    function holdWrites() {
+      apiSend.mockImplementation(
+        () =>
+          new Promise((resolve, reject) => {
+            answer = (error) => (error ? reject(error) : resolve(current));
+          }),
+      );
+    }
+    async function signUp() {
+      vi.useFakeTimers();
+      login({ id: "77" });
+      holdWrites();
+      const { wrapper } = await mountAt();
+      await vi.advanceTimersByTimeAsync(10_000);
+      await wrapper.get("#signup-btn").trigger("click");
+      return wrapper;
+    }
+    const roster = (wrapper: Wrapper) => wrapper.get("#playerListCard").html();
+
+    it("shows the new player, but neither says so nor gives the players' actions", async () => {
+      const wrapper = await signUp();
+      expect(roster(wrapper)).toContain("Moi");
+      expect(wrapper.get("#signup-btn").text()).toBe("Inscription…");
+      expect(wrapper.get("#signup-btn").attributes("disabled")).toBeDefined();
+      expect(wrapper.text()).not.toContain("Vous êtes inscrit·e.");
+      expect(wrapper.find("#alert-btn").exists()).toBe(false);
+
+      current = gamePage({ players: [PLAYER, ME], status: "closed" });
+      answer();
+      await flushPromises();
+      expect(wrapper.text()).toContain("Vous êtes inscrit·e.");
+      expect(wrapper.find("#alert-btn").exists()).toBe(true);
+      expect(wrapper.find("#signup-btn").exists()).toBe(false);
+    });
+
+    it("takes a refused sign-up back, without another countdown", async () => {
+      const wrapper = await signUp();
+      current = gamePage({ players: [PLAYER, { id: "6", name: "Rapide", avatar: "/r.webp" }] });
+      answer(new ApiError(409, "GAME_FULL", "full"));
+      await flushPromises();
+      expect(roster(wrapper)).not.toContain("Moi");
+      expect(roster(wrapper)).toContain("Rapide");
+      expect(wrapper.get('[role="alert"]').text()).not.toBe("");
+      expect(wrapper.get("#signup-btn").text()).toBe("S'inscrire");
+      expect(wrapper.get("#signup-btn").attributes("disabled")).toBeUndefined();
+    });
+
+    it("keeps showing an accepted sign-up when the reload fails, until the next one", async () => {
+      const wrapper = await signUp();
+      apiGet.mockRejectedValue(new Error("network"));
+      answer();
+      await flushPromises();
+      expect(roster(wrapper)).toContain("Moi");
+      expect(wrapper.get("#signup-btn").text()).toBe("Inscrit·e");
+      expect(wrapper.get("#signup-btn").attributes("disabled")).toBeDefined();
+
+      current = gamePage({ players: [PLAYER, ME] });
+      respond();
+      document.dispatchEvent(new Event("visibilitychange"));
+      await flushPromises();
+      expect(wrapper.find("#signup-btn").exists()).toBe(false);
+    });
+
+    it("follows, and takes a refused follow back", async () => {
+      login({ id: "77" });
+      holdWrites();
+      const { wrapper } = await mountAt();
+      await button(wrapper, "Suivre en tant que spectateur·ice").trigger("click");
+      expect(roster(wrapper)).toContain("Moi");
+      button(wrapper, "Ne plus suivre");
+
+      answer(new Error("network"));
+      await flushPromises();
+      expect(roster(wrapper)).not.toContain("Moi");
+      button(wrapper, "Suivre en tant que spectateur·ice");
+      expect(wrapper.get('[role="alert"]').text()).toContain("Impossible de suivre");
+    });
   });
 
   it("gives the GM the panel and the activity", async () => {

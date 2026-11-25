@@ -8,7 +8,8 @@
  * Public; a draft is its GM's and the admins'.
  *
  * Each action calls the API, reloads the page's data and says what happened
- * in a live region; a dialog shows its own errors.
+ * in a live region; a dialog shows its own errors. Signing up and following show at
+ * once on the lists; what is said, and what only players get, waits for the answer.
  */
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from "vue";
 import { onBeforeRouteUpdate, RouterLink, useRoute, useRouter } from "vue-router";
@@ -19,6 +20,7 @@ import LoadStatus from "@shared/components/LoadStatus.vue";
 import PageTour from "@shared/components/PageTour.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useAutoRefresh } from "@shared/composables/useAutoRefresh";
+import { useOptimistic } from "@shared/composables/useOptimistic";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
 
@@ -33,7 +35,15 @@ import GameRoster from "../components/game/GameRoster.vue";
 import GameSessions from "../components/game/GameSessions.vue";
 import MessageDialog from "../components/game/MessageDialog.vue";
 import { flashOnNextPage } from "../flash";
-import { actionError, canPublish, seemsFinished } from "../gameDetails";
+import {
+  actionError,
+  canPublish,
+  seemsFinished,
+  withPlayer,
+  withViewer,
+  withoutViewer,
+  type GamePage,
+} from "../gameDetails";
 import { useGameEditor } from "../gameEditor";
 import { INVALID_DATES, type SessionBody } from "../sessionForm";
 import { GAME_TOUR, MANAGE_TOUR } from "../tours";
@@ -64,18 +74,27 @@ const events = useResource(() => apiGet("/games/{slug}/events/", { slug: slug.va
   immediate: false,
 });
 
-const game = computed(() => page.data.value);
+const shown = useOptimistic(page.data);
+const game = shown.data;
 const me = computed(() => session.user);
 const isGm = computed(() => !!me.value && game.value?.gm.id === me.value.id);
 const canManage = computed(() => isGm.value || !!me.value?.is_admin);
+// As the API knows it: the Discord channel and the report come with a confirmed sign-up.
 const isPlayer = computed(
-  () => !!me.value && !!game.value?.players.some((player) => player.id === me.value?.id),
+  () => !!me.value && !!page.data.value?.players.some((player) => player.id === me.value?.id),
 );
 const isViewer = computed(
   () => !!me.value && !!game.value?.viewers.some((viewer) => viewer.id === me.value?.id),
 );
 
-watch(slug, () => void page.load(), { immediate: true });
+watch(
+  slug,
+  () => {
+    shown.drop();
+    void page.load();
+  },
+  { immediate: true },
+);
 
 // After an in-app navigation the router focuses the "Annonce" heading shown while
 // loading (front/shared/a11y.ts); the game's own heading replaces it, so focus follows.
@@ -123,6 +142,7 @@ async function reload(): Promise<void> {
 /**
  * Run an action: on success reload and say so; on failure show the French
  * message, in the open dialog or the card when it comes from there (`errorIn`).
+ * `optimistic` shows its result meanwhile.
  *
  * @returns Whether the action succeeded (false too when another one is still running).
  */
@@ -133,7 +153,12 @@ async function act(
   {
     errorIn = failure,
     overrides = {},
-  }: { errorIn?: Ref<string>; overrides?: Record<string, string> } = {},
+    optimistic,
+  }: {
+    errorIn?: Ref<string>;
+    overrides?: Record<string, string>;
+    optimistic?: (game: GamePage) => GamePage;
+  } = {},
 ): Promise<boolean> {
   return run(
     async () => {
@@ -142,11 +167,14 @@ async function act(
       dialogError.value = "";
       rosterError.value = "";
       sessionError.value = "";
+      if (optimistic) shown.begin(optimistic);
       await task();
+      shown.confirm();
       await reload();
       success.value = done;
     },
     async (error) => {
+      shown.drop();
       errorIn.value = actionError(error, fallback, overrides);
       // Part of a multi-step action (removing several players) may have applied.
       await reload();
@@ -315,8 +343,17 @@ onBeforeUnmount(() => {
 
 // ── Player actions ─────────────────────────────────────────────────────────
 
-function register(): void {
-  void act(
+/** The member as the page's lists show people. */
+function asPerson(user: NonNullable<typeof me.value>): Schemas["PublicUser"] {
+  return { id: user.id, name: user.name, avatar: user.avatar };
+}
+
+const registering = ref(false);
+async function register(): Promise<void> {
+  const user = me.value;
+  if (!user || busy.value) return;
+  registering.value = true;
+  await act(
     () => apiSend("post", "/games/{slug}/register/", params.value),
     "Vous êtes inscrit·e.",
     "Une erreur est survenue pendant l'inscription.",
@@ -325,15 +362,26 @@ function register(): void {
         GM_CANNOT_REGISTER: "Vous ne pouvez pas vous inscrire à votre propre partie.",
         DUPLICATE_REGISTRATION: "Vous êtes déjà inscrit·e à cette partie.",
       },
+      optimistic: (data) => withPlayer(data, asPerson(user)),
     },
   );
 }
+// Not at the answer: the reload after an accepted sign-up may have failed.
+watch(shown.state, (state) => {
+  if (state === "idle") registering.value = false;
+});
 
 function follow(on: boolean): void {
+  const user = me.value;
+  if (!user) return;
   void act(
     () => apiSend("post", on ? "/games/{slug}/follow/" : "/games/{slug}/unfollow/", params.value),
     on ? "Vous suivez maintenant cette annonce." : "Vous ne suivez plus cette annonce.",
     "Impossible de suivre cette annonce.",
+    {
+      optimistic: (data) =>
+        on ? withViewer(data, asPerson(user)) : withoutViewer(data, user.id),
+    },
   );
 }
 
@@ -727,6 +775,7 @@ async function carryOver(ids: string[]): Promise<void> {
             :is-gm="isGm"
             :is-player="isPlayer"
             :is-viewer="isViewer"
+            :signup="registering ? shown.state.value : 'idle'"
             :busy="busy"
             :locked="editing"
             :discord-gave-up="discordGaveUp"

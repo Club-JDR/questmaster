@@ -8,6 +8,7 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
+import type { OptimisticState } from "@shared/composables/useOptimistic";
 import { loginUrl } from "@shared/composables/useSession";
 
 import type { GamePage } from "../../gameDetails";
@@ -21,6 +22,8 @@ const props = defineProps<{
   isGm: boolean;
   isPlayer: boolean;
   isViewer: boolean;
+  /** The sign-up being sent, or accepted but not on the page yet. */
+  signup: OptimisticState;
   busy: boolean;
   /** The GM's actions wait (the announcement is being edited). */
   locked: boolean;
@@ -94,11 +97,12 @@ function fold(): void {
           data-tour="game-signup"
           type="button"
           class="btn btn-success btn-block gap-2"
-          :disabled="busy || countdown > 0"
+          :disabled="busy || countdown > 0 || signup !== 'idle'"
           aria-describedby="signup-hint"
           @click="emit('register')"
         >
-          <i class="ph ph-check-circle" aria-hidden="true"></i> S'inscrire
+          <i class="ph ph-check-circle" aria-hidden="true"></i>
+            {{ signup === "idle" ? "S'inscrire" : signup === "sending" ? "Inscription…" : "Inscrit·e" }}
           <span v-if="countdown > 0" aria-hidden="true">({{ countdown }})</span>
         </button>
         <p id="signup-hint" class="text-xs text-base-content/70 text-center">
