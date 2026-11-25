@@ -51,14 +51,13 @@ class AppLogRepository(BaseRepository[AppLog]):
         if end is not None:
             query = query.filter(AppLog.timestamp <= end)
         if logger:
-            query = query.filter(AppLog.logger.ilike(f"%{logger}%"))
+            query = query.filter(AppLog.logger.icontains(logger, autoescape=True))
         if search:
-            term = f"%{search}%"
             query = query.filter(
                 or_(
-                    AppLog.message.ilike(term),
-                    AppLog.logger.ilike(term),
-                    AppLog.trace_id.ilike(term),
+                    AppLog.message.icontains(search, autoescape=True),
+                    AppLog.logger.icontains(search, autoescape=True),
+                    AppLog.trace_id.icontains(search, autoescape=True),
                 )
             )
         return paginate_query(query, page, per_page)

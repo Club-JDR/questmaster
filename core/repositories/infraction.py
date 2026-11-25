@@ -31,13 +31,12 @@ class InfractionRepository(BaseRepository[Infraction]):
         """
         if not search:
             return query
-        term = f"%{search}%"
         return query.filter(
             or_(
-                Infraction.rule_article.ilike(term),
-                Infraction.reason.ilike(term),
-                User.name.ilike(term),
-                cast(Infraction.user_id, String).ilike(term),
+                Infraction.rule_article.icontains(search, autoescape=True),
+                Infraction.reason.icontains(search, autoescape=True),
+                User.name.icontains(search, autoescape=True),
+                cast(Infraction.user_id, String).icontains(search, autoescape=True),
             )
         )
 

@@ -113,10 +113,8 @@ def get_my_games():
     page, per_page = parse_pagination_args()
     user_id = g.current_user["sub"]
 
-    filters = {"player_id": user_id}
-    status = request.args.getlist("status")
-    if status:
-        filters["status"] = status
+    status = request.args.getlist("status") or ["open", "closed"]
+    filters = {"player_id": user_id, "status": status}
     game_type = request.args.getlist("type")
     if game_type:
         filters["game_type"] = game_type
@@ -148,10 +146,8 @@ def get_my_gm_games():
     page, per_page = parse_pagination_args()
     user_id = g.current_user["sub"]
 
-    filters = {"gm_id": user_id}
-    status = request.args.getlist("status")
-    if status:
-        filters["status"] = status
+    status = request.args.getlist("status") or ["open", "closed", "draft"]
+    filters = {"gm_id": user_id, "status": status}
     game_type = request.args.getlist("type")
     if game_type:
         filters["game_type"] = game_type

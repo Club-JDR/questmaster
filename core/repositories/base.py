@@ -2,7 +2,7 @@
 
 import math
 
-from sqlalchemy import String, cast, or_
+from sqlalchemy import String, cast, inspect, or_
 
 from core.exceptions import NotFoundError
 from core.extensions import db
@@ -90,6 +90,9 @@ class Pagination[T]:
 def paginate_query(query, page: int, per_page: int) -> Pagination:
     """Paginate a SQLAlchemy query into a :class:`Pagination` result.
 
+    The primary key is added as the last sort key: rows equal on the query's own
+    keys would otherwise be free to move between two pages.
+
     Args:
         query: A (possibly filtered/ordered) legacy SQLAlchemy query.
         page: Requested page number (clamped to a minimum of 1).
@@ -101,6 +104,8 @@ def paginate_query(query, page: int, per_page: int) -> Pagination:
     page = max(1, page)
     per_page = max(1, per_page)
     total = query.order_by(None).count()
+    entity = query.column_descriptions[0]["entity"]
+    query = query.order_by(*inspect(entity).primary_key)
     items = query.limit(per_page).offset((page - 1) * per_page).all()
     return Pagination(items=items, total=total, page=page, per_page=per_page)
 
@@ -143,8 +148,10 @@ class BaseRepository[T]:
         """
         if not search or not self.search_columns:
             return query
-        term = f"%{search}%"
-        return query.filter(or_(*[cast(col, String).ilike(term) for col in self.search_columns]))
+        matches = [
+            cast(col, String).icontains(search, autoescape=True) for col in self.search_columns
+        ]
+        return query.filter(or_(*matches))
 
     def paginate(self, page: int = 1, per_page: int = 25, search: str | None = None) -> Pagination:
         """Return a paginated, optionally searched, list of entities.

@@ -6,6 +6,7 @@ import pytest
 from flask import current_app
 
 from core.exceptions import ValidationError
+from core.extensions import db
 from core.models import AppSetting
 from core.services.setting import OVERRIDABLE_SETTINGS, SettingsService
 
@@ -131,6 +132,31 @@ class TestSettingsService:
         with patch("core.services.setting.get_user_roles") as roles:
             SettingsService().set_many({"DISCORD_ADMIN_ROLE_ID": None}, "admin-123")
         roles.assert_not_called()
+
+    @pytest.mark.parametrize(
+        ("overrides", "operational"),
+        [
+            ({"POSTS_CHANNEL_ID": "42"}, {"games_per_page": 24, "dashboard_open_limit": 0}),
+            ({"POSTS_CHANNEL_ID": "42"}, {"direct_permissions": True, "role_auto_threshold": -1}),
+            ({"POSTS_CHANNEL_ID": "42"}, {"unknown": 1}),
+            ({"POSTS_CHANNEL_ID": "abc"}, {"games_per_page": 24}),
+        ],
+    )
+    def test_update_is_all_or_nothing(self, db_session, overrides, operational):
+        with pytest.raises(ValidationError):
+            SettingsService().update(overrides, operational)
+        assert db_session.query(AppSetting).count() == 0
+
+    def test_update_commits_once(self, db_session):
+        service = SettingsService()
+        with patch.object(db.session, "commit", wraps=db.session.commit) as commit:
+            service.update(
+                {"POSTS_CHANNEL_ID": "42"}, {"games_per_page": 24, "direct_permissions": True}
+            )
+        commit.assert_called_once()
+        assert service.get("POSTS_CHANNEL_ID") == "42"
+        assert service.get_games_per_page() == 24
+        assert service.is_direct_permissions_enabled() is True
 
     def test_direct_permissions_default_disabled(self, db_session):
         """With no stored value, direct-permission mode is off."""

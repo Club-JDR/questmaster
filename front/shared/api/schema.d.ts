@@ -3722,7 +3722,7 @@ export interface paths {
         head?: never;
         /**
          * Update some settings (admin)
-         * @description Applied in order (overrides, then each operational value); a refused value (`VALIDATION_ERROR`) leaves the earlier ones applied.
+         * @description All or nothing: a refused value (`VALIDATION_ERROR`) changes no setting.
          */
         patch: {
             parameters: {

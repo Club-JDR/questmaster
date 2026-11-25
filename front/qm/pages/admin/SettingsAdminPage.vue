@@ -69,7 +69,7 @@ const OVERRIDE_ERRORS: Record<string, string> = {
 const outcome = ref<ActionStatus | null>(null);
 const { busy, run } = useAction();
 
-/** Save a part of the settings; on a refusal, show what is stored (the part may be half applied). */
+/** Save a part of the settings; on a refusal, show what is stored. */
 async function save(body: Schemas["SettingsWrite"], errors: Record<string, string>): Promise<void> {
   await run(
     async () => {

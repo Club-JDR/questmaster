@@ -248,7 +248,8 @@ class ChannelService:
         Used when a game's type changes after its channel already exists (e.g. a
         one-shot upgraded to a campaign): relocates the channel on Discord and
         keeps tracked category sizes in sync. A no-op if the game has no channel
-        yet (nothing to move).
+        yet (nothing to move), or if it already is in a category of that type (a
+        retried call, whose smallest category may be another one by now).
 
         Args:
             discord_service: DiscordService instance for API calls.
@@ -262,8 +263,6 @@ class ChannelService:
         if not game.channel:
             return
 
-        destination = self.get_category(new_type)
-
         old_parent_id = None
         try:
             old_parent_id = discord_service.get_channel(game.channel).get("parent_id")
@@ -273,6 +272,11 @@ class ChannelService:
                 "Tracked category sizes may be out of sync; run reconcile_sizes to correct them."
             )
 
+        old_category = self.repo.get_by_id(old_parent_id) if old_parent_id else None
+        if old_category is not None and old_category.type == new_type:
+            return
+
+        destination = self.get_category(new_type)
         discord_service.update_channel_parent(game.channel, destination.id)
         logger.info(f"Channel {game.channel} moved to category {destination.id}")
 
@@ -282,11 +286,6 @@ class ChannelService:
             # without a matching decrement, which would drift the tracked
             # counts upward every time this happens.
             return
-        if old_parent_id == destination.id:
-            # Already in the right category (e.g. a retried call) — nothing to adjust.
-            return
-
-        old_category = self.repo.get_by_id(old_parent_id)
         if old_category:
             self.repo.decrement_size(old_category)
         self.repo.increment_size(destination)

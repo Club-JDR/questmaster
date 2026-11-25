@@ -3,7 +3,8 @@
 from unittest.mock import MagicMock, patch
 
 from core.exceptions import NotFoundError
-from tests.constants import TEST_ADMIN_USER_ID, TEST_REGULAR_USER_ID
+from tests.constants import TEST_ADMIN_USER_ID, TEST_GM_USER_ID, TEST_REGULAR_USER_ID
+from tests.factories import GameFactory
 
 
 class TestGetCurrentUser:
@@ -177,17 +178,18 @@ class TestMyGames:
         game.to_dict.assert_called_once_with(include_relationships=True)
 
     @patch("qm.api.users.game_service")
-    def test_defaults_leave_status_to_the_service(
-        self, mock_service, api_client, auth_headers_user
-    ):
-        """Without filters only the player filter is sent (service applies defaults)."""
+    def test_default_statuses(self, mock_service, api_client, auth_headers_user):
+        """Without filters, the open and closed games, as documented."""
         mock_service.search.return_value = _search_result()
 
         response = api_client.get("/api/v1/users/me/games/", headers=auth_headers_user)
 
         assert response.status_code == 200
         assert response.get_json()["items"] == []
-        assert mock_service.search.call_args.args[0] == {"player_id": TEST_REGULAR_USER_ID}
+        assert mock_service.search.call_args.args[0] == {
+            "player_id": TEST_REGULAR_USER_ID,
+            "status": ["open", "closed"],
+        }
 
 
 class TestMyGmGames:
@@ -196,6 +198,24 @@ class TestMyGmGames:
     def test_requires_auth(self, api_client):
         """Endpoint requires authentication."""
         assert api_client.get("/api/v1/users/me/games/gm/").status_code == 403
+
+    def test_default_statuses(self, api_client, db_session, mock_discord_lookups, auth_headers_gm):
+        """Without filters, the GM's games but the archived ones."""
+        games = {
+            status: GameFactory(
+                db_session, status=status, gm_id=TEST_GM_USER_ID, restriction="all"
+            )
+            for status in ("draft", "open", "closed", "archived")
+        }
+        db_session.commit()
+
+        response = api_client.get(
+            "/api/v1/users/me/games/gm/?per_page=100", headers=auth_headers_gm
+        )
+
+        slugs = {game["slug"] for game in response.get_json()["items"]}
+        assert {games[s].slug for s in ("draft", "open", "closed")} <= slugs
+        assert games["archived"].slug not in slugs
 
     @patch("qm.api.users.game_service")
     def test_filters_on_the_caller_as_gm(self, mock_service, api_client, auth_headers_admin):

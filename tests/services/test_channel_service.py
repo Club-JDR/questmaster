@@ -258,18 +258,19 @@ class TestMoveGameChannel:
         mock_repo.decrement_size.assert_not_called()
         mock_repo.increment_size.assert_called_once_with(destination)
 
-    def test_noop_when_already_in_destination_category(self, db_session):
-        """No size adjustment is made when the channel is already in the destination."""
-        destination = MagicMock(id="dest")
-        service, mock_repo = self._service(destination)
+    @pytest.mark.parametrize("parent", ["dest", "other-campaigns"])
+    def test_noop_when_already_in_a_category_of_the_type(self, db_session, parent):
+        """A retry leaves the channel where the first try moved it."""
+        service, mock_repo = self._service(MagicMock(id="dest", type="campaign"))
+        mock_repo.get_by_id.return_value = MagicMock(id=parent, type="campaign")
 
         discord = MagicMock()
-        discord.get_channel.return_value = {"parent_id": "dest"}
+        discord.get_channel.return_value = {"parent_id": parent}
         game = MagicMock(channel="chan_1")
 
         service.move_game_channel(discord, game, "campaign")
 
-        discord.update_channel_parent.assert_called_once_with("chan_1", "dest")
+        discord.update_channel_parent.assert_not_called()
         mock_repo.increment_size.assert_not_called()
         mock_repo.decrement_size.assert_not_called()
 

@@ -1,6 +1,7 @@
 """Tests for MediaService: upload checks, WebP conversion, variants, delete guard."""
 
 from io import BytesIO
+from unittest.mock import patch
 
 import pytest
 from PIL import Image
@@ -74,6 +75,24 @@ def test_upload_keeps_transparency(service, tmp_path):
 
     with Image.open(tmp_path / media.path) as stored:
         assert stored.mode == "RGBA"
+
+
+def test_a_conversion_failing_half_way_leaves_no_file(service, tmp_path):
+    original = MediaService._write_webp
+    written = []
+
+    def fail_on_the_third(self, image, width, path):
+        if len(written) == 2:
+            (self.root / path).write_bytes(b"partial")
+            raise OSError("disk full")
+        written.append(path)
+        return original(self, image, width, path)
+
+    with patch.object(MediaService, "_write_webp", fail_on_the_third), pytest.raises(OSError):
+        service.upload(_image_bytes(), "a.png", {"alt_text": "A"}, None)
+
+    assert len(written) == 2
+    assert [f for f in tmp_path.rglob("*") if f.is_file()] == []
 
 
 def test_upload_pdf_is_stored_as_document(service, tmp_path):

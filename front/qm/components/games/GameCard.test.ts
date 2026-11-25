@@ -41,6 +41,22 @@ function mountCard(reducedMotion = false) {
 
 afterEach(() => vi.unstubAllGlobals());
 
+describe("GameCard image", () => {
+  it("follows the game's image, after a broken one too", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    const wrapper = mount(GameCard, {
+      props: { game: { ...GAME, img: "/a.webp" } },
+      global: { stubs: { RouterLink: { template: "<a><slot /></a>" } } },
+    });
+    const image = wrapper.get("img");
+    expect(image.attributes("src")).toBe("/a.webp");
+    await image.trigger("error");
+    expect(image.attributes("src")).toContain("placeholder");
+    await wrapper.setProps({ game: { ...GAME, img: "/b.webp" } });
+    expect(image.attributes("src")).toBe("/b.webp");
+  });
+});
+
 describe("GameCard tilt", () => {
   it("follows the mouse and levels out when it leaves", async () => {
     const { link, point } = mountCard();

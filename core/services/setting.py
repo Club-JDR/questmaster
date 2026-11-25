@@ -67,6 +67,14 @@ PROFILE_REFRESH_BATCH_SIZE_KEY = "profile_refresh_batch_size"
 CATEGORY_AUTO_THRESHOLD_KEY = "discord_category_auto_threshold"
 CATEGORY_NAME_TEMPLATES_KEY = "discord_category_name_templates"
 
+# Bounded integers of the settings page: stored key and inclusive maximum.
+_BOUNDED_SETTINGS: dict[str, tuple[str, int]] = {
+    "dashboard_agenda_limit": (DASHBOARD_AGENDA_LIMIT_KEY, DASHBOARD_LIMIT_MAX),
+    "dashboard_open_limit": (DASHBOARD_OPEN_LIMIT_KEY, DASHBOARD_LIMIT_MAX),
+    "games_per_page": (GAMES_PER_PAGE_KEY, GAMES_PER_PAGE_MAX),
+    "profile_refresh_batch_size": (PROFILE_REFRESH_BATCH_SIZE_KEY, PROFILE_REFRESH_BATCH_SIZE_MAX),
+}
+
 # Setting groups, used only to organise the admin settings page.
 _GROUP_SERVER = "Serveur Discord"
 _GROUP_ROLES = "Rôles Discord"
@@ -391,6 +399,78 @@ class SettingsService:
                 value is invalid or the author does not hold the new admin role
                 (nothing is then stored).
         """
+        self.update(overrides=values, updated_by_id=updated_by_id)
+
+    def update(
+        self,
+        overrides: dict[str, str | None] | None = None,
+        operational: dict | None = None,
+        updated_by_id: str | None = None,
+    ) -> None:
+        """Apply overrides and operational settings in one transaction.
+
+        Args:
+            overrides: Overridable keys and their new values.
+            operational: Operational settings (API names) and their new values.
+            updated_by_id: Discord ID of the admin performing the change.
+
+        Raises:
+            ValidationError: If any key is unknown or any value invalid (nothing is
+                then stored).
+        """
+        overrides, operational = overrides or {}, operational or {}
+        values = self._clean_overrides(overrides, updated_by_id)
+        values |= dict(self._clean_operational(*item) for item in operational.items())
+        for key, value in values.items():
+            if value:
+                self.repo.upsert(key, value, updated_by_id)
+            else:
+                self.repo.delete_by_key(key)
+        db.session.commit()
+        self._invalidate()
+        logger.info(
+            f"Settings updated ({', '.join(sorted([*overrides, *operational]))}) "
+            f"by user {updated_by_id}"
+        )
+
+    def _clean_operational(self, name: str, value) -> tuple[str, str]:
+        """Validate an operational setting.
+
+        Args:
+            name: Its API name.
+            value: Raw value.
+
+        Returns:
+            The stored key and value.
+
+        Raises:
+            ValidationError: If the setting is unknown or its value invalid.
+        """
+        if name == "direct_permissions":
+            return DIRECT_PERMISSIONS_KEY, "true" if value else "false"
+        if name == "role_auto_threshold":
+            return ROLE_AUTO_THRESHOLD_KEY, self._clean_threshold(value)
+        if name not in _BOUNDED_SETTINGS:
+            raise ValidationError(f"Unknown setting '{name}'.", field=name)
+        key, maximum = _BOUNDED_SETTINGS[name]
+        return key, self._clean_bounded_int(value, maximum, name)
+
+    def _clean_overrides(
+        self, values: dict[str, str | None], updated_by_id: str | None
+    ) -> dict[str, str]:
+        """Validate overrides.
+
+        Args:
+            values: Overridable keys and their new values.
+            updated_by_id: Discord ID of the admin performing the change.
+
+        Returns:
+            The values to store, empty ones clearing their override.
+
+        Raises:
+            ValidationError: If any key is not in the overridable allowlist, any
+                value is invalid or the author does not hold the new admin role.
+        """
         unknown = set(values) - OVERRIDABLE_KEYS
         if unknown:
             raise ValidationError(
@@ -400,16 +480,7 @@ class SettingsService:
         cleaned_values = {key: self._clean_override(key, raw) for key, raw in values.items()}
         if ADMIN_ROLE_KEY in cleaned_values:
             self._check_admin_role(cleaned_values[ADMIN_ROLE_KEY], updated_by_id)
-        for key, cleaned in cleaned_values.items():
-            if cleaned:
-                self.repo.upsert(key, cleaned, updated_by_id)
-            else:
-                self.repo.delete_by_key(key)
-        db.session.commit()
-        self._invalidate()
-        logger.info(
-            f"Setting overrides updated ({', '.join(sorted(values))}) by user {updated_by_id}"
-        )
+        return cleaned_values
 
     def is_direct_permissions_enabled(self) -> bool:
         """Return whether new games should use direct per-player channel permissions.
@@ -464,16 +535,18 @@ class SettingsService:
         Raises:
             ValidationError: If the threshold is not a positive integer.
         """
+        self.update(operational={"role_auto_threshold": threshold}, updated_by_id=updated_by_id)
+
+    @staticmethod
+    def _clean_threshold(threshold) -> str:
+        """Return a role threshold to store; ``ValidationError`` unless a positive integer."""
         try:
             value = int(threshold)
         except TypeError, ValueError:
             raise ValidationError("Threshold must be an integer.", field="threshold")
         if value <= 0:
             raise ValidationError("Threshold must be a positive integer.", field="threshold")
-        self.repo.upsert(ROLE_AUTO_THRESHOLD_KEY, str(value), updated_by_id)
-        db.session.commit()
-        self._invalidate()
-        logger.info(f"Role auto-threshold set to {value} by user {updated_by_id}")
+        return str(value)
 
     def _get_positive_int(self, key: str, default: int) -> int:
         """Return a stored positive-integer setting, falling back to a default.
@@ -493,17 +566,17 @@ class SettingsService:
                 logger.warning("Stored %s is not an integer; using default.", key)
         return default
 
-    def _set_bounded_int(
-        self, key: str, value, maximum: int, field: str, updated_by_id: str | None
-    ) -> None:
-        """Validate and persist a bounded positive-integer setting.
+    @staticmethod
+    def _clean_bounded_int(value, maximum: int, field: str) -> str:
+        """Validate a bounded positive-integer setting.
 
         Args:
-            key: Setting key to write.
-            value: Raw value to parse and store.
+            value: Raw value to parse.
             maximum: Inclusive upper bound for the value.
             field: Field name attached to a raised ``ValidationError``.
-            updated_by_id: Discord ID of the admin performing the change.
+
+        Returns:
+            The value to store.
 
         Raises:
             ValidationError: If the value is not an integer within ``1..maximum``.
@@ -511,15 +584,10 @@ class SettingsService:
         try:
             parsed = int(value)
         except TypeError, ValueError:
-            raise ValidationError("La valeur doit être un entier.", field=field)
+            raise ValidationError("Value must be an integer.", field=field)
         if parsed <= 0 or parsed > maximum:
-            raise ValidationError(
-                f"La valeur doit être comprise entre 1 et {maximum}.", field=field
-            )
-        self.repo.upsert(key, str(parsed), updated_by_id)
-        db.session.commit()
-        self._invalidate()
-        logger.info(f"Setting '{key}' set to {parsed} by user {updated_by_id}")
+            raise ValidationError(f"Value must be between 1 and {maximum}.", field=field)
+        return str(parsed)
 
     def get_dashboard_agenda_limit(self) -> int:
         """Return the number of upcoming sessions listed in the dashboard agenda.
@@ -540,13 +608,7 @@ class SettingsService:
         Raises:
             ValidationError: If the value is not an integer within bounds.
         """
-        self._set_bounded_int(
-            DASHBOARD_AGENDA_LIMIT_KEY,
-            value,
-            DASHBOARD_LIMIT_MAX,
-            "dashboard_agenda_limit",
-            updated_by_id,
-        )
+        self.update(operational={"dashboard_agenda_limit": value}, updated_by_id=updated_by_id)
 
     def get_dashboard_open_limit(self) -> int:
         """Return the number of open announcements previewed on the dashboard.
@@ -567,13 +629,7 @@ class SettingsService:
         Raises:
             ValidationError: If the value is not an integer within bounds.
         """
-        self._set_bounded_int(
-            DASHBOARD_OPEN_LIMIT_KEY,
-            value,
-            DASHBOARD_LIMIT_MAX,
-            "dashboard_open_limit",
-            updated_by_id,
-        )
+        self.update(operational={"dashboard_open_limit": value}, updated_by_id=updated_by_id)
 
     def get_games_per_page(self) -> int:
         """Return the configured card-grid page size.
@@ -593,13 +649,7 @@ class SettingsService:
         Raises:
             ValidationError: If the value is not an integer within bounds.
         """
-        self._set_bounded_int(
-            GAMES_PER_PAGE_KEY,
-            value,
-            GAMES_PER_PAGE_MAX,
-            "games_per_page",
-            updated_by_id,
-        )
+        self.update(operational={"games_per_page": value}, updated_by_id=updated_by_id)
 
     def get_profile_refresh_batch_size(self) -> int:
         """Return the number of users the scheduler refreshes from Discord per run.
@@ -622,13 +672,7 @@ class SettingsService:
         Raises:
             ValidationError: If the value is not an integer within bounds.
         """
-        self._set_bounded_int(
-            PROFILE_REFRESH_BATCH_SIZE_KEY,
-            value,
-            PROFILE_REFRESH_BATCH_SIZE_MAX,
-            "profile_refresh_batch_size",
-            updated_by_id,
-        )
+        self.update(operational={"profile_refresh_batch_size": value}, updated_by_id=updated_by_id)
 
     def get_category_auto_threshold(self) -> int:
         """Return the fill level at which a fresh Discord category is auto-provisioned.
@@ -651,13 +695,13 @@ class SettingsService:
         Raises:
             ValidationError: If the value is not an integer within bounds.
         """
-        self._set_bounded_int(
-            CATEGORY_AUTO_THRESHOLD_KEY,
-            value,
-            DISCORD_CATEGORY_CHANNEL_LIMIT,
-            "category_auto_threshold",
-            updated_by_id,
+        parsed = self._clean_bounded_int(
+            value, DISCORD_CATEGORY_CHANNEL_LIMIT, "category_auto_threshold"
         )
+        self.repo.upsert(CATEGORY_AUTO_THRESHOLD_KEY, parsed, updated_by_id)
+        db.session.commit()
+        self._invalidate()
+        logger.info(f"Category auto-threshold set to {parsed} by user {updated_by_id}")
 
     def get_category_name_templates(self) -> dict[str, str]:
         """Return the per-type Discord category name templates.

@@ -32,13 +32,12 @@ class GameEventRepository(BaseRepository[GameEvent]):
         """
         if not search:
             return query
-        term = f"%{search}%"
         return query.filter(
             or_(
-                cast(GameEvent.action, String).ilike(term),
-                GameEvent.description.ilike(term),
-                Game.slug.ilike(term),
-                User.name.ilike(term),
+                cast(GameEvent.action, String).icontains(search, autoescape=True),
+                GameEvent.description.icontains(search, autoescape=True),
+                Game.slug.icontains(search, autoescape=True),
+                User.name.icontains(search, autoescape=True),
             )
         )
 

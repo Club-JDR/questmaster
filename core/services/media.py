@@ -275,6 +275,16 @@ class MediaService:
         for path in paths:
             (self.root / path).unlink(missing_ok=True)
 
+    def _remove_partial_files(self, stem: str) -> None:
+        """Delete whatever a failed upload wrote.
+
+        Args:
+            stem: Storage path without extension (``2026/11/<uuid>``).
+        """
+        target = self.root / stem
+        for file in target.parent.glob(f"{target.name}*"):
+            file.unlink(missing_ok=True)
+
     def upload(
         self, content: bytes, original_name: str, data: dict, uploader_id: str | None
     ) -> Media:
@@ -308,26 +318,22 @@ class MediaService:
         media_uuid = uuid.uuid4()
         now = now_utc()
         stem = f"{now:%Y}/{now:%m}/{media_uuid}"
-        if kind == MEDIA_KIND_IMAGE:
-            fields = self._store_image(content, stem)
-        else:
-            fields = self._store_document(content, stem)
-
-        media = Media(
-            uuid=media_uuid,
-            original_name=Path(original_name or "fichier").name[:ORIGINAL_NAME_MAX_LENGTH],
-            kind=kind,
-            alt_text=alt_text,
-            is_decorative=is_decorative,
-            uploaded_by_id=uploader_id,
-            **fields,
-        )
+        store = self._store_image if kind == MEDIA_KIND_IMAGE else self._store_document
         try:
+            media = Media(
+                uuid=media_uuid,
+                original_name=Path(original_name or "fichier").name[:ORIGINAL_NAME_MAX_LENGTH],
+                kind=kind,
+                alt_text=alt_text,
+                is_decorative=is_decorative,
+                uploaded_by_id=uploader_id,
+                **store(content, stem),
+            )
             self.repo.add(media)
             db.session.commit()
         except Exception:
             db.session.rollback()
-            self._remove_files(media)
+            self._remove_partial_files(stem)
             raise
         logger.info(
             f"Media {media.id} uploaded ({kind}, {media.size} bytes): "

@@ -5,7 +5,7 @@
  * to the game's page. A special event tints the border, the top gradient and
  * its badge with the event's colour.
  */
-import { computed, ref, type StyleValue } from "vue";
+import { computed, ref, watch, type StyleValue } from "vue";
 import { RouterLink } from "vue-router";
 
 import type { Schemas } from "@shared/api/client";
@@ -62,6 +62,10 @@ function shorten(tag: string): string {
 }
 
 const image = ref(props.game.img || PLACEHOLDER);
+watch(
+  () => props.game.img,
+  (img) => (image.value = img || PLACEHOLDER),
+);
 function useFallbackImage(): void {
   image.value = PLACEHOLDER;
 }

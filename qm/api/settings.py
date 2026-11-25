@@ -31,17 +31,6 @@ logger = logging.getLogger(__name__)
 settings_service = SettingsService()
 discord_service = DiscordService()
 
-# Operational setting → name of its SettingsService setter (looked up at call
-# time, so tests can patch the module's ``settings_service``).
-_OPERATIONAL_SETTERS = {
-    "direct_permissions": "set_direct_permissions",
-    "role_auto_threshold": "set_role_auto_threshold",
-    "dashboard_agenda_limit": "set_dashboard_agenda_limit",
-    "dashboard_open_limit": "set_dashboard_open_limit",
-    "games_per_page": "set_games_per_page",
-    "profile_refresh_batch_size": "set_profile_refresh_batch_size",
-}
-
 
 def _role_count() -> int | None:
     """Guild role count (cached an hour by ``DiscordService``), or None if Discord fails."""
@@ -108,14 +97,12 @@ def update_settings():
 
     Raises:
         ValidationError: If the body is invalid, a key cannot be overridden or a
-            value is out of bounds (applied up to the failing one).
+            value is out of bounds (nothing is then changed).
     """
     body = load_json_body(settings_schema)
-    updated_by = g.api_user.id
-    if body.get("overrides"):
-        settings_service.set_many(body["overrides"], updated_by_id=updated_by)
-    for name, value in (body.get("operational") or {}).items():
-        getattr(settings_service, _OPERATIONAL_SETTERS[name])(value, updated_by_id=updated_by)
+    settings_service.update(
+        body.get("overrides"), body.get("operational"), updated_by_id=g.api_user.id
+    )
     return jsonify(_settings_payload())
 
 

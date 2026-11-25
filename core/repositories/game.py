@@ -550,7 +550,7 @@ class GameRepository(BaseRepository[Game]):
 
         # Name search
         if filters.get("name"):
-            query = query.filter(Game.name.ilike(f"%{filters['name']}%"))
+            query = query.filter(Game.name.icontains(filters["name"], autoescape=True))
 
         # System filter
         if filters.get("system_id"):
