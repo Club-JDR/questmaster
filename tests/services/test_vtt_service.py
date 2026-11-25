@@ -2,9 +2,10 @@ from unittest.mock import patch
 
 import pytest
 
-from core.exceptions import NotFoundError, ValidationError
+from core.exceptions import NotFoundError, ResourceInUseError, ValidationError
 from core.models import Vtt
 from core.services.vtt import VttService
+from tests.factories import GameFactory
 
 
 class TestVttService:
@@ -61,6 +62,19 @@ class TestVttService:
         vtt_id = vtt.id
         service.delete(vtt_id)
         assert db_session.get(Vtt, vtt_id) is None
+
+    @pytest.mark.parametrize("status", ["draft", "archived"])
+    def test_delete_refuses_a_vtt_with_games(self, db_session, status):
+        service = VttService()
+        vtt = service.create(name="VttWithAGame")
+        game = GameFactory(db_session, vtt_id=vtt.id, status=status)
+
+        with pytest.raises(ResourceInUseError) as refused:
+            service.delete(vtt.id)
+
+        assert refused.value.code == "RESOURCE_IN_USE"
+        db_session.refresh(game)
+        assert game.vtt_id == vtt.id
 
     def test_clear_cache_uses_class_level_reference(self, db_session):
         """Busts the cache for every VttService instance, not just the caller's."""

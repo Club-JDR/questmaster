@@ -2674,6 +2674,7 @@ export interface paths {
                 };
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
+                409: components["responses"]["InUse"];
             };
         };
         options?: never;

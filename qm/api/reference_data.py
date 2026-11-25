@@ -301,6 +301,10 @@ def delete_vtt(id):
 
     Returns:
         Empty 204 response.
+
+    Raises:
+        NotFoundError: If the VTT does not exist.
+        ResourceInUseError: If a game still uses it.
     """
     vtt_service.delete(id)
     return "", 204
