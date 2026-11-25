@@ -1398,6 +1398,7 @@ class TestGameService:
         sample_game.status = "closed"
         sample_game.party_size = 2
         sample_game.party_selection = False
+        sample_game.msg_id = "msg_123"
         sample_game.role = "role_123"
         sample_game.players.append(regular_user)
         db_session.commit()
@@ -1406,6 +1407,31 @@ class TestGameService:
 
         # Game should reopen when below capacity
         assert game.status == "open"
+
+    @pytest.mark.parametrize(("announce", "status"), [(False, "closed"), (True, "open")])
+    def test_unregister_player_without_announcement_message(
+        self,
+        db_session,
+        sample_game,
+        regular_user,
+        mock_discord,
+        game_service,
+        announce,
+        status,
+    ):
+        """A silently published game stays closed; a queued announcement reopens."""
+        sample_game.status = "closed"
+        sample_game.party_size = 2
+        sample_game.party_selection = False
+        sample_game.msg_id = None
+        sample_game.players.append(regular_user)
+        game_service.outbox.enqueue_game_setup(sample_game, setup=True, announce=announce)
+        db_session.commit()
+
+        game = game_service.unregister_player(sample_game.slug, regular_user.id)
+
+        assert regular_user not in game.players
+        assert game.status == status
 
     def test_clone_game(self, db_session, sample_game, game_service):
         game_data = game_service.clone(sample_game.slug)

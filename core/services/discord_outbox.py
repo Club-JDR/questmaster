@@ -436,6 +436,23 @@ class DiscordOutboxService:
         task = self.repo.latest_for_game(game_id, SETUP_GAME_RESOURCES_TASK)
         return task.status if task else None
 
+    def announcement_queued(self, game_id: int) -> bool:
+        """Whether a game's announcement is accepted but not posted yet.
+
+        Args:
+            game_id: Game primary key.
+
+        Returns:
+            True if the latest publish setup task posts the announcement and is
+            pending, or failed and awaiting a retry.
+        """
+        task = self.repo.latest_for_game(game_id, SETUP_GAME_RESOURCES_TASK)
+        return (
+            task is not None
+            and task.status in ("pending", "failed")
+            and bool(task.payload.get("announce"))
+        )
+
     @staticmethod
     def _setup_retry(task: DiscordTask) -> SetupRetry:
         return SetupRetry(

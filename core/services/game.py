@@ -1209,7 +1209,8 @@ class GameService:
         """Reopen a game that was auto-closed once a seat frees up.
 
         Mirror of :meth:`_auto_close_if_full`. Party-selection games are never
-        reopened automatically (the GM curates the roster).
+        reopened automatically (the GM curates the roster), nor are silently
+        published ones: they never were offered to players.
 
         Args:
             game: Game instance a player was just removed from.
@@ -1218,6 +1219,9 @@ class GameService:
             True if the game was reopened, False otherwise.
         """
         if game.status != "closed" or len(game.players) >= game.party_size or game.party_selection:
+            return False
+        # A publish whose announcement is still queued counts as announced.
+        if not game.msg_id and not self.outbox.announcement_queued(game.id):
             return False
 
         game.status = "open"
