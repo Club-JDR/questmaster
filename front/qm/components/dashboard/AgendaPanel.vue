@@ -8,6 +8,8 @@ import { RouterLink } from "vue-router";
 
 import type { Schemas } from "@shared/api/client";
 
+import { useGamePrefetch } from "../../gamePage";
+
 type Row = Schemas["AgendaRow"];
 
 defineProps<{ agenda: Schemas["DashboardResponse"]["agenda"] }>();
@@ -24,6 +26,8 @@ function dateClasses(row: Row, past: boolean): string {
     ? "bg-campaign-soft text-campaign-accent"
     : "bg-oneshot-soft text-oneshot-accent";
 }
+
+const prefetchOn = useGamePrefetch();
 </script>
 
 <template>
@@ -55,6 +59,7 @@ function dateClasses(row: Row, past: boolean): string {
             <li v-for="(row, index) in group.rows" :key="`${row.slug}-${index}`">
               <RouterLink
                 :to="`/annonces/${row.slug}/`"
+                v-on="prefetchOn(row.slug)"
                 class="flex items-center gap-2 px-2 py-1.5 transition-colors hover:bg-base-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
               >
                 <span

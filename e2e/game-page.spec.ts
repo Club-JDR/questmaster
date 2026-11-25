@@ -32,6 +32,23 @@ test.describe("anonymous visitor", () => {
     await expect(page.getByRole("heading", { level: 1, name: openGame.name })).toBeFocused();
   });
 
+  test("loads a game pointed at ahead, once", async ({ page }) => {
+    const { openGame } = seed();
+    await page.goto("/annonces/");
+    await loaded(page);
+    let asked = 0;
+    page.on("request", (request) => {
+      if (request.url().endsWith(`/games/${openGame.slug}/page/`)) asked += 1;
+    });
+    const link = page.locator(`a[href="/annonces/${openGame.slug}/"]`);
+    const ahead = page.waitForResponse(`**/games/${openGame.slug}/page/`);
+    await link.hover();
+    await ahead;
+    await link.click();
+    await expect(page.getByRole("heading", { level: 1, name: openGame.name })).toBeFocused();
+    expect(asked).toBe(1);
+  });
+
   test("goes back to the list where it was", async ({ page }) => {
     const { openGame } = seed();
     // Long enough to scroll.

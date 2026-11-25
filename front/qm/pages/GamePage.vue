@@ -46,6 +46,7 @@ import {
   type GamePage,
 } from "../gameDetails";
 import { useGameEditor } from "../gameEditor";
+import { gameKey, loadGame } from "../gamePage";
 import { INVALID_DATES, type SessionBody } from "../sessionForm";
 import { GAME_TOUR, MANAGE_TOUR } from "../tours";
 
@@ -68,9 +69,9 @@ const router = useRouter();
 const { session } = useSession();
 const slug = computed(() => String(route.params.slug));
 
-const page = useResource(() => apiGet("/games/{slug}/page/", { slug: slug.value }), {
+const page = useResource(() => loadGame(slug.value), {
   immediate: false,
-  key: () => `game ${slug.value}`,
+  key: () => gameKey(slug.value),
 });
 const events = useResource(() => apiGet("/games/{slug}/events/", { slug: slug.value }), {
   immediate: false,

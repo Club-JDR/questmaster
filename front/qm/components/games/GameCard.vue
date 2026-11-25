@@ -11,7 +11,11 @@ import { RouterLink } from "vue-router";
 import type { Schemas } from "@shared/api/client";
 import { formatCardDate, hexColor, textColorOn } from "@shared/format";
 
+import { useGamePrefetch } from "../../gamePage";
+
 const props = defineProps<{ game: Schemas["GameCard"] }>();
+
+const prefetchOn = useGamePrefetch();
 
 const PLACEHOLDER = "/static/img/placeholder.jpeg";
 const MAX_TAGS = 3;
@@ -98,6 +102,7 @@ function levelOut(): void {
   >
     <RouterLink
       :to="`/annonces/${game.slug}/`"
+      v-on="prefetchOn(game.slug)"
       class="block no-underline overflow-hidden h-full rounded-2xl border-4 game-card shiny [transform-style:preserve-3d] shadow-md relative"
       :class="campaign ? 'border-campaign' : 'border-oneshot'"
       :style="[eventColor ? { borderColor: eventColor } : undefined, tilt]"
