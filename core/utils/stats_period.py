@@ -21,6 +21,8 @@ from config.constants import (
     STATS_PERIOD_MONTH,
     STATS_PERIOD_YEAR,
     STATS_PERIODS,
+    STATS_YEAR_MAX,
+    STATS_YEAR_MIN,
 )
 from core.exceptions import ValidationError
 from core.utils.dates import strftime_fr
@@ -119,6 +121,12 @@ def resolve_period(
                 "A specific month needs period=month, a year and a month (1-12).",
                 field="month",
                 details={"year": year, "month": month},
+            )
+        if not STATS_YEAR_MIN <= year <= STATS_YEAR_MAX:
+            raise ValidationError(
+                f"Year must be between {STATS_YEAR_MIN} and {STATS_YEAR_MAX}.",
+                field="year",
+                details={"year": year},
             )
         month_start = datetime(year, month, 1, tzinfo=APP_TIMEZONE)
     else:

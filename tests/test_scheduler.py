@@ -2,6 +2,8 @@
 
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from config.constants import DEFAULT_AVATAR
 from qm.scheduler import (
     MISSING_PROFILE_REFRESH_BATCH,
@@ -343,3 +345,27 @@ class TestStartScheduler:
         assert jobs["purge_inactive_members"]["hours"] == 24
         assert jobs["refresh_missing_profiles"]["seconds"] == MISSING_PROFILE_REFRESH_SECONDS
         assert jobs["reconcile_game_access"]["hours"] == 24
+
+
+class TestSchedulerEntrypoint:
+    def test_sigterm_waits_for_the_running_jobs(self, test_app):
+        import signal
+
+        import scheduler_entrypoint
+
+        scheduler = MagicMock(running=True)
+        handlers = {}
+
+        def pause():
+            handlers[signal.SIGTERM](signal.SIGTERM, None)
+
+        with (
+            patch.dict(test_app.extensions, {"scheduler": scheduler}),
+            patch("scheduler_entrypoint.create_app", return_value=test_app),
+            patch("scheduler_entrypoint.signal.signal", side_effect=handlers.__setitem__),
+            patch("scheduler_entrypoint.signal.pause", side_effect=pause, create=True),
+            pytest.raises(SystemExit),
+        ):
+            scheduler_entrypoint.main()
+
+        scheduler.shutdown.assert_called_once_with(wait=True)

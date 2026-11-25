@@ -6726,7 +6726,7 @@ export interface components {
          *     }
          */
         SettingsWrite: {
-            /** @description Overridable key → value; blank or null falls back to the environment */
+            /** @description Overridable key → value; blank or null falls back to the environment. A Discord id is digits only, and the admin role one the caller holds */
             overrides?: {
                 [key: string]: string | null;
             };
@@ -6835,7 +6835,7 @@ export interface components {
             };
         };
         /**
-         * @description Both optional; templates are merged over the current ones
+         * @description Both optional; templates are merged over the current ones, and take no placeholder but {n}
          * @example {
          *       "auto_threshold": 40,
          *       "name_templates": {

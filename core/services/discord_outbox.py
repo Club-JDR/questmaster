@@ -523,8 +523,8 @@ class DiscordOutboxService:
             task: Locked pending task.
         """
         task_id, task_type, payload = task.id, task.task_type, dict(task.payload)
-        executor = TASK_REGISTRY[task_type]
         try:
+            executor = TASK_REGISTRY[task_type]  # unknown after an image rollback: a failure too
             if task_type in _RESUMABLE_TASKS:
                 executor(
                     self.discord, payload, lambda progress: self._checkpoint(task_id, progress)

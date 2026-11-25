@@ -161,6 +161,12 @@ class TestDiscordCallback:
         response = api_client.get("/api/v1/auth/discord/callback/?code=abc&state=forged")
         assert response.headers["Location"] == "/annonces/x/?auth_error=invalid_state"
 
+    @pytest.mark.parametrize("state", ["%C3%A9", "%ED%A0%80", "%FF"])
+    def test_non_ascii_state_is_refused(self, api_client, state):
+        _login(api_client)
+        response = api_client.get(f"/api/v1/auth/discord/callback/?code=abc&state={state}")
+        assert response.headers["Location"] == "/annonces/x/?auth_error=invalid_state"
+
     def test_callback_without_login_step_is_refused(self, api_client):
         response = api_client.get("/api/v1/auth/discord/callback/?code=abc&state=x")
         assert response.headers["Location"] == "/?auth_error=invalid_state"

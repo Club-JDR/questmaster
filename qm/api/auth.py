@@ -410,7 +410,9 @@ def _callback_error(login_state: dict | None) -> str | None:
         return "access_denied"
     expected = str((login_state or {}).get("state", ""))
     received = request.args.get("state", "")
-    if not expected or not secrets.compare_digest(expected, received):
+    if not expected or not secrets.compare_digest(
+        expected.encode("utf-8", "surrogatepass"), received.encode("utf-8", "surrogatepass")
+    ):
         return "invalid_state"
     if not request.args.get("code"):
         return "invalid_state"

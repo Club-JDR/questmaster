@@ -1,5 +1,7 @@
 """Tests for the SettingsService configuration resolver."""
 
+from unittest.mock import patch
+
 import pytest
 from flask import current_app
 
@@ -31,14 +33,14 @@ class TestSettingsService:
     def test_get_returns_override(self, db_session):
         """A stored override takes precedence over the env value."""
         service = SettingsService()
-        service.set("DISCORD_GM_ROLE_ID", "override-role-id")
-        assert service.get("DISCORD_GM_ROLE_ID") == "override-role-id"
+        service.set("DISCORD_GM_ROLE_ID", "4242")
+        assert service.get("DISCORD_GM_ROLE_ID") == "4242"
 
     def test_empty_value_clears_override(self, db_session):
         """Setting an empty value removes the override and restores the env value."""
         service = SettingsService()
-        service.set("POSTS_CHANNEL_ID", "custom-channel")
-        assert service.get("POSTS_CHANNEL_ID") == "custom-channel"
+        service.set("POSTS_CHANNEL_ID", "4343")
+        assert service.get("POSTS_CHANNEL_ID") == "4343"
 
         service.set("POSTS_CHANNEL_ID", "   ")
         assert db_session.get(AppSetting, "POSTS_CHANNEL_ID") is None
@@ -54,19 +56,20 @@ class TestSettingsService:
         """set_many validates every key before writing anything."""
         service = SettingsService()
         with pytest.raises(ValidationError):
-            service.set_many({"DISCORD_GM_ROLE_ID": "ok", "SECRET": "nope"})
+            service.set_many({"DISCORD_GM_ROLE_ID": "42", "SECRET": "nope"})
         # Nothing should have been persisted.
         assert db_session.get(AppSetting, "DISCORD_GM_ROLE_ID") is None
 
     def test_set_many_applies_and_records_author(self, db_session):
         """set_many persists each override with the author id."""
         service = SettingsService()
-        service.set_many(
-            {"DISCORD_ADMIN_ROLE_ID": "admin-role", "DISCORD_PLAYER_ROLE_ID": ""},
-            updated_by_id="admin-123",
-        )
+        with patch("core.services.setting.get_user_roles", return_value=["4242"]):
+            service.set_many(
+                {"DISCORD_ADMIN_ROLE_ID": "4242", "DISCORD_PLAYER_ROLE_ID": ""},
+                updated_by_id="admin-123",
+            )
         stored = db_session.get(AppSetting, "DISCORD_ADMIN_ROLE_ID")
-        assert stored.value == "admin-role"
+        assert stored.value == "4242"
         assert stored.updated_by_id == "admin-123"
         # Empty value was not stored.
         assert db_session.get(AppSetting, "DISCORD_PLAYER_ROLE_ID") is None
@@ -84,10 +87,50 @@ class TestSettingsService:
         service = SettingsService()
         with pytest.raises(ValidationError) as error:
             service.set_many(
-                {"DISCORD_GM_ROLE_ID": "ok", "DISCORD_INVITE": "https://example.com/x"}
+                {"DISCORD_GM_ROLE_ID": "42", "DISCORD_INVITE": "https://example.com/x"}
             )
         assert error.value.field == "DISCORD_INVITE"
         assert db_session.get(AppSetting, "DISCORD_GM_ROLE_ID") is None
+
+    @pytest.mark.parametrize(
+        "key",
+        [i["key"] for i in OVERRIDABLE_SETTINGS if i["key"].endswith("_ID")],
+    )
+    @pytest.mark.parametrize("value", ["abc", "12 34", "<@&42>", "-1", "٤٢"])
+    def test_discord_ids_are_digits(self, db_session, key, value):
+        with pytest.raises(ValidationError) as error:
+            SettingsService().set_many({key: value})
+        assert error.value.field == key
+        assert db_session.get(AppSetting, key) is None
+
+    def test_admin_role_the_author_lacks_is_refused(self, db_session):
+        """Nothing of the call is stored, whether through set or set_many."""
+        service = SettingsService()
+        with patch("core.services.setting.get_user_roles", return_value=["1"]):
+            with pytest.raises(ValidationError) as error:
+                service.set_many(
+                    {"DISCORD_GM_ROLE_ID": "42", "DISCORD_ADMIN_ROLE_ID": "4242"}, "admin-123"
+                )
+            with pytest.raises(ValidationError):
+                service.set("DISCORD_ADMIN_ROLE_ID", "4242", "admin-123")
+        assert error.value.field == "DISCORD_ADMIN_ROLE_ID"
+        assert db_session.query(AppSetting).count() == 0
+
+    def test_going_back_to_an_admin_role_the_author_lacks_is_refused(self, db_session):
+        service = SettingsService()
+        service.set("DISCORD_ADMIN_ROLE_ID", "4242")
+        with (
+            patch("core.services.setting.get_user_roles", return_value=["4242"]),
+            pytest.raises(ValidationError),
+        ):
+            service.set("DISCORD_ADMIN_ROLE_ID", "", "admin-123")
+        assert service.get("DISCORD_ADMIN_ROLE_ID") == "4242"
+
+    def test_unchanged_admin_role_needs_no_lookup(self, db_session):
+        """The settings page sends every override, changed or not."""
+        with patch("core.services.setting.get_user_roles") as roles:
+            SettingsService().set_many({"DISCORD_ADMIN_ROLE_ID": None}, "admin-123")
+        roles.assert_not_called()
 
     def test_direct_permissions_default_disabled(self, db_session):
         """With no stored value, direct-permission mode is off."""
@@ -241,6 +284,25 @@ class TestSettingsService:
             service.set_category_name_templates({GAME_TYPE_ONESHOT: "no placeholder"})
         with pytest.raises(ValidationError):
             service.set_category_name_templates({"unknown": "X {n}"})
+
+    @pytest.mark.parametrize(
+        "template",
+        [
+            "{n} {x}",
+            "{n} {}",
+            "{n} {0}",
+            "{n} {n.x}",
+            "{n} {n:>9999999999}",
+            "{n} {n!r}",
+            "{n} {",
+            "{{n}}",
+        ],
+    )
+    def test_category_name_templates_take_n_alone(self, db_session, template):
+        """A template that cannot be formatted would break every category creation."""
+        with pytest.raises(ValidationError) as error:
+            SettingsService().set_category_name_templates({"oneshot": template})
+        assert error.value.field == "oneshot"
 
     def test_get_effective_describes_all_keys(self, db_session):
         """get_effective() exposes env, override and effective values per key."""

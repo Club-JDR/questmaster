@@ -299,14 +299,14 @@ class GameSessionService:
         return session
 
     def find_in_range(self, start: datetime, end: datetime) -> list[GameSession]:
-        """Find all sessions within a date range.
+        """Find the sessions that start within a date range, whenever they end.
 
         Args:
-            start: Range start datetime.
-            end: Range end datetime.
+            start: Range start datetime (inclusive).
+            end: Range end datetime (exclusive).
 
         Returns:
-            List of GameSession instances within the range.
+            List of GameSession instances starting in the range.
         """
         return self.repo.find_in_range(start, end)
 

@@ -15,19 +15,19 @@ class GameSessionRepository(BaseRepository[GameSession]):
     model_class = GameSession
 
     def find_in_range(self, start: datetime, end: datetime) -> list[GameSession]:
-        """Find all sessions within a date range.
+        """Find the sessions that start within a date range, whenever they end.
 
         Args:
             start: Range start datetime (inclusive).
-            end: Range end datetime (inclusive).
+            end: Range end datetime (exclusive).
 
         Returns:
-            List of GameSession instances within the range, their game loaded.
+            List of GameSession instances starting in the range, their game loaded.
         """
         return (
             self.session.query(GameSession)
             .options(joinedload(GameSession.game))
-            .filter(GameSession.start >= start, GameSession.end <= end)
+            .filter(GameSession.start >= start, GameSession.start < end)
             .all()
         )
 

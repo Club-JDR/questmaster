@@ -114,6 +114,24 @@ class TestDrain:
         delay = task.next_attempt_at - now_utc()
         assert timedelta(seconds=30) < delay <= timedelta(minutes=1)
 
+    def test_unknown_stored_type_does_not_stall_the_queue(
+        self, db_session, outbox, mock_discord, open_game
+    ):
+        """A task of a type this image does not know fails; the next one still runs."""
+        unknown = outbox.enqueue_game_embed(open_game, "add-session", start="a", end="b")
+        unknown.task_type = "make_coffee"
+        unknown.game_id = None  # one game's tasks wait for each other
+        following = outbox.enqueue_game_embed(open_game, "add-session", start="c", end="d")
+        db_session.commit()
+
+        outbox.drain()
+
+        db_session.refresh(unknown)
+        db_session.refresh(following)
+        assert (unknown.status, unknown.attempts) == ("pending", 1)
+        assert "make_coffee" in unknown.last_error
+        assert following.status == "done"
+
     def test_permanent_discord_error_dead_letters_at_once(
         self, db_session, outbox, mock_discord, open_game
     ):

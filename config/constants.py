@@ -301,6 +301,9 @@ STATS_PERIOD_YEAR = "year"  # Current month and the 11 before it.
 STATS_PERIOD_ALL = "all"  # Everything, no window.
 STATS_PERIODS = (STATS_PERIOD_MONTH, STATS_PERIOD_YEAR, STATS_PERIOD_ALL)
 STATS_PERIOD_DEFAULT = STATS_PERIOD_ALL
+# Years a calendar month may be asked for.
+STATS_YEAR_MIN = 1970
+STATS_YEAR_MAX = 2999
 STATS_PERIOD_LABELS = {
     STATS_PERIOD_MONTH: "Mois",
     STATS_PERIOD_YEAR: "Année",
@@ -345,3 +348,8 @@ API_REFRESH_COOKIE_PATH = "/api/v1/auth/"
 API_LOGIN_STATE_COOKIE_NAME = "qm_login_state"
 API_LOGIN_STATE_COOKIE_PATH = "/api/v1/auth/discord/"
 API_LOGIN_STATE_MAX_AGE_SECONDS = 600
+
+# Upper bounds of a game's seats and of a session's hours (API, form defaults; the
+# Vue forms' inputs say the same).
+PARTY_SIZE_MAX = 99
+SESSION_LENGTH_MAX = 24

@@ -513,6 +513,7 @@ components:
         party_size:
           type: integer
           minimum: 1
+          maximum: 99
         party_selection:
           type: boolean
           default: false
@@ -531,7 +532,8 @@ components:
           minLength: 1
         session_length:
           type: number
-          minimum: 0
+          exclusiveMinimum: 0
+          maximum: 24
         frequency:
           type: [string, "null"]
           enum: [weekly, bi-weekly, monthly, other, null]
@@ -1284,7 +1286,9 @@ components:
       properties:
         overrides:
           type: object
-          description: Overridable key → value; blank or null falls back to the environment
+          description: >-
+            Overridable key → value; blank or null falls back to the environment. A Discord id is
+            digits only, and the admin role one the caller holds
           additionalProperties:
             type: [string, "null"]
         operational:
@@ -1408,7 +1412,8 @@ components:
 
     CategorySettingsWrite:
       type: object
-      description: Both optional; templates are merged over the current ones
+      description: >-
+        Both optional; templates are merged over the current ones, and take no placeholder but {n}
       properties:
         auto_threshold:
           type: integer
@@ -1607,12 +1612,12 @@ components:
         description: {type: string}
         restriction: {type: string}
         restriction_tags: {type: [string, "null"]}
-        party_size: {type: integer, minimum: 1}
+        party_size: {type: integer, minimum: 1, maximum: 99}
         party_selection: {type: boolean}
         open_to_viewers: {type: boolean}
         xp: {type: [string, "null"]}
         date: {type: string, format: date-time}
-        session_length: {type: number}
+        session_length: {type: number, exclusiveMinimum: 0, maximum: 24}
         frequency: {type: [string, "null"]}
         characters: {type: [string, "null"]}
         classification:

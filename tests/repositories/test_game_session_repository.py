@@ -28,6 +28,26 @@ class TestGameSessionRepository:
         results = repo.find_in_range(datetime(2025, 9, 1, 0, 0), datetime(2025, 9, 30, 23, 59))
         assert not any(s.id == session.id for s in results)
 
+    def test_find_in_range_keeps_an_evening_ending_after_the_range(self, db_session, sample_game):
+        repo = GameSessionRepository()
+        midnight = datetime(2025, 9, 1, tzinfo=timezone.utc)
+        late = GameSession(
+            start=midnight - timedelta(hours=3),
+            end=midnight + timedelta(hours=1),
+            game_id=sample_game.id,
+        )
+        next_month = GameSession(
+            start=midnight, end=midnight + timedelta(hours=3), game_id=sample_game.id
+        )
+        repo.add(late)
+        repo.add(next_month)
+
+        august = repo.find_in_range(midnight - timedelta(days=31), midnight)
+        september = repo.find_in_range(midnight, midnight + timedelta(days=30))
+
+        assert late in august and next_month not in august
+        assert next_month in september and late not in september
+
     def test_find_due_for_reminder_returns_session_in_window(self, db_session, published_game):
         repo = GameSessionRepository()
         now = datetime.now(timezone.utc)

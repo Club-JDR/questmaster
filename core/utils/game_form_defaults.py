@@ -17,7 +17,14 @@ conditionally on the (also-resolved) ``type`` default rather than as a flat
 whitelist entry — not implemented here.
 """
 
-from config.constants import AMBIENCES, GAME_CHAR, GAME_TYPES, GAME_XP
+from config.constants import (
+    AMBIENCES,
+    GAME_CHAR,
+    GAME_TYPES,
+    GAME_XP,
+    PARTY_SIZE_MAX,
+    SESSION_LENGTH_MAX,
+)
 
 
 def _validate_text_default(value) -> str | None:
@@ -62,13 +69,13 @@ def _validate_session_length_default(value) -> float | None:
         value: Raw value submitted for the field.
 
     Returns:
-        The value as a float within the form's [0.5, 24] bounds, or None.
+        The value as a float within the form's [0.5, SESSION_LENGTH_MAX] bounds, or None.
     """
     try:
         value = float(value)
     except TypeError, ValueError:
         return None
-    return value if 0.5 <= value <= 24 else None
+    return value if 0.5 <= value <= SESSION_LENGTH_MAX else None
 
 
 def _validate_party_size_default(value) -> int | None:
@@ -78,13 +85,13 @@ def _validate_party_size_default(value) -> int | None:
         value: Raw value submitted for the field.
 
     Returns:
-        The value as an int within the form's [1, 99] bounds, or None.
+        The value as an int within the form's [1, PARTY_SIZE_MAX] bounds, or None.
     """
     try:
         value = int(value)
     except TypeError, ValueError:
         return None
-    return value if 1 <= value <= 99 else None
+    return value if 1 <= value <= PARTY_SIZE_MAX else None
 
 
 def _validate_bool_default(value) -> bool | None:

@@ -82,3 +82,39 @@ def test_only_a_draft_can_be_deleted(api_client, db_session, draft, gm, status):
     db_session.commit()
     response = api_client.delete(f"/api/v1/games/{draft.slug}/", headers=gm)
     assert (response.status_code, response.get_json()["code"]) == (400, "INVALID_STATUS")
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "stats/?year=0&month=1",
+        "stats/?year=-5&month=1",
+        "stats/?year=1&month=1",
+        "stats/?year=99999&month=1",
+        "stats/?year=9999&month=12",
+        "calendar/events/?start=99999999999999999999&end=2026-01-01",
+        "calendar/events/?start=2026-01-01&end=9999-12-31T23:00:00-05:00",
+        "calendar/events/?start=0001-01-01T00:00:00%2B05:00&end=2026-01-01",
+    ],
+)
+def test_an_out_of_range_date_is_a_400(api_client, db_session, path):
+    assert api_client.get(f"/api/v1/{path}").status_code == 400
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"party_size": 100},
+        {"party_size": 2_000_000_000},
+        {"session_length": 0},
+        {"session_length": 0.04},
+        {"session_length": 24.5},
+    ],
+)
+@pytest.mark.parametrize("admin", [False, True])
+def test_seats_and_hours_are_bounded(api_client, draft, gm, auth_headers_admin, body, admin):
+    path = f"admin/games/{draft.id}/" if admin else f"games/{draft.slug}/"
+    headers = auth_headers_admin if admin else gm
+    response = api_client.patch(f"/api/v1/{path}", json=body, headers=headers)
+    assert response.status_code == 400
+    assert list(body)[0] in response.get_data(as_text=True)

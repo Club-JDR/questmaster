@@ -18,13 +18,18 @@ from config.constants import (
     GAME_XP,
     INFRACTION_SEVERITY_LABELS,
     INFRACTION_SEVERITY_REMINDER,
+    PARTY_SIZE_MAX,
     REDIRECT_STATUS_CODES,
     RESTRICTIONS,
+    SESSION_LENGTH_MAX,
 )
 from core.exceptions import ValidationError
 from core.models.permission_grant import PermissionGrant
 from core.permissions import PERMISSION_KEYS
 from core.utils.timezone import to_utc
+
+_PARTY_SIZE = validate.Range(min=1, max=PARTY_SIZE_MAX)
+_SESSION_LENGTH = validate.Range(min=0, min_inclusive=False, max=SESSION_LENGTH_MAX)
 
 
 class GameSchema(Schema):
@@ -50,13 +55,13 @@ class GameSchema(Schema):
     description = fields.String(required=True, validate=validate.Length(min=1))
     restriction = fields.String(required=True, validate=validate.OneOf(RESTRICTIONS))
     restriction_tags = fields.String(allow_none=True)
-    party_size = fields.Integer(required=True, validate=validate.Range(min=1))
+    party_size = fields.Integer(required=True, validate=_PARTY_SIZE)
     party_selection = fields.Boolean(load_default=False)
     open_to_viewers = fields.Boolean(load_default=False)
     xp = fields.String(required=True, validate=validate.OneOf(GAME_XP))
     date = fields.DateTime(required=True)
     length = fields.String(required=True, validate=validate.Length(min=1))
-    session_length = fields.Decimal(required=True, places=1, validate=validate.Range(min=0))
+    session_length = fields.Decimal(required=True, places=1, validate=_SESSION_LENGTH)
     frequency = fields.String(allow_none=True, validate=validate.OneOf(GAME_FREQUENCIES))
     characters = fields.String(required=True, validate=validate.OneOf(GAME_CHAR))
     classification = fields.Dict(keys=fields.String(), values=fields.Integer(), load_default=dict)
@@ -476,12 +481,12 @@ class AdminGameSchema(Schema):
     description = fields.String(validate=validate.Length(min=1))
     restriction = fields.String(validate=validate.OneOf(RESTRICTIONS))
     restriction_tags = TrimmedString(allow_none=True)
-    party_size = fields.Integer(validate=validate.Range(min=1))
+    party_size = fields.Integer(validate=_PARTY_SIZE)
     party_selection = fields.Boolean()
     open_to_viewers = fields.Boolean()
     xp = fields.String(allow_none=True, validate=validate.OneOf(GAME_XP))
     date = fields.DateTime()
-    session_length = fields.Decimal(places=1, validate=validate.Range(min=0))
+    session_length = fields.Decimal(places=1, validate=_SESSION_LENGTH)
     frequency = fields.String(allow_none=True, validate=validate.OneOf(GAME_FREQUENCIES))
     characters = fields.String(allow_none=True, validate=validate.OneOf(GAME_CHAR))
     classification = fields.Dict(keys=fields.String(), values=fields.Integer(), allow_none=True)

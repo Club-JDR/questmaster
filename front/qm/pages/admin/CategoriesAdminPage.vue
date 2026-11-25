@@ -83,7 +83,7 @@ const SETTINGS_ERRORS: Record<string, string> = {
   ...Object.fromEntries(
     CATEGORY_TYPES.map((type) => [
       type,
-      `Le modèle de nom (${CATEGORY_TYPE_LABELS[type]}) ne peut pas être vide et doit contenir « {n} ».`,
+      `Le modèle de nom (${CATEGORY_TYPE_LABELS[type]}) ne peut pas être vide et doit contenir « {n} », sans autre accolade.`,
     ]),
   ),
 };

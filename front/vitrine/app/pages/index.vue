@@ -10,6 +10,9 @@ useSiteSeo({});
 
 const qm = computed(() => layout.value.questmaster_url);
 
+/** Above this, the figures alone: one mark per seat would not fit. */
+const GAUGE_MAX_SEATS = 12;
+
 function seatsLeft(game: Site["PublicGame"]): string {
   const left = game.party_size - game.player_count;
   if (left <= 0) return "Complet";
@@ -194,7 +197,7 @@ function seatsLeft(game: Site["PublicGame"]): string {
                   game.type === "campaign" ? "Campagne" : "One-shot"
                 }}</span>
                 <span>{{ seatsLeft(game) }}</span>
-                <span class="jauge" aria-hidden="true"
+                <span v-if="game.party_size <= GAUGE_MAX_SEATS" class="jauge" aria-hidden="true"
                   ><i
                     v-for="i in game.party_size"
                     :key="i"

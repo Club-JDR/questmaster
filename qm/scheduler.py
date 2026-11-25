@@ -458,8 +458,9 @@ def start_scheduler(app):
         )
 
     scheduler.start()
+    app.extensions["scheduler"] = scheduler
 
-    # Shut down the scheduler when Flask stops
+    # Shut down the scheduler when Flask stops (`scheduler_entrypoint.py` may have already).
     import atexit
 
-    atexit.register(lambda: scheduler.shutdown())
+    atexit.register(lambda: scheduler.running and scheduler.shutdown())

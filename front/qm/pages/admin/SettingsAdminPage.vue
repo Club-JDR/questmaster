@@ -56,6 +56,13 @@ const OPERATIONAL_ERRORS: Record<string, string> = {
 };
 
 const OVERRIDE_ERRORS: Record<string, string> = {
+  DISCORD_GUILD_ID: "L'ID du serveur ne doit contenir que des chiffres.",
+  DISCORD_GM_ROLE_ID: "L'ID du rôle MJ ne doit contenir que des chiffres.",
+  DISCORD_ADMIN_ROLE_ID:
+    "L'ID du rôle Admin ne doit contenir que des chiffres et désigner un rôle que vous avez, sinon vous perdriez l'accès.",
+  DISCORD_PLAYER_ROLE_ID: "L'ID du rôle Joueur ne doit contenir que des chiffres.",
+  POSTS_CHANNEL_ID: "L'ID du salon des annonces ne doit contenir que des chiffres.",
+  ADMIN_CHANNEL_ID: "L'ID du salon admin ne doit contenir que des chiffres.",
   DISCORD_INVITE: "L'invitation Discord doit être un code (PQtFvW9JGE) ou un lien (https://discord.gg/PQtFvW9JGE).",
 };
 

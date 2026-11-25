@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import json
 import logging
+import re
+import string
 
 from flask import current_app, g, has_app_context
 from sqlalchemy.exc import SQLAlchemyError
@@ -30,6 +32,7 @@ from config.constants import (
 )
 from core.exceptions import ValidationError
 from core.extensions import db
+from core.models.user import get_user_roles
 from core.repositories.setting import SettingRepository
 from core.utils.discord_invite import parse_invite_code
 from core.utils.logger import sanitize_log_value
@@ -92,8 +95,27 @@ OVERRIDABLE_SETTINGS: list[dict[str, str]] = [
 
 OVERRIDABLE_KEYS: frozenset[str] = frozenset(item["key"] for item in OVERRIDABLE_SETTINGS)
 
+ADMIN_ROLE_KEY = "DISCORD_ADMIN_ROLE_ID"
+
+# Overrides holding a Discord id.
+_DISCORD_ID_KEYS: frozenset[str] = frozenset(
+    key for key in OVERRIDABLE_KEYS if key.endswith("_ID")
+)
+_DISCORD_ID = re.compile(r"[0-9]{1,32}")
+
 # Key under which the per-request overrides map is memoised on ``flask.g``.
 _G_CACHE_KEY = "_app_setting_overrides"
+
+
+def _is_valid_template(template: str) -> bool:
+    """Whether a category name template formats with a plain ``n`` alone."""
+    try:
+        parts = list(string.Formatter().parse(template))
+    except ValueError:  # unbalanced brace
+        return False
+    names = [name for _text, name, spec, conversion in parts if name is not None]
+    plain = all(not spec and not conversion for _text, _name, spec, conversion in parts)
+    return plain and set(names) == {"n"}
 
 
 class SettingsService:
@@ -189,15 +211,36 @@ class SettingsService:
             The value to store, empty to clear the override.
 
         Raises:
-            ValidationError: If the Discord invite is neither a code nor a link.
+            ValidationError: If a Discord id is not digits only, or the Discord
+                invite is neither a code nor a link.
         """
         cleaned = (value or "").strip()
+        if cleaned and key in _DISCORD_ID_KEYS and not _DISCORD_ID.fullmatch(cleaned):
+            raise ValidationError("A Discord id is digits only.", field=key)
         if key != DISCORD_INVITE_KEY or not cleaned:
             return cleaned
         code = parse_invite_code(cleaned)
         if code is None:
             raise ValidationError("Invalid Discord invite.", field=DISCORD_INVITE_KEY)
         return code
+
+    def _check_admin_role(self, cleaned: str, updated_by_id: str | None) -> None:
+        """Refuse an admin role that would lock its author out of the settings.
+
+        Args:
+            cleaned: Override to store, empty to go back to the environment's role.
+            updated_by_id: Discord ID of the admin performing the change, if any.
+
+        Raises:
+            ValidationError: If the role changes to one the author does not hold.
+        """
+        role_id = cleaned or current_app.config.get(ADMIN_ROLE_KEY)
+        if updated_by_id is None or role_id == self.get(ADMIN_ROLE_KEY):
+            return
+        if role_id not in get_user_roles(updated_by_id):
+            raise ValidationError(
+                "The author does not hold this admin role.", field=ADMIN_ROLE_KEY
+            )
 
     def set(self, key: str, value: str | None, updated_by_id: str | None = None) -> None:
         """Create, update or clear a single override.
@@ -211,13 +254,15 @@ class SettingsService:
             updated_by_id: Discord ID of the admin performing the change.
 
         Raises:
-            ValidationError: If the key is not in the overridable allowlist or the
-                value is invalid.
+            ValidationError: If the key is not in the overridable allowlist, the
+                value is invalid or the author does not hold the new admin role.
         """
         if key not in OVERRIDABLE_KEYS:
             raise ValidationError(f"Setting '{key}' cannot be overridden.", field="key")
 
         cleaned = self._clean_override(key, value)
+        if key == ADMIN_ROLE_KEY:
+            self._check_admin_role(cleaned, updated_by_id)
         if cleaned:
             self.repo.upsert(key, cleaned, updated_by_id)
         else:
@@ -342,8 +387,9 @@ class SettingsService:
             updated_by_id: Discord ID of the admin performing the change.
 
         Raises:
-            ValidationError: If any key is not in the overridable allowlist or any
-                value is invalid (nothing is then stored).
+            ValidationError: If any key is not in the overridable allowlist, any
+                value is invalid or the author does not hold the new admin role
+                (nothing is then stored).
         """
         unknown = set(values) - OVERRIDABLE_KEYS
         if unknown:
@@ -352,6 +398,8 @@ class SettingsService:
             )
 
         cleaned_values = {key: self._clean_override(key, raw) for key, raw in values.items()}
+        if ADMIN_ROLE_KEY in cleaned_values:
+            self._check_admin_role(cleaned_values[ADMIN_ROLE_KEY], updated_by_id)
         for key, cleaned in cleaned_values.items():
             if cleaned:
                 self.repo.upsert(key, cleaned, updated_by_id)
@@ -649,8 +697,8 @@ class SettingsService:
             updated_by_id: Discord ID of the admin performing the change.
 
         Raises:
-            ValidationError: If a game type is unknown, or a template is empty or
-                missing the ``{n}`` placeholder.
+            ValidationError: If a game type is unknown, or a template is empty,
+                misses the ``{n}`` placeholder or holds any other one.
         """
         cleaned: dict[str, str] = {}
         for game_type, template in templates.items():
@@ -661,6 +709,10 @@ class SettingsService:
                 raise ValidationError("Le modèle de nom ne peut pas être vide.", field=game_type)
             if "{n}" not in template:
                 raise ValidationError("Le modèle de nom doit contenir « {n} ».", field=game_type)
+            if not _is_valid_template(template):
+                raise ValidationError(
+                    "A category name template takes no placeholder but {n}.", field=game_type
+                )
             cleaned[game_type] = template
         self.repo.upsert(CATEGORY_NAME_TEMPLATES_KEY, json.dumps(cleaned), updated_by_id)
         db.session.commit()
