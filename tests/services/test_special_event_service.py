@@ -1,6 +1,6 @@
 import pytest
 
-from core.exceptions import NotFoundError, ValidationError
+from core.exceptions import NotFoundError, ResourceInUseError, ValidationError
 from core.models import SpecialEvent
 from core.services.special_event import SpecialEventService
 from tests.factories import GameFactory, SpecialEventFactory
@@ -115,6 +115,36 @@ class TestSpecialEventService:
 
         service.delete(event_id)
         assert db_session.get(SpecialEvent, event_id) is None
+
+    @pytest.mark.parametrize("status", ["draft", "archived"])
+    def test_delete_refuses_an_event_with_games(
+        self, db_session, admin_user, default_system, status
+    ):
+        event = SpecialEventFactory(db_session, name="Event with a game")
+        game = GameFactory(
+            db_session,
+            gm_id=admin_user.id,
+            system_id=default_system.id,
+            special_event_id=event.id,
+            status=status,
+        )
+
+        with pytest.raises(ResourceInUseError):
+            SpecialEventService().delete(event.id)
+        assert game.special_event_id == event.id
+
+    def test_update_and_delete_drop_the_cached_leaderboard(self, db_session):
+        service = SpecialEventService()
+        event = service.create(name="Cached event")
+        assert service.get_leaderboard_data(event.id)["event"]["name"] == "Cached event"
+
+        service.update(event.id, {"name": "Renamed event"})
+        assert service.get_leaderboard_data(event.id)["event"]["name"] == "Renamed event"
+
+        event_id = event.id
+        service.delete(event_id)
+        with pytest.raises(NotFoundError):
+            service.get_leaderboard_data(event_id)
 
     def test_delete_not_found(self, db_session):
         """Test delete raises for nonexistent event."""

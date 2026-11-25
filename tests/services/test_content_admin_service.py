@@ -1,6 +1,7 @@
 """Tests for ContentService write side (admin): pages, posts, redirections, cache."""
 
 from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
@@ -348,6 +349,57 @@ def test_create_redirect_rejects_invalid_input(service, source, target, code, fi
     with pytest.raises(ValidationError) as excinfo:
         service.create_redirect(source, target, code)
     assert excinfo.value.field == field
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "/{s}",
+        "/{s}/",
+        "/{s}/?page=2",
+        "/{s}#haut",
+        "https://club-jdr.fr/{s}/",
+        "https://CLUB-JDR.fr/{s}",
+    ],
+)
+@pytest.mark.parametrize("source", ["/{s}", "/{s}/"])
+def test_create_redirect_rejects_a_direct_loop(service, source, target):
+    slug = _slug("boucle")
+    with (
+        patch("core.services.content.Settings.SITE_BASE_URL", "https://club-jdr.fr"),
+        pytest.raises(ValidationError) as excinfo,
+    ):
+        service.create_redirect(source.format(s=slug), target.format(s=slug))
+    assert excinfo.value.code == "REDIRECT_LOOP"
+
+
+def test_create_redirect_rejects_a_loop_through_others(service, db_session):
+    a, b, c = (f"/{_slug(name)}" for name in "abc")
+    RedirectFactory(db_session, source_path=a, target_url=f"{b}/")
+    RedirectFactory(db_session, source_path=b, target_url=f"{c}/")
+
+    with pytest.raises(ValidationError) as excinfo:
+        service.create_redirect(f"{c}/", f"{a}/")
+    assert excinfo.value.code == "REDIRECT_LOOP"
+
+
+def test_create_redirect_allows_a_chain_and_ignores_loops_of_others(service, db_session):
+    a, b, c = (f"/{_slug(name)}/" for name in "abc")
+    RedirectFactory(db_session, source_path=a, target_url=b)
+    RedirectFactory(db_session, source_path=b, target_url=a)  # stored before the check
+
+    assert service.create_redirect(c, a).target_url == a
+
+
+def test_create_redirect_survives_a_malformed_stored_target(service, db_session):
+    RedirectFactory(db_session, target_url="http://[x")
+    path = f"/{_slug('ok')}/"
+    assert service.create_redirect(path, "/actualites/").source_path == path
+
+
+def test_create_redirect_allows_the_same_path_elsewhere(service):
+    path = f"/{_slug('dehors')}/"
+    assert service.create_redirect(path, f"https://example.org{path}").source_path == path
 
 
 def test_create_redirect_rejects_duplicate_source(service, db_session):

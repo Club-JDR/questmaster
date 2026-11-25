@@ -504,6 +504,19 @@ class TestClubStats:
         assert breakdown["oneshot_games"] == {}
         assert breakdown["gm_leaderboard"] == []
 
+    def test_gms_sharing_a_name_are_ranked_apart(self, db_session, default_system):
+        _, first = self._april_2029_game(db_session, default_system, sessions=2)
+        _, second = self._april_2029_game(db_session, default_system, sessions=1)
+        first.name = second.name = "Alex"
+        db_session.flush()
+
+        breakdown = StatsService().get_club_stats("month", year=2029, month=4)["breakdown"]
+
+        assert breakdown["gm_leaderboard"] == [
+            {"name": "Alex", "count": 2},
+            {"name": "Alex", "count": 1},
+        ]
+
     @pytest.mark.parametrize("period", ["year", "all"])
     def test_game_lists_only_for_a_month(self, db_session, default_system, period):
         breakdown = StatsService().get_club_stats(period)["breakdown"]

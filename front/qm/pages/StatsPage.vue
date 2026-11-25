@@ -363,7 +363,7 @@ const gameLists = computed(() => {
               </tr>
             </thead>
             <tbody>
-              <tr v-for="(row, index) in stats.data.value.gm_leaderboard" :key="row.name">
+              <tr v-for="(row, index) in stats.data.value.gm_leaderboard" :key="index">
                 <td>{{ MEDALS[index] ?? index + 1 }}</td>
                 <td>{{ row.name }}</td>
                 <td>{{ row.count }}</td>

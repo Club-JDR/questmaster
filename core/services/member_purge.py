@@ -82,12 +82,15 @@ class MemberPurgeService:
         # The games loaded below bring their players: none is looked up on Discord.
         lookups = set_profile_lookup(ProfileLookup.OFF)
         try:
-            for user_id, _last in due[:limit]:
+            # The limit is on deletions: members who cannot be deleted never block the rest.
+            for user_id, _last in due:
+                if deleted >= limit:
+                    break
                 try:
                     deleted += self._delete(user_id)
                 except Exception:  # one member's failure never stops the others
                     db.session.rollback()
-                    logger.exception("A member due for deletion could not be deleted")
+                    logger.exception(f"Member {user_id}, due for deletion, could not be deleted")
         finally:
             restore_profile_lookups(lookups)
         if deleted:

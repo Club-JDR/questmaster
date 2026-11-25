@@ -146,7 +146,7 @@ export const CONTENT_FIELD_ERRORS: Record<string, string> = {
   og_image_media_id: "L'image de partage doit être une image de la médiathèque.",
   cover_media_id: "L'image de couverture doit être une image de la médiathèque.",
   source_path: "L'ancienne adresse doit être un chemin du site (commençant par /).",
-  target_url: "La destination doit être un chemin (/…) ou une URL http(s), différente de la source.",
+  target_url: "La destination doit être un chemin (/…) ou une URL http(s).",
   status_code: "Code de redirection non pris en charge.",
   parent_id: "La page parente choisie n'existe pas.",
 };
@@ -155,6 +155,7 @@ export const CONTENT_FIELD_ERRORS: Record<string, string> = {
 export const CONTENT_CODE_ERRORS: Record<string, string> = {
   SLUG_TAKEN: "Ce slug est déjà utilisé par un autre contenu.",
   SLUG_RESERVED: "Ce slug est réservé par le site (actualites, media, apercu…).",
+  REDIRECT_LOOP: "Cette redirection tournerait en boucle : la destination ramène à l'ancienne adresse.",
   TAKEN: "Une redirection existe déjà pour cette adresse.",
   PARENT_NESTED: "Une sous-page ne peut pas être page parente : un seul niveau est possible.",
   HAS_CHILDREN: "Cette page a des sous-pages : déplacez-les ou supprimez-les d'abord.",

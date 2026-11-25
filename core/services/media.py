@@ -102,7 +102,7 @@ class MediaService:
             media_id: Media ID.
 
         Returns:
-            Number of references (pages, posts, systems, VTTs).
+            Number of references (pages and posts, their text included, systems, VTTs).
         """
         return self.repo.count_references(media_id)
 

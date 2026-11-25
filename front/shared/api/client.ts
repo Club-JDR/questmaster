@@ -83,6 +83,8 @@ let pendingRefresh: Promise<boolean> | null = null;
 // Whether this page load had a session, and what to do when the API ends it.
 let sessionOpen = false;
 let onLost: () => void = () => {};
+// The API has no session for this browser: not asked again, a login being a full load.
+let refused = false;
 
 /** Refusals of `POST /auth/refresh/` that end the session, unlike an outage. */
 const SESSION_OVER = new Set([
@@ -132,9 +134,12 @@ async function doRefresh(): Promise<boolean> {
     accessToken = null;
     expiresAt = 0;
     const { code } = await readError(response);
-    if (sessionOpen && SESSION_OVER.has(code)) {
-      sessionOpen = false;
-      onLost();
+    if (SESSION_OVER.has(code)) {
+      refused = true;
+      if (sessionOpen) {
+        sessionOpen = false;
+        onLost();
+      }
     }
     return false;
   }
@@ -148,11 +153,13 @@ async function doRefresh(): Promise<boolean> {
 /**
  * Get a fresh access token from the refresh cookie.
  *
- * Concurrent callers share one request (the refresh token is single-use).
+ * Concurrent callers share one request (the refresh token is single-use). Once the API
+ * said there is no session, the answer stays for the page load.
  *
  * @returns Whether the browser holds a valid session.
  */
 export function refresh(): Promise<boolean> {
+  if (refused) return Promise.resolve(false);
   pendingRefresh ??= doRefresh().finally(() => {
     pendingRefresh = null;
   });
@@ -335,6 +342,7 @@ async function switchSession(path: string, withToken: boolean): Promise<void> {
   const body = (await response.json()) as Schemas["TokenResponse"];
   accessToken = body.access_token;
   expiresAt = Date.now() + body.expires_in * 1000;
+  refused = false;
 }
 
 /**
@@ -374,4 +382,5 @@ export function resetSession(): void {
   expiresAt = 0;
   pendingRefresh = null;
   sessionOpen = false;
+  refused = false;
 }

@@ -204,6 +204,8 @@ CATEGORY_NAME_TEMPLATES = {
 
 # Discord hard cap: characters per message (newlines included).
 DISCORD_MESSAGE_MAX_LENGTH = 2000
+# A report goes in an embed (4096) that also says who, where and which game.
+ALERT_MESSAGE_MAX_LENGTH = 3500
 
 # Discord message components (buttons)
 DISCORD_COMPONENT_ACTION_ROW = 1  # Component type: action row (button container).

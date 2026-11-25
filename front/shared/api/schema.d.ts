@@ -2841,6 +2841,7 @@ export interface paths {
                 };
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
+                409: components["responses"]["InUse"];
             };
         };
         options?: never;
@@ -6336,7 +6337,7 @@ export interface components {
             };
         };
         /**
-         * @description A free-text message (a report, or the GM's notification)
+         * @description A free-text message (a report, or the GM's notification, then up to 2000 characters with the mentions)
          * @example {
          *       "message": "La session de ce soir est décalée à 21 h."
          *     }

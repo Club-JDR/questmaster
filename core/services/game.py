@@ -9,6 +9,7 @@ from slugify import slugify
 from sqlalchemy.exc import SQLAlchemyError
 
 from config.constants import (
+    ALERT_MESSAGE_MAX_LENGTH,
     BADGE_CAMPAIGN_GM_ID,
     BADGE_CAMPAIGN_ID,
     BADGE_OS_GM_ID,
@@ -1699,7 +1700,7 @@ class GameService:
 
         Raises:
             NotFoundError: If the game doesn't exist.
-            ValidationError: If the message is empty.
+            ValidationError: If the message is empty or too long.
             RateLimitedError: If the reporter reported too often.
             DiscordAPIError: If the Discord request fails.
         """
@@ -1707,6 +1708,13 @@ class GameService:
         cleaned = (message or "").strip()
         if not cleaned:
             raise ValidationError("Alert message is required.", field="message")
+        if len(cleaned) > ALERT_MESSAGE_MAX_LENGTH:
+            raise ValidationError(
+                "Alert message is too long.",
+                field="message",
+                code="MESSAGE_TOO_LONG",
+                details={"limit": ALERT_MESSAGE_MAX_LENGTH},
+            )
         self.rate_limits.hit(ALERT_LIMIT, user_id)
         self.discord.send_game_embed(
             game, embed_type="alert", alert_message=cleaned, player=user_id

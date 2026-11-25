@@ -26,7 +26,10 @@ const shown = computed(() =>
 const deletion = useDeletion(
   (event: Schemas["SpecialEvent"]) => apiSend("delete", "/special-events/{id}/", { id: event.id }),
   events.refresh,
-  { done: "Événement supprimé." },
+  {
+    done: "Événement supprimé.",
+    inUse: "Cet événement a des annonces : il ne peut pas être supprimé. Désactivez-le ou retirez-en les annonces.",
+  },
 );
 </script>
 

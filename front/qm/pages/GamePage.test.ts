@@ -461,7 +461,7 @@ describe("GamePage", () => {
     const { wrapper } = await mountAt();
 
     await wrapper.find("#notifyButton").trigger("click");
-    const textarea = wrapper.find("textarea[maxlength]");
+    const textarea = wrapper.find("textarea[maxlength='1800']");
     await textarea.setValue("Ce soir !");
     await textarea.element.closest("form")?.dispatchEvent(new Event("submit"));
     await flushPromises();

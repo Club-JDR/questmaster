@@ -1,6 +1,6 @@
 """SpecialEvent repository for themed event data access."""
 
-from core.models import SpecialEvent
+from core.models import Game, SpecialEvent
 from core.repositories.base import BaseRepository
 
 
@@ -40,6 +40,18 @@ class SpecialEventRepository(BaseRepository[SpecialEvent]):
             List of active SpecialEvent instances ordered by name.
         """
         return self.get_all(active_only=True)
+
+    def is_in_use(self, event_id: int) -> bool:
+        """Whether any game (draft included) belongs to this event.
+
+        Args:
+            event_id: Special event ID.
+
+        Returns:
+            True if at least one game references the event.
+        """
+        query = self.session.query(Game.id).filter(Game.special_event_id == event_id)
+        return query.first() is not None
 
     def get_by_name(self, name: str) -> SpecialEvent | None:
         """Get special event by name.

@@ -585,12 +585,14 @@ class StatsService:
         """
         counts = {GAME_TYPE_ONESHOT: 0, GAME_TYPE_CAMPAIGN: 0}
         by_type: dict[str, dict] = {GAME_TYPE_ONESHOT: {}, GAME_TYPE_CAMPAIGN: {}}
-        gm_sessions: Counter = Counter()
+        gm_sessions: Counter = Counter()  # by id: two GMs may share a name
+        gm_names: dict[str, str] = {}
         for g in games:
             n = len(g.sessions)
             counts[g.type] = counts.get(g.type, 0) + n
             if g.gm and n and g.gm_id != FORMER_MEMBER_ID:
-                gm_sessions[g.gm.name] += n
+                gm_sessions[g.gm_id] += n
+                gm_names[g.gm_id] = g.gm.name
             if with_games and n:
                 system = g.system.name if g.system else "—"
                 by_type.setdefault(g.type, {}).setdefault(system, {})[g.slug] = {
@@ -607,7 +609,8 @@ class StatsService:
             "oneshot_games": by_type[GAME_TYPE_ONESHOT] if with_games else None,
             "campaign_games": by_type[GAME_TYPE_CAMPAIGN] if with_games else None,
             "gm_leaderboard": [
-                {"name": name, "count": count} for name, count in gm_sessions.most_common()
+                {"name": gm_names[gm_id], "count": count}
+                for gm_id, count in gm_sessions.most_common()
             ],
         }
 

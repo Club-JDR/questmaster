@@ -7,7 +7,9 @@ every write.
 """
 
 import logging
+from collections import defaultdict
 from datetime import datetime
+from urllib.parse import urlsplit
 
 from slugify import slugify
 
@@ -21,6 +23,7 @@ from config.constants import (
     REDIRECT_STATUS_CODES,
     SITE_RESERVED_SLUGS,
 )
+from config.settings import Settings
 from core.exceptions import NotFoundError, ValidationError
 from core.extensions import cache, db
 from core.models import Page, Post, Redirect
@@ -54,6 +57,24 @@ def page_path(slug: str, parent_slug: str | None = None) -> str:
         Site-relative path (``/<slug>/`` or ``/<parent_slug>/<slug>/``).
     """
     return f"/{parent_slug}/{slug}/" if parent_slug else f"/{slug}/"
+
+
+def _redirect_key(url: str) -> str | None:
+    """What a redirection matches on: a site path, whatever its trailing slash.
+
+    Args:
+        url: A path, or an absolute URL.
+
+    Returns:
+        The path without trailing slash, query or fragment; None for another site's URL.
+    """
+    try:
+        parts = urlsplit(url)
+    except ValueError:  # a malformed host is not this site
+        return None
+    if parts.netloc and parts.netloc.lower() != urlsplit(Settings.SITE_BASE_URL).netloc.lower():
+        return None
+    return parts.path.rstrip("/") or "/"
 
 
 def post_path(slug: str) -> str:
@@ -733,6 +754,32 @@ class ContentService:
         """
         return self.redirects.paginate(page=page, per_page=per_page, search=search)
 
+    def _check_no_loop(self, source: str, target: str) -> None:
+        """Refuse a redirection whose chain of targets comes back to its source.
+
+        Args:
+            source: Path redirected.
+            target: Its destination.
+
+        Raises:
+            ValidationError: Code ``REDIRECT_LOOP``.
+        """
+        targets: dict[str | None, list[str]] = defaultdict(list)
+        for redirect in self.redirects.get_all():
+            targets[_redirect_key(redirect.source_path)].append(redirect.target_url)
+        goal = _redirect_key(source)
+        seen: set[str] = set()
+        pending = [target]
+        while pending:
+            key = _redirect_key(pending.pop())
+            if key == goal:
+                raise ValidationError(
+                    "Redirect loops onto itself.", field="target_url", code="REDIRECT_LOOP"
+                )
+            if key is not None and key not in seen:
+                seen.add(key)
+                pending += targets[key]
+
     def create_redirect(
         self, source_path: str, target_url: str, status_code: int = 301
     ) -> Redirect:
@@ -750,7 +797,7 @@ class ContentService:
         Raises:
             ValidationError: If a path is malformed, the source already
                 redirects, the status code is unsupported or the redirection
-                loops onto itself.
+                loops, directly or through others (``REDIRECT_LOOP``).
         """
         source = (source_path or "").strip()
         if "://" in source:
@@ -760,12 +807,11 @@ class ContentService:
             raise ValidationError("Source must be a site path.", field="source_path")
         if not (target.startswith(("/", "https://", "http://")) and not target.startswith("//")):
             raise ValidationError("Target must be a path or an http(s) URL.", field="target_url")
-        if source == target:
-            raise ValidationError("Redirect loops onto itself.", field="target_url")
         if status_code not in REDIRECT_STATUS_CODES:
             raise ValidationError("Unsupported status code.", field="status_code")
         if self.redirects.get_by_source(source) is not None:
             raise ValidationError("Source already redirects.", field="source_path", code="TAKEN")
+        self._check_no_loop(source, target)
         redirect = Redirect(source_path=source, target_url=target, status_code=status_code)
         self.redirects.add(redirect)
         self._commit()

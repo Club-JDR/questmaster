@@ -243,6 +243,22 @@ class TestBrakes:
         assert service.purge(limit=1) == 1
         assert len(_due(service)) == 1
 
+    def test_failures_do_not_use_up_the_limit(self, service, gone, db_session, caplog):
+        stuck = UserFactory(db_session, last_seen_at=LONG_AGO - timedelta(days=1))
+        db_session.commit()
+        stuck_id, gone_id = stuck.id, gone.id
+        original = service.repo.delete_member
+
+        def fail(user_id):
+            if user_id == stuck_id:
+                raise RuntimeError("boom")
+            original(user_id)
+
+        with patch.object(service.repo, "delete_member", side_effect=fail):
+            assert service.purge(limit=1) == 1
+        assert db_session.query(User).filter_by(id=gone_id).count() == 0
+        assert stuck_id in caplog.text
+
     def test_one_failure_leaves_the_member_whole_and_the_others_go(
         self, service, gone, db_session
     ):

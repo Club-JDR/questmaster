@@ -668,3 +668,16 @@ class TestBuildAlertEmbed:
             game = _make_game(slug="alert-game")
             embed, _ = build_alert_embed(game, player="p", alert_message="msg")
             assert f"{SITE_BASE_URL}/annonces/alert-game" in embed["description"]
+
+
+def test_the_longest_alert_fits_an_embed(db_session):
+    from types import SimpleNamespace
+
+    from config.constants import ALERT_MESSAGE_MAX_LENGTH
+    from core.utils.game_embeds import build_alert_embed
+
+    game = SimpleNamespace(slug="s" * 255, channel="9" * 20)
+    embed, _ = build_alert_embed(
+        game, player="9" * 20, alert_message="x" * ALERT_MESSAGE_MAX_LENGTH
+    )
+    assert len(embed["description"]) <= 4096

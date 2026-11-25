@@ -62,6 +62,7 @@ const POLL_MS = 5_000;
 const GIVE_UP_MS = 120_000;
 const PIN_MS = 8_000;
 const NOTIFY_MAX_LENGTH = 1800;
+const ALERT_MAX_LENGTH = 3500;
 const PUBLISHED =
   "Annonce publiée. Le salon Discord et l'annonce sont en cours de création.";
 
@@ -863,6 +864,7 @@ async function carryOver(ids: string[]): Promise<void> {
         "
         submit-label="Signaler"
         submit-class="btn-warning"
+        :max-length="ALERT_MAX_LENGTH"
         :busy="busy"
         :error="dialogError"
         @submit="sendAlert"
@@ -879,6 +881,7 @@ async function carryOver(ids: string[]): Promise<void> {
           submit-label="Notifier"
           submit-class="btn-primary"
           :max-length="NOTIFY_MAX_LENGTH"
+          limit-note="les mentions des joueur·euses s'ajoutent en plus"
           :busy="busy"
           :error="dialogError"
           @submit="notify"

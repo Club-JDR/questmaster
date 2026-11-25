@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
 from config.constants import (
+    ALERT_MESSAGE_MAX_LENGTH,
     DISCORD_MESSAGE_MAX_LENGTH,
     EMBED_COLOR_RED,
     GAME_STATUS_LABELS,
@@ -65,6 +66,10 @@ MSG_NOT_ADMIN = "Seul·es les admins peuvent faire cette opération."
 MSG_UNKNOWN_COMMAND = "Commande inconnue."
 MSG_GENERIC_ERROR = "Une erreur est survenue."
 MSG_ALERT_SENT = "Signalement effectué."
+MSG_ALERT_TOO_LONG = (
+    f"Message trop long : {ALERT_MESSAGE_MAX_LENGTH} caractères au maximum. "
+    "Le signalement n'a pas été envoyé."
+)
 MSG_PLAYERS_NOTIFIED = "Joueur·euses notifié·es."
 MSG_SESSION_ADDED = "Session ajoutée."
 MSG_SESSION_EDITED = "Session modifiée."
@@ -270,6 +275,8 @@ class DiscordCommandService:
         carrying only the caller and the message is posted.
         """
         message = self._option(payload, "message")
+        if len(message) > ALERT_MESSAGE_MAX_LENGTH:
+            return MSG_ALERT_TOO_LONG
         if game is None:
             self.rate_limits.hit(ALERT_LIMIT, user.id)
             self._send_general_alert(user, message)

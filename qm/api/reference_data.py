@@ -420,6 +420,10 @@ def delete_special_event(id):
 
     Returns:
         Empty 204 response.
+
+    Raises:
+        NotFoundError: If the event does not exist.
+        ResourceInUseError: If a game belongs to it.
     """
     special_event_service.delete(id)
     return "", 204

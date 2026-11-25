@@ -18,6 +18,8 @@ const props = defineProps<{
   submitClass: string;
   /** Show a counter and stop at this length. */
   maxLength?: number;
+  /** Added to the counter once the length is reached. */
+  limitNote?: string;
   busy: boolean;
   error: string;
 }>();
@@ -34,7 +36,7 @@ const atLimit = computed(() => !!props.maxLength && message.value.length >= prop
 const counter = computed(() =>
   props.maxLength
     ? `${message.value.length} / ${props.maxLength} caractères` +
-      (atLimit.value ? " — limite atteinte, les mentions des joueur·euses s'ajoutent en plus" : "")
+      (atLimit.value ? ` — limite atteinte${props.limitNote ? `, ${props.limitNote}` : ""}` : "")
     : "",
 );
 </script>

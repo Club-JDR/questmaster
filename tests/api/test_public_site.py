@@ -188,6 +188,17 @@ class TestPages:
             "image": None,
         }
 
+    def test_a_draft_parent_stays_private(self, api_client, db_session):
+        slug = f"secret-{_uid()}"
+        parent = PageFactory(db_session, slug=slug, title="Secret", status="draft")
+        PageFactory(db_session, slug="visible", parent_id=parent.id, status="published")
+
+        response = api_client.get(f"{BASE}/pages/{slug}/visible/")
+
+        assert response.status_code == 200
+        assert response.get_json()["parent"] is None
+        assert "Secret" not in response.get_data(as_text=True)
+
     def test_sub_page_and_parent_listing(self, api_client, db_session):
         slug = f"univers-{_uid()}"
         parent = PageFactory(

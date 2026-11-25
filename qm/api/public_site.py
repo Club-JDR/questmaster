@@ -15,7 +15,7 @@ The admin CMS lives under ``/site/`` (``qm.api.site``); these reads are under
 
 from flask import Blueprint, current_app, jsonify, request
 
-from config.constants import CONTENT_KIND_PAGE
+from config.constants import CONTENT_KIND_PAGE, CONTENT_STATUS_PUBLISHED
 from core.exceptions import NotFoundError, ValidationError
 from core.models import Game, Media, Page, Post
 from core.services import ContentService, ShowcaseService
@@ -125,11 +125,14 @@ def _page_json(page: Page) -> dict:
     """Serialise a page with its rendered body and sub-pages (the ``SitePage`` schema).
 
     A page whose body is empty only groups its sub-pages: ``body_html`` is then
-    empty and the site shows the sub-page cards in its place.
+    empty and the site shows the sub-page cards in its place. A parent that is not
+    published is left out: its title is not public and its address is a 404.
     """
     has_body = bool(page.body_md and page.body_md.strip())
     body_html, toc = render_content_with_toc(page.body_md) if has_body else ("", [])
     parent = page.parent
+    if parent is not None and parent.status != CONTENT_STATUS_PUBLISHED:
+        parent = None
     return {
         "path": page.path,
         "title": page.title,

@@ -815,12 +815,14 @@ components:
 
     GameMessage:
       type: object
-      description: A free-text message (a report, or the GM's notification)
+      description: >-
+        A free-text message (a report, or the GM's notification, then up to 2000 characters
+        with the mentions)
       required: [message]
       properties:
         message:
           type: string
-          maxLength: 4000
+          maxLength: 3500
       example: {message: "La session de ce soir est décalée à 21 h."}
 
     CarryOver:
@@ -5140,6 +5142,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/InUse"
 
   /special-events/{id}/games/:
     get:

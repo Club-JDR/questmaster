@@ -2,7 +2,7 @@
 
 import logging
 
-from core.exceptions import NotFoundError, ValidationError
+from core.exceptions import NotFoundError, ResourceInUseError, ValidationError
 from core.extensions import cache, db
 from core.models import SpecialEvent
 from core.repositories.base import Pagination
@@ -136,6 +136,7 @@ class SpecialEventService:
 
         event.update_from_dict(data)
         db.session.commit()
+        cache.delete(_LEADERBOARD_CACHE_KEY.format(id))
         logger.info(f"Special event {id} updated")
         return event
 
@@ -214,8 +215,14 @@ class SpecialEventService:
 
         Raises:
             NotFoundError: If special event doesn't exist.
+            ResourceInUseError: If a game (draft included) belongs to the event.
         """
         event = self.repo.get_by_id_or_404(id)
+        if self.repo.is_in_use(id):
+            raise ResourceInUseError(
+                "Special event is used by games.", resource_type="SpecialEvent", resource_id=id
+            )
         self.repo.delete(event)
         db.session.commit()
+        cache.delete(_LEADERBOARD_CACHE_KEY.format(id))
         logger.info(f"Special event {id} deleted")

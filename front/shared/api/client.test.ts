@@ -107,6 +107,30 @@ describe("apiGet", () => {
     expect(authHeader(1)).toBeUndefined();
   });
 
+  it("asks for a session once per page load when there is none", async () => {
+    mockFetch((url) =>
+      url.endsWith("/auth/refresh/") ? json(403, { code: "INVALID_REFRESH_TOKEN" }) : json(200, []),
+    );
+    await apiGet("/special-events/");
+    await apiGet("/special-events/");
+    expect(await refresh()).toBe(false);
+    expect(calls.filter((c) => c.url.endsWith("/auth/refresh/"))).toHaveLength(1);
+  });
+
+  it("asks again after an outage or a rate limit, which tell nothing of the session", async () => {
+    let refreshes = 0;
+    mockFetch((url) => {
+      if (!url.endsWith("/auth/refresh/")) return json(200, []);
+      refreshes += 1;
+      if (refreshes === 1) return json(502, {});
+      return refreshes === 2 ? json(429, { code: "RATE_LIMITED" }) : token("a1");
+    });
+    await apiGet("/special-events/");
+    await apiGet("/special-events/");
+    await apiGet("/special-events/");
+    expect(authHeader(calls.length - 1)).toBe("Bearer a1");
+  });
+
   it("refreshes once and retries when the token is refused", async () => {
     let refreshes = 0;
     let gets = 0;

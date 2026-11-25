@@ -11,7 +11,7 @@ from core.services.media import MediaService
 from core.services.system import SystemService
 from core.utils.media import media_srcset, media_url, variant_path
 from tests.constants import TEST_ADMIN_USER_ID
-from tests.factories import MediaFactory, PageFactory, SystemFactory
+from tests.factories import MediaFactory, PageFactory, PostFactory, SystemFactory
 
 
 def _image_bytes(fmt="PNG", size=(1500, 900), mode="RGB", exif=None):
@@ -153,6 +153,19 @@ def test_delete_refuses_media_in_use(service, db_session):
         service.delete(media.id)
     assert excinfo.value.code == "RESOURCE_IN_USE"
     assert service.count_references(media.id) == 1
+
+
+@pytest.mark.parametrize("factory", [PageFactory, PostFactory])
+@pytest.mark.parametrize("width", [None, 320])
+def test_delete_refuses_media_in_a_text(service, db_session, factory, width):
+    media, unused = MediaFactory(db_session, width=640), MediaFactory(db_session)
+    path = variant_path(media.path, width) if width else media.path
+    factory(db_session, body_md=f"Avant ![carte](https://ailleurs.test/media/{path}) après")
+
+    with pytest.raises(ResourceInUseError):
+        service.delete(media.id)
+    assert service.count_references(media.id) == 1
+    assert service.count_references(unused.id) == 0
 
 
 def test_system_icon_from_media_library_sets_icon_url(db_session):

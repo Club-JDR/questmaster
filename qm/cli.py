@@ -6,7 +6,7 @@ import click
 from flask import current_app
 from flask.cli import with_appcontext
 
-from config.constants import INFRACTION_SEVERITY_LABELS
+from config.constants import ALERT_MESSAGE_MAX_LENGTH, INFRACTION_SEVERITY_LABELS
 from core.exceptions import NotFoundError, ValidationError
 from core.extensions import cache
 
@@ -25,7 +25,13 @@ SLASH_COMMANDS = [
         "description": "Signaler un problème aux MJ/admins",
         "type": 1,
         "options": [
-            {"name": "message", "description": "Votre message", "type": 3, "required": True}
+            {
+                "name": "message",
+                "description": "Votre message",
+                "type": 3,
+                "required": True,
+                "max_length": ALERT_MESSAGE_MAX_LENGTH,
+            }
         ],
     },
     {

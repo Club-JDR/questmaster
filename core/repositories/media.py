@@ -1,5 +1,7 @@
 """Media repository for the admin media library."""
 
+from pathlib import PurePosixPath
+
 from sqlalchemy import func, or_
 
 from config.constants import MEDIA_KIND_IMAGE
@@ -28,13 +30,26 @@ class MediaRepository(BaseRepository[Media]):
     def count_references(self, media_id: int) -> int:
         """Count the contents and settings that use a media.
 
+        A page or post counts once per way it uses it: as an image of its own, or in
+        its text (the file or one of its resized variants, whatever the origin).
+
         Args:
             media_id: ID of the media.
 
         Returns:
             Number of pages, posts, systems and VTTs referencing it.
         """
+        media = self.get_by_id(media_id)
+        if media is None:
+            return 0
+        stem = str(PurePosixPath(media.path).with_suffix(""))
         counts = [
+            self.session.query(func.count(Page.id)).filter(
+                Page.body_md.contains(stem, autoescape=True)
+            ),
+            self.session.query(func.count(Post.id)).filter(
+                Post.body_md.contains(stem, autoescape=True)
+            ),
             self.session.query(func.count(Page.id)).filter(Page.og_image_media_id == media_id),
             self.session.query(func.count(Post.id)).filter(
                 or_(Post.cover_media_id == media_id, Post.og_image_media_id == media_id)

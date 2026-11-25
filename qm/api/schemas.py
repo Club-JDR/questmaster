@@ -7,6 +7,7 @@ from marshmallow import EXCLUDE, Schema, fields, post_load, validate
 from marshmallow import ValidationError as MarshmallowValidationError
 
 from config.constants import (
+    ALERT_MESSAGE_MAX_LENGTH,
     AMBIENCES,
     CACHE_TARGET_LABELS,
     CONTENT_STATUS_DRAFT,
@@ -117,7 +118,7 @@ class ArchiveSchema(Schema):
 class GameMessageSchema(Schema):
     """Body of ``POST /games/<slug>/alert/`` and ``/notify/``: a free-text message.
 
-    Emptiness after trimming and the Discord length limit are the service's.
+    Emptiness after trimming and a notification's own length limit are the service's.
     """
 
     class Meta:
@@ -125,7 +126,7 @@ class GameMessageSchema(Schema):
 
         unknown = EXCLUDE
 
-    message = fields.String(required=True, validate=validate.Length(max=4000))
+    message = fields.String(required=True, validate=validate.Length(max=ALERT_MESSAGE_MAX_LENGTH))
 
 
 class CarryOverSchema(Schema):

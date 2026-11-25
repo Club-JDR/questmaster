@@ -1,7 +1,7 @@
 """Tests for DiscordCommandService (Discord slash-command dispatch)."""
 
 from datetime import datetime, timezone
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 import pytest
@@ -16,6 +16,7 @@ from core.exceptions import NotFoundError
 from core.models import GameEvent, GameViewer, Infraction
 from core.services.discord_command import (
     MSG_ALERT_SENT,
+    MSG_ALERT_TOO_LONG,
     MSG_ALREADY_PUBLISHED,
     MSG_BAD_DATE_FORMAT,
     MSG_BAD_DURATION_FORMAT,
@@ -181,6 +182,21 @@ class TestSignaler:
             db_session.query(GameEvent).filter_by(game_id=channel_game.id, action="alert").all()
         )
         assert len(events) == 1
+
+    @pytest.mark.parametrize("in_game", [True, False])
+    def test_signaler_too_long_is_refused_before_the_rate_limit(
+        self, db_session, command_service, channel_game, mock_discord, in_game
+    ):
+        _resolve_as(command_service, _make_user(channel_game.gm_id))
+        channel = channel_game.channel if in_game else "000000000000000000"
+        payload = _payload("signaler", channel, options=[_opt("message", "x" * 3501)])
+
+        with patch.object(command_service.rate_limits, "hit") as hit:
+            assert command_service._execute(payload) == MSG_ALERT_TOO_LONG
+
+        hit.assert_not_called()
+        mock_discord.send_game_embed.assert_not_called()
+        mock_discord.send_embed.assert_not_called()
 
     def test_signaler_non_participant_is_refused(
         self, db_session, command_service, channel_game, mock_discord
