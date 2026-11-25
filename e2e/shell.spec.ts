@@ -43,7 +43,16 @@ test("the page is revalidated, its bundles never", async ({ page, request }) => 
   const config = await request.get("/config.json");
   expect(Object.keys(await config.json()).sort()).toEqual(["siteUrl", "version"]);
   await page.goto("/annonces/");
-  await expect(page.getByRole("link", { name: "Club JDR (site du club" })).toBeVisible();
+  const { siteUrl } = (await config.json()) as { siteUrl: string };
+  const site = { name: "Site du club (autre site)" };
+  await expect(page.locator("footer").getByRole("link", site)).toHaveAttribute(
+    "href",
+    `${siteUrl}/`,
+  );
+  await page.locator("#infoMenu").click();
+  await expect(page.locator("#clubSiteLink")).toBeVisible();
+  await expect(page.locator("#clubSiteLink")).toHaveAttribute("href", `${siteUrl}/`);
+  await expectAccessible(page);
 });
 
 test("only the embeddable calendar may be framed by another site", async ({ request }) => {

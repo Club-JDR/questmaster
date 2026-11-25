@@ -25,7 +25,14 @@ export interface NavSeparator {
   kind: "separator";
 }
 
-export type NavEntry = NavLink | NavTitle | NavSeparator;
+/** The club's public site (its address: `frontConfig().siteUrl`). */
+export interface NavSite {
+  kind: "site";
+  label: string;
+  id: string;
+}
+
+export type NavEntry = NavLink | NavTitle | NavSeparator | NavSite;
 
 export interface NavMenu {
   label: string;
@@ -107,6 +114,8 @@ export function buildMenus(user: User | null, activeEvents: SpecialEvent[]): Nav
         link("Statistiques", "/stats/", { id: "statsLink" }),
         link("Systèmes", "/systemes/", { id: "systemsLink" }),
         link("VTTs", "/vtts/", { id: "vttsLink" }),
+        separator,
+        { kind: "site", label: "Site du club", id: "clubSiteLink" },
       ],
     },
     {

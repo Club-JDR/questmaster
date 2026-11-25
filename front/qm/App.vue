@@ -63,8 +63,8 @@ defineExpose({ announce });
       <p class="text-base-content/70">
         <strong>QuestMaster {{ config.version }}</strong> ·
         <a class="link link-hover" :href="`${config.siteUrl}/`"
-          >Club JDR <i class="ph-bold ph-arrow-up-right" aria-hidden="true"></i
-          ><span class="sr-only">(site du club, autre site)</span></a
+          >Site du club <i class="ph-bold ph-arrow-up-right" aria-hidden="true"></i
+          ><span class="sr-only">(autre site)</span></a
         ><br />
         <a
           class="link link-hover"

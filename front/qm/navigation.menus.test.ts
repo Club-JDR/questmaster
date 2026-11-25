@@ -34,6 +34,8 @@ function flatten(entry: NavEntry, viewer: Schemas["User"] | null): Expected {
       return ["title", entry.label];
     case "separator":
       return ["separator"];
+    case "site":
+      return ["site", entry.label];
     case "link":
       return ["link", entry.label, entry.href, isAllowed(entry, viewer)];
   }
