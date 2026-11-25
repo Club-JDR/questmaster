@@ -33,7 +33,7 @@ export interface Seed {
   grantee: { id: string };
   /** Members the fake Discord knows and the app does not: one is a player, the other is not. */
   newcomer: { id: string; name: string };
-  stranger: { id: string; name: string };
+  stranger: { id: string; name: string; username: string };
   /** The GM's drafts the Discord scenarios publish, made again on each seed. */
   discordGames: Record<"journey" | "failure" | "direct", { slug: string; name: string }>;
   /** The Discord categories their channels go to. */

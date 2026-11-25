@@ -463,13 +463,16 @@ test.describe("the Discord login", () => {
   });
 
   test("someone without the player role is refused", async ({ page }) => {
-    await consentAs(page, seed().stranger.id);
+    const { stranger } = seed();
+    await consentAs(page, stranger.id);
     await page.goto("/annonces/");
     await expect(page.locator("#loginButton")).toHaveAttribute("href", /annonces/);
     await page.locator("#loginButton").click();
-    await expect(
-      page.getByRole("alert").filter({ hasText: "réservée aux membres du serveur Discord" }),
-    ).toBeVisible();
+    const alert = page
+      .getByRole("alert")
+      .filter({ hasText: `en tant que ${stranger.name} (@${stranger.username})` });
+    await expect(alert).toContainText("n'est pas joueur sur le serveur Discord du club");
+    await expect(alert.getByRole("link")).toHaveAttribute("href", /^https:\/\/discord\.gg\//);
     await expect(page.locator("#loginButton")).toBeVisible();
   });
 });
