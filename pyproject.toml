@@ -20,7 +20,7 @@ dependencies = [
     "psutil==7.2.2",
     "psycopg[binary]==3.3.9",
     "werkzeug==3.1.9",
-    "python-dateutil==2.9.0.post0",
+    "python-dateutil==4.0.0",
     "unidecode==1.4.0",
     "python-slugify==9.2.0",
     "apscheduler==3.11.3",
