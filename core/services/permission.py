@@ -49,17 +49,6 @@ class PermissionService:
         """
         return [g for g in self.repo.list_all() if g.permission_key in PERMISSION_KEYS]
 
-    def grants_by_key(self) -> dict[str, list[PermissionGrant]]:
-        """Group current grants by permission key (for the admin UI).
-
-        Returns:
-            Mapping of each catalog key to its list of grants (possibly empty).
-        """
-        grouped: dict[str, list[PermissionGrant]] = {p.key: [] for p in PERMISSIONS}
-        for grant in self.list_grants():
-            grouped[grant.permission_key].append(grant)
-        return grouped
-
     def subject_labels(self, grants: list[PermissionGrant]) -> dict[int, str]:
         """Resolve a human label (role or user name) for each grant's subject.
 

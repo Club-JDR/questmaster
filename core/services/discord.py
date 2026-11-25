@@ -10,7 +10,6 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Optional
 
 from config.constants import (
-    DISCORD_CHANNEL_TYPE_TEXT,
     DISCORD_ROLE_COUNT_CACHE_TIMEOUT,
     PLAYER_ROLE_PERMISSION,
 )
@@ -297,24 +296,6 @@ class DiscordService:
             DiscordAPIError: If the API request fails.
         """
         return self.bot.list_guild_channels()
-
-    def count_category_children(self, category_id: str) -> int:
-        """Count the text channels currently parented to a category.
-
-        Args:
-            category_id: Discord category (parent) ID.
-
-        Returns:
-            Number of GUILD_TEXT channels whose ``parent_id`` is ``category_id``.
-
-        Raises:
-            DiscordAPIError: If the API request fails.
-        """
-        return sum(
-            1
-            for c in self.list_guild_channels()
-            if c.get("parent_id") == category_id and c.get("type") == DISCORD_CHANNEL_TYPE_TEXT
-        )
 
     def set_channel_permission(
         self, channel_id: str, target_id: str, allow: str, type_: int = 1

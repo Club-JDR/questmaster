@@ -45,11 +45,6 @@ class DiscordMessage(db.Model, SerializableMixin):
     sent_at = db.Column(db.DateTime, server_default=db.func.now(), nullable=False)
 
     @property
-    def is_embed(self) -> bool:
-        """Whether this message carries at least one embed."""
-        return bool(self.embeds)
-
-    @property
     def embed_list(self) -> list:
         """Return the embeds as a list (empty when there are none)."""
         return self.embeds or []

@@ -19,6 +19,8 @@ from core.utils.logger import sanitize_log_value
 
 logger = logging.getLogger(__name__)
 
+_LIST_CACHE_KEY = "systems:list"
+
 
 class SystemService:
     """Service layer for System (RPG game system) operations.
@@ -52,7 +54,6 @@ class SystemService:
                 details={"value": url},
             )
 
-    @cache.memoize()
     def get_all(self) -> list[System]:
         """Get all systems ordered by name.
 
@@ -61,17 +62,25 @@ class SystemService:
         """
         return self.repo.get_all_ordered()
 
-    @classmethod
-    def clear_cache(cls) -> None:
-        """Drop the cached systems list.
+    def get_all_data(self) -> list[dict]:
+        """Get all systems, serialised.
 
-        Uses the class (not a specific instance) so this busts the cache for
-        every ``SystemService`` instance across the app, not just the one that
-        happens to call it — several modules keep their own module-level
-        instance. Called on every mutation, and by ``flask clear-cache
-        systems`` for out-of-band fixes.
+        Cached as plain dicts, never ORM objects: a deployment that adds a column
+        must not read rows pickled before it.
+
+        Returns:
+            The systems' dicts, ordered by name.
         """
-        cache.delete_memoized(cls.get_all)
+        data = cache.get(_LIST_CACHE_KEY)
+        if data is None:
+            data = [system.to_dict() for system in self.get_all()]
+            cache.set(_LIST_CACHE_KEY, data)
+        return data
+
+    @staticmethod
+    def clear_cache() -> None:
+        """Drop the cached systems list, on every mutation and ``flask clear-cache systems``."""
+        cache.delete(_LIST_CACHE_KEY)
 
     def list_paginated(
         self, page: int = 1, per_page: int = 25, search: str | None = None

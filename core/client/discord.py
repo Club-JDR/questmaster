@@ -423,28 +423,6 @@ class Discord:
             json=commands,
         )
 
-    def create_interaction_response(
-        self, interaction_id: str, interaction_token: str, payload: dict
-    ) -> dict:
-        """Send the initial response to an interaction (PONG, message, or deferred ack).
-
-        The interaction token in the URL authorizes this call; the bot
-        authorization header is ignored by Discord for this endpoint.
-
-        Args:
-            interaction_id: The interaction ID from the payload.
-            interaction_token: The interaction token from the payload.
-            payload: Interaction-response object (type + optional data).
-
-        Returns:
-            Dict with the API response (usually empty on success).
-        """
-        return self._request(
-            endpoint=f"/interactions/{interaction_id}/{interaction_token}/callback",
-            method="POST",
-            json=payload,
-        )
-
     def create_followup_message(
         self,
         application_id: str,

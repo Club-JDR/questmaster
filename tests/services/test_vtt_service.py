@@ -76,8 +76,20 @@ class TestVttService:
         db_session.refresh(game)
         assert game.vtt_id == vtt.id
 
-    def test_clear_cache_uses_class_level_reference(self, db_session):
-        """Busts the cache for every VttService instance, not just the caller's."""
-        with patch("core.services.vtt.cache.delete_memoized") as mock_delete:
-            VttService.clear_cache()
-        mock_delete.assert_called_once_with(VttService.get_all)
+    def test_the_cached_list_holds_dicts_and_follows_writes(self, db_session):
+        service = VttService()
+        service.clear_cache()
+        created = service.create(name="Cached list")
+        first = service.get_all_data()
+        assert all(type(item) is dict for item in first)
+        assert created.to_dict() in first
+
+        with patch.object(service, "get_all") as query:
+            assert service.get_all_data() == first
+        query.assert_not_called()
+
+        VttService().update(created.id, {"name": "Renamed list"})
+        assert "Renamed list" in [item["name"] for item in service.get_all_data()]
+        service.delete(created.id)
+        assert "Renamed list" not in [item["name"] for item in service.get_all_data()]
+        service.clear_cache()

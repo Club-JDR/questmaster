@@ -109,16 +109,23 @@ class TestSystemService:
             service.delete(system.id)
         assert db_session.get(System, system.id) is not None
 
-    def test_clear_cache_uses_class_level_reference(self, db_session):
-        """Busts the cache for every SystemService instance, not just the caller's.
+    def test_the_cached_list_holds_dicts_and_follows_writes(self, db_session):
+        service = SystemService()
+        service.clear_cache()
+        created = service.create(name="Cached list")
+        first = service.get_all_data()
+        assert all(type(item) is dict for item in first)
+        assert created.to_dict() in first
 
-        ``get_all`` is memoized per-``self``; delete_memoized must be called with
-        the class attribute (not a bound ``self.get_all``) so the app's several
-        module-level SystemService singletons all get invalidated together.
-        """
-        with patch("core.services.system.cache.delete_memoized") as mock_delete:
-            SystemService.clear_cache()
-        mock_delete.assert_called_once_with(SystemService.get_all)
+        with patch.object(service, "get_all") as query:
+            assert service.get_all_data() == first
+        query.assert_not_called()
+
+        SystemService().update(created.id, {"name": "Renamed list"})
+        assert "Renamed list" in [item["name"] for item in service.get_all_data()]
+        service.delete(created.id)
+        assert "Renamed list" not in [item["name"] for item in service.get_all_data()]
+        service.clear_cache()
 
 
 class TestSystemRunHistory:

@@ -45,19 +45,6 @@ def test_slug_name_falls_back_to_name():
     assert user.slug_name == "Alice Display"
 
 
-def test_display_name_defaults(monkeypatch):
-    user = User(id="12345678901234567", name="Inconnu")
-
-    # Patch get_user_profile to return a fake profile
-    monkeypatch.setattr(
-        "core.models.user.get_user_profile",
-        lambda uid: {"name": "Bob", "avatar": "/avatar.png", "username": "bob"},
-    )
-    name = user.display_name
-    assert name.startswith("Bob")
-    assert f"<@{user.id}>" in name
-
-
 def test_trophy_summary():
     user = User(id="12345678901234567", name="Alice")
     # Mock trophies - properly configure mock attributes

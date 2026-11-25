@@ -201,7 +201,7 @@ by [`SettingsService`](architecture/services.md#core.services.SettingsService)
   deletes the stored record.
 
 There is **no message "type"**: a message is simply the combination of content, embeds and
-buttons it carries (`is_embed` is derived from whether it has any embeds). Embeds and
+buttons it carries. Embeds and
 buttons are stored as JSON lists on the `DiscordMessage` row.
 
 ### Link buttons

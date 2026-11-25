@@ -161,16 +161,12 @@ def update_category_settings():
 
     Raises:
         ValidationError: If the threshold is out of bounds or a template is
-            empty, lacks ``{n}`` or names an unknown game type.
+            empty, lacks ``{n}`` or names an unknown game type (nothing is then changed).
     """
     body = load_json_body(category_settings_schema)
-    if "auto_threshold" in body:
-        settings_service.set_category_auto_threshold(
-            body["auto_threshold"], updated_by_id=g.api_user.id
-        )
-    if body.get("name_templates"):
-        templates = {**settings_service.get_category_name_templates(), **body["name_templates"]}
-        settings_service.set_category_name_templates(templates, updated_by_id=g.api_user.id)
+    settings_service.update_category_settings(
+        body.get("auto_threshold"), body.get("name_templates"), updated_by_id=g.api_user.id
+    )
     return jsonify(_category_settings())
 
 

@@ -320,20 +320,6 @@ class GameRepository(BaseRepository[Game]):
             .all()
         )
 
-    def query_by_special_event(self, event_id: int) -> Optional[Game]:
-        """Return a query object for games linked to a special event.
-
-        Unlike ``find_by_special_event`` (which returns a list), this returns
-        an unevaluated query suitable for further filtering and pagination.
-
-        Args:
-            event_id: Special event ID.
-
-        Returns:
-            SQLAlchemy query filtered by special_event_id.
-        """
-        return self.session.query(Game).filter(Game.special_event_id == event_id)
-
     def get_player_leaderboard_for_event(
         self, event_id: int, limit: int = 10
     ) -> list[tuple[User, int]]:
@@ -418,30 +404,6 @@ class GameRepository(BaseRepository[Game]):
             self.session.expire(game, ["players", "sessions"])
         return game
 
-    def get_with_relations(self, game_id: int) -> Optional[Game]:
-        """Get game with all relationships eagerly loaded.
-
-        Prevents N+1 queries by loading gm, system, vtt, players, and sessions.
-
-        Args:
-            game_id: Game ID.
-
-        Returns:
-            Game instance with relationships loaded, or None if not found.
-        """
-        return (
-            self.session.query(Game)
-            .options(
-                joinedload(Game.gm),
-                joinedload(Game.system),
-                joinedload(Game.vtt),
-                subqueryload(Game.players),
-                subqueryload(Game.sessions),
-            )
-            .filter_by(id=game_id)
-            .first()
-        )
-
     def load_history(self, games: list[Game]) -> None:
         """Load the ``events`` (and their users) of already loaded games, in one query.
 
@@ -489,6 +451,32 @@ class GameRepository(BaseRepository[Game]):
                     )
                 )
         return conditions
+
+    @staticmethod
+    def _apply_filters(query, filters: dict):
+        """Apply :meth:`search`'s filters but the status.
+
+        Args:
+            query: Query over games.
+            filters: See :meth:`search`.
+
+        Returns:
+            The filtered query.
+        """
+        game_type = filters.get("game_type", ["oneshot", "campaign"])
+        if game_type:
+            query = query.filter(Game.type.in_(game_type))
+        restriction = filters.get("restriction", ["all", "16+", "18+"])
+        if restriction:
+            query = query.filter(Game.restriction.in_(restriction))
+        if filters.get("name"):
+            query = query.filter(Game.name.icontains(filters["name"], autoescape=True))
+        for column in ("system_id", "vtt_id", "gm_id", "special_event_id"):
+            if filters.get(column):
+                query = query.filter(getattr(Game, column) == filters[column])
+        if filters.get("player_id"):
+            query = query.join(Game.players).filter(User.id == filters["player_id"])
+        return query
 
     def search(
         self,
@@ -538,39 +526,7 @@ class GameRepository(BaseRepository[Game]):
             status_conditions = self._build_status_conditions(status, user_payload)
             query = query.filter(or_(*status_conditions) if status_conditions else false())
 
-        # Type filter
-        game_type = filters.get("game_type", ["oneshot", "campaign"])
-        if game_type:
-            query = query.filter(Game.type.in_(game_type))
-
-        # Restriction filter
-        restriction = filters.get("restriction", ["all", "16+", "18+"])
-        if restriction:
-            query = query.filter(Game.restriction.in_(restriction))
-
-        # Name search
-        if filters.get("name"):
-            query = query.filter(Game.name.icontains(filters["name"], autoescape=True))
-
-        # System filter
-        if filters.get("system_id"):
-            query = query.filter(Game.system_id == filters["system_id"])
-
-        # VTT filter
-        if filters.get("vtt_id"):
-            query = query.filter(Game.vtt_id == filters["vtt_id"])
-
-        # GM filter
-        if filters.get("gm_id"):
-            query = query.filter(Game.gm_id == filters["gm_id"])
-
-        # Player filter
-        if filters.get("player_id"):
-            query = query.join(Game.players).filter(User.id == filters["player_id"])
-
-        # Special event filter
-        if filters.get("special_event_id"):
-            query = query.filter(Game.special_event_id == filters["special_event_id"])
+        query = self._apply_filters(query, filters)
 
         # Sorting - same logic as original helpers.py
         status_order = case(

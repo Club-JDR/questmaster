@@ -1,7 +1,6 @@
 """User service for user-related business logic."""
 
 import logging
-import re
 from datetime import datetime, timezone
 
 from config.constants import (
@@ -138,29 +137,6 @@ class UserService:
             return []
         found = self.repo.paginate(page=1, per_page=limit, search=term.strip()).items
         return [user for user in found if user.id != FORMER_MEMBER_ID]
-
-    def resolve_input(self, value: str) -> User | None:
-        """Resolve a Discord ID or a username/display name to a known user.
-
-        A purely numeric value is treated as a Discord ID (created on the fly
-        via :meth:`get_or_create`, preserving the existing behaviour). Any other
-        value is matched against existing users; it resolves only when exactly
-        one user matches.
-
-        Args:
-            value: Raw form input (Discord ID, username, or display name).
-
-        Returns:
-            The resolved User, or None when no unambiguous match exists.
-        """
-        value = (value or "").strip().lstrip("@")
-        if not value:
-            return None
-        if re.fullmatch(r"\d{17,21}", value):
-            user, _ = self.get_or_create(value)
-            return user
-        matches = self.repo.paginate(page=1, per_page=2, search=value).items
-        return matches[0] if len(matches) == 1 else None
 
     def get_active_users(self) -> list[User]:
         """Get all users not marked as inactive.
@@ -401,20 +377,3 @@ class UserService:
         if admin_id == target_id:
             raise ValidationError("Cannot impersonate yourself.", field="user_id")
         return self.get_by_id(target_id)
-
-    def clear_inactive(self, user_id: str) -> User:
-        """Clear the inactive flag for a user (they have rejoined).
-
-        Args:
-            user_id: Discord user ID.
-
-        Returns:
-            Updated User instance.
-
-        Raises:
-            NotFoundError: If user does not exist.
-        """
-        user = self.get_by_id(user_id)
-        user.not_player_as_of = None
-        db.session.commit()
-        return user

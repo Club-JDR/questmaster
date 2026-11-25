@@ -10,7 +10,7 @@ The utils layer lives in `core/utils/` and provides **helper functions** shared 
 | `game_embeds` | Build Discord embed dictionaries for announcements, sessions, registrations, and alerts |
 | `game_form_defaults` | Whitelist/validators for per-user game-form defaults and the new game's user default > app default resolver |
 | `logger` | Request-aware logging with trace IDs and game event convenience wrapper |
-| `dates` | French day and month names whatever the process locale (`strftime_fr`, `format_local_fr`) |
+| `dates` | French day and month names whatever the process locale (`strftime_fr`) |
 | `media` | Public URLs and `srcset` of media library files (Flask-free, shared by both apps) |
 | `preview` | Signed, expiring tokens for public site draft previews (built by the admin, checked by the site) |
 | `scheduling` | Time-window overlap checks |

@@ -695,13 +695,41 @@ class SettingsService:
         Raises:
             ValidationError: If the value is not an integer within bounds.
         """
-        parsed = self._clean_bounded_int(
-            value, DISCORD_CATEGORY_CHANNEL_LIMIT, "category_auto_threshold"
-        )
-        self.repo.upsert(CATEGORY_AUTO_THRESHOLD_KEY, parsed, updated_by_id)
+        self.update_category_settings(auto_threshold=value, updated_by_id=updated_by_id)
+
+    def update_category_settings(
+        self,
+        auto_threshold=None,
+        name_templates: dict[str, str] | None = None,
+        updated_by_id: str | None = None,
+    ) -> None:
+        """Set the category threshold and/or name templates in one transaction.
+
+        Args:
+            auto_threshold: Channel count (1..:data:`DISCORD_CATEGORY_CHANNEL_LIMIT`),
+                None to keep the current one.
+            name_templates: Game types and their new template, None or empty to keep
+                the current ones (a type left out keeps its own).
+            updated_by_id: Discord ID of the admin performing the change.
+
+        Raises:
+            ValidationError: If any value is invalid (nothing is then stored).
+        """
+        values = {}
+        if auto_threshold is not None:
+            values[CATEGORY_AUTO_THRESHOLD_KEY] = self._clean_bounded_int(
+                auto_threshold, DISCORD_CATEGORY_CHANNEL_LIMIT, "category_auto_threshold"
+            )
+        if name_templates:
+            cleaned = self._clean_name_templates(
+                {**self.get_category_name_templates(), **name_templates}
+            )
+            values[CATEGORY_NAME_TEMPLATES_KEY] = json.dumps(cleaned)
+        for key, value in values.items():
+            self.repo.upsert(key, value, updated_by_id)
         db.session.commit()
         self._invalidate()
-        logger.info(f"Category auto-threshold set to {parsed} by user {updated_by_id}")
+        logger.info(f"Category settings updated ({', '.join(values)}) by user {updated_by_id}")
 
     def get_category_name_templates(self) -> dict[str, str]:
         """Return the per-type Discord category name templates.
@@ -744,21 +772,34 @@ class SettingsService:
             ValidationError: If a game type is unknown, or a template is empty,
                 misses the ``{n}`` placeholder or holds any other one.
         """
+        self.update_category_settings(name_templates=templates, updated_by_id=updated_by_id)
+
+    @staticmethod
+    def _clean_name_templates(templates: dict[str, str]) -> dict[str, str]:
+        """Validate category name templates.
+
+        Args:
+            templates: Mapping of game type to a name template.
+
+        Returns:
+            The templates to store.
+
+        Raises:
+            ValidationError: If a game type is unknown, or a template is empty,
+                misses the ``{n}`` placeholder or holds any other one.
+        """
         cleaned: dict[str, str] = {}
         for game_type, template in templates.items():
             if game_type not in CATEGORY_NAME_TEMPLATES:
                 raise ValidationError(f"Unknown game type '{game_type}'.", field="type")
             template = (template or "").strip()
             if not template:
-                raise ValidationError("Le modèle de nom ne peut pas être vide.", field=game_type)
+                raise ValidationError("A category name template is required.", field=game_type)
             if "{n}" not in template:
-                raise ValidationError("Le modèle de nom doit contenir « {n} ».", field=game_type)
+                raise ValidationError("A category name template needs {n}.", field=game_type)
             if not _is_valid_template(template):
                 raise ValidationError(
                     "A category name template takes no placeholder but {n}.", field=game_type
                 )
             cleaned[game_type] = template
-        self.repo.upsert(CATEGORY_NAME_TEMPLATES_KEY, json.dumps(cleaned), updated_by_id)
-        db.session.commit()
-        self._invalidate()
-        logger.info(f"Category name templates updated by user {updated_by_id}")
+        return cleaned

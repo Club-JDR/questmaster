@@ -62,17 +62,6 @@ class TestDiscordService:
     # Channel operations
     # -------------------------------------------------------------------------
 
-    def test_count_category_children(self, discord_service, mock_bot):
-        """count_category_children counts only text children of the category."""
-        mock_bot.list_guild_channels.return_value = [
-            {"type": 0, "parent_id": "cat"},
-            {"type": 0, "parent_id": "cat"},
-            {"type": 2, "parent_id": "cat"},  # voice — ignored
-            {"type": 0, "parent_id": "other"},  # other parent — ignored
-        ]
-
-        assert discord_service.count_category_children("cat") == 2
-
     # -------------------------------------------------------------------------
     # Lazy loading bot
     # -------------------------------------------------------------------------

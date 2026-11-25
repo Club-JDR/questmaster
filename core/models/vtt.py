@@ -31,11 +31,6 @@ class Vtt(db.Model, SerializableMixin):
 
     games_vtt = db.relationship("Game", backref="vtt")
 
-    @staticmethod
-    def get_vtts():
-        """Return a list of all Vtts, ordered by name."""
-        return Vtt.query.order_by("name").all()
-
     def update_from_dict(self, data):
         """Update the Vtt instance from a dict (in place)."""
         super().update_from_dict(data)

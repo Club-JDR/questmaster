@@ -11,27 +11,24 @@ class TestListSystems:
     @patch("qm.api.reference_data.system_service")
     def test_is_public(self, mock_service, api_client):
         """Anonymous callers get the list, as on the public /systemes/ page."""
-        mock_service.get_all.return_value = []
+        mock_service.get_all_data.return_value = []
         response = api_client.get("/api/v1/systems/")
         assert response.status_code == 200
 
     @patch("qm.api.reference_data.system_service")
     def test_returns_list(self, mock_service, api_client, auth_headers_user):
         """Returns JSON list of systems."""
-        mock_service.get_all.return_value = []
+        mock_service.get_all_data.return_value = []
         response = api_client.get("/api/v1/systems/", headers=auth_headers_user)
         assert response.status_code == 200
         assert response.get_json() == []
-        mock_service.get_all.assert_called_once()
+        mock_service.get_all_data.assert_called_once()
 
     @patch("qm.api.reference_data.system_service")
     def test_returns_system_data(self, mock_service, api_client, auth_headers_user):
         """Returns serialised system objects."""
-        from unittest.mock import MagicMock
-
-        system = MagicMock()
-        system.to_dict.return_value = {"id": 1, "name": "D&D 5e", "icon": None}
-        mock_service.get_all.return_value = [system]
+        system = {"id": 1, "name": "D&D 5e", "icon": None}
+        mock_service.get_all_data.return_value = [system]
 
         response = api_client.get("/api/v1/systems/", headers=auth_headers_user)
         assert response.status_code == 200
@@ -254,14 +251,14 @@ class TestListVtts:
     @patch("qm.api.reference_data.vtt_service")
     def test_is_public(self, mock_service, api_client):
         """Anonymous callers get the list, as on the public /vtts/ page."""
-        mock_service.get_all.return_value = []
+        mock_service.get_all_data.return_value = []
         response = api_client.get("/api/v1/vtts/")
         assert response.status_code == 200
 
     @patch("qm.api.reference_data.vtt_service")
     def test_returns_list(self, mock_service, api_client, auth_headers_user):
         """Returns JSON list of VTTs."""
-        mock_service.get_all.return_value = []
+        mock_service.get_all_data.return_value = []
         response = api_client.get("/api/v1/vtts/", headers=auth_headers_user)
         assert response.status_code == 200
         assert response.get_json() == []

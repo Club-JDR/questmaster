@@ -35,57 +35,6 @@ class Pagination[T]:
             return 0
         return math.ceil(self.total / self.per_page)
 
-    @property
-    def has_prev(self) -> bool:
-        """Whether a previous page exists."""
-        return self.page > 1
-
-    @property
-    def has_next(self) -> bool:
-        """Whether a next page exists."""
-        return self.page < self.pages
-
-    @property
-    def prev_num(self) -> int | None:
-        """Number of the previous page, or None."""
-        return self.page - 1 if self.has_prev else None
-
-    @property
-    def next_num(self) -> int | None:
-        """Number of the next page, or None."""
-        return self.page + 1 if self.has_next else None
-
-    def iter_pages(
-        self,
-        *,
-        left_edge: int = 2,
-        left_current: int = 2,
-        right_current: int = 4,
-        right_edge: int = 2,
-    ):
-        """Yield page numbers for rendering, using None for elided gaps.
-
-        Args:
-            left_edge: Pages to always show at the start.
-            left_current: Pages to show before the current page.
-            right_current: Pages to show after the current page.
-            right_edge: Pages to always show at the end.
-
-        Yields:
-            Page numbers, with None marking a skipped range.
-        """
-        last = 0
-        for num in range(1, self.pages + 1):
-            if (
-                num <= left_edge
-                or (self.page - left_current - 1 < num < self.page + right_current)
-                or num > self.pages - right_edge
-            ):
-                if last + 1 != num:
-                    yield None
-                yield num
-                last = num
-
 
 def paginate_query(query, page: int, per_page: int) -> Pagination:
     """Paginate a SQLAlchemy query into a :class:`Pagination` result.

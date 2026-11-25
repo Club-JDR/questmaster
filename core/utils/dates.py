@@ -7,8 +7,6 @@ instead of relying on ``locale.setlocale`` + ``strftime("%a")``.
 
 from datetime import datetime
 
-from core.utils.timezone import to_local
-
 JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 JOURS_ABREGES = ("lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim.")
 MOIS = (
@@ -77,16 +75,3 @@ def strftime_fr(value: datetime, fmt: str) -> str:
             pieces.append(fmt[i])
             i += 1
     return value.strftime("".join(pieces))
-
-
-def format_local_fr(value: datetime, fmt: str) -> str:
-    """Format a stored datetime in the club's time zone, with French names.
-
-    Args:
-        value: Datetime to format (naive values are read as UTC, like the DB).
-        fmt: ``strftime`` format string.
-
-    Returns:
-        The formatted string, in Europe/Paris wall-clock time.
-    """
-    return strftime_fr(to_local(value), fmt)

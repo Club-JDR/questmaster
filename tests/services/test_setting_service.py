@@ -330,6 +330,22 @@ class TestSettingsService:
             SettingsService().set_category_name_templates({"oneshot": template})
         assert error.value.field == "oneshot"
 
+    @pytest.mark.parametrize(
+        ("threshold", "templates"), [(40, {"oneshot": "{n} {x}"}), (0, {"oneshot": "OS {n}"})]
+    )
+    def test_category_settings_are_all_or_nothing(self, db_session, threshold, templates):
+        with pytest.raises(ValidationError):
+            SettingsService().update_category_settings(threshold, templates)
+        assert db_session.query(AppSetting).count() == 0
+
+    def test_category_settings_keep_what_is_left_out(self, db_session):
+        service = SettingsService()
+        service.update_category_settings(40, {"oneshot": "OS {n}"})
+        service.update_category_settings(name_templates={"campaign": "CAMP {n}"})
+        assert service.get_category_auto_threshold() == 40
+        templates = service.get_category_name_templates()
+        assert (templates["oneshot"], templates["campaign"]) == ("OS {n}", "CAMP {n}")
+
     def test_get_effective_describes_all_keys(self, db_session):
         """get_effective() exposes env, override and effective values per key."""
         service = SettingsService()

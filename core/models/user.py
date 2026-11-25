@@ -264,17 +264,6 @@ class User(db.Model, SerializableMixin):
         return self.username or self.name
 
     @property
-    def display_name(self):
-        """Display-friendly name, fetching from Discord if necessary."""
-        if not self.name or self.name == USER_PLACEHOLDER_NAME:
-            try:
-                profile = get_user_profile(self.id)
-                self.name = profile["name"]
-            except Exception:
-                return f"<@{self.id}>"
-        return f"{self.name} <@{self.id}>"
-
-    @property
     def trophy_summary(self):
         """Return a list summarizing all trophies of the user."""
         summary = []

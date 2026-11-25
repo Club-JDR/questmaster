@@ -399,6 +399,54 @@ class GameService:
                 details={"value": url},
             )
 
+    def _build_game(self, data: dict, gm_id: str, status: str) -> Game:
+        """Build a game from the form's data (no slug yet, not in the session).
+
+        Args:
+            data: Game data dictionary from form.
+            gm_id: GM user ID.
+            status: Initial status.
+
+        Returns:
+            The game.
+
+        Raises:
+            ValidationError: If data is invalid.
+        """
+        from core.utils.form_parsers import (
+            get_ambience,
+            get_classification,
+            parse_restriction_tags,
+        )
+
+        game_type, special_event_id = self.parse_game_type(data["type"])
+        self._validate_img_url(data.get("img"))
+        return Game(
+            name=data["name"],
+            type=game_type,
+            special_event_id=special_event_id,
+            length=data["length"],
+            gm_id=gm_id,
+            system_id=data["system"],
+            vtt_id=data.get("vtt") or None,
+            description=data["description"],
+            restriction=data["restriction"],
+            party_size=data["party_size"],
+            xp=data["xp"],
+            date=parse_wall_clock_datetime(data["date"]),
+            session_length=data["session_length"],
+            frequency=data.get("frequency") or None,
+            characters=data["characters"],
+            classification=get_classification(data),
+            ambience=get_ambience(data),
+            complement=data.get("complement"),
+            status=status,
+            img=data.get("img"),
+            party_selection="party_selection" in data,
+            restriction_tags=parse_restriction_tags(data),
+            open_to_viewers="open_to_viewers" in data,
+        )
+
     def create(
         self,
         data: dict,
@@ -420,47 +468,12 @@ class GameService:
             ValidationError: If data is invalid.
             GamePostingBlockedError: If the GM is blocked from posting games.
         """
-        from core.utils.form_parsers import (
-            get_ambience,
-            get_classification,
-            parse_restriction_tags,
-        )
-
         # Enforce the posting block before any DB work (and fetch GM name for slug).
         gm = self.user_service.get_by_id(gm_id)
         self._ensure_can_post_games(gm)
 
         try:
-            # Parse special fields
-            game_type, special_event_id = self.parse_game_type(data["type"])
-            self._validate_img_url(data.get("img"))
-
-            # Create game instance
-            game = Game(
-                name=data["name"],
-                type=game_type,
-                special_event_id=special_event_id,
-                length=data["length"],
-                gm_id=gm_id,
-                system_id=data["system"],
-                vtt_id=data.get("vtt") or None,
-                description=data["description"],
-                restriction=data["restriction"],
-                party_size=data["party_size"],
-                xp=data["xp"],
-                date=parse_wall_clock_datetime(data["date"]),
-                session_length=data["session_length"],
-                frequency=data.get("frequency") or None,
-                characters=data["characters"],
-                classification=get_classification(data),
-                ambience=get_ambience(data),
-                complement=data.get("complement"),
-                status=status,
-                img=data.get("img"),
-                party_selection="party_selection" in data,
-                restriction_tags=parse_restriction_tags(data),
-                open_to_viewers="open_to_viewers" in data,
-            )
+            game = self._build_game(data, gm_id, status)
 
             # Generate unique slug
             game.slug = self.generate_slug(data["name"], gm.slug_name)
@@ -697,6 +710,38 @@ class GameService:
         if game.msg_id:
             self.outbox.enqueue_game_embed(game, "annonce")
 
+    def _check_publishable(self, game: Game) -> None:
+        """Refuse a publish the game's state does not allow.
+
+        Args:
+            game: Game to publish, its row locked.
+
+        Raises:
+            ValidationError: See :meth:`publish`.
+            GamePostingBlockedError: If the game's GM is blocked from posting.
+        """
+        self._ensure_can_post_games(game.gm)
+
+        if game.msg_id:
+            raise ValidationError("Game is already published.", field="status")
+
+        # Accepted publishes are not repeated: the pending (or dead-lettered,
+        # awaiting a retry) setup task is the publish in progress.
+        if self.outbox.setup_status(game.id) in ("pending", "failed"):
+            raise ValidationError(
+                "Game publication is still in progress.", field="status", code="PUBLISH_PENDING"
+            )
+
+        if game.status == "closed":
+            raise ValidationError(
+                "Open the registrations before publishing.",
+                field="status",
+                code="REGISTRATIONS_CLOSED",
+            )
+
+        if len(game.players) >= game.party_size:
+            raise ValidationError("Cannot publish a full game.", field="party_size")
+
     def publish(
         self,
         slug: str,
@@ -737,27 +782,7 @@ class GameService:
         """
         game = self._lock_by_slug(slug)
 
-        self._ensure_can_post_games(game.gm)
-
-        if game.msg_id:
-            raise ValidationError("Game is already published.", field="status")
-
-        # Accepted publishes are not repeated: the pending (or dead-lettered,
-        # awaiting a retry) setup task is the publish in progress.
-        if self.outbox.setup_status(game.id) in ("pending", "failed"):
-            raise ValidationError(
-                "Game publication is still in progress.", field="status", code="PUBLISH_PENDING"
-            )
-
-        if game.status == "closed":
-            raise ValidationError(
-                "Open the registrations before publishing.",
-                field="status",
-                code="REGISTRATIONS_CLOSED",
-            )
-
-        if len(game.players) >= game.party_size:
-            raise ValidationError("Cannot publish a full game.", field="party_size")
+        self._check_publishable(game)
 
         # Publishing a draft creates the first session at game.date: refuse to
         # place it in the past unless the caller has explicitly confirmed. A
@@ -1432,6 +1457,27 @@ class GameService:
         db.session.flush()
         self.repo.delete_by_id(game.id)
 
+    def _add_player(self, game: Game, user: User) -> None:
+        """Add a player to a locked game, and queue what Discord must follow (no commit).
+
+        A player is a stronger relationship than a spectator follow: theirs is
+        dropped (mirrors the symmetric guard in :meth:`follow`).
+
+        Args:
+            game: Game whose row is locked.
+            user: The new player.
+        """
+        game.players.append(user)
+        # An archived game's Discord resources are gone and its status is
+        # final: an admin's after-the-fact roster fix only corrects the record.
+        if game.status != "archived":
+            self._auto_close_if_full(game)
+            self.outbox.enqueue_grant_access(game, user.id)
+            self.outbox.enqueue_game_embed(game, "register", player=user.id)
+        viewer = self.viewer_repo.get(game.id, user.id)
+        if viewer is not None:
+            self.viewer_repo.delete(viewer)
+
     def register_player(
         self,
         slug: str,
@@ -1488,21 +1534,7 @@ class GameService:
 
             self._validate_registration(locked_game, user, force, skip_schedule_check)
 
-            locked_game.players.append(user)
-            # An archived game's Discord resources are gone and its status is
-            # final: an admin's after-the-fact roster fix only corrects the record.
-            if locked_game.status != "archived":
-                self._auto_close_if_full(locked_game)
-                self.outbox.enqueue_grant_access(locked_game, user.id)
-                self.outbox.enqueue_game_embed(locked_game, "register", player=user.id)
-
-            # A player is a stronger relationship than a spectator follow —
-            # drop any lingering viewer follow so the user isn't tracked as
-            # both at once (mirrors the symmetric guard in ``follow()``).
-            viewer = self.viewer_repo.get(locked_game.id, user.id)
-            if viewer is not None:
-                self.viewer_repo.delete(viewer)
-
+            self._add_player(locked_game, user)
             db.session.commit()
 
             self._log_registration_event(locked_game, user, added_by_gm=skip_schedule_check)
@@ -1926,18 +1958,6 @@ class GameService:
             by the follower's name.
         """
         return self.viewer_repo.list_for_game(game_id)
-
-    def is_viewer(self, game: Game, user_id: str) -> bool:
-        """Check if a user follows a game as a viewer (spectator).
-
-        Args:
-            game: Game instance.
-            user_id: User ID to check.
-
-        Returns:
-            True if the user currently follows this game as a viewer.
-        """
-        return self.viewer_repo.get(game.id, user_id) is not None
 
     def follow(self, slug: str, user_id: str) -> Game:
         """Follow a game as a viewer (spectator agenda-only signal).

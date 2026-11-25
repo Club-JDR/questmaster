@@ -12,6 +12,8 @@ from core.utils.logger import sanitize_log_value
 
 logger = logging.getLogger(__name__)
 
+_LIST_CACHE_KEY = "vtts:list"
+
 
 class VttService:
     """Service layer for Vtt (virtual tabletop) operations.
@@ -23,7 +25,6 @@ class VttService:
         self.repo = repository or VttRepository()
         self.media = media_service or MediaService()
 
-    @cache.memoize()
     def get_all(self) -> list[Vtt]:
         """Get all VTTs ordered by name.
 
@@ -32,17 +33,25 @@ class VttService:
         """
         return self.repo.get_all_ordered()
 
-    @classmethod
-    def clear_cache(cls) -> None:
-        """Drop the cached VTT list.
+    def get_all_data(self) -> list[dict]:
+        """Get all vtts, serialised.
 
-        Uses the class (not a specific instance) so this busts the cache for
-        every ``VttService`` instance across the app, not just the one that
-        happens to call it — several modules keep their own module-level
-        instance. Called on every mutation, and by ``flask clear-cache vtts``
-        for out-of-band fixes.
+        Cached as plain dicts, never ORM objects: a deployment that adds a column
+        must not read rows pickled before it.
+
+        Returns:
+            The vtts' dicts, ordered by name.
         """
-        cache.delete_memoized(cls.get_all)
+        data = cache.get(_LIST_CACHE_KEY)
+        if data is None:
+            data = [vtt.to_dict() for vtt in self.get_all()]
+            cache.set(_LIST_CACHE_KEY, data)
+        return data
+
+    @staticmethod
+    def clear_cache() -> None:
+        """Drop the cached vtts list, on every mutation and ``flask clear-cache vtts``."""
+        cache.delete(_LIST_CACHE_KEY)
 
     def list_paginated(
         self, page: int = 1, per_page: int = 25, search: str | None = None

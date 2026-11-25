@@ -45,8 +45,7 @@ def list_systems():
     Returns:
         JSON array of system objects.
     """
-    systems = system_service.get_all()
-    return jsonify([s.to_dict() for s in systems])
+    return jsonify(system_service.get_all_data())
 
 
 @reference_data_bp.route("/systems/<int:id>/", methods=["GET"])
@@ -235,8 +234,7 @@ def list_vtts():
     Returns:
         JSON array of VTT objects.
     """
-    vtts = vtt_service.get_all()
-    return jsonify([v.to_dict() for v in vtts])
+    return jsonify(vtt_service.get_all_data())
 
 
 @reference_data_bp.route("/vtts/<int:id>/", methods=["GET"])

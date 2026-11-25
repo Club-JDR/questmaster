@@ -104,7 +104,7 @@ async function saveSettings(): Promise<void> {
     async (error) => {
       const message = adminError(error, SETTINGS_ERRORS, "L'enregistrement des paramètres a échoué.");
       settingsStatus.value = { ok: false, message };
-      // The threshold may be saved though a template was refused: show what is stored.
+      // Show what is stored.
       if (error instanceof ApiError) await settings.refresh();
     },
   );

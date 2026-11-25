@@ -39,11 +39,6 @@ class System(db.Model, SerializableMixin):
 
     games_system = db.relationship("Game", backref="system")
 
-    @staticmethod
-    def get_systems():
-        """Return a list of all Systems, ordered by name."""
-        return System.query.order_by("name").all()
-
     def update_from_dict(self, data):
         """
         Update the System instance from a dict (in place).

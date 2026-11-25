@@ -370,6 +370,71 @@ def purge_inactive_members(app):
             app.logger.warning(f"[Scheduler] Inactive member purge failed: {e}")
 
 
+def _add_frequent_jobs(scheduler: BackgroundScheduler, app) -> None:
+    """Schedule the short jobs, each on its own interval.
+
+    Args:
+        scheduler: Scheduler to add them to.
+        app: Flask application instance.
+    """
+    jobs = (
+        (
+            drain_discord_outbox,
+            {"seconds": OUTBOX_DRAIN_FREQUENCY_SECONDS, "executor": "outbox"},
+        ),
+        (refresh_user_profiles, {"minutes": FREQUENCY}),
+        (refresh_missing_profiles, {"seconds": MISSING_PROFILE_REFRESH_SECONDS}),
+        (send_session_reminders, {"minutes": SESSION_REMINDER_CHECK_FREQUENCY}),
+    )
+    for func, options in jobs:
+        # Passing the function and ``args`` (instead of a ``lambda``) keeps the job's
+        # real name in APScheduler's logs rather than "<lambda>".
+        scheduler.add_job(
+            func=func,
+            args=[app],
+            trigger="interval",
+            id=func.__name__,
+            name=func.__name__,
+            replace_existing=True,
+            **options,
+        )
+
+
+def _add_long_jobs(scheduler: BackgroundScheduler, app) -> None:
+    """Schedule the daily (or so) jobs.
+
+    Their first run is staggered by a random offset and each one drifts, so they
+    never realign on the same instant.
+
+    Args:
+        scheduler: Scheduler to add them to.
+        app: Flask application instance.
+    """
+    now = datetime.now(timezone.utc)
+    jobs = (
+        (check_inactive_users, 24),
+        (monitor_role_count, ROLE_MONITOR_FREQUENCY_HOURS),
+        (monitor_category_capacity, 24),
+        (prune_app_logs, 24),
+        (prune_discord_tasks, 24),
+        (reconcile_game_access, 24),
+        (prune_api_refresh_tokens, 24),
+        (purge_inactive_members, 24),
+    )
+    for func, hours in jobs:
+        scheduler.add_job(
+            func=func,
+            args=[app],
+            trigger="interval",
+            hours=hours,
+            jitter=DAILY_JOB_JITTER,
+            next_run_time=now + timedelta(minutes=random.randint(1, DAILY_JOB_START_SPREAD)),
+            id=func.__name__,
+            name=func.__name__,
+            replace_existing=True,
+        )
+
+
 def start_scheduler(app):
     """Initialize and start the APScheduler background scheduler.
 
@@ -388,75 +453,8 @@ def start_scheduler(app):
         job_defaults={"coalesce": True, "max_instances": 1},
     )
 
-    scheduler.add_job(
-        func=drain_discord_outbox,
-        args=[app],
-        trigger="interval",
-        seconds=OUTBOX_DRAIN_FREQUENCY_SECONDS,
-        executor="outbox",
-        id="drain_discord_outbox",
-        name="drain_discord_outbox",
-        replace_existing=True,
-    )
-
-    # Passing the function and ``args`` (instead of a ``lambda``) keeps the job's
-    # real name in APScheduler's logs rather than "<lambda>".
-    scheduler.add_job(
-        func=refresh_user_profiles,
-        args=[app],
-        trigger="interval",
-        minutes=FREQUENCY,
-        id="refresh_user_profiles",
-        name="refresh_user_profiles",
-        replace_existing=True,
-    )
-
-    scheduler.add_job(
-        func=refresh_missing_profiles,
-        args=[app],
-        trigger="interval",
-        seconds=MISSING_PROFILE_REFRESH_SECONDS,
-        id="refresh_missing_profiles",
-        name="refresh_missing_profiles",
-        replace_existing=True,
-    )
-
-    scheduler.add_job(
-        func=send_session_reminders,
-        args=[app],
-        trigger="interval",
-        minutes=SESSION_REMINDER_CHECK_FREQUENCY,
-        id="send_session_reminders",
-        name="send_session_reminders",
-        replace_existing=True,
-    )
-
-    # Long-running jobs: stagger the first run by a random offset and add per-fire
-    # jitter so the daily ones never realign on the same instant.
-    now = datetime.now(timezone.utc)
-    long_jobs = [
-        ("check_inactive_users", check_inactive_users, 24),
-        ("monitor_role_count", monitor_role_count, ROLE_MONITOR_FREQUENCY_HOURS),
-        ("monitor_category_capacity", monitor_category_capacity, 24),
-        ("prune_app_logs", prune_app_logs, 24),
-        ("prune_discord_tasks", prune_discord_tasks, 24),
-        ("reconcile_game_access", reconcile_game_access, 24),
-        ("prune_api_refresh_tokens", prune_api_refresh_tokens, 24),
-        ("purge_inactive_members", purge_inactive_members, 24),
-    ]
-    for job_id, func, hours in long_jobs:
-        scheduler.add_job(
-            func=func,
-            args=[app],
-            trigger="interval",
-            hours=hours,
-            jitter=DAILY_JOB_JITTER,
-            next_run_time=now + timedelta(minutes=random.randint(1, DAILY_JOB_START_SPREAD)),
-            id=job_id,
-            name=job_id,
-            replace_existing=True,
-        )
-
+    _add_frequent_jobs(scheduler, app)
+    _add_long_jobs(scheduler, app)
     scheduler.start()
     app.extensions["scheduler"] = scheduler
 

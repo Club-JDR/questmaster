@@ -135,12 +135,6 @@ class TestUserService:
         result = service.mark_inactive(user.id)
         assert result.not_player_as_of is not None
 
-    def test_clear_inactive(self, db_session):
-        user = UserFactory(db_session, not_player_as_of=datetime(2025, 1, 1))
-        service = UserService()
-        result = service.clear_inactive(user.id)
-        assert result.not_player_as_of is None
-
     def test_persist_profile_writes_name_to_db(self, db_session):
         """persist_profile must actually update the stored name (not a no-op).
 
@@ -192,38 +186,6 @@ class TestUserService:
         service = UserService()
         results = service.search("ZlimitUser", limit=3)
         assert len(results) <= 3
-
-    def test_resolve_input_numeric_id(self, db_session):
-        user_id = str(random.randint(10**17, 10**18 - 1))
-        service = UserService()
-        resolved = service.resolve_input(user_id)
-        assert resolved is not None
-        assert resolved.id == user_id
-
-    def test_resolve_input_unique_username(self, db_session):
-        user = UserFactory(db_session, name="Whoever", username="zresolve-unique")
-        service = UserService()
-        resolved = service.resolve_input("zresolve-unique")
-        assert resolved is not None
-        assert resolved.id == user.id
-
-    def test_resolve_input_ambiguous_returns_none(self, db_session):
-        UserFactory(db_session, name="ZambiguousName", username="zamb-1")
-        UserFactory(db_session, name="ZambiguousName", username="zamb-2")
-        service = UserService()
-        assert service.resolve_input("ZambiguousName") is None
-
-    def test_resolve_input_strips_at_and_whitespace(self, db_session):
-        user = UserFactory(db_session, name="Atuser", username="zatuser-handle")
-        service = UserService()
-        resolved = service.resolve_input("  @zatuser-handle  ")
-        assert resolved is not None
-        assert resolved.id == user.id
-
-    def test_resolve_input_empty_returns_none(self, db_session):
-        service = UserService()
-        assert service.resolve_input("") is None
-        assert service.resolve_input("   @ ") is None
 
     def test_persist_profile_reactivate_clears_flag(self, db_session):
         """persist_profile(reactivate=True) clears the inactive flag and sets name."""

@@ -1728,8 +1728,12 @@ class TestGetOpenPreview:
         assert max(result.total - len(result.items), 0) == extra
 
 
+def _follows(game_service, game, user) -> bool:
+    return user.id in [viewer.user_id for viewer in game_service.list_viewers(game.id)]
+
+
 class TestGameServiceViewers:
-    """Tests for GameService.follow/unfollow/is_viewer (spectator agenda signal)."""
+    """Tests for GameService.follow/unfollow (spectator agenda signal)."""
 
     def test_follow_requires_open_to_viewers(
         self, db_session, sample_game, regular_user, game_service
@@ -1740,13 +1744,13 @@ class TestGameServiceViewers:
         with pytest.raises(ValidationError):
             game_service.follow(sample_game.slug, regular_user.id)
 
-    def test_follow_and_is_viewer(self, db_session, sample_game, regular_user, game_service):
+    def test_follow(self, db_session, sample_game, regular_user, game_service):
         sample_game.open_to_viewers = True
         db_session.commit()
 
         game_service.follow(sample_game.slug, regular_user.id)
 
-        assert game_service.is_viewer(sample_game, regular_user.id) is True
+        assert _follows(game_service, sample_game, regular_user) is True
 
     def test_follow_is_idempotent(self, db_session, sample_game, regular_user, game_service):
         sample_game.open_to_viewers = True
@@ -1755,7 +1759,7 @@ class TestGameServiceViewers:
         game_service.follow(sample_game.slug, regular_user.id)
         game_service.follow(sample_game.slug, regular_user.id)  # no-op, no crash
 
-        assert game_service.is_viewer(sample_game, regular_user.id) is True
+        assert _follows(game_service, sample_game, regular_user) is True
 
     def test_gm_cannot_follow_own_game(self, db_session, sample_game, admin_user, game_service):
         sample_game.open_to_viewers = True
@@ -1783,11 +1787,11 @@ class TestGameServiceViewers:
         sample_game.status = "open"
         db_session.commit()
         game_service.follow(sample_game.slug, regular_user.id)
-        assert game_service.is_viewer(sample_game, regular_user.id) is True
+        assert _follows(game_service, sample_game, regular_user) is True
 
         game_service.register_player(sample_game.slug, regular_user.id, force=True)
 
-        assert game_service.is_viewer(sample_game, regular_user.id) is False
+        assert _follows(game_service, sample_game, regular_user) is False
 
     def test_unfollow(self, db_session, sample_game, regular_user, game_service):
         sample_game.open_to_viewers = True
@@ -1796,14 +1800,11 @@ class TestGameServiceViewers:
 
         game_service.unfollow(sample_game.slug, regular_user.id)
 
-        assert game_service.is_viewer(sample_game, regular_user.id) is False
+        assert _follows(game_service, sample_game, regular_user) is False
 
     def test_unfollow_is_idempotent(self, db_session, sample_game, regular_user, game_service):
         game_service.unfollow(sample_game.slug, regular_user.id)  # never followed, no crash
-        assert game_service.is_viewer(sample_game, regular_user.id) is False
-
-    def test_is_viewer_false_by_default(self, db_session, sample_game, regular_user, game_service):
-        assert game_service.is_viewer(sample_game, regular_user.id) is False
+        assert _follows(game_service, sample_game, regular_user) is False
 
     def test_list_viewers(self, db_session, sample_game, regular_user, game_service):
         sample_game.open_to_viewers = True
