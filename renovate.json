@@ -4,10 +4,47 @@
     "config:recommended",
     "helpers:pinGitHubActionDigests"
   ],
+  "timezone": "Europe/Paris",
+  "schedule": [
+    "* 0-5 1 * *"
+  ],
   "lockFileMaintenance": {
-    "enabled": true
+    "enabled": true,
+    "schedule": [
+      "* 0-5 1 * *"
+    ]
   },
   "packageRules": [
+    {
+      "description": "One monthly pull request for everything but the majors",
+      "matchPackageNames": [
+        "*"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pin",
+        "pinDigest"
+      ],
+      "groupName": "all non-major dependencies",
+      "groupSlug": "all-non-major"
+    },
+    {
+      "description": "Majors open a pull request only when ticked in the Dependency Dashboard",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Skip the fresh releases (registries that date them)",
+      "matchDatasources": [
+        "npm",
+        "pypi"
+      ],
+      "minimumReleaseAge": "7 days"
+    },
     {
       "description": "Python itself (workflows' python-version, python Docker images) moves with requires-python, by hand, everywhere at once",
       "matchDepNames": [
@@ -20,45 +57,31 @@
       "enabled": false
     },
     {
-      "groupName": "Python dependencies (non-major)",
-      "matchManagers": [
-        "uv"
+      "description": "A PostgreSQL major needs the data migrated, by hand",
+      "matchDepNames": [
+        "postgres"
       ],
       "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ]
+        "major"
+      ],
+      "enabled": false
     },
     {
-      "groupName": "Docker images (non-major)",
-      "matchManagers": [
-        "dockerfile",
-        "docker-compose"
+      "description": "openapi-typescript 7 requires TypeScript 5",
+      "matchDepNames": [
+        "typescript"
       ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ]
+      "allowedVersions": "<6"
     },
     {
-      "groupName": "GitHub Actions (non-major)",
-      "matchManagers": [
-        "github-actions"
+      "description": "2.1 untested with Flask-SQLAlchemy 3.1; capped in pyproject.toml too",
+      "matchDatasources": [
+        "pypi"
       ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ]
-    },
-    {
-      "groupName": "npm dependencies (non-major)",
-      "matchManagers": [
-        "npm"
+      "matchPackageNames": [
+        "sqlalchemy"
       ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ]
+      "allowedVersions": "<2.1"
     }
   ]
 }
