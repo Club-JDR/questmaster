@@ -6,7 +6,7 @@ from sqlalchemy import and_, case, false, func, or_
 from sqlalchemy.orm import joinedload, selectinload, subqueryload
 
 from config.constants import FORMER_MEMBER_ID, GAME_STATUS_DRAFT
-from core.models import Game, GameEvent, GameViewer, User
+from core.models import Game, GameViewer, User
 from core.repositories.base import BaseRepository, Pagination, paginate_query
 from core.utils.timezone import now_utc
 
@@ -29,15 +29,6 @@ def _card_options() -> tuple:
         selectinload(Game.players),
         selectinload(Game.sessions),
     )
-
-
-def _history_options() -> tuple:
-    """Eager loads for a game's history (``events``) and who did each change.
-
-    Returns:
-        Loader options for ``Query.options()``.
-    """
-    return (selectinload(Game.events).joinedload(GameEvent.user),)
 
 
 class GameRepository(BaseRepository[Game]):
@@ -403,20 +394,6 @@ class GameRepository(BaseRepository[Game]):
         if game is not None:
             self.session.expire(game, ["players", "sessions"])
         return game
-
-    def load_history(self, games: list[Game]) -> None:
-        """Load the ``events`` (and their users) of already loaded games, in one query.
-
-        For full serialisations of a page of games (``to_dict(include_relationships=True)``),
-        which would otherwise read each game's history with its own query.
-
-        Args:
-            games: Games of the current session.
-        """
-        if games:
-            self.session.query(Game).options(*_history_options()).filter(
-                Game.id.in_([game.id for game in games])
-            ).all()
 
     def delete_by_id(self, game_id: int) -> None:
         """Delete game by ID.

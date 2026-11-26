@@ -5,7 +5,7 @@ import pytest
 from qm.api.auth import _safe_next
 from tests.api.conftest import make_jwt_token
 from tests.constants import TEST_GM_USER_ID, TEST_REGULAR_USER_ID
-from tests.factories import GameFactory
+from tests.factories import GameEventFactory, GameFactory
 
 
 @pytest.fixture
@@ -128,3 +128,22 @@ def test_every_accepted_session_length_is_stored(api_client, db_session, draft, 
     assert response.status_code == 200
     db_session.refresh(draft)
     assert float(draft.session_length) == hours
+
+
+def test_a_game_s_activity_is_only_its_gm_s(
+    api_client, db_session, regular_user, player_headers, gm
+):
+    """A report stays between the reporter and the admins: no member reads the log."""
+    game = GameFactory(db_session, status="open", gm_id=TEST_GM_USER_ID)
+    game.players.append(regular_user)
+    GameEventFactory(db_session, game_id=game.id, action="alert", description="Un signalement")
+    db_session.commit()
+
+    detail = api_client.get(f"/api/v1/games/{game.slug}/", headers=player_headers).get_json()
+    mine = api_client.get("/api/v1/users/me/games/", headers=player_headers).get_json()
+    assert "events" not in detail
+    assert all("events" not in item for item in mine["items"])
+    events = api_client.get(f"/api/v1/games/{game.slug}/events/", headers=player_headers)
+    assert events.status_code == 403
+    gm_events = api_client.get(f"/api/v1/games/{game.slug}/events/", headers=gm)
+    assert [e["action"] for e in gm_events.get_json()] == ["alert"]
