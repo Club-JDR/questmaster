@@ -486,6 +486,36 @@ describe("GamePage", () => {
     ]);
   });
 
+  it("hands out no badges for a game without sessions, and says so", async () => {
+    login({ id: GM.id, is_gm: true });
+    current = gamePage({ sessions: [] });
+    const { wrapper } = await mountAt();
+
+    await wrapper.find("#archiveButton").trigger("click");
+    const toggle = wrapper
+      .findAll("label")
+      .find((label) => label.text() === "Distribuer les badges")
+      ?.find("input");
+
+    expect(toggle?.attributes("disabled")).toBeDefined();
+    expect(toggle?.attributes("aria-describedby")).toBe("no-badges");
+    expect(wrapper.find("#no-badges").text()).toContain("aucun badge ne sera distribué");
+  });
+
+  it("lets the GM hand out the badges of a game with sessions", async () => {
+    login({ id: GM.id, is_gm: true });
+    const { wrapper } = await mountAt();
+
+    await wrapper.find("#archiveButton").trigger("click");
+
+    expect(wrapper.find("#no-badges").exists()).toBe(false);
+    const toggle = wrapper
+      .findAll("label")
+      .find((label) => label.text() === "Distribuer les badges")
+      ?.find("input");
+    expect(toggle?.attributes("disabled")).toBeUndefined();
+  });
+
   it("offers the campaign's players after branching a one-shot", async () => {
     login({ id: GM.id, is_gm: true });
     pages["la-campagne"] = gamePage({ slug: "la-campagne", players: [PLAYER, GM] });

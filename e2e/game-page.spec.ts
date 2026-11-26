@@ -348,6 +348,22 @@ for (const theme of ["light", "dark"] as const) {
         await expectAccessible(page);
       });
 
+      test("the archive dialog of a game without sessions", async ({ page }) => {
+        // No scenario adds a session to it (the GM's campaign gets one meanwhile).
+        const { lastSeat } = seed().lifeGames;
+        await useTheme(page, theme);
+        await page.goto(`/annonces/${lastSeat.slug}/`);
+        await loaded(page);
+        await page.getByRole("button", { name: "Gérer l'annonce" }).click();
+        await page.getByRole("button", { name: "Archiver" }).click();
+        const dialog = page.getByRole("dialog", { name: "Partie terminée ?" });
+        await expect(dialog).toBeVisible();
+        // No badge to hand out, and the GM is told.
+        await expect(dialog.getByLabel("Distribuer les badges")).toBeDisabled();
+        await expect(dialog.getByText("aucun badge ne sera distribué")).toBeVisible();
+        await expectAccessible(page);
+      });
+
       test("the edition in place", async ({ page }) => {
         const { gmGame } = seed();
         await useTheme(page, theme);

@@ -2,7 +2,8 @@
 /**
  * Archive a game (or delete a draft). Archiving is final: the button waits
  * ten seconds and for the GM to confirm the sessions are right, and the
- * dialog warns when they do not match the announced length.
+ * dialog warns when they do not match the announced length. Without a session
+ * no badge is handed out (the API ignores the request): the option is off.
  */
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 
@@ -19,6 +20,7 @@ const WAIT_SECONDS = 10;
 const draft = computed(() => props.game.status === "draft");
 const count = computed(() => props.game.sessions.length);
 const warning = computed(() => archiveWarning(props.game.length, count.value));
+const noBadges = computed(() => count.value === 0);
 
 const awardTrophies = ref(false);
 const sessionsConfirmed = ref(false);
@@ -58,10 +60,26 @@ const s = computed(() => (count.value > 1 ? "s" : ""));
           <i class="ph ph-info" aria-hidden="true"></i>
           <span>Le salon et le rôle seront supprimés. En cas de doute, utilisez « Signaler ».</span>
         </div>
-        <label class="flex items-center gap-3 cursor-pointer p-2 rounded-lg hover:bg-base-200">
-          <input v-model="awardTrophies" class="toggle toggle-primary" type="checkbox" />
+        <label
+          class="flex items-center gap-3 p-2 rounded-lg"
+          :class="noBadges ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-base-200'"
+        >
+          <input
+            v-model="awardTrophies"
+            class="toggle toggle-primary"
+            type="checkbox"
+            :disabled="noBadges"
+            :aria-describedby="noBadges ? 'no-badges' : undefined"
+          />
           <span class="text-sm">Distribuer les badges</span>
         </label>
+        <div v-if="noBadges" id="no-badges" class="alert alert-warning py-1.5 px-2 text-xs">
+          <i class="ph ph-warning" aria-hidden="true"></i>
+          <span>
+            Aucune session renseignée : aucun badge ne sera distribué. Ajoutez les sessions jouées
+            avant d'archiver.
+          </span>
+        </div>
         <div class="rounded-lg border border-base-200 p-2 space-y-1.5">
           <p class="text-xs text-base-content/70 px-1">
             {{ count }} session{{ s }} renseignée{{ s }}.
