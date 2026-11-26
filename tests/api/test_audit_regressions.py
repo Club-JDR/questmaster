@@ -149,6 +149,7 @@ def test_a_game_s_activity_is_only_its_gm_s(
     assert [e["action"] for e in gm_events.get_json()] == ["alert"]
 
 
+PUBLIC_USER = {"id", "name", "avatar"}
 DISCORD_IDS = ("channel", "msg_id", "role")
 
 
@@ -183,3 +184,20 @@ def test_a_game_s_discord_ids_are_its_gm_s(api_client, published, player_headers
     gm_page = api_client.get(f"/api/v1/games/{slug}/page/", headers=gm).get_json()
     gm_detail = api_client.get(f"/api/v1/games/{slug}/", headers=gm).get_json()
     assert gm_page["channel"] == gm_detail["channel"] == "1180000000000000001"
+
+
+def test_members_see_each_other_s_public_fields(api_client, published, player_headers, admin_api):
+    """Posting right, inactivity date and username stay with the user and the admins."""
+    detail = api_client.get(f"/api/v1/games/{published.slug}/", headers=player_headers).get_json()
+    assert set(detail["gm"]) == PUBLIC_USER
+    assert all(set(player) == PUBLIC_USER for player in detail["players"])
+
+    other = api_client.get(f"/api/v1/users/{TEST_GM_USER_ID}/", headers=player_headers)
+    themselves = api_client.get(f"/api/v1/users/{TEST_REGULAR_USER_ID}/", headers=player_headers)
+    assert set(other.get_json()) == PUBLIC_USER
+    assert "can_post_games" in themselves.get_json()
+
+    client, headers = admin_api
+    edited = client.get(f"/api/v1/admin/games/{published.id}/", headers=headers).get_json()
+    assert "username" in edited["gm"]
+    assert all("can_post_games" in player for player in edited["players"])

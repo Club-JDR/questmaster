@@ -1618,7 +1618,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get user by ID */
+        /**
+         * Get user by ID
+         * @description In full for the user themselves and `users.view` holders; anyone else gets the public fields.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -1636,7 +1639,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["User"];
+                        "application/json": components["schemas"]["User"] | components["schemas"]["PublicUser"];
                     };
                 };
                 /** @description User not found */
@@ -2369,7 +2372,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["User"][];
+                        "application/json": components["schemas"]["PublicUser"][];
                     };
                 };
                 /** @description System not found */
@@ -2419,7 +2422,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["User"][];
+                        "application/json": components["schemas"]["PublicUser"][];
                     };
                 };
                 /** @description Missing or unrecognized role */
@@ -5994,12 +5997,12 @@ export interface components {
              */
             display_date: string;
         };
-        /** @description Game with nested relationships (no `player_ids`). Its Discord ids (`channel`, `msg_id`, `role`) are null but for its GM and the admins. */
+        /** @description Game with nested relationships (no `player_ids`), its GM and players as public users. Its Discord ids (`channel`, `msg_id`, `role`) are null but for its GM and the admins. */
         GameDetail: components["schemas"]["Game"] & {
-            gm?: components["schemas"]["User"];
+            gm?: components["schemas"]["PublicUser"];
             system?: components["schemas"]["System"];
             vtt?: components["schemas"]["Vtt"];
-            players?: components["schemas"]["User"][];
+            players?: components["schemas"]["PublicUser"][];
             sessions?: components["schemas"]["GameSession"][];
             special_event?: components["schemas"]["SpecialEvent"];
             /**
@@ -6952,8 +6955,10 @@ export interface components {
         AdminGameRow: components["schemas"]["Game"] & {
             gm: components["schemas"]["PublicUser"] | null;
         };
-        /** @description A game for the raw editor */
+        /** @description A game for the raw editor, its GM and players in full */
         AdminGame: components["schemas"]["GameDetail"] & {
+            gm: components["schemas"]["User"];
+            players: components["schemas"]["User"][];
             viewers: components["schemas"]["PublicUser"][];
         };
         /**

@@ -112,13 +112,13 @@ def get_system_run_history(id):
         id: System ID.
 
     Returns:
-        JSON array of user objects.
+        JSON array of public users.
 
     Raises:
         NotFoundError: If system does not exist.
     """
     users = system_service.get_run_history(id)
-    return jsonify([u.to_dict() for u in users])
+    return jsonify([u.to_public_dict() for u in users])
 
 
 @reference_data_bp.route("/systems/<int:id>/interests/", methods=["GET"])
@@ -130,7 +130,7 @@ def list_system_interests(id):
         role: "player" or "gm" (required).
 
     Returns:
-        JSON array of user objects.
+        JSON array of public users.
 
     Raises:
         NotFoundError: If system does not exist.
@@ -138,7 +138,7 @@ def list_system_interests(id):
     """
     role = request.args.get("role", "")
     interests = system_service.get_interested(id, role)
-    return jsonify([i.user.to_dict() for i in interests])
+    return jsonify([i.user.to_public_dict() for i in interests])
 
 
 @reference_data_bp.route("/systems/<int:id>/interests/", methods=["POST"])

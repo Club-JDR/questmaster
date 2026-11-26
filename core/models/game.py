@@ -155,11 +155,12 @@ class Game(db.Model):
         return [obj.to_dict() for obj in objects if hasattr(obj, "to_dict")]
 
     def _add_relationships_to_dict(self, data):
-        """Add relationship data to the dictionary."""
-        data["gm"] = self._serialize_relation(getattr(self, "gm", None))
+        """Add relationship data to the dictionary (the GM and players as public users)."""
+        gm = getattr(self, "gm", None)
+        data["gm"] = gm.to_public_dict() if gm is not None else None
         data["system"] = self._serialize_relation(getattr(self, "system", None))
         data["vtt"] = self._serialize_relation(getattr(self, "vtt", None))
-        data["players"] = self._serialize_relation_list(getattr(self, "players", []))
+        data["players"] = [player.to_public_dict() for player in getattr(self, "players", [])]
         data["sessions"] = self._serialize_relation_list(getattr(self, "sessions", []))
         data["special_event"] = self._serialize_relation(getattr(self, "special_event", None))
         # No ``events``: a game's activity (reports included) is its GM's and the admins'

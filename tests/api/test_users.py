@@ -2,6 +2,8 @@
 
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from core.exceptions import NotFoundError
 from tests.constants import TEST_ADMIN_USER_ID, TEST_GM_USER_ID, TEST_REGULAR_USER_ID
 from tests.factories import GameFactory
@@ -44,21 +46,39 @@ class TestGetCurrentUser:
 class TestGetUser:
     """Tests for GET /api/v1/users/<user_id>/."""
 
+    @patch("qm.api.users.load_current_user")
     @patch("qm.api.users.user_service")
-    def test_returns_user(self, mock_service, api_client, auth_headers_user):
-        """Returns a user by ID."""
-        user = MagicMock()
-        user.to_dict.return_value = {
-            "id": "123456789012345678",
-            "name": "Some User",
-            "username": "someuser",
-        }
+    def test_returns_someone_else_s_public_fields(
+        self, mock_service, current, api_client, auth_headers_user
+    ):
+        """Another member's profile: its public fields only."""
+        user = MagicMock(id="123456789012345678")
+        user.to_public_dict.return_value = {"id": user.id, "name": "Some User", "avatar": "a"}
         mock_service.get_by_id.return_value = user
+        current.return_value = MagicMock(id="1")
+        current.return_value.has_permission.return_value = False
 
         response = api_client.get("/api/v1/users/123456789012345678/", headers=auth_headers_user)
         assert response.status_code == 200
-        assert response.get_json()["name"] == "Some User"
+        assert response.get_json() == {"id": user.id, "name": "Some User", "avatar": "a"}
         mock_service.get_by_id.assert_called_once_with("123456789012345678")
+        current.return_value.has_permission.assert_called_once_with("users.view")
+
+    @pytest.mark.parametrize("own", [True, False])
+    @patch("qm.api.users.load_current_user")
+    @patch("qm.api.users.user_service")
+    def test_returns_the_user_in_full(
+        self, mock_service, current, api_client, auth_headers_user, own
+    ):
+        """In full for the user themselves and for ``users.view``."""
+        user = MagicMock(id="123456789012345678")
+        user.to_dict.return_value = {"id": user.id, "username": "someuser"}
+        mock_service.get_by_id.return_value = user
+        current.return_value = MagicMock(id=user.id if own else "1")
+        current.return_value.has_permission.return_value = not own
+
+        response = api_client.get("/api/v1/users/123456789012345678/", headers=auth_headers_user)
+        assert response.get_json()["username"] == "someuser"
 
     @patch("qm.api.users.user_service")
     def test_not_found(self, mock_service, api_client, auth_headers_user):

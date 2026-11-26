@@ -61,19 +61,22 @@ def search_users():
 @users_bp.route("/users/<user_id>/", methods=["GET"])
 @api_login_required
 def get_user(user_id):
-    """Get a user by ID.
+    """Get a user by ID: in full for themselves and ``users.view``, else its public fields.
 
     Args:
         user_id: Discord user ID.
 
     Returns:
-        JSON user object.
+        JSON ``User``, or ``PublicUser`` for someone else's profile.
 
     Raises:
         NotFoundError: If user does not exist.
     """
     user = user_service.get_by_id(user_id)
-    return jsonify(user.to_dict())
+    caller = load_current_user()
+    if caller.id == user.id or caller.has_permission("users.view"):
+        return jsonify(user.to_dict())
+    return jsonify(user.to_public_dict())
 
 
 @users_bp.route("/users/<user_id>/badges/", methods=["GET"])

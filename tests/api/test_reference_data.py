@@ -143,11 +143,11 @@ class TestGetSystemRunHistory:
 
     @patch("qm.api.reference_data.system_service")
     def test_returns_gm_history(self, mock_service, api_client, auth_headers_user):
-        """Returns serialised users who have GMed this system."""
+        """Returns the public fields of the users who have GMed this system."""
         from unittest.mock import MagicMock
 
         user = MagicMock()
-        user.to_dict.return_value = {"id": "1", "name": "Historic GM"}
+        user.to_public_dict.return_value = {"id": "1", "name": "Historic GM"}
         mock_service.get_run_history.return_value = [user]
 
         response = api_client.get("/api/v1/systems/1/run-history/", headers=auth_headers_user)
@@ -176,11 +176,11 @@ class TestListSystemInterests:
 
     @patch("qm.api.reference_data.system_service")
     def test_returns_interested_users(self, mock_service, api_client, auth_headers_user):
-        """Returns serialised users interested in the given role."""
+        """Returns the public fields of the users interested in the given role."""
         from unittest.mock import MagicMock
 
         interest = MagicMock()
-        interest.user.to_dict.return_value = {"id": "1", "name": "Interested Player"}
+        interest.user.to_public_dict.return_value = {"id": "1", "name": "Interested Player"}
         mock_service.get_interested.return_value = [interest]
 
         response = api_client.get(

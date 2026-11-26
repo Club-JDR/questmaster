@@ -28,10 +28,13 @@ def _admin_game(game) -> dict:
         game: Game instance.
 
     Returns:
-        The ``GameDetail`` fields and ``viewers`` (public users).
+        The ``GameDetail`` fields, its GM and players in full (username,
+        posting right) and ``viewers`` (public users).
     """
     return {
         **game_detail(game, game_service),
+        "gm": game.gm.to_dict() if game.gm else None,
+        "players": [player.to_dict() for player in game.players],
         "viewers": [v.user.to_public_dict() for v in game_service.list_viewers(game.id)],
     }
 

@@ -34,7 +34,8 @@ function toForm(user: Schemas["User"] | null) {
 
 const { id, row, form, busy, error, submit } = useAdminForm({
   parseId: (raw) => raw,
-  load: (userId) => apiGet("/users/{userId}/", { userId }),
+  // In full: this page is for `users.view` holders.
+  load: async (userId) => (await apiGet("/users/{userId}/", { userId })) as Schemas["User"],
   toForm,
   save: (userId, values: ReturnType<typeof toForm>) =>
     apiSend(

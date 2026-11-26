@@ -439,14 +439,15 @@ components:
 
     GameDetail:
       description: >-
-        Game with nested relationships (no `player_ids`). Its Discord ids
-        (`channel`, `msg_id`, `role`) are null but for its GM and the admins.
+        Game with nested relationships (no `player_ids`), its GM and players as
+        public users. Its Discord ids (`channel`, `msg_id`, `role`) are null but
+        for its GM and the admins.
       allOf:
         - $ref: "#/components/schemas/Game"
         - type: object
           properties:
             gm:
-              $ref: "#/components/schemas/User"
+              $ref: "#/components/schemas/PublicUser"
             system:
               $ref: "#/components/schemas/System"
             vtt:
@@ -454,7 +455,7 @@ components:
             players:
               type: array
               items:
-                $ref: "#/components/schemas/User"
+                $ref: "#/components/schemas/PublicUser"
             sessions:
               type: array
               items:
@@ -1595,12 +1596,18 @@ components:
         gm: {id: "234567890123456789", name: Notsag, avatar: /static/img/avatar.webp}
 
     AdminGame:
-      description: A game for the raw editor
+      description: A game for the raw editor, its GM and players in full
       allOf:
         - $ref: "#/components/schemas/GameDetail"
         - type: object
-          required: [viewers]
+          required: [gm, players, viewers]
           properties:
+            gm:
+              $ref: "#/components/schemas/User"
+            players:
+              type: array
+              items:
+                $ref: "#/components/schemas/User"
             viewers:
               type: array
               items:
@@ -4364,6 +4371,9 @@ paths:
   /users/{userId}/:
     get:
       summary: Get user by ID
+      description: >-
+        In full for the user themselves and `users.view` holders; anyone else
+        gets the public fields.
       tags: [Users]
       parameters:
         - in: path
@@ -4377,7 +4387,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/User"
+                oneOf:
+                  - $ref: "#/components/schemas/User"
+                  - $ref: "#/components/schemas/PublicUser"
         "404":
           description: User not found
     patch:
@@ -4843,7 +4855,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/User"
+                  $ref: "#/components/schemas/PublicUser"
         "404":
           description: System not found
 
@@ -4874,7 +4886,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/User"
+                  $ref: "#/components/schemas/PublicUser"
         "400":
           description: Missing or unrecognized role
         "404":
