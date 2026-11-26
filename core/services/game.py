@@ -381,20 +381,23 @@ class GameService:
 
     @staticmethod
     def _validate_img_url(url: str | None) -> None:
-        """Ensure a game's cover image URL, if set, is a well-formed http(s) URL.
+        """Ensure a game's cover image URL, if set, is a well-formed https URL.
+
+        Every visitor's browser loads it: never over plain http, which anyone on
+        the way could read or swap.
 
         Args:
             url: URL to validate, or None/empty (always valid).
 
         Raises:
-            ValidationError: If set but not an absolute http(s) URL.
+            ValidationError: If set but not an absolute https URL.
         """
         if not url:
             return
         parsed = urlparse(url)
-        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        if parsed.scheme != "https" or not parsed.netloc:
             raise ValidationError(
-                "img must be an absolute http(s) URL.",
+                "img must be an absolute https URL.",
                 field="img",
                 details={"value": url},
             )

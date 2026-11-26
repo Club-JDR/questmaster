@@ -5910,7 +5910,10 @@ export interface components {
             } | null;
             ambience?: ("chill" | "serious" | "comic" | "epic")[] | null;
             complement?: string | null;
-            /** Format: uri */
+            /**
+             * Format: uri
+             * @description Cover image, an https URL
+             */
             img: string | null;
             /** @description Discord channel id (once published) */
             channel?: string | null;

@@ -321,6 +321,7 @@ components:
         img:
           type: [string, "null"]
           format: uri
+          description: Cover image, an https URL
         channel:
           type: [string, "null"]
           description: Discord channel id (once published)

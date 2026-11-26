@@ -295,6 +295,16 @@ class TestGameService:
             game_service.create(data, admin_user.id)
         assert exc_info.value.field == "img"
 
+    @pytest.mark.parametrize(
+        "url", ["http://i.imgur.com/a.png", "javascript:alert(1)", "https://"]
+    )
+    def test_cover_image_over_https_only(self, url):
+        """Every visitor loads the cover: never over plain http."""
+        with pytest.raises(ValidationError) as exc_info:
+            GameService._validate_img_url(url)
+        assert exc_info.value.field == "img"
+        GameService._validate_img_url("https://i.imgur.com/a.webp")
+
     def test_publish_blocked_gm_raises(self, db_session, admin_user, default_system, game_service):
         """Publishing is blocked when the game's GM has been flagged."""
         game = GameFactory(
