@@ -4393,7 +4393,7 @@ paths:
         "404":
           description: User not found
     patch:
-      summary: Edit a member (`users.view`)
+      summary: Edit a member (`users.manage`)
       description: Display name, posting right, "no longer a player" date.
       tags: [Users]
       parameters:
@@ -5983,7 +5983,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
-  # ---- Users administration (users.view) ----
+  # ---- Users administration (users.view; editing: users.manage) ----
   /users/:
     get:
       summary: List members (`users.view`)

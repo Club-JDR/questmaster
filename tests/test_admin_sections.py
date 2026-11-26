@@ -27,8 +27,9 @@ def test_every_section_is_gated_by_a_known_capability():
 def test_every_capability_opens_a_section():
     """A grantable capability no section uses would grant nothing."""
     used = {section["permission"] for section in _sections()}
-    # site.publish widens site.edit's pages (publishing, deleting): no section of its own.
-    assert PERMISSION_KEYS - used == {"site.publish"}
+    # site.publish widens site.edit's pages (publishing, deleting), users.manage users.view's
+    # (editing a member): no section of their own.
+    assert PERMISSION_KEYS - used == {"site.publish", "users.manage"}
 
 
 def test_every_section_is_a_front_page():

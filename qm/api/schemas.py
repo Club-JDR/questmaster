@@ -440,7 +440,7 @@ class CategorySettingsSchema(Schema):
 
 
 class AdminUserSchema(Schema):
-    """Body of ``PATCH /users/<id>/`` (``users.view``)."""
+    """Body of ``PATCH /users/<id>/`` (``users.manage``)."""
 
     class Meta:
         """Ignore unknown keys (roles, username and avatar come from Discord)."""

@@ -1657,7 +1657,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Edit a member (`users.view`)
+         * Edit a member (`users.manage`)
          * @description Display name, posting right, "no longer a player" date.
          */
         patch: {

@@ -1,7 +1,7 @@
 """User endpoints for the QuestMaster API (profiles, my games, my preferences).
 
-The user administration (list, edit, a member's games) is gated by
-``users.view``, as its admin page.
+The user administration is gated by ``users.view`` (the list, a member's
+profile and games), and editing a member by ``users.manage``.
 """
 
 from flask import Blueprint, g, jsonify, request
@@ -260,7 +260,7 @@ def get_my_game_form_defaults():
 
 
 # ---------------------------------------------------------------------------
-# Administration (users.view)
+# Administration (users.view, users.manage)
 # ---------------------------------------------------------------------------
 
 
@@ -286,9 +286,9 @@ def list_users():
 
 
 @users_bp.route("/users/<user_id>/", methods=["PATCH"])
-@api_permission_required("users.view")
+@api_permission_required("users.manage")
 def update_user(user_id):
-    """Edit a member's display name, posting right or "no longer a player" date.
+    """Edit a member's display name, posting right or "no longer a player" date (``users.manage``).
 
     Args:
         user_id: Discord user ID.

@@ -37,7 +37,7 @@ unlocks a section for a delegated user (— = admins only).
 | Parties | Événements | `/admin/special-events/` | `special_event.manage` | CRUD for special (themed) events; view an event's games, drafts included |
 | Parties | Systèmes | `/admin/systems/` | `system.manage` | CRUD for RPG systems (icon picked from the media library) |
 | Parties | VTTs | `/admin/vtts/` | `vtt.manage` | CRUD for virtual tabletops (icon picked from the media library) |
-| Communauté | Utilisateurs | `/admin/users/` | `users.view` | List users (searched by the API); edit display name, activity status and posting right; every user action (games, badges, moderation, [view-as](#view-as-user-impersonation)) from the edit page |
+| Communauté | Utilisateurs | `/admin/users/` | `users.view` | List users (searched by the API); edit display name, activity status and posting right (`users.manage`); every user action (games, badges, moderation, [view-as](#view-as-user-impersonation)) from the edit page |
 | Communauté | Modération | `/admin/infractions/` | `moderation.manage` | Moderation log (notes, reminders, warnings), searched and filterable by severity; per-user history and new entries ( dates in Paris time) |
 | Communauté | Badges | `/admin/trophies/` | `trophy.manage` | CRUD for trophy **definitions**; a user's badges at `/admin/users/<id>/trophies` |
 | Discord | Catégories (salons) | `/admin/channels/` | `channel.manage` | Manage Discord channel categories — create, auto-provision, reconcile sizes (see below) |

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
- * Edit a member (`/admin/users/<id>/edit`, `users.view`): display name, the
- * date they stopped playing, the right to post games; and every other admin
- * page about them. A Discord id stays a string.
+ * A member (`/admin/users/<id>/edit`, `users.view`): display name, the date
+ * they stopped playing, the right to post games, edited with `users.manage`
+ * (read-only otherwise); and every other admin page about them. A Discord id
+ * stays a string.
  */
 import { computed } from "vue";
 
@@ -23,6 +24,7 @@ const LIST = "/admin/users/";
 
 const { session } = useSession();
 const moderator = computed(() => canOpen(session.user as Schemas["User"] | null, "moderation.manage"));
+const editor = computed(() => canOpen(session.user as Schemas["User"] | null, "users.manage"));
 
 function toForm(user: Schemas["User"] | null) {
   return {
@@ -55,7 +57,7 @@ const { id, row, form, busy, error, submit } = useAdminForm({
 </script>
 
 <template>
-  <AdminPageHeader title="Éditer un utilisateur" icon="ph-user" />
+  <AdminPageHeader :title="editor ? 'Éditer un utilisateur' : 'Utilisateur'" icon="ph-user" />
   <LoadStatus
     :state="row.state.value"
     :skeleton="row.data.value ? undefined : 'form'"
@@ -63,8 +65,12 @@ const { id, row, form, busy, error, submit } = useAdminForm({
     failed="Impossible de charger l'utilisateur."
   />
   <form v-if="row.state.value === 'ready' && id !== null" class="space-y-4 max-w-xl" @submit.prevent="submit">
+    <p v-if="!editor" role="status" class="alert alert-info text-sm">
+      <i class="ph ph-lock-simple" aria-hidden="true"></i>
+      <span>Modifier un utilisateur est réservé aux personnes ayant le droit « Modifier les utilisateurs ».</span>
+    </p>
     <div class="card bg-base-100 shadow-md">
-      <div class="card-body space-y-3">
+      <fieldset :disabled="!editor" class="card-body space-y-3">
         <div class="flex flex-col gap-1">
           <label for="discord_id" :class="LABEL">Discord ID</label>
           <input id="discord_id" type="text" class="input input-bordered w-full font-mono" :value="id" readonly />
@@ -94,7 +100,7 @@ const { id, row, form, busy, error, submit } = useAdminForm({
           />
         </div>
         <div class="form-control">
-          <label for="can_post_games" class="label cursor-pointer justify-start gap-3">
+          <label for="can_post_games" class="label justify-start gap-3" :class="{ 'cursor-pointer': editor }">
             <input id="can_post_games" v-model="form.canPostGames" type="checkbox" class="checkbox checkbox-primary" />
             <span :class="LABEL" class="mb-0"
               >Autorisé·e à poster des annonces
@@ -104,7 +110,9 @@ const { id, row, form, busy, error, submit } = useAdminForm({
             >
           </label>
         </div>
-        <div class="flex gap-2 pt-2 flex-wrap">
+      </fieldset>
+      <div class="card-body pt-0">
+        <div class="flex gap-2 flex-wrap">
           <RouterLink :to="`/admin/users/${id}/games`" class="btn btn-ghost btn-sm gap-1">
             <i class="ph ph-scroll" aria-hidden="true"></i> Voir les annonces
           </RouterLink>
@@ -118,6 +126,6 @@ const { id, row, form, busy, error, submit } = useAdminForm({
         </div>
       </div>
     </div>
-    <AdminFormFooter :error="error" :busy="busy" :cancel="LIST" />
+    <AdminFormFooter v-if="editor" :error="error" :busy="busy" :cancel="LIST" />
   </form>
 </template>

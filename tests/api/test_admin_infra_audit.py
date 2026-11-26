@@ -178,7 +178,8 @@ class TestOutboxTasks:
 
 
 class TestUsersAdministration:
-    """``GET /users/``, ``PATCH /users/<id>/``, ``GET /users/<id>/games/`` (``users.view``)."""
+    """``GET /users/``, ``GET /users/<id>/games/`` (``users.view``), ``PATCH /users/<id>/``
+    (``users.manage``)."""
 
     def test_list_with_search(self, admin_api, db_session):
         client, headers = admin_api
@@ -228,6 +229,21 @@ class TestUsersAdministration:
     def test_delegated_user(self, api_client, player_headers, db_session):
         PermissionService().grant("users.view", "user", TEST_REGULAR_USER_ID)
         assert api_client.get("/api/v1/users/", headers=player_headers).status_code == 200
+
+    def test_viewing_is_not_editing(self, api_client, player_headers, db_session):
+        """``users.view`` alone cannot give anyone, themselves included, the posting right."""
+        user = UserFactory(db_session)
+        user.can_post_games = False
+        db_session.commit()
+        PermissionService().grant("users.view", "user", TEST_REGULAR_USER_ID)
+        url = f"/api/v1/users/{user.id}/"
+        body = {"can_post_games": True}
+
+        refused = api_client.patch(url, json=body, headers=player_headers)
+        assert refused.status_code == 403
+        assert refused.get_json()["details"]["permission"] == "users.manage"
+        PermissionService().grant("users.manage", "user", TEST_REGULAR_USER_ID)
+        assert api_client.patch(url, json=body, headers=player_headers).status_code == 200
 
     def test_requires_permission(self, api_client, player_headers):
         response = api_client.patch(

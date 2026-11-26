@@ -95,6 +95,19 @@ describe("the users list", () => {
 });
 
 describe("the user form", () => {
+  beforeEach(() => {
+    session.user = { id: "1", is_admin: false, permissions: ["users.view", "users.manage"] };
+  });
+
+  it("only shows a member without the right to edit them", async () => {
+    session.user = { id: "1", is_admin: false, permissions: ["users.view"] };
+    const { wrapper } = await mountAdmin(ROUTES, `/admin/users/${ALICE.id}/edit`);
+    expect(wrapper.text()).toContain("réservé aux personnes ayant le droit « Modifier les utilisateurs »");
+    expect(wrapper.get("fieldset").attributes("disabled")).toBeDefined();
+    expect(wrapper.find('button[type="submit"]').exists()).toBe(false);
+    expect(wrapper.find(`a[href="/admin/users/${ALICE.id}/games"]`).exists()).toBe(true);
+  });
+
   it("edits a member, the date typed in Paris time and sent as an instant", async () => {
     const { wrapper, router } = await mountAdmin(ROUTES, `/admin/users/${ALICE.id}/edit`);
     expect(apiGet).toHaveBeenCalledWith("/users/{userId}/", { userId: ALICE.id });

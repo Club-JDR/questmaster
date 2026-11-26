@@ -26,6 +26,7 @@ class Permission:
 
 PERMISSIONS: list[Permission] = [
     Permission("users.view", "Consulter les utilisateurs", "admin.list_users"),
+    Permission("users.manage", "Modifier les utilisateurs", "admin.list_users"),
     Permission("vtt.manage", "Gérer les VTTs", "admin.list_vtts"),
     Permission("system.manage", "Gérer les systèmes", "admin.list_systems"),
     Permission("trophy.manage", "Gérer les badges", "admin.list_trophies"),
