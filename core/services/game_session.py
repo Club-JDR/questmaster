@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from config.constants import (
+    CALENDAR_RANGE_MAX_DAYS,
     HUMAN_TIMEFORMAT,
     MAX_SESSION_DURATION_HOURS,
     SESSION_REMINDER_HORIZON_HOURS,
@@ -310,13 +311,29 @@ class GameSessionService:
     def find_in_range(self, start: datetime, end: datetime) -> list[GameSession]:
         """Find the sessions that start within a date range, whenever they end.
 
+        The range is the public calendar's: at most ``CALENDAR_RANGE_MAX_DAYS``,
+        so that an anonymous request cannot ask for the whole history at once.
+
         Args:
             start: Range start datetime (inclusive).
             end: Range end datetime (exclusive).
 
         Returns:
             List of GameSession instances starting in the range.
+
+        Raises:
+            ValidationError: If the range ends before it starts, or is too wide
+                (``RANGE_TOO_WIDE``).
         """
+        if end < start:
+            raise ValidationError("The range ends before it starts.", field="end")
+        if end - start > timedelta(days=CALENDAR_RANGE_MAX_DAYS):
+            raise ValidationError(
+                "The range is too wide.",
+                field="end",
+                code="RANGE_TOO_WIDE",
+                details={"max_days": CALENDAR_RANGE_MAX_DAYS},
+            )
         return self.repo.find_in_range(start, end)
 
     @staticmethod

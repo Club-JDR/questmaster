@@ -3,6 +3,8 @@
 from datetime import datetime
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 
 def _club_stats(**breakdown):
     """A minimal StatsService.get_club_stats() result."""
@@ -151,6 +153,24 @@ class TestGetCalendarEvents:
             "/api/v1/calendar/events/?start=2026-01-01", headers=auth_headers_user
         )
         assert response.status_code == 400
+
+    @pytest.mark.parametrize(
+        ("start", "end", "code"),
+        [
+            ("2026-01-01", "2026-03-05", "RANGE_TOO_WIDE"),
+            ("2000-01-01", "9999-12-31", "RANGE_TOO_WIDE"),
+            ("2026-02-01", "2026-01-01", "VALIDATION_ERROR"),
+        ],
+    )
+    def test_range_is_bounded(self, api_client, start, end, code):
+        """An anonymous request cannot ask for the whole history at once."""
+        response = api_client.get(f"/api/v1/calendar/events/?start={start}&end={end}")
+        assert (response.status_code, response.get_json()["code"]) == (400, code)
+
+    def test_a_month_grid_s_range_is_answered(self, api_client, db_session):
+        """Six weeks, the widest range the month grid asks for."""
+        response = api_client.get("/api/v1/calendar/events/?start=2026-01-26&end=2026-03-09")
+        assert response.status_code == 200
 
     def test_invalid_date_returns_400(self, api_client, auth_headers_user):
         """Invalid date format returns 400."""

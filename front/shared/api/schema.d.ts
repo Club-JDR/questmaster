@@ -2041,7 +2041,7 @@ export interface paths {
                         "application/json": components["schemas"]["CalendarEvent"][];
                     };
                 };
-                /** @description Missing or invalid date parameters */
+                /** @description Missing or invalid date parameters, or a range wider than 62 days (`RANGE_TOO_WIDE`) */
                 400: {
                     headers: {
                         [name: string]: unknown;

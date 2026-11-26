@@ -358,3 +358,6 @@ API_LOGIN_REFUSED_MAX_AGE_SECONDS = 60
 # Vue forms' inputs say the same).
 PARTY_SIZE_MAX = 99
 SESSION_LENGTH_MAX = 24
+
+# Widest range the public calendar answers (a month grid shows six weeks at most).
+CALENDAR_RANGE_MAX_DAYS = 62

@@ -80,7 +80,8 @@ def get_calendar_events():
         JSON array of calendar event objects.
 
     Raises:
-        ValidationError: If start or end is missing or invalid.
+        ValidationError: If start or end is missing or invalid, or the range is
+            wider than ``CALENDAR_RANGE_MAX_DAYS`` (``RANGE_TOO_WIDE``).
     """
     start_str = request.args.get("start")
     end_str = request.args.get("end")
