@@ -68,6 +68,15 @@ export default defineNuxtConfig({
   },
 
   routeRules: {
+    // Every answer: no framing by another site, no MIME sniffing, no full URL in the
+    // Referer. No script-src: Nuxt inlines its own bootstrap script in each page.
+    "/**": {
+      headers: {
+        "content-security-policy": "frame-ancestors 'self'; base-uri 'self'; object-src 'none'",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+      },
+    },
     // Fingerprinted build files never change.
     "/_nuxt/**": { headers: { "cache-control": "public, max-age=31536000, immutable" } },
   },

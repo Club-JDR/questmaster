@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Light/dark switch: the `theme` key in localStorage (read by index.html before
+ * Light/dark switch: the `theme` key in localStorage (read by /theme.js before
  * the first paint), `data-theme` on <html>.
  */
 import { ref } from "vue";

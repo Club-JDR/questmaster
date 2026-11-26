@@ -7,10 +7,11 @@ map $http_x_forwarded_proto $qm_proto {
   ""      $scheme;
 }
 
-# No page is framed by another site, but the embeddable calendar.
+# Scripts from QuestMaster only (no inline script: the theme is /theme.js). No page
+# is framed by another site, but the embeddable calendar.
 map $uri $qm_csp {
-  default                  "frame-ancestors 'self'; base-uri 'self'; object-src 'none'";
-  "~^/calendrier/widget(/|$)" "base-uri 'self'; object-src 'none'";
+  default                  "script-src 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'";
+  "~^/calendrier/widget(/|$)" "script-src 'self'; base-uri 'self'; object-src 'none'";
 }
 
 server {
