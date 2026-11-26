@@ -119,7 +119,13 @@ LIFE_GAMES = {
     "toBranch": ("e2e-campagne-a-brancher", "E2E Campagne à brancher", "campaign", 50),
     "toArchive": ("e2e-campagne-a-archiver", "E2E Campagne à archiver", "campaign", -7),
     "hiddenDraft": ("e2e-brouillon-cache", "E2E Brouillon caché", "oneshot", 90),
+    "adminRoster": ("e2e-roster-admin", "E2E Liste de l'admin", "oneshot", 120),
+    "adminEdit": ("e2e-edition-admin", "E2E Édition de l'admin", "oneshot", 125),
+    "watched": ("e2e-partie-suivie", "E2E Partie suivie", "oneshot", 130),
+    "toSchedule": ("e2e-sessions-a-planifier", "E2E Sessions à planifier", "campaign", 140),
 }
+# The VTT of the open game: the game list filters on it, an admin may not delete it.
+VTT_NAME = "E2E VTT"
 # Systems, VTTs and events the admin scenarios create (e2e/admin.spec.ts), deleted on each seed.
 ADMIN_ROW_PREFIX = "E2E Admin "
 # Redirections the admin site scenario creates (their source path), deleted on each seed.
@@ -370,7 +376,7 @@ def _reset_life_game(system: System, key: str) -> Game:
     """One of the roster and lifecycle scenarios' games, back as seeded.
 
     Open (a draft for ``hiddenDraft``), no session (one past for ``toArchive``), no
-    spectator; the campaigns have the player, the one-shots nobody. ``sameEvening`` is
+    spectator; the campaigns have the player (but ``toSchedule``), the one-shots nobody. ``sameEvening`` is
     open to spectators.
     """
     slug, name, game_type, days = LIFE_GAMES[key]
@@ -380,16 +386,18 @@ def _reset_life_game(system: System, key: str) -> Game:
         db.session.add(game)
     campaign = game_type == "campaign"
     game.name, game.type, game.date = name, game_type, _evening(days)
-    game.length = "3 sessions" if campaign else "3h"
+    game.length = "3 sessions" if campaign else "1 session"  # the form's values
     game.frequency = "weekly" if campaign else None
     game.characters = "with_gm" if campaign else "pregen"
     game.description = f"{name} : partie de test (suite E2E)."
+    game.restriction_tags = None  # the admin edition scenario sets themes
     game.session_length = Decimal("3.0")
     game.party_size = 1 if key == "lastSeat" else 4
     game.status = "draft" if key == "hiddenDraft" else "open"
     game.open_to_viewers = key == "sameEvening"
     game.trophies_awarded = False
-    game.players = [db.session.get(User, PLAYER["id"])] if campaign else []
+    with_player = campaign and key != "toSchedule"
+    game.players = [db.session.get(User, PLAYER["id"])] if with_player else []
     db.session.flush()
     db.session.query(GameViewer).filter_by(game_id=game.id).delete(synchronize_session=False)
     for session in list(game.sessions):
@@ -458,6 +466,12 @@ def _ensure_open_game(system: System) -> Game:
         game.players.append(db.session.get(User, PLAYER["id"]))
         db.session.add(game)
     game.date = _evening(OPEN_GAME_DAYS)
+    vtt = db.session.query(Vtt).filter_by(name=VTT_NAME).first()
+    if vtt is None:
+        vtt = Vtt(name=VTT_NAME)
+        db.session.add(vtt)
+        db.session.flush()
+    game.vtt_id = vtt.id
     return game
 
 

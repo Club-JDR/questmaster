@@ -23,7 +23,7 @@ export interface Seed {
   event: { id: number; name: string };
   system: { id: number; name: string };
   game: { slug: string; name: string };
-  /** Open, a month ahead, outside the event; the player is registered. */
+  /** Open, a month ahead, outside the event, on the `E2E VTT`; the player is registered. */
   openGame: { slug: string; name: string };
   /** The GM's open campaign, no player nor session, reset on each seed (game page). */
   gmGame: { slug: string; name: string };
@@ -47,7 +47,15 @@ export interface Seed {
   volunteer: { id: string; name: string };
   /** The games the roster and lifecycle scenarios change (game-life.spec.ts), reset on each seed. */
   lifeGames: Record<
-    "sameEvening" | "lastSeat" | "toBranch" | "toArchive" | "hiddenDraft",
+    | "sameEvening"
+    | "lastSeat"
+    | "toBranch"
+    | "toArchive"
+    | "hiddenDraft"
+    | "adminRoster"
+    | "adminEdit"
+    | "watched"
+    | "toSchedule",
     { slug: string; name: string }
   >;
 }

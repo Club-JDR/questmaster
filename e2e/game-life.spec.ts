@@ -2,7 +2,9 @@
  * What changes a game's roster and its life, through the pages: the last seat,
  * a sign-up refused for a double-booked evening, a spectator, a clone, a
  * one-shot branched off a campaign with its players carried over, a draft
- * deleted, a campaign archived with its badges. Each works on its own game
+ * deleted, a campaign archived with its badges; sessions refused then
+ * scheduled, a sign-up seen on coming back to the tab, an admin editing a GM's
+ * game and its roster, a session added to an agenda. Each works on its own game
  * (`lifeGames`, reset by each seed); what it creates is named `E2E Annonce …`
  * and deleted by the seed. The Discord side of these is in discord.spec.ts.
  */
@@ -161,7 +163,8 @@ test.describe("a GM", () => {
     await page.getByRole("button", { name: "Créer le one-shot" }).click();
 
     const dialog = page.getByRole("dialog", { name: "Reporter les joueur·euses" });
-    await expect(dialog).toBeVisible();
+    // After the creation, the silent opening and the game page's load: slow on a loaded stack.
+    await expect(dialog).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
     await expect(dialog.getByRole("checkbox", { name: player.name })).toBeChecked();
     await expectAccessible(page);
@@ -201,4 +204,135 @@ test.describe("a GM", () => {
     await page.goto(`/badges/?user_id=${gm.id}`);
     await expect(badge(page, "Badge Campagne GM")).toContainText("×3");
   });
+});
+
+test.describe("a GM's sessions", () => {
+  test.use({ asGm: true });
+
+  test("refuses an overlapping session and an impossible length, then schedules the next", async ({
+    page,
+  }) => {
+    await openGame(page, seed().lifeGames.toSchedule.slug);
+    await page.getByRole("button", { name: "Ajouter une session" }).click();
+    const form = page.getByRole("form", { name: "Ajouter une session" });
+    const fill = async (date: string, start: string, duration: string) => {
+      await form.getByLabel("Date").fill(date);
+      await form.getByLabel("Début").fill(start);
+      await form.getByLabel("Durée").fill(duration);
+    };
+    await fill("2099-05-10", "20:30", "2h");
+    await form.getByRole("button", { name: "Ajouter" }).click();
+    await status(page, "Session ajoutée.");
+
+    await fill("2099-05-10", "21:00", "2h");
+    await expect(form.getByText("Cette session chevauche une autre session de la partie.")).toBeVisible();
+    await form.getByRole("button", { name: "Ajouter" }).click();
+    await expect(form.getByLabel("Date")).toBeFocused();
+    await expect(page.getByRole("button", { name: "Supprimer la session 2" })).toHaveCount(0);
+
+    await fill("2099-05-11", "20:30", "30h");
+    await expect(form.getByText("Dates de session invalides")).toBeVisible();
+    await expectAccessible(page);
+
+    await fill("2099-05-17", "20:30", "2h");
+    await form.getByRole("button", { name: "Ajouter" }).click();
+    await expect(page.getByRole("button", { name: "Supprimer la session 2" })).toBeVisible();
+  });
+
+  test("sees a sign-up made meanwhile once back on the tab", async ({ page, browser }) => {
+    test.slow(); // the sign-up button waits 10 seconds
+    const { lifeGames, player } = seed();
+    const { slug } = lifeGames.watched;
+    await openGame(page, slug);
+    const roster = page.getByRole("region", { name: "Joueur·euses" });
+    await expect(roster).not.toContainText(player.name);
+
+    await inBrowserOf(browser, "player", async (other) => {
+      await openGame(other, slug);
+      await signUp(other);
+      await status(other, "Vous êtes inscrit·e.");
+    });
+    await expect(roster).not.toContainText(player.name); // no periodic reload on a game page
+
+    // The GM goes to another tab, then comes back.
+    await page.evaluate(() => {
+      const turn = (hidden: boolean) => {
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+        document.dispatchEvent(new Event("visibilitychange"));
+      };
+      turn(true);
+      turn(false);
+    });
+    await expect(roster).toContainText(player.name);
+  });
+});
+
+test.describe("an admin, on a GM's game", () => {
+  test.use({ asAdmin: true });
+
+  test("edits it in place", async ({ page }) => {
+    const { slug, name } = seed().lifeGames.adminEdit;
+    await openGame(page, slug);
+    await expect(page.getByRole("button", { name: "Gérer l'annonce" })).toBeVisible();
+    await page.getByRole("switch", { name: "Édition" }).click();
+    await expect(page.locator(".CodeMirror").first()).toBeVisible();
+    const theme = `phare-${Date.now().toString(36)}`; // a change, whatever a former run left
+    await page.getByLabel("Thèmes").fill(`brume, ${theme}`);
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+
+    // Said once saved, the edition closed and the game reloaded: slow on a loaded stack.
+    await expect(page.getByRole("status").filter({ hasText: "Annonce modifiée." })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+    await expect(page.getByText(theme).first()).toBeVisible();
+  });
+
+  test("adds a player from the raw editor, then removes them", async ({ page }) => {
+    const { lifeGames, volunteer } = seed();
+    const { slug, name } = lifeGames.adminRoster;
+    await page.goto(`/admin/games/?q=${slug}`);
+    await loaded(page);
+    await page.getByRole("link", { name: `Éditer ${name}` }).click();
+    await loaded(page);
+    await expect(page.getByLabel("Slug")).toHaveValue(slug);
+
+    await page.getByLabel("Joueur·euse à ajouter (nom ou ID Discord)").fill(volunteer.id);
+    await page.getByRole("button", { name: "Ajouter" }).click();
+    await expect(page.getByText("Joueur·euse ajouté·e.")).toBeVisible();
+    await expect(page.getByText("Joueur·euses (1)")).toBeVisible();
+    await expectAccessible(page);
+
+    await page.getByRole("button", { name: `Retirer ${volunteer.name} de la partie` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Retirer" }).click();
+    await expect(page.getByText("Joueur·euse retiré·e.")).toBeVisible();
+    await expect(page.getByText("Joueur·euses (0)")).toBeVisible();
+
+    await openGame(page, slug);
+    await expect(page.getByRole("region", { name: "Joueur·euses" })).not.toContainText(volunteer.name);
+  });
+});
+
+test("a visitor adds a session to their agenda", async ({ page }) => {
+  const { game } = seed();
+  await openGame(page, game.slug);
+  await page.getByLabel("Ajouter la session 1 à mon agenda").click();
+
+  const google = page.getByRole("link", { name: /Google Agenda/ });
+  await expect(google).toBeVisible();
+  const googleUrl = new URL((await google.getAttribute("href"))!);
+  expect(googleUrl.hostname).toBe("calendar.google.com");
+  expect(googleUrl.searchParams.get("text")).toContain(game.name);
+  expect(googleUrl.searchParams.get("dates")).toMatch(/^\d{8}T\d{6}Z\/\d{8}T\d{6}Z$/);
+  const outlook = new URL((await page.getByRole("link", { name: /Outlook\.com/ }).getAttribute("href"))!);
+  expect(outlook.hostname).toBe("outlook.live.com");
+  expect(outlook.searchParams.get("subject")).toContain(game.name);
+
+  const ics = page.getByRole("link", { name: /Fichier \.ics/ });
+  await expect(ics).toHaveAttribute("download", "session.ics");
+  const file = decodeURIComponent((await ics.getAttribute("href"))!.split(",")[1]);
+  expect(file).toContain("BEGIN:VEVENT");
+  expect(file).toContain(`/annonces/${game.slug}/`);
+  expect(file).toMatch(/DTSTART:\d{8}T\d{6}Z/);
+  await expectAccessible(page);
 });

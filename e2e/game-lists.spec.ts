@@ -1,6 +1,7 @@
 /**
  * The game lists on the Vue front: every announcement, a special event's,
- * "Mes parties" and "Mes annonces". Public lists stay public; each state is
+ * "Mes parties" and "Mes annonces", the search's filters (a GM's drafts
+ * included). Public lists stay public; each state is
  * checked against WCAG 2.2 AA in both themes.
  */
 import { expect, expectAccessible, seed, test, useTheme, type Page } from "./fixtures";
@@ -35,6 +36,47 @@ test.describe("anonymous visitor", () => {
     await page.reload();
     await expect(page.getByRole("textbox", { name: "Nom de l'annonce" })).toHaveValue("E2E Partie");
     await expect(card(page, game.slug)).toBeVisible();
+  });
+
+  test("narrows the list by VTT, type and public, through the URL", async ({ page }) => {
+    const { openGame, lifeGames } = seed();
+    const campaign = lifeGames.toBranch.slug;
+    const toggle = (group: string, label: string) =>
+      page.getByRole("group", { name: group }).getByText(label, { exact: true }).click();
+    const search = async (change: () => Promise<void>) => {
+      await page.goto("/annonces/");
+      await loaded(page);
+      await page.getByText("Recherche avancée").click();
+      await change();
+      await page.getByRole("button", { name: "Rechercher" }).click();
+      await loaded(page);
+    };
+
+    await search(async () => {
+      await page.getByRole("combobox", { name: "VTT" }).selectOption({ label: "E2E VTT" });
+    });
+    await expect(page).toHaveURL(/vtt=\d+/);
+    await expect(card(page, openGame.slug)).toBeVisible();
+    await expect(card(page, campaign)).toHaveCount(0);
+
+    await search(() => toggle("Type", "One-shots"));
+    await expect(card(page, campaign)).toBeVisible();
+    await expect(card(page, openGame.slug)).toHaveCount(0);
+
+    await search(async () => {
+      await toggle("Public", "Tout public");
+      await toggle("Public", "18+");
+    });
+    await expect(page).toHaveURL(/\?16%2B=on$/); // only the ticked public
+    await expect(card(page, openGame.slug)).toBeVisible(); // 16+
+    await expect(card(page, campaign)).toHaveCount(0);
+    // The URL holds the search: reloaded, the same filters.
+    await page.reload();
+    await loaded(page);
+    await expect(card(page, openGame.slug)).toBeVisible();
+    await expect(card(page, campaign)).toHaveCount(0);
+    // Drafts are no visitor's.
+    await expect(page.getByRole("group", { name: "Statut" }).getByText("Brouillons")).toHaveCount(0);
   });
 
   for (const theme of ["light", "dark"] as const) {
@@ -142,6 +184,24 @@ test.describe("logged-in player", () => {
   test("is told that “Mes annonces” is for GMs", async ({ page }) => {
     await page.goto("/mes_annonces/");
     await expect(page.getByRole("alert")).toHaveText("Cette page est réservée aux MJ.");
+  });
+});
+
+test.describe("a GM", () => {
+  test.use({ asGm: true });
+
+  test("finds their drafts", async ({ page }) => {
+    const { openGame, lifeGames } = seed();
+    await page.goto("/annonces/");
+    await loaded(page);
+    await page.getByText("Recherche avancée").click();
+    const statuses = page.getByRole("group", { name: "Statut" });
+    await statuses.getByText("Ouvertes", { exact: true }).click();
+    await statuses.getByText("Brouillons", { exact: true }).click();
+    await page.getByRole("button", { name: "Rechercher" }).click();
+    await loaded(page);
+    await expect(card(page, lifeGames.hiddenDraft.slug)).toBeVisible();
+    await expect(card(page, openGame.slug)).toHaveCount(0);
   });
 });
 

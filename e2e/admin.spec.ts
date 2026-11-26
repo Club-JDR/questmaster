@@ -1,6 +1,7 @@
 /**
  * The admin on the Vue front: the dashboard and its sidebar, a system's
- * create → edit → delete, an event's colour and its games, a badge's life
+ * create → edit → delete, a VTT's (and one in use kept), an event's colour,
+ * its renaming and its games, a badge's renaming and its life
  * (created, awarded, its quantity set, taken away, deleted), the games' audit
  * trail searched, the logs filtered, a Discord task retried and given up
  * on, a Discord category corrected and no longer tracked (creating and
@@ -8,7 +9,8 @@
  * runs them on the Discord test server), a capability granted and revoked,
  * a member found, renamed and marked inactive, warned (then the infraction
  * corrected and deleted), the site viewed as them,
- * a site page drafted, published, filed under no parent and deleted, a
+ * a site page drafted, published, filed under no parent and deleted, a news
+ * article previewed, published (read through the public API) and deleted, a
  * redirection added and removed, an image uploaded, described and deleted,
  * the raw games editor (a member refused as a player, the game saved
  * unchanged), a post channel added and removed (sending writes to Discord:
@@ -114,6 +116,77 @@ test.describe("as an admin", () => {
       "href",
       /^\/admin\/games\/\d+\/edit$/,
     );
+  });
+
+  test("creates, edits and deletes a VTT; one a game uses cannot be deleted", async ({ page }) => {
+    const name = uniqueName("VTT");
+    await page.goto("/admin/vtts/new");
+    await loaded(page);
+    await page.getByLabel("Nom", { exact: true }).fill(name);
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("VTT créé.")).toBeVisible();
+
+    await page.getByRole("searchbox").fill(name);
+    await page.getByRole("button", { name: "Rechercher" }).click();
+    await page.getByRole("link", { name: `Éditer ${name}` }).click();
+    await loaded(page);
+    await page.getByLabel("Nom", { exact: true }).fill(`${name} bis`);
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("VTT mis à jour.")).toBeVisible();
+
+    await page.getByRole("searchbox").fill(`${name} bis`);
+    await page.getByRole("button", { name: "Rechercher" }).click();
+    await page.getByRole("button", { name: `Supprimer ${name} bis` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await expect(page.getByText("VTT supprimé.")).toBeVisible();
+    await expect(page.getByRole("cell", { name: `${name} bis`, exact: true })).toHaveCount(0);
+
+    // The open game is on the seeded VTT.
+    await page.goto("/admin/vtts/?q=E2E%20VTT");
+    await loaded(page);
+    await page.getByRole("button", { name: "Supprimer E2E VTT", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await expect(page.getByText("Ce VTT est utilisé par des annonces : il ne peut pas être supprimé.")).toBeVisible();
+    await expect(page.getByRole("cell", { name: "E2E VTT", exact: true })).toBeVisible();
+  });
+
+  test("renames an event and deletes it; renames a badge", async ({ page }) => {
+    const event = uniqueName("Événement");
+    await page.goto("/admin/special-events/new");
+    await loaded(page);
+    await page.getByLabel("Nom", { exact: true }).fill(event);
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Événement créé.")).toBeVisible();
+    await page.getByRole("searchbox").fill(event);
+    await page.getByRole("button", { name: "Rechercher" }).click();
+    await page.getByRole("link", { name: `Éditer ${event}` }).click();
+    await loaded(page);
+    await expect(page.getByLabel("Nom", { exact: true })).toHaveValue(event);
+    await page.getByLabel("Nom", { exact: true }).fill(`${event} bis`);
+    await page.getByLabel("Couleur").fill("#cc3366");
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Événement mis à jour.")).toBeVisible();
+    await page.getByRole("searchbox").fill(`${event} bis`);
+    await page.getByRole("button", { name: "Rechercher" }).click();
+    await expect(page.getByRole("row", { name: new RegExp(`${event} bis`) })).toContainText("#cc3366");
+    await page.getByRole("button", { name: `Supprimer ${event} bis` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await expect(page.getByText("Événement supprimé.")).toBeVisible();
+
+    const badge = uniqueName("Badge");
+    await page.goto("/admin/trophies/new");
+    await loaded(page);
+    await page.getByLabel("Nom", { exact: true }).fill(badge);
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Badge créé.")).toBeVisible();
+    await page.goto(`/admin/trophies/?q=${encodeURIComponent(badge)}`);
+    await page.getByRole("link", { name: `Éditer ${badge}` }).click();
+    await loaded(page);
+    await page.getByLabel("Nom", { exact: true }).fill(`${badge} bis`);
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Badge mis à jour.")).toBeVisible();
+    await page.goto(`/admin/trophies/?q=${encodeURIComponent(`${badge} bis`)}`);
+    await expect(page.getByRole("cell", { name: `${badge} bis`, exact: true })).toBeVisible();
   });
 
   test("creates a badge, awards it, changes its quantity, takes it away and deletes it", async ({ page }) => {
@@ -380,6 +453,44 @@ test.describe("as an admin", () => {
     await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
     await expect(page.getByText("Page supprimée.")).toBeVisible();
     await expect(page.getByRole("link", { name: title, exact: true })).toHaveCount(0);
+  });
+
+  test("writes a news article, previews it, publishes it and deletes it", async ({ page }) => {
+    const title = uniqueName("Actu");
+    await page.goto("/admin/site/posts/new");
+    await loaded(page);
+    await page.locator("#title").fill(title);
+    await page.locator("#excerpt").fill("Une soirée E2E.");
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Actualité créée.")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+    const slug = await page.locator("#slug").inputValue();
+    expect(slug).not.toBe("");
+
+    // A draft: not on the site, but its preview link reads it.
+    const publicPost = `/api/v1/public/posts/${slug}/`;
+    expect((await page.request.get(publicPost)).status()).toBe(404);
+    const preview = await page.getByRole("link", { name: /Aperçu sur le site/ }).getAttribute("href");
+    const token = /\/apercu\/([^/]+)\/$/.exec(preview!)![1];
+    const previewed = await page.request.get(`/api/v1/public/preview/${token}/`);
+    expect(previewed.status()).toBe(200);
+    expect(await previewed.json()).toMatchObject({ kind: "post", post: { title } });
+
+    await page.getByLabel("Statut").selectOption({ label: "Publié" });
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Actualité enregistrée.")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Voir en ligne/ })).toBeVisible();
+    const published = await page.request.get(publicPost);
+    expect(published.status()).toBe(200);
+    expect(await published.json()).toMatchObject({ title });
+
+    await page.getByRole("link", { name: "Toutes les actualités" }).click();
+    await page.getByRole("searchbox").fill(title);
+    await page.getByRole("button", { name: "Rechercher" }).click();
+    await page.getByRole("button", { name: `Supprimer ${title}` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await expect(page.getByText("Actualité supprimée.")).toBeVisible();
+    expect((await page.request.get(publicPost)).status()).toBe(404);
   });
 
   test("uploads an image, describes it and deletes it", async ({ page }) => {

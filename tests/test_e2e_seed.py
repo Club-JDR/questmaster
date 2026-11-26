@@ -51,6 +51,7 @@ from qm.e2e import (
     VOLUNTEER,
     VOLUNTEER_GRANTS,
     VOLUNTEER_SESSIONS,
+    VTT_NAME,
     e2e_seed,
 )
 from tests.factories import GameSessionFactory, UserFactory
@@ -291,6 +292,11 @@ def test_seed_resets_the_lifecycle_games(test_app, db_session):
     assert (full.status, full.players, full.party_size) == ("open", [], 1)
     assert db_session.query(GameViewer).filter_by(game_id=followed.id).count() == 0
     assert followed.date == db_session.query(Game).filter_by(slug=OPEN_GAME_SLUG).one().date
+    assert full.length == "1 session"
+    open_game = db_session.query(Game).filter_by(slug=OPEN_GAME_SLUG).one()
+    assert db_session.get(Vtt, open_game.vtt_id).name == VTT_NAME
+    to_schedule = db_session.query(Game).filter_by(slug=slugs["toSchedule"]).one()
+    assert (to_schedule.type, to_schedule.players) == ("campaign", [])
     draft = db_session.query(Game).filter_by(slug=slugs["hiddenDraft"]).one()
     assert (draft.status, draft.gm_id) == ("draft", GM["id"])
     assert (
