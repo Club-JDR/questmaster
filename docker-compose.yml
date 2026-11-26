@@ -1,5 +1,7 @@
 # Production: `docker compose up -d` runs the released images (TAG), nothing else.
-# Only `front` and `site` are published, for the reverse proxy.
+# Only `front` and `site` are published, for the reverse proxy, and on the loopback
+# only: reached directly, they would take any X-Forwarded-For (rate limits) and
+# bypass TLS. Docker's published ports go around the host firewall (ufw).
 # Local development and tests add docker-compose.dev.yml; the browser E2E stack
 # is docker-compose.e2e.yml.
 services:
@@ -46,7 +48,7 @@ services:
       timeout: 3s
       retries: 5
     ports:
-      - "8000:8080"
+      - "127.0.0.1:8000:8080"
     environment:
       - API_UPSTREAM=http://back:8000
       - QM_VERSION=${TAG:-dev}
@@ -87,7 +89,7 @@ services:
     image: ghcr.io/club-jdr/club-jdr-site:${TAG:-latest}
     restart: unless-stopped
     ports:
-      - "8080:3000"
+      - "127.0.0.1:8080:3000"
     volumes:
       - media_data:/srv/media:ro
     environment:

@@ -25,13 +25,13 @@ services:
       retries: 10
     # Read by the scenarios (e2e/discord.ts).
     ports:
-      - "8101:8200"
+      - "127.0.0.1:8101:8200"
   front:
     build:
       context: .
       target: front
     ports: !override
-      - "8100:8080"
+      - "127.0.0.1:8100:8080"
   back:
     build:
       context: .
