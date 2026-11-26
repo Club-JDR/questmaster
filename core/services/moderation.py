@@ -1,6 +1,7 @@
 """Moderation service for in-app infractions (warnings)."""
 
 import logging
+from urllib.parse import urlsplit
 
 from config.constants import INFRACTION_SEVERITY_LABELS, INFRACTION_SEVERITY_REMINDER
 from core.exceptions import NotFoundError, ValidationError
@@ -12,6 +13,31 @@ from core.repositories.user import UserRepository
 from core.utils.logger import sanitize_log_value
 
 logger = logging.getLogger(__name__)
+
+
+def _clean_message_link(raw: str | None) -> str | None:
+    """Check the link to the moderated message: an https URL, or nothing.
+
+    The admin pages open it as a link, so another scheme (``javascript:``) must
+    never be stored, whatever path the infraction comes from (the admin, or the
+    ``/avertir`` slash command).
+
+    Args:
+        raw: The link as given.
+
+    Returns:
+        The trimmed link, or None when empty.
+
+    Raises:
+        ValidationError: If it is not an absolute https URL.
+    """
+    link = (raw or "").strip()
+    if not link:
+        return None
+    parts = urlsplit(link)
+    if parts.scheme.lower() != "https" or not parts.netloc:
+        raise ValidationError("The message link must be an https URL.", field="message_link")
+    return link
 
 
 class ModerationService:
@@ -91,7 +117,8 @@ class ModerationService:
             The created Infraction instance.
 
         Raises:
-            ValidationError: If the reason is empty or the severity is unknown.
+            ValidationError: If the reason is empty, the severity unknown or the
+                message link not an https URL.
             NotFoundError: If the warned user does not exist.
         """
         reason = (data.get("reason") or "").strip()
@@ -112,7 +139,7 @@ class ModerationService:
             reason=reason,
             severity=severity,
             rule_article=(data.get("rule_article") or "").strip() or None,
-            message_link=(data.get("message_link") or "").strip() or None,
+            message_link=_clean_message_link(data.get("message_link")),
             admin_id=data.get("admin_id"),
         )
         if data.get("created_at") is not None:
@@ -139,7 +166,8 @@ class ModerationService:
 
         Raises:
             NotFoundError: If the infraction does not exist.
-            ValidationError: If a provided reason is empty or severity unknown.
+            ValidationError: If a provided reason is empty, the severity unknown or
+                the message link not an https URL.
         """
         infraction = self.get_by_id(infraction_id)
 
@@ -156,7 +184,7 @@ class ModerationService:
         if "rule_article" in data:
             infraction.rule_article = (data["rule_article"] or "").strip() or None
         if "message_link" in data:
-            infraction.message_link = (data["message_link"] or "").strip() or None
+            infraction.message_link = _clean_message_link(data["message_link"])
         if "created_at" in data and data["created_at"] is not None:
             infraction.created_at = data["created_at"]
 

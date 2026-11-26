@@ -20,6 +20,7 @@ from core.services.discord_command import (
     MSG_ALREADY_PUBLISHED,
     MSG_BAD_DATE_FORMAT,
     MSG_BAD_DURATION_FORMAT,
+    MSG_BAD_MESSAGE_LINK,
     MSG_EMPTY_NOTIFICATION,
     MSG_EMPTY_REASON,
     MSG_GAME_CLOSED_OK,
@@ -864,6 +865,26 @@ class TestAvertir:
         )
 
         assert command_service._execute(payload) == MSG_EMPTY_REASON
+        assert db_session.query(Infraction).filter_by(user_id=regular_user.id).count() == 0
+
+    def test_avertir_refuses_a_link_that_is_not_https(
+        self, db_session, command_service, admin_user, regular_user
+    ):
+        command_service.users.get_or_create.side_effect = [
+            (_make_user(admin_user.id, is_admin=True), False),
+            (_make_user(regular_user.id), False),
+        ]
+        payload = _payload(
+            "avertir",
+            "000000000000000000",
+            options=[
+                _opt("membre", regular_user.id),
+                _opt("raison", "Spam"),
+                _opt("lien", "javascript:alert(1)"),
+            ],
+        )
+
+        assert command_service._execute(payload) == MSG_BAD_MESSAGE_LINK
         assert db_session.query(Infraction).filter_by(user_id=regular_user.id).count() == 0
 
     def test_avertir_non_admin_is_refused(self, db_session, command_service, regular_user):

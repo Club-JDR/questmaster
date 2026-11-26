@@ -114,6 +114,9 @@ MSG_NO_BADGES = "Aucun badge pour ce membre."
 MSG_NO_AGENDA = "Aucune session à venir."
 MSG_NO_INFRACTIONS = "Aucune infraction pour ce membre."
 MSG_EMPTY_REASON = "La raison de l'infraction est vide."
+MSG_BAD_MESSAGE_LINK = (
+    "Le lien doit être une adresse https://. L'infraction n'a pas été enregistrée."
+)
 
 # Input format documented in the slash-command option descriptions
 SLASH_DATE_FORMAT = "%d/%m/%Y %H:%M"
@@ -566,7 +569,8 @@ class DiscordCommandService:
                 },
             )
         except ValidationError as exc:
-            return MSG_EMPTY_REASON if exc.field == "reason" else MSG_GENERIC_ERROR
+            messages = {"reason": MSG_EMPTY_REASON, "message_link": MSG_BAD_MESSAGE_LINK}
+            return messages.get(exc.field, MSG_GENERIC_ERROR)
         total = len(self.moderation.list_for_user(target.id))
         kind = "Note" if infraction.severity == INFRACTION_SEVERITY_NOTE else "Infraction"
         return (

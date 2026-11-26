@@ -140,6 +140,30 @@ class TestModerationService:
         assert updated.severity == INFRACTION_SEVERITY_WARNING
         assert updated.rule_article == "Art. 1"
 
+    @pytest.mark.parametrize(
+        "link", ["javascript:alert(1)", "http://discord.com/x", "discord.com/x", "https://"]
+    )
+    def test_message_link_must_be_https(self, db_session, link):
+        """Only an https URL is stored: the admin opens it as a link."""
+        service = ModerationService()
+        user = UserFactory(db_session)
+        infraction = InfractionFactory(db_session)
+
+        with pytest.raises(ValidationError) as created:
+            service.create(user.id, {"reason": "Spam", "message_link": link})
+        with pytest.raises(ValidationError) as updated:
+            service.update(infraction.id, {"message_link": link})
+        assert created.value.field == updated.value.field == "message_link"
+
+    def test_message_link_https_or_empty(self, db_session):
+        service = ModerationService()
+        user = UserFactory(db_session)
+        link = "https://discord.com/channels/1/2/3"
+
+        infraction = service.create(user.id, {"reason": "Spam", "message_link": f" {link} "})
+        assert infraction.message_link == link
+        assert service.update(infraction.id, {"message_link": "  "}).message_link is None
+
     def test_update_empty_reason_raises(self, db_session):
         """update rejects clearing the reason."""
         service = ModerationService()
