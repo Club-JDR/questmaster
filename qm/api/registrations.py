@@ -8,7 +8,7 @@ response is the updated game with its relationships.
 from flask import Blueprint, g, jsonify
 
 from core.services.game import GameService
-from qm.api.access import ensure_game_editor, ensure_game_visible
+from qm.api.access import can_manage_game, ensure_game_editor, ensure_game_visible
 from qm.api.auth import api_login_required, load_current_user
 from qm.api.games import game_detail
 
@@ -18,7 +18,9 @@ game_service = GameService()
 
 
 def _game_response(game):
-    return jsonify(game_detail(game, game_service))
+    """The updated game, its Discord ids for its GM and the admins only."""
+    manager = can_manage_game(game, load_current_user())
+    return jsonify(game_detail(game, game_service, manager=manager))
 
 
 @registrations_bp.route("/games/<slug>/register/", methods=["POST"])

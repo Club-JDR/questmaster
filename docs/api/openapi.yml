@@ -373,7 +373,7 @@ components:
       description: >-
         A game as the lists show it (`GET /games/`), readable by anyone: the GM as a
         public user, the system, VTT and event, how many players (not who) and the
-        date to display.
+        date to display. Its Discord ids (`channel`, `msg_id`, `role`) are null.
       allOf:
         - $ref: "#/components/schemas/Game"
         - type: object
@@ -438,7 +438,9 @@ components:
         display_date: "2026-12-19T20:30:00+00:00"
 
     GameDetail:
-      description: Game with nested relationships (no `player_ids`)
+      description: >-
+        Game with nested relationships (no `player_ids`). Its Discord ids
+        (`channel`, `msg_id`, `role`) are null but for its GM and the admins.
       allOf:
         - $ref: "#/components/schemas/Game"
         - type: object
@@ -686,7 +688,9 @@ components:
       description: >-
         What the game details page shows (`GET /games/{slug}/page/`), readable by
         anyone: users as public users, sessions by start, the Markdown rendered and
-        sanitized server-side, and each person's experience with the system.
+        sanitized server-side, and each person's experience with the system. Its
+        Discord ids (`channel`, `msg_id`, `role`) are null but for its GM and the
+        admins; players get the channel's link (`channel_url`).
       allOf:
         - $ref: "#/components/schemas/Game"
         - type: object

@@ -6,7 +6,7 @@ from marshmallow import ValidationError as MarshmallowValidationError
 from core.exceptions import UnauthorizedError, ValidationError
 from core.services.game import GameService
 from core.services.setting import SettingsService
-from qm.api.access import ensure_game_editor, ensure_game_visible
+from qm.api.access import can_manage_game, ensure_game_editor, ensure_game_visible
 from qm.api.auth import api_login_optional, api_login_required, load_current_user
 from qm.api.pagination import paginated_response, parse_pagination_args
 from qm.api.schemas import game_schema
@@ -18,21 +18,41 @@ game_service = GameService()
 settings_service = SettingsService()
 
 
-def game_detail(game, service: GameService) -> dict:
+#: The game's Discord resources, for the people who manage it only: the channel
+#: link goes to its players separately (``channel_url`` on the game page).
+DISCORD_ID_FIELDS = ("channel", "msg_id", "role")
+
+
+def without_discord_ids(data: dict) -> dict:
+    """Blank a serialised game's Discord ids, for someone who does not manage it.
+
+    Args:
+        data: A serialised game.
+
+    Returns:
+        The same keys, the Discord ids null.
+    """
+    return {**data, **dict.fromkeys(DISCORD_ID_FIELDS)}
+
+
+def game_detail(game, service: GameService, *, manager: bool = True) -> dict:
     """Serialize one game for a detail response (the ``GameDetail`` schema).
 
     Args:
         game: Game instance.
         service: The calling module's GameService (computes ``discord_sync``).
+        manager: Whether the caller manages the game (its GM or an admin):
+            otherwise its Discord ids are left out.
 
     Returns:
         The game with its relationships and ``discord_sync`` (state of the
         asynchronous Discord setup a publish starts; poll it until ``done``).
     """
-    return {
+    data = {
         **game.to_dict(include_relationships=True),
         "discord_sync": service.discord_sync(game),
     }
+    return data if manager else without_discord_ids(data)
 
 
 def game_card(game) -> dict:
@@ -50,7 +70,7 @@ def game_card(game) -> dict:
         ``player_count`` and ``display_date``.
     """
     return {
-        **game.to_dict(),
+        **without_discord_ids(game.to_dict()),
         "gm": game.gm.to_public_dict(),
         "system": game.system.to_dict(),
         "vtt": game.vtt.to_dict() if game.vtt else None,
@@ -260,8 +280,9 @@ def get_game(slug):
         NotFoundError: If game does not exist.
     """
     game = game_service.get_by_slug(slug)
-    ensure_game_visible(game, load_current_user())
-    return jsonify(game_detail(game, game_service))
+    user = load_current_user()
+    ensure_game_visible(game, user)
+    return jsonify(game_detail(game, game_service, manager=can_manage_game(game, user)))
 
 
 @games_bp.route("/games/<slug>/sessions/", methods=["GET"])

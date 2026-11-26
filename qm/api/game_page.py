@@ -23,7 +23,7 @@ from qm.api.access import (
     is_game_participant,
 )
 from qm.api.auth import api_login_optional, api_login_required, load_current_user
-from qm.api.games import game_detail
+from qm.api.games import game_detail, without_discord_ids
 from qm.api.schemas import carry_over_schema, game_message_schema, load_json_body
 
 game_page_bp = Blueprint("api_game_page", __name__)
@@ -77,8 +77,9 @@ def game_page(game: Game, user: User | None) -> dict:
         ``system_stats``.
     """
     viewers = game_service.list_viewers(game.id)
+    game_fields = game.to_dict()
     return {
-        **game.to_dict(),
+        **(game_fields if can_manage_game(game, user) else without_discord_ids(game_fields)),
         "gm": game.gm.to_public_dict(),
         "system": game.system.to_dict(),
         "vtt": game.vtt.to_dict() if game.vtt else None,

@@ -147,3 +147,39 @@ def test_a_game_s_activity_is_only_its_gm_s(
     assert events.status_code == 403
     gm_events = api_client.get(f"/api/v1/games/{game.slug}/events/", headers=gm)
     assert [e["action"] for e in gm_events.get_json()] == ["alert"]
+
+
+DISCORD_IDS = ("channel", "msg_id", "role")
+
+
+@pytest.fixture
+def published(db_session, regular_user, mock_discord_lookups):
+    """An open game with its Discord resources, the regular user among its players."""
+    game = GameFactory(
+        db_session,
+        status="open",
+        gm_id=TEST_GM_USER_ID,
+        channel="1180000000000000001",
+        msg_id="1180000000000000002",
+        role="1180000000000000003",
+    )
+    game.players.append(regular_user)
+    db_session.commit()
+    return game
+
+
+def test_a_game_s_discord_ids_are_its_gm_s(api_client, published, player_headers, gm):
+    """Anonymous visitors and players get no Discord ids: players get the channel's link."""
+    slug = published.slug
+    anonymous = api_client.get(f"/api/v1/games/{slug}/page/").get_json()
+    player_page = api_client.get(f"/api/v1/games/{slug}/page/", headers=player_headers).get_json()
+    player_detail = api_client.get(f"/api/v1/games/{slug}/", headers=player_headers).get_json()
+    cards = api_client.get("/api/v1/games/?status=open", headers=gm).get_json()["items"]
+    mine = api_client.get("/api/v1/users/me/games/", headers=player_headers).get_json()["items"]
+
+    for data in (anonymous, player_page, player_detail, *cards, *mine):
+        assert [data[key] for key in DISCORD_IDS] == [None, None, None]
+    assert player_page["channel_url"].endswith("/1180000000000000001")
+    gm_page = api_client.get(f"/api/v1/games/{slug}/page/", headers=gm).get_json()
+    gm_detail = api_client.get(f"/api/v1/games/{slug}/", headers=gm).get_json()
+    assert gm_page["channel"] == gm_detail["channel"] == "1180000000000000001"

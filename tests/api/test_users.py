@@ -165,7 +165,7 @@ class TestMyGames:
 
         assert response.status_code == 200
         data = response.get_json()
-        assert data["items"] == [{"slug": "a-game"}]
+        assert data["items"] == [{"slug": "a-game", "channel": None, "msg_id": None, "role": None}]
         assert (data["total"], data["page"], data["per_page"]) == (1, 2, 5)
         filters, page, per_page, payload = mock_service.search.call_args.args
         assert filters == {

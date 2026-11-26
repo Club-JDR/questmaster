@@ -5920,7 +5920,7 @@ export interface components {
             player_ids?: string[];
         };
         /**
-         * @description A game as the lists show it (`GET /games/`), readable by anyone: the GM as a public user, the system, VTT and event, how many players (not who) and the date to display.
+         * @description A game as the lists show it (`GET /games/`), readable by anyone: the GM as a public user, the system, VTT and event, how many players (not who) and the date to display. Its Discord ids (`channel`, `msg_id`, `role`) are null.
          * @example {
          *       "id": 412,
          *       "slug": "les-masques-de-nyarlathotep-notsag",
@@ -5994,7 +5994,7 @@ export interface components {
              */
             display_date: string;
         };
-        /** @description Game with nested relationships (no `player_ids`) */
+        /** @description Game with nested relationships (no `player_ids`). Its Discord ids (`channel`, `msg_id`, `role`) are null but for its GM and the admins. */
         GameDetail: components["schemas"]["Game"] & {
             gm?: components["schemas"]["User"];
             system?: components["schemas"]["System"];
@@ -6163,7 +6163,7 @@ export interface components {
             sessions: number;
         };
         /**
-         * @description What the game details page shows (`GET /games/{slug}/page/`), readable by anyone: users as public users, sessions by start, the Markdown rendered and sanitized server-side, and each person's experience with the system.
+         * @description What the game details page shows (`GET /games/{slug}/page/`), readable by anyone: users as public users, sessions by start, the Markdown rendered and sanitized server-side, and each person's experience with the system. Its Discord ids (`channel`, `msg_id`, `role`) are null but for its GM and the admins; players get the channel's link (`channel_url`).
          * @example {
          *       "id": 412,
          *       "slug": "les-masques-de-nyarlathotep-notsag",
