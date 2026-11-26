@@ -483,7 +483,8 @@ svg.ico {
   color: var(--cj-or);
 }
 
-.partie small,
+/* The line under the title, not the hexagon's month (.hexa small). */
+.partie-corps > small,
 .partie-infos {
   color: var(--doux);
   font-size: 14px;
