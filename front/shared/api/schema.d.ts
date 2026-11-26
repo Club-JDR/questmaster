@@ -1356,7 +1356,7 @@ export interface paths {
         put?: never;
         /**
          * Carry a campaign's players over to the one-shot branched off it (GM or admin)
-         * @description The roster step of "One-shot ponctuel". Only the source game's players are registered (other ids are ignored), past the capacity, status and schedule checks; someone already registered is skipped.
+         * @description The roster step of "One-shot ponctuel". Only the source game's players are registered (other ids are ignored), past the capacity, status and schedule checks; someone already registered is skipped. The caller manages both games (their GM or an admin).
          */
         post: {
             parameters: {

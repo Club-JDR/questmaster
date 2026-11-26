@@ -182,10 +182,13 @@ def carry_over_players(slug):
         The one-shot (``GameDetail``), HTTP 200.
 
     Raises:
-        UnauthorizedError: If the caller is neither the one-shot's GM nor an admin.
+        UnauthorizedError: If the caller is neither the GM nor an admin of both
+            games (another GM's players are not theirs to register).
         NotFoundError: Either game does not exist.
     """
-    ensure_game_editor(game_service.get_by_slug(slug), load_current_user())
+    user = load_current_user()
+    ensure_game_editor(game_service.get_by_slug(slug), user)
     body = load_json_body(carry_over_schema)
+    ensure_game_editor(game_service.get_by_slug(body["source_slug"]), user)
     game = game_service.carry_over_players(slug, body["source_slug"], body["player_ids"])
     return jsonify(game_detail(game, game_service))

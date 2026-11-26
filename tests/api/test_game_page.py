@@ -322,6 +322,31 @@ class TestCarryOver:
             TEST_ADMIN_USER_ID,
         }
 
+    def test_another_gm_s_campaign_is_refused(
+        self, api_client, auth_headers_gm, db_session, default_system, game, regular_user
+    ):
+        """Its GM's one-shot does not let them register another GM's players."""
+        foreign = GameFactory(
+            db_session,
+            gm_id=TEST_ADMIN_USER_ID,
+            system_id=default_system.id,
+            type="campaign",
+            status="open",
+            date=FAR_FUTURE,
+        )
+        foreign.players.append(regular_user)
+        db_session.commit()
+
+        response = api_client.post(
+            f"/api/v1/games/{game.slug}/players/carry-over/",
+            json={"source_slug": foreign.slug, "player_ids": [TEST_REGULAR_USER_ID]},
+            headers=auth_headers_gm,
+        )
+
+        assert response.status_code == 403
+        db_session.refresh(game)
+        assert game.players == []
+
     def test_other_users_refused(self, api_client, auth_headers_user, game, campaign):
         response = api_client.post(
             f"/api/v1/games/{game.slug}/players/carry-over/",

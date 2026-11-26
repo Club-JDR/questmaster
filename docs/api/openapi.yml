@@ -4244,7 +4244,8 @@ paths:
       description: >-
         The roster step of "One-shot ponctuel". Only the source game's players are
         registered (other ids are ignored), past the capacity, status and schedule
-        checks; someone already registered is skipped.
+        checks; someone already registered is skipped. The caller manages both
+        games (their GM or an admin).
       tags: [Registrations]
       parameters:
         - $ref: "#/components/parameters/Slug"
