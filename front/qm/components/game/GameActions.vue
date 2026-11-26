@@ -188,7 +188,7 @@ function fold(): void {
       <button
         id="alert-btn"
         type="button"
-        class="btn btn-warning gap-2"
+        class="btn btn-error gap-2"
         aria-label="Signaler"
         :disabled="busy"
         @click="emit('alert')"
@@ -203,7 +203,7 @@ function fold(): void {
         id="manageButton"
         ref="manageButton"
         type="button"
-        class="btn btn-block justify-between"
+        class="btn btn-primary btn-block justify-between"
         aria-controls="manage-actions"
         :aria-expanded="managing"
         :disabled="locked"
