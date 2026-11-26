@@ -120,7 +120,7 @@
           "label": "Permissions",
           "icon": "ph-shield-check",
           "href": "/admin/permissions/",
-          "permission": "permissions.manage"
+          "permission": null
         },
         {
           "label": "Paramètres",

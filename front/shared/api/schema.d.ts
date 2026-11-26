@@ -3767,7 +3767,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Capability catalog and current grants (`permissions.manage`) */
+        /** Capability catalog and current grants (admins only) */
         get: {
             parameters: {
                 query?: never;
@@ -3807,7 +3807,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Grant a capability to a Discord role or a user (`permissions.manage`)
+         * Grant a capability to a Discord role or a user (admins only)
          * @description Idempotent (an existing grant is answered as is).
          */
         post: {
@@ -3853,7 +3853,7 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Revoke a grant (`permissions.manage`)
+         * Revoke a grant (admins only)
          * @description Idempotent.
          */
         delete: {

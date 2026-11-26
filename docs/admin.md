@@ -47,7 +47,7 @@ unlocks a section for a delegated user (— = admins only).
 | Site | Actualités | `/admin/site/posts/` | `site.edit` | Public site news articles |
 | Site | Médiathèque | `/admin/media/` | `media.upload` | Upload, describe and delete images and PDFs used by the site, systems and VTTs ( `POST /api/v1/media/`, multipart) |
 | Site | Charte graphique | `/admin/charte/` | `site.edit` | Read-only Club JDR design system reference: palette, fonts, live light/dark theme samples, measured contrast pairs, frosted surfaces, logos (reads `/brand/tokens.json`) |
-| Système | Permissions | `/admin/permissions/` | `permissions.manage` | Grant/revoke granular admin capabilities to Discord roles or users (RBAC, see below) |
+| Système | Permissions | `/admin/permissions/` | — | Grant/revoke granular admin capabilities to Discord roles or users (RBAC, see below) |
 | Système | Paramètres | `/admin/settings/` | — | Runtime configuration overrides and operational settings (see below) |
 | Système | Audit des annonces | `/admin/game-events/` | `game_event.view` | Read-only game audit trail (most recent events, Paris time), searched by action, description, game slug or user; each row links to the game |
 | Système | Journaux applicatifs | `/admin/app-logs/` | `app_log.view` | Read-only application logs, filterable by date range (typed and shown in Paris time), minimum level, logger and free-text search; the filters live in the URL and survive paging; a multi-line record (a traceback) opens in a dialog |
@@ -313,9 +313,10 @@ The **Permissions** section (`/admin/permissions/`) delegates slices of the admi
 non-admin users without making them full administrators.
 
 - **Capabilities are a fixed catalog defined in code** (`core/permissions.py`) — stable
-  keys such as `vtt.manage`, `trophy.manage`, `discord.send` or `permissions.manage` that
+  keys such as `vtt.manage`, `trophy.manage` or `discord.send` that
   the route decorators reference at compile time. Each capability unlocks one admin
-  sub-section.
+  sub-section. The Permissions section itself is admins only: whoever could grant could
+  grant themselves every capability.
 - **Grants — who holds what — live in the database** ([`PermissionGrant`](architecture/models.md#core.models.PermissionGrant)).
   A grant ties one capability to a **subject**: either a Discord **role** (every member of
   that role inherits it) or an individual **user**.

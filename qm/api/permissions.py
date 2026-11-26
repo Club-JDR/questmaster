@@ -1,22 +1,21 @@
-"""RBAC grant endpoints (``permissions.manage``).
+"""RBAC grant endpoints, admins only.
 
 The capability catalog is fixed in code (``core.permissions``); grants (which
 Discord role or user holds what) go through ``PermissionService``, which
-validates them and drops the affected users' cached permission sets.
+validates them and drops the affected users' cached permission sets. No
+capability opens them: whoever could grant could grant themselves anything.
 """
 
 from flask import Blueprint, g, jsonify
 
 from core.models import PermissionGrant
 from core.services.permission import PermissionService
-from qm.api.auth import api_permission_required
+from qm.api.auth import api_admin_required
 from qm.api.schemas import load_json_body, permission_grant_schema
 
 permissions_bp = Blueprint("api_permissions", __name__, url_prefix="/permissions")
 
 permission_service = PermissionService()
-
-_PERMISSION = "permissions.manage"
 
 
 def _grant_dict(grant: PermissionGrant, label: str | None) -> dict:
@@ -32,7 +31,7 @@ def _grant_dict(grant: PermissionGrant, label: str | None) -> dict:
 
 
 @permissions_bp.route("/", methods=["GET"])
-@api_permission_required(_PERMISSION)
+@api_admin_required
 def list_permissions():
     """List the capability catalog and the current grants.
 
@@ -53,7 +52,7 @@ def list_permissions():
 
 
 @permissions_bp.route("/grants/", methods=["POST"])
-@api_permission_required(_PERMISSION)
+@api_admin_required
 def grant_permission():
     """Grant a capability to a Discord role or a user (idempotent).
 
@@ -76,7 +75,7 @@ def grant_permission():
 
 
 @permissions_bp.route("/grants/<int:grant_id>/", methods=["DELETE"])
-@api_permission_required(_PERMISSION)
+@api_admin_required
 def revoke_permission(grant_id):
     """Revoke a grant (no-op for an unknown id).
 

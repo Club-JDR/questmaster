@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The admin capabilities and who holds them (`/admin/permissions/`,
- * `permissions.manage`): grant one to a Discord role or a user, revoke a
+ * admins only): grant one to a Discord role or a user, revoke a
  * grant. Admins hold every capability.
  */
 import { computed, ref, watch } from "vue";

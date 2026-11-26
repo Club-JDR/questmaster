@@ -273,7 +273,7 @@ export const routes: RouteRecordRaw[] = [
     path: "/admin/permissions/",
     name: "admin-permissions",
     component: () => import("./pages/admin/PermissionsAdminPage.vue"),
-    meta: { title: "Permissions – Admin", requiresAuth: true, admin: { permission: "permissions.manage" } },
+    meta: { title: "Permissions – Admin", requiresAuth: true, admin: { permission: null } },
   },
   {
     path: "/admin/settings/",

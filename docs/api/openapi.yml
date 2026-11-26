@@ -5679,10 +5679,10 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
-  # ---- Permissions (permissions.manage) ----
+  # ---- Permissions (admins only) ----
   /permissions/:
     get:
-      summary: Capability catalog and current grants (`permissions.manage`)
+      summary: Capability catalog and current grants (admins only)
       tags: [Permissions]
       responses:
         "200":
@@ -5696,7 +5696,7 @@ paths:
 
   /permissions/grants/:
     post:
-      summary: Grant a capability to a Discord role or a user (`permissions.manage`)
+      summary: Grant a capability to a Discord role or a user (admins only)
       description: Idempotent (an existing grant is answered as is).
       tags: [Permissions]
       requestBody:
@@ -5719,7 +5719,7 @@ paths:
 
   /permissions/grants/{grantId}/:
     delete:
-      summary: Revoke a grant (`permissions.manage`)
+      summary: Revoke a grant (admins only)
       description: Idempotent.
       tags: [Permissions]
       parameters:

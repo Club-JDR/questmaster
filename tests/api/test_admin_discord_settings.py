@@ -245,14 +245,14 @@ class TestSettings:
 
     def test_a_grant_does_not_open_settings(self, api_client, player_headers):
         """Settings have no delegable capability: admins only."""
-        PermissionService().grant("permissions.manage", "user", TEST_REGULAR_USER_ID)
+        PermissionService().grant("users.view", "user", TEST_REGULAR_USER_ID)
         response = api_client.get("/api/v1/settings/", headers=player_headers)
         assert response.status_code == 403
         assert response.get_json()["code"] == "ADMIN_REQUIRED"
 
 
 class TestPermissions:
-    """``/permissions/`` (``permissions.manage``)."""
+    """``/permissions/`` (admins only)."""
 
     def test_grant_list_revoke(self, admin_api, db_session):
         client, headers = admin_api
@@ -320,3 +320,25 @@ class TestPermissions:
     def test_requires_permission(self, api_client, player_headers):
         response = api_client.get("/api/v1/permissions/", headers=player_headers)
         assert response.status_code == 403
+
+    def test_no_grant_opens_them(self, admin_api, player_headers):
+        """Whoever manages grants holds every capability: no grant can delegate that."""
+        client, headers = admin_api
+        catalog = client.get("/api/v1/permissions/", headers=headers).get_json()["catalog"]
+        for permission in catalog:
+            client.post(
+                "/api/v1/permissions/grants/",
+                json={
+                    "permission_key": permission["key"],
+                    "subject_type": "user",
+                    "subject_id": TEST_REGULAR_USER_ID,
+                },
+                headers=headers,
+            )
+        for method, path in (
+            ("get", "/api/v1/permissions/"),
+            ("post", "/api/v1/permissions/grants/"),
+            ("delete", "/api/v1/permissions/grants/1/"),
+        ):
+            response = getattr(client, method)(path, headers=player_headers)
+            assert (response.status_code, response.get_json()["code"]) == (403, "ADMIN_REQUIRED")

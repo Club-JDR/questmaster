@@ -3,7 +3,8 @@
 Permissions form a fixed catalog defined in code (stable keys the enforcement
 decorators reference), while the *grants* (who holds what) live in the database.
 This keeps route decorators referencing compile-time constants rather than
-DB-resolved strings.
+DB-resolved strings. Managing the grants is no capability: whoever could grant
+could grant themselves anything, so it is the admins' alone.
 """
 
 from dataclasses import dataclass
@@ -40,7 +41,6 @@ PERMISSIONS: list[Permission] = [
     Permission("site.edit", "Rédiger le contenu du site (brouillons)", "admin.list_pages"),
     Permission("site.publish", "Publier le contenu du site", "admin.list_pages"),
     Permission("media.upload", "Gérer la médiathèque", "admin.list_media"),
-    Permission("permissions.manage", "Gérer les permissions", "admin.list_permissions"),
 ]
 
 PERMISSION_KEYS: frozenset[str] = frozenset(p.key for p in PERMISSIONS)

@@ -12,7 +12,7 @@ const apiGet = vi.fn();
 const apiSend = vi.fn();
 const session = reactive({
   status: "authenticated" as const,
-  user: { id: "1", is_admin: false, permissions: ["permissions.manage"] } as Record<string, unknown>,
+  user: { id: "1", is_admin: true, permissions: [] } as Record<string, unknown>,
 });
 
 vi.mock("@shared/api/client", async (importOriginal) => ({
@@ -28,7 +28,7 @@ const ROUTES: RouteRecordRaw[] = [
   {
     path: "/admin/permissions/",
     component: PermissionsAdminPage,
-    meta: { admin: { permission: "permissions.manage" } },
+    meta: { admin: { permission: null } },
   },
 ];
 
