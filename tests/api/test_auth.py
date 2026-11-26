@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 import pytest
 import requests
 
-from core.exceptions import DiscordAPIError, UnauthorizedError, ValidationError
+from core.exceptions import DiscordAPIError, UnauthorizedError
 from core.models import ApiRefreshToken
 from core.services.api_auth import hash_token
 from tests.api.conftest import make_jwt_token
@@ -71,42 +71,6 @@ def session_token(db_session, roles):
 def _with_cookie(client, name, value):
     client.set_cookie(name, value, path="/api/v1/auth/")
     return client
-
-
-class TestExchangeToken:
-    """Tests for POST /api/v1/auth/token/ (non-browser clients)."""
-
-    def test_missing_body_returns_400(self, api_client):
-        response = api_client.post("/api/v1/auth/token", content_type="application/json")
-        assert response.status_code == 400
-
-    def test_missing_discord_token_returns_400(self, api_client):
-        response = api_client.post("/api/v1/auth/token", json={})
-        assert response.status_code == 400
-        assert "discord_access_token" in response.get_json().get("error", "")
-
-    @patch("core.client.discord_oauth.fetch_current_user", return_value=DISCORD_USER)
-    def test_successful_exchange(self, _fetch, api_client, db_session, roles):
-        response = api_client.post(
-            "/api/v1/auth/token", json={"discord_access_token": "valid_discord_token"}
-        )
-
-        assert response.status_code == 200
-        data = response.get_json()
-        assert "access_token" in data
-        assert data["expires_in"] == 900
-        assert response.headers["Cache-Control"] == "no-store"
-        assert not response.headers.getlist("Set-Cookie")  # no browser session
-
-    @patch(
-        "core.client.discord_oauth.fetch_current_user",
-        side_effect=ValidationError("Invalid Discord access token", field="discord_access_token"),
-    )
-    def test_invalid_discord_token_returns_400(self, _fetch, api_client):
-        response = api_client.post(
-            "/api/v1/auth/token", json={"discord_access_token": "bad_token"}
-        )
-        assert response.status_code == 400
 
 
 class TestDiscordLogin:

@@ -130,30 +130,6 @@ class ApiAuthService:
         discord_token = discord_oauth.exchange_code(config, code)
         return self.open_session(discord_oauth.fetch_current_user(discord_token))
 
-    def user_from_discord_token(self, discord_access_token: str) -> User:
-        """Resolve (and upsert) the user of a Discord access token, roles refreshed.
-
-        Used by the non-browser ``/auth/token/`` exchange, which opens no
-        refresh-token session. Same gate as every login: players only.
-
-        Args:
-            discord_access_token: OAuth2 access token obtained by the client.
-
-        Returns:
-            The user, with live roles.
-
-        Raises:
-            ValidationError: If Discord rejects the token.
-            UnauthorizedError: If the user is not a player of the Discord server.
-            DiscordAPIError: If Discord cannot be reached.
-        """
-        discord_user = discord_oauth.fetch_current_user(discord_access_token)
-        user = self._upsert_user(discord_user)
-        self._ensure_player(user, discord_user)
-        self.user_service.record_activity(user)
-        db.session.commit()
-        return user
-
     def open_session(self, discord_user: dict) -> tuple[User, IssuedRefreshToken]:
         """Open a browser session (new refresh-token family) for a Discord user.
 

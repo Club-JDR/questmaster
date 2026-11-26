@@ -69,13 +69,6 @@ class TestLastSeen:
         service.rotate(issued.token)
         assert now_utc() - user.last_seen_at < timedelta(minutes=1)
 
-    def test_recorded_by_the_token_exchange(self, db_session, roles, service):
-        with patch(
-            "core.services.api_auth.discord_oauth.fetch_current_user", return_value=DISCORD_USER
-        ):
-            user = service.user_from_discord_token("token")
-        assert user.last_seen_at is not None
-
     def test_an_admin_viewing_as_a_member_is_not_their_activity(self, db_session, service):
         target = db_session.get(User, TEST_REGULAR_USER_ID)
         target.last_seen_at = None
@@ -125,20 +118,6 @@ class TestOpenSession:
         fetch.assert_called_once_with("dtok")
         assert user.id == TEST_REGULAR_USER_ID
         assert issued.token
-
-    def test_user_from_discord_token_opens_no_session(self, db_session, roles, service):
-        before = db_session.query(ApiRefreshToken).count()
-        with patch("core.client.discord_oauth.fetch_current_user", return_value=DISCORD_USER):
-            user = service.user_from_discord_token("dtok")
-        assert user.id == TEST_REGULAR_USER_ID
-        assert db_session.query(ApiRefreshToken).count() == before
-
-    def test_user_from_discord_token_refuses_a_non_player(self, db_session, roles, service):
-        roles.player = False
-        with patch("core.client.discord_oauth.fetch_current_user", return_value=DISCORD_USER):
-            with pytest.raises(UnauthorizedError) as exc:
-                service.user_from_discord_token("dtok")
-        assert exc.value.code == "NOT_A_PLAYER"
 
 
 class TestRotate:

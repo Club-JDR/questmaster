@@ -6,8 +6,6 @@ Provides token encode/decode, the auth decorators, and the auth endpoints:
   ``GET /auth/discord/callback/`` sets the refresh-token cookie and redirects to
   the front, which then calls ``POST /auth/refresh/`` for an access token (kept
   in memory) whenever it needs one; ``POST /auth/logout/`` ends the session;
-* non-browser clients: ``POST /auth/token/`` exchanges a Discord access token
-  for an access token (no refresh token: exchange again once it expires);
 * admin view-as: ``POST /auth/view-as/<user_id>/`` replaces the admin's session
   by one as the member, ``POST /auth/view-as/stop/`` gives the admin theirs
   back. The access token of a view-as session names the admin in its ``act``
@@ -452,30 +450,6 @@ def _callback_error(login_state: dict | None) -> str | None:
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
-
-
-@auth_bp.route("/token/", methods=["POST"])
-def exchange_token():
-    """Exchange a Discord OAuth2 access token for a QuestMaster JWT (non-browser clients).
-
-    Expects JSON body: ``{"discord_access_token": "..."}``. Opens no refresh-token
-    session: exchange again once the access token expires.
-
-    Returns:
-        JSON ``{"access_token": "<jwt>", "expires_in": <seconds>}``
-
-    Raises:
-        ValidationError: If body is missing or Discord token is invalid.
-        RateLimitedError: Too many exchanges or logins from this address (429).
-    """
-    rate_limits.hit_from_address(AUTH_LIMIT, request.remote_addr)
-    data = request.get_json(silent=True) or {}
-    discord_access_token = data.get("discord_access_token")
-    if not discord_access_token:
-        raise ValidationError("Missing discord_access_token", field="discord_access_token")
-
-    user = auth_service.user_from_discord_token(discord_access_token)
-    return _token_response(user)
 
 
 @auth_bp.route("/discord/login/", methods=["GET"])

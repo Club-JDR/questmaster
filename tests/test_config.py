@@ -66,11 +66,17 @@ class TestMaxContentLength:
         assert Settings.MAX_CONTENT_LENGTH is not None
         assert Settings.MAX_CONTENT_LENGTH > 0
 
-    def test_oversized_request_is_rejected(self, client):
+    def test_oversized_request_is_rejected(self, client, monkeypatch):
+        from nacl.signing import SigningKey
+
+        # Discord's interactions endpoint is public and reads the raw body.
+        public_key = SigningKey.generate().verify_key.encode().hex()
+        monkeypatch.setitem(client.application.config, "DISCORD_PUBLIC_KEY", public_key)
         oversized = b"x" * (Settings.MAX_CONTENT_LENGTH + 1)
         response = client.post(
-            "/api/v1/auth/token/",
+            "/discord/interactions",
             data=oversized,
             content_type="application/json",
+            headers={"X-Signature-Ed25519": "00" * 64, "X-Signature-Timestamp": "1"},
         )
         assert response.status_code == 413

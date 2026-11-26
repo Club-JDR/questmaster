@@ -287,51 +287,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/token/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Exchange a Discord token for a JWT (non-browser clients)
-         * @description For scripts and bots holding a Discord OAuth2 access token. Opens no refresh-token session: exchange again when the access token expires. Browsers use `/auth/discord/login/` instead.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["TokenRequest"];
-                };
-            };
-            responses: {
-                /** @description JWT access token */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["TokenResponse"];
-                    };
-                };
-                400: components["responses"]["BadRequest"];
-                429: components["responses"]["RateLimited"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/games/": {
         parameters: {
             query?: never;
@@ -8519,15 +8474,6 @@ export interface components {
             code: string;
             /** @description Context, e.g. `fields` (per-field messages) for an invalid body */
             details?: Record<string, never>;
-        };
-        /**
-         * @example {
-         *       "discord_access_token": "k1Xb-redacted-Q9"
-         *     }
-         */
-        TokenRequest: {
-            /** @description OAuth2 access token obtained from Discord */
-            discord_access_token: string;
         };
         /**
          * @description The logged-in user, and the admin viewing the site as them (view-as), if any

@@ -13,7 +13,6 @@ from qm import create_app
 
 # Authenticated by something else than a Bearer token (Discord, the refresh cookie, a signature).
 PUBLIC_WRITES = {
-    "/api/v1/auth/token/",
     "/api/v1/auth/refresh/",
     "/api/v1/auth/logout/",
     "/api/v1/auth/view-as/stop/",

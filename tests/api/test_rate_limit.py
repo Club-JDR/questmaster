@@ -63,20 +63,6 @@ def test_without_redis_nothing_is_limited(limits):
             limits.hit(TWICE, "a")
 
 
-def test_token_exchange_is_limited_per_address(limits, api_client):
-    def ask(address):
-        return api_client.post(
-            "/api/v1/auth/token/", json={}, headers={"X-Forwarded-For": address}
-        )
-
-    for _ in range(20):
-        assert ask("192.0.2.1").status_code == 400
-    refused = ask("192.0.2.1")
-    assert (refused.status_code, refused.get_json()["code"]) == (429, "RATE_LIMITED")
-    assert int(refused.headers["Retry-After"]) >= 1
-    assert ask("192.0.2.2").status_code == 400
-
-
 def test_a_login_over_the_limit_comes_back_with_the_reason(limits, api_client):
     with (
         patch("qm.api.auth._callback_error", return_value=None),
