@@ -308,7 +308,7 @@ jobs:
         run: |
           cat > .env <<'EOF'
           FLASK_APP=qm
-          FLASK_AUTH_SECRET=e2e-not-a-secret
+          FLASK_AUTH_SECRET=e2e-not-a-secret-but-long-enough-to-start
           POSTGRES_USER=clubjdr
           POSTGRES_PASSWORD=e2e
           POSTGRES_DB=clubjdr

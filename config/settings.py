@@ -1,5 +1,7 @@
 """Flask application settings loaded from environment variables."""
 
+import hashlib
+import hmac
 import os
 from datetime import timedelta
 
@@ -18,12 +20,18 @@ REQUIRED_ENV_VARS = (
 )
 
 
+# Signing secrets: at least 32 characters (``secrets.token_urlsafe(64)`` gives 86).
+SECRET_ENV_VARS = ("FLASK_AUTH_SECRET", "JWT_SECRET_KEY", "SITE_PREVIEW_SECRET")
+SECRET_MIN_LENGTH = 32
+
+
 def check_required_env_vars() -> None:
-    """Fail fast if required environment variables are missing.
+    """Fail fast if required environment variables are missing, or a secret is short.
 
     Raises:
         RuntimeError: If one or more variables in `REQUIRED_ENV_VARS` are
-            unset or empty, naming each missing variable.
+            unset or empty, naming each missing variable; or if a signing
+            secret that is set is shorter than `SECRET_MIN_LENGTH`.
     """
     missing = [name for name in REQUIRED_ENV_VARS if not os.environ.get(name)]
     if missing:
@@ -31,6 +39,38 @@ def check_required_env_vars() -> None:
             "Missing required environment variable(s): "
             f"{', '.join(missing)}. Set them before starting the app."
         )
+    short = [
+        name
+        for name in SECRET_ENV_VARS
+        if os.environ.get(name) and len(os.environ[name]) < SECRET_MIN_LENGTH
+    ]
+    if short:
+        raise RuntimeError(
+            f"Secret(s) shorter than {SECRET_MIN_LENGTH} characters: {', '.join(short)}. "
+            'Generate one with: python -c "import secrets; print(secrets.token_urlsafe(64))"'
+        )
+
+
+def secret_for(name: str, purpose: str) -> str | None:
+    """A signing secret: its own variable, else one derived from ``FLASK_AUTH_SECRET``.
+
+    Deriving (HMAC-SHA256 of the purpose) keeps the keys apart with a single
+    secret configured: a value signed for one use never verifies for another,
+    and none of them is ``FLASK_AUTH_SECRET`` itself.
+
+    Args:
+        name: The dedicated environment variable (``JWT_SECRET_KEY``...).
+        purpose: What the key signs, fixed per use.
+
+    Returns:
+        The secret, or None when neither variable is set.
+    """
+    if os.environ.get(name):
+        return os.environ[name]
+    base = os.environ.get("FLASK_AUTH_SECRET")
+    if not base:
+        return None
+    return hmac.new(base.encode(), f"questmaster:{purpose}".encode(), hashlib.sha256).hexdigest()
 
 
 class Settings:
@@ -104,11 +144,9 @@ class Settings:
     MEDIA_MAX_UPLOAD_BYTES = int(os.environ.get("MEDIA_MAX_UPLOAD_BYTES", 10 * 1024 * 1024))
 
     # Secret signing the draft preview links the admin opens on the public
-    # site, checked by /api/v1/public/preview/; falls back to FLASK_AUTH_SECRET
-    # so a single .env keeps working.
-    SITE_PREVIEW_SECRET = os.environ.get(
-        "SITE_PREVIEW_SECRET", os.environ.get("FLASK_AUTH_SECRET")
-    )
+    # site, checked by /api/v1/public/preview/; derived from FLASK_AUTH_SECRET
+    # when unset, so a single .env keeps working.
+    SITE_PREVIEW_SECRET = secret_for("SITE_PREVIEW_SECRET", "site-preview")
 
     # Scheduler (see qm/scheduler.py). Only one process should run
     # background jobs; opt in per-process rather than defaulting on, so the web
@@ -126,7 +164,8 @@ class Settings:
     RATE_LIMITS_ENABLED = os.environ.get("QM_RATE_LIMITS", "1") == "1"
 
     # JWT settings
-    JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY", os.environ.get("FLASK_AUTH_SECRET"))
+    # Derived from FLASK_AUTH_SECRET when unset (see ``secret_for``).
+    JWT_SECRET_KEY = secret_for("JWT_SECRET_KEY", "jwt")
     JWT_ALGORITHM = "HS256"
     # The access token lives in the front's memory only, hence short-lived; the
     # browser renews it with the rotating refresh token of its HttpOnly cookie

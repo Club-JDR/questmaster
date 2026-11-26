@@ -1,8 +1,53 @@
 """Tests for `config.settings`."""
 
+import os
+
 import pytest
 
-from config.settings import REQUIRED_ENV_VARS, Settings, check_required_env_vars
+from config.settings import (
+    REQUIRED_ENV_VARS,
+    Settings,
+    check_required_env_vars,
+    secret_for,
+)
+
+LONG_ENOUGH = "x" * 32
+
+
+class TestSecrets:
+    """Signing secrets: long enough, and one key per use."""
+
+    @pytest.mark.parametrize(
+        "name", ["FLASK_AUTH_SECRET", "JWT_SECRET_KEY", "SITE_PREVIEW_SECRET"]
+    )
+    def test_a_short_secret_stops_the_start(self, monkeypatch, name):
+        for required in REQUIRED_ENV_VARS:
+            monkeypatch.setenv(required, LONG_ENOUGH)
+        monkeypatch.setenv(name, "e2e-not-a-secret")
+
+        with pytest.raises(RuntimeError, match=name):
+            check_required_env_vars()
+
+    def test_each_use_gets_its_own_key(self, monkeypatch):
+        monkeypatch.setenv("FLASK_AUTH_SECRET", LONG_ENOUGH)
+        monkeypatch.delenv("JWT_SECRET_KEY", raising=False)
+        monkeypatch.delenv("SITE_PREVIEW_SECRET", raising=False)
+
+        jwt_key = secret_for("JWT_SECRET_KEY", "jwt")
+        preview_key = secret_for("SITE_PREVIEW_SECRET", "site-preview")
+        assert len({jwt_key, preview_key, LONG_ENOUGH}) == 3
+        assert jwt_key == secret_for("JWT_SECRET_KEY", "jwt")
+
+    def test_a_dedicated_secret_wins(self, monkeypatch):
+        monkeypatch.setenv("JWT_SECRET_KEY", "y" * 40)
+        assert secret_for("JWT_SECRET_KEY", "jwt") == "y" * 40
+
+    def test_the_app_keys_are_not_the_session_secret(self):
+        assert Settings.JWT_SECRET_KEY != Settings.SITE_PREVIEW_SECRET
+        assert os.environ["FLASK_AUTH_SECRET"] not in (
+            Settings.JWT_SECRET_KEY,
+            Settings.SITE_PREVIEW_SECRET,
+        )
 
 
 class TestCheckRequiredEnvVars:
@@ -10,13 +55,13 @@ class TestCheckRequiredEnvVars:
 
     def test_passes_when_all_required_vars_are_set(self, monkeypatch):
         for name in REQUIRED_ENV_VARS:
-            monkeypatch.setenv(name, "value")
+            monkeypatch.setenv(name, LONG_ENOUGH)
 
         check_required_env_vars()  # does not raise
 
     def test_raises_with_missing_var_name_when_unset(self, monkeypatch):
         for name in REQUIRED_ENV_VARS:
-            monkeypatch.setenv(name, "value")
+            monkeypatch.setenv(name, LONG_ENOUGH)
         monkeypatch.delenv("FLASK_AUTH_SECRET", raising=False)
 
         with pytest.raises(RuntimeError, match="FLASK_AUTH_SECRET"):
@@ -24,7 +69,7 @@ class TestCheckRequiredEnvVars:
 
     def test_raises_with_missing_var_name_when_empty(self, monkeypatch):
         for name in REQUIRED_ENV_VARS:
-            monkeypatch.setenv(name, "value")
+            monkeypatch.setenv(name, LONG_ENOUGH)
         monkeypatch.setenv("POSTGRES_HOST", "")
 
         with pytest.raises(RuntimeError, match="POSTGRES_HOST"):

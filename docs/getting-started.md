@@ -56,7 +56,9 @@ import secrets
 secrets.token_urlsafe(64)
 ```
 
-If `JWT_SECRET_KEY` is not set, it falls back to `FLASK_AUTH_SECRET`. Using a dedicated key is recommended in production.
+Each secret must be at least 32 characters long, or the app refuses to start. If `JWT_SECRET_KEY`
+(or `SITE_PREVIEW_SECRET`) is not set, a key of its own is derived from `FLASK_AUTH_SECRET`; a
+dedicated value is still recommended in production.
 
 ### Login (optional)
 
@@ -80,7 +82,7 @@ MEDIA_ROOT="/srv/media"                           # where uploads are stored (Do
 MEDIA_BASE_URL="https://club-jdr.fr/media"        # defaults to SITE_BASE_URL + /media
 MEDIA_MAX_UPLOAD_BYTES="10485760"                 # 10 MB
 DISCORD_INVITE="PQtFvW9JGE"                       # Discord invite (code or link), also in the admin settings
-SITE_PREVIEW_SECRET=""                            # signs draft preview links; defaults to FLASK_AUTH_SECRET
+SITE_PREVIEW_SECRET=""                            # signs draft preview links; derived from FLASK_AUTH_SECRET by default
 ```
 
 For local development, point them to the local apps:
