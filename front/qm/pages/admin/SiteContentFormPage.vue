@@ -71,6 +71,8 @@ const page = useResource(async () => {
 watch([contentId, kind], () => void page.load());
 
 const content = ref<SitePage | SitePost | null>(null);
+/** What visitors read is changed by someone who may publish (the API refuses otherwise). */
+const locked = computed(() => !canPublish.value && content.value?.status === "published");
 const form = ref(toContentForm(null));
 const { saved: markSaved } = useUnsavedGuard(() => form.value);
 watch(page.data, (loaded) => {
@@ -216,6 +218,12 @@ async function submit(): Promise<void> {
       <i class="ph ph-warning" aria-hidden="true"></i>
       <span>Seul·e un·e éditeur·rice autorisé·e peut changer le statut de publication.</span>
     </div>
+    <div v-if="locked" role="status" class="alert alert-info text-sm mb-4">
+      <i class="ph ph-lock-simple" aria-hidden="true"></i>
+      <span
+        >Ce contenu est en ligne : seules les personnes ayant le droit « Publier le contenu du site » peuvent le modifier.</span
+      >
+    </div>
     <form id="content-form" class="grid gap-4 xl:grid-cols-3" @submit.prevent="submit">
       <div class="card bg-base-100 shadow-md xl:col-span-2">
         <div class="card-body space-y-3">
@@ -334,7 +342,7 @@ async function submit(): Promise<void> {
             </template>
             <div class="flex justify-end gap-2 pt-2">
               <RouterLink :to="list" class="btn btn-ghost">Annuler</RouterLink>
-              <button type="submit" class="btn btn-primary" :disabled="busy">Enregistrer</button>
+              <button type="submit" class="btn btn-primary" :disabled="busy || locked">Enregistrer</button>
             </div>
           </div>
         </div>

@@ -174,6 +174,24 @@ describe("the site pages", () => {
     expect(editor.wrapper.get("#status").attributes("disabled")).toBeDefined();
   });
 
+  it("locks a published page for an editor who may not publish", async () => {
+    session.user = { id: "1", is_admin: false, permissions: ["site.edit"] };
+    apiGet.mockImplementation(async (path: string) =>
+      path === "/site/pages/{pageId}/" ? { ...CHILD, status: "published" } : path === "/media/images/" ? [] : [PARENT],
+    );
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/site/pages/2/edit");
+    expect(wrapper.text()).toContain("Ce contenu est en ligne");
+    expect(wrapper.get('#content-form button[type="submit"]').attributes("disabled")).toBeDefined();
+  });
+
+  it("words a refusal to change content online", async () => {
+    apiSend.mockRejectedValueOnce(new ApiError(403, "PUBLISH_REQUIRED", "x", { permission: "site.publish" }));
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/site/pages/2/edit");
+    await wrapper.get("#content-form").trigger("submit");
+    await flushPromises();
+    expect(wrapper.text()).toContain("seul·e une personne pouvant publier le contenu du site peut le modifier");
+  });
+
   it("creates a page and opens its form, wording a taken slug", async () => {
     apiSend.mockRejectedValueOnce(new ApiError(400, "SLUG_TAKEN", "x", { field: "slug" }));
     const { wrapper, router } = await mountAdmin(ROUTES, "/admin/site/pages/new");
@@ -236,5 +254,14 @@ describe("the redirections", () => {
 
     await confirmDelete(wrapper, "la redirection de /old/");
     expect(apiSend).toHaveBeenLastCalledWith("delete", "/site/redirects/{redirectId}/", { redirectId: 4 });
+  });
+
+  it("only lists them without the publish right", async () => {
+    session.user = { id: "1", is_admin: false, permissions: ["site.edit"] };
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/site/redirects/");
+    expect(wrapper.get("tbody tr").text()).toContain("/old/");
+    expect(wrapper.find("#redirect-form").exists()).toBe(false);
+    expect(wrapper.find('[aria-label="Supprimer la redirection de /old/"]').exists()).toBe(false);
+    expect(wrapper.text()).toContain("réservé aux personnes ayant le droit « Publier le contenu du site »");
   });
 });

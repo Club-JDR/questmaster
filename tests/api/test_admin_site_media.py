@@ -121,6 +121,44 @@ class TestPublishRight:
         assert response.status_code == 403
         assert response.get_json()["details"]["permission"] == "site.publish"
 
+    @pytest.mark.parametrize("kind", ["pages", "posts"])
+    def test_editor_changes_drafts_not_what_is_online(
+        self, api_client, editor_headers, db_session, kind
+    ):
+        factory = PageFactory if kind == "pages" else PostFactory
+        draft = factory(db_session, body_md="avant")
+        online = factory(db_session, body_md="avant", status="published")
+        db_session.commit()
+        body = {"title": "Modifié", "body_md": "après"}
+
+        saved = api_client.put(
+            f"/api/v1/site/{kind}/{draft.id}/", json=body, headers=editor_headers
+        )
+        refused = api_client.put(
+            f"/api/v1/site/{kind}/{online.id}/", json=body, headers=editor_headers
+        )
+
+        assert saved.status_code == 200
+        assert (refused.status_code, refused.get_json()["code"]) == (403, "PUBLISH_REQUIRED")
+        db_session.refresh(online)
+        assert online.body_md == "avant"
+
+    def test_editor_cannot_change_redirects(self, api_client, editor_headers, db_session):
+        redirect = RedirectFactory(db_session)
+        db_session.commit()
+        created = api_client.post(
+            "/api/v1/site/redirects/",
+            json={"source_path": "/ancien-api/", "target_url": "https://example.com/"},
+            headers=editor_headers,
+        )
+        deleted = api_client.delete(
+            f"/api/v1/site/redirects/{redirect.id}/", headers=editor_headers
+        )
+        listed = api_client.get("/api/v1/site/redirects/", headers=editor_headers)
+        assert created.status_code == deleted.status_code == 403
+        assert created.get_json()["details"]["permission"] == "site.publish"
+        assert listed.status_code == 200
+
     def test_member_without_grant(self, api_client, player_headers):
         response = api_client.get("/api/v1/site/pages/", headers=player_headers)
         assert response.status_code == 403

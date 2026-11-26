@@ -24,7 +24,7 @@ from config.constants import (
     SITE_RESERVED_SLUGS,
 )
 from config.settings import Settings
-from core.exceptions import NotFoundError, ValidationError
+from core.exceptions import NotFoundError, UnauthorizedError, ValidationError
 from core.extensions import cache, db
 from core.models import Page, Post, Redirect
 from core.repositories.base import Pagination
@@ -345,6 +345,28 @@ class ContentService:
             return data
         return {**data, "status": current_status or CONTENT_STATUS_DRAFT}
 
+    @staticmethod
+    def _ensure_may_edit(content: Page | Post, can_publish: bool) -> None:
+        """Refuse a change to content already online from an editor who may not publish.
+
+        Drafting (``site.edit``) only ever changes drafts: what visitors read is
+        changed by someone holding the publish right.
+
+        Args:
+            content: The saved page or post.
+            can_publish: Whether the editor holds the publish right.
+
+        Raises:
+            UnauthorizedError: ``PUBLISH_REQUIRED`` for published content.
+        """
+        if content.status == CONTENT_STATUS_PUBLISHED and not can_publish:
+            raise UnauthorizedError(
+                "Changing published content needs the publish right.",
+                action="edit_published_content",
+                code="PUBLISH_REQUIRED",
+                details={"permission": "site.publish"},
+            )
+
     def _make_slug(self, raw: str | None, title: str) -> str:
         """Build a URL slug from the given slug, or from the title."""
         slug = slugify(raw or title, max_length=CONTENT_SLUG_MAX_LENGTH, word_boundary=True)
@@ -578,8 +600,11 @@ class ContentService:
         Raises:
             ValidationError: If a field is invalid, the slug is taken/reserved
                 or the parent is not allowed.
+            UnauthorizedError: ``PUBLISH_REQUIRED``: the page is published and the
+                editor may not publish.
         """
         page = self.get_page(page_id)
+        self._ensure_may_edit(page, can_publish)
         data = self._keep_status_unless_publisher(data, page.status, can_publish)
         values = self._clean_page(data, page)
         new_parent = self.pages.get_by_id(values["parent_id"]) if values["parent_id"] else None
@@ -711,8 +736,11 @@ class ContentService:
 
         Raises:
             ValidationError: If a field is invalid or the slug is taken.
+            UnauthorizedError: ``PUBLISH_REQUIRED``: the post is published and the
+                editor may not publish.
         """
         post = self.get_post(post_id)
+        self._ensure_may_edit(post, can_publish)
         data = self._keep_status_unless_publisher(data, post.status, can_publish)
         values = self._clean_post(data, post_id)
         if post.status == CONTENT_STATUS_PUBLISHED:

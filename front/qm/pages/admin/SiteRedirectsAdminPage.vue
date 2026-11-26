@@ -2,17 +2,20 @@
 /**
  * The public site's redirections (`/admin/site/redirects/`, `site.edit`): an
  * unknown address of the site goes to its destination. Created on the same
- * page; renaming a published content adds one by itself.
+ * page (`site.publish`: they change what visitors see); renaming a published
+ * content adds one by itself.
  */
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 
 import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
+import { useSession } from "@shared/composables/useSession";
 import { fromNaiveUtc, toParisInput } from "@shared/format";
 
 import { adminError, ADMIN_PAGE_SIZE, useDeletion, useListQuery, type ActionStatus } from "../../admin/lists";
+import { canOpen } from "../../admin/sections";
 import { CONTENT_CODE_ERRORS, CONTENT_FIELD_ERRORS } from "../../admin/site";
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
@@ -24,6 +27,9 @@ type Redirect = Schemas["SiteRedirect"];
 
 const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const STATUS_CODES = [301, 302] as const;
+
+const { session } = useSession();
+const canPublish = computed(() => canOpen(session.user as Schemas["User"] | null, "site.publish"));
 
 const { search, page } = useListQuery();
 const redirects = useResource(() =>
@@ -78,7 +84,11 @@ watch(deletion.status, (status) => {
     automatiquement une redirection permanente (301) depuis son ancienne adresse.
   </p>
   <AdminActionStatus :status="outcome" />
-  <div class="card bg-base-100 shadow-md mb-4">
+  <p v-if="!canPublish" role="status" class="alert alert-info text-sm mb-4">
+    <i class="ph ph-lock-simple" aria-hidden="true"></i>
+    <span>Ajouter ou supprimer une redirection est réservé aux personnes ayant le droit « Publier le contenu du site ».</span>
+  </p>
+  <div v-if="canPublish" class="card bg-base-100 shadow-md mb-4">
     <form id="redirect-form" class="card-body grid gap-3 md:grid-cols-[1fr_1fr_auto_auto] md:items-end" @submit.prevent="create">
       <div class="flex flex-col gap-1">
         <label for="source_path" :class="LABEL">Ancienne adresse</label>
@@ -137,6 +147,7 @@ watch(deletion.status, (status) => {
             <td class="text-xs whitespace-nowrap">{{ toParisInput(fromNaiveUtc(row.created_at)).replace("T", " ") }}</td>
             <td class="text-right">
               <DeleteButton
+                v-if="canPublish"
                 :name="`la redirection de ${row.source_path}`"
                 :busy="deletion.busy.value"
                 @confirm="deletion.run(row)"

@@ -4,7 +4,8 @@ Thin controllers over ``ContentService``, which owns slugs, nesting, the
 redirection of moved published content and the publish rule: without
 ``site.publish`` the status stays as it was (a new content stays a draft) —
 compare the requested status with the answered one to tell the editor.
-Deleting a page or an article needs ``site.publish``, as in the admin.
+What visitors see needs ``site.publish``: changing published content
+(``PUBLISH_REQUIRED`` otherwise), deleting content, and the redirections.
 
 Pages and articles are written as a whole (``PUT``): the service validates
 every field together (slug from the title, parent rules, SEO).
@@ -151,6 +152,7 @@ def update_page(page_id):
     Raises:
         NotFoundError: If the page does not exist.
         ValidationError: Same rules as creating.
+        UnauthorizedError: ``PUBLISH_REQUIRED``, published and no ``site.publish``.
     """
     data = load_json_body(page_schema)
     page = content_service.update_page(page_id, data, g.api_user.id, _can_publish())
@@ -265,6 +267,7 @@ def update_post(post_id):
     Raises:
         NotFoundError: If the article does not exist.
         ValidationError: Same rules as creating.
+        UnauthorizedError: ``PUBLISH_REQUIRED``, published and no ``site.publish``.
     """
     data = load_json_body(post_schema)
     post = content_service.update_post(post_id, data, g.api_user.id, _can_publish())
@@ -316,7 +319,7 @@ def list_redirects():
 
 
 @site_bp.route("/redirects/", methods=["POST"])
-@api_permission_required(_EDIT)
+@api_permission_required(_PUBLISH)
 def create_redirect():
     """Redirect an old public path to a path or URL.
 
@@ -335,7 +338,7 @@ def create_redirect():
 
 
 @site_bp.route("/redirects/<int:redirect_id>/", methods=["DELETE"])
-@api_permission_required(_EDIT)
+@api_permission_required(_PUBLISH)
 def delete_redirect(redirect_id):
     """Delete a redirection.
 

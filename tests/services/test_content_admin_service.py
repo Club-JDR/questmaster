@@ -11,7 +11,7 @@ from config.constants import (
     CONTENT_STATUS_PUBLISHED,
     MEDIA_KIND_DOCUMENT,
 )
-from core.exceptions import NotFoundError, ValidationError
+from core.exceptions import NotFoundError, UnauthorizedError, ValidationError
 from core.extensions import cache
 from core.models import Redirect
 from core.services.content import ContentService, page_path, post_path
@@ -440,22 +440,38 @@ def test_editor_without_publish_right_creates_drafts_only(service):
     assert post.status == CONTENT_STATUS_DRAFT
 
 
-def test_editor_without_publish_right_keeps_the_current_status(service, db_session):
-    page = PageFactory(db_session, status=CONTENT_STATUS_PUBLISHED)
-    post = PostFactory(db_session, status=CONTENT_STATUS_PUBLISHED)
+def test_editor_without_publish_right_keeps_a_draft_a_draft(service, db_session):
+    page = PageFactory(db_session)
+    post = PostFactory(db_session)
 
     page = service.update_page(
         page.id,
-        {"title": "Nouveau titre", "slug": page.slug, "status": CONTENT_STATUS_DRAFT},
+        {"title": "Nouveau titre", "slug": page.slug, "status": CONTENT_STATUS_PUBLISHED},
         TEST_ADMIN_USER_ID,
         can_publish=False,
     )
     post = service.update_post(
         post.id,
-        {"title": "Nouveau titre", "slug": post.slug, "status": CONTENT_STATUS_DRAFT},
+        {"title": "Nouveau titre", "slug": post.slug, "status": CONTENT_STATUS_PUBLISHED},
         TEST_ADMIN_USER_ID,
         can_publish=False,
     )
 
-    assert (page.title, page.status) == ("Nouveau titre", CONTENT_STATUS_PUBLISHED)
-    assert (post.title, post.status) == ("Nouveau titre", CONTENT_STATUS_PUBLISHED)
+    assert (page.title, page.status) == ("Nouveau titre", CONTENT_STATUS_DRAFT)
+    assert (post.title, post.status) == ("Nouveau titre", CONTENT_STATUS_DRAFT)
+
+
+def test_editor_without_publish_right_cannot_change_content_online(service, db_session):
+    page = PageFactory(db_session, status=CONTENT_STATUS_PUBLISHED)
+    post = PostFactory(db_session, status=CONTENT_STATUS_PUBLISHED)
+
+    for update, content in ((service.update_page, page), (service.update_post, post)):
+        with pytest.raises(UnauthorizedError) as exc:
+            update(
+                content.id,
+                {"title": "Nouveau titre", "slug": content.slug, "status": CONTENT_STATUS_DRAFT},
+                TEST_ADMIN_USER_ID,
+                can_publish=False,
+            )
+        assert exc.value.code == "PUBLISH_REQUIRED"
+        assert content.status == CONTENT_STATUS_PUBLISHED

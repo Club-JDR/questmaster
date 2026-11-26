@@ -159,4 +159,5 @@ export const CONTENT_CODE_ERRORS: Record<string, string> = {
   TAKEN: "Une redirection existe déjà pour cette adresse.",
   PARENT_NESTED: "Une sous-page ne peut pas être page parente : un seul niveau est possible.",
   HAS_CHILDREN: "Cette page a des sous-pages : déplacez-les ou supprimez-les d'abord.",
+  PUBLISH_REQUIRED: "Ce contenu est en ligne : seul·e une personne pouvant publier le contenu du site peut le modifier.",
 };

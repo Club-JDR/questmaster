@@ -4865,8 +4865,8 @@ export interface paths {
             };
         };
         /**
-         * Replace a page (`site.edit`)
-         * @description Moving or renaming a published page redirects its old URL (301).
+         * Replace a page (`site.edit`; `site.publish` once published)
+         * @description Moving or renaming a published page redirects its old URL (301). A published page is changed by `site.publish` holders only (`PUBLISH_REQUIRED`, 403).
          */
         put: {
             parameters: {
@@ -5081,8 +5081,8 @@ export interface paths {
             };
         };
         /**
-         * Replace a news article (`site.edit`)
-         * @description Moving or renaming a published news article redirects its old URL (301).
+         * Replace a news article (`site.edit`; `site.publish` once published)
+         * @description Moving or renaming a published news article redirects its old URL (301). A published article is changed by `site.publish` holders only (`PUBLISH_REQUIRED`, 403).
          */
         put: {
             parameters: {
@@ -5179,7 +5179,7 @@ export interface paths {
         };
         put?: never;
         /**
-         * Redirect an old public path (`site.edit`)
+         * Redirect an old public path (`site.publish`)
          * @description Refused with `TAKEN` when the source already redirects.
          */
         post: {
@@ -5224,7 +5224,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete a redirection (`site.edit`) */
+        /** Delete a redirection (`site.publish`) */
         delete: {
             parameters: {
                 query?: never;

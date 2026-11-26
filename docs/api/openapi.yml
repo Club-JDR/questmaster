@@ -6280,8 +6280,11 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
     put:
-      summary: Replace a page (`site.edit`)
-      description: Moving or renaming a published page redirects its old URL (301).
+      summary: Replace a page (`site.edit`; `site.publish` once published)
+      description: >-
+        Moving or renaming a published page redirects its old URL (301). A
+        published page is changed by `site.publish` holders only
+        (`PUBLISH_REQUIRED`, 403).
       tags: [Site]
       parameters:
         - $ref: "#/components/parameters/PageId"
@@ -6410,8 +6413,11 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
     put:
-      summary: Replace a news article (`site.edit`)
-      description: Moving or renaming a published news article redirects its old URL (301).
+      summary: Replace a news article (`site.edit`; `site.publish` once published)
+      description: >-
+        Moving or renaming a published news article redirects its old URL
+        (301). A published article is changed by `site.publish` holders only
+        (`PUBLISH_REQUIRED`, 403).
       tags: [Site]
       parameters:
         - $ref: "#/components/parameters/PostId"
@@ -6472,7 +6478,7 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
     post:
-      summary: Redirect an old public path (`site.edit`)
+      summary: Redirect an old public path (`site.publish`)
       description: Refused with `TAKEN` when the source already redirects.
       tags: [Site]
       requestBody:
@@ -6495,7 +6501,7 @@ paths:
 
   /site/redirects/{redirectId}/:
     delete:
-      summary: Delete a redirection (`site.edit`)
+      summary: Delete a redirection (`site.publish`)
       tags: [Site]
       parameters:
         - $ref: "#/components/parameters/RedirectId"
