@@ -33,7 +33,7 @@ test.describe("anonymous visitor", () => {
 test.describe("logged-in player", () => {
   test.use({ loggedIn: true });
 
-  test("sees the global leaderboards", async ({ page }) => {
+  test("sees the global leaderboards", { tag: "@smoke" }, async ({ page }) => {
     const { player, gm } = seed();
     await page.goto(PATH);
 

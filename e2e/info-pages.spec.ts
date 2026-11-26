@@ -11,7 +11,7 @@ async function loaded(page: Page): Promise<void> {
 }
 
 test.describe("anonymous visitor", () => {
-  test("browses the systems and opens one", async ({ page }) => {
+  test("browses the systems and opens one", { tag: "@smoke" }, async ({ page }) => {
     const { system, gm } = seed();
     await page.goto("/systemes/");
     await expect(page).toHaveTitle("QuestMaster - Systèmes");
@@ -87,7 +87,7 @@ test.describe("anonymous visitor", () => {
 test.describe("logged-in player", () => {
   test.use({ loggedIn: true });
 
-  test("sees their badges and looks up someone else's", async ({ page }) => {
+  test("sees their badges and looks up someone else's", { tag: "@smoke" }, async ({ page }) => {
     const { player, gm } = seed();
     await page.goto("/badges/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Badges de ${player.name}`);

@@ -6,7 +6,8 @@ It answers what the app calls (``core/client/``) the way Discord does, refusals 
 assert both. ``e2e/discord.ts`` reads them through ``/__fake__/``, which Discord has not:
 
 - ``POST /__fake__/reset``: replace the server's members and channels, forget the rest;
-- ``GET /__fake__/state``: roles, channels, members, messages, and the journal;
+- ``GET /__fake__/state``: roles, channels, members, messages, slash commands' follow-ups,
+  and the journal;
 - ``PUT``/``DELETE /__fake__/members/<id>/roles/<role>``: change a member's roles without
   the bot (a moderator's hand on Discord);
 - ``POST /__fake__/failures``: ``{method, path, status, times}``, the next ``times``
@@ -58,6 +59,7 @@ class FakeDiscord:
         self.messages: dict[str, dict] = {}
         self.journal: list[dict] = []
         self.failures: list[dict] = []
+        self.followups: list[dict] = []
 
     @staticmethod
     def _channel(data: dict) -> dict:
@@ -234,6 +236,15 @@ class FakeDiscord:
         pinned.sort(key=lambda item: item["pinned_at"], reverse=True)
         return 200, {"items": pinned, "has_more": False}
 
+    # -- Interactions: the follow-up of a deferred slash command --------------
+
+    def create_followup(self, body: dict, application: str, token: str) -> Answer:
+        if not body.get("content"):
+            raise FakeError(400, "Cannot send an empty message")
+        followup = {"id": self.new_id(), "application_id": application, "token": token, **body}
+        self.followups.append(followup)
+        return 200, followup
+
     # -- Login (OAuth2): the code is the member's id --------------------------
 
     def oauth_token(self, code: str) -> Answer:
@@ -262,6 +273,7 @@ class FakeDiscord:
             "members": list(self.members.values()),
             "messages": list(self.messages.values()),
             "journal": self.journal,
+            "followups": self.followups,
         }
 
 
@@ -297,6 +309,7 @@ ROUTES: list[Route] = [
     _route("GET", "/channels/{c}/messages/{m}", DISCORD.get_message),
     _route("PATCH", "/channels/{c}/messages/{m}", DISCORD.edit_message),
     _route("DELETE", "/channels/{c}/messages/{m}", DISCORD.delete_message),
+    _route("POST", "/webhooks/{a}/{t}", DISCORD.create_followup),
 ]
 
 

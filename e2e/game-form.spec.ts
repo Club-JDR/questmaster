@@ -32,7 +32,7 @@ function uniqueName(): string {
 test.describe("as a GM", () => {
   test.use({ asGm: true });
 
-  test("creates a draft, then edits it", async ({ page }) => {
+  test("creates a draft, then edits it", { tag: "@smoke" }, async ({ page }) => {
     const { system } = seed();
     const name = uniqueName();
     await page.goto("/annonce/");

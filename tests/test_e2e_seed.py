@@ -1,6 +1,7 @@
 """Tests for the E2E fixture command (``qm/e2e.py``, ``QM_E2E=1`` only)."""
 
 import json
+from datetime import timedelta
 from uuid import uuid4
 
 from config.constants import BADGE_CAMPAIGN_ID, DISCORD_CATEGORY_AUTO_THRESHOLD_DEFAULT
@@ -47,12 +48,16 @@ from qm.e2e import (
     OPEN_GAME_SLUG,
     OUTPUT_PREFIX,
     PLAYER,
+    SITE_PAGE,
+    SITE_POST,
+    SITE_SUBPAGE,
     SYSTEM_NAME,
     VOLUNTEER,
     VOLUNTEER_GRANTS,
     VOLUNTEER_SESSIONS,
     VTT_NAME,
     e2e_seed,
+    e2e_session_soon,
 )
 from tests.factories import GameSessionFactory, UserFactory
 
@@ -356,3 +361,50 @@ def test_seed_gives_the_volunteer_its_grants_and_sessions(test_app, db_session):
     volunteer = db_session.get(User, VOLUNTEER["id"])
     db_session.refresh(volunteer)
     assert not volunteer.can_post_games
+
+
+def test_seed_publishes_the_site_content(test_app, db_session):
+    """The public site's suite reads a page in the menu, its sub-page and an article."""
+    _seed(test_app)
+    post = db_session.query(Post).filter_by(slug=SITE_POST["slug"]).one()
+    post.status = "draft"
+    db_session.flush()
+
+    _seed(test_app)
+
+    parent = db_session.query(Page).filter_by(slug=SITE_PAGE["slug"], parent_id=None).one()
+    child = db_session.query(Page).filter_by(slug=SITE_SUBPAGE["slug"]).one()
+    assert (parent.status, parent.show_in_menu) == ("published", True)
+    assert (child.parent_id, child.status, child.show_in_menu) == (parent.id, "published", True)
+    db_session.refresh(post)
+    assert post.status == "published" and post.published_at < now_utc()
+
+
+def test_session_soon_moves_the_next_session_into_the_reminder_horizon(test_app, db_session):
+    """The reminder scenario does not wait a day: the next session is two hours away."""
+    seeded = _seed(test_app)
+    game = db_session.query(Game).filter_by(slug=seeded["lifeGames"]["toSchedule"]["slug"]).one()
+    now = now_utc()
+    later = GameSessionFactory(db_session, game_id=game.id)
+    later.start, later.end = now + timedelta(days=9), now + timedelta(days=9, hours=3)
+    sooner = GameSessionFactory(db_session, game_id=game.id)
+    sooner.start, sooner.end = now + timedelta(days=5), now + timedelta(days=5, hours=2)
+    db_session.flush()
+
+    result = test_app.test_cli_runner().invoke(e2e_session_soon, [game.slug])
+
+    assert result.exit_code == 0, result.output
+    assert now_utc() < sooner.start < now_utc() + timedelta(hours=3)
+    assert sooner.end - sooner.start == timedelta(hours=2)
+    assert later.start > now_utc() + timedelta(days=8)
+
+
+def test_session_soon_refuses_a_game_without_upcoming_session(test_app, db_session):
+    seeded = _seed(test_app)
+
+    result = test_app.test_cli_runner().invoke(
+        e2e_session_soon, [seeded["lifeGames"]["toSchedule"]["slug"]]
+    )
+
+    assert result.exit_code != 0
+    assert "No upcoming session to remind" in result.output

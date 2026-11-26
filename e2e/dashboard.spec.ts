@@ -11,7 +11,7 @@ async function loaded(page: Page): Promise<void> {
 }
 
 test.describe("anonymous visitor", () => {
-  test("sees the open games, not the member's panels", async ({ page }) => {
+  test("sees the open games, not the member's panels", { tag: "@smoke" }, async ({ page }) => {
     const { openGame } = seed();
     await page.goto("/");
     await expect(page).toHaveTitle("QuestMaster - Tableau de bord");

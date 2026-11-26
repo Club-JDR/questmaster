@@ -53,7 +53,7 @@ test.describe("as an admin", () => {
     await expect(page).toHaveTitle("QuestMaster - Systèmes – Admin");
   });
 
-  test("creates, edits and deletes a system", async ({ page }) => {
+  test("creates, edits and deletes a system", { tag: "@smoke" }, async ({ page }) => {
     const name = uniqueName("Système");
     await page.goto("/admin/systems/new");
     await loaded(page);

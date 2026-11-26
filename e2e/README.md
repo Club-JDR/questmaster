@@ -6,14 +6,16 @@ by the `e2e` CI job on the image the tests job built.
 ## Running locally
 
 ```sh
-docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build --wait front
+docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build --wait front site
 npx playwright install chromium   # once
 npm run test:e2e
+SITE_URL=http://localhost:8102 npm run test:e2e:site   # the public site, after: on the seeded content
 docker compose -f docker-compose.yml -f docker-compose.e2e.yml down -v   # drop the E2E database
 ```
 
 The stack (`docker-compose.e2e.yml`) is its own Compose project (`questmaster-e2e`):
-own containers, a fresh database, only the `front` container published (http://localhost:8100: pages, and the API behind it),
+own containers, a fresh database, only the `front` container published (http://localhost:8100: pages, and the API behind it)
+and the public site's (http://localhost:8102),
 so it runs next to the dev stack. Point the suite elsewhere with `E2E_BASE_URL`, and
 change how `flask` commands run with `E2E_FLASK_COMMAND` (default: `docker compose ... exec back
 flask --app qm`). Its gunicorn never recycles workers (`GUNICORN_MAX_REQUESTS=0`):
@@ -53,6 +55,22 @@ server (`discordState()`), runs the outbox (`drain()`: the stack has no schedule
 
 It is its own Playwright project, one test at a time, after the others (draining runs every due task, theirs
 included). Alone: `npx playwright test -c e2e --project discord --no-deps`.
+
+## Projects
+
+`chromium` runs every scenario but the Discord ones. The journeys tagged `@smoke`
+(`test("…", { tag: "@smoke" }, …)`) run again in `phone` (Pixel 7), `firefox` and `webkit`
+(Safari's engine): tag a journey there only if it can run in parallel with itself (unique
+names, nothing shared it changes). `discord` runs last (see above), on its own.
+Locally, 4 workers: more starve the stack and tests chaining accessibility checks time out.
+
+## Slash commands and the scheduler
+
+`discord.ts` signs interactions as Discord does (`interact()`, `slashCommand()`), with a test key
+whose public half is `DISCORD_PUBLIC_KEY` in `docker-compose.e2e.yml`; a deferred command's
+answer is in the fake's `followups`. The stack has no scheduler: `runJob()` runs one of its jobs
+(`flask e2e-run-job`, the jobs in `E2E_JOBS`), and `sessionSoon()` brings a game's next session
+two hours ahead, inside the reminder horizon.
 
 ## Writing a scenario
 

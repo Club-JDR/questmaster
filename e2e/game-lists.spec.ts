@@ -16,7 +16,7 @@ function card(page: Page, slug: string) {
 }
 
 test.describe("anonymous visitor", () => {
-  test("sees the open games and searches the archived ones", async ({ page }) => {
+  test("sees the open games and searches the archived ones", { tag: "@smoke" }, async ({ page }) => {
     const { openGame, game } = seed();
     await page.goto("/annonces/");
     await expect(page).toHaveTitle("QuestMaster - Annonces");

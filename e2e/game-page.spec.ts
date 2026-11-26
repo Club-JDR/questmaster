@@ -11,7 +11,7 @@ async function loaded(page: Page): Promise<void> {
 }
 
 test.describe("anonymous visitor", () => {
-  test("reads a game and is offered to log in to sign up", async ({ page }) => {
+  test("reads a game and is offered to log in to sign up", { tag: "@smoke" }, async ({ page }) => {
     const { openGame, gm } = seed();
     await page.goto(`/annonces/${openGame.slug}/`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(openGame.name);
@@ -22,7 +22,7 @@ test.describe("anonymous visitor", () => {
     await expect(page.getByRole("heading", { name: "Activité" })).toHaveCount(0);
   });
 
-  test("opens a game from the list, in the app", async ({ page }) => {
+  test("opens a game from the list, in the app", { tag: "@smoke" }, async ({ page }) => {
     const { openGame } = seed();
     await page.goto("/annonces/");
     await loaded(page);
@@ -114,7 +114,7 @@ test.describe("anonymous visitor", () => {
 test.describe("registered player", () => {
   test.use({ loggedIn: true });
 
-  test("can report a problem, from a dialog that gives focus back", async ({ page }) => {
+  test("can report a problem, from a dialog that gives focus back", { tag: "@smoke" }, async ({ page }) => {
     const { openGame } = seed();
     await page.goto(`/annonces/${openGame.slug}/`);
     await loaded(page);
@@ -122,7 +122,9 @@ test.describe("registered player", () => {
     await expect(page.getByText("Pas de salon Discord pour cette annonce.")).toBeVisible();
 
     const report = page.getByRole("button", { name: "Signaler" });
-    await report.click();
+    // From the keyboard: Safari does not focus a clicked button, so it has no focus to give back.
+    await report.focus();
+    await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Signalement" });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("textbox", { name: "Décrivez les faits :" })).toBeFocused();

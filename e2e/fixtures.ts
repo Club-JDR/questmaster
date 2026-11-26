@@ -6,7 +6,7 @@ import { test as base, expect, type Browser, type BrowserContext, type Page } fr
 export const STATE_DIR = `${import.meta.dirname}/../test-results/e2e-state`;
 export const SEED_FILE = `${STATE_DIR}/seed.json`;
 // Refresh tokens are single-use: global-setup asks for this many sessions, one per test.
-export const SESSIONS = 48;
+export const SESSIONS = 64;
 
 export interface Seed {
   cookie: { name: string; path: string; secure: boolean };
@@ -55,7 +55,8 @@ export interface Seed {
     | "adminRoster"
     | "adminEdit"
     | "watched"
-    | "toSchedule",
+    | "toSchedule"
+    | "flaky",
     { slug: string; name: string }
   >;
 }

@@ -1,9 +1,10 @@
 # Browser end-to-end stack (Playwright suite in e2e/), isolated from the dev
 # stack: own project name, so its own containers and volumes (a fresh
-# database), and no host ports but the front's.
+# database), and no host ports but the front's, the site's and the fake Discord's.
 #
-#   docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --wait front
+#   docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --wait front site
 #   npm run test:e2e
+#   SITE_URL=http://localhost:8102 npm run test:e2e:site
 #   docker compose -f docker-compose.yml -f docker-compose.e2e.yml down -v
 #
 # QM_E2E=1 registers `flask e2e-seed` (qm/e2e.py): fixture users, badges and an
@@ -32,6 +33,16 @@ services:
       target: front
     ports: !override
       - "127.0.0.1:8100:8080"
+  # The public site (e2e/site/, `SITE_URL=http://localhost:8102 npm run test:e2e:site`), on
+  # the content the seed publishes.
+  site:
+    build:
+      context: .
+      target: site
+    ports: !override
+      - "127.0.0.1:8102:3000"
+    environment:
+      - NUXT_PUBLIC_SITE_URL=http://localhost:8102
   back:
     build:
       context: .
@@ -45,6 +56,8 @@ services:
       - DISCORD_BOT_TOKEN=e2e
       - DISCORD_CLIENT_ID=100000000000000030
       - DISCORD_CLIENT_SECRET=e2e
+      # The scenarios sign the slash commands with its private half (e2e/discord.ts).
+      - DISCORD_PUBLIC_KEY=4077c418ed21d17126bf3dbb93140c988603a2b038f5c73d2354a556d67faded
       - DISCORD_GUILD_ID=100000000000000031
       - DISCORD_PLAYER_ROLE_ID=100000000000000032
       - DISCORD_GM_ROLE_ID=100000000000000033

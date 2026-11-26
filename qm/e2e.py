@@ -27,6 +27,7 @@ from config.constants import (
     BADGE_CAMPAIGN_ID,
     BADGE_OS_GM_ID,
     BADGE_OS_ID,
+    CONTENT_STATUS_PUBLISHED,
     DEFAULT_AVATAR,
     DISCORD_CHANNEL_TYPE_CATEGORY,
     DISCORD_CHANNEL_TYPE_TEXT,
@@ -56,6 +57,7 @@ from core.models import (
 )
 from core.models.trophy import UserTrophy
 from core.services.api_auth import ApiAuthService
+from core.services.content import ContentService
 from core.services.discord_outbox import GM_SETUP_RETRY_COOLDOWN
 from core.services.media import MediaService
 from core.services.rate_limit import RateLimitService
@@ -69,6 +71,7 @@ from core.services.stats import StatsService
 from core.services.trophy import TrophyService
 from core.utils.timezone import now_utc
 from core.web.refresh_cookie import refresh_cookie_name
+from qm import scheduler
 
 # Fake Discord ids, far from real snowflakes' current range.
 PLAYER = {"id": "100000000000000001", "name": "E2E Joueuse", "username": "e2e-joueuse"}
@@ -123,7 +126,17 @@ LIFE_GAMES = {
     "adminEdit": ("e2e-edition-admin", "E2E Édition de l'admin", "oneshot", 125),
     "watched": ("e2e-partie-suivie", "E2E Partie suivie", "oneshot", 130),
     "toSchedule": ("e2e-sessions-a-planifier", "E2E Sessions à planifier", "campaign", 140),
+    "flaky": ("e2e-reseau-capricieux", "E2E Réseau capricieux", "campaign", 150),
 }
+# The public site's content (e2e/site/): a page in the menu with a sub-page, and a news
+# article, published, back as seeded on each run.
+SITE_PAGE = {"slug": "e2e-le-club", "title": "E2E Site Le club", "label": "E2E Le club"}
+SITE_SUBPAGE = {
+    "slug": "e2e-nos-tables",
+    "title": "E2E Site Nos tables",
+    "label": "E2E Nos tables",
+}
+SITE_POST = {"slug": "e2e-soiree-du-club", "title": "E2E Site Soirée du club"}
 # The VTT of the open game: the game list filters on it, an admin may not delete it.
 VTT_NAME = "E2E VTT"
 # Systems, VTTs and events the admin scenarios create (e2e/admin.spec.ts), deleted on each seed.
@@ -376,8 +389,8 @@ def _reset_life_game(system: System, key: str) -> Game:
     """One of the roster and lifecycle scenarios' games, back as seeded.
 
     Open (a draft for ``hiddenDraft``), no session (one past for ``toArchive``), no
-    spectator; the campaigns have the player (but ``toSchedule``), the one-shots nobody. ``sameEvening`` is
-    open to spectators.
+    spectator; the campaigns have the player (but ``toSchedule`` and ``flaky``), the one-shots
+    nobody. ``sameEvening`` is open to spectators.
     """
     slug, name, game_type, days = LIFE_GAMES[key]
     game = db.session.query(Game).filter_by(slug=slug).first()
@@ -396,7 +409,7 @@ def _reset_life_game(system: System, key: str) -> Game:
     game.status = "draft" if key == "hiddenDraft" else "open"
     game.open_to_viewers = key == "sameEvening"
     game.trophies_awarded = False
-    with_player = campaign and key != "toSchedule"
+    with_player = campaign and key not in ("toSchedule", "flaky")
     game.players = [db.session.get(User, PLAYER["id"])] if with_player else []
     db.session.flush()
     db.session.query(GameViewer).filter_by(game_id=game.id).delete(synchronize_session=False)
@@ -437,6 +450,32 @@ def _reset_volunteer() -> User:
             )
         )
     return volunteer
+
+
+def _ensure_page(data: dict, parent: Page | None) -> Page:
+    parent_id = parent.id if parent else None
+    page = db.session.query(Page).filter_by(slug=data["slug"], parent_id=parent_id).first()
+    if page is None:
+        page = Page(slug=data["slug"], parent_id=parent_id)
+        db.session.add(page)
+    page.title, page.menu_label = data["title"], data["label"]
+    page.body_md = f"{data['title']} : page de test (suite E2E).\n\n## Une section\n\nDu texte."
+    page.status, page.show_in_menu, page.noindex = CONTENT_STATUS_PUBLISHED, True, False
+    db.session.flush()
+    return page
+
+
+def _ensure_site_content() -> None:
+    """The public site's page, sub-page and news article, published (e2e/site/)."""
+    _ensure_page(SITE_SUBPAGE, _ensure_page(SITE_PAGE, None))
+    post = db.session.query(Post).filter_by(slug=SITE_POST["slug"]).first()
+    if post is None:
+        post = Post(slug=SITE_POST["slug"])
+        db.session.add(post)
+    post.title, post.excerpt = SITE_POST["title"], "Une soirée de test (suite E2E)."
+    post.body_md = "Le récit d'une soirée de test.\n\n## La suite\n\nDu texte."
+    post.status, post.noindex = CONTENT_STATUS_PUBLISHED, False
+    post.published_at = datetime.now(UTC) - timedelta(days=1)
 
 
 def _ensure_open_game(system: System) -> Game:
@@ -584,6 +623,47 @@ def e2e_end_retry_delays() -> None:
     db.session.commit()
 
 
+# The scheduler's jobs a scenario may run at once (the E2E stack has no scheduler).
+E2E_JOBS = ("send_session_reminders",)
+# How far ahead a session is moved by ``e2e-session-soon``: inside the reminder horizon.
+SOON = timedelta(hours=2)
+
+
+@click.command("e2e-session-soon")
+@click.argument("slug")
+@with_appcontext
+def e2e_session_soon(slug: str) -> None:
+    """Move a game's next unreminded session two hours ahead (nobody waits a day).
+
+    Args:
+        slug: The game's slug.
+    """
+    game = db.session.query(Game).filter_by(slug=slug).one()
+    upcoming = sorted(
+        (s for s in game.sessions if not s.reminder_sent and s.start > now_utc()),
+        key=lambda s: s.start,
+    )
+    if not upcoming:
+        raise click.ClickException(f"No upcoming session to remind for {slug}")
+    session = upcoming[0]
+    length = session.end - session.start
+    session.start = now_utc() + SOON
+    session.end = session.start + length
+    db.session.commit()
+
+
+@click.command("e2e-run-job")
+@click.argument("name", type=click.Choice(E2E_JOBS))
+@with_appcontext
+def e2e_run_job(name: str) -> None:
+    """Run one of the scheduler's jobs now, as the scheduler would.
+
+    Args:
+        name: The job's function in ``qm.scheduler``.
+    """
+    getattr(scheduler, name)(current_app._get_current_object())
+
+
 @click.command("e2e-seed")
 @click.option(
     "--sessions",
@@ -621,6 +701,7 @@ def e2e_seed(sessions: int) -> None:
     life_games = _reset_life_games(system)
     _reset_hints()
     _delete_admin_rows()
+    _ensure_site_content()
     _reset_category()
     _reset_discord_categories()
     _forget_games(DISCORD_GAME_PREFIX)
@@ -633,6 +714,7 @@ def e2e_seed(sessions: int) -> None:
     _reset_fake_discord()
     RateLimitService().reset()
 
+    ContentService.clear_cache()
     TrophyService.clear_leaderboard_cache()
     SpecialEventService().clear_leaderboard_cache()
     StatsService.invalidate_club()

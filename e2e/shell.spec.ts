@@ -139,7 +139,7 @@ test.describe("logged-in player", () => {
     await expect(other).toHaveURL("/annonces/");
   });
 
-  test("logs out, for good", async ({ page }) => {
+  test("logs out, for good", { tag: "@smoke" }, async ({ page }) => {
     await page.goto("/stats/");
     await page.getByRole("button", { name: "Menu utilisateur" }).click();
     await page.getByRole("button", { name: "Me déconnecter" }).click();

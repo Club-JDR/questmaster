@@ -1,4 +1,6 @@
 /** The E2E stack's fake Discord (fake_discord/server.py), read and steered by the scenarios. */
+import { createPrivateKey, randomUUID, sign } from "node:crypto";
+
 import { flask } from "./flask";
 
 const FAKE = `${process.env.E2E_DISCORD_URL ?? "http://localhost:8101"}/__fake__`;
@@ -25,6 +27,8 @@ export interface DiscordState {
   messages: Message[];
   /** The bot's requests, oldest first. */
   journal: { method: string; path: string; body: Record<string, unknown>; status: number }[];
+  /** What the slash commands answered after deferring (by interaction token). */
+  followups: { token: string; content: string; flags?: number }[];
 }
 
 async function control(method: string, path: string, body?: unknown): Promise<Response> {
@@ -67,6 +71,17 @@ export async function reconcile(): Promise<DiscordState> {
   return drain();
 }
 
+/** As if a game's next session were two hours away (`flask e2e-session-soon`). */
+export function sessionSoon(slug: string): void {
+  flask(`e2e-session-soon ${slug}`);
+}
+
+/** Run a scheduler job now (the stack has no scheduler), then the tasks it queued. */
+export async function runJob(name: "send_session_reminders"): Promise<DiscordState> {
+  flask(`e2e-run-job ${name}`);
+  return drain();
+}
+
 /** Titles of the embeds posted in a channel, oldest first. */
 export function titles(state: DiscordState, channelId: string): string[] {
   return state.messages
@@ -77,4 +92,50 @@ export function titles(state: DiscordState, channelId: string): string[] {
 /** Roles a member holds. */
 export function rolesOf(state: DiscordState, userId: string): string[] {
   return state.members.find((member) => member.id === userId)?.roles ?? [];
+}
+
+// The E2E stack's interactions key: its public half is DISCORD_PUBLIC_KEY in
+// docker-compose.e2e.yml. A test key, signing for the fake Discord only.
+const INTERACTIONS_SEED = "a9998f33556fe6bc4fdc229e17940d75aa43611d9eae15bbcb333f7258676a31";
+const INTERACTIONS_KEY = createPrivateKey({
+  key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), Buffer.from(INTERACTIONS_SEED, "hex")]),
+  format: "der",
+  type: "pkcs8",
+});
+const APP = process.env.E2E_BASE_URL ?? "http://localhost:8100";
+
+/** Send an interaction to the app as Discord does: signed (or not, to be refused). */
+export async function interact(body: object, { signed = true } = {}): Promise<Response> {
+  const raw = JSON.stringify(body);
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const signature = signed
+    ? sign(null, Buffer.from(timestamp + raw), INTERACTIONS_KEY).toString("hex")
+    : "00".repeat(64);
+  return fetch(`${APP}/discord/interactions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Signature-Ed25519": signature,
+      "X-Signature-Timestamp": timestamp,
+    },
+    body: raw,
+  });
+}
+
+/** A slash command run by a member, in a channel; its token finds its follow-up. */
+export function slashCommand(
+  name: string,
+  user: { id: string; name: string },
+  options: Record<string, string> = {},
+  channelId?: string,
+): { token: string; type: number } & Record<string, unknown> {
+  return {
+    type: 2,
+    id: randomUUID(),
+    application_id: "100000000000000030", // DISCORD_CLIENT_ID in docker-compose.e2e.yml
+    token: `e2e-${randomUUID()}`,
+    channel_id: channelId,
+    member: { user: { id: user.id, username: user.name, global_name: user.name } },
+    data: { name, options: Object.entries(options).map(([option, value]) => ({ name: option, value })) },
+  };
 }

@@ -11,8 +11,12 @@ import {
   drain,
   endRetryDelays,
   failNext,
+  interact,
   reconcile,
   rolesOf,
+  runJob,
+  sessionSoon,
+  slashCommand,
   takeRole,
   titles,
   type DiscordState,
@@ -45,6 +49,13 @@ function resources(state: DiscordState, slug: string) {
     role: state.roles.find((role) => role.name === `PJ_${slug}`),
     channel: state.channels.find((channel) => channel.name === slug),
   };
+}
+
+/** The channel publishing made for a game (with or without its role). */
+function channelOf(state: DiscordState, slug: string) {
+  const { channel } = resources(state, slug);
+  if (!channel) throw new Error(`No channel for ${slug} on the fake Discord`);
+  return channel;
 }
 
 /** What publishing must have made for a game. */
@@ -540,6 +551,93 @@ test.describe("the Discord login", () => {
     await expect(alert).toContainText("n'est pas joueur sur le serveur Discord du club");
     await expect(alert.getByRole("link")).toHaveAttribute("href", /^https:\/\/discord\.gg\//);
     await expect(page.locator("#loginButton")).toBeVisible();
+  });
+});
+
+test.describe("slash commands", () => {
+  /** What a deferred command answered once its work is done. */
+  async function followup(token: string): Promise<string | undefined> {
+    let content: string | undefined;
+    await expect
+      .poll(async () => {
+        content = (await discordState()).followups.find((sent) => sent.token === token)?.content;
+        return content;
+      })
+      .toBeDefined();
+    return content;
+  }
+
+  test("only Discord's signed requests are answered", async () => {
+    expect((await interact({ type: 1 }, { signed: false })).status).toBe(401);
+    const handshake = await interact({ type: 1 });
+    expect(handshake.status).toBe(200);
+    expect(await handshake.json()).toEqual({ type: 1 });
+  });
+
+  test("a player reads their badges and their agenda, for their eyes only", async () => {
+    const { player } = seed();
+    const badges = await (await interact(slashCommand("badges", player))).json();
+    expect(badges.data.flags).toBe(64); // ephemeral
+    expect(badges.data.content).toContain(`Badges de ${player.name}`);
+    expect(badges.data.content).toContain("Badge OS ×7");
+
+    const agenda = await (await interact(slashCommand("mon-agenda", player))).json();
+    expect(agenda.type).toBe(4);
+    expect(agenda.data.content).not.toBe("");
+  });
+
+  test.describe("in a game's channel", () => {
+    test.use({ asGm: true });
+
+    test("its GM adds a session, the page and the channel show it; a player may not", async ({ page }) => {
+      const { discordGames, gm, player } = seed();
+      const { slug } = discordGames.direct;
+      // Published without roles ("without roles" above).
+      const channel = channelOf(await discordState(), slug);
+
+      const refused = slashCommand("ajouter-session", player, { debut: "14/03/2099 20:30" }, channel.id);
+      expect((await (await interact(refused)).json()).type).toBe(5); // deferred
+      expect(await followup(refused.token)).toBe("Seul·e le·a MJ de l'annonce peut faire cette opération.");
+
+      const added = slashCommand("ajouter-session", gm, { debut: "14/03/2099 20:30", duree: "2h" }, channel.id);
+      expect((await (await interact(added)).json()).type).toBe(5);
+      expect(await followup(added.token)).toBe("Session ajoutée.");
+
+      const state = await drain();
+      expect(titles(state, channel.id).at(-1)).toBe("Nouvelle session prévue");
+      await openGame(page, slug);
+      const sessions = page.getByRole("region", { name: "Sessions" });
+      await expect(sessions).toContainText("samedi 14/03/2099 20:30 — 22:30 (2h)");
+    });
+  });
+});
+
+test.describe("the scheduler", () => {
+  test.use({ asGm: true });
+
+  test("reminds the channel of a session a day ahead, once", async ({ page }) => {
+    const { slug } = seed().discordGames.direct;
+    const channel = channelOf(await discordState(), slug);
+    await openGame(page, slug);
+    await page.getByRole("button", { name: "Ajouter une session" }).click();
+    const form = page.getByRole("form", { name: "Ajouter une session" });
+    // Days ahead: no reminder yet, the add-session message is enough.
+    const day = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+    await form.getByLabel("Date").fill(day);
+    await form.getByLabel("Début").fill("20:30");
+    await form.getByLabel("Durée").fill("3h");
+    await form.getByRole("button", { name: "Ajouter" }).click();
+    await status(page, "Session ajoutée.");
+    let state = await runJob("send_session_reminders");
+    expect(titles(state, channel.id).at(-1)).toBe("Nouvelle session prévue");
+
+    sessionSoon(slug);
+    state = await runJob("send_session_reminders");
+    expect(titles(state, channel.id).at(-1)).toBe("Rappel de session");
+    const reminders = (current: DiscordState) =>
+      titles(current, channel.id).filter((title) => title === "Rappel de session");
+    expect(reminders(state)).toHaveLength(1);
+    expect(reminders(await runJob("send_session_reminders"))).toHaveLength(1); // not twice
   });
 });
 

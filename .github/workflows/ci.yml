@@ -325,7 +325,7 @@ jobs:
         run: docker load -i app-image.tar
 
       - name: Start the E2E stack
-        run: $COMPOSE up -d --no-build --wait --wait-timeout 120 front || ($COMPOSE logs back front; exit 1)
+        run: $COMPOSE up -d --no-build --wait --wait-timeout 120 front site || ($COMPOSE logs back front site; exit 1)
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
@@ -335,11 +335,18 @@ jobs:
       - name: Install dependencies from lockfile
         run: npm ci --ignore-scripts
 
-      - name: Install Chromium for Playwright
-        run: npx playwright install --with-deps chromium
+      # Chromium runs everything; Firefox and WebKit the @smoke journeys.
+      - name: Install the browsers for Playwright
+        run: npx playwright install --with-deps chromium firefox webkit
 
       - name: Run Playwright
         run: npm run test:e2e
+
+      # After QuestMaster's suite: its seed publishes the site's content.
+      - name: Run Playwright on the public site
+        run: npm run test:e2e:site
+        env:
+          SITE_URL: http://localhost:8102
 
       - name: Upload Playwright report
         if: ${{ failure() }}
@@ -349,11 +356,12 @@ jobs:
           path: |
             test-results/e2e-report/
             test-results/e2e/
+            test-results/e2e-site/
           retention-days: 7
 
-      - name: Back, front and fake Discord logs
+      - name: Back, front, site and fake Discord logs
         if: ${{ failure() }}
-        run: $COMPOSE logs back front discord
+        run: $COMPOSE logs back front site discord
 
       - name: Shut down containers
         if: ${{ always() }}

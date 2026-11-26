@@ -1,8 +1,10 @@
 /**
  * Browser suite of the public site (Nuxt, front/vitrine/), against a running
  * site and its API: `SITE_URL=http://localhost:3000 npm run test:e2e:site`.
- * No seed: the scenarios find their pages and articles through the public API,
- * so any database holding site content will do. Not in the E2E Docker stack yet.
+ * No seed of its own: the scenarios find their pages and articles through the
+ * public API, so any database holding site content will do. In the E2E Docker
+ * stack (`site`, http://localhost:8102), the content `flask e2e-seed` publishes:
+ * run QuestMaster's suite first (as CI does).
  */
 import { defineConfig, devices } from "@playwright/test";
 
