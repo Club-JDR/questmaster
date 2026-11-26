@@ -23,7 +23,8 @@ components:
         `POST /auth/refresh/` (refresh cookie, after `/auth/discord/login/`) and
         keep it in memory. The only credential the API accepts: there is no
         session cookie, and an endpoint open to anonymous callers serves a
-        request without it as anonymous.
+        request without it as anonymous. A write (any method but GET) also needs
+        the Discord player role at the time: `PLAYER_ROLE_LOST` (403) otherwise.
     refreshCookie:
       type: apiKey
       in: cookie

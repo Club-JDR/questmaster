@@ -185,3 +185,33 @@ class TestApiLoginOptional:
         assert len(data) == 1
         assert data[0]["title"] == "Public Game"
         assert data[0]["game_slug"] == "public-game"
+
+
+class TestWritesNeedThePlayerRoleNow:
+    """An access token outlives a lost player role by 15 minutes: reads only."""
+
+    @pytest.fixture
+    def lost_role(self, mock_discord_lookups, regular_user):
+        mock_discord_lookups[regular_user.id] = []  # still on the server, no role left
+        return regular_user
+
+    def test_a_write_is_refused(self, api_client, player_headers, lost_role, db_session):
+        response = api_client.post("/api/v1/users/me/hints/first_visit/", headers=player_headers)
+        assert (response.status_code, response.get_json()["code"]) == (403, "PLAYER_ROLE_LOST")
+
+    def test_a_read_goes_on(self, api_client, player_headers, lost_role, db_session):
+        response = api_client.get("/api/v1/users/me/hints/", headers=player_headers)
+        assert response.status_code == 200
+
+    def test_a_player_writes(self, api_client, player_headers, db_session):
+        response = api_client.post("/api/v1/users/me/hints/first_visit/", headers=player_headers)
+        assert response.status_code != 403
+
+    def test_discord_down_is_not_a_lost_role(self, api_client, player_headers, db_session):
+        from core.exceptions import DiscordAPIError
+
+        with patch("core.models.user.get_user_roles", side_effect=DiscordAPIError("down", 503)):
+            response = api_client.post(
+                "/api/v1/users/me/hints/first_visit/", headers=player_headers
+            )
+        assert response.status_code != 403

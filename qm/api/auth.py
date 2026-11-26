@@ -144,6 +144,31 @@ def _mint_token(user, impersonator=None) -> dict:
 # ---------------------------------------------------------------------------
 
 
+#: Where ``load_current_user`` keeps the request's user (the request's own environ:
+#: ``g`` can outlive a request, in tests).
+_LOADED_USER_KEY = "questmaster.api_user"
+#: Methods that change nothing: an access token is enough for them.
+_READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+def _ensure_still_a_player() -> None:
+    """Refuse a write by someone who lost the Discord player role since their token.
+
+    The front then renews the session, which the API refuses too: the session ends.
+
+    Raises:
+        UnauthorizedError: ``PLAYER_ROLE_LOST``.
+    """
+    user = load_current_user()
+    if user.roles_known and not user.is_player:
+        raise UnauthorizedError(
+            "User is no longer a player on the Discord server.",
+            user_id=user.id,
+            action="api_write",
+            code="PLAYER_ROLE_LOST",
+        )
+
+
 def _authenticate_request(*, required: bool = True) -> None:
     """Authenticate the current request from its JWT Bearer token.
 
@@ -152,17 +177,25 @@ def _authenticate_request(*, required: bool = True) -> None:
     cross-subdomain) request. Populates ``g.current_user`` with the
     JWT payload (``sub``, ``is_gm``, ``is_admin``, ``is_player``).
 
+    A write (any method but ``GET``/``HEAD``/``OPTIONS``) also needs the
+    Discord player role *now*: an access token outlives a lost role by up to
+    its 15 minutes, reads may, writes may not. When Discord cannot say, the
+    write goes on, as the session does (``ApiAuthService.rotate``).
+
     Args:
         required: If True, raise when no Bearer token is present.
             If False, set ``g.current_user`` to None instead.
 
     Raises:
-        UnauthorizedError: If the token is invalid or expired, or if
-            *required* is True and no Bearer token is present.
+        UnauthorizedError: If the token is invalid or expired, if *required*
+            is True and no Bearer token is present, or ``PLAYER_ROLE_LOST``
+            for a write by someone no longer a player.
     """
     auth_header = request.headers.get("Authorization", "")
     if auth_header.startswith("Bearer "):
         g.current_user = decode_token(auth_header[7:])
+        if request.method not in _READ_METHODS:
+            _ensure_still_a_player()
         return
 
     if required:
@@ -209,14 +242,20 @@ def load_current_user():
     admin"): ``refresh_roles()`` reads the 5-minute Discord role cache, so role
     changes are picked up even if the JWT carries stale claims.
 
+    Loaded once per request: a write's player check and the endpoint share it.
+
     Returns:
         User ORM instance with up-to-date roles.
 
     Raises:
         UnauthorizedError: If the user no longer exists.
     """
+    loaded = request.environ.get(_LOADED_USER_KEY)
+    if loaded is not None and loaded.id == g.current_user["sub"]:
+        return loaded
     user = UserService().get_by_id(g.current_user["sub"])
     user.refresh_roles()
+    request.environ[_LOADED_USER_KEY] = user
     return user
 
 
