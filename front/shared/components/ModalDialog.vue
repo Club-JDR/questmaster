@@ -4,6 +4,8 @@
  * browser makes the rest of the page inert, moves focus in, closes on Escape
  * and gives focus back to the opener. Open it with `v-model:open`; the title
  * labels the dialog. Closing by Escape or the backdrop updates the model.
+ * WebKit (Safari) leaves the focus outside when nothing in the dialog has
+ * `autofocus`: its first field or button is then focused here.
  */
 import { onMounted, ref, useId, watch } from "vue";
 
@@ -23,6 +25,22 @@ const emit = defineEmits<{ closed: [] }>();
 const dialog = ref<HTMLDialogElement | null>(null);
 const titleId = useId();
 
+const FOCUSABLE = [
+  "input:not([disabled]):not([type=hidden])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  "button:not([disabled])",
+  "a[href]",
+  "[tabindex]:not([tabindex='-1'])",
+].join(", ");
+
+/** Move the focus in, as Chrome and Firefox do on `showModal()`. */
+function focusInside(element: HTMLDialogElement): void {
+  if (element.contains(document.activeElement)) return;
+  const box = element.querySelector(".modal-box");
+  (box?.querySelector<HTMLElement>("[autofocus]") ?? box?.querySelector<HTMLElement>(FOCUSABLE))?.focus();
+}
+
 function sync(value: boolean): void {
   const element = dialog.value;
   if (!element) return;
@@ -30,6 +48,7 @@ function sync(value: boolean): void {
   if (value && !element.open) {
     if (typeof element.showModal === "function") element.showModal();
     else element.setAttribute("open", "");
+    focusInside(element);
   } else if (!value && element.open) {
     if (typeof element.close === "function") element.close();
     else element.removeAttribute("open");
