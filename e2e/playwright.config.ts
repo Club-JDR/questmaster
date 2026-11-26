@@ -13,6 +13,9 @@ export default defineConfig({
   outputDir: "../test-results/e2e",
   globalSetup: "./global-setup.ts",
   fullyParallel: true,
+  // Locally, more workers than this starve the stack: tests chaining accessibility checks
+  // pass the 30 s timeout. CI keeps Playwright's default (half its cores).
+  workers: process.env.CI ? undefined : 4,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI
