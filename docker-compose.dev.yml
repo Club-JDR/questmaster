@@ -53,18 +53,20 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+  # Host ports on the loopback only: Redis has no password and holds pickled cache
+  # entries (writing one runs code in the API), pgAdmin's login is admin/admin.
   db:
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
   redis:
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
   pgadmin:
     container_name: pgadmin
     image: dpage/pgadmin4
     restart: unless-stopped
     ports:
-      - "8001:80"
+      - "127.0.0.1:8001:80"
     depends_on:
       - db
     environment:
