@@ -15,6 +15,8 @@ export interface Seed {
   gmTokens: string[];
   /** The admin's sessions (`asAdmin` tests): `ADMIN_SESSIONS` in qm/e2e.py. */
   adminTokens: string[];
+  /** The volunteer's sessions (`asVolunteer` tests): `VOLUNTEER_SESSIONS` in qm/e2e.py. */
+  volunteerTokens: string[];
   player: { id: string; name: string };
   gm: { id: string; name: string };
   admin: { id: string; name: string };
@@ -41,6 +43,13 @@ export interface Seed {
   discordChannels: { posts: string; admin: string };
   /** A member with no session, renamed and marked inactive by the users scenario (reset on each seed). */
   member: { id: string; name: string; username: string };
+  /** A GM blocked from posting, granted "moderation.manage" and "site.edit" only (reset on each seed). */
+  volunteer: { id: string; name: string };
+  /** The games the roster and lifecycle scenarios change (game-life.spec.ts), reset on each seed. */
+  lifeGames: Record<
+    "sameEvening" | "lastSeat" | "toBranch" | "toArchive" | "hiddenDraft",
+    { slug: string; name: string }
+  >;
 }
 
 /** What `flask e2e-seed` created (written by global-setup.ts). */
@@ -48,7 +57,7 @@ export function seed(): Seed {
   return JSON.parse(readFileSync(SEED_FILE, "utf-8")) as Seed;
 }
 
-type Profile = "player" | "gm" | "admin";
+type Profile = "player" | "gm" | "admin" | "volunteer";
 
 /** Take a session no other test has used (exclusive-create claim files: safe across workers). */
 function claimToken(tokens: string[], kind: Profile): string {
@@ -62,13 +71,18 @@ function claimToken(tokens: string[], kind: Profile): string {
     }
   }
   throw new Error(
-    `All ${tokens.length} E2E ${kind} sessions are used: raise SESSIONS (fixtures.ts), GM_SESSIONS or ADMIN_SESSIONS (qm/e2e.py)`,
+    `All ${tokens.length} E2E ${kind} sessions are used: raise SESSIONS (fixtures.ts), GM_SESSIONS, ADMIN_SESSIONS or VOLUNTEER_SESSIONS (qm/e2e.py)`,
   );
 }
 
 /** A session of the profile a test asked for. */
 function sessionToken(data: Seed, profile: Profile): string {
-  const tokens = { player: data.tokens, gm: data.gmTokens, admin: data.adminTokens }[profile];
+  const tokens = {
+    player: data.tokens,
+    gm: data.gmTokens,
+    admin: data.adminTokens,
+    volunteer: data.volunteerTokens,
+  }[profile];
   return claimToken(tokens, profile);
 }
 
@@ -94,21 +108,51 @@ export async function logIn(
 
 /**
  * `loggedIn` tests start with the player's refresh cookie, as after a Discord
- * login; `asGm` ones with the GM's, `asAdmin` ones with the admin's.
+ * login; `asGm` ones with the GM's, `asAdmin` ones with the admin's,
+ * `asVolunteer` ones with the volunteer's.
  */
-export const test = base.extend<{ loggedIn: boolean; asGm: boolean; asAdmin: boolean }>({
+export const test = base.extend<{
+  loggedIn: boolean;
+  asGm: boolean;
+  asAdmin: boolean;
+  asVolunteer: boolean;
+}>({
   loggedIn: [false, { option: true }],
   asGm: [false, { option: true }],
   asAdmin: [false, { option: true }],
-  context: async ({ context, loggedIn, asGm, asAdmin, baseURL }, use) => {
-    if (loggedIn || asGm || asAdmin) {
-      await logIn(context, asAdmin ? "admin" : asGm ? "gm" : "player", baseURL);
-    }
+  asVolunteer: [false, { option: true }],
+  context: async ({ context, loggedIn, asGm, asAdmin, asVolunteer, baseURL }, use) => {
+    const profile: Profile | null = asVolunteer
+      ? "volunteer"
+      : asAdmin
+        ? "admin"
+        : asGm
+          ? "gm"
+          : loggedIn
+            ? "player"
+            : null;
+    if (profile) await logIn(context, profile, baseURL);
     await use(context);
   },
 });
 
 export { expect, type Browser, type Page };
+
+/** Act as someone else, in a browser of their own (closed afterwards). */
+export async function inBrowserOf(
+  browser: Browser,
+  profile: Profile,
+  run: (page: Page) => Promise<void>,
+): Promise<void> {
+  const { baseURL, locale } = test.info().project.use;
+  const context = await browser.newContext({ baseURL, locale });
+  await logIn(context, profile, baseURL);
+  try {
+    await run(await context.newPage());
+  } finally {
+    await context.close();
+  }
+}
 
 /** No WCAG 2.2 A/AA violation on the page as it is now (axe-core rules). */
 export async function expectAccessible(page: Page): Promise<void> {

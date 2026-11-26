@@ -137,6 +137,7 @@ test.describe("logged-in player", () => {
 
   for (const theme of ["light", "dark"] as const) {
     test(`meets WCAG 2.2 AA in the ${theme} theme`, async ({ page }) => {
+      test.slow(); // seven accessibility checks
       const { system } = seed();
       await useTheme(page, theme);
       for (const path of [

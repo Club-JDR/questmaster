@@ -260,7 +260,7 @@ async function confirm(): Promise<void> {
               class="tooltip z-20"
               :data-tip="viewer.name"
             >
-              <div class="avatar indicator" tabindex="0" :aria-label="viewer.name">
+              <div class="avatar indicator" role="img" tabindex="0" :aria-label="viewer.name">
                 <span class="indicator-item indicator-bottom badge badge-secondary badge-xs p-1">
                   <i class="ph ph-eye text-[0.6rem]" aria-hidden="true"></i>
                 </span>

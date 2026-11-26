@@ -28,12 +28,15 @@ only with `QM_E2E=1`, see `qm/e2e.py`). It creates fixture users, badges and a s
 event with an awarded game, primes the Discord role and profile caches for the fixture
 users (so the app treats them as club players with a name, without asking Discord) and
 opens N API sessions for the player (and `GM_SESSIONS` for the GM, `ADMIN_SESSIONS` for the
-admin). Refresh tokens are single-use, so each test that sets `test.use({ loggedIn: true })`
-(the player), `test.use({ asGm: true })` (the GM) or `test.use({ asAdmin: true })` (the admin)
-claims its own (`fixtures.ts`): its browser starts with the refresh cookie a Discord login
-would have set. A scenario that changes data
-works on fixtures nobody else reads: the GM's campaign (`gmGame`) is reset on each seed, and
-the rows the admin scenarios create (`E2E Admin …`) are deleted by it.
+admin, `VOLUNTEER_SESSIONS` for the volunteer: a GM blocked from posting, holding two delegated
+capabilities). Refresh tokens are single-use, so each test that sets `test.use({ loggedIn: true })`
+(the player), `test.use({ asGm: true })` (the GM), `test.use({ asAdmin: true })` (the admin) or
+`test.use({ asVolunteer: true })` (the volunteer) claims its own (`fixtures.ts`): its browser
+starts with the refresh cookie a Discord login would have set; `inBrowserOf()` opens a second
+one, as someone else. A scenario that changes data
+works on fixtures nobody else reads: the GM's campaign (`gmGame`) and the roster and lifecycle
+scenarios' games (`lifeGames`, one per scenario) are reset on each seed, and the rows the
+scenarios create (`E2E Annonce …`, `E2E Admin …`) are deleted by it.
 
 ## Discord
 
@@ -42,7 +45,8 @@ host). The app calls it in place of `discord.com` (`QM_E2E_DISCORD_URL`, only re
 It refuses what Discord refuses (unknown channel, role, member…), keeps the resulting server and a journal of the bot's requests,
 and starts over with each seed. A new Discord call in `core/client/` needs its route there.
 
-`discord.spec.ts` covers the journeys that touch Discord: publish, sessions, sign-up, notification, report,
+`discord.spec.ts` covers the journeys that touch Discord: publish (from a draft, from the new-game
+form with a past date, after a silent opening), sessions, sign-up, notification, report,
 access reconcile, rename, archive, refusals, the roleless mode, categories, messages, the login. `discord.ts` reads the
 server (`discordState()`), runs the outbox (`drain()`: the stack has no scheduler) or the daily access check
 (`reconcile()`), and makes the next requests fail (`failNext()`).

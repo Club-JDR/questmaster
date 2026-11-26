@@ -17,7 +17,7 @@ import {
   titles,
   type DiscordState,
 } from "./discord";
-import { expect, expectAccessible, logIn, seed, test, type Browser, type Page } from "./fixtures";
+import { expect, expectAccessible, inBrowserOf, seed, test, type Browser, type Page } from "./fixtures";
 
 /** Discord's channel type of a category. */
 const CATEGORY = 4;
@@ -258,6 +258,72 @@ test.describe("a game's life", () => {
   });
 });
 
+test.describe("a new game, from its form", () => {
+  test.use({ asGm: true });
+
+  /** Fill the new-game form: a name the seed forgets (`E2E Discord …`), the seeded system. */
+  async function newGame(page: Page, kind: string, date: string): Promise<string> {
+    const name = `E2E Discord ${kind} ${Date.now().toString(36)}`;
+    await page.goto("/annonce/");
+    await loaded(page);
+    await page.getByLabel("Nom de l'annonce").fill(name);
+    await page.getByLabel("Système", { exact: true }).selectOption({ label: seed().system.name });
+    await page.getByText("Description du scénario", { exact: true }).click();
+    await page.keyboard.type("Partie de test (suite E2E, Discord).");
+    await page.getByLabel("Date", { exact: true }).fill(date);
+    return name;
+  }
+
+  function slugOf(page: Page): string {
+    return new URL(page.url()).pathname.split("/")[2];
+  }
+
+  test("dated in the past, is published anyway: its first session and its announcement", async ({ page }) => {
+    const name = await newGame(page, "Rattrapage", "2020-01-01T20:30");
+    await page.getByRole("button", { name: "Publier sur Discord" }).click();
+    const dialog = page.getByRole("dialog", { name: "Date dans le passé" });
+    await dialog.getByRole("button", { name: "Publier quand même" }).click();
+
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+    await expect(page.getByText(`Annonce ${name} postée.`)).toBeVisible();
+    const sessions = page.getByRole("region", { name: /Sessions/ });
+    await expect(sessions).toContainText("2020");
+
+    const state = await drain();
+    published(state, slugOf(page));
+    expect(announcements(state, name)).toHaveLength(1);
+  });
+
+  test("opened without publishing: no announcement until the GM opens the registrations and publishes", async ({
+    page,
+  }) => {
+    const name = await newGame(page, "Discrète", "2099-04-01T20:30");
+    await page.getByRole("button", { name: "Ouvrir (sans publier)" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+    const slug = slugOf(page);
+
+    let state = await drain();
+    published(state, slug); // its role and channel, for the players the GM adds
+    expect(announcements(state, name)).toEqual([]);
+    await openGame(page, slug);
+    await expect(page.getByText("Complet", { exact: true })).toBeVisible();
+    const registrations = page.getByRole("switch", { name: "Inscriptions ouvertes" });
+    await expect(registrations).not.toBeChecked();
+    await expect(page.locator("#publishButton")).toHaveCount(0);
+
+    await registrations.click();
+    await status(page, `Annonce ${name} ouverte.`);
+    const publishButton = page.locator("#publishButton");
+    await expect(page.getByText("Pas encore annoncée sur Discord.")).toBeVisible();
+    await publishButton.click();
+    await expect(publishButton).toHaveCount(0);
+
+    state = await drain();
+    expect(announcements(state, name)).toHaveLength(1);
+    expect(announcements(state, name)[0].components![0].components[0].label).toBe("S'inscrire");
+  });
+});
+
 test.describe("when Discord refuses", () => {
   test.use({ asGm: true });
 
@@ -477,29 +543,14 @@ test.describe("the Discord login", () => {
   });
 });
 
-async function asProfile(
-  browser: Browser,
-  profile: "player" | "admin",
-  run: (page: Page) => Promise<void>,
-): Promise<void> {
-  const { baseURL, locale } = test.info().project.use;
-  const context = await browser.newContext({ baseURL, locale });
-  await logIn(context, profile, baseURL);
-  try {
-    await run(await context.newPage());
-  } finally {
-    await context.close();
-  }
-}
-
 /** Act as the player, in a browser of their own. */
 function asPlayer(browser: Browser, run: (page: Page) => Promise<void>): Promise<void> {
-  return asProfile(browser, "player", run);
+  return inBrowserOf(browser, "player", run);
 }
 
 /** Act as the admin, in a browser of their own. */
 function asAdmin(browser: Browser, run: (page: Page) => Promise<void>): Promise<void> {
-  return asProfile(browser, "admin", run);
+  return inBrowserOf(browser, "admin", run);
 }
 
 function setDirectPermissions(browser: Browser, on: boolean): Promise<void> {

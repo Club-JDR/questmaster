@@ -3,11 +3,12 @@
 import json
 from uuid import uuid4
 
-from config.constants import DISCORD_CATEGORY_AUTO_THRESHOLD_DEFAULT
+from config.constants import BADGE_CAMPAIGN_ID, DISCORD_CATEGORY_AUTO_THRESHOLD_DEFAULT
 from core.models import (
     Channel,
     DiscordTask,
     Game,
+    GameViewer,
     Infraction,
     Media,
     Page,
@@ -41,11 +42,15 @@ from qm.e2e import (
     GM_GAME_SLUG,
     GM_SESSIONS,
     GRANTEE_ID,
+    LIFE_GAMES,
     MEMBER,
     OPEN_GAME_SLUG,
     OUTPUT_PREFIX,
     PLAYER,
     SYSTEM_NAME,
+    VOLUNTEER,
+    VOLUNTEER_GRANTS,
+    VOLUNTEER_SESSIONS,
     e2e_seed,
 )
 from tests.factories import GameSessionFactory, UserFactory
@@ -257,3 +262,91 @@ def test_seed_makes_the_discord_games_again(test_app, db_session):
     assert (game.players, game.sessions) == ([], [])
     db_session.refresh(category)
     assert category.size == 0
+
+
+def test_seed_resets_the_lifecycle_games(test_app, db_session):
+    """The roster and lifecycle scenarios fill, follow and archive their games: undone."""
+    first = _seed(test_app)["lifeGames"]
+    assert {key: game["slug"] for key, game in first.items()} == {
+        key: slug for key, (slug, *_rest) in LIFE_GAMES.items()
+    }
+    slugs = {key: game["slug"] for key, game in first.items()}
+    archived = db_session.query(Game).filter_by(slug=slugs["toArchive"]).one()
+    archived.status, archived.trophies_awarded = "archived", True
+    db_session.add(UserTrophy(user_id=PLAYER["id"], trophy_id=BADGE_CAMPAIGN_ID, quantity=1))
+    full = db_session.query(Game).filter_by(slug=slugs["lastSeat"]).one()
+    full.status = "closed"
+    full.players.append(db_session.get(User, PLAYER["id"]))
+    followed = db_session.query(Game).filter_by(slug=slugs["sameEvening"]).one()
+    db_session.add(GameViewer(game_id=followed.id, user_id=ADMIN["id"]))
+    db_session.flush()
+
+    assert _seed(test_app)["lifeGames"] == first
+
+    for game in (archived, full, followed):
+        db_session.refresh(game)
+    assert (archived.status, archived.trophies_awarded) == ("open", False)
+    assert [player.id for player in archived.players] == [PLAYER["id"]]
+    assert len(archived.sessions) == 1 and archived.sessions[0].end < now_utc()
+    assert (full.status, full.players, full.party_size) == ("open", [], 1)
+    assert db_session.query(GameViewer).filter_by(game_id=followed.id).count() == 0
+    assert followed.date == db_session.query(Game).filter_by(slug=OPEN_GAME_SLUG).one().date
+    draft = db_session.query(Game).filter_by(slug=slugs["hiddenDraft"]).one()
+    assert (draft.status, draft.gm_id) == ("draft", GM["id"])
+    assert (
+        db_session.query(UserTrophy)
+        .filter_by(user_id=PLAYER["id"], trophy_id=BADGE_CAMPAIGN_ID)
+        .count()
+        == 0
+    )
+
+
+def test_seed_forgets_published_form_games(test_app, db_session):
+    """A clone or a branched one-shot is published: forgotten like a draft."""
+    seeded = _seed(test_app)
+    branched = Game(
+        name=f"{FORM_GAME_PREFIX}branché",
+        slug="e2e-annonce-branche",
+        type="oneshot",
+        length="3h",
+        gm_id=GM["id"],
+        system_id=seeded["system"]["id"],
+        description="d",
+        restriction="all",
+        party_size=4,
+        xp="all",
+        date=now_utc(),
+        session_length=3,
+        characters="with_gm",
+        status="closed",
+    )
+    branched.players.append(db_session.get(User, PLAYER["id"]))
+    db_session.add(branched)
+    db_session.flush()
+    GameSessionFactory(db_session, game_id=branched.id)
+
+    _seed(test_app)
+
+    assert db_session.query(Game).filter_by(slug="e2e-annonce-branche").count() == 0
+
+
+def test_seed_gives_the_volunteer_its_grants_and_sessions(test_app, db_session):
+    """The volunteer: a GM blocked from posting, with two capabilities, granted again."""
+    _seed(test_app)
+    db_session.add(
+        PermissionGrant(
+            permission_key="system.manage", subject_type="user", subject_id=VOLUNTEER["id"]
+        )
+    )
+    db_session.get(User, VOLUNTEER["id"]).can_post_games = True
+    db_session.flush()
+
+    seeded = _seed(test_app)
+
+    assert seeded["volunteer"] == VOLUNTEER
+    assert len(seeded["volunteerTokens"]) == VOLUNTEER_SESSIONS
+    grants = db_session.query(PermissionGrant).filter_by(subject_id=VOLUNTEER["id"]).all()
+    assert sorted(grant.permission_key for grant in grants) == sorted(VOLUNTEER_GRANTS)
+    volunteer = db_session.get(User, VOLUNTEER["id"])
+    db_session.refresh(volunteer)
+    assert not volunteer.can_post_games

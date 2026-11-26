@@ -4,8 +4,9 @@
 override sets it). It writes a small, idempotent data set, makes the fake
 fixture users look like club members to the Discord-backed code paths (role and
 profile caches primed, so no real Discord account is involved), and opens API
-sessions for the player and the GM: the printed refresh token is the cookie the browser
-would hold after a Discord login, which an automated browser cannot do.
+sessions for the fixture users (player, GM, admin, volunteer): the printed refresh
+token is the cookie the browser would hold after a Discord login, which an
+automated browser cannot do.
 
 Writes go straight through the models: this is fixture tooling, like
 ``core.extensions._seed_test_data``, not a user action.
@@ -23,6 +24,7 @@ from flask.cli import with_appcontext
 from config.constants import (
     API_REFRESH_COOKIE_PATH,
     BADGE_CAMPAIGN_GM_ID,
+    BADGE_CAMPAIGN_ID,
     BADGE_OS_GM_ID,
     BADGE_OS_ID,
     DEFAULT_AVATAR,
@@ -55,7 +57,6 @@ from core.models import (
 from core.models.trophy import UserTrophy
 from core.services.api_auth import ApiAuthService
 from core.services.discord_outbox import GM_SETUP_RETRY_COOLDOWN
-from core.services.game import GameService
 from core.services.media import MediaService
 from core.services.rate_limit import RateLimitService
 from core.services.setting import (
@@ -91,6 +92,7 @@ DISCORD_CATEGORIES = {"oneshot": "100000000000000011", "campaign": "100000000000
 # The GM's drafts the Discord scenarios publish (e2e/discord.spec.ts), made again on each seed.
 DISCORD_GAME_PREFIX = "E2E Discord "
 DISCORD_GAMES = {"journey": "Parcours", "failure": "Panne", "direct": "Sans rôle"}
+DISCORD_GAMES_DAYS = 60
 # The Discord user the admin permissions scenario grants a capability to (no account):
 # its grants are deleted on each seed.
 GRANTEE_ID = "100000000000000020"
@@ -100,6 +102,24 @@ GM_GAME_SLUG = "e2e-campagne-du-meneur"
 GM_GAME_NAME = "E2E Campagne du meneur"
 # Games the game form scenario creates (e2e/game-form.spec.ts), deleted on each seed.
 FORM_GAME_PREFIX = "E2E Annonce "
+# A GM blocked from posting, with two delegated capabilities only: the narrow-rights
+# scenarios (e2e/rights.spec.ts). Its grants are made again on each seed.
+VOLUNTEER = {"id": "100000000000000007", "name": "E2E Bénévole", "username": "e2e-benevole"}
+VOLUNTEER_GRANTS = ("moderation.manage", "site.edit")
+VOLUNTEER_SESSIONS = 12
+# The games the roster and lifecycle scenarios change (e2e/game-life.spec.ts), reset on each
+# seed: key -> (slug, name, type, days ahead). Days apart, and from the Discord scenarios'
+# games (DISCORD_GAMES_DAYS ahead), so no two of the player's overlap but "sameEvening", on
+# the open game's evening (OPEN_GAME_DAYS). "toArchive" was played a week ago (one session:
+# archiving hands out badges only for a game with sessions).
+OPEN_GAME_DAYS = 30
+LIFE_GAMES = {
+    "sameEvening": ("e2e-meme-soiree", "E2E Même soirée", "oneshot", OPEN_GAME_DAYS),
+    "lastSeat": ("e2e-derniere-place", "E2E Dernière place", "oneshot", 45),
+    "toBranch": ("e2e-campagne-a-brancher", "E2E Campagne à brancher", "campaign", 50),
+    "toArchive": ("e2e-campagne-a-archiver", "E2E Campagne à archiver", "campaign", -7),
+    "hiddenDraft": ("e2e-brouillon-cache", "E2E Brouillon caché", "oneshot", 90),
+}
 # Systems, VTTs and events the admin scenarios create (e2e/admin.spec.ts), deleted on each seed.
 ADMIN_ROW_PREFIX = "E2E Admin "
 # Redirections the admin site scenario creates (their source path), deleted on each seed.
@@ -110,7 +130,7 @@ BADGES = (  # (user, badge, quantity): who ranks where on the global leaderboard
     (GM, BADGE_CAMPAIGN_GM_ID, 2),
 )
 # The GM's sessions (the game page scenarios logged in as the GM).
-GM_SESSIONS = 30
+GM_SESSIONS = 48
 # The admin's sessions (the admin scenarios).
 ADMIN_SESSIONS = 54
 # Prefix of the output line Playwright reads (app logs may share stdout).
@@ -263,9 +283,9 @@ def _reset_discord_categories() -> None:
         category.size = 0
 
 
-def _delete_discord_games() -> None:
-    """Forget the Discord scenarios' games, whatever state a former run left them in."""
-    leftovers = db.session.query(Game).filter(Game.name.startswith(DISCORD_GAME_PREFIX)).all()
+def _forget_games(prefix: str) -> None:
+    """Forget the games a former run made under this name prefix, whatever their state."""
+    leftovers = db.session.query(Game).filter(Game.name.startswith(prefix)).all()
     for game in leftovers:
         game.players = []
         db.session.query(DiscordTask).filter_by(game_id=game.id).delete(synchronize_session=False)
@@ -296,7 +316,7 @@ def _make_discord_games(system: System) -> dict[str, dict]:
             frequency="weekly",
             characters="with_gm",
             status="draft",
-            date=date + timedelta(days=60),
+            date=date + timedelta(days=DISCORD_GAMES_DAYS),
         )
         db.session.add(game)
         seeded[key] = {"slug": game.slug, "name": game.name}
@@ -313,6 +333,7 @@ def _fake_discord_world() -> dict:
         (PLAYER, [player]),
         (GM, [player, gm]),
         (ADMIN, [player, admin]),
+        (VOLUNTEER, [player, gm]),
         (NEWCOMER, [player]),
         (STRANGER, []),
     )
@@ -336,6 +357,78 @@ def _reset_fake_discord() -> None:
         requests.post(
             f"{E2E_DISCORD_URL}/__fake__/reset", json=_fake_discord_world(), timeout=5
         ).raise_for_status()
+
+
+def _evening(days: int) -> datetime:
+    """19:00 UTC, ``days`` from today: a date that moves forward with each seed."""
+    return datetime.now(UTC).replace(hour=19, minute=0, second=0, microsecond=0) + timedelta(
+        days=days
+    )
+
+
+def _reset_life_game(system: System, key: str) -> Game:
+    """One of the roster and lifecycle scenarios' games, back as seeded.
+
+    Open (a draft for ``hiddenDraft``), no session (one past for ``toArchive``), no
+    spectator; the campaigns have the player, the one-shots nobody. ``sameEvening`` is
+    open to spectators.
+    """
+    slug, name, game_type, days = LIFE_GAMES[key]
+    game = db.session.query(Game).filter_by(slug=slug).first()
+    if game is None:
+        game = Game(slug=slug, gm_id=GM["id"], system_id=system.id, restriction="all", xp="all")
+        db.session.add(game)
+    campaign = game_type == "campaign"
+    game.name, game.type, game.date = name, game_type, _evening(days)
+    game.length = "3 sessions" if campaign else "3h"
+    game.frequency = "weekly" if campaign else None
+    game.characters = "with_gm" if campaign else "pregen"
+    game.description = f"{name} : partie de test (suite E2E)."
+    game.session_length = Decimal("3.0")
+    game.party_size = 1 if key == "lastSeat" else 4
+    game.status = "draft" if key == "hiddenDraft" else "open"
+    game.open_to_viewers = key == "sameEvening"
+    game.trophies_awarded = False
+    game.players = [db.session.get(User, PLAYER["id"])] if campaign else []
+    db.session.flush()
+    db.session.query(GameViewer).filter_by(game_id=game.id).delete(synchronize_session=False)
+    for session in list(game.sessions):
+        db.session.delete(session)
+    if key == "toArchive":
+        end = game.date + timedelta(hours=float(game.session_length))
+        db.session.add(GameSession(game_id=game.id, start=game.date, end=end))
+    return game
+
+
+def _reset_life_games(system: System) -> dict[str, dict]:
+    """The roster and lifecycle scenarios' games: ``{key: {slug, name}}``.
+
+    Archiving awards the campaign badges: the player's is taken back (the GM's
+    quantity is reset by ``BADGES``).
+    """
+    db.session.query(UserTrophy).filter_by(
+        user_id=PLAYER["id"], trophy_id=BADGE_CAMPAIGN_ID
+    ).delete(synchronize_session=False)
+    games = {key: _reset_life_game(system, key) for key in LIFE_GAMES}
+    return {key: {"slug": game.slug, "name": game.name} for key, game in games.items()}
+
+
+def _reset_volunteer() -> User:
+    """The blocked GM with two delegated capabilities, its grants made again."""
+    volunteer = _ensure_user(VOLUNTEER)
+    volunteer.can_post_games = False
+    db.session.query(PermissionGrant).filter_by(subject_id=VOLUNTEER["id"]).delete(
+        synchronize_session=False
+    )
+    for permission in VOLUNTEER_GRANTS:
+        db.session.add(
+            PermissionGrant(
+                permission_key=permission,
+                subject_type=PermissionGrant.SUBJECT_USER,
+                subject_id=VOLUNTEER["id"],
+            )
+        )
+    return volunteer
 
 
 def _ensure_open_game(system: System) -> Game:
@@ -364,9 +457,7 @@ def _ensure_open_game(system: System) -> Game:
         )
         game.players.append(db.session.get(User, PLAYER["id"]))
         db.session.add(game)
-    game.date = datetime.now(UTC).replace(hour=19, minute=0, second=0, microsecond=0) + timedelta(
-        days=30
-    )
+    game.date = _evening(OPEN_GAME_DAYS)
     return game
 
 
@@ -399,21 +490,17 @@ def _ensure_gm_game(system: System) -> Game:
     game.players = []
     for session in list(game.sessions):
         db.session.delete(session)
-    game.date = datetime.now(UTC).replace(hour=19, minute=0, second=0, microsecond=0) + timedelta(
-        days=14
-    )
+    game.date = _evening(14)
     return game
 
 
 def _reset_gm_forms(gm: User) -> None:
-    """Forget what the game form scenario left: its games and the GM's preferences."""
+    """Forget what the game form scenarios left: their games and the GM's preferences.
+
+    Some are published (a clone, a branched one-shot): not only drafts.
+    """
     gm.game_defaults = None
-    service = GameService()
-    leftovers = db.session.query(Game).filter(
-        Game.gm_id == gm.id, Game.name.startswith(FORM_GAME_PREFIX)
-    )
-    for game in leftovers.all():
-        service.delete(game.slug)
+    _forget_games(FORM_GAME_PREFIX)
 
 
 def _reset_hints() -> None:
@@ -463,8 +550,9 @@ def _prime_discord_caches() -> None:
         PLAYER["id"]: [player_role],
         GM["id"]: [player_role, gm_role],
         ADMIN["id"]: [player_role, admin_role],
+        VOLUNTEER["id"]: [player_role, gm_role],
     }
-    for data in (PLAYER, GM, ADMIN):
+    for data in (PLAYER, GM, ADMIN, VOLUNTEER):
         cache.set(f"user_roles_{data['id']}", roles[data["id"]], timeout=CACHE_SECONDS)
         cache.set(
             f"user_profile_{data['id']}",
@@ -492,12 +580,13 @@ def e2e_end_retry_delays() -> None:
 )
 @with_appcontext
 def e2e_seed(sessions: int) -> None:
-    """Seed the E2E data set and print browser sessions for the player and the GM.
+    """Seed the E2E data set and print browser sessions for the fixture users.
 
     Printed as one ``E2E_SESSION=<json>`` line (cookie name/path, one refresh
     token per session, ``GM_SESSIONS`` more for the GM and ``ADMIN_SESSIONS``
-    for the admin, fixture users, event id, the failed outbox task's id, the category, the grantee, the member), read
-    by ``e2e/global-setup.ts``.
+    for the admin, ``VOLUNTEER_SESSIONS`` for the volunteer, fixture users, event id,
+    the failed outbox task's id, the category, the grantee, the member, the
+    lifecycle games), read by ``e2e/global-setup.ts``.
 
     Args:
         sessions: Number of independent player sessions to open.
@@ -506,6 +595,7 @@ def e2e_seed(sessions: int) -> None:
     _ensure_user(PLAYER)
     _ensure_user(GM)
     _ensure_user(ADMIN)
+    _reset_volunteer()
     _reset_member()
     db.session.flush()
     _ensure_badges()
@@ -514,11 +604,12 @@ def e2e_seed(sessions: int) -> None:
     _ensure_open_game(system)
     _ensure_gm_game(system)
     _reset_gm_forms(db.session.get(User, GM["id"]))
+    life_games = _reset_life_games(system)
     _reset_hints()
     _delete_admin_rows()
     _reset_category()
     _reset_discord_categories()
-    _delete_discord_games()
+    _forget_games(DISCORD_GAME_PREFIX)
     discord_games = _make_discord_games(system)
     # Each suite starts with no declared interest (a scenario toggles one).
     db.session.query(UserSystemInterest).filter(
@@ -539,6 +630,10 @@ def e2e_seed(sessions: int) -> None:
     gm_tokens = [auth_service.open_session_for(gm).token for _ in range(GM_SESSIONS)]
     admin = db.session.get(User, ADMIN["id"])
     admin_tokens = [auth_service.open_session_for(admin).token for _ in range(ADMIN_SESSIONS)]
+    volunteer = db.session.get(User, VOLUNTEER["id"])
+    volunteer_tokens = [
+        auth_service.open_session_for(volunteer).token for _ in range(VOLUNTEER_SESSIONS)
+    ]
     click.echo(
         OUTPUT_PREFIX
         + json.dumps(
@@ -551,10 +646,13 @@ def e2e_seed(sessions: int) -> None:
                 "tokens": tokens,
                 "gmTokens": gm_tokens,
                 "adminTokens": admin_tokens,
+                "volunteerTokens": volunteer_tokens,
                 "player": PLAYER,
                 "gm": GM,
                 "admin": ADMIN,
                 "member": MEMBER,
+                "volunteer": VOLUNTEER,
+                "lifeGames": life_games,
                 "event": {"id": event.id, "name": EVENT_NAME},
                 "system": {"id": system.id, "name": SYSTEM_NAME},
                 "game": {"slug": GAME_SLUG, "name": GAME_NAME},

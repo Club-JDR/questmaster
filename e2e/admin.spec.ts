@@ -519,6 +519,7 @@ test.describe("as an admin", () => {
   for (const [group, paths] of Object.entries(PAGE_GROUPS)) {
     for (const theme of ["light", "dark"] as const) {
       test(`admin pages pass WCAG 2.2 AA: ${group} (${theme})`, async ({ page }) => {
+        test.slow(); // up to six accessibility checks
         await useTheme(page, theme);
         for (const path of paths(seed())) {
           await page.goto(path);
