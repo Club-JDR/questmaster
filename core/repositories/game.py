@@ -432,9 +432,12 @@ class GameRepository(BaseRepository[Game]):
     def _build_status_conditions(self, status: list, user_payload: Optional[dict]) -> list:
         """Build filter conditions for the status field, respecting user permissions.
 
+        A draft is only ever listed to its GM, admins included: the others'
+        drafts are on the admin's games list, not in a search.
+
         Args:
             status: List of requested statuses.
-            user_payload: Optional auth payload used to gate draft visibility.
+            user_payload: Optional auth payload (``user_id``) used to gate draft visibility.
 
         Returns:
             List of SQLAlchemy filter expressions.
@@ -443,8 +446,6 @@ class GameRepository(BaseRepository[Game]):
         for s in status:
             if s != "draft":
                 conditions.append(Game.status == s)
-            elif user_payload and user_payload.get("is_admin"):
-                conditions.append(Game.status == "draft")
             elif user_payload:
                 conditions.append(
                     and_(
@@ -473,11 +474,15 @@ class GameRepository(BaseRepository[Game]):
             query = query.filter(Game.restriction.in_(restriction))
         if filters.get("name"):
             query = query.filter(Game.name.icontains(filters["name"], autoescape=True))
-        for column in ("system_id", "vtt_id", "gm_id", "special_event_id"):
+        for column in ("system_id", "vtt_id", "gm_id"):
             if filters.get(column):
                 query = query.filter(getattr(Game, column) == filters[column])
+        if filters.get("special_event_ids"):
+            query = query.filter(Game.special_event_id.in_(filters["special_event_ids"]))
         if filters.get("player_id"):
             query = query.join(Game.players).filter(User.id == filters["player_id"])
+        if filters.get("mine"):
+            query = query.filter(GameRepository._mine_condition(filters["mine"]))
         if filters.get("gm_name"):
             gm = aliased(User)
             query = query.join(gm, Game.gm).filter(
@@ -486,6 +491,24 @@ class GameRepository(BaseRepository[Game]):
         if filters.get("frequency"):
             query = query.filter(Game.frequency.in_(filters["frequency"]))
         return GameRepository._apply_schedule(query, filters)
+
+    @staticmethod
+    def _mine_condition(mine: dict):
+        """The games a user takes part in, in some roles (either one: ``OR``).
+
+        Args:
+            mine: ``user_id`` and ``roles``, a list of ``"gm"`` and/or ``"player"``.
+
+        Returns:
+            A SQLAlchemy condition over games.
+        """
+        user_id = mine["user_id"]
+        conditions = []
+        if "gm" in mine["roles"]:
+            conditions.append(Game.gm_id == user_id)
+        if "player" in mine["roles"]:
+            conditions.append(Game.players.any(User.id == user_id))
+        return or_(*conditions) if conditions else false()
 
     @staticmethod
     def _apply_schedule(query, filters: dict):
@@ -540,9 +563,11 @@ class GameRepository(BaseRepository[Game]):
                 - name: Optional name search string
                 - system_id: Optional system ID
                 - vtt_id: Optional VTT ID
-                - gm_id: Optional GM ID (for "my games" views)
-                - player_id: Optional player ID (for "my games as player" views)
-                - special_event_id: Optional special event ID
+                - gm_id: Optional GM ID
+                - player_id: Optional player ID
+                - mine: Optional ``{"user_id", "roles"}``: the games the user runs
+                  (``"gm"``) or plays in (``"player"``), either role
+                - special_event_ids: Optional list of special event IDs (any of them)
                 - gm_name: Optional text the GM's name contains
                 - frequency: Optional list of frequencies (weekly, bi-weekly, ...)
                 - after / before: Optional dates (Europe/Paris days, included)

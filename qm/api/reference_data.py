@@ -337,7 +337,7 @@ def list_special_events():
 def get_special_event(id):
     """Get a special event by ID.
 
-    Public, like the event's game list (``/annonces/evenement/<id>/``).
+    Public, like the event's game list (``/annonces/?event=<id>``).
 
     Args:
         id: Special event ID.

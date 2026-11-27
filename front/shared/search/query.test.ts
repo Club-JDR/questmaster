@@ -6,6 +6,7 @@ import {
   clausesOf,
   closest,
   dateLabel,
+  enumClause,
   formatQuery,
   meetsNumbers,
   numberBounds,
@@ -13,6 +14,8 @@ import {
   parseNumber,
   parseQuery,
   parseTime,
+  quickApplied,
+  toggleQuick,
   type SearchSchema,
 } from "./query";
 import { suggest } from "./suggest";
@@ -218,5 +221,53 @@ describe("number filters", () => {
 
   it("suggests comparisons", () => {
     expect(suggest("tentatives:>", 12, NUMBERS)[0]?.options.map((o) => o.label)).toEqual([">3", ">=3"]);
+  });
+});
+
+describe("enum clauses", () => {
+  const statut = SCHEMA.fields[0]!;
+
+  it("reads as the shorter of the values and the exclusions", () => {
+    expect(formatQuery([enumClause(statut, ["open"])])).toBe("statut:ouverte");
+    expect(formatQuery([enumClause(statut, ["open", "closed"])])).toBe("-statut:brouillon");
+    expect(formatQuery([enumClause(statut, ["open", "closed", "draft"])])).toBe("");
+    expect(formatQuery([enumClause(statut, [])])).toBe("");
+  });
+});
+
+describe("quick queries", () => {
+  const toggle = (query: string, quick: string) => toggleQuick(query, quick, SCHEMA);
+  const applied = (query: string, quick: string) => quickApplied(query, quick, SCHEMA);
+
+  it("adds a value to the field's clause, and takes it out again", () => {
+    expect(toggle("statut:ouverte dragon", "statut:complète")).toBe("-statut:brouillon dragon");
+    expect(toggle("", "statut:complète")).toBe("statut:complète");
+    expect(toggle("statut:ouverte,complète", "statut:complète")).toBe("statut:ouverte");
+    expect(toggle("statut:ouverte", "statut:ouverte")).toBe("");
+  });
+
+  it("spells exclusions out", () => {
+    expect(toggle("statut:ouverte", "-statut:brouillon")).toBe("-statut:brouillon");
+    expect(toggle("", "-statut:brouillon")).toBe("-statut:brouillon");
+    expect(toggle("-statut:brouillon", "-statut:brouillon")).toBe("");
+    expect(toggle("-statut:brouillon", "statut:brouillon")).toBe("");
+  });
+
+  it("shows which ones are pressed", () => {
+    expect(applied("statut:ouverte", "statut:ouverte")).toBe(true);
+    expect(applied("statut:ouverte", "statut:complète")).toBe(false);
+    expect(applied("", "statut:ouverte")).toBe(false);
+    expect(applied("-statut:brouillon", "statut:ouverte")).toBe(true);
+    expect(applied("-statut:brouillon", "-statut:brouillon")).toBe(true);
+    // Brouillon is left out of `statut:ouverte`, but it reads as a choice, not an exclusion.
+    expect(applied("statut:ouverte", "-statut:brouillon")).toBe(false);
+  });
+
+  it("replaces a one-value field, adds or removes any other clause", () => {
+    expect(toggle('système:"D&D 5e"', `système:"L'Appel de Cthulhu"`)).toBe(`système:"L'Appel de Cthulhu"`);
+    expect(toggle('système:"D&D 5e" x', 'système:"D&D 5e"')).toBe("x");
+    expect(toggle("statut:ouverte", "après:+7j")).toBe("statut:ouverte après:+7j");
+    expect(applied("statut:ouverte après:+7j", "après:+7j")).toBe(true);
+    expect(toggle("statut:ouverte après:+7j", "après:+7j")).toBe("statut:ouverte");
   });
 });

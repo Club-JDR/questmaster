@@ -75,7 +75,7 @@ class TestBaseRepository:
         found = []
         for page in (1, 2, 3, 4):
             result = GameRepository().search(
-                {"status": ["open"], "special_event_id": event.id}, page, 2
+                {"status": ["open"], "special_event_ids": [event.id]}, page, 2
             )
             found += [game.id for game in result.items]
         assert found == expected

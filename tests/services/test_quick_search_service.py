@@ -1,0 +1,74 @@
+"""Tests for QuickSearchService: the header's search over names."""
+
+from uuid import uuid4
+
+from core.services.quick_search import QuickSearchService
+from tests.factories import (
+    GameFactory,
+    SpecialEventFactory,
+    SystemFactory,
+    TrophyFactory,
+    UserFactory,
+)
+
+
+def _term() -> str:
+    return f"Zork{uuid4().hex[:6]}"
+
+
+class TestQuickSearchService:
+    def test_a_short_term_matches_nothing(self, db_session):
+        result = QuickSearchService().search(" a ", None)
+        assert (result.games, result.gms, result.systems, result.events, result.trophies) == (
+            [],
+            [],
+            [],
+            [],
+            [],
+        )
+
+    def test_matches_every_kind_by_name(self, db_session, admin_user, gm_user):
+        term = _term()
+        system = SystemFactory(db_session, name=f"{term} RPG")
+        event = SpecialEventFactory(db_session, name=f"Nuits {term}")
+        trophy = TrophyFactory(db_session, name=f"Badge {term}")
+        gm = UserFactory(db_session, name=f"MJ {term}")
+        game = GameFactory(
+            db_session, name=f"La {term}", gm_id=gm.id, system_id=system.id, status="open"
+        )
+        admin_user.is_admin = True
+
+        result = QuickSearchService().search(term.lower(), admin_user)
+
+        assert [g.id for g in result.games] == [game.id]
+        assert [u.id for u in result.gms] == [gm.id]
+        assert [s.id for s in result.systems] == [system.id]
+        assert [e.id for e in result.events] == [event.id]
+        assert [t.id for t in result.trophies] == [trophy.id]
+
+    def test_drafts_are_the_viewers_own_and_badges_need_the_permission(
+        self, db_session, gm_user, regular_user
+    ):
+        term = _term()
+        own = GameFactory(db_session, name=f"{term} a", gm_id=gm_user.id, status="draft")
+        GameFactory(db_session, name=f"{term} b", gm_id=regular_user.id, status="draft")
+        TrophyFactory(db_session, name=f"Badge {term}")
+        gm_user.is_admin = False
+        gm_user.permissions = set()
+
+        result = QuickSearchService().search(term, gm_user)
+
+        assert [g.id for g in result.games] == [own.id]
+        assert result.trophies == []
+        assert QuickSearchService().search(term, None).games == []
+
+    def test_gms_need_a_published_game(self, db_session):
+        term = _term()
+        drafter = UserFactory(db_session, name=f"Brouillon {term}")
+        GameFactory(db_session, gm_id=drafter.id, status="draft")
+        nobody = UserFactory(db_session, name=f"Personne {term}")
+
+        result = QuickSearchService().search(term, None)
+
+        assert drafter not in result.gms
+        assert nobody not in result.gms

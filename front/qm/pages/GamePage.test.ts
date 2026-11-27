@@ -135,7 +135,7 @@ async function mountAt(url = "/annonces/la-nuit/") {
     history: createMemoryHistory(),
     routes: [
       { path: "/annonces/:slug/", component: GamePage, meta: { title: "Annonce" } },
-      { path: "/mes_annonces/", component: { template: "<p>liste</p>" } },
+      { path: "/", component: { template: "<p>tableau de bord</p>" } },
     ],
   });
   await router.push(url);
@@ -469,7 +469,7 @@ describe("GamePage", () => {
     expect(wrapper.text()).toContain("trop long de 12 caractères");
   });
 
-  it("deletes a draft and goes to the GM's games with a message", async () => {
+  it("deletes a draft and goes to the dashboard with a message", async () => {
     login({ id: GM.id, is_gm: true });
     current = gamePage({ status: "draft", discord_sync: null });
     const { wrapper, router } = await mountAt();
@@ -480,7 +480,7 @@ describe("GamePage", () => {
     await flushPromises();
 
     expect(apiSend).toHaveBeenCalledWith("delete", "/games/{slug}/", { slug: "la-nuit" });
-    expect(router.currentRoute.value.path).toBe("/mes_annonces/");
+    expect(router.currentRoute.value.path).toBe("/");
     expect(takePendingFlashes()).toEqual([
       { category: "success", message: "Annonce supprimée avec succès." },
     ]);

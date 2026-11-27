@@ -559,9 +559,11 @@ def _reset_gm_forms(gm: User) -> None:
 
 
 def _reset_hints() -> None:
-    """Show the guided-tour hints again to the fixture users (each run starts fresh)."""
+    """Show the guided-tour hints again, without saved searches (each run starts fresh)."""
     for user_id in (PLAYER["id"], GM["id"]):
-        db.session.get(User, user_id).seen_hints = None
+        user = db.session.get(User, user_id)
+        user.seen_hints = None
+        user.saved_searches = None
 
 
 def _delete_admin_rows() -> None:

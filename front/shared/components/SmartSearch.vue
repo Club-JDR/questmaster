@@ -13,7 +13,17 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
-import { fieldOf, labelOf, parseQuery, valueOf, type ParsedQuery, type SearchSchema, type Token } from "../search/query";
+import {
+  fieldOf,
+  labelOf,
+  parseQuery,
+  quickApplied,
+  toggleQuick,
+  valueOf,
+  type ParsedQuery,
+  type SearchSchema,
+  type Token,
+} from "../search/query";
 import { suggest, type Suggestion } from "../search/suggest";
 
 export interface QuickQuery {
@@ -21,6 +31,12 @@ export interface QuickQuery {
   query: string;
   /** Why this one (e.g. "le système le plus joué ces 12 derniers mois"). */
   title?: string;
+  /** Quick queries of another group are set apart. */
+  group?: string;
+  /** Phosphor icon class, e.g. "ph-crown". */
+  icon?: string;
+  /** Inline colours (a special event's). */
+  style?: Record<string, string>;
 }
 
 const props = defineProps<{
@@ -33,6 +49,11 @@ const props = defineProps<{
   /** The applied query (from the URL). */
   query: string;
   quick?: QuickQuery[];
+  /**
+   * Quick queries (one clause each) add to the search or come out of it,
+   * pressed while applied (`toggleQuick`); otherwise each replaces the search.
+   */
+  quickToggles?: boolean;
 }>();
 const emit = defineEmits<{ search: [parsed: ParsedQuery, query: string] }>();
 
@@ -198,6 +219,9 @@ interface Chip {
   tone: string;
   label: string;
   tokens: Token[];
+  /** The filter's field (none for the text). */
+  field?: SearchSchema["fields"][number];
+  negated: boolean;
 }
 const chips = computed<Chip[]>(() => {
   const tokens = applied.value.tokens.filter((token) => !token.error && !token.pending);
@@ -219,11 +243,20 @@ const chips = computed<Chip[]>(() => {
         tone: toneOf(field.key),
         label: `${name} : ${values.join(" ou ")}`,
         tokens: [token],
+        field,
+        negated: token.negated,
       };
     });
   const words = tokens.filter((token) => token.kind === "text");
   if (words.length) {
-    result.push({ key: "text", name: "texte", tone: "", label: `texte : ${applied.value.text}`, tokens: words });
+    result.push({
+      key: "text",
+      name: "texte",
+      tone: "",
+      label: `texte : ${applied.value.text}`,
+      tokens: words,
+      negated: false,
+    });
   }
   return result;
 });
@@ -231,6 +264,33 @@ function removeChip(chip: Chip): void {
   let query = props.query;
   for (const token of [...chip.tokens].reverse()) query = query.slice(0, token.start) + query.slice(token.end);
   run(query.replace(/\s+/g, " ").trim());
+}
+/** Whether a chip's filter can be turned the other way (keep ↔ leave out). */
+function invertible(chip: Chip): boolean {
+  const field = chip.field;
+  return field?.kind === "enum" && field.negatable !== false && field.multiple !== false;
+}
+function invertChip(chip: Chip): void {
+  const token = chip.tokens[0]!;
+  const raw = token.negated ? token.raw.slice(1) : `-${token.raw}`;
+  run(`${props.query.slice(0, token.start)}${raw}${props.query.slice(token.end)}`);
+}
+
+// ── Quick queries: replace the search, or (`quickToggles`) add to it ──
+interface QuickButton extends QuickQuery {
+  pressed?: boolean;
+  /** A new group starts here. */
+  divider: boolean;
+}
+const quickButtons = computed<QuickButton[]>(() =>
+  (props.quick ?? []).map((item, index, all) => ({
+    ...item,
+    pressed: props.quickToggles ? quickApplied(props.query, item.query, props.schema) : undefined,
+    divider: index > 0 && item.group !== all[index - 1]!.group,
+  })),
+);
+function runQuick(item: QuickQuery): void {
+  run(props.quickToggles ? toggleQuick(props.query, item.query, props.schema) : item.query);
 }
 
 // ── Help and the "/" shortcut ──
@@ -395,26 +455,58 @@ const valuesOf = (key: string) => {
 
     <div v-if="chips.length" class="flex flex-wrap items-center gap-1.5" aria-label="Filtres actifs" role="group">
       <span class="text-xs font-bold text-base-content/70">Filtres actifs</span>
-      <span v-for="chip in chips" :key="chip.key" class="badge bg-base-100 border-base-300 gap-1 pe-0.5">
+      <span
+        v-for="chip in chips"
+        :key="chip.key"
+        class="badge bg-base-100 gap-1 pe-0.5"
+        :class="chip.negated ? 'border-dashed border-base-content/70' : 'border-base-300'"
+      >
+        <i v-if="chip.negated" class="ph ph-minus-circle" aria-hidden="true"></i>
         <span class="font-semibold" :class="chip.tone">{{ chip.name }}</span> : {{ chip.label.slice(chip.name.length + 3) }}
+        <button
+          v-if="invertible(chip)"
+          type="button"
+          class="btn btn-ghost btn-xs btn-circle"
+          :aria-label="`${chip.negated ? 'Garder plutôt' : 'Exclure plutôt'} : ${chip.label}`"
+          :title="chip.negated ? 'Garder plutôt' : 'Exclure plutôt'"
+          @click="invertChip(chip)"
+        >
+          <i class="ph ph-arrows-left-right" aria-hidden="true"></i>
+        </button>
         <button type="button" class="btn btn-ghost btn-xs btn-circle" :aria-label="`Retirer le filtre ${chip.label}`" @click="removeChip(chip)">
           <i class="ph ph-x" aria-hidden="true"></i>
         </button>
       </span>
     </div>
 
-    <div v-if="quick?.length" class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Requêtes rapides">
+    <div
+      v-if="quickButtons.length"
+      class="flex flex-wrap items-center gap-1.5"
+      role="group"
+      :aria-label="quickToggles ? 'Requêtes rapides, à ajouter à la recherche' : 'Requêtes rapides'"
+    >
       <span class="text-xs font-bold text-base-content/70">Requêtes rapides</span>
-      <button
-        v-for="item in quick"
-        :key="item.query"
-        type="button"
-        class="btn btn-xs btn-outline"
-        :title="item.title ?? item.query"
-        @click="run(item.query)"
-      >
-        {{ item.label }}
-      </button>
+      <template v-for="item in quickButtons" :key="item.query">
+        <span v-if="item.divider" class="w-px h-4 bg-base-content/30 mx-0.5" aria-hidden="true"></span>
+        <button
+          type="button"
+          class="btn btn-xs"
+          :class="[
+            item.style ? 'border-0' : item.pressed ? 'btn-primary' : 'btn-outline',
+            item.style && item.pressed ? 'ring-2 ring-offset-1 ring-base-content' : '',
+            !item.style && !item.pressed && item.query.startsWith('-') ? 'border-dashed' : '',
+          ]"
+          :style="item.style"
+          :title="item.title ?? item.query"
+          :aria-pressed="item.pressed"
+          @click="runQuick(item)"
+        >
+          <i v-if="item.pressed" class="ph ph-check" aria-hidden="true"></i>
+          <i v-else-if="item.icon" class="ph" :class="item.icon" aria-hidden="true"></i>
+          {{ item.label }}
+        </button>
+      </template>
     </div>
+    <slot name="extra" />
   </form>
 </template>

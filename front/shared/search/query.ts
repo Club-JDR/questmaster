@@ -41,6 +41,11 @@ export interface SearchField {
   multiple?: boolean;
   /** Whether `-key:value` is accepted (`enum`; default true). */
   negatable?: boolean;
+  /**
+   * `enum`: every value still filters (`moi:joueur,mj`: one's own games, in
+   * either role); by default every value is the same as no filter.
+   */
+  everyValueFilters?: boolean;
   /** `date`: also a time of day (`19h`, `19h30`, `19:30`), as `THH:MM`. */
   times?: boolean;
 }
@@ -382,6 +387,135 @@ export function clauseOf(parsed: ParsedQuery, key: string): Clause | undefined {
 /** Every clause of a field (`après:+7j après:19h`). */
 export function clausesOf(parsed: ParsedQuery, key: string): Clause[] {
   return parsed.clauses.filter((clause) => clause.field.key === key);
+}
+
+/**
+ * How a choice among an enum's values reads: nothing when it is all of them
+ * (unless `everyValueFilters`) or none, else the shorter of `clé:a,b` and
+ * `-clé:c` (exclusions spelt out).
+ *
+ * @param field - An enum field.
+ * @param selected - The values kept.
+ * @returns A `formatQuery` part.
+ */
+export function enumClause(field: SearchField, selected: readonly string[]): [SearchField, string[], boolean] {
+  const offered = (field.values ?? []).map((value) => value.value);
+  const kept = offered.filter((value) => selected.includes(value));
+  const left = offered.filter((value) => !kept.includes(value));
+  if (!kept.length || (!left.length && !field.everyValueFilters)) return [field, [], false];
+  return field.negatable !== false && left.length < kept.length ? [field, left, true] : [field, kept, false];
+}
+
+/** The values an enum field keeps after its clauses (all of them without one), or null when it has none. */
+function selectionOf(parsed: ParsedQuery, field: SearchField): string[] | null {
+  const clauses = parsed.clauses.filter((clause) => clause.field === field);
+  if (!clauses.length) return null;
+  let kept = (field.values ?? []).map((value) => value.value);
+  for (const clause of clauses) {
+    kept = kept.filter((value) => clause.values.includes(value) !== clause.negated);
+  }
+  return kept;
+}
+
+/** Replace a field's tokens by one clause (at the first one's place, else at the end). */
+function rewriteField(query: string, parsed: ParsedQuery, field: SearchField, clause: string): string {
+  const tokens = parsed.tokens.filter((token) => token.field === field && !token.error);
+  let text = query;
+  for (const [index, token] of [...tokens.entries()].reverse()) {
+    text = text.slice(0, token.start) + (index === 0 ? clause : "") + text.slice(token.end);
+  }
+  if (!tokens.length && clause) text = `${text} ${clause}`;
+  return text.replace(/\s+/g, " ").trim();
+}
+
+interface QuickClause {
+  parsed: ParsedQuery;
+  quick: Clause;
+  /** An enum taking several values: the quick query adds or removes values. */
+  set: boolean;
+}
+
+function quickClause(query: string, quick: string, schema: SearchSchema): QuickClause | null {
+  const clause = parseQuery(quick, schema).clauses[0];
+  if (!clause) return null;
+  const set = clause.field.kind === "enum" && clause.field.multiple !== false;
+  return { parsed: parseQuery(query, schema), quick: clause, set };
+}
+
+const sameValues = (a: string[], b: string[]) => a.length === b.length && a.every((value) => b.includes(value));
+
+/**
+ * Whether a quick query (one clause) is part of a query, as its button shows it.
+ *
+ * For an enum taking several values: `clé:a` when `a` is kept by a clause of
+ * that field, `-clé:a` when the field reads as exclusions and `a` is one. Any
+ * other clause: when the query has it as such.
+ *
+ * @param query - The applied query.
+ * @param quick - The quick query, one clause.
+ * @param schema - The page's fields.
+ * @returns Whether its button is pressed.
+ */
+export function quickApplied(query: string, quick: string, schema: SearchSchema): boolean {
+  const found = quickClause(query, quick, schema);
+  if (!found) return false;
+  const { parsed, quick: clause, set } = found;
+  if (!set) {
+    return parsed.clauses.some(
+      (other) => other.field === clause.field && other.negated === clause.negated && sameValues(other.values, clause.values),
+    );
+  }
+  const kept = selectionOf(parsed, clause.field);
+  if (kept === null) return false;
+  if (!clause.negated) return clause.values.every((value) => kept.includes(value));
+  const [, , negated] = enumClause(clause.field, kept);
+  return negated && clause.values.every((value) => !kept.includes(value));
+}
+
+/**
+ * Add a quick query (one clause) to a query, or take it out when it is there.
+ *
+ * An enum taking several values keeps one clause: `statut:ouverte` +
+ * « Complètes » = `statut:ouverte,complète`; « Sauf brouillons » reads
+ * `-statut:brouillon` (everything else), or drops brouillon from exclusions
+ * already there. Any other clause is added as typed, or removed.
+ *
+ * @param query - The applied query.
+ * @param quick - The quick query, one clause.
+ * @param schema - The page's fields.
+ * @returns The new query.
+ */
+export function toggleQuick(query: string, quick: string, schema: SearchSchema): string {
+  const found = quickClause(query, quick, schema);
+  if (!found) return query;
+  if (!found.set) return toggleClause(query, quick, found, schema);
+  const { parsed, quick: clause } = found;
+  const next = nextSelection(clause, selectionOf(parsed, clause.field), quickApplied(query, quick, schema));
+  return rewriteField(query, parsed, clause.field, formatQuery([enumClause(clause.field, next)]));
+}
+
+/** A clause that is not a set of values: taken out when there, else added (or replacing a one-value field's). */
+function toggleClause(query: string, quick: string, { parsed, quick: clause }: QuickClause, schema: SearchSchema): string {
+  const field = clause.field;
+  const same = parsed.tokens.filter((token) => {
+    if (token.field !== field || token.error) return false;
+    const other = parseQuery(token.raw, schema).clauses[0];
+    return other?.negated === clause.negated && sameValues(other.values, clause.values);
+  });
+  if (same.length) return rewriteField(query, { ...parsed, tokens: same }, field, "");
+  return field.kind === "enum" ? rewriteField(query, parsed, field, quick) : `${query} ${quick}`.trim();
+}
+
+/** The values an enum keeps once a quick query is toggled (see `toggleQuick`). */
+function nextSelection(clause: Clause, kept: string[] | null, pressed: boolean): string[] {
+  const without = (values: string[]) => values.filter((value) => !clause.values.includes(value));
+  if (!clause.negated) {
+    if (pressed) return without(kept!);
+    return kept === null ? clause.values : [...kept, ...clause.values];
+  }
+  if (pressed) return [...kept!, ...clause.values];
+  const fromExclusions = kept !== null && enumClause(clause.field, kept)[2];
+  return without(fromExclusions ? kept : (clause.field.values ?? []).map((value) => value.value));
 }
 
 /**

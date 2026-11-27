@@ -247,6 +247,52 @@ class TestGameRepository:
         )
         assert any(g.status == "draft" for g in result.items)
 
+    def test_search_never_lists_someone_elses_draft(self, db_session, admin_user, gm_user):
+        """Not even to an admin: a draft is listed to its GM only."""
+        mine = GameFactory(db_session, gm_id=admin_user.id, status="draft")
+        theirs = GameFactory(db_session, gm_id=gm_user.id, status="draft")
+
+        result = GameRepository().search(
+            {"status": ["draft"], "name": "Test Game"},
+            per_page=100,
+            user_payload={"user_id": admin_user.id, "is_admin": True},
+        )
+
+        assert mine in result.items
+        assert theirs not in result.items
+
+    def test_search_mine_takes_either_role(self, db_session, gm_user, regular_user):
+        """``mine`` lists the games one runs or plays in, as asked, either role."""
+        run = GameFactory(db_session, gm_id=gm_user.id, status="open")
+        played = GameFactory(db_session, gm_id=regular_user.id, status="open")
+        played.players.append(gm_user)
+        other = GameFactory(db_session, gm_id=regular_user.id, status="open")
+        db_session.flush()
+        repo = GameRepository()
+
+        def found(roles):
+            filters = {"status": ["open"], "mine": {"user_id": gm_user.id, "roles": roles}}
+            ids = {game.id for game in repo.search(filters, per_page=100).items}
+            return {game.id for game in (run, played, other)} & ids
+
+        assert found(["gm"]) == {run.id}
+        assert found(["player"]) == {played.id}
+        assert found(["gm", "player"]) == {run.id, played.id}
+
+    def test_search_by_several_events(self, db_session, admin_user):
+        """``special_event_ids`` lists the games of any of them."""
+        first, second, third = (SpecialEventFactory(db_session) for _ in range(3))
+        games = [
+            GameFactory(db_session, gm_id=admin_user.id, status="open", special_event_id=e.id)
+            for e in (first, second, third)
+        ]
+
+        result = GameRepository().search(
+            {"status": ["open"], "special_event_ids": [first.id, second.id]}, per_page=100
+        )
+
+        assert {game.id for game in result.items} == {game.id for game in games[:2]}
+
     def test_search_draft_status_anonymous_sees_nothing(
         self, db_session, sample_game, published_game
     ):

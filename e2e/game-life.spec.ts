@@ -68,7 +68,7 @@ test.describe("a player", () => {
     await expect(page.getByRole("alert")).toContainText("Vous avez déjà une partie prévue");
     await expect(page.getByRole("region", { name: "Joueur·euses" })).not.toContainText(player.name);
     // The evening is the open game's, which the player is in.
-    await page.goto("/mes_parties/");
+    await page.goto("/annonces/?mine=player");
     await loaded(page);
     await expect(page.locator(`a[href="/annonces/${booked.slug}/"]`)).toBeVisible();
     await expect(page.locator(`a[href="/annonces/${lifeGames.sameEvening.slug}/"]`)).toHaveCount(0);
@@ -119,8 +119,8 @@ test.describe("a GM", () => {
     await expect(page.getByText("Brouillon", { exact: true }).first()).toBeVisible();
   });
 
-  test("deletes a draft, back on their games", async ({ page }) => {
-    const { system, gmGame } = seed();
+  test("deletes a draft, back on the dashboard", async ({ page }) => {
+    const { system } = seed();
     const name = uniqueName();
     await page.goto("/annonce/");
     await loaded(page);
@@ -138,10 +138,8 @@ test.describe("a GM", () => {
     await expectAccessible(page);
     await dialog.getByRole("button", { name: "Supprimer" }).click();
 
-    await expect(page).toHaveURL("/mes_annonces/");
+    await expect(page).toHaveURL("/");
     await expect(page.getByText("Annonce supprimée avec succès.")).toBeVisible();
-    await loaded(page);
-    await expect(page.locator(`a[href="/annonces/${gmGame.slug}/"]`)).toBeVisible();
     await expect(page.getByRole("heading", { name })).toHaveCount(0);
   });
 

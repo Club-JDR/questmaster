@@ -2,8 +2,8 @@
 
 from typing import Optional
 
-from config.constants import FORMER_MEMBER_ID
-from core.models import User
+from config.constants import FORMER_MEMBER_ID, GAME_STATUS_DRAFT
+from core.models import Game, User
 from core.repositories.base import BaseRepository
 
 
@@ -94,6 +94,33 @@ class UserRepository(BaseRepository[User]):
         if not ids:
             return []
         return self.session.query(User).filter(User.id.in_(ids)).all()
+
+    def find_gms_by_name(self, term: str, limit: int) -> list[User]:
+        """The members who ran a published game, whose stored name contains a term.
+
+        Args:
+            term: Part of the name (case-insensitive).
+            limit: Most users returned.
+
+        Returns:
+            Up to ``limit`` users, by name.
+        """
+        ran_a_game = (
+            self.session.query(Game.id)
+            .filter(Game.gm_id == User.id, Game.status != GAME_STATUS_DRAFT)
+            .exists()
+        )
+        return (
+            self.session.query(User)
+            .filter(
+                User.id != FORMER_MEMBER_ID,
+                User.name.icontains(term, autoescape=True),
+                ran_a_game,
+            )
+            .order_by(User.name)
+            .limit(limit)
+            .all()
+        )
 
     def get_inactive_users(self) -> list[User]:
         """Retrieve all users marked as inactive.

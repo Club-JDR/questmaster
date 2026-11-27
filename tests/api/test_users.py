@@ -194,7 +194,7 @@ class TestMyGames:
             "game_type": ["campaign"],
         }
         assert (page, per_page) == (2, 5)
-        assert payload == {"user_id": TEST_REGULAR_USER_ID, "is_admin": False}
+        assert payload == {"user_id": TEST_REGULAR_USER_ID}
         game.to_dict.assert_called_once_with(include_relationships=True)
 
     @patch("qm.api.users.game_service")
@@ -257,4 +257,4 @@ class TestMyGmGames:
             "status": ["draft", "open"],
             "game_type": ["oneshot"],
         }
-        assert payload == {"user_id": TEST_ADMIN_USER_ID, "is_admin": True}
+        assert payload == {"user_id": TEST_ADMIN_USER_ID}

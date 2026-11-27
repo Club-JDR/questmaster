@@ -103,6 +103,18 @@ class BaseRepository[T]:
         ]
         return query.filter(or_(*matches))
 
+    def find_matching(self, search: str, limit: int) -> list[T]:
+        """The first entities whose ``search_columns`` contain a term, in ``base_query`` order.
+
+        Args:
+            search: Search term (case-insensitive).
+            limit: Most entities returned.
+
+        Returns:
+            Up to ``limit`` matching entities.
+        """
+        return self.apply_search(self.base_query(), search).limit(limit).all()
+
     def paginate(self, page: int = 1, per_page: int = 25, search: str | None = None) -> Pagination:
         """Return a paginated, optionally searched, list of entities.
 

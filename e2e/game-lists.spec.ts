@@ -1,8 +1,8 @@
 /**
- * The game lists on the Vue front: every announcement, a special event's,
- * "Mes parties" and "Mes annonces", the search's filters (a GM's drafts
- * included). Public lists stay public; each state is
- * checked against WCAG 2.2 AA in both themes.
+ * The game list on the Vue front and its search: the filters (an event's
+ * games, one's own as player or GM, a GM's drafts), the quick queries that add
+ * up, the saved searches, and the header's quick search. The list stays
+ * public; each state is checked against WCAG 2.2 AA in both themes.
  */
 import { expect, expectAccessible, seed, test, useTheme, type Page } from "./fixtures";
 
@@ -37,7 +37,8 @@ test.describe("anonymous visitor", () => {
     await expect(card(page, openGame.slug)).toBeVisible();
     // Reloading the URL gives the same search (the filters live in the query string).
     await page.reload();
-    await expect(searchBox(page)).toHaveValue("statut:ouverte,archivée E2E Partie");
+    // Two of the three statuses: the one left out reads as an exclusion.
+    await expect(searchBox(page)).toHaveValue("-statut:complète E2E Partie");
     await expect(card(page, game.slug)).toBeVisible();
   });
 
@@ -62,7 +63,8 @@ test.describe("anonymous visitor", () => {
     await expect(card(page, openGame.slug)).toHaveCount(0);
 
     await search("public:16+");
-    await expect(page).toHaveURL(/\?16%2B=on$/); // only the ticked public
+    // Only the ticked public; no statut: typed, so every status.
+    await expect(page).toHaveURL(/[?&]16%2B=on$/);
     await expect(card(page, openGame.slug)).toBeVisible(); // 16+
     await expect(card(page, campaign)).toHaveCount(0);
     // The URL holds the search: reloaded, the same filters.
@@ -126,23 +128,15 @@ test.describe("anonymous visitor", () => {
     });
   }
 
-  test("opens a special event's list", async ({ page }) => {
+  test("lists a special event's games", async ({ page }) => {
     const { event, game } = seed();
-    await page.goto(`/annonces/evenement/${event.id}/`);
-    await expect(
-      page.getByRole("heading", { level: 1, name: `Annonces – ${event.name}` }),
-    ).toBeVisible();
-    await expect(page).toHaveTitle(`QuestMaster - Annonces – ${event.name}`);
+    await page.goto(`/annonces/?event=${event.id}`);
     await loaded(page);
-    // Its only game is archived: shown once "Archivées" is ticked.
+    await expect(searchBox(page)).toHaveValue(/^statut:ouverte événement:/);
+    // Its only game is archived: shown once the status filter is taken out.
     await expect(page.getByRole("alert")).toContainText("Aucune annonce");
-    await page.goto(`/annonces/evenement/${event.id}/?archived=on`);
+    await page.getByRole("button", { name: "Retirer le filtre statut : ouverte" }).click();
     await expect(card(page, game.slug)).toBeVisible();
-  });
-
-  test("is told an unknown event does not exist", async ({ page }) => {
-    await page.goto("/annonces/evenement/999999/");
-    await expect(page.getByRole("alert")).toContainText("L'événement demandé n'existe pas.");
   });
 
   test("follows a system's link to its games, in the app", async ({ page }) => {
@@ -154,33 +148,52 @@ test.describe("anonymous visitor", () => {
     const heading = page.getByRole("heading", { level: 1, name: "Annonces" });
     await expect(heading).toBeFocused();
     await expect(card(page, openGame.slug)).toBeVisible();
-    await expect(searchBox(page)).toHaveValue(/^système:/);
+    await expect(searchBox(page)).toHaveValue(/^statut:ouverte système:/);
   });
 
-  test("is sent to the login page by the personal lists", async ({ page }) => {
-    await page.route("**/auth/discord/login/*", (route) => route.fulfill({ body: "login" }));
-    await page.goto("/mes_parties/");
-    await expect(page).toHaveURL("/api/v1/auth/discord/login/?next=%2Fmes_parties%2F");
+  test("finds a game from the header's quick search", async ({ page }) => {
+    const { openGame } = seed();
+    await page.goto("/calendrier/");
+    await page.keyboard.press("ControlOrMeta+k");
+    const dialog = page.getByRole("dialog", { name: "Rechercher" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("combobox").fill(openGame.name);
+    // The game itself, not "Chercher « … » dans les annonces".
+    const option = dialog.getByRole("option", { name: new RegExp(`^${openGame.name}`) });
+    await expect(option).toBeVisible();
+    await option.click();
+    await expect(page).toHaveURL(`/annonces/${openGame.slug}/`);
   });
 });
 
 test.describe("logged-in player", () => {
   test.use({ loggedIn: true });
 
-  test("lists their games, archived included", async ({ page }) => {
+  test("lists their games, archived included, and saves the search", async ({ page }) => {
     const { openGame, game } = seed();
-    await page.goto("/mes_parties/");
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Mes parties en cours" }),
-    ).toBeVisible();
+    await page.goto("/annonces/");
     await loaded(page);
+    const quick = page.getByRole("group", { name: /^Requêtes rapides/ });
+    await quick.getByRole("button", { name: "Je joue" }).click();
+    await expect(page).toHaveURL("/annonces/?mine=player");
+    // "Ouvertes" is on by default: taking it out lists every status.
+    await quick.getByRole("button", { name: "Ouvertes" }).click();
+    await loaded(page);
+    await expect(searchBox(page)).toHaveValue("moi:joueur");
     await expect(card(page, openGame.slug)).toBeVisible();
     await expect(card(page, game.slug)).toBeVisible();
-  });
+    await expect(quick.getByRole("button", { name: "Je mène" })).toHaveCount(0);
 
-  test("is told that “Mes annonces” is for GMs", async ({ page }) => {
-    await page.goto("/mes_annonces/");
-    await expect(page.getByRole("alert")).toHaveText("Cette page est réservée aux MJ.");
+    const saved = page.getByRole("group", { name: "Mes recherches enregistrées" });
+    await saved.getByRole("button", { name: "Enregistrer cette recherche" }).click();
+    await page.getByLabel("Nom de la recherche").fill(`Mes tables ${Date.now()}`);
+    await saved.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    const link = saved.getByRole("link", { name: /^Mes tables/ });
+    await expect(link).toHaveAttribute("aria-current", "true");
+    await expectAccessible(page);
+    // Clean up: the next run starts without a saved search.
+    await saved.getByRole("button", { name: /^Supprimer la recherche Mes tables/ }).click();
+    await expect(link).toHaveCount(0);
   });
 });
 
@@ -217,8 +230,20 @@ for (const theme of ["light", "dark"] as const) {
 
       test("their games", async ({ page }) => {
         await useTheme(page, theme);
-        await page.goto("/mes_parties/");
+        await page.goto("/annonces/?mine=player");
         await loaded(page);
+        await expectAccessible(page);
+      });
+
+      test("the header's quick search", async ({ page }) => {
+        await useTheme(page, theme);
+        await page.goto("/annonces/");
+        await page.locator("#powerbarTrigger").click();
+        const dialog = page.getByRole("dialog", { name: "Rechercher" });
+        await expect(dialog.getByRole("option").first()).toBeVisible();
+        await expectAccessible(page);
+        await dialog.getByRole("combobox").fill("sta");
+        await expect(dialog.getByRole("option", { name: /Statistiques/ })).toBeVisible();
         await expectAccessible(page);
       });
     });

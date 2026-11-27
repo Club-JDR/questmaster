@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Schemas } from "@shared/api/client";
 
-import { buildMenus, isAllowed, showsAdmin, type NavLink } from "./navigation";
+import { buildMenus, isAllowed, mayPost, showsAdmin, type NavLink } from "./navigation";
 
 const user = (overrides: Partial<Schemas["User"]> = {}): Schemas["User"] => ({
   id: "1",
@@ -23,21 +23,19 @@ const findLink = (menus: ReturnType<typeof buildMenus>, href: string) =>
 
 describe("navigation", () => {
   it("disables member and GM entries for who may not follow them", () => {
-    const menus = buildMenus(null, []);
-    expect(isAllowed(findLink(menus, "/mes_parties/"), null)).toBe(false);
+    const menus = buildMenus();
+    expect(isAllowed(findLink(menus, "/badges/"), null)).toBe(false);
     expect(isAllowed(findLink(menus, "/badges/classement/"), null)).toBe(true);
-    expect(isAllowed(findLink(menus, "/mes_annonces/"), user())).toBe(false);
-    expect(isAllowed(findLink(menus, "/mes_annonces/"), user({ is_gm: true }))).toBe(true);
-    const post = findLink(menus, "/annonce/");
-    expect(isAllowed(post, user({ is_gm: true, can_post_games: false }))).toBe(false);
+    const tour = findLink(menus, "/annonce/?visite=1");
+    expect(isAllowed(tour, user())).toBe(false);
+    expect(isAllowed(tour, user({ is_gm: true }))).toBe(true);
   });
 
-  it("lists active events and the dashboard for members", () => {
-    const event = { id: 3, name: "Halloween", emoji: "🎃", color: null, active: true };
-    const menus = buildMenus(user(), [event]);
-    expect(findLink(menus, "/annonces/evenement/3/").label).toBe("🎃 Halloween");
-    expect(findLink(menus, "/")).toBeDefined();
-    expect(buildMenus(null, []).flatMap((m) => m.entries).some((e) => "href" in e && e.href === "/")).toBe(false);
+  it("shows « + Annonce » to GMs allowed to post", () => {
+    expect(mayPost(null)).toBe(false);
+    expect(mayPost(user())).toBe(false);
+    expect(mayPost(user({ is_gm: true }))).toBe(true);
+    expect(mayPost(user({ is_gm: true, can_post_games: false }))).toBe(false);
   });
 
   it("shows the admin menu to admins and delegated users", () => {

@@ -179,6 +179,18 @@ class PreferencesSchema(Schema):
     game_defaults = fields.Nested(GameDefaultsSchema, required=True)
 
 
+class SavedSearchSchema(Schema):
+    """Body of ``POST /users/me/saved-searches/`` (lengths checked by the service)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    name = fields.String(required=True)
+    query = fields.String(required=True)
+
+
 class TrimmedString(fields.String):
     """A string stripped of surrounding whitespace; blank becomes None when nullable."""
 
@@ -614,6 +626,7 @@ archive_schema = ArchiveSchema()
 game_message_schema = GameMessageSchema()
 carry_over_schema = CarryOverSchema()
 preferences_schema = PreferencesSchema()
+saved_search_schema = SavedSearchSchema()
 
 
 def load_json_body(schema: Schema, *, partial: bool = False, optional: bool = False) -> dict:

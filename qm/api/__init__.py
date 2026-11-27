@@ -25,6 +25,7 @@ from qm.api.permissions import permissions_bp
 from qm.api.public_site import public_site_bp
 from qm.api.reference_data import reference_data_bp
 from qm.api.registrations import registrations_bp
+from qm.api.search import search_bp
 from qm.api.sessions import sessions_bp
 from qm.api.settings import settings_bp
 from qm.api.site import site_bp
@@ -56,6 +57,7 @@ SUB_BLUEPRINTS = (
     site_bp,
     media_bp,
     public_site_bp,
+    search_bp,
 )
 
 

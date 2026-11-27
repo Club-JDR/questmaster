@@ -1,11 +1,14 @@
 /**
- * The game lists' filters (`/annonces/`, an event's list, "Mes annonces",
- * "Mes parties"): read from the URL's query string, written back to it, and
- * turned into a `GET /games/` query.
+ * The game list's filters (`/annonces/`): read from the URL's query string,
+ * written back to it, and turned into a `GET /games/` query.
  *
  * The query string keeps a plain HTML form's format (`?open=on&16%2B=on
  * &system=3&page=2`), so existing links and bookmarks still work. A group left
- * at its defaults is not written: the URL only carries what the visitor changed.
+ * at its URL default (open games, every type and public) is not written.
+ *
+ * The search field shows every filter that applies, the open games of a bare
+ * `/annonces/` included (`statut:ouverte`): a query without `statut:` lists
+ * every status (drafts: one's own only, the API sees to it).
  */
 
 import type { LocationQuery } from "vue-router";
@@ -14,6 +17,7 @@ import type { Query, Schemas } from "@shared/api/client";
 import {
   clauseOf,
   clausesOf,
+  enumClause,
   formatQuery,
   type ParsedQuery,
   type SearchField,
@@ -21,18 +25,18 @@ import {
   type SearchValue,
 } from "@shared/search/query";
 
-/** Which list a page shows (route `meta.gameList`). */
-export type GameListKind = "all" | "event" | "gm" | "player";
-
 export const STATUSES = ["open", "closed", "archived", "draft"] as const;
 export const TYPES = ["oneshot", "campaign"] as const;
 export const RESTRICTIONS = ["all", "16+", "18+"] as const;
 export const FREQUENCIES = ["weekly", "bi-weekly", "monthly", "other"] as const;
+/** The viewer's own games: as GM, as player (`?mine=`). */
+export const MINE = ["player", "gm"] as const;
 
 export type Status = (typeof STATUSES)[number];
 export type GameType = (typeof TYPES)[number];
 export type Restriction = (typeof RESTRICTIONS)[number];
 export type Frequency = (typeof FREQUENCIES)[number];
+export type Mine = (typeof MINE)[number];
 
 export interface GameFilters {
   name: string;
@@ -43,6 +47,10 @@ export interface GameFilters {
   restriction: Restriction[];
   /** Part of the GM's name. */
   gm: string;
+  /** The viewer's games in these roles (either one); members only. */
+  mine: Mine[];
+  /** Games of any of these special events. */
+  events: number[];
   /** First session from / until these days (`AAAA-MM-JJ`, Paris), times of day (`HH:MM`). */
   after: string | null;
   before: string | null;
@@ -54,17 +62,18 @@ export interface GameFilters {
   page: number;
 }
 
-/** What each list shows when the visitor picked nothing. */
-export function defaultFilters(kind: GameListKind): GameFilters {
-  const mine = kind === "gm" || kind === "player";
+/** What `/annonces/` shows without a query string: the open games. */
+export function defaultFilters(): GameFilters {
   return {
     name: "",
     system: null,
     vtt: null,
-    status: mine ? [...STATUSES] : ["open"],
-    type: kind === "event" ? ["oneshot"] : [...TYPES],
+    status: ["open"],
+    type: [...TYPES],
     restriction: [...RESTRICTIONS],
     gm: "",
+    mine: [],
+    events: [],
     after: null,
     before: null,
     fromTime: null,
@@ -84,11 +93,7 @@ function positiveInt(value: LocationQuery[string] | undefined): number | null {
   return Number.isInteger(number) && number > 0 ? number : null;
 }
 
-function checked<T extends string>(
-  query: LocationQuery,
-  keys: readonly T[],
-  fallback: T[],
-): T[] {
+function checked<T extends string>(query: LocationQuery, keys: readonly T[], fallback: T[]): T[] {
   const picked = keys.filter((key) => Boolean(first(query[key])));
   return picked.length ? picked : fallback;
 }
@@ -106,13 +111,21 @@ function listOf<T extends string | number>(value: LocationQuery[string] | undefi
     .filter((item): item is T => item !== undefined);
 }
 
+/** A comma-separated list of ids of the URL. */
+function idsOf(value: LocationQuery[string] | undefined): number[] {
+  return (first(value) ?? "")
+    .split(",")
+    .map(Number)
+    .filter((id) => Number.isInteger(id) && id > 0);
+}
+
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^\d{2}:\d{2}$/;
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
-/** The filters a URL asks for (missing groups take the list's defaults). */
-export function parseFilters(query: LocationQuery, kind: GameListKind): GameFilters {
-  const defaults = defaultFilters(kind);
+/** The filters a URL asks for (missing groups take the defaults). */
+export function parseFilters(query: LocationQuery): GameFilters {
+  const defaults = defaultFilters();
   return {
     name: first(query.name)?.trim() ?? "",
     system: positiveInt(query.system),
@@ -121,6 +134,8 @@ export function parseFilters(query: LocationQuery, kind: GameListKind): GameFilt
     type: checked(query, TYPES, defaults.type),
     restriction: checked(query, RESTRICTIONS, defaults.restriction),
     gm: first(query.gm)?.trim() ?? "",
+    mine: listOf(query.mine, MINE),
+    events: idsOf(query.event),
     after: matching(query.after, DAY),
     before: matching(query.before, DAY),
     fromTime: matching(query.from, TIME),
@@ -135,40 +150,29 @@ function sameSet(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((value) => b.includes(value));
 }
 
-/** Whether any filter differs from the list's defaults (the "actif" badge). */
-export function isFiltered(filters: GameFilters, kind: GameListKind): boolean {
-  const defaults = defaultFilters(kind);
-  return Boolean(
-    filters.name ||
-      filters.system ||
-      filters.vtt ||
-      filters.gm ||
-      filters.after ||
-      filters.before ||
-      filters.fromTime ||
-      filters.toTime ||
-      filters.weekdays.length ||
-      filters.frequency.length ||
-      !sameSet(filters.status, defaults.status) ||
-      !sameSet(filters.type, defaults.type) ||
-      !sameSet(filters.restriction, defaults.restriction),
-  );
-}
-
 /** The URL query string for some filters (the opposite of `parseFilters`). */
-export function filtersToQuery(filters: GameFilters, kind: GameListKind): Record<string, string> {
-  const defaults = defaultFilters(kind);
+export function filtersToQuery(filters: GameFilters): Record<string, string> {
+  const defaults = defaultFilters();
   const query: Record<string, string> = {};
-  if (filters.name) query.name = filters.name;
-  if (filters.system) query.system = String(filters.system);
-  if (filters.vtt) query.vtt = String(filters.vtt);
-  if (filters.gm) query.gm = filters.gm;
-  if (filters.after) query.after = filters.after;
-  if (filters.before) query.before = filters.before;
-  if (filters.fromTime) query.from = filters.fromTime;
-  if (filters.toTime) query.to = filters.toTime;
-  if (filters.weekdays.length) query.day = filters.weekdays.join(",");
-  if (filters.frequency.length) query.freq = filters.frequency.join(",");
+  // A value, or a list written comma-separated; empty ones are left out.
+  const values: [string, string | number | null | readonly (string | number)[]][] = [
+    ["name", filters.name],
+    ["system", filters.system],
+    ["vtt", filters.vtt],
+    ["gm", filters.gm],
+    ["mine", filters.mine],
+    ["event", filters.events],
+    ["after", filters.after],
+    ["before", filters.before],
+    ["from", filters.fromTime],
+    ["to", filters.toTime],
+    ["day", filters.weekdays],
+    ["freq", filters.frequency],
+  ];
+  for (const [key, value] of values) {
+    const text = Array.isArray(value) ? value.join(",") : String(value ?? "");
+    if (text) query[key] = text;
+  }
   const groups: [readonly string[], string[]][] = [
     [filters.status, defaults.status],
     [filters.type, defaults.type],
@@ -182,17 +186,30 @@ export function filtersToQuery(filters: GameFilters, kind: GameListKind): Record
   return query;
 }
 
-/** Who the list is scoped to, beyond the filters. */
-export interface ListScope {
-  kind: GameListKind;
-  /** The logged-in user ("Mes annonces", "Mes parties"). */
-  userId?: string;
-  /** The event of an event's list. */
-  eventId?: number;
+/** The URL query string of some filters, as text (a saved search's `query`), page left out. */
+export function filtersToQueryString(filters: GameFilters): string {
+  return new URLSearchParams(filtersToQuery({ ...filters, page: 1 })).toString();
 }
 
-/** The `GET /games/` query for a list and its filters. */
-export function apiQuery(filters: GameFilters, scope: ListScope): Query {
+/** The same filters, whatever the order of the query string's keys. */
+export function sameQueryString(a: string, b: string): boolean {
+  const sorted = (text: string) => {
+    const params = new URLSearchParams(text);
+    params.delete("page");
+    params.sort();
+    return params.toString();
+  };
+  return sorted(a) === sorted(b);
+}
+
+/**
+ * The `GET /games/` query for some filters.
+ *
+ * @param filters - The list's filters.
+ * @param member - Whether someone is logged in: `mine` needs it (dropped otherwise).
+ * @returns The query.
+ */
+export function apiQuery(filters: GameFilters, member: boolean): Query {
   return {
     status: filters.status,
     type: filters.type,
@@ -201,6 +218,8 @@ export function apiQuery(filters: GameFilters, scope: ListScope): Query {
     system_id: filters.system ?? undefined,
     vtt_id: filters.vtt ?? undefined,
     gm: filters.gm || undefined,
+    mine: member && filters.mine.length ? filters.mine : undefined,
+    special_event_id: filters.events.length ? filters.events.map(String) : undefined,
     after: filters.after ?? undefined,
     before: filters.before ?? undefined,
     from_time: filters.fromTime ?? undefined,
@@ -208,9 +227,6 @@ export function apiQuery(filters: GameFilters, scope: ListScope): Query {
     weekday: filters.weekdays.length ? filters.weekdays.map(String) : undefined,
     frequency: filters.frequency.length ? filters.frequency : undefined,
     page: filters.page > 1 ? filters.page : undefined,
-    gm_id: scope.kind === "gm" ? scope.userId : undefined,
-    player_id: scope.kind === "player" ? scope.userId : undefined,
-    special_event_id: scope.kind === "event" ? scope.eventId : undefined,
   };
 }
 
@@ -231,6 +247,10 @@ const RESTRICTION_VALUES: Record<Restriction, SearchValue> = {
   "16+": { value: "16+", aliases: ["16"] },
   "18+": { value: "18+", aliases: ["18"] },
 };
+const MINE_VALUES: Record<Mine, SearchValue> = {
+  player: { value: "player", label: "joueur", aliases: ["joueuse", "joueur·euse", "joue", "player"] },
+  gm: { value: "gm", label: "mj", aliases: ["meneur", "meneuse", "mene", "gm"] },
+};
 
 const WEEKDAY_VALUES: SearchValue[] = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"].map(
   (day, index) => ({ value: String(index + 1), label: day, aliases: [day.slice(0, 3)] }),
@@ -248,12 +268,28 @@ export interface SearchChoices {
   vtts: Schemas["Vtt"][];
   /** GMs' names, most active first (suggestions only: any part of a name works). */
   gms: string[];
+  /** Every special event, the finished ones too. */
+  events?: Schemas["SpecialEvent"][];
 }
 
-/** The lists' search fields; systems and VTTs as loaded (by name, sent as ids). */
-export function gameSearchSchema({ systems, vtts, gms }: SearchChoices, showDrafts: boolean): SearchSchema {
+/** Who searches: the fields and values they get. */
+export interface SearchViewer {
+  /** Drafts may be listed (a GM's own, an admin). */
+  drafts: boolean;
+  /** Logged in: `moi:joueur`. */
+  member?: boolean;
+  /** A GM: `moi:mj`. */
+  gm?: boolean;
+}
+
+/** The list's search fields; systems, VTTs and events as loaded (by name, sent as ids). */
+export function gameSearchSchema(
+  { systems, vtts, gms, events = [] }: SearchChoices,
+  { drafts, member = false, gm = false }: SearchViewer,
+): SearchSchema {
   const named = (items: { id: number; name: string }[]) =>
     items.map((item) => ({ value: String(item.id), label: item.name }));
+  const mine = MINE.filter((role) => (role === "gm" ? gm : member));
   return {
     text: "le nom de l'annonce",
     fields: [
@@ -262,7 +298,7 @@ export function gameSearchSchema({ systems, vtts, gms }: SearchChoices, showDraf
         aliases: ["etat", "status"],
         description: "Où en est l'annonce",
         kind: "enum",
-        values: STATUSES.filter((status) => showDrafts || status !== "draft").map((s) => STATUS_VALUES[s]),
+        values: STATUSES.filter((status) => drafts || status !== "draft").map((s) => STATUS_VALUES[s]),
       },
       { key: "type", description: "One-shot ou campagne", kind: "enum", values: TYPES.map((t) => TYPE_VALUES[t]) },
       {
@@ -271,6 +307,32 @@ export function gameSearchSchema({ systems, vtts, gms }: SearchChoices, showDraf
         description: "Restriction d'âge",
         kind: "enum",
         values: RESTRICTIONS.map((r) => RESTRICTION_VALUES[r]),
+      },
+      ...(mine.length
+        ? [
+            {
+              key: "moi",
+              aliases: ["mes", "me"],
+              description: "Mes parties : celles où je joue, celles que je mène",
+              kind: "enum" as const,
+              values: mine.map((role) => MINE_VALUES[role]),
+              negatable: false,
+              everyValueFilters: true,
+            },
+          ]
+        : []),
+      {
+        key: "événement",
+        aliases: ["evenement", "event"],
+        description: "Un événement du club",
+        kind: "enum",
+        values: events.map((event) => ({
+          value: String(event.id),
+          label: event.name,
+          hint: `${event.emoji ?? ""}${event.active ? " en cours" : " terminé"}`.trim(),
+        })),
+        negatable: false,
+        everyValueFilters: true,
       },
       {
         key: "système",
@@ -331,46 +393,48 @@ export function gameSearchSchema({ systems, vtts, gms }: SearchChoices, showDraf
   };
 }
 
-function fieldNamed(schema: SearchSchema, key: string): SearchField {
-  return schema.fields.find((field) => field.key === key)!;
+function fieldNamed(schema: SearchSchema, key: string): SearchField | undefined {
+  return schema.fields.find((field) => field.key === key);
 }
 
-/** The query that shows some filters in the search field (groups at their defaults left out). */
-export function filtersToSearch(filters: GameFilters, kind: GameListKind, schema: SearchSchema): string {
-  const defaults = defaultFilters(kind);
-  const group = (key: string, picked: string[], fallback: string[]): [SearchField, string[]] => [
-    fieldNamed(schema, key),
-    sameSet(picked, fallback) ? [] : picked,
-  ];
-  return formatQuery(
-    [
-      group("statut", filters.status, defaults.status),
-      group("type", filters.type, defaults.type),
-      group("public", filters.restriction, defaults.restriction),
-      [fieldNamed(schema, "système"), filters.system ? [String(filters.system)] : []],
-      [fieldNamed(schema, "vtt"), filters.vtt ? [String(filters.vtt)] : []],
-      [fieldNamed(schema, "mj"), filters.gm ? [filters.gm] : []],
-      [fieldNamed(schema, "après"), filters.after ? [filters.after] : []],
-      [fieldNamed(schema, "après"), filters.fromTime ? [`T${filters.fromTime}`] : []],
-      [fieldNamed(schema, "avant"), filters.before ? [filters.before] : []],
-      [fieldNamed(schema, "avant"), filters.toTime ? [`T${filters.toTime}`] : []],
-      [fieldNamed(schema, "jour"), filters.weekdays.map(String)],
-      [fieldNamed(schema, "fréquence"), filters.frequency],
-    ],
-    filters.name,
-  );
+/** The query that shows some filters in the search field (every one that applies). */
+export function filtersToSearch(filters: GameFilters, schema: SearchSchema): string {
+  const parts: [SearchField, string[], boolean?][] = [];
+  const add = (key: string, values: string[]) => {
+    const field = fieldNamed(schema, key);
+    if (field) parts.push([field, values]);
+  };
+  const choice = (key: string, picked: string[]) => {
+    const field = fieldNamed(schema, key);
+    if (field) parts.push(enumClause(field, picked));
+  };
+  choice("statut", filters.status);
+  choice("type", filters.type);
+  choice("public", filters.restriction);
+  add("moi", filters.mine);
+  add("événement", filters.events.map(String));
+  add("système", filters.system ? [String(filters.system)] : []);
+  add("vtt", filters.vtt ? [String(filters.vtt)] : []);
+  add("mj", filters.gm ? [filters.gm] : []);
+  add("après", filters.after ? [filters.after] : []);
+  add("après", filters.fromTime ? [`T${filters.fromTime}`] : []);
+  add("avant", filters.before ? [filters.before] : []);
+  add("avant", filters.toTime ? [`T${filters.toTime}`] : []);
+  add("jour", filters.weekdays.map(String));
+  add("fréquence", filters.frequency);
+  return formatQuery(parts, filters.name);
 }
 
-/** The filters a search asks for: unnamed groups take the list's defaults, `-clé:` the other values. */
-export function searchToFilters(parsed: ParsedQuery, kind: GameListKind): GameFilters {
-  const defaults = defaultFilters(kind);
-  const group = <T extends string>(key: string, all: readonly T[], fallback: T[]): T[] => {
-    const clause = clauseOf(parsed, key);
-    if (!clause) return fallback;
-    // The other values the field offers (no drafts for who may not see them).
-    const offered = all.filter((value) => clause.field.values?.some((known) => known.value === value) ?? true);
-    const picked = clause.negated ? offered.filter((value) => !clause.values.includes(value)) : (clause.values as T[]);
-    return picked.length ? picked : fallback;
+/** The filters a search asks for: a field left out keeps every value, `-clé:` the other values. */
+export function searchToFilters(parsed: ParsedQuery): GameFilters {
+  const group = <T extends string>(key: string, all: readonly T[]): T[] => {
+    const clauses = clausesOf(parsed, key);
+    // The values the field offers (no drafts for who may not see them).
+    let kept = all.filter((value) => clauses[0]?.field.values?.some((known) => known.value === value) ?? true);
+    for (const clause of clauses) {
+      kept = kept.filter((value) => clause.values.includes(value) !== clause.negated);
+    }
+    return clauses.length && kept.length ? kept : [...all];
   };
   const id = (key: string) => {
     const value = clauseOf(parsed, key)?.values[0];
@@ -384,10 +448,12 @@ export function searchToFilters(parsed: ParsedQuery, kind: GameListKind): GameFi
     name: parsed.text,
     system: id("système"),
     vtt: id("vtt"),
-    status: group("statut", STATUSES, defaults.status),
-    type: group("type", TYPES, defaults.type),
-    restriction: group("public", RESTRICTIONS, defaults.restriction),
+    status: group("statut", STATUSES),
+    type: group("type", TYPES),
+    restriction: group("public", RESTRICTIONS),
     gm: clauseOf(parsed, "mj")?.values[0] ?? "",
+    mine: (clauseOf(parsed, "moi")?.values ?? []) as Mine[],
+    events: (clauseOf(parsed, "événement")?.values ?? []).map(Number),
     after: day("après"),
     before: day("avant"),
     fromTime: hour("après"),

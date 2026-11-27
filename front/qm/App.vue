@@ -8,6 +8,7 @@ import { frontConfig } from "@shared/config";
 import AdminShell from "./components/admin/AdminShell.vue";
 import AppBackdrop from "./components/AppBackdrop.vue";
 import AppHeader from "./components/AppHeader.vue";
+import EventBanner from "./components/EventBanner.vue";
 import FlashMessages from "./components/FlashMessages.vue";
 import PageLoadError from "./components/PageLoadError.vue";
 import UnsavedDialog from "./components/UnsavedDialog.vue";
@@ -49,6 +50,7 @@ defineExpose({ announce });
     Aller au contenu principal
   </a>
   <AppHeader />
+  <EventBanner />
   <ViewAsBanner />
   <FlashMessages />
   <main id="main-content" tabindex="-1" class="container mx-auto p-4 min-h-screen">

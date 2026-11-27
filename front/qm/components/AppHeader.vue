@@ -1,34 +1,29 @@
 <script setup lang="ts">
-/** QuestMaster's header: the club header with the app's menus, theme toggle and user menu. */
-import { computed, onMounted, ref } from "vue";
+/**
+ * QuestMaster's header: the club header with the "Annonces" link and the
+ * app's menus, the quick search, "+ Annonce" (GMs who may post), the theme
+ * toggle and the user menu.
+ */
+import { computed, ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
-import { apiGet, type Schemas } from "@shared/api/client";
+import type { Schemas } from "@shared/api/client";
 import ClubHeader from "@shared/components/ClubHeader.vue";
 import { loginUrl, logout, useSession } from "@shared/composables/useSession";
 
 import { visibleGroups } from "../admin/sections";
 import { closeDrafts } from "../gameDraft";
-import { buildMenus, showsAdmin } from "../navigation";
+import { buildMenus, mayPost, showsAdmin } from "../navigation";
 import { mayLeave } from "../unsaved";
 import NavEntries from "./NavEntries.vue";
+import PowerBar from "./PowerBar.vue";
 import ThemeToggle from "./ThemeToggle.vue";
 
 const route = useRoute();
 const { session } = useSession();
 const user = computed(() => session.user as Schemas["User"] | null);
-const activeEvents = ref<Schemas["SpecialEvent"][]>([]);
 
-// Active events are listed to everyone; the menu works without them.
-onMounted(async () => {
-  try {
-    activeEvents.value = (await apiGet("/special-events/")).filter((event) => event.active);
-  } catch {
-    activeEvents.value = [];
-  }
-});
-
-const menus = computed(() => buildMenus(user.value, activeEvents.value));
+const menus = buildMenus();
 // The admin sections the user may open (the admin shell's sidebar).
 const adminGroups = computed(() => visibleGroups(user.value));
 const userMenuOpen = ref(false);
@@ -46,6 +41,14 @@ async function leave(): Promise<void> {
       >Q<span class="wordmark-petit">uest</span>M<span class="wordmark-petit">aster</span></template
     >
     <template #nav>
+      <li>
+        <RouterLink
+          id="annoncesLink"
+          to="/annonces/"
+          data-tour="nav-annonces"
+          >Annonces</RouterLink
+        >
+      </li>
       <li v-for="menu in menus" :key="menu.id">
         <details>
           <summary :id="menu.id" :data-tour="`nav-${menu.id}`">{{ menu.label }}</summary>
@@ -70,6 +73,16 @@ async function leave(): Promise<void> {
       </li>
     </template>
     <template #actions>
+      <PowerBar />
+      <RouterLink
+        v-if="mayPost(user)"
+        id="postGameButton"
+        to="/annonce/"
+        data-tour="nav-post"
+        class="btn btn-sm btn-orange max-sm:btn-square"
+        aria-label="Poster une annonce"
+        ><i class="ph-bold ph-plus" aria-hidden="true"></i><span class="max-sm:hidden">Annonce</span></RouterLink
+      >
       <ThemeToggle />
       <div
         v-if="user"
@@ -114,6 +127,7 @@ async function leave(): Promise<void> {
       >
     </template>
     <template #mobile>
+      <li><RouterLink to="/annonces/" data-tour="nav-annonces">Annonces</RouterLink></li>
       <li v-for="menu in menus" :key="menu.id">
         <details>
           <summary :data-tour="`nav-${menu.id}`">{{ menu.label }}</summary>

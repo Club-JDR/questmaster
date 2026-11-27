@@ -24,9 +24,12 @@ test.describe("anonymous visitor", () => {
 
     await page.goto(`${PATH}?event=${event.id}`);
     await expect(page.getByRole("table", { name: "Top 10 joueurs" })).toContainText(player.name);
-    // Active events are in the nav for everyone.
-    await page.locator("#annoncesMenu").click();
-    await expect(page.getByRole("link", { name: new RegExp(event.name) }).first()).toBeVisible();
+    // Active events are on a band under the header, for everyone.
+    const band = page.getByRole("region", { name: `Événement en cours : ${event.name}` });
+    await expect(band.getByRole("link", { name: "Voir ses annonces" })).toHaveAttribute(
+      "href",
+      `/annonces/?event=${event.id}`,
+    );
   });
 });
 

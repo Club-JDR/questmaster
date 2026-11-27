@@ -344,7 +344,7 @@ export interface paths {
         };
         /**
          * List games
-         * @description Public; a Bearer token is optional (an invalid one is still refused). Anonymous callers see published games only, a GM also their own drafts, an admin every draft. `per_page` defaults to the card-grid page size setting (`GAMES_PER_PAGE`).
+         * @description Public; a Bearer token is optional (an invalid one is still refused). Anonymous callers see published games only, a logged-in member also their own drafts (never anyone else's, admins included). `per_page` defaults to the card-grid page size setting (`GAMES_PER_PAGE`).
          */
         get: {
             parameters: {
@@ -361,7 +361,10 @@ export interface paths {
                     vtt_id?: number;
                     gm_id?: string;
                     player_id?: string;
-                    special_event_id?: number;
+                    /** @description The caller's games, as GM and/or as player (either role; repeatable). Needs a token (400 without). */
+                    mine?: ("gm" | "player")[];
+                    /** @description Games of any of these special events (repeatable) */
+                    special_event_id?: number[];
                     /** @description Text the GM's name contains */
                     gm?: string;
                     /** @description First session from this day on (Europe/Paris, included) */
@@ -1667,6 +1670,151 @@ export interface paths {
                 400: components["responses"]["BadRequest"];
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me/saved-searches/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My saved searches of the games list
+         * @description Oldest first.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Saved searches */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SavedSearch"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Save a search of the games list
+         * @description `query` is the list's URL query string. A name of 1 to 60 characters, a query of at most 500; 20 saved searches at most (400 `SAVED_SEARCHES_FULL`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SavedSearchInput"];
+                };
+            };
+            responses: {
+                /** @description The saved search */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SavedSearch"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me/saved-searches/{searchId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete one of my saved searches */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    searchId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/search/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quick search (the header's search)
+         * @description Public; a Bearer token is optional. Matches a term (2 characters at least, else every list is empty) against the games' names (5, the caller's own drafts included), the GMs of a published game, systems, special events (3 each) and, for `trophy.manage` holders, the badges.
+         */
+        get: {
+            parameters: {
+                query: {
+                    q: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What the term matches */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuickSearch"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8548,6 +8696,83 @@ export interface components {
          */
         SeenHints: {
             seen: ("first_visit" | "first_game" | "first_manage" | "first_post")[];
+        };
+        /**
+         * @example {
+         *       "id": "3f9c2a1b7d4e",
+         *       "name": "Mes tables",
+         *       "query": "open=on&closed=on&mine=player,gm"
+         *     }
+         */
+        SavedSearch: {
+            id: string;
+            name: string;
+            /** @description The games list's URL query string */
+            query: string;
+        };
+        /**
+         * @example {
+         *       "name": "Mes tables",
+         *       "query": "open=on&closed=on&mine=player,gm"
+         *     }
+         */
+        SavedSearchInput: {
+            name: string;
+            query: string;
+        };
+        /**
+         * @example {
+         *       "games": [
+         *         {
+         *           "slug": "station-hadley-par-alex",
+         *           "name": "Station Hadley",
+         *           "type": "oneshot",
+         *           "status": "open",
+         *           "system": "Alien",
+         *           "gm": "Alex"
+         *         }
+         *       ],
+         *       "gms": [],
+         *       "systems": [
+         *         {
+         *           "id": 4,
+         *           "name": "Alien"
+         *         }
+         *       ],
+         *       "events": [],
+         *       "trophies": []
+         *     }
+         */
+        QuickSearch: {
+            games: {
+                slug: string;
+                name: string;
+                type: string;
+                /** @enum {string} */
+                status: "draft" | "open" | "closed" | "archived";
+                system: string | null;
+                gm: string | null;
+            }[];
+            gms: {
+                id: string;
+                name: string;
+            }[];
+            systems: {
+                id: number;
+                name: string;
+            }[];
+            events: {
+                id: number;
+                name: string;
+                emoji: string | null;
+                color: number | null;
+                active: boolean;
+            }[];
+            trophies: {
+                id: number;
+                name: string;
+                icon: string | null;
+            }[];
         };
         /**
          * @example {

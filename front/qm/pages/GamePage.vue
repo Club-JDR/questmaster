@@ -524,7 +524,7 @@ async function deleteDraft(): Promise<void> {
       await apiSend("delete", "/games/{slug}/", params.value);
       archiveOpen.value = false;
       flashOnNextPage({ category: "success", message: "Annonce supprimée avec succès." });
-      await router.push("/mes_annonces/");
+      await router.push("/");
     },
     (error) => {
       dialogError.value = actionError(error, "Une erreur est survenue pendant la suppression.");

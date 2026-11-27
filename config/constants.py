@@ -260,6 +260,16 @@ MEMBER_PURGE_ABNORMAL = 50
 # first_post: the new-game form, for a GM.
 ONBOARDING_HINTS = ("first_visit", "first_game", "first_manage", "first_post")
 
+# Saved searches of the games list (per member): how many, and the longest name and query.
+SAVED_SEARCHES_MAX = 20
+SAVED_SEARCH_NAME_MAX = 60
+SAVED_SEARCH_QUERY_MAX = 500
+
+# The header's quick search: shortest term, and how many hits of each kind.
+QUICK_SEARCH_MIN_LENGTH = 2
+QUICK_SEARCH_GAMES = 5
+QUICK_SEARCH_OTHERS = 3
+
 # Pagination
 GAMES_PER_PAGE = 12  # Default card-grid page size; admin-overridable at runtime.
 GAMES_PER_PAGE_MAX = 60  # Upper bound for the admin-configurable card-grid page size.

@@ -37,7 +37,7 @@ const schema = computed<SearchSchema>(() => {
   return {
     text: "le nom et le slug de l'annonce",
     fields: [
-      ...gameSearchSchema(choices, true).fields.filter((field) => FIELDS.has(field.key)),
+      ...gameSearchSchema(choices, { drafts: true }).fields.filter((field) => FIELDS.has(field.key)),
       yesNoField("badges", "Badges distribués (une annonce archivée)", ["badge", "trophees"]),
     ],
   };

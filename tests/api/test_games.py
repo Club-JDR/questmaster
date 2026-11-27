@@ -8,6 +8,7 @@ import pytest
 
 from core.exceptions import GamePostingBlockedError, NotFoundError
 from core.repositories.base import Pagination
+from tests.constants import TEST_REGULAR_USER_ID
 from tests.factories import GameFactory, GameSessionFactory
 
 VALID_GAME_PAYLOAD = {
@@ -190,15 +191,60 @@ class TestListGames:
 
     @patch("qm.api.games.game_service")
     def test_user_payload_from_jwt(self, mock_service, api_client, auth_headers_user):
-        """User payload is derived from JWT claims."""
+        """The payload names the caller only: drafts never depend on a role."""
         mock_service.search.return_value = Pagination(items=[], total=0, page=1, per_page=20)
 
         api_client.get("/api/v1/games/", headers=auth_headers_user)
 
-        call_args = mock_service.search.call_args
-        user_payload = call_args[0][3]
-        assert "user_id" in user_payload
-        assert "is_admin" in user_payload
+        assert mock_service.search.call_args[0][3] == {"user_id": TEST_REGULAR_USER_ID}
+
+    @patch("qm.api.games.game_service")
+    def test_mine_and_events_reach_the_service(self, mock_service, api_client, auth_headers_user):
+        """``mine`` names the caller's roles, ``special_event_id`` repeats."""
+        mock_service.search.return_value = Pagination(items=[], total=0, page=1, per_page=20)
+
+        api_client.get(
+            "/api/v1/games/?mine=gm&mine=player&special_event_id=3&special_event_id=4",
+            headers=auth_headers_user,
+        )
+
+        filters = mock_service.search.call_args[0][0]
+        assert filters["mine"] == {"user_id": TEST_REGULAR_USER_ID, "roles": ["gm", "player"]}
+        assert filters["special_event_ids"] == [3, 4]
+
+    @pytest.mark.parametrize("query, authed", [("mine=gm", False), ("mine=spectator", True)])
+    @patch("qm.api.games.game_service")
+    def test_refuses_mine_anonymous_or_unknown(
+        self, mock_service, api_client, auth_headers_user, query, authed
+    ):
+        """``mine`` needs a token and a known role."""
+        headers = auth_headers_user if authed else {}
+
+        response = api_client.get(f"/api/v1/games/?{query}", headers=headers)
+
+        assert response.status_code == 400
+        assert response.get_json()["details"]["field"] == "mine"
+        mock_service.search.assert_not_called()
+
+    def test_mine_lists_the_callers_games(
+        self, api_client, db_session, auth_headers_gm, gm_user, regular_user, mock_discord_lookups
+    ):
+        """End to end: the GM's own games, as GM or player, drafts included."""
+        tag = uuid4().hex[:8]
+        run = GameFactory(db_session, name=f"Mine {tag} a", gm_id=gm_user.id, status="draft")
+        played = GameFactory(
+            db_session, name=f"Mine {tag} b", gm_id=regular_user.id, status="open"
+        )
+        played.players.append(gm_user)
+        GameFactory(db_session, name=f"Mine {tag} c", gm_id=regular_user.id, status="open")
+        db_session.flush()
+
+        response = api_client.get(
+            f"/api/v1/games/?name=Mine {tag}&mine=gm&mine=player&status=open&status=draft",
+            headers=auth_headers_gm,
+        )
+
+        assert {item["slug"] for item in response.get_json()["items"]} == {run.slug, played.slug}
 
 
 class TestGetGame:

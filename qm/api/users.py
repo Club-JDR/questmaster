@@ -122,7 +122,7 @@ def get_my_games():
     if game_type:
         filters["game_type"] = game_type
 
-    result = game_service.search(filters, page, per_page, search_payload(status))
+    result = game_service.search(filters, page, per_page, search_payload())
     return paginated_response(
         [without_discord_ids(game.to_dict(include_relationships=True)) for game in result.items],
         result.total,
@@ -154,7 +154,7 @@ def get_my_gm_games():
     if game_type:
         filters["game_type"] = game_type
 
-    result = game_service.search(filters, page, per_page, search_payload(status))
+    result = game_service.search(filters, page, per_page, search_payload())
     return paginated_response(
         [game.to_dict(include_relationships=True) for game in result.items],
         result.total,

@@ -83,20 +83,15 @@ def game_card(game) -> dict:
     }
 
 
-def search_payload(status: list[str]) -> dict | None:
-    """Who is searching games, for the drafts they may see.
-
-    Args:
-        status: The statuses asked for.
+def search_payload() -> dict | None:
+    """Who is searching games, for the drafts they may see (their own only, whatever the role).
 
     Returns:
-        ``user_id`` and ``is_admin`` (read live, only when drafts are asked
-        for), or None (anonymous).
+        ``{"user_id": ...}``, or None (anonymous).
     """
     if not g.current_user:
         return None
-    is_admin = "draft" in status and load_current_user().is_admin
-    return {"user_id": g.current_user["sub"], "is_admin": is_admin}
+    return {"user_id": g.current_user["sub"]}
 
 
 def form_defaults_json(defaults: dict) -> dict:
@@ -240,6 +235,32 @@ def _schedule_filters(args) -> dict:
     return filters
 
 
+#: The roles ``?mine=`` takes: the caller's games as GM, as player.
+MINE_ROLES = ("gm", "player")
+
+
+def _mine_filter(args) -> dict:
+    """Read ``?mine=``: the caller's own games, in one role or the other.
+
+    Args:
+        args: The request's query arguments.
+
+    Returns:
+        ``{"mine": {"user_id", "roles"}}``, or nothing without ``mine``.
+
+    Raises:
+        ValidationError: If a role is unknown, or nobody is logged in.
+    """
+    roles = args.getlist("mine")
+    if not roles:
+        return {}
+    if any(role not in MINE_ROLES for role in roles):
+        raise ValidationError("Unknown role: gm or player.", field="mine")
+    if not g.current_user:
+        raise ValidationError("Log in to list your own games.", field="mine")
+    return {"mine": {"user_id": g.current_user["sub"], "roles": roles}}
+
+
 @games_bp.route("/games/", methods=["GET"])
 @api_login_optional
 def list_games():
@@ -257,7 +278,9 @@ def list_games():
         vtt_id: Filter by VTT ID.
         gm_id: Filter by GM user ID.
         player_id: Filter by player user ID.
-        special_event_id: Filter by special event ID.
+        mine: ``gm`` and/or ``player``: the caller's games in either role
+            (logged-in callers only).
+        special_event_id: One or more special event IDs (any of them).
         gm: Text the GM's name contains.
         after, before: First session from / until this day (``AAAA-MM-JJ``,
             Europe/Paris, included).
@@ -273,7 +296,8 @@ def list_games():
         Paginated list of game cards.
 
     Raises:
-        ValidationError: If a date, time, weekday or frequency is malformed.
+        ValidationError: If a date, time, weekday, frequency or ``mine`` role
+            is malformed, or ``mine`` comes without a token.
     """
     page, per_page = parse_pagination_args()
     if "per_page" not in request.args:
@@ -308,12 +332,14 @@ def list_games():
     if request.args.get("player_id"):
         filters["player_id"] = request.args["player_id"]
 
-    if request.args.get("special_event_id"):
-        filters["special_event_id"] = request.args.get("special_event_id", type=int)
+    event_ids = request.args.getlist("special_event_id", type=int)
+    if event_ids:
+        filters["special_event_ids"] = event_ids
 
     filters.update(_schedule_filters(request.args))
+    filters.update(_mine_filter(request.args))
 
-    result = game_service.search(filters, page, per_page, search_payload(status))
+    result = game_service.search(filters, page, per_page, search_payload())
     return paginated_response(
         [game_card(game) for game in result.items], result.total, page, per_page
     )

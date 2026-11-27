@@ -42,11 +42,23 @@ export const DASHBOARD_TOUR: TourStep[] = [
     note: "Le bouton ? de la recherche liste tous les filtres.",
   },
   {
-    target: "nav-annoncesMenu",
+    target: "nav-annonces",
     fallback: "nav-burger",
-    title: "Le menu Annonces",
-    text: "Les annonces ouvertes et « Mes parties », celles où vous jouez.",
-    note: "Pour les MJs : « Mes annonces » et « Poster une annonce ».",
+    title: "Les annonces",
+    text: "Toutes les annonces et leur recherche. Ses requêtes rapides s'ajoutent les unes aux autres : « Je joue », « Je mène », un événement en cours, « Sauf complètes »…",
+    note: "Connecté·e, vous pouvez enregistrer une recherche pour la retrouver en un clic.",
+  },
+  {
+    target: "nav-search",
+    title: "La recherche rapide",
+    text: "Une annonce par son nom, un ou une MJ, un système, un événement, une page : tapez, puis Entrée. Les filtres des annonces y marchent aussi (type:campagne…).",
+    note: "Ctrl K (⌘ K sur Mac) l'ouvre depuis n'importe quelle page.",
+  },
+  {
+    target: "nav-post",
+    optional: true,
+    title: "Poster une annonce",
+    text: "Le bouton « + Annonce » ouvre le formulaire d'une nouvelle annonce.",
   },
   {
     target: "nav-infoMenu",

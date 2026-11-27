@@ -213,6 +213,9 @@ class User(db.Model, SerializableMixin):
         username: Stable Discord username, used for slug generation.
         avatar_url: Last known Discord avatar URL, refreshed with the name.
         can_post_games: Whether the user may create/publish games (admin-toggled).
+        saved_searches: The member's saved searches of the games list, in order:
+            ``[{"id", "name", "query"}]`` (``query``: the list's URL query string).
+            Not serialised (``/users/me/saved-searches/``).
         game_defaults: Per-user default values for the game creation form (e.g.
             description, complement), keyed by field name. Only whitelisted
             fields (see ``core.utils.game_form_defaults``) are honored when
@@ -227,7 +230,7 @@ class User(db.Model, SerializableMixin):
     # the role flags are unknown (all off), not that the member lost their roles.
     roles_known = False
 
-    _exclude_fields = []
+    _exclude_fields = ["saved_searches"]
     _relationship_fields = ["games_gm", "trophies"]
 
     id = db.Column(db.String(), primary_key=True)
@@ -243,6 +246,7 @@ class User(db.Model, SerializableMixin):
     game_defaults = db.Column(MutableDict.as_mutable(JSONB))
     # Guided-tour hints already shown to this user: {hint: True} (see ONBOARDING_HINTS).
     seen_hints = db.Column(MutableDict.as_mutable(JSONB))
+    saved_searches = db.Column(JSONB)
     games_gm = db.relationship("Game", back_populates="gm")
     trophies = db.relationship("UserTrophy", back_populates="user", cascade="all, delete-orphan")
 

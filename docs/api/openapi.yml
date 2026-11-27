@@ -2911,6 +2911,125 @@ components:
       example:
         seen: [first_visit]
 
+    SavedSearch:
+      type: object
+      required: [id, name, query]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        query:
+          type: string
+          description: The games list's URL query string
+      example:
+        id: 3f9c2a1b7d4e
+        name: Mes tables
+        query: open=on&closed=on&mine=player,gm
+
+    SavedSearchInput:
+      type: object
+      required: [name, query]
+      properties:
+        name:
+          type: string
+          maxLength: 60
+        query:
+          type: string
+          maxLength: 500
+      example:
+        name: Mes tables
+        query: open=on&closed=on&mine=player,gm
+
+    QuickSearch:
+      type: object
+      required: [games, gms, systems, events, trophies]
+      properties:
+        games:
+          type: array
+          items:
+            type: object
+            required: [slug, name, type, status, system, gm]
+            properties:
+              slug:
+                type: string
+              name:
+                type: string
+              type:
+                type: string
+              status:
+                type: string
+                enum: [draft, open, closed, archived]
+              system:
+                type: string
+                nullable: true
+              gm:
+                type: string
+                nullable: true
+        gms:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+        systems:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: integer
+              name:
+                type: string
+        events:
+          type: array
+          items:
+            type: object
+            required: [id, name, emoji, color, active]
+            properties:
+              id:
+                type: integer
+              name:
+                type: string
+              emoji:
+                type: string
+                nullable: true
+              color:
+                type: integer
+                nullable: true
+              active:
+                type: boolean
+        trophies:
+          type: array
+          items:
+            type: object
+            required: [id, name, icon]
+            properties:
+              id:
+                type: integer
+              name:
+                type: string
+              icon:
+                type: string
+                nullable: true
+      example:
+        games:
+          - slug: station-hadley-par-alex
+            name: Station Hadley
+            type: oneshot
+            status: open
+            system: Alien
+            gm: Alex
+        gms: []
+        systems: [{id: 4, name: Alien}]
+        events: []
+        trophies: []
+
     Preferences:
       type: object
       required: [game_defaults]
@@ -3604,9 +3723,9 @@ paths:
       tags: [Games]
       description: >-
         Public; a Bearer token is optional (an invalid one is still refused).
-        Anonymous callers see published games only, a GM also their own drafts,
-        an admin every draft. `per_page` defaults to the card-grid page size
-        setting (`GAMES_PER_PAGE`).
+        Anonymous callers see published games only, a logged-in member also
+        their own drafts (never anyone else's, admins included). `per_page`
+        defaults to the card-grid page size setting (`GAMES_PER_PAGE`).
       security: [{}, {bearerAuth: []}]
       parameters:
         - in: query
@@ -3658,9 +3777,26 @@ paths:
           schema:
             type: string
         - in: query
+          name: mine
+          schema:
+            type: array
+            items:
+              type: string
+              enum: [gm, player]
+          style: form
+          explode: true
+          description: >-
+            The caller's games, as GM and/or as player (either role; repeatable).
+            Needs a token (400 without).
+        - in: query
           name: special_event_id
           schema:
-            type: integer
+            type: array
+            items:
+              type: integer
+          style: form
+          explode: true
+          description: Games of any of these special events (repeatable)
         - in: query
           name: gm
           schema:
@@ -4465,6 +4601,82 @@ paths:
                 $ref: "#/components/schemas/SeenHints"
         "400":
           $ref: "#/components/responses/BadRequest"
+
+  /users/me/saved-searches/:
+    get:
+      summary: My saved searches of the games list
+      description: Oldest first.
+      tags: [Users]
+      responses:
+        "200":
+          description: Saved searches
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SavedSearch"
+    post:
+      summary: Save a search of the games list
+      description: >-
+        `query` is the list's URL query string. A name of 1 to 60 characters, a
+        query of at most 500; 20 saved searches at most (400 `SAVED_SEARCHES_FULL`).
+      tags: [Users]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavedSearchInput"
+      responses:
+        "201":
+          description: The saved search
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedSearch"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /users/me/saved-searches/{searchId}/:
+    delete:
+      summary: Delete one of my saved searches
+      tags: [Users]
+      parameters:
+        - in: path
+          name: searchId
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /search/:
+    get:
+      summary: Quick search (the header's search)
+      description: >-
+        Public; a Bearer token is optional. Matches a term (2 characters at least,
+        else every list is empty) against the games' names (5, the caller's own
+        drafts included), the GMs of a published game, systems, special events
+        (3 each) and, for `trophy.manage` holders, the badges.
+      tags: [Games]
+      security: [{}, {bearerAuth: []}]
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: What the term matches
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuickSearch"
 
   /users/{userId}/:
     get:

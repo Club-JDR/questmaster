@@ -10,7 +10,6 @@ type Expected = (string | boolean)[];
 
 interface Profile {
   user: { is_gm: boolean; can_post_games: boolean } | null;
-  active_events?: Schemas["SpecialEvent"][];
   menus: { id: string; label: string; entries: Expected[] }[];
 }
 
@@ -45,7 +44,7 @@ describe("menus match navigation.menus.json", () => {
   for (const [name, profile] of Object.entries(profiles)) {
     it(`for the ${name} profile`, () => {
       const viewer = profile.user ? user(profile.user) : null;
-      const menus = buildMenus(viewer, profile.active_events ?? []).map((menu) => ({
+      const menus = buildMenus().map((menu) => ({
         id: menu.id,
         label: menu.label,
         entries: menu.entries.map((entry) => flatten(entry, viewer)),

@@ -1,23 +1,22 @@
 import { describe, expect, it } from "vitest";
 
+import { parseQuery } from "@shared/search/query";
+
 import {
   apiQuery,
   defaultFilters,
   filtersToQuery,
+  filtersToQueryString,
   filtersToSearch,
   gameSearchSchema,
-  isFiltered,
   parseFilters,
+  sameQueryString,
   searchToFilters,
 } from "./games";
-import { parseQuery } from "@shared/search/query";
 
 describe("parseFilters", () => {
   it("reads the search form's query string", () => {
-    const filters = parseFilters(
-      { name: " dragon ", system: "3", vtt: "x", closed: "on", "16+": "on", page: "2" },
-      "all",
-    );
+    const filters = parseFilters({ name: " dragon ", system: "3", vtt: "x", closed: "on", "16+": "on", page: "2" });
     expect(filters).toEqual({
       name: "dragon",
       system: 3,
@@ -26,6 +25,8 @@ describe("parseFilters", () => {
       type: ["oneshot", "campaign"],
       restriction: ["16+"],
       gm: "",
+      mine: [],
+      events: [],
       after: null,
       before: null,
       fromTime: null,
@@ -37,10 +38,14 @@ describe("parseFilters", () => {
   });
 
   it("reads the schedule filters, dropping malformed ones", () => {
-    const filters = parseFilters(
-      { gm: " Ombre ", after: "2026-12-01", before: "demain", from: "19:00", day: "6,7,9", freq: "weekly,daily" },
-      "all",
-    );
+    const filters = parseFilters({
+      gm: " Ombre ",
+      after: "2026-12-01",
+      before: "demain",
+      from: "19:00",
+      day: "6,7,9",
+      freq: "weekly,daily",
+    });
     expect(filters).toMatchObject({
       gm: "Ombre",
       after: "2026-12-01",
@@ -51,69 +56,107 @@ describe("parseFilters", () => {
     });
   });
 
-  it("gives each list its own defaults", () => {
-    expect(defaultFilters("all").status).toEqual(["open"]);
-    expect(defaultFilters("event").type).toEqual(["oneshot"]);
-    expect(defaultFilters("gm").status).toEqual(["open", "closed", "archived", "draft"]);
-    expect(defaultFilters("player").status).toEqual(["open", "closed", "archived", "draft"]);
+  it("reads the viewer's roles and the events", () => {
+    expect(parseFilters({ mine: "gm,player,spectator", event: "3,x,4" })).toMatchObject({
+      mine: ["gm", "player"],
+      events: [3, 4],
+    });
+  });
+
+  it("lists the open games by default", () => {
+    expect(defaultFilters().status).toEqual(["open"]);
   });
 });
 
 describe("filtersToQuery", () => {
   it("leaves out the groups at their defaults and page 1", () => {
-    expect(filtersToQuery(defaultFilters("all"), "all")).toEqual({});
-    expect(isFiltered(defaultFilters("event"), "event")).toBe(false);
+    expect(filtersToQuery(defaultFilters())).toEqual({});
   });
 
   it("round-trips what the visitor changed", () => {
-    const filters = { ...defaultFilters("event"), type: ["campaign" as const], vtt: 2, page: 3 };
-    const query = filtersToQuery(filters, "event");
-    expect(query).toEqual({ vtt: "2", campaign: "on", page: "3" });
-    expect(parseFilters(query, "event")).toEqual(filters);
-    expect(isFiltered(filters, "event")).toBe(true);
+    const filters = { ...defaultFilters(), type: ["campaign" as const], vtt: 2, mine: ["gm" as const], events: [5], page: 3 };
+    const query = filtersToQuery(filters);
+    expect(query).toEqual({ vtt: "2", campaign: "on", mine: "gm", event: "5", page: "3" });
+    expect(parseFilters(query)).toEqual(filters);
   });
 
   it("treats an emptied group as its defaults", () => {
-    expect(filtersToQuery({ ...defaultFilters("all"), restriction: [] }, "all")).toEqual({});
+    expect(filtersToQuery({ ...defaultFilters(), restriction: [] })).toEqual({});
+  });
+
+  it("compares saved searches whatever the order", () => {
+    const text = filtersToQueryString({ ...defaultFilters(), mine: ["player"], page: 4 });
+    expect(text).toBe("mine=player");
+    expect(sameQueryString("mine=gm&closed=on&page=2", "closed=on&mine=gm")).toBe(true);
+    expect(sameQueryString("mine=gm", "mine=player")).toBe(false);
   });
 });
 
 describe("apiQuery", () => {
-  it("scopes each list", () => {
-    const filters = { ...defaultFilters("gm"), name: "Nuit" };
-    expect(apiQuery(filters, { kind: "gm", userId: "42" })).toMatchObject({
-      status: ["open", "closed", "archived", "draft"],
+  it("sends the viewer's roles for a member only, and the events", () => {
+    const filters = { ...defaultFilters(), name: "Nuit", mine: ["gm" as const], events: [7] };
+    expect(apiQuery(filters, true)).toMatchObject({
+      status: ["open"],
       name: "Nuit",
-      gm_id: "42",
-      player_id: undefined,
+      mine: ["gm"],
+      special_event_id: ["7"],
       page: undefined,
     });
-    expect(apiQuery(defaultFilters("player"), { kind: "player", userId: "42" })).toMatchObject({
-      player_id: "42",
-      gm_id: undefined,
+    expect(apiQuery(filters, false).mine).toBeUndefined();
+  });
+
+  it("sends the schedule filters", () => {
+    const filters = {
+      ...defaultFilters(),
+      after: "2026-12-04",
+      fromTime: "19:00",
+      weekdays: [6],
+      frequency: ["weekly" as const],
+    };
+    expect(apiQuery(filters, false)).toMatchObject({
+      after: "2026-12-04",
+      from_time: "19:00",
+      weekday: ["6"],
+      frequency: ["weekly"],
     });
-    expect(
-      apiQuery({ ...defaultFilters("event"), page: 2 }, { kind: "event", eventId: 7 }),
-    ).toMatchObject({ special_event_id: 7, type: ["oneshot"], page: 2 });
   });
 });
 
 describe("the search field", () => {
+  const events = [{ id: 9, name: "Nuits d'Halloween", emoji: "🎃", color: null, active: true }];
   const schema = gameSearchSchema(
-    { systems: [{ id: 3, name: "L'Appel de Cthulhu" } as never], vtts: [], gms: ["Ombrelune"] },
-    false,
+    { systems: [{ id: 3, name: "L'Appel de Cthulhu" } as never], vtts: [], gms: ["Ombrelune"], events },
+    { drafts: true, member: true, gm: true },
   );
   const today = new Date(2026, 10, 27);
-  const read = (query: string) => searchToFilters(parseQuery(query, schema, today), "all");
+  const read = (query: string) => searchToFilters(parseQuery(query, schema, today));
 
   it("turns a query into the list's filters", () => {
     expect(read(`Masques -statut:ouverte type:campagne système:"l'appel de cthulhu" mj:ombre`)).toMatchObject({
       name: "Masques",
-      status: ["closed", "archived"],
+      status: ["closed", "archived", "draft"],
       type: ["campaign"],
       system: 3,
       gm: "ombre",
     });
+  });
+
+  it("lists every status without statut:", () => {
+    expect(read("Masques").status).toEqual(["open", "closed", "archived", "draft"]);
+  });
+
+  it("reads the viewer's roles and the events", () => {
+    expect(read(`moi:joueur,mj événement:"Nuits d'Halloween"`)).toMatchObject({ mine: ["player", "gm"], events: [9] });
+  });
+
+  it("offers moi:mj to GMs only, moi: to members only", () => {
+    const keys = (viewer: Parameters<typeof gameSearchSchema>[1]) => {
+      const moi = gameSearchSchema({ systems: [], vtts: [], gms: [] }, viewer).fields.find((f) => f.key === "moi");
+      return moi?.values?.map((v) => v.value) ?? null;
+    };
+    expect(keys({ drafts: false })).toBeNull();
+    expect(keys({ drafts: false, member: true })).toEqual(["player"]);
+    expect(keys({ drafts: true, member: true, gm: true })).toEqual(["player", "gm"]);
   });
 
   it("reads days and times of day, weekdays and frequencies", () => {
@@ -127,28 +170,34 @@ describe("the search field", () => {
     });
   });
 
-  it("shows the URL's filters back as a query", () => {
-    const filters = parseFilters(
-      { campaign: "on", system: "3", gm: "Ombre", after: "2026-12-04", from: "19:30", day: "6", freq: "monthly" },
-      "all",
+  it("shows every filter that applies, the default open status included", () => {
+    expect(filtersToSearch(defaultFilters(), schema)).toBe("statut:ouverte");
+    const filters = parseFilters({
+      open: "on",
+      closed: "on",
+      archived: "on",
+      draft: "on",
+      campaign: "on",
+      system: "3",
+      gm: "Ombre",
+      mine: "gm",
+      after: "2026-12-04",
+      from: "19:30",
+      day: "6",
+      freq: "monthly",
+    });
+    expect(filtersToSearch(filters, schema)).toBe(
+      `type:campagne moi:mj système:"L'Appel de Cthulhu" mj:Ombre après:2026-12-04 après:19h30 jour:samedi fréquence:mensuelle`,
     );
-    expect(filtersToSearch(filters, "all", schema)).toBe(
-      `type:campagne système:"L'Appel de Cthulhu" mj:Ombre après:2026-12-04 après:19h30 jour:samedi fréquence:mensuelle`,
-    );
+  });
+
+  it("spells exclusions out", () => {
+    const filters = parseFilters({ open: "on", closed: "on", archived: "on" });
+    expect(filtersToSearch(filters, schema)).toBe("-statut:brouillon");
   });
 
   it("round-trips through the field", () => {
-    const filters = parseFilters({ closed: "on", gm: "Kael", to: "22:00", day: "1,3", name: "Nuit" }, "all");
-    expect(read(filtersToSearch(filters, "all", schema))).toEqual({ ...filters, page: 1 });
-  });
-
-  it("sends the schedule filters to the API", () => {
-    const filters = { ...defaultFilters("all"), after: "2026-12-04", fromTime: "19:00", weekdays: [6], frequency: ["weekly" as const] };
-    expect(apiQuery(filters, { kind: "all" })).toMatchObject({
-      after: "2026-12-04",
-      from_time: "19:00",
-      weekday: ["6"],
-      frequency: ["weekly"],
-    });
+    const filters = parseFilters({ closed: "on", gm: "Kael", to: "22:00", day: "1,3", name: "Nuit", event: "9" });
+    expect(read(filtersToSearch(filters, schema))).toEqual({ ...filters, page: 1 });
   });
 });

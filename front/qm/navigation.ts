@@ -1,6 +1,7 @@
 /**
  * QuestMaster's menus, and their "disabled until logged in / GM" rules
- * (`navigation.menus.json` lists what each profile gets).
+ * (`navigation.menus.json` lists what each profile gets), and the header's
+ * "+ Annonce" rule (`mayPost`).
  */
 
 import type { Schemas } from "@shared/api/client";
@@ -41,7 +42,6 @@ export interface NavMenu {
 }
 
 type User = Schemas["User"];
-type SpecialEvent = Schemas["SpecialEvent"];
 
 const link = (label: string, href: string, extra: Partial<NavLink> = {}): NavLink => ({
   kind: "link",
@@ -66,44 +66,26 @@ export function isAllowed(entry: NavLink, user: User | null): boolean {
   }
 }
 
+/** Whether the header shows "+ Annonce": a GM allowed to post. */
+export function mayPost(user: User | null): boolean {
+  return isAllowed(link("Poster une annonce", "/annonce/", { requires: "poster" }), user);
+}
+
 /** Whether the admin menu applies (admins, or a delegated capability). */
 export function showsAdmin(user: User | null): boolean {
   return user !== null && (user.is_admin || user.permissions.length > 0);
 }
 
 /**
- * The menus for a user.
+ * The menus, after the header's "Annonces" link (the list, whose search
+ * reaches one's own games and the events) and before its search and
+ * "+ Annonce" button. The same for everyone: `isAllowed` disables what a
+ * visitor may not follow.
  *
- * @param user - Logged-in user, or null.
- * @param activeEvents - Active special events (listed under "Annonces").
  * @returns The menus, in display order.
  */
-export function buildMenus(user: User | null, activeEvents: SpecialEvent[]): NavMenu[] {
-  const events: NavEntry[] = activeEvents.length
-    ? [
-        title("Événements"),
-        ...activeEvents.map((event) =>
-          link(`${event.emoji ?? ""} ${event.name}`.trim(), `/annonces/evenement/${event.id}/`),
-        ),
-        separator,
-      ]
-    : [];
+export function buildMenus(): NavMenu[] {
   return [
-    {
-      label: "Annonces",
-      id: "annoncesMenu",
-      entries: [
-        ...events,
-        ...(user ? [link("Tableau de bord", "/", { id: "dashboardLink" })] : []),
-        title("Joueur·euses"),
-        link("Annonces ouvertes", "/annonces/", { id: "openGames" }),
-        link("Mes parties", "/mes_parties/", { id: "myPlayerGames", requires: "user" }),
-        separator,
-        title("MJs"),
-        link("Mes annonces", "/mes_annonces/", { id: "myGmGames", requires: "gm" }),
-        link("Poster une annonce", "/annonce/", { id: "postNewGame", requires: "poster" }),
-      ],
-    },
     {
       label: "Informations",
       id: "infoMenu",
