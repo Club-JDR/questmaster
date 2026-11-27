@@ -317,6 +317,24 @@ class TestDrainDiscordOutbox:
         # Should not raise.
         drain_discord_outbox(test_app)
 
+    @patch("core.services.scheduler_heartbeat.SchedulerHeartbeatService")
+    @patch("core.services.discord_outbox.DiscordOutboxService")
+    def test_a_drain_beats(self, mock_outbox_cls, mock_heartbeat_cls, test_app):
+        mock_outbox_cls.return_value.drain.return_value = 0
+
+        drain_discord_outbox(test_app)
+
+        mock_heartbeat_cls.return_value.beat.assert_called_once_with()
+
+    @patch("core.services.scheduler_heartbeat.SchedulerHeartbeatService")
+    @patch("core.services.discord_outbox.DiscordOutboxService")
+    def test_a_failed_drain_does_not_beat(self, mock_outbox_cls, mock_heartbeat_cls, test_app):
+        mock_outbox_cls.return_value.drain.side_effect = Exception("db down")
+
+        drain_discord_outbox(test_app)
+
+        mock_heartbeat_cls.return_value.beat.assert_not_called()
+
 
 class TestPruneDiscordTasks:
     @patch("core.services.discord_outbox.DiscordOutboxService")

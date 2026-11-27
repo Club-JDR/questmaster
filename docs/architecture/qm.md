@@ -24,7 +24,7 @@ Entry points at the repository root: `wsgi_qm.py` (gunicorn, the `back` containe
 
 | Module | Paths | Covers |
 | --- | --- | --- |
-| `health.py` | `/health/` | Health check of the container |
+| `health.py` | `/health/`, `/health/scheduler/` | Health check of the container; the scheduler's heartbeat (503 when stale) |
 | `auth.py` | `/auth/` | Discord login and callback, refresh, logout, admin view-as; the auth decorators |
 | `games.py` | `/games/` | Game list, search, read and CRUD, the form's starting values |
 | `game_page.py` | `/games/<slug>/page/`, `alert/`, `notify/` | The game page's public read model, the report, the GM's notification, the roster carry-over |

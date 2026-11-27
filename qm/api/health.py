@@ -9,6 +9,7 @@ from flask import Blueprint, jsonify
 from sqlalchemy import text
 
 from core.extensions import cache, db
+from core.services.scheduler_heartbeat import SchedulerHeartbeatService
 from core.utils import get_app_version
 
 logger = logging.getLogger(__name__)
@@ -65,11 +66,13 @@ def health():
 
     Probes the database and cache backend so the container healthcheck
     (`curl -f`) can actually fail when either is unreachable, instead of
-    always seeing a 200 regardless of connectivity.
+    always seeing a 200 regardless of connectivity. The scheduler's state is
+    reported but never fails it: the front waits for this check, and must not
+    wait for the scheduler (``/health/scheduler/`` is the one to watch).
 
     Returns:
-        JSON with status, version, database/cache connectivity, and uptime.
-        HTTP 200 if both dependencies are reachable, 503 otherwise.
+        JSON with status, version, database/cache connectivity, scheduler state,
+        and uptime. HTTP 200 if both dependencies are reachable, 503 otherwise.
     """
     db_ok = _check_database()
     cache_ok = _check_cache()
@@ -87,9 +90,28 @@ def health():
                 "version": get_app_version(),
                 "database": "ok" if db_ok else "error",
                 "cache": "ok" if cache_ok else "error",
+                "scheduler": SchedulerHeartbeatService().health().status,
                 "uptime": _format_uptime(uptime_secs),
                 "timestamp": datetime.now(timezone.utc).isoformat(),
             }
         ),
         200 if healthy else 503,
     )
+
+
+@health_bp.route("/health/scheduler/", methods=["GET"])
+def scheduler_health():
+    """Tell whether the background scheduler still runs, from its last heartbeat.
+
+    For an external uptime check: the scheduler container has no web server.
+
+    Returns:
+        JSON with the status (``ok``, ``stale``, ``missing``, ``error``) and the last
+        beat. HTTP 200 if it beat recently, 503 otherwise.
+    """
+    health = SchedulerHeartbeatService().health()
+    body = {
+        "status": health.status,
+        "last_beat": health.last_beat.isoformat() if health.last_beat else None,
+    }
+    return jsonify(body), 200 if health.healthy else 503

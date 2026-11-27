@@ -3033,6 +3033,10 @@ components:
         cache:
           type: string
           enum: [ok, error]
+        scheduler:
+          type: string
+          enum: [ok, stale, missing, error]
+          description: Scheduler state from its heartbeat; informational, never fails this check
         uptime:
           type: string
         timestamp:
@@ -3043,8 +3047,26 @@ components:
         version: 1.8.2
         database: ok
         cache: ok
+        scheduler: ok
         uptime: 3d 4h 12m 9s
         timestamp: "2026-11-14T08:15:00+00:00"
+
+    SchedulerHealthResponse:
+      type: object
+      required: [status, last_beat]
+      properties:
+        status:
+          type: string
+          enum: [ok, stale, missing, error]
+          description: >-
+            `ok`: beat less than 2 minutes ago; `stale`: older; `missing`: no beat in
+            the last 7 days; `error`: the cache could not be read
+        last_beat:
+          type: [string, "null"]
+          format: date-time
+      example:
+        status: ok
+        last_beat: "2026-11-27T10:15:05+00:00"
 
     PaginatedResponse:
       type: object
@@ -3386,6 +3408,29 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
+
+  /health/scheduler/:
+    get:
+      summary: Scheduler health
+      description: >-
+        Whether the background scheduler (Discord outbox, reminders, daily jobs) still
+        runs, from the heartbeat each outbox drain writes (every 5 s). For an external
+        uptime check: the scheduler container has no web server.
+      security: []
+      tags: [Health]
+      responses:
+        "200":
+          description: The scheduler beat recently
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchedulerHealthResponse"
+        "503":
+          description: No recent beat (stopped, stuck, or the cache is unreachable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchedulerHealthResponse"
 
   # ---- Auth ----
   /auth/discord/login/:

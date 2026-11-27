@@ -33,11 +33,16 @@ flowchart LR
 | --- | --- | --- | --- |
 | `front` | `ghcr.io/club-jdr/questmaster-front` | QuestMaster's pages (nginx, port 8080, static) | `/healthz` |
 | `back` | `ghcr.io/club-jdr/questmaster` | The API (gunicorn, port 8000); runs the migrations at start | `/api/v1/health/` |
-| `scheduler` | same as `back`, entrypoint `python scheduler_entrypoint.py` | Background jobs, Discord outbox; 2 minutes to stop (a task killed half-way runs again) | none (no web server) |
+| `scheduler` | same as `back`, entrypoint `python scheduler_entrypoint.py` | Background jobs, Discord outbox; 2 minutes to stop (a task killed half-way runs again) | none in Docker (no web server); its heartbeat: `/api/v1/health/scheduler/` |
 | `events` | same as `back`, entrypoint `uvicorn asgi_events:app` | Live game updates (server-sent events from Redis, port 8000, one worker, 64 MB) | `/api/v1/events/health/` |
 | `site` | `ghcr.io/club-jdr/club-jdr-site` | The public site (Node, port 3000), serves `/media/` from the volume | `/healthz` |
 | `db` | `postgres:18-alpine` | PostgreSQL, volume `db_data` | `pg_isready` + `SELECT 1` |
 | `redis` | `redis:8.12-alpine` | Cache, profiles, rate limits, live-update channel | `redis-cli ping` |
+
+The scheduler writes a heartbeat in Redis at each outbox drain (every 5 s).
+`/api/v1/health/scheduler/` answers 503 once it is 2 minutes old: point an external uptime check
+at it. `/api/v1/health/` reports it too (`scheduler`) but stays 200, because `front` waits for that
+check and must not wait for the scheduler.
 
 Only `front` and `site` are published, on the loopback: reached directly, they would bypass
 TLS and accept any `X-Forwarded-For` (the rate limits read it), and Docker's published ports go

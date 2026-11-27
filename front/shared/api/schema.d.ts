@@ -40,6 +40,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/health/scheduler/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scheduler health
+         * @description Whether the background scheduler (Discord outbox, reminders, daily jobs) still runs, from the heartbeat each outbox drain writes (every 5 s). For an external uptime check: the scheduler container has no web server.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The scheduler beat recently */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SchedulerHealthResponse"];
+                    };
+                };
+                /** @description No recent beat (stopped, stuck, or the cache is unreachable) */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SchedulerHealthResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/discord/login/": {
         parameters: {
             query?: never;
@@ -8526,6 +8574,7 @@ export interface components {
          *       "version": "1.8.2",
          *       "database": "ok",
          *       "cache": "ok",
+         *       "scheduler": "ok",
          *       "uptime": "3d 4h 12m 9s",
          *       "timestamp": "2026-11-14T08:15:00+00:00"
          *     }
@@ -8538,9 +8587,29 @@ export interface components {
             database?: "ok" | "error";
             /** @enum {string} */
             cache?: "ok" | "error";
+            /**
+             * @description Scheduler state from its heartbeat; informational, never fails this check
+             * @enum {string}
+             */
+            scheduler?: "ok" | "stale" | "missing" | "error";
             uptime?: string;
             /** Format: date-time */
             timestamp?: string;
+        };
+        /**
+         * @example {
+         *       "status": "ok",
+         *       "last_beat": "2026-11-27T10:15:05+00:00"
+         *     }
+         */
+        SchedulerHealthResponse: {
+            /**
+             * @description `ok`: beat less than 2 minutes ago; `stale`: older; `missing`: no beat in the last 7 days; `error`: the cache could not be read
+             * @enum {string}
+             */
+            status: "ok" | "stale" | "missing" | "error";
+            /** Format: date-time */
+            last_beat: string | null;
         };
         /**
          * @example {

@@ -53,6 +53,7 @@ These modules are imported by their path (`from core.services.rate_limit import 
 | `live_updates` | `LiveUpdateService` | Live updates: ORM flush/commit listeners publish `{"game", "rev"}` on Redis once a change to a published game is committed (`queue_game_change` for a change outside the ORM); the `events` container streams them |
 | `member_purge` | `MemberPurgeService` | Deletes a member's data three years after their last activity (daily job, `flask purge-inactive-members`) or on request (`flask delete-member`); their games stay, attributed to a former member |
 | `rate_limit` | `RateLimitService` | Fixed-window limits counted in Redis, shared by every worker (auth endpoints, alerts, GM notifications, Discord setup retries); without Redis nothing is limited |
+| `scheduler_heartbeat` | `SchedulerHeartbeatService` | The scheduler's heartbeat in Redis: each outbox drain `beat()`s, the API reads `health()` (`/health/scheduler/`: `ok`, `stale` after 2 minutes, `missing`, `error`) |
 
 ## Branching a campaign into a one-shot
 

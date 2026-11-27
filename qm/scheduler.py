@@ -254,12 +254,14 @@ def drain_discord_outbox(app):
     """Execute the pending Discord outbox tasks that are due.
 
     Runs on its own single-worker executor: a slow daily job never delays it,
-    and tasks still execute one at a time, in order.
+    and tasks still execute one at a time, in order. Each completed drain is the
+    scheduler's heartbeat (``/api/v1/health/scheduler/``).
 
     Args:
         app: Flask application instance for context.
     """
     from core.services.discord_outbox import DiscordOutboxService
+    from core.services.scheduler_heartbeat import SchedulerHeartbeatService
 
     with app.app_context():
         try:
@@ -267,6 +269,7 @@ def drain_discord_outbox(app):
         except Exception as e:
             app.logger.warning(f"[Scheduler] Discord outbox drain failed: {e}")
             return
+        SchedulerHeartbeatService().beat()
         if processed:
             app.logger.info(f"[Scheduler] Executed {processed} Discord task(s)")
 
