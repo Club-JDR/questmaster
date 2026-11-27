@@ -79,7 +79,7 @@ async function leave(): Promise<void> {
         id="postGameButton"
         to="/annonce/"
         data-tour="nav-post"
-        class="btn btn-sm btn-orange max-sm:btn-square"
+        class="btn btn-sm btn-primary max-sm:btn-square"
         aria-label="Poster une annonce"
         ><i class="ph-bold ph-plus" aria-hidden="true"></i><span class="max-sm:hidden">Annonce</span></RouterLink
       >
