@@ -213,6 +213,40 @@ class PlayerPreferencesSchema(Schema):
     availability = fields.List(fields.Nested(AvailabilityWindowSchema), load_default=list)
 
 
+class KudosSchema(Schema):
+    """Body of ``POST /users/<id>/kudos/`` (the message is checked by the service)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    game_id = fields.Integer(required=True, strict=True)
+    message = fields.String(load_default=None, allow_none=True)
+
+
+class KudosUpdateSchema(Schema):
+    """Body of ``PATCH /kudos/<id>/``: the new message (null or empty: a thumb alone)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    message = fields.String(required=True, allow_none=True)
+
+
+class KudosReportSchema(Schema):
+    """Body of ``POST /kudos/<id>/report/``: an optional reason."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    reason = fields.String(load_default=None, allow_none=True)
+
+
 class SavedSearchUpdateSchema(Schema):
     """Body of ``PATCH /users/me/saved-searches/<id>/``: a key left out is kept."""
 
@@ -675,6 +709,9 @@ saved_search_schema = SavedSearchSchema()
 saved_search_update_schema = SavedSearchUpdateSchema()
 saved_search_order_schema = SavedSearchOrderSchema()
 player_preferences_schema = PlayerPreferencesSchema()
+kudos_schema = KudosSchema()
+kudos_update_schema = KudosUpdateSchema()
+kudos_report_schema = KudosReportSchema()
 
 
 def load_json_body(schema: Schema, *, partial: bool = False, optional: bool = False) -> dict:

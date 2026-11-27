@@ -22,6 +22,7 @@ from qm.api.lifecycle import lifecycle_bp
 from qm.api.media import media_bp
 from qm.api.moderation import moderation_bp
 from qm.api.permissions import permissions_bp
+from qm.api.profiles import profiles_bp
 from qm.api.public_site import public_site_bp
 from qm.api.reference_data import reference_data_bp
 from qm.api.registrations import registrations_bp
@@ -43,6 +44,7 @@ SUB_BLUEPRINTS = (
     registrations_bp,
     sessions_bp,
     users_bp,
+    profiles_bp,
     stats_bp,
     leaderboards_bp,
     reference_data_bp,

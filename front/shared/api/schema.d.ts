@@ -2046,17 +2046,22 @@ export interface paths {
         };
         trace?: never;
     };
-    "/users/{userId}/badges/": {
+    "/users/{userId}/profile/": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Get user badges */
+        /**
+         * A member's profile (members only)
+         * @description Interests, current games, badges, kudos, statistics of a period and network. The availability is the member's own only.
+         */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    period?: "month" | "year" | "all";
+                };
                 header?: never;
                 path: {
                     userId: string;
@@ -2065,26 +2070,421 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description List of user badges */
+                /** @description The profile */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UserBadge"][];
+                        "application/json": components["schemas"]["MemberProfile"];
                     };
                 };
-                /** @description User not found */
-                404: {
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{userId}/kudos/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A member's kudos, newest first
+         * @description The ones they hid are listed to themselves only.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    per_page?: number;
+                };
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Paginated kudos */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaginatedResponse"] & {
+                            items?: components["schemas"]["Kudos"][];
+                        };
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        /**
+         * Leave a member a kudos
+         * @description For a game both played (a session already started): else 403 `NOT_TABLEMATE`; once per game (409 `KUDOS_ALREADY_GIVEN`); never to oneself (400 `SELF_KUDOS`); a message of 280 characters at most (400 `MESSAGE_TOO_LONG`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["KudosInput"];
+                };
+            };
+            responses: {
+                /** @description The kudos */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Kudos"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                /** @description Already left for this game (`KUDOS_ALREADY_GIVEN`) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/kudos/{kudosId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Withdraw a kudos I left (or remove any, with `moderation.manage`) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    kudosId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Rewrite the message of a kudos I left */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    kudosId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["KudosUpdate"];
+                };
+            };
+            responses: {
+                /** @description The kudos */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Kudos"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        trace?: never;
+    };
+    "/kudos/{kudosId}/hide/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hide a kudos from my profile (the thumb still counts) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    kudosId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The kudos */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Kudos"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/kudos/{kudosId}/show/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Show a kudos I hid on my profile again */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    kudosId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The kudos */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Kudos"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/kudos/{kudosId}/report/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a kudos I received to the admins
+         * @description Posted to the admins' Discord channel; the kudos is hidden at once.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    kudosId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["KudosReport"];
+                };
+            };
+            responses: {
+                /** @description The kudos */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Kudos"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                404: components["responses"]["NotFound"];
+                429: components["responses"]["RateLimited"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/kudos/{kudosId}/seen/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss a kudos' toast
+         * @description Nothing is recorded while an admin views the site as the member.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    kudosId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Dismissed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me/kudos/unseen/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My kudos whose toast is still to show */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Newest first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnseenKudos"];
+                    };
+                };
             };
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me/kudos/seen/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss every waiting toast of my kudos */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description How many were dismissed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "dismissed": 3
+                         *     }
+                         */
+                        "application/json": {
+                            dismissed: number;
+                        };
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -7935,15 +8335,36 @@ export interface components {
         /**
          * @description Someone the caller played with, and in how many games
          * @example {
+         *       "id": "234567890123456789",
          *       "name": "Jadow",
          *       "avatar": "https://cdn.discordapp.com/avatars/1/abc.png",
          *       "n": 4
          *     }
          */
         NetworkPerson: {
+            id: string;
             name: string;
             avatar: string;
             n: number;
+        };
+        /**
+         * @description One of the member's strongest ties, for the profile's network graph (at most 12): `gm` games this person ran with the member as a player, `mine` games the member ran with them as a player, `mate` games they both played in.
+         * @example {
+         *       "id": "234567890123456789",
+         *       "name": "Jadow",
+         *       "avatar": "/static/img/avatar.webp",
+         *       "gm": 2,
+         *       "mine": 0,
+         *       "mate": 1
+         *     }
+         */
+        NetworkLink: {
+            id: string;
+            name: string;
+            avatar: string;
+            gm: number;
+            mine: number;
+            mate: number;
         };
         /**
          * @description The caller's statistics for a period. Badges and `network` are always all-time. Ratios: `role` is the GM share, `type` the one-shot share.
@@ -7955,6 +8376,7 @@ export interface components {
          *         "start": null,
          *         "end": null
          *       },
+         *       "since": "2024-03-08T19:30:00+00:00",
          *       "play_hours_total": 42,
          *       "play_hours_gm": 12,
          *       "play_hours_player": 30,
@@ -8040,6 +8462,7 @@ export interface components {
          *         "player_count": 1,
          *         "gms": [
          *           {
+         *             "id": "123456789012345678",
          *             "name": "Notsag",
          *             "avatar": "/static/img/default-avatar.png",
          *             "n": 3
@@ -8047,9 +8470,20 @@ export interface components {
          *         ],
          *         "players": [
          *           {
+         *             "id": "234567890123456789",
          *             "name": "Jadow",
          *             "avatar": "/static/img/default-avatar.png",
          *             "n": 2
+         *           }
+         *         ],
+         *         "links": [
+         *           {
+         *             "id": "123456789012345678",
+         *             "name": "Notsag",
+         *             "avatar": "/static/img/default-avatar.png",
+         *             "gm": 3,
+         *             "mine": 0,
+         *             "mate": 0
          *           }
          *         ]
          *       }
@@ -8057,6 +8491,11 @@ export interface components {
          */
         DashboardStats: {
             period: components["schemas"]["StatsPeriod"];
+            /**
+             * Format: date-time
+             * @description When the member's first session started (all-time), null before any
+             */
+            since: string | null;
             play_hours_total: number;
             play_hours_gm: number;
             play_hours_player: number;
@@ -8075,6 +8514,7 @@ export interface components {
                 player_count: number;
                 gms: components["schemas"]["NetworkPerson"][];
                 players: components["schemas"]["NetworkPerson"][];
+                links: components["schemas"]["NetworkLink"][];
             };
         };
         /**
@@ -8191,8 +8631,10 @@ export interface components {
          *           "gm_count": 1,
          *           "player_count": 0,
          *           "gms": [],
-         *           "players": []
-         *         }
+         *           "players": [],
+         *           "links": []
+         *         },
+         *         "since": "2026-01-04T19:00:00+00:00"
          *       }
          *     }
          */
@@ -8969,6 +9411,7 @@ export interface components {
          *         }
          *       ],
          *       "gms": [],
+         *       "members": [],
          *       "systems": [
          *         {
          *           "id": 4,
@@ -8993,6 +9436,8 @@ export interface components {
                 id: string;
                 name: string;
             }[];
+            /** @description Members by name, their profile behind them (logged-in callers only) */
+            members: components["schemas"]["PublicUser"][];
             systems: {
                 id: number;
                 name: string;
@@ -9079,10 +9524,13 @@ export interface components {
          *       "impersonator": {
          *         "id": "234567890123456789",
          *         "name": "Notsag"
-         *       }
+         *       },
+         *       "unseen_kudos": 2
          *     }
          */
         CurrentUser: components["schemas"]["User"] & {
+            /** @description Kudos whose toast the member has not dismissed yet */
+            unseen_kudos: number;
             impersonator: {
                 id: string;
                 name: string;
@@ -9142,6 +9590,265 @@ export interface components {
             status: "ok" | "stale" | "missing" | "error";
             /** Format: date-time */
             last_beat: string | null;
+        };
+        /**
+         * @example {
+         *       "id": 42,
+         *       "name": "La Nuit des Masques",
+         *       "slug": "la-nuit-des-masques-notsag"
+         *     }
+         */
+        GameRef: {
+            id: number;
+            name: string;
+            slug: string;
+        };
+        /**
+         * @description A thumbs-up a table-mate left a member for a game played together, maybe with a plain-text message. `hidden`/`reported`: the receiver hid or reported it.
+         * @example {
+         *       "id": 7,
+         *       "giver": {
+         *         "id": "123456789012345678",
+         *         "name": "Alice",
+         *         "avatar": "/static/img/avatar.webp"
+         *       },
+         *       "receiver_id": "234567890123456789",
+         *       "game": {
+         *         "id": 42,
+         *         "name": "La Nuit des Masques",
+         *         "slug": "la-nuit-des-masques-notsag"
+         *       },
+         *       "message": "Merci pour cette soirée !",
+         *       "created_at": "2026-11-26T21:30:00+00:00",
+         *       "hidden": false,
+         *       "reported": false
+         *     }
+         */
+        Kudos: {
+            id: number;
+            giver: components["schemas"]["PublicUser"];
+            receiver_id: string;
+            /** @description Null once the game is deleted */
+            game: components["schemas"]["GameRef"] | null;
+            message: string | null;
+            /** Format: date-time */
+            created_at: string;
+            hidden: boolean;
+            reported: boolean;
+        };
+        /**
+         * @example {
+         *       "game_id": 42,
+         *       "message": "Merci pour cette soirée !"
+         *     }
+         */
+        KudosInput: {
+            /** @description A game both played (a session already started) */
+            game_id: number;
+            message?: string | null;
+        };
+        /**
+         * @example {
+         *       "message": "Merci encore !"
+         *     }
+         */
+        KudosUpdate: {
+            /** @description Null or empty for a thumb alone */
+            message: string | null;
+        };
+        /**
+         * @example {
+         *       "reason": "Ce message est déplacé."
+         *     }
+         */
+        KudosReport: {
+            reason?: string | null;
+        };
+        /**
+         * @example {
+         *       "items": [],
+         *       "total": 0
+         *     }
+         */
+        UnseenKudos: {
+            /** @description At most 20, newest first */
+            items: components["schemas"]["Kudos"][];
+            total: number;
+        };
+        /**
+         * @example {
+         *       "id": 4,
+         *       "name": "Alien",
+         *       "note": "surtout en one-shot"
+         *     }
+         */
+        ProfileSystem: {
+            id: number;
+            name: string;
+            note: string | null;
+        };
+        /**
+         * @description What the dashboard shows of a member (no agenda), for the members. `together` is null on one's own profile; `interests.availability` is the member's own only.
+         * @example {
+         *       "user": {
+         *         "id": "234567890123456789",
+         *         "name": "Jadow",
+         *         "avatar": "/static/img/avatar.webp",
+         *         "is_gm": true
+         *       },
+         *       "former": false,
+         *       "since": "2024-03-08T19:30:00+00:00",
+         *       "interests": {
+         *         "systems": {
+         *           "player": [
+         *             {
+         *               "id": 4,
+         *               "name": "Alien",
+         *               "note": null
+         *             }
+         *           ],
+         *           "gm": []
+         *         },
+         *         "ambiences": [
+         *           "epic"
+         *         ],
+         *         "vtts": [
+         *           {
+         *             "id": 1,
+         *             "name": "Foundry VTT"
+         *           }
+         *         ],
+         *         "availability": null
+         *       },
+         *       "games": {
+         *         "player": [],
+         *         "gm": []
+         *       },
+         *       "badges": [
+         *         {
+         *           "name": "Joueur·euse de one-shot",
+         *           "icon": "/static/img/trophies/oneshot.webp",
+         *           "quantity": 12
+         *         }
+         *       ],
+         *       "kudos": {
+         *         "count": 0,
+         *         "with_message": 0,
+         *         "latest": []
+         *       },
+         *       "stats": {
+         *         "period": {
+         *           "key": "all",
+         *           "description": "depuis le début",
+         *           "bucket": "year",
+         *           "start": null,
+         *           "end": null
+         *         },
+         *         "since": null,
+         *         "play_hours_total": 0,
+         *         "play_hours_gm": 0,
+         *         "play_hours_player": 0,
+         *         "badges": 0,
+         *         "games_count": 0,
+         *         "sessions_count": 0,
+         *         "role": {
+         *           "sessions": 0,
+         *           "parties": 0
+         *         },
+         *         "type": {
+         *           "sessions": 0,
+         *           "parties": 0
+         *         },
+         *         "rythme": {
+         *           "labels": [],
+         *           "sessions": [],
+         *           "parties": [],
+         *           "by_type": {
+         *             "sessions": {
+         *               "oneshot": [],
+         *               "campaign": []
+         *             },
+         *             "parties": {
+         *               "oneshot": [],
+         *               "campaign": []
+         *             }
+         *           }
+         *         },
+         *         "top_systems": {
+         *           "player": {
+         *             "sessions": [],
+         *             "parties": []
+         *           },
+         *           "gm": {
+         *             "sessions": [],
+         *             "parties": []
+         *           }
+         *         },
+         *         "network": {
+         *           "gm_count": 0,
+         *           "player_count": 0,
+         *           "gms": [],
+         *           "players": [],
+         *           "links": []
+         *         }
+         *       },
+         *       "together": {
+         *         "games": 1,
+         *         "sessions": 3,
+         *         "shared_games": [],
+         *         "given": []
+         *       },
+         *       "can_moderate": false
+         *     }
+         */
+        MemberProfile: {
+            user: components["schemas"]["PublicUser"] & {
+                is_gm: boolean;
+            };
+            /** @description The member left the club (lost the player role) */
+            former: boolean;
+            /**
+             * Format: date-time
+             * @description Their first session
+             */
+            since: string | null;
+            interests: {
+                systems: {
+                    player: components["schemas"]["ProfileSystem"][];
+                    gm: components["schemas"]["ProfileSystem"][];
+                };
+                ambiences: ("chill" | "serious" | "comic" | "epic")[];
+                vtts: {
+                    id: number;
+                    name: string;
+                }[];
+                availability: components["schemas"]["AvailabilityWindow"][] | null;
+            };
+            /** @description Open and closed games (at most 24 each) */
+            games: {
+                player: components["schemas"]["GameCard"][];
+                gm: components["schemas"]["GameCard"][];
+            };
+            badges: components["schemas"]["UserBadge"][];
+            kudos: {
+                count: number;
+                /** @description Kudos with a message the member did not hide */
+                with_message: number;
+                /** @description The 5 latest (hidden ones for the member only) */
+                latest: components["schemas"]["Kudos"][];
+            };
+            stats: components["schemas"]["DashboardStats"];
+            together: {
+                /** @description Games the viewer and the member played together */
+                games: number;
+                sessions: number;
+                /** @description The games the viewer may thank the member for */
+                shared_games: components["schemas"]["GameRef"][];
+                /** @description The kudos the viewer already left the member */
+                given: components["schemas"]["Kudos"][];
+            } | null;
+            /** @description The viewer may delete any kudos (`moderation.manage`) */
+            can_moderate: boolean;
         };
         /**
          * @example {

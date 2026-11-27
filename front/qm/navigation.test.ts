@@ -24,7 +24,6 @@ const findLink = (menus: ReturnType<typeof buildMenus>, href: string) =>
 describe("navigation", () => {
   it("disables member and GM entries for who may not follow them", () => {
     const menus = buildMenus();
-    expect(isAllowed(findLink(menus, "/badges/"), null)).toBe(false);
     expect(isAllowed(findLink(menus, "/badges/classement/"), null)).toBe(true);
     const tour = findLink(menus, "/annonce/?visite=1");
     expect(isAllowed(tour, user())).toBe(false);

@@ -15,6 +15,7 @@ import { loginUrl, useSession } from "@shared/composables/useSession";
 import { useResource } from "@shared/composables/useResource";
 
 import StaleToast from "../components/StaleToast.vue";
+import { memberPath } from "../members";
 
 type Role = "player" | "gm";
 
@@ -228,7 +229,7 @@ const searchUrl = computed(() => `/annonces/?system=${systemId.value}`);
                 <div class="avatar">
                   <div class="w-6 rounded-full"><img :src="user.avatar" alt="" /></div>
                 </div>
-                <span class="truncate">{{ user.name }}</span>
+                <RouterLink :to="memberPath(user.id)" class="truncate link link-hover">{{ user.name }}</RouterLink>
               </li>
             </ul>
             <p v-else class="text-sm text-base-content/70 mt-2">Personne pour l'instant.</p>

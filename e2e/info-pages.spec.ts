@@ -1,6 +1,6 @@
 /**
- * The "Informations" pages on the Vue front: badges, calendar, statistics,
- * systems and VTTs. Public pages stay public; the badges are members only.
+ * The "Informations" pages on the Vue front: calendar, statistics, systems and
+ * VTTs, and the member profiles. Public pages stay public; profiles are members only.
  * Each is checked against WCAG 2.2 AA in both themes.
  */
 import { expect, expectAccessible, seed, test, useTheme, type Page } from "./fixtures";
@@ -76,32 +76,30 @@ test.describe("anonymous visitor", () => {
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
 
-  test("is sent to the login page by the badges", async ({ page }) => {
+  test("is sent to the login page by a profile", async ({ page }) => {
     // The login would go on to Discord: stop there.
     await page.route("**/auth/discord/login/*", (route) => route.fulfill({ body: "login" }));
-    await page.goto("/badges/");
-    await expect(page).toHaveURL("/api/v1/auth/discord/login/?next=%2Fbadges%2F");
+    await page.goto("/profil/");
+    await expect(page).toHaveURL("/api/v1/auth/discord/login/?next=%2Fprofil%2F");
   });
 });
 
 test.describe("logged-in player", () => {
   test.use({ loggedIn: true });
 
-  test("sees their badges and looks up someone else's", { tag: "@smoke" }, async ({ page }) => {
+  test("sees their profile's badges and opens someone else's", { tag: "@smoke" }, async ({ page }) => {
     const { player, gm } = seed();
-    await page.goto("/badges/");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Badges de ${player.name}`);
+    await page.goto("/profil/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(player.name);
+    await page.getByRole("navigation", { name: "Sections du profil" }).getByRole("link", { name: /Badges/ }).click();
+    await expect(page).toHaveURL("/profil/?onglet=badges");
     await expect(page.getByRole("listitem").filter({ hasText: "×7" })).toBeVisible();
 
-    const search = page.getByRole("combobox", { name: "Rechercher un·e utilisateur·rice" });
-    await search.fill(gm.name.slice(0, 6));
-    await expect(page.getByRole("option", { name: new RegExp(gm.name) })).toBeVisible();
-    await search.press("ArrowDown");
-    await page.getByRole("option", { name: new RegExp(gm.name) }).click();
-    await page.getByRole("button", { name: "Rechercher" }).click();
-
-    await expect(page).toHaveURL(`/badges/?user_id=${gm.id}`);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Badges de ${gm.name}`);
+    // The old badges page sends to the profile.
+    await page.goto(`/badges/?user_id=${gm.id}`);
+    await expect(page).toHaveURL(`/membres/${gm.id}/`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(gm.name);
+    await expect(page).toHaveTitle(`QuestMaster - Profil de ${gm.name}`);
   });
 
   test("declares and withdraws an interest in a system", async ({ page }) => {
@@ -137,11 +135,12 @@ test.describe("logged-in player", () => {
 
   for (const theme of ["light", "dark"] as const) {
     test(`meets WCAG 2.2 AA in the ${theme} theme`, async ({ page }) => {
-      test.slow(); // seven accessibility checks
-      const { system } = seed();
+      test.slow(); // nine accessibility checks
+      const { system, gm } = seed();
       await useTheme(page, theme);
       for (const path of [
-        "/badges/",
+        "/profil/",
+        `/membres/${gm.id}/?onglet=entourage`,
         "/calendrier/",
         "/stats/",
         "/stats/?period=month",

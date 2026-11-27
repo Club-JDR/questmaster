@@ -15,6 +15,7 @@ from core.models import (
     GameEvent,
     GameViewer,
     Infraction,
+    Kudos,
     PermissionGrant,
     User,
     UserSystemInterest,
@@ -154,6 +155,13 @@ class TestWhatGoes:
                 ),
             ]
         )
+        other = UserFactory(db_session, last_seen_at=now_utc())
+        db_session.add_all(
+            [
+                Kudos(giver_id=user_id, receiver_id=other.id, game_id=game.id),
+                Kudos(giver_id=other.id, receiver_id=user_id, game_id=game.id, message="Merci"),
+            ]
+        )
         db_session.commit()
         ApiAuthService()._issue(user_id, "family")
         cache.set(f"user_profile_{user_id}", {"name": "Jean"})
@@ -164,6 +172,8 @@ class TestWhatGoes:
         for model in (GameViewer, UserTrophy, UserSystemInterest, ApiRefreshToken):
             assert db_session.query(model).filter_by(user_id=user_id).count() == 0, model
         assert db_session.query(PermissionGrant).filter_by(subject_id=user_id).count() == 0
+        assert db_session.query(Kudos).filter_by(giver_id=user_id).count() == 0
+        assert db_session.query(Kudos).filter_by(receiver_id=user_id).count() == 0
         assert (
             db_session.query(DiscordTask)
             .filter(DiscordTask.payload["user_id"].astext == user_id)

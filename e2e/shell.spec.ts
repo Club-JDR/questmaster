@@ -104,14 +104,14 @@ test("a refused login names the Discord account and links the invite", async ({ 
   const refused = { name: "Zoé", username: "zoe", discord_url: "https://discord.gg/abc" };
   const value = encodeURIComponent(JSON.stringify(refused));
   await page.context().addCookies([{ name: "qm_login_refused", value, url: baseURL! }]);
-  await page.goto("/badges/?auth_error=NOT_A_PLAYER");
+  await page.goto("/profil/?auth_error=NOT_A_PLAYER");
   const alert = page.getByRole("alert").filter({ hasText: "en tant que Zoé (@zoe)" });
   await expect(alert.getByRole("link")).toHaveAttribute("href", refused.discord_url);
   await expectAccessible(page);
 });
 
 test("a refused login never loops on a members' page", async ({ page }) => {
-  await page.goto("/badges/?auth_error=NOT_A_PLAYER");
+  await page.goto("/profil/?auth_error=NOT_A_PLAYER");
   await expect(page).toHaveURL("/");
   await expect(
     page.getByRole("alert").filter({ hasText: "réservée aux membres du serveur Discord" }),
@@ -125,7 +125,7 @@ test.describe("logged-in player", () => {
   test("is sent to the login by a logout in another tab", async ({ page, context }) => {
     // Discord itself is never reached.
     await context.route("https://discord.com/**", (route) => route.fulfill({ body: "Discord" }));
-    await page.goto("/badges/");
+    await page.goto("/profil/");
     await expect(page.getByRole("button", { name: "Menu utilisateur" })).toBeVisible();
 
     const other = await context.newPage();
@@ -134,8 +134,8 @@ test.describe("logged-in player", () => {
     const login = page.waitForRequest((request) => request.url().includes("/auth/discord/login/"));
     await other.getByRole("button", { name: "Me déconnecter" }).click();
 
-    expect(new URL((await login).url()).searchParams.get("next")).toBe("/badges/");
-    await expect(page).not.toHaveURL(/badges/);
+    expect(new URL((await login).url()).searchParams.get("next")).toBe("/profil/");
+    await expect(page).not.toHaveURL(/profil/);
     await expect(other).toHaveURL("/annonces/");
   });
 

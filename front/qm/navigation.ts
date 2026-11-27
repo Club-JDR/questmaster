@@ -90,7 +90,6 @@ export function buildMenus(): NavMenu[] {
       label: "Informations",
       id: "infoMenu",
       entries: [
-        link("Badges", "/badges/", { id: "trophiesLink", requires: "user" }),
         link("Classement", "/badges/classement/", { id: "trophiesLeaderboardLink" }),
         link("Calendrier", "/calendrier/", { id: "calendarLink" }),
         link("Statistiques", "/stats/", { id: "statsLink" }),

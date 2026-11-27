@@ -17,6 +17,7 @@ from core.models import (
     GameSession,
     GameViewer,
     Infraction,
+    Kudos,
     PermissionGrant,
     User,
     UserSystemInterest,
@@ -180,6 +181,7 @@ class MemberPurgeRepository:
             (GameViewer.__table__, GameViewer.user_id == user_id),
             (UserTrophy.__table__, UserTrophy.user_id == user_id),
             (UserSystemInterest.__table__, UserSystemInterest.user_id == user_id),
+            (Kudos.__table__, (Kudos.giver_id == user_id) | (Kudos.receiver_id == user_id)),
             (
                 PermissionGrant.__table__,
                 (PermissionGrant.subject_type == "user") & (PermissionGrant.subject_id == user_id),

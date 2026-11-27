@@ -1,0 +1,216 @@
+import { flushPromises, mount } from "@vue/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { reactive } from "vue";
+import { createMemoryHistory, createRouter } from "vue-router";
+
+import type { Schemas } from "@shared/api/client";
+import { ApiError } from "@shared/api/client";
+
+import ProfilePage from "./ProfilePage.vue";
+
+const apiGet = vi.fn();
+const apiSend = vi.fn();
+const session = reactive({
+  status: "authenticated" as const,
+  user: { id: "1", name: "Lou", is_gm: true } as { id: string; name: string; is_gm: boolean },
+});
+
+vi.mock("@shared/api/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@shared/api/client")>()),
+  apiGet: (...args: unknown[]) => apiGet(...args),
+  apiSend: (...args: unknown[]) => apiSend(...args),
+}));
+vi.mock("@shared/composables/useSession", () => ({
+  loginUrl: (next: string) => `/login/?next=${next}`,
+  useSession: () => ({ session, ready: Promise.resolve() }),
+}));
+
+type Profile = Schemas["MemberProfile"];
+const person = (id: string, name: string) => ({ id, name, avatar: "/a.webp" });
+const GAME = { id: 42, name: "La Nuit des Langoliers", slug: "langoliers" };
+
+function stats(): Profile["stats"] {
+  const empty = { sessions: [], parties: [] };
+  return {
+    period: { key: "all", description: "depuis le début", bucket: "year", start: null, end: null },
+    since: "2024-03-08T19:30:00+00:00",
+    play_hours_total: 12,
+    play_hours_gm: 4,
+    play_hours_player: 8,
+    badges: 3,
+    games_count: 2,
+    sessions_count: 5,
+    role: { sessions: 20, parties: 50 },
+    type: { sessions: 50, parties: 50 },
+    rythme: { labels: [], sessions: [], parties: [], by_type: { sessions: { oneshot: [], campaign: [] }, parties: { oneshot: [], campaign: [] } } },
+    top_systems: { player: empty, gm: empty },
+    network: {
+      gm_count: 1,
+      player_count: 1,
+      gms: [{ ...person("2", "Yanis"), n: 2 }],
+      players: [{ ...person("3", "Camille"), n: 1 }],
+      links: [{ ...person("2", "Yanis"), gm: 2, mine: 0, mate: 0 }, { ...person("3", "Camille"), gm: 0, mine: 1, mate: 1 }],
+    },
+  } as Profile["stats"];
+}
+
+function profile(overrides: Partial<Profile> = {}): Profile {
+  return {
+    user: { ...person("3", "Camille"), is_gm: false },
+    former: false,
+    since: "2024-03-08T19:30:00+00:00",
+    interests: {
+      systems: { player: [{ id: 4, name: "Alien", note: "surtout en one-shot" }], gm: [] },
+      ambiences: ["epic"],
+      vtts: [{ id: 1, name: "Foundry VTT" }],
+      availability: null,
+    },
+    games: { player: [], gm: [] },
+    badges: [{ name: "Fidèle", icon: "/b.webp", quantity: 2 }],
+    kudos: {
+      count: 1,
+      with_message: 1,
+      latest: [
+        {
+          id: 7,
+          giver: person("2", "Yanis"),
+          receiver_id: "3",
+          game: GAME,
+          message: "Merci !",
+          created_at: "2026-11-26T21:30:00+00:00",
+          hidden: false,
+          reported: false,
+        },
+      ],
+    },
+    stats: stats(),
+    together: { games: 1, sessions: 3, shared_games: [GAME], given: [] },
+    can_moderate: false,
+    ...overrides,
+  };
+}
+
+let answer: Profile = profile();
+
+async function mountAt(url: string) {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: "/profil/", component: ProfilePage },
+      { path: "/membres/:id(\\d+)/", component: ProfilePage },
+      { path: "/:rest(.*)*", component: { template: "<p />" } },
+    ],
+  });
+  await router.push(url);
+  const wrapper = mount(ProfilePage, { global: { plugins: [router] }, attachTo: document.body });
+  await flushPromises();
+  return { wrapper, router };
+}
+
+beforeEach(() => {
+  apiGet.mockReset();
+  apiSend.mockReset();
+  answer = profile();
+  apiGet.mockImplementation(async (path: string) => {
+    if (path === "/users/{userId}/profile/") return answer;
+    throw new Error(`unexpected ${path}`);
+  });
+});
+
+describe("ProfilePage", () => {
+  it("shows a member's profile, the shared games and the thumbs-up button", async () => {
+    const { wrapper } = await mountAt("/membres/3/");
+
+    expect(apiGet).toHaveBeenCalledWith("/users/{userId}/profile/", { userId: "3" }, { period: "all" });
+    expect(wrapper.get("h1").text()).toBe("Camille");
+    expect(wrapper.text()).toContain("Vous avez joué ensemble : 1 annonce, 3 sessions.");
+    expect(wrapper.text()).toContain("Membre depuis mars 2024");
+    expect(document.title).toBe("QuestMaster - Profil de Camille");
+    expect(wrapper.find("button.btn-primary").text()).toContain("Laisser un pouce");
+    wrapper.unmount();
+  });
+
+  it("leaves a thumbs-up with a message, then reloads the profile", async () => {
+    apiSend.mockResolvedValue({});
+    const { wrapper } = await mountAt("/membres/3/");
+
+    await wrapper.get("button.btn-primary").trigger("click");
+    await wrapper.get("textarea").setValue("  Super partie  ");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenCalledWith("post", "/users/{userId}/kudos/", { userId: "3" }, { game_id: 42, message: "Super partie" });
+    expect(apiGet).toHaveBeenCalledTimes(2);
+    expect(wrapper.get('[role="status"]').text()).toBe("Pouce envoyé à Camille. Merci !");
+    wrapper.unmount();
+  });
+
+  it("words a refused thumbs-up in French", async () => {
+    apiSend.mockRejectedValue(new ApiError(409, "KUDOS_ALREADY_GIVEN", "Already"));
+    const { wrapper } = await mountAt("/membres/3/");
+
+    await wrapper.get("button.btn-primary").trigger("click");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(wrapper.get('[role="alert"]').text()).toBe("Vous avez déjà laissé un pouce pour cette partie.");
+    wrapper.unmount();
+  });
+
+  it("tells a stranger they may thank after a session together", async () => {
+    answer = profile({ together: { games: 0, sessions: 0, shared_games: [], given: [] } });
+    const { wrapper } = await mountAt("/membres/3/");
+
+    expect(wrapper.text()).toContain("Vous pourrez laisser un pouce à Camille après une session ensemble.");
+    expect(wrapper.findAll("button").some((button) => button.text().includes("Laisser un pouce"))).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("opens one's own profile on /profil/, with the wishes to edit and the availability", async () => {
+    answer = profile({
+      user: { ...person("1", "Lou"), is_gm: true },
+      together: null,
+      interests: { ...profile().interests, availability: [{ weekday: 2, start: "20:30", end: "00:00" }] },
+    });
+    const { wrapper } = await mountAt("/profil/?onglet=envies");
+
+    expect(apiGet).toHaveBeenCalledWith("/users/{userId}/profile/", { userId: "1" }, { period: "all" });
+    expect(document.title).toBe("QuestMaster - Mon profil");
+    expect(wrapper.get('a[href="/preferences/"]').text()).toContain("Modifier mes envies de jeu");
+    expect(wrapper.text()).toContain("Mardi · 20h30 – 00h00");
+    expect(wrapper.text()).toContain("« surtout en one-shot »");
+    wrapper.unmount();
+  });
+
+  it("switches sections through ?onglet= and hides a kudos on one's own profile", async () => {
+    answer = profile({ user: { ...person("1", "Lou"), is_gm: true }, together: null });
+    apiSend.mockResolvedValue({});
+    const { wrapper, router } = await mountAt("/profil/");
+
+    await router.push("/profil/?onglet=remerciements");
+    await flushPromises();
+    expect(wrapper.get("h2#profile-kudos").text()).toContain("Remerciements");
+    await wrapper.get('button[aria-label="Masquer le message de Yanis"]').trigger("click");
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenCalledWith("post", "/kudos/{kudosId}/hide/", { kudosId: 7 });
+    expect(wrapper.get('[role="status"]').text()).toBe("Message masqué de votre profil.");
+    wrapper.unmount();
+  });
+
+  it("links the network's people to their profile", async () => {
+    const { wrapper } = await mountAt("/membres/3/?onglet=entourage");
+
+    expect(wrapper.find('a[href="/membres/2/"]').exists()).toBe(true);
+    expect(wrapper.text()).toContain("MJ → joueur·euse de sa table");
+    wrapper.unmount();
+  });
+
+  it("says when the member does not exist", async () => {
+    apiGet.mockRejectedValue(new ApiError(404, "NOT_FOUND", "nope"));
+    const { wrapper } = await mountAt("/membres/9/");
+
+    expect(wrapper.text()).toContain("Membre introuvable.");
+    wrapper.unmount();
+  });
+});

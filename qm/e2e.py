@@ -43,6 +43,7 @@ from core.models import (
     GameSession,
     GameViewer,
     Infraction,
+    Kudos,
     Media,
     Page,
     PermissionGrant,
@@ -129,7 +130,11 @@ LIFE_GAMES = {
     "flaky": ("e2e-reseau-capricieux", "E2E Réseau capricieux", "campaign", 150),
     # e2e/live-updates.spec.ts: signed up in one browser, seen in another.
     "live": ("e2e-en-direct", "E2E En direct", "oneshot", 160),
+    # e2e/profile.spec.ts: played by the player and the GM, one thanks the other.
+    "thanked": ("e2e-partie-remerciee", "E2E Partie remerciée", "campaign", -14),
 }
+#: Games with one session already played when seeded.
+PLAYED_LIFE_GAMES = ("toArchive", "thanked")
 # The public site's content (e2e/site/): a page in the menu with a sub-page, and a news
 # article, published, back as seeded on each run.
 SITE_PAGE = {"slug": "e2e-le-club", "title": "E2E Site Le club", "label": "E2E Le club"}
@@ -390,7 +395,8 @@ def _evening(days: int) -> datetime:
 def _reset_life_game(system: System, key: str) -> Game:
     """One of the roster and lifecycle scenarios' games, back as seeded.
 
-    Open (a draft for ``hiddenDraft``), no session (one past for ``toArchive``), no
+    Open (a draft for ``hiddenDraft``), no session (one past for ``toArchive`` and
+    ``thanked``), no
     spectator; the campaigns have the player (but ``toSchedule`` and ``flaky``), the one-shots
     nobody. ``sameEvening`` is open to spectators.
     """
@@ -417,7 +423,7 @@ def _reset_life_game(system: System, key: str) -> Game:
     db.session.query(GameViewer).filter_by(game_id=game.id).delete(synchronize_session=False)
     for session in list(game.sessions):
         db.session.delete(session)
-    if key == "toArchive":
+    if key in PLAYED_LIFE_GAMES:
         end = game.date + timedelta(hours=float(game.session_length))
         db.session.add(GameSession(game_id=game.id, start=game.date, end=end))
     return game
@@ -431,6 +437,11 @@ def _reset_life_games(system: System) -> dict[str, dict]:
     """
     db.session.query(UserTrophy).filter_by(
         user_id=PLAYER["id"], trophy_id=BADGE_CAMPAIGN_ID
+    ).delete(synchronize_session=False)
+    # The kudos the profile scenario leaves (and any left between the fixture users).
+    fixture_ids = [PLAYER["id"], GM["id"]]
+    db.session.query(Kudos).filter(
+        Kudos.giver_id.in_(fixture_ids) | Kudos.receiver_id.in_(fixture_ids)
     ).delete(synchronize_session=False)
     games = {key: _reset_life_game(system, key) for key in LIFE_GAMES}
     return {key: {"slug": game.slug, "name": game.name} for key, game in games.items()}
@@ -722,6 +733,8 @@ def e2e_seed(sessions: int) -> None:
     TrophyService.clear_leaderboard_cache()
     SpecialEventService().clear_leaderboard_cache()
     StatsService.invalidate_club()
+    for user_id in (PLAYER["id"], GM["id"]):
+        StatsService().invalidate(user_id)  # the profiles' figures follow the reset games
 
     auth_service = ApiAuthService()
     player = db.session.get(User, PLAYER["id"])

@@ -196,10 +196,10 @@ test.describe("a GM", () => {
     // The player has the campaign badge now; the GM theirs, once more (2 seeded).
     const badge = (badges: Page, title: string) =>
       badges.getByRole("listitem").filter({ has: badges.getByRole("heading", { name: title, exact: true }) });
-    await page.goto(`/badges/?user_id=${player.id}`);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Badges de ${player.name}`);
+    await page.goto(`/membres/${player.id}/?onglet=badges`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(player.name);
     await expect(badge(page, "Badge Campagne")).toContainText("×1");
-    await page.goto(`/badges/?user_id=${gm.id}`);
+    await page.goto(`/membres/${gm.id}/?onglet=badges`);
     await expect(badge(page, "Badge Campagne GM")).toContainText("×3");
   });
 });

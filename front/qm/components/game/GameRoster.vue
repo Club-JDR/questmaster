@@ -8,6 +8,7 @@
  * while the announcement is edited.
  */
 import { computed, nextTick, ref, watch } from "vue";
+import { RouterLink } from "vue-router";
 
 import {
   charactersLabel,
@@ -16,6 +17,7 @@ import {
   xpLabel,
   type GamePage,
 } from "../../gameDetails";
+import { memberPath } from "../../members";
 import RosterTools from "./RosterTools.vue";
 import SystemStatsTip from "./SystemStatsTip.vue";
 
@@ -153,14 +155,14 @@ async function confirm(): Promise<void> {
           >
             <div class="relative">
               <div class="tooltip">
-                <div class="avatar" tabindex="0">
+                <RouterLink :to="memberPath(player.id)" class="avatar" :aria-label="`Profil de ${player.name}`">
                   <div
                     class="w-10 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2"
                     :class="{ 'opacity-40 grayscale': marks.includes(player.id) }"
                   >
                     <img :src="player.avatar" alt="" />
                   </div>
-                </div>
+                </RouterLink>
                 <SystemStatsTip
                   :system-name="game.system.name"
                   :lines="systemStatsLines(game.system_stats.players[player.id])"
@@ -260,14 +262,18 @@ async function confirm(): Promise<void> {
               class="tooltip z-20"
               :data-tip="viewer.name"
             >
-              <div class="avatar indicator" role="img" tabindex="0" :aria-label="viewer.name">
+              <RouterLink
+                :to="memberPath(viewer.id)"
+                class="avatar indicator"
+                :aria-label="`Profil de ${viewer.name}`"
+              >
                 <span class="indicator-item indicator-bottom badge badge-secondary badge-xs p-1">
                   <i class="ph ph-eye text-[0.6rem]" aria-hidden="true"></i>
                 </span>
                 <div class="w-8 rounded-full ring ring-secondary ring-offset-base-100 ring-offset-2">
                   <img :src="viewer.avatar" alt="" />
                 </div>
-              </div>
+              </RouterLink>
             </li>
           </ul>
         </div>

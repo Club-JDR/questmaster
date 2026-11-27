@@ -20,7 +20,7 @@ const user = (overrides: Partial<Schemas["User"]> = {}): Schemas["User"] => ({
 });
 
 const HALLOWEEN = { id: 7, name: "Halloween", emoji: "🎃", color: 0xff8000, active: true };
-const NO_HITS: Schemas["QuickSearch"] = { games: [], gms: [], systems: [], events: [], trophies: [] };
+const NO_HITS: Schemas["QuickSearch"] = { games: [], gms: [], members: [], systems: [], events: [], trophies: [] };
 
 function context(overrides: Partial<PaletteContext> = {}): PaletteContext {
   const viewer = overrides.user ?? null;
@@ -65,7 +65,7 @@ describe("the quick search, nothing typed", () => {
     const items = paletteItems("", context());
     expect(labels(items)).not.toContain("Je joue");
     expect(labels(items)).not.toContain("Poster une annonce");
-    expect(labels(items)).not.toContain("Badges");
+    expect(labels(items)).not.toContain("Mon profil");
     expect(labels(items)).toContain("Me connecter (Discord)");
   });
 });
@@ -74,12 +74,13 @@ describe("the quick search, a word", () => {
   const hits: Schemas["QuickSearch"] = {
     games: [{ slug: "station-hadley", name: "Station Hadley", type: "oneshot", status: "closed", system: "Alien", gm: "Alex" }],
     gms: [{ id: "9", name: "Alien Fan" }],
+    members: [{ id: "12", name: "Alienor", avatar: "/a.webp" }],
     systems: [{ id: 4, name: "Alien" }],
     events: [{ id: 3, name: "Nuit Alien", emoji: null, color: null, active: false }],
     trophies: [{ id: 5, name: "Alien vaincu", icon: null }],
   };
 
-  it("searches the list, then names games, events, systems, GMs and badges", () => {
+  it("searches the list, then names games, events, systems, GMs, members and badges", () => {
     const items = paletteItems("alien", context({ hits, caret: 5 }));
 
     expect(items[0]).toMatchObject({ label: "Chercher « alien » dans les annonces", action: { to: "/annonces/?name=alien&open=on&closed=on&archived=on&draft=on" } });
@@ -89,10 +90,19 @@ describe("the quick search, a word", () => {
         "/annonces/?event=3",
         "/annonces/?system=4",
         "/annonces/?gm=Alien+Fan",
-        "/admin/trophies/5/edit",
+        "/membres/12/",
+        "/badges/classement/",
       ]),
     );
     expect(items.find((item) => item.label === "Station Hadley")).toMatchObject({ hint: "Complète", sub: "Alien · MJ Alex" });
+  });
+
+  it("opens a badge's edit page for who manages them", () => {
+    const items = paletteItems("alien", context({ hits, caret: 5, user: user({ permissions: ["trophy.manage"] }) }));
+    expect(items.find((item) => item.label === "Alien vaincu")).toMatchObject({
+      sub: "Modifier le badge (admin)",
+      action: { to: "/admin/trophies/5/edit" },
+    });
   });
 
   it("finds pages, actions and, for admins, admin sections", () => {

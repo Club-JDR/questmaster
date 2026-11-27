@@ -1,4 +1,4 @@
-"""The header's quick search: one term against games, GMs, systems, events and badges."""
+"""The header's quick search: one term against games, GMs, members, systems, events, badges."""
 
 from dataclasses import dataclass, field
 
@@ -28,6 +28,7 @@ class QuickSearchResult:
 
     games: list[Game] = field(default_factory=list)
     gms: list[User] = field(default_factory=list)
+    members: list[User] = field(default_factory=list)
     systems: list[System] = field(default_factory=list)
     events: list[SpecialEvent] = field(default_factory=list)
     trophies: list[Trophy] = field(default_factory=list)
@@ -44,13 +45,13 @@ class QuickSearchService:
         self.trophies = TrophyRepository()
 
     def search(self, term: str, viewer: User | None) -> QuickSearchResult:
-        """Match a term against the games' names and the GMs, systems, events and badges.
+        """Match a term against the games' names and the GMs, members, systems, events and badges.
 
         Args:
             term: What was typed (trimmed; shorter than ``QUICK_SEARCH_MIN_LENGTH``
                 matches nothing).
             viewer: The logged-in member, or None: drafts are their own only,
-                badges need ``trophy.manage`` (they have no page of their own).
+                members (their profile) need a login.
 
         Returns:
             Up to ``QUICK_SEARCH_GAMES`` games and ``QUICK_SEARCH_OTHERS`` of the others.
@@ -62,13 +63,11 @@ class QuickSearchService:
         games = self.games.search(
             {"name": term, "status": _STATUSES}, 1, QUICK_SEARCH_GAMES, payload
         ).items
-        may_see_badges = viewer is not None and viewer.has_permission("trophy.manage")
         return QuickSearchResult(
             games=games,
             gms=self.users.find_gms_by_name(term, QUICK_SEARCH_OTHERS),
+            members=(self.users.find_members_by_name(term, QUICK_SEARCH_OTHERS) if viewer else []),
             systems=self.systems.find_matching(term, QUICK_SEARCH_OTHERS),
             events=self.events.find_matching(term, QUICK_SEARCH_OTHERS),
-            trophies=(
-                self.trophies.find_matching(term, QUICK_SEARCH_OTHERS) if may_see_badges else []
-            ),
+            trophies=self.trophies.find_matching(term, QUICK_SEARCH_OTHERS),
         )

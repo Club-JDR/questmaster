@@ -1,23 +1,41 @@
 <script setup lang="ts">
 /**
- * "Mes statistiques" for a period: headline figures,
+ * "Mes statistiques" for a period: headline figures (DaisyUI `stats`),
  * the role and type donuts, the rhythm, the top systems and the "Réseau"
- * (GMs and table-mates, listed in a dialog). The period is the route's
- * `?period=`; the ratios' basis (per game or per session) is local.
+ * (GMs and table-mates, listed in a dialog, each linking to their profile).
+ * The period is the route's `?period=`; the ratios' basis (per game or per
+ * session) is local. On a member's profile, `owner` names them and the network
+ * has its own section (`network: false`).
  */
 import { computed, ref } from "vue";
-import { RouterLink } from "vue-router";
+import { RouterLink, useRoute } from "vue-router";
 
 import type { Schemas } from "@shared/api/client";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 
+import { memberPath } from "../../members";
 import { PERIODS, type Period } from "../../periods";
 import { C_BLUE, C_GREEN, RYTHME_CAPTIONS, type Basis } from "../stats/charts";
 import RankedList from "../stats/RankedList.vue";
 import StatsDonut from "../stats/StatsDonut.vue";
 import StatsRythme from "../stats/StatsRythme.vue";
 
-const props = defineProps<{ stats: Schemas["DashboardStats"]; period: Period }>();
+const props = withDefaults(
+  defineProps<{
+    stats: Schemas["DashboardStats"];
+    period: Period;
+    /** Whose figures they are, when not the viewer's own (a profile). */
+    owner?: string;
+    network?: boolean;
+    /** Its own box around the figures: not inside a card that already is one (a profile). */
+    framed?: boolean;
+  }>(),
+  { owner: undefined, network: true, framed: true },
+);
+
+const route = useRoute();
+const heading = computed(() => (props.owner ? "Statistiques" : "Mes statistiques"));
+const scope = computed(() => (props.owner ? "son activité" : "votre activité"));
 
 const BASES: { key: Basis; label: string }[] = [
   { key: "parties", label: "Par annonce" },
@@ -45,10 +63,14 @@ const tiles = computed(() => [
   { icon: "ph-calendar-check", value: props.stats.sessions_count, label: "Sessions" },
 ]);
 
+function periodLink(key: Period) {
+  return { query: { ...route.query, period: key } };
+}
+
 const dialog = computed(() =>
   people.value === "gms"
     ? {
-        title: "MJ avec qui j'ai joué",
+        title: props.owner ? `MJ avec qui ${props.owner} a joué` : "MJ avec qui j'ai joué",
         icon: "ph-crown",
         iconClass: "text-campaign-accent",
         rows: props.stats.network.gms,
@@ -73,14 +95,14 @@ function showPeople(which: "gms" | "players"): void {
       id="stats-heading"
       class="font-black text-lg mb-0.5 flex items-center justify-center gap-2 text-center"
     >
-      <i class="ph ph-chart-pie-slice" aria-hidden="true"></i> Mes statistiques
+      <i class="ph ph-chart-pie-slice" aria-hidden="true"></i> {{ heading }}
     </h2>
     <nav class="flex justify-center mb-1" aria-label="Période des statistiques">
       <div class="join">
         <RouterLink
           v-for="p in PERIODS"
           :key="p.key"
-          :to="{ query: { period: p.key } }"
+          :to="periodLink(p.key)"
           class="join-item btn btn-xs"
           :class="{ 'btn-primary': p.key === period }"
           :aria-current="p.key === period ? 'page' : undefined"
@@ -89,18 +111,23 @@ function showPeople(which: "gms" | "players"): void {
       </div>
     </nav>
     <p class="text-center text-xs text-base-content/70 mb-2">
-      Sur l'ensemble de votre activité, {{ stats.period.description }}
+      Sur l'ensemble de {{ scope }}, {{ stats.period.description }}
     </p>
 
-    <div class="rounded-box bg-base-100 p-3 space-y-2 flex-1">
+    <div class="space-y-2 flex-1" :class="{ 'rounded-box bg-base-100 p-3': framed }">
       <div>
         <h3 class="text-sm font-bold mb-1 text-center">Vue d'ensemble</h3>
-        <ul class="grid grid-cols-2 gap-1.5 text-center">
-          <li v-for="tile in tiles" :key="tile.icon" class="rounded-box p-1.5">
-            <i class="ph text-lg stat-icon mb-1" :class="tile.icon" aria-hidden="true"></i>
-            <p class="text-xl font-black text-primary leading-tight">{{ tile.value }}</p>
-            <p class="text-xs text-base-content/70">{{ tile.label }}</p>
-            <p v-if="tile.detail" class="text-[0.65rem] text-base-content/70">{{ tile.detail }}</p>
+        <ul class="stats grid grid-flow-row grid-cols-2 w-full">
+          <!-- One centred column: the icon above, then the value and its label. -->
+          <li v-for="tile in tiles" :key="tile.icon" class="stat stat-stacked px-3 py-2">
+            <div class="stat-figure">
+              <i class="ph text-lg stat-icon" :class="tile.icon" aria-hidden="true"></i>
+            </div>
+            <p class="stat-value text-xl text-primary">{{ tile.value }}</p>
+            <p class="stat-title text-xs text-base-content/70">{{ tile.label }}</p>
+            <p v-if="tile.detail" class="stat-desc text-[0.65rem] text-base-content/70 whitespace-normal">
+              {{ tile.detail }}
+            </p>
           </li>
         </ul>
       </div>
@@ -160,9 +187,9 @@ function showPeople(which: "gms" | "players"): void {
         <RankedList title="Top systèmes (MJ)" :rows="stats.top_systems.gm[basis]" />
       </div>
 
-      <div class="divider my-0"></div>
+      <div v-if="network" class="divider my-0"></div>
 
-      <div>
+      <div v-if="network">
         <h3 class="text-sm font-bold mb-1 text-center">Réseau{{ allTime }}</h3>
         <div class="grid grid-cols-2 gap-2 text-center">
           <button
@@ -205,11 +232,13 @@ function showPeople(which: "gms" | "players"): void {
       :icon-class="dialog.iconClass"
     >
       <ul class="py-3 space-y-2 max-h-80 overflow-y-auto">
-        <li v-for="(person, index) in dialog.rows" :key="index" class="flex items-center gap-3">
-          <span class="avatar">
-            <span class="w-8 rounded-full"><img :src="person.avatar" alt="" /></span>
-          </span>
-          <span class="flex-1 truncate">{{ person.name }}</span>
+        <li v-for="person in dialog.rows" :key="person.id" class="flex items-center gap-3">
+          <div class="avatar">
+            <div class="w-8 rounded-full"><img :src="person.avatar" alt="" /></div>
+          </div>
+          <RouterLink :to="memberPath(person.id)" class="flex-1 truncate link link-hover">{{
+            person.name
+          }}</RouterLink>
           <span class="badge badge-sm badge-ghost"
             >{{ person.n }} annonce{{ person.n > 1 ? "s" : "" }}</span
           >

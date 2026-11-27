@@ -16,7 +16,8 @@ class TestQuickSearch:
 
         assert response.status_code == 200
         data = response.get_json()
-        assert set(data) == {"games", "gms", "systems", "events", "trophies"}
+        assert set(data) == {"games", "gms", "members", "systems", "events", "trophies"}
+        assert data["members"] == []
         assert [hit["slug"] for hit in data["games"]] == [game.slug]
         hit = data["games"][0]
         assert hit["status"] == "open"

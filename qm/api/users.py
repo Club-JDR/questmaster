@@ -7,8 +7,8 @@ profile and games), and editing a member by ``users.manage``.
 from flask import Blueprint, g, jsonify, request
 
 from core.services.game import GameService
+from core.services.kudos import KudosService
 from core.services.player_preferences import PlayerPreferenceService
-from core.services.trophy import TrophyService
 from core.services.user import UserService
 from qm.api.access import ensure_gm
 from qm.api.auth import api_login_required, api_permission_required, load_current_user
@@ -25,9 +25,9 @@ users_bp = Blueprint("api_users", __name__)
 
 # Service instances
 user_service = UserService()
-trophy_service = TrophyService()
 game_service = GameService()
 player_preference_service = PlayerPreferenceService()
+kudos_service = KudosService()
 
 
 @users_bp.route("/users/me/", methods=["GET"])
@@ -40,11 +40,19 @@ def get_current_user():
     In an admin's view-as session, ``impersonator`` names the admin.
 
     Returns:
-        JSON user object, with ``impersonator`` (``{"id", "name"}`` or null).
+        JSON user object, with ``impersonator`` (``{"id", "name"}`` or null) and
+        ``unseen_kudos`` (kudos whose toast is still to show).
     """
     actor = g.current_user.get("act")
     impersonator = {"id": actor["sub"], "name": actor["name"]} if actor else None
-    return jsonify({**load_current_user().to_dict(), "impersonator": impersonator})
+    user = load_current_user()
+    return jsonify(
+        {
+            **user.to_dict(),
+            "impersonator": impersonator,
+            "unseen_kudos": kudos_service.count_unseen(g.current_user["sub"]),
+        }
+    )
 
 
 @users_bp.route("/users/search/", methods=["GET"])
@@ -84,26 +92,6 @@ def get_user(user_id):
     if caller.id == user.id or caller.has_permission("users.view"):
         return jsonify(user.to_dict())
     return jsonify(user.to_public_dict())
-
-
-@users_bp.route("/users/<user_id>/badges/", methods=["GET"])
-@api_login_required
-def get_user_badges(user_id):
-    """Get badges/trophies for a user.
-
-    Args:
-        user_id: Discord user ID.
-
-    Returns:
-        JSON array of badge objects with name, icon, and quantity.
-
-    Raises:
-        NotFoundError: If user does not exist.
-    """
-    # Verify user exists
-    user_service.get_by_id(user_id)
-    badges = trophy_service.get_user_badges(user_id)
-    return jsonify(badges)
 
 
 @users_bp.route("/users/me/games/", methods=["GET"])

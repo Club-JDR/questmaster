@@ -1,5 +1,6 @@
 """Tests for QuickSearchService: the header's search over names."""
 
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from core.services.quick_search import QuickSearchService
@@ -46,21 +47,33 @@ class TestQuickSearchService:
         assert [e.id for e in result.events] == [event.id]
         assert [t.id for t in result.trophies] == [trophy.id]
 
-    def test_drafts_are_the_viewers_own_and_badges_need_the_permission(
+    def test_drafts_are_the_viewers_own_and_badges_are_for_everyone(
         self, db_session, gm_user, regular_user
     ):
         term = _term()
         own = GameFactory(db_session, name=f"{term} a", gm_id=gm_user.id, status="draft")
         GameFactory(db_session, name=f"{term} b", gm_id=regular_user.id, status="draft")
-        TrophyFactory(db_session, name=f"Badge {term}")
+        trophy = TrophyFactory(db_session, name=f"Badge {term}")
         gm_user.is_admin = False
         gm_user.permissions = set()
 
         result = QuickSearchService().search(term, gm_user)
 
         assert [g.id for g in result.games] == [own.id]
-        assert result.trophies == []
-        assert QuickSearchService().search(term, None).games == []
+        assert [t.id for t in result.trophies] == [trophy.id]
+        anonymous = QuickSearchService().search(term, None)
+        assert anonymous.games == []
+        assert [t.id for t in anonymous.trophies] == [trophy.id]
+
+    def test_members_need_a_login_and_to_still_be_in_the_club(self, db_session, regular_user):
+        term = _term()
+        member = UserFactory(db_session, name=f"Membre {term}")
+        UserFactory(db_session, name=f"Parti {term}", not_player_as_of=datetime.now(UTC))
+
+        assert [u.id for u in QuickSearchService().search(term, regular_user).members] == [
+            member.id
+        ]
+        assert QuickSearchService().search(term, None).members == []
 
     def test_gms_need_a_published_game(self, db_session):
         term = _term()

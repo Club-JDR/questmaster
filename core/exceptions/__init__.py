@@ -7,6 +7,7 @@ from core.exceptions.base import (
     UnauthorizedError,
 )
 from core.exceptions.business import (
+    DuplicateKudosError,
     DuplicateRegistrationError,
     GameClosedError,
     GameError,
@@ -39,6 +40,7 @@ __all__ = [
     "GameClosedError",
     "GamePostingBlockedError",
     "GameNotBranchableError",
+    "DuplicateKudosError",
     "DuplicateRegistrationError",
     "SessionConflictError",
     "PastDateError",

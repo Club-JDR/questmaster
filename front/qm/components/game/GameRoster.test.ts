@@ -28,6 +28,7 @@ function mountRoster(props: Partial<{ game: GamePage; canManage: boolean; error:
   return mount(GameRoster, {
     props: { game: game(), canManage: true, busy: false, locked: false, error: "", remove, add, ...props },
     attachTo: document.body,
+    global: { stubs: { RouterLink: { props: ["to"], template: "<a :href=\"to\"><slot /></a>" } } },
   });
 }
 type Roster = ReturnType<typeof mountRoster>;

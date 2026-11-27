@@ -255,6 +255,37 @@ class GameRepository(BaseRepository[Game]):
             .all()
         )
 
+    def find_shared_played(self, user_a: str, user_b: str, before: datetime) -> list[Game]:
+        """The non-draft games two members took part in together, with a session before a time.
+
+        Taking part is running the game or being registered on it; the session
+        makes it a game they actually played (a sign-up alone is not enough).
+
+        Args:
+            user_a: One member's ID.
+            user_b: The other's.
+            before: A session must have started before this instant.
+
+        Returns:
+            Those games, latest first, their sessions loaded.
+        """
+
+        def takes_part(user_id: str):
+            return or_(Game.gm_id == user_id, Game.players.any(User.id == user_id))
+
+        return (
+            self.session.query(Game)
+            .options(subqueryload(Game.sessions))
+            .filter(
+                Game.status != GAME_STATUS_DRAFT,
+                takes_part(user_a),
+                takes_part(user_b),
+                Game.sessions.any(GameSession.start < before),
+            )
+            .order_by(Game.date.desc())
+            .all()
+        )
+
     def find_by_viewer_with_relations(self, user_id: str) -> list[Game]:
         """Return all games a user follows as a viewer, with stats relations eager-loaded.
 

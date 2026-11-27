@@ -7,6 +7,7 @@ from core.exceptions import (
     DatabaseError,
     DiscordAPIError,
     DiscordError,
+    DuplicateKudosError,
     DuplicateRegistrationError,
     GameClosedError,
     GameError,
@@ -42,6 +43,7 @@ CONTRACT = [
     (GamePostingBlockedError, "GAME_POSTING_BLOCKED", 403, {"user_id": "u1"}),
     (GameNotBranchableError, "GAME_NOT_BRANCHABLE", 409, {"game_id": 1}),
     (DuplicateRegistrationError, "DUPLICATE_REGISTRATION", 409, {"game_id": 1, "user_id": "u1"}),
+    (DuplicateKudosError, "KUDOS_ALREADY_GIVEN", 409, {}),
     (SessionConflictError, "SESSION_CONFLICT", 409, {"game_id": 1}),
     (
         ScheduleConflictError,

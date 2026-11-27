@@ -10,6 +10,7 @@ from .game_event import GameEvent
 from .game_session import GameSession
 from .game_viewer import GameViewer
 from .infraction import Infraction
+from .kudos import Kudos
 from .media import Media
 from .page import Page
 from .permission_grant import PermissionGrant
@@ -35,6 +36,7 @@ __all__ = [
     "GameSession",
     "GameViewer",
     "Infraction",
+    "Kudos",
     "Media",
     "Page",
     "PermissionGrant",

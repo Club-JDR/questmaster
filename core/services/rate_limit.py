@@ -43,6 +43,8 @@ AUTH_LIMIT = RateLimit("auth", 20, timedelta(minutes=1))
 ALERT_LIMIT = RateLimit("alert", 5, timedelta(minutes=10))
 #: Messages to a game's players, per sender.
 NOTIFY_LIMIT = RateLimit("notify", 10, timedelta(minutes=10))
+#: Kudos left (or rewritten), per member.
+KUDOS_LIMIT = RateLimit("kudos", 20, timedelta(minutes=10))
 #: Failed Discord setups tried again, per member, whatever the game.
 SETUP_RETRY_LIMIT = RateLimit("setup-retry", 5, timedelta(hours=1))
 

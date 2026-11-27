@@ -183,3 +183,13 @@ class ResourceInUseError(QuestMasterError):
         if resource_id is not None:
             details["resource_id"] = resource_id
         super().__init__(message, details=details, **kwargs)
+
+
+class DuplicateKudosError(QuestMasterError):
+    """The giver already left this member a kudos for this game."""
+
+    http_status = 409
+
+    def __init__(self, message: str, **kwargs):
+        kwargs.setdefault("code", "KUDOS_ALREADY_GIVEN")
+        super().__init__(message, **kwargs)

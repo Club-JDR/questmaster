@@ -122,40 +122,6 @@ class TestSearchUsers:
         mock_service.search.assert_called_once_with("some", limit=10)
 
 
-class TestGetUserBadges:
-    """Tests for GET /api/v1/users/<user_id>/badges/."""
-
-    @patch("qm.api.users.trophy_service")
-    @patch("qm.api.users.user_service")
-    def test_returns_badges(
-        self, mock_user_service, mock_trophy_service, api_client, auth_headers_user
-    ):
-        """Returns list of badges for a user."""
-        mock_user_service.get_by_id.return_value = MagicMock()
-        mock_trophy_service.get_user_badges.return_value = [
-            {"name": "One-shot Player", "icon": "os.png", "quantity": 5},
-            {"name": "Campaign Player", "icon": "camp.png", "quantity": 3},
-        ]
-
-        response = api_client.get(
-            "/api/v1/users/123456789012345678/badges/", headers=auth_headers_user
-        )
-        assert response.status_code == 200
-        data = response.get_json()
-        assert len(data) == 2
-        assert data[0]["name"] == "One-shot Player"
-        assert data[0]["quantity"] == 5
-
-    @patch("qm.api.users.user_service")
-    def test_user_not_found(self, mock_service, api_client, auth_headers_user):
-        """Returns 404 when user does not exist."""
-        mock_service.get_by_id.side_effect = NotFoundError(
-            "User not found", resource_type="User", resource_id="999"
-        )
-        response = api_client.get("/api/v1/users/999/badges/", headers=auth_headers_user)
-        assert response.status_code == 404
-
-
 def _search_result(*games):
     """A stand-in for ``GameService.search``'s paginated result."""
     result = MagicMock()

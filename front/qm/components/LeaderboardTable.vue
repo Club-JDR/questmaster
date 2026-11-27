@@ -1,8 +1,11 @@
 <script setup lang="ts">
 /** One top-10 table. */
 import { computed, useId } from "vue";
+import { RouterLink } from "vue-router";
 
 import type { Schemas } from "@shared/api/client";
+
+import { memberPath } from "../members";
 
 const SIZE = 10;
 
@@ -41,7 +44,9 @@ const padding = computed(() =>
           <tbody>
             <tr v-for="(entry, index) in entries" :key="entry.user.id">
               <td>{{ index + 1 }}</td>
-              <td>{{ entry.user.name }}</td>
+              <td>
+                <RouterLink :to="memberPath(entry.user.id)" class="link link-hover">{{ entry.user.name }}</RouterLink>
+              </td>
               <td>{{ entry.count }}</td>
             </tr>
             <tr v-for="rank in padding" :key="`empty-${rank}`" class="text-base-content/70">

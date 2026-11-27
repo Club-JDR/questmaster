@@ -1,0 +1,63 @@
+/**
+ * Member profiles (`/membres/<id>/`, one's own at `/profil/`): their address,
+ * their sections (`?onglet=`) and the French wording of the kudos' refusals.
+ */
+
+import type { LocationQuery } from "vue-router";
+
+import { actionError } from "./gameDetails";
+
+/** A member's profile page. */
+export function memberPath(id: string): string {
+  return `/membres/${id}/`;
+}
+
+export type ProfileSection =
+  | "parties"
+  | "envies"
+  | "remerciements"
+  | "badges"
+  | "statistiques"
+  | "entourage";
+
+export interface SectionTab {
+  id: ProfileSection;
+  label: string;
+  icon: string;
+}
+
+/** The profile's sections, menu order; the first one is the default. */
+export const PROFILE_SECTIONS: readonly SectionTab[] = [
+  { id: "parties", label: "Parties en cours", icon: "ph-dice-five" },
+  { id: "envies", label: "Envies de jeu", icon: "ph-heart" },
+  { id: "remerciements", label: "Remerciements", icon: "ph-thumbs-up" },
+  { id: "badges", label: "Badges", icon: "ph-trophy" },
+  { id: "statistiques", label: "Statistiques", icon: "ph-chart-pie-slice" },
+  { id: "entourage", label: "Entourage", icon: "ph-users-three" },
+];
+
+/** The section a query asks for, the first one when it names none. */
+export function sectionFrom(query: LocationQuery): ProfileSection {
+  const asked = query.onglet;
+  return PROFILE_SECTIONS.find((tab) => tab.id === asked)?.id ?? "parties";
+}
+
+/** A section's query: the page's, `onglet` left out for the first one. */
+export function sectionQuery(query: LocationQuery, section: ProfileSection): LocationQuery {
+  const { onglet: _dropped, ...rest } = query;
+  return section === "parties" ? rest : { ...rest, onglet: section };
+}
+
+/** The most characters of a kudos' message (the API checks it too). */
+export const KUDOS_MESSAGE_MAX = 280;
+
+/** A kudos write's failure, in French. */
+export function kudosError(error: unknown, fallback: string): string {
+  return actionError(error, fallback, {
+    NOT_TABLEMATE: "Vous n'avez pas encore joué cette partie ensemble.",
+    KUDOS_ALREADY_GIVEN: "Vous avez déjà laissé un pouce pour cette partie.",
+    SELF_KUDOS: "Vous ne pouvez pas vous laisser un pouce.",
+    MESSAGE_TOO_LONG: `Le message dépasse ${KUDOS_MESSAGE_MAX} caractères.`,
+    RATE_LIMITED: "Trop de pouces d'un coup : réessayez dans quelques minutes.",
+  });
+}

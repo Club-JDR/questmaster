@@ -4,8 +4,9 @@
  * - Nothing typed: the running events, the member's saved searches, quick
  *   filters of the game list, a few pages and actions.
  * - A word: the games by name, then the events, systems and GMs of that name as
- *   filters of the list (`GET /search/`), badges for who manages them, pages,
- *   actions and admin sections.
+ *   filters of the list (`GET /search/`), members (their profile), badges (the
+ *   leaderboard; their edit page for who manages them), pages, actions and admin
+ *   sections.
  * - `clé:valeur`: the game list's filters, completed as in its own search;
  *   Enter opens the list with them. A filter here starts a new search.
  */
@@ -16,6 +17,7 @@ import { suggest } from "@shared/search/suggest";
 
 import { visibleGroups } from "./admin/sections";
 import { eventColors, type EventColors } from "./eventColors";
+import { memberPath } from "./members";
 import { filtersToQuery, searchToFilters } from "./games";
 import { buildMenus, isAllowed, mayPost, showsAdmin } from "./navigation";
 import { searchHref, type SavedSearch } from "./savedSearches";
@@ -67,7 +69,7 @@ const STATUS_LABELS: Record<string, string> = {
 const PAGE_WORDS: Record<string, string> = {
   "/": "accueil agenda",
   "/annonces/": "parties liste",
-  "/badges/": "trophées",
+  "/profil/": "moi badges trophées remerciements pouces entourage",
   "/badges/classement/": "trophées leaderboard",
   "/calendrier/": "agenda sessions",
   "/stats/": "chiffres",
@@ -101,7 +103,12 @@ export function pagesFor(user: User | null, siteUrl: string): Page[] {
       }
     }
   }
-  if (user) pages.push({ label: "Mes préférences", icon: "ph-sliders-horizontal", to: "/preferences/" });
+  if (user) {
+    pages.push(
+      { label: "Mon profil", icon: "ph-user-circle", to: "/profil/" },
+      { label: "Mes préférences", icon: "ph-sliders-horizontal", to: "/preferences/" },
+    );
+  }
   return pages;
 }
 
@@ -190,7 +197,7 @@ function emptyItems(ctx: PaletteContext): PaletteItem[] {
     );
   }
   const pages = pagesFor(ctx.user, ctx.siteUrl)
-    .filter((page) => ["/", "/calendrier/", "/stats/", "/badges/", "/badges/classement/"].includes(page.to))
+    .filter((page) => ["/", "/calendrier/", "/stats/", "/profil/", "/badges/classement/"].includes(page.to))
     .map((page, index) => pageItem(page, index));
   return [
     ...ctx.events.filter((event) => event.active).map((event) => eventItem(event, "Événement en cours")),
@@ -245,7 +252,7 @@ function listItem(input: string, ctx: PaletteContext): PaletteItem | null {
   };
 }
 
-function hitItems(hits: Schemas["QuickSearch"]): PaletteItem[] {
+function hitItems(hits: Schemas["QuickSearch"], user: User | null): PaletteItem[] {
   const games = hits.games.map(
     (game): PaletteItem => ({
       id: `game-${game.slug}`,
@@ -274,15 +281,27 @@ function hitItems(hits: Schemas["QuickSearch"]): PaletteItem[] {
       action: { kind: "go" as const, to: listHref({ gm: gm.name }) },
     })),
   ];
+  const members = hits.members.map((member) => ({
+    id: `member-${member.id}`,
+    group: "Membres",
+    label: member.name,
+    sub: "Voir son profil",
+    icon: "ph-user-circle",
+    action: { kind: "go" as const, to: memberPath(member.id) },
+  }));
+  const manages = Boolean(user?.is_admin || user?.permissions.includes("trophy.manage"));
   const badges = hits.trophies.map((trophy) => ({
     id: `trophy-${trophy.id}`,
     group: "Badges",
     label: trophy.name,
-    sub: "Modifier le badge (admin)",
+    sub: manages ? "Modifier le badge (admin)" : "Voir le classement",
     icon: "ph-trophy",
-    action: { kind: "go" as const, to: `/admin/trophies/${trophy.id}/edit` },
+    action: {
+      kind: "go" as const,
+      to: manages ? `/admin/trophies/${trophy.id}/edit` : "/badges/classement/",
+    },
   }));
-  return [...games, ...filters, ...badges];
+  return [...games, ...filters, ...members, ...badges];
 }
 
 function namedItems(word: string, ctx: PaletteContext): PaletteItem[] {
@@ -329,7 +348,7 @@ export function paletteItems(input: string, ctx: PaletteContext): PaletteItem[] 
   if (list) items.push(list);
   const word = fold(parsed.text);
   if (!parsed.clauses.length && word.length >= 2) {
-    if (ctx.hits) items.push(...hitItems(ctx.hits));
+    if (ctx.hits) items.push(...hitItems(ctx.hits, ctx.user));
     items.push(...namedItems(word, ctx));
   }
   return groupInOrder(items);

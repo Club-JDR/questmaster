@@ -62,7 +62,9 @@ included). Alone: `npx playwright test -c e2e --project discord --no-deps`.
 `chromium` runs every scenario but the Discord ones. The journeys tagged `@smoke`
 (`test("…", { tag: "@smoke" }, …)`) run again in `phone` (Pixel 7), `firefox` and `webkit`
 (Safari's engine): tag a journey there only if it can run in parallel with itself (unique
-names, nothing shared it changes). `discord` runs last (see above), on its own.
+names, nothing shared it changes). `kudos` (`kudos.spec.ts`) runs after them, alone: the thumbs-up
+it leaves shows the GM a toast on every page, which would cover what the GM's scenarios click.
+`discord` runs last (see above), on its own.
 Locally, 4 workers: more starve the stack and tests chaining accessibility checks time out.
 
 ## Slash commands and the scheduler

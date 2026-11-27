@@ -8,7 +8,6 @@
           "id": "infoMenu",
           "label": "Informations",
           "entries": [
-            ["link", "Badges", "/badges/", false],
             ["link", "Classement", "/badges/classement/", true],
             ["link", "Calendrier", "/calendrier/", true],
             ["link", "Statistiques", "/stats/", true],
@@ -41,7 +40,6 @@
           "id": "infoMenu",
           "label": "Informations",
           "entries": [
-            ["link", "Badges", "/badges/", true],
             ["link", "Classement", "/badges/classement/", true],
             ["link", "Calendrier", "/calendrier/", true],
             ["link", "Statistiques", "/stats/", true],
@@ -74,7 +72,6 @@
           "id": "infoMenu",
           "label": "Informations",
           "entries": [
-            ["link", "Badges", "/badges/", true],
             ["link", "Classement", "/badges/classement/", true],
             ["link", "Calendrier", "/calendrier/", true],
             ["link", "Statistiques", "/stats/", true],
@@ -107,7 +104,6 @@
           "id": "infoMenu",
           "label": "Informations",
           "entries": [
-            ["link", "Badges", "/badges/", true],
             ["link", "Classement", "/badges/classement/", true],
             ["link", "Calendrier", "/calendrier/", true],
             ["link", "Statistiques", "/stats/", true],

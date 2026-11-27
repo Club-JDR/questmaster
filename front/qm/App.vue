@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /** The page shell: backdrop, skip link, header, main, footer. */
-import { onBeforeUnmount, ref } from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount, ref } from "vue";
 import { useRouter } from "vue-router";
 
+import { useSession } from "@shared/composables/useSession";
 import { frontConfig } from "@shared/config";
 
 import AdminShell from "./components/admin/AdminShell.vue";
@@ -14,7 +15,15 @@ import PageLoadError from "./components/PageLoadError.vue";
 import UnsavedDialog from "./components/UnsavedDialog.vue";
 import ViewAsBanner from "./components/ViewAsBanner.vue";
 
+// Out of the first load: only members with unseen kudos get it.
+const KudosToasts = defineAsyncComponent(() => import("./components/KudosToasts.vue"));
+
 const config = frontConfig();
+const { session } = useSession();
+/** Not while an admin views the site as the member: their toasts stay theirs. */
+const kudosWaiting = computed(
+  () => !session.user?.impersonator && (session.user?.unseen_kudos ?? 0) > 0,
+);
 const announcement = ref("");
 
 // The page whose code could not be loaded, until another one is reached.
@@ -53,6 +62,7 @@ defineExpose({ announce });
   <EventBanner />
   <ViewAsBanner />
   <FlashMessages />
+  <KudosToasts v-if="kudosWaiting" />
   <main id="main-content" tabindex="-1" class="container mx-auto p-4 min-h-screen">
     <PageLoadError v-if="failedPage" :target="failedPage" />
     <RouterView v-else v-slot="{ Component, route }">

@@ -2213,15 +2213,49 @@ components:
     NetworkPerson:
       type: object
       description: Someone the caller played with, and in how many games
-      required: [name, avatar, "n"]
+      required: [id, name, avatar, "n"]
       properties:
+        id:
+          type: string
         name:
           type: string
         avatar:
           type: string
         "n":
           type: integer
-      example: {name: Jadow, avatar: "https://cdn.discordapp.com/avatars/1/abc.png", "n": 4}
+      example:
+        id: "234567890123456789"
+        name: Jadow
+        avatar: "https://cdn.discordapp.com/avatars/1/abc.png"
+        "n": 4
+
+    NetworkLink:
+      type: object
+      description: >-
+        One of the member's strongest ties, for the profile's network graph (at most 12):
+        `gm` games this person ran with the member as a player, `mine` games the member
+        ran with them as a player, `mate` games they both played in.
+      required: [id, name, avatar, gm, mine, mate]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        avatar:
+          type: string
+        gm:
+          type: integer
+        mine:
+          type: integer
+        mate:
+          type: integer
+      example:
+        id: "234567890123456789"
+        name: Jadow
+        avatar: /static/img/avatar.webp
+        gm: 2
+        mine: 0
+        mate: 1
 
     DashboardStats:
       type: object
@@ -2241,9 +2275,14 @@ components:
         - rythme
         - top_systems
         - network
+        - since
       properties:
         period:
           $ref: "#/components/schemas/StatsPeriod"
+        since:
+          type: [string, "null"]
+          format: date-time
+          description: When the member's first session started (all-time), null before any
         play_hours_total:
           type: integer
         play_hours_gm:
@@ -2272,7 +2311,7 @@ components:
               $ref: "#/components/schemas/StatsRankedByBasis"
         network:
           type: object
-          required: [gm_count, player_count, gms, players]
+          required: [gm_count, player_count, gms, players, links]
           properties:
             gm_count:
               type: integer
@@ -2286,8 +2325,13 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/NetworkPerson"
+            links:
+              type: array
+              items:
+                $ref: "#/components/schemas/NetworkLink"
       example:
         period: {key: all, description: depuis le début, bucket: year, start: null, end: null}
+        since: "2024-03-08T19:30:00+00:00"
         play_hours_total: 42
         play_hours_gm: 12
         play_hours_player: 30
@@ -2313,8 +2357,17 @@ components:
         network:
           gm_count: 1
           player_count: 1
-          gms: [{name: Notsag, avatar: /static/img/default-avatar.png, "n": 3}]
-          players: [{name: Jadow, avatar: /static/img/default-avatar.png, "n": 2}]
+          gms:
+            - {id: "123456789012345678", name: Notsag, avatar: /static/img/default-avatar.png, "n": 3}
+          players:
+            - {id: "234567890123456789", name: Jadow, avatar: /static/img/default-avatar.png, "n": 2}
+          links:
+            - id: "123456789012345678"
+              name: Notsag
+              avatar: /static/img/default-avatar.png
+              gm: 3
+              mine: 0
+              mate: 0
 
     StatsRankedByBasis:
       type: object
@@ -2383,7 +2436,8 @@ components:
               sessions: [{name: L'Appel de Cthulhu, "n": 1}]
               parties: [{name: L'Appel de Cthulhu, "n": 1}]
             gm: {sessions: [], parties: []}
-          network: {gm_count: 1, player_count: 0, gms: [], players: []}
+          network: {gm_count: 1, player_count: 0, gms: [], players: [], links: []}
+          since: "2026-01-04T19:00:00+00:00"
 
     PublicUser:
       type: object
@@ -3048,7 +3102,7 @@ components:
 
     QuickSearch:
       type: object
-      required: [games, gms, systems, events, trophies]
+      required: [games, gms, members, systems, events, trophies]
       properties:
         games:
           type: array
@@ -3081,6 +3135,11 @@ components:
                 type: string
               name:
                 type: string
+        members:
+          type: array
+          description: Members by name, their profile behind them (logged-in callers only)
+          items:
+            $ref: "#/components/schemas/PublicUser"
         systems:
           type: array
           items:
@@ -3131,6 +3190,7 @@ components:
             system: Alien
             gm: Alex
         gms: []
+        members: []
         systems: [{id: 4, name: Alien}]
         events: []
         trophies: []
@@ -3206,8 +3266,11 @@ components:
       allOf:
         - $ref: "#/components/schemas/User"
         - type: object
-          required: [impersonator]
+          required: [impersonator, unseen_kudos]
           properties:
+            unseen_kudos:
+              type: integer
+              description: Kudos whose toast the member has not dismissed yet
             impersonator:
               type: [object, "null"]
               required: [id, name]
@@ -3228,6 +3291,7 @@ components:
         is_player: true
         permissions: []
         impersonator: {id: "234567890123456789", name: Notsag}
+        unseen_kudos: 2
 
     TokenResponse:
       type: object
@@ -3291,6 +3355,260 @@ components:
       example:
         status: ok
         last_beat: "2026-11-27T10:15:05+00:00"
+
+    GameRef:
+      type: object
+      required: [id, name, slug]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        slug:
+          type: string
+      example: {id: 42, name: La Nuit des Masques, slug: la-nuit-des-masques-notsag}
+
+    Kudos:
+      type: object
+      description: >-
+        A thumbs-up a table-mate left a member for a game played together, maybe with a
+        plain-text message. `hidden`/`reported`: the receiver hid or reported it.
+      required: [id, giver, receiver_id, game, message, created_at, hidden, reported]
+      properties:
+        id:
+          type: integer
+        giver:
+          $ref: "#/components/schemas/PublicUser"
+        receiver_id:
+          type: string
+        game:
+          description: Null once the game is deleted
+          oneOf:
+            - $ref: "#/components/schemas/GameRef"
+            - type: "null"
+        message:
+          type: [string, "null"]
+        created_at:
+          type: string
+          format: date-time
+        hidden:
+          type: boolean
+        reported:
+          type: boolean
+      example:
+        id: 7
+        giver: {id: "123456789012345678", name: Alice, avatar: /static/img/avatar.webp}
+        receiver_id: "234567890123456789"
+        game: {id: 42, name: La Nuit des Masques, slug: la-nuit-des-masques-notsag}
+        message: Merci pour cette soirée !
+        created_at: "2026-11-26T21:30:00+00:00"
+        hidden: false
+        reported: false
+
+    KudosInput:
+      type: object
+      required: [game_id]
+      properties:
+        game_id:
+          type: integer
+          description: A game both played (a session already started)
+        message:
+          type: [string, "null"]
+          maxLength: 280
+      example: {game_id: 42, message: Merci pour cette soirée !}
+
+    KudosUpdate:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: [string, "null"]
+          maxLength: 280
+          description: Null or empty for a thumb alone
+      example: {message: Merci encore !}
+
+    KudosReport:
+      type: object
+      properties:
+        reason:
+          type: [string, "null"]
+          maxLength: 1000
+      example: {reason: Ce message est déplacé.}
+
+    UnseenKudos:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          description: At most 20, newest first
+          items:
+            $ref: "#/components/schemas/Kudos"
+        total:
+          type: integer
+      example: {items: [], total: 0}
+
+    ProfileSystem:
+      type: object
+      required: [id, name, note]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        note:
+          type: [string, "null"]
+      example: {id: 4, name: Alien, note: surtout en one-shot}
+
+    MemberProfile:
+      type: object
+      description: >-
+        What the dashboard shows of a member (no agenda), for the members. `together` is
+        null on one's own profile; `interests.availability` is the member's own only.
+      required:
+        [user, former, since, interests, games, badges, kudos, stats, together, can_moderate]
+      properties:
+        user:
+          allOf:
+            - $ref: "#/components/schemas/PublicUser"
+            - type: object
+              required: [is_gm]
+              properties:
+                is_gm:
+                  type: boolean
+        former:
+          type: boolean
+          description: The member left the club (lost the player role)
+        since:
+          type: [string, "null"]
+          format: date-time
+          description: Their first session
+        interests:
+          type: object
+          required: [systems, ambiences, vtts, availability]
+          properties:
+            systems:
+              type: object
+              required: [player, gm]
+              properties:
+                player:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/ProfileSystem"
+                gm:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/ProfileSystem"
+            ambiences:
+              type: array
+              items:
+                type: string
+                enum: [chill, serious, comic, epic]
+            vtts:
+              type: array
+              items:
+                type: object
+                required: [id, name]
+                properties:
+                  id:
+                    type: integer
+                  name:
+                    type: string
+            availability:
+              type: [array, "null"]
+              items:
+                $ref: "#/components/schemas/AvailabilityWindow"
+        games:
+          type: object
+          description: Open and closed games (at most 24 each)
+          required: [player, gm]
+          properties:
+            player:
+              type: array
+              items:
+                $ref: "#/components/schemas/GameCard"
+            gm:
+              type: array
+              items:
+                $ref: "#/components/schemas/GameCard"
+        badges:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserBadge"
+        kudos:
+          type: object
+          required: [count, with_message, latest]
+          properties:
+            count:
+              type: integer
+            with_message:
+              type: integer
+              description: Kudos with a message the member did not hide
+            latest:
+              type: array
+              description: The 5 latest (hidden ones for the member only)
+              items:
+                $ref: "#/components/schemas/Kudos"
+        stats:
+          $ref: "#/components/schemas/DashboardStats"
+        together:
+          type: [object, "null"]
+          required: [games, sessions, shared_games, given]
+          properties:
+            games:
+              type: integer
+              description: Games the viewer and the member played together
+            sessions:
+              type: integer
+            shared_games:
+              type: array
+              description: The games the viewer may thank the member for
+              items:
+                $ref: "#/components/schemas/GameRef"
+            given:
+              type: array
+              description: The kudos the viewer already left the member
+              items:
+                $ref: "#/components/schemas/Kudos"
+        can_moderate:
+          type: boolean
+          description: The viewer may delete any kudos (`moderation.manage`)
+      example:
+        user: {id: "234567890123456789", name: Jadow, avatar: /static/img/avatar.webp, is_gm: true}
+        former: false
+        since: "2024-03-08T19:30:00+00:00"
+        interests:
+          systems: {player: [{id: 4, name: Alien, note: null}], gm: []}
+          ambiences: [epic]
+          vtts: [{id: 1, name: Foundry VTT}]
+          availability: null
+        games: {player: [], gm: []}
+        badges: [{name: Joueur·euse de one-shot, icon: /static/img/trophies/oneshot.webp, quantity: 12}]
+        kudos: {count: 0, with_message: 0, latest: []}
+        stats:
+          period: {key: all, description: depuis le début, bucket: year, start: null, end: null}
+          since: null
+          play_hours_total: 0
+          play_hours_gm: 0
+          play_hours_player: 0
+          badges: 0
+          games_count: 0
+          sessions_count: 0
+          role: {sessions: 0, parties: 0}
+          type: {sessions: 0, parties: 0}
+          rythme:
+            labels: []
+            sessions: []
+            parties: []
+            by_type:
+              sessions: {oneshot: [], campaign: []}
+              parties: {oneshot: [], campaign: []}
+          top_systems:
+            player: {sessions: [], parties: []}
+            gm: {sessions: [], parties: []}
+          network: {gm_count: 0, player_count: 0, gms: [], players: [], links: []}
+        together: {games: 1, sessions: 3, shared_games: [], given: []}
+        can_moderate: false
 
     PaginatedResponse:
       type: object
@@ -4935,9 +5253,12 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
-  /users/{userId}/badges/:
+  /users/{userId}/profile/:
     get:
-      summary: Get user badges
+      summary: A member's profile (members only)
+      description: >-
+        Interests, current games, badges, kudos, statistics of a period and network. The
+        availability is the member's own only.
       tags: [Users]
       parameters:
         - in: path
@@ -4945,17 +5266,258 @@ paths:
           required: true
           schema:
             type: string
+        - in: query
+          name: period
+          schema:
+            type: string
+            enum: [month, year, all]
       responses:
         "200":
-          description: List of user badges
+          description: The profile
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/UserBadge"
+                $ref: "#/components/schemas/MemberProfile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
-          description: User not found
+          $ref: "#/components/responses/NotFound"
+
+  /users/{userId}/kudos/:
+    get:
+      summary: A member's kudos, newest first
+      description: The ones they hid are listed to themselves only.
+      tags: [Users]
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: page
+          schema:
+            type: integer
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Paginated kudos
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Kudos"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      summary: Leave a member a kudos
+      description: >-
+        For a game both played (a session already started): else 403 `NOT_TABLEMATE`; once
+        per game (409 `KUDOS_ALREADY_GIVEN`); never to oneself (400 `SELF_KUDOS`); a message
+        of 280 characters at most (400 `MESSAGE_TOO_LONG`).
+      tags: [Users]
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KudosInput"
+      responses:
+        "201":
+          description: The kudos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Kudos"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Already left for this game (`KUDOS_ALREADY_GIVEN`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /kudos/{kudosId}/:
+    patch:
+      summary: Rewrite the message of a kudos I left
+      tags: [Users]
+      parameters:
+        - in: path
+          name: kudosId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KudosUpdate"
+      responses:
+        "200":
+          description: The kudos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Kudos"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      summary: Withdraw a kudos I left (or remove any, with `moderation.manage`)
+      tags: [Users]
+      parameters:
+        - in: path
+          name: kudosId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /kudos/{kudosId}/hide/:
+    post:
+      summary: Hide a kudos from my profile (the thumb still counts)
+      tags: [Users]
+      parameters:
+        - in: path
+          name: kudosId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The kudos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Kudos"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /kudos/{kudosId}/show/:
+    post:
+      summary: Show a kudos I hid on my profile again
+      tags: [Users]
+      parameters:
+        - in: path
+          name: kudosId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The kudos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Kudos"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /kudos/{kudosId}/report/:
+    post:
+      summary: Report a kudos I received to the admins
+      description: Posted to the admins' Discord channel; the kudos is hidden at once.
+      tags: [Users]
+      parameters:
+        - in: path
+          name: kudosId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KudosReport"
+      responses:
+        "200":
+          description: The kudos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Kudos"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /kudos/{kudosId}/seen/:
+    post:
+      summary: Dismiss a kudos' toast
+      description: Nothing is recorded while an admin views the site as the member.
+      tags: [Users]
+      parameters:
+        - in: path
+          name: kudosId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Dismissed
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /users/me/kudos/unseen/:
+    get:
+      summary: My kudos whose toast is still to show
+      tags: [Users]
+      responses:
+        "200":
+          description: Newest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnseenKudos"
+
+  /users/me/kudos/seen/:
+    post:
+      summary: Dismiss every waiting toast of my kudos
+      tags: [Users]
+      responses:
+        "200":
+          description: How many were dismissed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [dismissed]
+                properties:
+                  dismissed:
+                    type: integer
+              example: {dismissed: 3}
 
   /users/search/:
     get:

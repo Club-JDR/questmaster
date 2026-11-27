@@ -122,6 +122,28 @@ class UserRepository(BaseRepository[User]):
             .all()
         )
 
+    def find_members_by_name(self, term: str, limit: int) -> list[User]:
+        """The current members whose stored name contains a term (their profile is found so).
+
+        Args:
+            term: Part of the name (case-insensitive).
+            limit: Most users returned.
+
+        Returns:
+            Up to ``limit`` users still in the club, by name.
+        """
+        return (
+            self.session.query(User)
+            .filter(
+                User.id != FORMER_MEMBER_ID,
+                User.not_player_as_of.is_(None),
+                User.name.icontains(term, autoescape=True),
+            )
+            .order_by(User.name)
+            .limit(limit)
+            .all()
+        )
+
     def get_inactive_users(self) -> list[User]:
         """Retrieve all users marked as inactive.
 

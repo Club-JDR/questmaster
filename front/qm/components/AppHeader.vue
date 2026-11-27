@@ -110,6 +110,11 @@ async function leave(): Promise<void> {
         >
           <li class="menu-title">{{ user.name }}</li>
           <li>
+            <RouterLink id="profileLink" to="/profil/"
+              ><i class="ph ph-user-circle" aria-hidden="true"></i> Mon profil</RouterLink
+            >
+          </li>
+          <li>
             <RouterLink id="preferencesLink" to="/preferences/"
               ><i class="ph ph-sliders-horizontal" aria-hidden="true"></i> Mes préférences</RouterLink
             >

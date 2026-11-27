@@ -10,6 +10,7 @@ import { RouterLink } from "vue-router";
 import { formatCardDate, hexColor, textColorOn } from "@shared/format";
 
 import { FREQUENCIES, STATUS_PILLS, systemStatsLines, type GamePage } from "../../gameDetails";
+import { memberPath } from "../../members";
 import SystemStatsTip from "./SystemStatsTip.vue";
 
 const props = defineProps<{ game: GamePage }>();
@@ -109,14 +110,14 @@ const gmLines = computed(() => systemStatsLines(props.game.system_stats.gm));
           <!-- DaisyUI shows a tooltip when a descendant has :focus-visible, so the
                tabindex sits on the inner element, not on .tooltip itself. -->
           <div class="tooltip">
-            <div class="flex items-center gap-2" tabindex="0">
+            <RouterLink :to="memberPath(game.gm.id)" class="flex items-center gap-2 hover:underline">
               <div class="w-6 h-6 rounded-full overflow-hidden ring-1 ring-white/30 shrink-0">
                 <img :src="game.gm.avatar" alt="" class="w-full h-full object-cover" />
               </div>
               <span class="font-semibold text-white">
                 <span class="sr-only">MJ :</span> {{ game.gm.name }}
               </span>
-            </div>
+            </RouterLink>
             <SystemStatsTip :system-name="game.system.name" :lines="gmLines" align="start" />
           </div>
 

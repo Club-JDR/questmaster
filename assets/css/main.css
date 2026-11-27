@@ -134,6 +134,22 @@
   color: var(--color-secondary-content);
 }
 
+/* A DaisyUI `stat` as the club's tiles: one centred column, its figure (a
+   stat-icon) above, then the value, the title and the description, in markup
+   order. DaisyUI puts the figure in a second column, far from the text. */
+@utility stat-stacked {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+
+  & > .stat-figure {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: center;
+    margin-bottom: 0.25rem;
+  }
+}
+
 /* Role variants (same fixed hues as color-campaign / color-oneshot): MJ blue,
    joueur·euse green. Nuit icon on either fill ≥ 5.6:1. */
 @utility stat-icon-campaign {

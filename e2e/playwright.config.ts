@@ -36,21 +36,29 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testIgnore: ["site/**", "discord.spec.ts"],
+      testIgnore: ["site/**", "discord.spec.ts", "kudos.spec.ts"],
       use: { ...devices["Desktop Chrome"] },
     },
     // The key journeys (tagged @smoke) again, on a phone and in the other engines.
     ...SMOKE.map(([name, device]) => ({
       name,
       grep: /@smoke/,
-      testIgnore: ["site/**", "discord.spec.ts"],
+      testIgnore: ["site/**", "discord.spec.ts", "kudos.spec.ts"],
       use: { ...devices[device] },
     })),
+    {
+      // After the others: the GM's kudos toast would cover what their scenarios click.
+      name: "kudos",
+      testMatch: "kudos.spec.ts",
+      dependencies: ["chromium", ...SMOKE.map(([name]) => name)],
+      fullyParallel: false,
+      use: { ...devices["Desktop Chrome"] },
+    },
     {
       // After the others: draining the outbox also runs the tasks they leave in it.
       name: "discord",
       testMatch: "discord.spec.ts",
-      dependencies: ["chromium", ...SMOKE.map(([name]) => name)],
+      dependencies: ["chromium", "kudos", ...SMOKE.map(([name]) => name)],
       fullyParallel: false, // one outbox, one Discord
       use: { ...devices["Desktop Chrome"] },
     },

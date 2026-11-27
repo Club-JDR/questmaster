@@ -23,6 +23,7 @@ from config.constants import (
     GAME_TYPE_CAMPAIGN,
     GAME_TYPE_ONESHOT,
     GAME_TYPES,
+    PROFILE_NETWORK_LINKS,
     RESTRICTION_LABELS,
     STATS_CLUB_CACHE_TIMEOUT,
     STATS_PERIOD_DEFAULT,
@@ -41,6 +42,16 @@ from core.utils.stats_period import StatsPeriod, resolve_period, validate_period
 from core.utils.timezone import now_utc, to_local
 
 logger = logging.getLogger(__name__)
+
+#: Bumped when the shape of a member's memoised stats changes (v2: network ids and
+#: links, ``since``), so entries cached by the previous code are never served.
+STATS_CACHE_SHAPE = 2
+
+
+def _shaped(name: str) -> str:
+    """The memoised function's cache name, with the shape of what it returns."""
+    return f"{name}.v{STATS_CACHE_SHAPE}"
+
 
 ROLE_GM = "MJ"
 ROLE_PLAYER = "Joueur·euse"
@@ -132,6 +143,24 @@ class StatsService:
             "stats": data["stats"],
         }
 
+    def get_member_stats(self, user_id: str, period: str = STATS_PERIOD_DEFAULT) -> dict:
+        """Return a member's statistics for a period, for their profile (no agenda).
+
+        Shares the dashboard's memoised aggregation: another member's agenda is
+        never served, only the statistics.
+
+        Args:
+            user_id: Discord user ID.
+            period: Statistics period key (one of ``STATS_PERIODS``).
+
+        Returns:
+            The dashboard's ``stats`` dict (see :meth:`get_dashboard_stats`).
+
+        Raises:
+            ValidationError: If ``period`` is not a known period.
+        """
+        return self._compute_data(user_id, validate_period(period))["stats"]
+
     def get_club_stats(
         self,
         period: str = STATS_PERIOD_DEFAULT,
@@ -219,7 +248,7 @@ class StatsService:
         """
         cache.delete_memoized(cls._compute_data)
 
-    @cache.memoize(timeout=DASHBOARD_STATS_CACHE_TIMEOUT)
+    @cache.memoize(timeout=DASHBOARD_STATS_CACHE_TIMEOUT, make_name=_shaped)
     def _compute_data(self, user_id: str, period: str) -> dict:
         now = now_utc()
         gm_games = self.repo.find_by_gm_with_relations(user_id)
@@ -337,7 +366,14 @@ class StatsService:
                 "gm": self._top_systems(gm_games),
             },
             "network": self._network(user_id, all_gm_games, all_player_games),
+            "since": self._first_session(all_gm_games + all_player_games),
         }
+
+    @staticmethod
+    def _first_session(games) -> str | None:
+        """When the first session of any of these games started (ISO), or None."""
+        starts = [s.start for g in games for s in g.sessions]
+        return min(starts).isoformat() if starts else None
 
     @staticmethod
     def _iter_with_role(gm_games, player_games, viewer_games=()):
@@ -636,12 +672,56 @@ class StatsService:
             "player_count": len(mate_counter),
             "gms": self._people(gm_counter, gm_meta),
             "players": self._people(mate_counter, mate_meta),
+            "links": self._links(user_id, gm_games, player_games),
+        }
+
+    @classmethod
+    def _links(cls, user_id, gm_games, player_games) -> list[dict]:
+        """The member's strongest ties, each by kind, for the profile's network graph.
+
+        ``gm``: games this person ran with the member as a player; ``mine``: games
+        the member ran with them as a player; ``mate``: games they both played in.
+        """
+        counts: dict[str, Counter] = {}
+        meta = {}
+
+        def tie(person, kind):
+            if person is None or person.id in (user_id, FORMER_MEMBER_ID):
+                return
+            counts.setdefault(person.id, Counter())[kind] += 1
+            meta[person.id] = person
+
+        for g in gm_games:
+            for p in g.players:
+                tie(p, "mine")
+        for g in player_games:
+            tie(g.gm, "gm")
+            for p in g.players:
+                tie(p, "mate")
+        strongest = sorted(counts, key=lambda uid: (-sum(counts[uid].values()), meta[uid].name))
+        return [
+            {
+                **cls._person(meta[uid]),
+                "gm": counts[uid]["gm"],
+                "mine": counts[uid]["mine"],
+                "mate": counts[uid]["mate"],
+            }
+            for uid in strongest[:PROFILE_NETWORK_LINKS]
+        ]
+
+    @staticmethod
+    def _person(user) -> dict:
+        return {
+            "id": user.id,
+            "name": user.name,
+            "avatar": getattr(user, "avatar", DEFAULT_AVATAR),
         }
 
     @staticmethod
     def _people(counter, meta) -> list[dict]:
         return [
             {
+                "id": uid,
                 "name": meta[uid].name,
                 "avatar": getattr(meta[uid], "avatar", DEFAULT_AVATAR),
                 "n": n,

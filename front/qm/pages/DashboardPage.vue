@@ -90,7 +90,8 @@ useAutoRefresh(mine.refresh, {
       <i class="ph ph-gauge" aria-hidden="true"></i> Tableau de bord
     </h1>
     <p v-if="session.user" class="text-center text-base-content/70 mb-6">
-      Bonjour {{ session.user.name }} 👋
+      Bonjour {{ session.user.name }} 👋 ·
+      <RouterLink to="/profil/" class="link link-primary">Voir mon profil</RouterLink>
     </p>
     <div v-else class="mb-6"></div>
 

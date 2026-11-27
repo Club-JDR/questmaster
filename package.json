@@ -30,6 +30,7 @@
     "@playwright/test": "^1.65.1",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.5",
+    "@types/d3-force": "3.0.10",
     "@types/node": "^26.6.10",
     "@vitejs/plugin-vue": "^6.0.11",
     "@vitest/coverage-v8": "^5.1.2",
@@ -52,10 +53,16 @@
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "^5.3.0",
     "@fontsource/bebas-neue": "^5.3.0",
+    "d3-force": "3.0.0",
     "easymde": "^2.21.0",
     "fullcalendar": "^7.1.5",
     "temporal-polyfill": "^1.0.8",
     "vue": "^3.5.46",
     "vue-router": "^5.5.1"
+  },
+  "overrides": {
+    "d3-dispatch": "3.0.1",
+    "d3-quadtree": "3.0.1",
+    "d3-timer": "3.0.1"
   }
 }

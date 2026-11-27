@@ -33,6 +33,7 @@ def _quick_search_json(result: QuickSearchResult) -> dict:
             for game in result.games
         ],
         "gms": [{"id": user.id, "name": user.name} for user in result.gms],
+        "members": [user.to_public_dict() for user in result.members],
         "systems": [{"id": system.id, "name": system.name} for system in result.systems],
         "events": [
             {
@@ -54,9 +55,9 @@ def _quick_search_json(result: QuickSearchResult) -> dict:
 @search_bp.route("/search/", methods=["GET"])
 @api_login_optional
 def quick_search():
-    """Match a term against games, GMs, systems, events and badges (the header's search).
+    """Match a term against games, GMs, members, systems, events and badges (the header's search).
 
-    Public; a token adds the caller's drafts and, with ``trophy.manage``, the badges.
+    Public; a token adds the caller's drafts and the members (their profile is members only).
 
     Query parameters:
         q: The term (2 characters at least, else every list is empty).

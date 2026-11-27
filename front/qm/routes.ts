@@ -8,6 +8,7 @@ import type { RouteRecordRaw } from "vue-router";
 
 const GamesPage = () => import("./pages/GamesPage.vue");
 const GameFormPage = () => import("./pages/GameFormPage.vue");
+const ProfilePage = () => import("./pages/ProfilePage.vue");
 const SystemFormPage = () => import("./pages/admin/SystemFormPage.vue");
 const VttFormPage = () => import("./pages/admin/VttFormPage.vue");
 const SpecialEventFormPage = () => import("./pages/admin/SpecialEventFormPage.vue");
@@ -67,10 +68,27 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Mes préférences", requiresAuth: true },
   },
   {
+    path: "/profil/",
+    name: "my-profile",
+    component: ProfilePage,
+    meta: { title: "Mon profil", requiresAuth: true },
+  },
+  {
+    path: "/membres/:id(\\d+)/",
+    name: "member",
+    component: ProfilePage,
+    // Replaced by the member's name once loaded.
+    meta: { title: "Profil", requiresAuth: true },
+  },
+  // The badges page became the profile (old Discord links: `?user_id=`).
+  {
     path: "/badges/",
-    name: "badges",
-    component: () => import("./pages/BadgesPage.vue"),
-    meta: { title: "Badges", requiresAuth: true },
+    redirect: (to) => {
+      // A redirect keeps the query: `user_id` goes, it is in the path now.
+      const { user_id: id, ...query } = to.query;
+      const path = typeof id === "string" && /^\d+$/.test(id) ? `/membres/${id}/` : "/profil/";
+      return { path, query };
+    },
   },
   {
     path: "/badges/classement/",
