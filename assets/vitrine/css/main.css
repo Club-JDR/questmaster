@@ -190,6 +190,60 @@ svg.ico {
   text-align: center;
 }
 
+/* Cookie banner (CookieBanner.vue): fixed at the bottom, its height padding
+   the page and the scroll while it shows (set by the component). */
+html {
+  scroll-padding-bottom: var(--bandeau-cookies, 0px);
+}
+
+.page {
+  padding-bottom: var(--bandeau-cookies, 0px);
+}
+
+.bandeau-cookies {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 70;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 24px;
+  padding: 16px var(--gouttiere);
+  border-top: 1px solid var(--trait);
+  background: var(--cj-nuit);
+  box-shadow: var(--ombre-panneau);
+  font-size: 15px;
+  line-height: 1.5;
+
+  &:focus-visible {
+    outline-offset: -3px;
+  }
+}
+
+.bandeau-cookies-texte {
+  flex: 1 1 32rem;
+  max-width: 48rem;
+
+  & p {
+    margin: 0;
+  }
+
+  & p + p {
+    margin-top: 4px;
+  }
+
+  & a {
+    text-decoration: underline;
+  }
+}
+
+.bandeau-cookies-boutons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
 /* ── Hero ────────────────────────────────────────────────────────────────── */
 
 .heros {
@@ -993,9 +1047,15 @@ svg.ico {
     gap: 4px 22px;
   }
 
-  & nav a {
+  & nav a,
+  & nav button {
     padding: 6px 0;
     color: var(--cj-ivoire);
+  }
+
+  & nav button {
+    font: inherit;
+    cursor: pointer;
   }
 
   & p {

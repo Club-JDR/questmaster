@@ -1,13 +1,15 @@
 <script setup lang="ts">
 /**
  * What frames every page: fixed illustration, skip link,
- * club header (transparent over the hero, menu at the end), footer, and the
- * live region announcing client-side page changes (plugins/route-a11y).
+ * cookie banner, club header (transparent over the hero, menu at the end),
+ * footer (with "Gérer les cookies"), and the live region announcing
+ * client-side page changes (plugins/route-a11y).
  */
 import ClubHeader from "@shared/components/ClubHeader.vue";
 
 const layout = await useSiteLayout();
 const route = useRoute();
+const consent = useConsent();
 const year = new Date().getFullYear();
 
 // A preview (signed admin link) says so on every screen.
@@ -33,6 +35,7 @@ watch(
       class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] btn btn-primary btn-sm"
       >Aller au contenu</a
     >
+    <ClientOnly><CookieBanner /></ClientOnly>
     <p v-if="apercu" class="bandeau-apercu" role="status">
       Aperçu : ce contenu n'est peut-être pas encore publié. Ce lien expire au bout d'une heure.
     </p>
@@ -86,6 +89,11 @@ watch(
         <NuxtLink class="link" to="/mentions-legales/">Mentions légales</NuxtLink>
         <NuxtLink class="link" to="/confidentialite/">Confidentialité</NuxtLink>
         <NuxtLink class="link" to="/accessibilite/">Accessibilité</NuxtLink>
+        <ClientOnly v-if="consent.enabled">
+          <button type="button" class="link" @click="consent.reopened.value = true">
+            Gérer les cookies
+          </button>
+        </ClientOnly>
         <a class="link" href="mailto:contact@club-jdr.fr">contact@club-jdr.fr</a>
       </nav>
       <p>Club JDR, association loi 1901 · © {{ year }}</p>

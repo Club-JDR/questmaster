@@ -38,6 +38,9 @@ export default defineNuxtConfig({
     public: {
       // Canonical and sharing URLs (NUXT_PUBLIC_SITE_URL).
       siteUrl: "https://club-jdr.fr",
+      // GA4 measurement id (NUXT_PUBLIC_GA_ID, `G-…`): empty, no banner and no tag.
+      // Loaded only after the visitor accepts (plugins/analytics.client.ts).
+      gaId: "",
     },
   },
 

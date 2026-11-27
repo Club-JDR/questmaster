@@ -52,6 +52,8 @@ services:
       - "127.0.0.1:8102:3000"
     environment:
       - NUXT_PUBLIC_SITE_URL=http://localhost:8102
+      # A fake id: the consent scenarios intercept Google's tag (e2e/site/consent.spec.ts).
+      - NUXT_PUBLIC_GA_ID=G-E2E0000000
   back:
     build:
       context: .

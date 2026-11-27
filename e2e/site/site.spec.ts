@@ -6,6 +6,12 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
 import { expectAccessible } from "../fixtures";
+import { SITE_URL } from "./playwright.config";
+
+// The cookie banner has its own scenarios (consent.spec.ts): answered here.
+test.beforeEach(async ({ context }) => {
+  await context.addCookies([{ name: "cj_cookies", value: "refuse", url: SITE_URL }]);
+});
 
 interface MenuItem {
   path: string;

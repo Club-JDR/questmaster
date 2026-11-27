@@ -44,6 +44,13 @@ read-only) lets the site serve it (`server/routes/media/`, WebP and PDF only).
   new-tab clicks left to the browser).
 - Accessibility: route changes move focus to `main h1` and announce the page
   (`plugins/route-a11y.client.ts`); `SiteLink` marks a link current only when told so.
+- Audience: GA4 only after the visitor accepts the cookie banner (CNIL). `CookieBanner.vue`
+  (client-only, fixed at the bottom, "Refuser" styled as "Accepter", reopened by the footer's
+  "Gérer les cookies"), `useConsent` (cookie `cj_cookies`, six months),
+  `plugins/analytics.client.ts` + `utils/analytics.ts` (Consent Mode v2, everything denied by
+  default, analytics alone granted, GA cookies 13 months, deleted on withdrawal). Off without
+  `NUXT_PUBLIC_GA_ID` (`GA_MEASUREMENT_ID` in production's `.env`). The CSP has no `script-src`;
+  adding one must allow `www.googletagmanager.com` and `connect-src` `*.google-analytics.com`.
 - Server routes: `/sitemap.xml`, `/robots.txt`, `/healthz`. A page path without its trailing
   slash is redirected (301) to it (`server/middleware/trailing-slash.ts`).
 

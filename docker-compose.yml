@@ -123,6 +123,8 @@ services:
       - NUXT_API_BASE=http://back:8000/api/v1
       - NUXT_PUBLIC_SITE_URL=${SITE_BASE_URL:-https://club-jdr.fr}
       - NUXT_MEDIA_ROOT=/srv/media
+      # GA4 measurement id (G-…), loaded only after consent; empty: no banner, no tag.
+      - NUXT_PUBLIC_GA_ID=${GA_MEASUREMENT_ID:-}
     depends_on:
       back:
         condition: service_healthy
