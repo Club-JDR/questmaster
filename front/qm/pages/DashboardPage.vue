@@ -1,14 +1,16 @@
 <script setup lang="ts">
 /**
  * The dashboard (`/`): for members, "Mon agenda" and "Mes
- * statistiques" (`?period=`); for everyone, the open games, refreshed every
- * 10 s unless stopped; the rest when going back to the tab.
+ * statistiques" (`?period=`); for everyone, the open games, refreshed as games
+ * change (every 10 s without the live updates) unless stopped; the rest when going
+ * back to the tab.
  */
 import { computed, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
 import { apiGet } from "@shared/api/client";
 import { useAutoRefresh } from "@shared/composables/useAutoRefresh";
+import { useLiveUpdates } from "@shared/composables/useLiveUpdates";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
 
@@ -59,7 +61,12 @@ const allLink = computed(() => {
 });
 
 // Live refresh of the open games (other members register, GMs post).
-const { enabled, state: refreshState } = useAutoRefresh(openGames.refresh, {
+const {
+  enabled,
+  state: refreshState,
+  live,
+} = useLiveUpdates(openGames.refresh, {
+  topic: () => ({ list: "games" }),
   everyMs: REFRESH_MS,
   ready: () => openGames.state.value === "ready",
 });
@@ -137,7 +144,7 @@ useAutoRefresh(mine.refresh, {
       >
         <i class="ph ph-megaphone" aria-hidden="true"></i> Annonces ouvertes
       </h2>
-      <AutoRefreshSwitch v-model="enabled" :state="refreshState" :every-ms="REFRESH_MS" />
+      <AutoRefreshSwitch v-model="enabled" :state="refreshState" :every-ms="REFRESH_MS" :live="live" />
       <GameCardGrid :games="openGames.data.value?.items ?? null" />
       <div class="text-center mt-4">
         <RouterLink to="/annonces/" class="btn btn-sm btn-ghost" data-tour="dashboard-all-games">

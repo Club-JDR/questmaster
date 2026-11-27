@@ -1,7 +1,8 @@
 # Local development and tests, on top of the production file. `up` starts what the
 # native processes need: db, redis (both reachable from the host), the scheduler and
-# pgAdmin. The API and the fronts run natively (`uv run flask run --debug`,
-# `npm run dev`, `npm run dev:site`).
+# pgAdmin, and the live updates (`events`, on 5001 where `npm run dev` sends them). The
+# API and the fronts run natively (`uv run flask run --debug`, `npm run dev`,
+# `npm run dev:site`).
 #
 # Once, in .env: COMPOSE_PATH_SEPARATOR=: and
 # COMPOSE_FILE=docker-compose.yml:docker-compose.dev.yml, then plain `docker compose`.
@@ -15,6 +16,14 @@ services:
     build:
       context: .
       target: back
+  # Runs the image, like the scheduler: `docker compose up -d --build events` after
+  # changing asgi_events.py (or stop it and run `uv run uvicorn asgi_events:app --port 5001`).
+  events:
+    build:
+      context: .
+      target: back
+    ports:
+      - "127.0.0.1:5001:8000"
   front:
     profiles: [ "full" ]
     build:

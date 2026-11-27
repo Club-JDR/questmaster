@@ -83,7 +83,7 @@ Both apps use the same stack (Tailwind v4 + DaisyUI v5) and share, besides the t
 
 ### Vue front (`front/`)
 
-QuestMaster's pages are a [Vue 3](https://vuejs.org/) + TypeScript front that only talks to the REST API (`/api/v1/`), served by the `front` container (nginx, `docker/front/`): the static build for every page path, `/api/` and `/discord/` passed to `back` (one origin, no CORS), `/config.json` for the deployment's values (version, public site URL).
+QuestMaster's pages are a [Vue 3](https://vuejs.org/) + TypeScript front that only talks to the REST API (`/api/v1/`), served by the `front` container (nginx, `docker/front/`): the static build for every page path, `/api/` and `/discord/` passed to `back` (one origin, no CORS), `/api/v1/events/` (live game updates, server-sent events) to `events`, `/config.json` for the deployment's values (version, public site URL).
 
 ```text
 front/

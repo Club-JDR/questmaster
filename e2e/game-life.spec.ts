@@ -3,7 +3,7 @@
  * a sign-up refused for a double-booked evening, a spectator, a clone, a
  * one-shot branched off a campaign with its players carried over, a draft
  * deleted, a campaign archived with its badges; sessions refused then
- * scheduled, a sign-up seen on coming back to the tab, an admin editing a GM's
+ * scheduled, a sign-up seen on coming back to the tab (live updates off), an admin editing a GM's
  * game and its roster, a session added to an agenda. Each works on its own game
  * (`lifeGames`, reset by each seed); what it creates is named `E2E Annonce …`
  * and deleted by the seed. The Discord side of these is in discord.spec.ts.
@@ -243,6 +243,8 @@ test.describe("a GM's sessions", () => {
     test.slow(); // the sign-up button waits 10 seconds
     const { lifeGames, player } = seed();
     const { slug } = lifeGames.watched;
+    // Without the live updates (e2e/live-updates.spec.ts has them): as when `events` is down.
+    await page.route("**/api/v1/events/**", (route) => route.fulfill({ status: 503, body: "" }));
     await openGame(page, slug);
     const roster = page.getByRole("region", { name: "Joueur·euses" });
     await expect(roster).not.toContainText(player.name);

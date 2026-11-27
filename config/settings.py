@@ -162,6 +162,9 @@ class Settings:
     PROXY_HOPS = int(os.environ.get("QM_PROXY_HOPS", "1"))
     # See core/services/rate_limit.py.
     RATE_LIMITS_ENABLED = os.environ.get("QM_RATE_LIMITS", "1") == "1"
+    # Live game updates published on Redis after each commit (see
+    # core/services/live_updates.py); off, the pages poll as before.
+    LIVE_UPDATES_ENABLED = os.environ.get("QM_LIVE_UPDATES", "1") == "1"
 
     # JWT settings
     # Derived from FLASK_AUTH_SECRET when unset (see ``secret_for``).

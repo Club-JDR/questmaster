@@ -14,13 +14,15 @@ RUN npm run build
 
 # QuestMaster's Vue front (questmaster.club-jdr.fr), static. Image:
 # ghcr.io/club-jdr/questmaster-front. Serves every page path, and passes /api/ and
-# /discord/ to the `back` container (API_UPSTREAM).
+# /discord/ to the `back` container (API_UPSTREAM), /api/v1/events/ to `events`
+# (EVENTS_UPSTREAM).
 FROM nginxinc/nginx-unprivileged:1.31-alpine AS front
 ENV API_UPSTREAM=http://back:8000 \
+  EVENTS_UPSTREAM=http://events:8000 \
   SITE_BASE_URL=https://club-jdr.fr \
   QM_VERSION=dev \
   NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
-  NGINX_ENVSUBST_FILTER="^(API_UPSTREAM|SITE_BASE_URL|QM_VERSION|NGINX_LOCAL_RESOLVERS)$"
+  NGINX_ENVSUBST_FILTER="^(API_UPSTREAM|EVENTS_UPSTREAM|SITE_BASE_URL|QM_VERSION|NGINX_LOCAL_RESOLVERS)$"
 COPY docker/front/default.conf.template /etc/nginx/templates/default.conf.template
 COPY docker/front/security_headers.conf /etc/nginx/security_headers.conf
 COPY --from=front-builder /app/front/qm/dist/ /usr/share/nginx/html/
@@ -76,10 +78,11 @@ COPY --chmod=555 config ./config
 COPY --chmod=555 core/ ./core
 
 # QuestMaster's API: owns migrations, scheduler, CLI and bot. No page, no static file.
+# The same image runs the live updates (asgi_events.py, the `events` container).
 FROM common AS base
 COPY --chmod=555 migrations/ ./migrations
 COPY --chmod=555 qm/ ./qm
-COPY --chmod=555 wsgi_qm.py ./
+COPY --chmod=555 wsgi_qm.py asgi_events.py ./
 COPY --chmod=555 scheduler_entrypoint.py ./
 
 FROM base AS back-test

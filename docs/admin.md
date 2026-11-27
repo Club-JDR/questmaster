@@ -384,6 +384,20 @@ DB fix that bypassed a service's own invalidation, or during debugging. Backed b
 dispatch table as `flask clear-cache` (`POST /api/v1/settings/cache/clear/`) — see [CLI Commands](architecture/cli.md#clear-cache-targets)
 for what each target clears.
 
+## Live updates
+
+A published game's page, the full game list and the dashboard's open games follow
+registrations, roster, session and status changes as they happen, the Discord channel's
+creation included ("Actualisation automatique : en direct" on their switch). Each commit that
+touches a published game publishes a signal on Redis; the `events` container passes it on
+to the open pages as server-sent events, and each page reloads its data through the API.
+
+Nothing to configure. When `events` or Redis is down the pages go back to polling (every
+10 seconds on the lists, while the Discord channel is created on a game page, and on going
+back to the tab) and show no error; they try the stream again every half-minute or so.
+`/api/v1/events/health/` tells whether Redis is followed and how many streams are open.
+A visitor who stops the automatic refresh (WCAG 2.2.2) gets no live update either.
+
 ## Inactive members
 
 A daily job deletes the data of the members inactive for **three years**, as the privacy page says. Activity is

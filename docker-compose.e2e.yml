@@ -27,12 +27,21 @@ services:
     # Read by the scenarios (e2e/discord.ts).
     ports:
       - "127.0.0.1:8101:8200"
+  # Live updates (e2e/live-updates.spec.ts): the stack's own Redis.
+  events:
+    build:
+      context: .
+      target: back
   front:
     build:
       context: .
       target: front
     ports: !override
       - "127.0.0.1:8100:8080"
+    # Production starts without it (the pages poll); the scenarios need it up.
+    depends_on:
+      events:
+        condition: service_healthy
   # The public site (e2e/site/, `SITE_URL=http://localhost:8102 npm run test:e2e:site`), on
   # the content the seed publishes.
   site:

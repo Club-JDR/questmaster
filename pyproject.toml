@@ -30,6 +30,8 @@ dependencies = [
     "markdown-it-py[linkify]==4.3.0",
     "nh3==0.3.8",
     "Pillow==13.0.0",
+    "starlette==1.10.0",
+    "uvicorn==0.54.0",
 ]
 
 [project.optional-dependencies]

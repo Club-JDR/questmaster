@@ -1,20 +1,26 @@
 <script setup lang="ts">
-/** Stop or start a page's background refresh, and what it is doing (`StaleToast.vue` announces its failures). */
+/**
+ * Stop or start a page's background refresh, and what it is doing (`StaleToast.vue`
+ * announces its failures); `live`: the page follows the changes as they happen.
+ */
 import { computed } from "vue";
 
 import type { AutoRefreshState } from "@shared/composables/useAutoRefresh";
 
-const props = defineProps<{ state: AutoRefreshState; everyMs: number }>();
+/** No `everyMs`: without the live updates, only when going back to the tab. */
+const props = defineProps<{ state: AutoRefreshState; everyMs?: number; live?: boolean }>();
 const enabled = defineModel<boolean>({ required: true });
 
 const TEXTS = {
   off: "arrêtée",
-  held: "en attente, vous êtes sur la liste",
+  held: "en attente, le temps de votre saisie",
   failing: "connexion perdue",
 };
-const text = computed(() =>
-  props.state === "on" ? `toutes les ${props.everyMs / 1000} secondes` : TEXTS[props.state],
-);
+const text = computed(() => {
+  if (props.state !== "on") return TEXTS[props.state];
+  if (props.live) return "en direct";
+  return props.everyMs ? `toutes les ${props.everyMs / 1000} secondes` : "au retour sur l'onglet";
+});
 </script>
 
 <template>

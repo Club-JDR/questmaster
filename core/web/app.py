@@ -21,6 +21,7 @@ from core.models.user import (
     set_profile_lookup,
     take_missing_profiles,
 )
+from core.services.live_updates import register_live_updates
 
 # Extra room above MEDIA_MAX_UPLOAD_BYTES on upload routes for the multipart
 # framing and the other form fields.
@@ -32,7 +33,7 @@ def create_base_app(import_name: str, upload_endpoints: frozenset[str] = frozens
 
     Fails fast on missing environment variables, loads ``Settings``,
     configures logging, tags every request with an ``X-Trace-ID``, sets up the
-    database and the cache, and trusts the TLS-terminating reverse proxy's
+    database, the cache and the live updates, and trusts the TLS-terminating reverse proxy's
     headers. No static files nor templates: the fronts serve their own.
 
     Args:
@@ -81,6 +82,8 @@ def create_base_app(import_name: str, upload_endpoints: frozenset[str] = frozens
 
     db.init_app(app)
     cache.init_app(app)
+    # Committed game changes reach the open pages (asgi_events.py).
+    register_live_updates(db.session)
 
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=app.config["PROXY_HOPS"], x_proto=1, x_host=1)
     return app

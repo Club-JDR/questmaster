@@ -14,10 +14,18 @@ export interface AutoRefresh {
   /** The visitor's switch. */
   enabled: Ref<boolean>;
   state: Readonly<Ref<AutoRefreshState>>;
+  /**
+   * Something changed (a live update): refresh as soon as allowed, after the one
+   * running if any. Ignored while stopped or in a hidden tab (shown again, it refreshes).
+   */
+  poke: () => void;
+  /** The period changed: wait the new one from now. */
+  reschedule: () => void;
 }
 
 export interface AutoRefreshOptions {
-  everyMs: number;
+  /** The period, which may change (`reschedule` applies it at once). */
+  everyMs: number | (() => number);
   /** False: only when going back to the tab, which the switch does not stop. */
   periodic?: () => boolean;
   /** Whether a change now would move what the visitor is pointing at. */
@@ -66,7 +74,10 @@ export function useAutoRefresh(
   let failures = 0;
   let running = false;
   let due = false; // back on the tab, not refreshed yet
+  let again = false; // poked during a refresh
   let mounted = false;
+
+  const period = (): number => (typeof everyMs === "number" ? everyMs : everyMs());
 
   function allowed(): boolean {
     return enabled.value || !periodic();
@@ -79,8 +90,8 @@ export function useAutoRefresh(
 
   async function tick(): Promise<void> {
     if (running) return;
-    if (!periodic() && !due && !failures) return schedule(everyMs);
-    if (!ready()) return schedule(everyMs);
+    if (!periodic() && !due && !failures) return schedule(period());
+    if (!ready()) return schedule(period());
     if (held()) {
       if (state.value === "on") state.value = "held";
       return schedule(HELD_RETRY_MS);
@@ -93,7 +104,27 @@ export function useAutoRefresh(
     if (ready()) failures = ok ? 0 : failures + 1;
     // Switched off, a refresh may still run (back on the tab): the switch stays "off".
     if (allowed()) state.value = failures ? "failing" : enabled.value ? "on" : "off";
-    schedule(everyMs * Math.min(2 ** failures, MAX_BACKOFF));
+    if (again) {
+      again = false;
+      due = true;
+      return schedule(0);
+    }
+    schedule(period() * Math.min(2 ** failures, MAX_BACKOFF));
+  }
+
+  function poke(): void {
+    if (!mounted || !enabled.value || document.hidden) return;
+    if (running) {
+      again = true;
+      return;
+    }
+    due = true;
+    clearTimeout(timer);
+    void tick();
+  }
+
+  function reschedule(): void {
+    if (!running) schedule(period() * Math.min(2 ** failures, MAX_BACKOFF));
   }
 
   function onVisibility(): void {
@@ -117,7 +148,7 @@ export function useAutoRefresh(
   onMounted(() => {
     mounted = true;
     document.addEventListener("visibilitychange", onVisibility);
-    schedule(everyMs);
+    schedule(period());
   });
   onBeforeUnmount(() => {
     mounted = false;
@@ -125,5 +156,5 @@ export function useAutoRefresh(
     document.removeEventListener("visibilitychange", onVisibility);
   });
 
-  return { enabled, state: readonly(state) };
+  return { enabled, state: readonly(state), poke, reschedule };
 }

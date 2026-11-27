@@ -127,6 +127,8 @@ LIFE_GAMES = {
     "watched": ("e2e-partie-suivie", "E2E Partie suivie", "oneshot", 130),
     "toSchedule": ("e2e-sessions-a-planifier", "E2E Sessions à planifier", "campaign", 140),
     "flaky": ("e2e-reseau-capricieux", "E2E Réseau capricieux", "campaign", 150),
+    # e2e/live-updates.spec.ts: signed up in one browser, seen in another.
+    "live": ("e2e-en-direct", "E2E En direct", "oneshot", 160),
 }
 # The public site's content (e2e/site/): a page in the menu with a sub-page, and a news
 # article, published, back as seeded on each run.

@@ -663,6 +663,103 @@ describe("GamePage", () => {
     expect(wrapper.get('[role="alert"]').text()).toContain("Le salon Discord n'a pas pu être créé.");
   });
 
+  describe("live updates", () => {
+    class FakeStream {
+      static CLOSED = 2;
+      static all: FakeStream[] = [];
+      readyState = 0;
+      onopen: (() => void) | null = null;
+      onmessage: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(public url: string) {
+        FakeStream.all.push(this);
+      }
+      close() {
+        this.readyState = FakeStream.CLOSED;
+      }
+    }
+    const opened = () => FakeStream.all.filter((each) => each.readyState !== FakeStream.CLOSED);
+    function only(): FakeStream {
+      const [stream, ...others] = opened();
+      if (!stream || others.length) throw new Error(`${opened().length} streams open`);
+      return stream;
+    }
+
+    beforeEach(() => {
+      FakeStream.all = [];
+      vi.stubGlobal("EventSource", FakeStream);
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("follows the game, and says who signed up meanwhile, once", async () => {
+      vi.useFakeTimers();
+      login({ id: PLAYER.id });
+      const { wrapper } = await mountAt();
+      const stream = only();
+      expect(stream.url).toBe("/api/v1/events/?game=1");
+      stream.readyState = 1;
+      stream.onopen?.();
+      await flushPromises();
+      expect(wrapper.get('[role="switch"]').attributes("aria-label")).toBe("Actualisation automatique");
+      expect(wrapper.html()).toContain("Actualisation automatique : en direct");
+
+      const ada = { id: "7", name: "Ada", avatar: "/a.webp" };
+      current = gamePage({ players: [PLAYER, ada], player_ids: [PLAYER.id, ada.id] });
+      stream.onmessage?.();
+      await flushPromises();
+
+      const region = wrapper.get('p[aria-live="polite"].sr-only');
+      expect(region.text()).toBe("Ada s'est inscrit·e à la partie.");
+      expect(wrapper.text()).toContain("Ada");
+      stream.onmessage?.(); // nothing new: nothing more said
+      await flushPromises();
+      expect(region.text()).toBe("Ada s'est inscrit·e à la partie.");
+      wrapper.unmount();
+      expect(opened()).toEqual([]);
+    });
+
+    it("waits for the dialog to close", async () => {
+      vi.useFakeTimers();
+      login({ id: PLAYER.id });
+      const { wrapper } = await mountAt();
+      const stream = only();
+      stream.onopen?.();
+      const dialog = document.createElement("dialog");
+      dialog.setAttribute("open", "");
+      document.body.append(dialog);
+      const loads = () => apiGet.mock.calls.filter(([path]) => path === "/games/{slug}/page/").length;
+      const before = loads();
+
+      stream.onmessage?.();
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(loads()).toBe(before);
+      dialog.remove();
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(loads()).toBe(before + 1);
+      wrapper.unmount();
+    });
+
+    it("leaves a draft alone", async () => {
+      login({ id: GM.id, is_gm: true });
+      current = gamePage({ status: "draft", discord_sync: null });
+      const { wrapper } = await mountAt();
+      expect(opened()).toEqual([]);
+      expect(wrapper.find('[role="switch"][aria-label="Actualisation automatique"]').exists()).toBe(
+        false,
+      );
+      wrapper.unmount();
+    });
+  });
+
+  it("stops promising the Discord channel after two minutes", async () => {
+    vi.useFakeTimers();
+    login({ id: GM.id, is_gm: true });
+    current = gamePage({ discord_sync: "pending" });
+    const { wrapper } = await mountAt();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(wrapper.text()).toContain("toujours en cours");
+  });
+
   it("pins a success for a while, held under the pointer, and lets it be closed", async () => {
     vi.useFakeTimers();
     login({ id: GM.id, is_gm: true });

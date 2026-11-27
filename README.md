@@ -44,6 +44,7 @@ config/               # App configuration
   settings.py         #   Flask settings (from environment variables)
   constants.py        #   Enums, Discord settings, pagination, routes
 wsgi_qm.py            # QuestMaster entry point
+asgi_events.py        # Live game updates (server-sent events, `events` container)
 ```
 
 ## Documentation

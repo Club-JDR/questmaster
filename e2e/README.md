@@ -14,7 +14,8 @@ docker compose -f docker-compose.yml -f docker-compose.e2e.yml down -v   # drop 
 ```
 
 The stack (`docker-compose.e2e.yml`) is its own Compose project (`questmaster-e2e`):
-own containers, a fresh database, only the `front` container published (http://localhost:8100: pages, and the API behind it)
+own containers, a fresh database, only the `front` container published (http://localhost:8100: pages, and the API
+and the live updates (`events`, which `front` waits for here) behind it)
 and the public site's (http://localhost:8102),
 so it runs next to the dev stack. Point the suite elsewhere with `E2E_BASE_URL`, and
 change how `flask` commands run with `E2E_FLASK_COMMAND` (default: `docker compose ... exec back

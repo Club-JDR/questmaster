@@ -56,7 +56,8 @@ export interface Seed {
     | "adminEdit"
     | "watched"
     | "toSchedule"
-    | "flaky",
+    | "flaky"
+    | "live",
     { slug: string; name: string }
   >;
 }

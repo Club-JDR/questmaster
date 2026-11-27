@@ -361,3 +361,16 @@ SESSION_LENGTH_MAX = 24
 
 # Widest range the public calendar answers (a month grid shows six weeks at most).
 CALENDAR_RANGE_MAX_DAYS = 62
+
+# Live game updates (server-sent events, asgi_events.py; published by
+# core/services/live_updates.py after a commit). Signals only: {"game": <id>, "rev": <ms>}.
+LIVE_EVENTS_CHANNEL = "QuestMaster:live"
+LIVE_EVENTS_PATH = "/api/v1/events/"
+# A comment on every open stream this often: under the proxies' read timeout, and how
+# soon a closed tab's stream is noticed.
+LIVE_EVENTS_HEARTBEAT_SECONDS = 20
+# Each stream gets its own reconnection delay in this range, so that a restart does not
+# bring every tab back at once.
+LIVE_EVENTS_RETRY_MS = (3_000, 15_000)
+# Open streams per `events` process (one per tab); more are refused (503).
+LIVE_EVENTS_MAX_STREAMS = 1_000

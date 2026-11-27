@@ -37,8 +37,34 @@ services:
     links:
       - db
       - redis
+  # Live game updates (asgi_events.py): server-sent events, fed by Redis. Kept apart
+  # from `back`, whose synchronous workers one open stream would pin. Down (or Redis
+  # down), the pages poll instead. Not published: reached through `front`.
+  events:
+    image: ghcr.io/club-jdr/questmaster:${TAG:-latest}
+    entrypoint:
+      - uvicorn
+      - asgi_events:app
+      - --host=0.0.0.0
+      - --port=8000
+      - --workers=1
+      - --no-access-log
+      - --timeout-graceful-shutdown=5
+    restart: unless-stopped
+    mem_limit: 64m
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8000/api/v1/events/health/" ]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    environment:
+      - REDIS_HOST=redis
+    depends_on:
+      redis:
+        condition: service_healthy
   # QuestMaster's Vue front (front/qm/), static; the stack's entry point. One
-  # origin: /api/ and /discord/ go to `back`.
+  # origin: /api/ and /discord/ go to `back`, /api/v1/events/ to `events`.
   front:
     image: ghcr.io/club-jdr/questmaster-front:${TAG:-latest}
     restart: unless-stopped
@@ -51,6 +77,7 @@ services:
       - "127.0.0.1:8000:8080"
     environment:
       - API_UPSTREAM=http://back:8000
+      - EVENTS_UPSTREAM=http://events:8000
       - QM_VERSION=${TAG:-dev}
       - SITE_BASE_URL=${SITE_BASE_URL:-https://club-jdr.fr}
     depends_on:

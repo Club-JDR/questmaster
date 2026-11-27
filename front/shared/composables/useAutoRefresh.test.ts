@@ -185,4 +185,66 @@ describe("useAutoRefresh", () => {
     expect(refresh).toHaveBeenCalledOnce();
     expect(auto.state.value).toBe("on");
   });
+
+  it("refreshes at once when poked, after the refresh running", async () => {
+    auto.poke();
+    await pass(0);
+    expect(refresh).toHaveBeenCalledOnce();
+
+    let finish: (ok: boolean) => void = () => {};
+    refresh.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    auto.poke();
+    auto.poke();
+    auto.poke();
+    finish(true);
+    await pass(0);
+    expect(refresh).toHaveBeenCalledTimes(3); // the running one, then one more
+    await pass(9);
+    expect(refresh).toHaveBeenCalledTimes(3);
+  });
+
+  it("ignores a poke while stopped, hidden or before its turn, never under the visitor's hands", async () => {
+    auto.enabled.value = false;
+    await nextTick();
+    auto.poke();
+    await pass(0);
+    expect(refresh).not.toHaveBeenCalled();
+    auto.enabled.value = true;
+    await nextTick();
+    await pass(0);
+    refresh.mockClear();
+
+    hidden = true;
+    auto.poke();
+    await pass(0);
+    expect(refresh).not.toHaveBeenCalled();
+    hidden = false;
+
+    held = true;
+    auto.poke();
+    await pass(3);
+    expect(refresh).not.toHaveBeenCalled();
+    held = false;
+    await pass(1);
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("follows a period that changes", async () => {
+    wrapper.unmount();
+    let every = 10_000;
+    wrapper = mount(
+      defineComponent({
+        setup() {
+          auto = useAutoRefresh(refresh, { everyMs: () => every });
+        },
+        template: "<p />",
+      }),
+    );
+    every = 60_000;
+    auto.reschedule();
+    await pass(59);
+    expect(refresh).not.toHaveBeenCalled();
+    await pass(1);
+    expect(refresh).toHaveBeenCalledOnce();
+  });
 });

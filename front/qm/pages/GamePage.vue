@@ -10,8 +10,10 @@
  * Each action calls the API, reloads the page's data and says what happened
  * in a live region; a dialog shows its own errors. Signing up and following show at
  * once on the lists; what is said, and what only players get, waits for the answer.
+ * A published game follows its changes as they happen (`useLiveUpdates`): others'
+ * sign-ups are announced, politely, once.
  */
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from "vue";
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, watch, type Ref } from "vue";
 import { onBeforeRouteUpdate, RouterLink, useRoute, useRouter } from "vue-router";
 
 import { apiGet, apiSend, ApiError, type Schemas } from "@shared/api/client";
@@ -19,11 +21,12 @@ import { pageTitle } from "@shared/a11y";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import PageTour from "@shared/components/PageTour.vue";
 import { useAction } from "@shared/composables/useAction";
-import { useAutoRefresh } from "@shared/composables/useAutoRefresh";
+import { useLiveUpdates } from "@shared/composables/useLiveUpdates";
 import { useOptimistic } from "@shared/composables/useOptimistic";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
 
+import AutoRefreshSwitch from "../components/AutoRefreshSwitch.vue";
 import StaleToast from "../components/StaleToast.vue";
 import ArchiveDialog from "../components/game/ArchiveDialog.vue";
 import BranchRosterDialog from "../components/game/BranchRosterDialog.vue";
@@ -207,16 +210,46 @@ async function act(
 
 const params = computed(() => ({ slug: slug.value }));
 
-// Back on the tab: seats, players and status may have changed. Not while a dialog is open
-// or the announcement edited.
-useAutoRefresh(
+// ── Live updates ───────────────────────────────────────────────────────────
+
+/** Who signed up while the visitor was looking, for screen readers. */
+const arrivals = ref("");
+
+function announceArrivals(before: Set<string> | null, shownSlug: string): void {
+  const data = page.data.value;
+  if (!before || data?.slug !== shownSlug) return;
+  const names = data.players
+    .filter((player) => !before.has(player.id) && player.id !== me.value?.id)
+    .map((player) => player.name);
+  if (!names.length) return;
+  arrivals.value =
+    names.length === 1
+      ? `${names[0]} s'est inscrit·e à la partie.`
+      : `Nouvelles inscriptions : ${names.join(", ")}.`;
+}
+
+// Seats, players, status and the Discord channel change as others act. Live for a
+// published game; otherwise when going back to the tab, and every few seconds while
+// the Discord channel is created. Not while a dialog is open or the announcement edited.
+const {
+  enabled: refreshEnabled,
+  state: refreshState,
+  live,
+} = useLiveUpdates(
   async () => {
+    const shownSlug = slug.value;
+    const before = page.data.value ? new Set(page.data.value.players.map((player) => player.id)) : null;
     await reload();
-    return true;
+    announceArrivals(before, shownSlug);
+    return page.state.value !== "failed";
   },
   {
+    topic: () => {
+      const data = page.data.value;
+      return data && data.slug === slug.value && data.status !== "draft" ? { game: data.id } : null;
+    },
     everyMs: POLL_MS,
-    periodic: () => false,
+    periodic: (isLive) => !isLive && game.value?.discord_sync === "pending",
     ready: () => page.state.value === "ready" && !busy.value,
     held: () => editor.state.value !== "closed" || document.querySelector("dialog[open]") !== null,
   },
@@ -328,24 +361,17 @@ async function saveEdition(): Promise<void> {
   editSwitch.value?.focus();
 }
 
-// ── Discord setup polling ──────────────────────────────────────────────────
+// ── Discord setup ──────────────────────────────────────────────────────────
 
+// Followed by the live updates (or the poll without them); past a while, the page
+// stops promising it.
 const discordGaveUp = ref(false);
-let pollTimer: ReturnType<typeof setTimeout> | undefined;
-let pollStartedAt = 0;
+let giveUpTimer: ReturnType<typeof setTimeout> | undefined;
 
-function schedulePoll(): void {
-  clearTimeout(pollTimer);
-  if (game.value?.discord_sync !== "pending" || document.hidden) return;
-  pollStartedAt ||= Date.now();
-  if (Date.now() - pollStartedAt > GIVE_UP_MS) {
-    discordGaveUp.value = true;
-    return;
-  }
-  pollTimer = setTimeout(async () => {
-    await page.refresh();
-    schedulePoll();
-  }, POLL_MS);
+function stopWaiting(): void {
+  clearTimeout(giveUpTimer);
+  giveUpTimer = undefined;
+  discordGaveUp.value = false;
 }
 watch(
   () => [game.value?.discord_sync, game.value?.slug] as const,
@@ -358,20 +384,14 @@ watch(
         failure.value = "Le salon Discord n'a pas pu être créé.";
       }
     }
-    if (sync === "pending") schedulePoll();
-    else {
-      clearTimeout(pollTimer);
-      pollStartedAt = 0;
-      discordGaveUp.value = false;
+    if (sync !== "pending" || before?.[1] !== shownSlug) stopWaiting();
+    if (sync === "pending" && !giveUpTimer) {
+      giveUpTimer = setTimeout(() => (discordGaveUp.value = true), GIVE_UP_MS);
     }
   },
   { immediate: true },
 );
-onMounted(() => document.addEventListener("visibilitychange", schedulePoll));
-onBeforeUnmount(() => {
-  clearTimeout(pollTimer);
-  document.removeEventListener("visibilitychange", schedulePoll);
-});
+onBeforeUnmount(stopWaiting);
 
 // ── Player actions ─────────────────────────────────────────────────────────
 
@@ -778,6 +798,17 @@ async function carryOver(ids: string[]): Promise<void> {
           <i class="ph ph-x text-lg" aria-hidden="true"></i>
         </button>
       </div>
+
+      <!-- A draft changes only by its GM's hand. -->
+      <div v-if="game.status !== 'draft'" class="mb-4">
+        <AutoRefreshSwitch
+          v-model="refreshEnabled"
+          :state="refreshState"
+          :every-ms="game.discord_sync === 'pending' ? POLL_MS : undefined"
+          :live="live"
+        />
+      </div>
+      <p class="sr-only" aria-live="polite">{{ arrivals }}</p>
 
       <div class="flex flex-col lg:flex-row gap-4">
         <div class="flex-1 min-w-0 space-y-4">

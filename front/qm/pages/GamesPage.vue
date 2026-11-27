@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The game lists: every announcement (`/annonces/`, refreshed
- * every 10 s), a special event's (`/annonces/evenement/<id>/`),
+ * as games change, or every 10 s without the live updates), a special event's (`/annonces/evenement/<id>/`),
  * "Mes annonces" (as GM) and "Mes parties" (as player). Which one comes from
  * the route's `meta.gameList`; the filters live in the query string.
  */
@@ -11,7 +11,7 @@ import { RouterLink, useRoute, useRouter } from "vue-router";
 import { apiGet } from "@shared/api/client";
 import { pageTitle } from "@shared/a11y";
 import LoadStatus from "@shared/components/LoadStatus.vue";
-import { useAutoRefresh } from "@shared/composables/useAutoRefresh";
+import { useLiveUpdates } from "@shared/composables/useLiveUpdates";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
 
@@ -110,7 +110,12 @@ const pagination = computed(() => {
 
 // Live refresh of the full list (other members register, GMs post); the others, when
 // going back to the tab.
-const { enabled, state: refreshState } = useAutoRefresh(games.refresh, {
+const {
+  enabled,
+  state: refreshState,
+  live,
+} = useLiveUpdates(games.refresh, {
+  topic: () => (kind.value === "all" ? { list: "games" } : null),
   everyMs: REFRESH_MS,
   periodic: () => kind.value === "all",
   ready: () => games.state.value === "ready",
@@ -157,6 +162,7 @@ const { enabled, state: refreshState } = useAutoRefresh(games.refresh, {
         class="mt-1"
         :state="refreshState"
         :every-ms="REFRESH_MS"
+        :live="live"
       />
       <LoadStatus
         v-if="games.state.value === 'failed' || games.state.value === 'not-found'"

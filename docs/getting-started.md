@@ -135,7 +135,7 @@ reload on each edit:
 
 | Process | Command | Address |
 | --- | --- | --- |
-| db, redis, scheduler, pgAdmin | `docker compose up -d` | 5432, 6379, pgAdmin on 8001 |
+| db, redis, scheduler, live updates (`events`), pgAdmin | `docker compose up -d` | 5432, 6379, 5001 (behind the front), pgAdmin on 8001 |
 | API | `uv run flask run --debug` | 5000 (behind the front) |
 | QuestMaster's front (Vite) | `npm run dev` | <http://localhost:8000> |
 | Public site (Nuxt) | `npm run dev:site` | <http://localhost:8080> |
@@ -166,8 +166,10 @@ uv run flask db upgrade
 uv run flask seed-trophies
 ```
 
-Then one terminal for each of the last three commands of the table. The scheduler runs its image:
-`docker compose up -d --build scheduler` after changing code it uses.
+Then one terminal for each of the last three commands of the table. The scheduler and `events`
+run their image: `docker compose up -d --build scheduler events` after changing code they use
+(while working on `asgi_events.py`, stop `events` and run `uv run uvicorn asgi_events:app --port 5001`
+instead). Without `events` the pages poll every 10 seconds.
 
 Run the tests:
 
@@ -191,7 +193,7 @@ docker compose --profile full up -d --build
 ```
 
 `front` (nginx) serves the Vue build on <http://localhost:8000> and passes `/api/` and `/discord/` to
-`back`, which runs the migrations at start. The tests also run in a container:
+`back`, which runs the migrations at start, and `/api/v1/events/` to `events`. The tests also run in a container:
 
 ```sh
 docker compose run --rm back-test python -m pytest tests/ -m "not integration"
@@ -215,12 +217,16 @@ from the released images. One container per role, all on one version tag:
 | `front` | `ghcr.io/club-jdr/questmaster-front` | QuestMaster's pages (nginx, port 8080, static) |
 | `back` | `ghcr.io/club-jdr/questmaster` | The API (gunicorn, port 8000); runs the migrations at start |
 | `scheduler` | same as `back`, entrypoint `python scheduler_entrypoint.py` | Background jobs, Discord outbox |
+| `events` | same as `back`, entrypoint `uvicorn asgi_events:app` | Live game updates (server-sent events from Redis, port 8000, 64 MB) |
 | `site` | `ghcr.io/club-jdr/club-jdr-site` | The public site (Node, port 3000) |
 
 The reverse proxy terminates TLS and keeps one origin per site:
 
 - `questmaster.club-jdr.fr`: everything to `front`, which passes `/api/` and `/discord/` to `back`
-  (`API_UPSTREAM`, default `http://back:8000`). The proxy may send these two to `back` itself.
+  (`API_UPSTREAM`, default `http://back:8000`), `/api/v1/events/` to `events` (`EVENTS_UPSTREAM`,
+  default `http://events:8000`). The proxy may send `/api/` and `/discord/` to `back` itself, never
+  `/api/v1/events/`: a long-lived stream, passed unbuffered (the vhost's own location for it), with
+  HTTP/2 on (browsers open 6 HTTP/1.1 connections per host, and each open tab streams on one).
   It must pass the `Host`, set `X-Forwarded-Proto` and `X-Forwarded-For` (the client's address, for the
   rate limits), and accept 10 MB bodies (media uploads). `QM_PROXY_HOPS` on `back` is the number of proxies
   a request goes through: 2 by default (the proxy, then `front`), 1 if the proxy sends `/api/` to `back` itself.
@@ -228,7 +234,7 @@ The reverse proxy terminates TLS and keeps one origin per site:
 
 `front` also reads `QM_VERSION` and `SITE_BASE_URL` (served to the browser as `/config.json`), and
 needs the Docker network's DNS to find `back`. Health checks: `/healthz` (`front`, `site`),
-`/api/v1/health/` (`back`).
+`/api/v1/health/` (`back`), `/api/v1/events/health/` (`events`).
 
 Upgrading from 1.x:
 

@@ -195,6 +195,12 @@ jobs:
           curl -fsS http://localhost:8000/config.json | grep -q siteUrl
           curl -fsS http://localhost:8000/api/v1/health/ > /dev/null
 
+      # Same image as back; front sends it /api/v1/events/ (live game updates).
+      - name: Run live updates
+        run: |
+          docker compose up -d --no-build --wait --wait-timeout 60 events || (docker compose logs events; exit 1)
+          curl -fsS http://localhost:8000/api/v1/events/health/ | grep -q '"redis":true'
+
       - name: Run public site
         run: |
           docker compose up -d site
@@ -325,7 +331,7 @@ jobs:
         run: docker load -i app-image.tar
 
       - name: Start the E2E stack
-        run: $COMPOSE up -d --no-build --wait --wait-timeout 120 front site || ($COMPOSE logs back front site; exit 1)
+        run: $COMPOSE up -d --no-build --wait --wait-timeout 120 front site || ($COMPOSE logs back events front site; exit 1)
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:

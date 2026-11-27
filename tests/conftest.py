@@ -54,6 +54,7 @@ def test_app(request):
     """Create and configure the Flask test application."""
     app = create_app()
     app.config["RATE_LIMITS_ENABLED"] = False  # on where it is tested
+    app.config["LIVE_UPDATES_ENABLED"] = False  # likewise
     with app.app_context():
         _setup_test_database()
         yield app
