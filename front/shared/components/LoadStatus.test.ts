@@ -1,5 +1,5 @@
-import { mount } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
+import { flushPromises, mount } from "@vue/test-utils";
+import { describe, expect, it, vi } from "vitest";
 
 import LoadStatus from "./LoadStatus.vue";
 import type { SkeletonKind } from "./skeleton";
@@ -7,8 +7,11 @@ import type { SkeletonKind } from "./skeleton";
 const KINDS: SkeletonKind[] = ["grid", "table", "boards", "form", "card", "stats", "game", "lines"];
 
 describe("LoadStatus", () => {
-  it.each(KINDS)("draws what is loading (%s), and says it to screen readers only", (skeleton) => {
+  it.each(KINDS)("draws what is loading (%s), and says it to screen readers only", async (skeleton) => {
     const wrapper = mount(LoadStatus, { props: { state: "loading", loading: "Chargement…", skeleton } });
+    // The shapes load apart from the first page (an async component).
+    await vi.dynamicImportSettled();
+    await flushPromises();
     const status = wrapper.get('[role="status"]');
     expect(status.text()).toBe("Chargement…");
     expect(status.classes()).toContain("sr-only");

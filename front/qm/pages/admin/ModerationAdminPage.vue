@@ -9,6 +9,7 @@ import { useRoute, useRouter } from "vue-router";
 
 import { apiGet, apiSend } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonTable from "@shared/components/SkeletonTable.vue";
 import SmartSearch from "@shared/components/SmartSearch.vue";
 import UserTypeahead from "@shared/components/UserTypeahead.vue";
 import { useResource } from "@shared/composables/useResource";
@@ -115,12 +116,12 @@ const deletion = useDeletion(
     @search="filter"
   />
   <AdminActionStatus :status="deletion.status.value" />
-  <LoadStatus
-    :state="infractions.state.value"
-    :skeleton="infractions.data.value ? undefined : 'table'"
-    loading="Chargement des infractions…"
-    failed="Impossible de charger les infractions."
-  />
+  <LoadStatus :state="infractions.state.value" loading="Chargement des infractions…" failed="Impossible de charger les infractions.">
+    <!-- InfractionsTable: compact rows (table-sm), a column per detail. -->
+    <template v-if="!infractions.data.value" #skeleton>
+      <SkeletonTable small :rows="10" :columns="7" />
+    </template>
+  </LoadStatus>
   <template v-if="infractions.data.value">
     <InfractionsTable
       :infractions="infractions.data.value.items"

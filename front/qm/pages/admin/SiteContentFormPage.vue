@@ -11,6 +11,7 @@ import { useRoute, useRouter } from "vue-router";
 
 import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonField from "@shared/components/SkeletonField.vue";
 import { frontConfig } from "@shared/config";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
@@ -206,12 +207,64 @@ async function submit(): Promise<void> {
       <i class="ph ph-arrow-square-out" aria-hidden="true"></i> Voir en ligne <span class="sr-only">(nouvel onglet)</span>
     </a>
   </div>
-  <LoadStatus
-    :state="page.state.value"
-    :skeleton="page.data.value ? undefined : 'form'"
-    :not-found="isPost ? 'Actualité introuvable.' : 'Page introuvable.'"
-    failed="Impossible de charger le contenu."
-  />
+  <LoadStatus :state="page.state.value" :not-found="isPost ? 'Actualité introuvable.' : 'Page introuvable.'" failed="Impossible de charger le contenu.">
+    <!-- The text card (title, address, Markdown body) beside the publication and SEO cards. -->
+    <template v-if="!page.data.value" #skeleton>
+      <div class="grid gap-4 xl:grid-cols-3">
+        <div class="card bg-base-100 xl:col-span-2">
+          <div class="card-body space-y-3">
+            <SkeletonField />
+            <div class="flex flex-col gap-1">
+              <SkeletonField />
+              <span class="block text-xs"><span class="skeleton inline-block align-middle h-3 w-3/4"></span></span>
+            </div>
+            <div class="flex flex-col gap-1">
+              <span class="block text-sm mb-0.5"><span class="skeleton inline-block align-middle h-4 w-32"></span></span>
+              <div class="skeleton h-112 w-full"></div>
+            </div>
+          </div>
+        </div>
+        <div class="space-y-4">
+          <div class="card bg-base-100">
+            <div class="card-body space-y-3">
+              <div class="card-title text-lg"><span class="skeleton inline-block align-middle h-5 w-28"></span></div>
+              <SkeletonField />
+              <div class="flex flex-col gap-1">
+                <SkeletonField />
+                <span class="block text-xs"><span class="skeleton inline-block align-middle h-3 w-3/4"></span></span>
+              </div>
+              <SkeletonField shape="toggle" />
+              <div class="grid grid-cols-3 gap-2">
+                <SkeletonField class="col-span-2" />
+                <SkeletonField />
+              </div>
+              <div class="flex justify-end gap-2">
+                <div class="skeleton h-10 w-20"></div>
+                <div class="skeleton h-10 w-28"></div>
+              </div>
+            </div>
+          </div>
+          <!-- The SEO card: its fields, then the search result's preview. -->
+          <div class="card bg-base-100">
+            <div class="card-body space-y-3">
+              <div class="card-title text-lg"><span class="skeleton inline-block align-middle h-5 w-36"></span></div>
+              <SkeletonField />
+              <div
+                v-for="(shape, index) in ['input', 'textarea', 'picker', 'textarea'] as const"
+                :key="index"
+                class="flex flex-col gap-1"
+              >
+                <SkeletonField :shape="shape" />
+                <span class="block text-xs"><span class="skeleton inline-block align-middle h-3 w-3/4"></span></span>
+              </div>
+              <SkeletonField shape="toggle" />
+              <div class="skeleton h-100 w-full"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
+  </LoadStatus>
   <template v-if="page.data.value">
     <AdminActionStatus :status="outcome" />
     <div v-if="statusKept" role="status" class="alert alert-warning text-sm mb-4">

@@ -5,7 +5,7 @@
  * and lets the user in (`meta.admin`), so a refused page never calls the API;
  * the API checks every call again.
  */
-import { computed } from "vue";
+import { computed, defineAsyncComponent } from "vue";
 import { useRoute } from "vue-router";
 
 import type { Schemas } from "@shared/api/client";
@@ -14,6 +14,9 @@ import { useSession } from "@shared/composables/useSession";
 
 import { activeSection, mayOpenPage, visibleGroups } from "../../admin/sections";
 import AdminSectionLink from "./AdminSectionLink.vue";
+
+// Out of the first load (this shell is in it).
+const SkeletonTable = defineAsyncComponent(() => import("@shared/components/SkeletonTable.vue"));
 
 const route = useRoute();
 const { session } = useSession();
@@ -25,7 +28,22 @@ const active = computed(() => activeSection(route.path));
 </script>
 
 <template>
-  <LoadStatus v-if="session.status === 'loading'" state="loading" skeleton="table" />
+  <LoadStatus v-if="session.status === 'loading'" state="loading">
+    <!-- The layout below: the sidebar, then a list page. -->
+    <template #skeleton>
+      <div class="flex flex-col lg:flex-row gap-4">
+        <div class="lg:w-64 flex-shrink-0 card bg-base-100">
+          <div class="p-2 space-y-3">
+            <div v-for="index in 14" :key="index" class="skeleton h-5" :class="index % 5 === 1 ? 'w-28' : 'w-40'"></div>
+          </div>
+        </div>
+        <div class="flex-1 min-w-0 space-y-4">
+          <div class="skeleton h-9 w-64 max-w-full"></div>
+          <SkeletonTable />
+        </div>
+      </div>
+    </template>
+  </LoadStatus>
   <div v-else-if="!allowed" role="alert" class="alert alert-error max-w-2xl mx-auto">
     <i class="ph ph-lock text-lg" aria-hidden="true"></i>
     <span>Cette page d'administration n'est pas ouverte à votre compte.</span>

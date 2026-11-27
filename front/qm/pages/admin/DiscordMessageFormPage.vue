@@ -10,6 +10,7 @@ import { useRoute, useRouter } from "vue-router";
 
 import { ApiError, apiGet, apiSend } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonField from "@shared/components/SkeletonField.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 
@@ -89,7 +90,34 @@ async function submit(): Promise<void> {
 
 <template>
   <AdminPageHeader :title="messageId === null ? 'Composer un message' : 'Éditer le message'" icon="ph-paper-plane-tilt" />
-  <LoadStatus :state="page.state.value" :skeleton="page.data.value ? undefined : 'form'" not-found="Message introuvable." failed="Impossible de charger le message." />
+  <LoadStatus :state="page.state.value" not-found="Message introuvable." failed="Impossible de charger le message.">
+    <!-- The compose card (channel, text, embeds, buttons, footer) and the preview beside it. -->
+    <template v-if="!page.data.value" #skeleton>
+      <div class="grid gap-4 lg:grid-cols-2 items-start">
+        <div class="card bg-base-100">
+          <div class="card-body space-y-3">
+            <SkeletonField />
+            <SkeletonField shape="textarea" />
+            <div v-for="index in 2" :key="index" class="space-y-2">
+              <span class="block text-sm mb-0.5"><span class="skeleton inline-block align-middle h-4 w-24"></span></span>
+              <div class="skeleton h-8 w-40"></div>
+            </div>
+            <div></div>
+            <div class="flex justify-end gap-2 pt-2">
+              <div class="skeleton h-10 w-20"></div>
+              <div class="skeleton h-10 w-28"></div>
+            </div>
+          </div>
+        </div>
+        <div class="card bg-base-100">
+          <div class="card-body">
+            <div class="text-base mb-1"><span class="skeleton inline-block align-middle h-4 w-20"></span></div>
+            <div class="skeleton h-24 w-full"></div>
+          </div>
+        </div>
+      </div>
+    </template>
+  </LoadStatus>
   <template v-if="page.data.value">
     <div v-if="!page.data.value.channels.length" role="alert" class="alert alert-warning mb-4">
       <i class="ph ph-warning" aria-hidden="true"></i>

@@ -2,6 +2,7 @@
 /** Create or edit a system (`/admin/systems/new`, `/admin/systems/<id>/edit`, `system.manage`). */
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonForm from "@shared/components/SkeletonForm.vue";
 
 import { useAdminForm } from "../../admin/forms";
 import AdminFormFooter from "../../components/admin/AdminFormFooter.vue";
@@ -49,12 +50,12 @@ const { id, row, form, busy, error, submit } = useAdminForm({
 
 <template>
   <AdminPageHeader :title="id === null ? 'Nouveau système' : 'Système'" icon="ph-cube" />
-  <LoadStatus
-    :state="row.state.value"
-    :skeleton="row.data.value ? undefined : 'form'"
-    not-found="Système introuvable."
-    failed="Impossible de charger le système."
-  />
+  <LoadStatus :state="row.state.value" not-found="Système introuvable." failed="Impossible de charger le système.">
+    <!-- Name, icon, media picker, description, reference link. -->
+    <template v-if="!row.data.value" #skeleton>
+      <SkeletonForm :fields="['input', 'input', 'picker', 'textarea', 'input']" />
+    </template>
+  </LoadStatus>
   <div v-if="row.state.value === 'ready'" class="card bg-base-100 max-w-xl">
     <form class="card-body space-y-3" @submit.prevent="submit">
       <div class="flex flex-col gap-1">

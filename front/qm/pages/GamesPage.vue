@@ -131,7 +131,12 @@ const {
       <i class="ph ph-warning" aria-hidden="true"></i>
       <span>Aucune annonce correspondant aux filtres sélectionnés !</span>
     </div>
-    <GameCardGrid v-else :games="games.state.value === 'ready' ? games.data.value!.items : null" />
+    <!-- As many shapes as a page holds by default (the "Cartes par page" setting). -->
+    <GameCardGrid
+      v-else
+      :games="games.state.value === 'ready' ? games.data.value!.items : null"
+      :skeletons="games.data.value?.per_page ?? 12"
+    />
 
     <nav
       v-if="pagination"

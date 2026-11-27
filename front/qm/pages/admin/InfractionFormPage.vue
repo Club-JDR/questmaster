@@ -9,6 +9,7 @@ import { useRoute, useRouter } from "vue-router";
 
 import { apiGet, apiSend } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonForm from "@shared/components/SkeletonForm.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 
@@ -56,12 +57,16 @@ async function submit(): Promise<void> {
 
 <template>
   <AdminPageHeader title="Modifier une infraction" icon="ph-warning-octagon" />
-  <LoadStatus
-    :state="infraction.state.value"
-    :skeleton="infraction.data.value ? undefined : 'form'"
-    not-found="Infraction introuvable."
-    failed="Impossible de charger l'infraction."
-  />
+  <LoadStatus :state="infraction.state.value" not-found="Infraction introuvable." failed="Impossible de charger l'infraction.">
+    <!-- The member's line, then InfractionFields. -->
+    <template v-if="!infraction.data.value" #skeleton>
+      <SkeletonForm :fields="['input', 'input', 'textarea', 'input', 'input']">
+        <template #title>
+          <p class="text-sm"><span class="skeleton inline-block align-middle h-4 w-48"></span></p>
+        </template>
+      </SkeletonForm>
+    </template>
+  </LoadStatus>
   <div v-if="infraction.data.value" class="card bg-base-100 max-w-xl">
     <form class="card-body space-y-3" @submit.prevent="submit">
       <p class="text-sm text-base-content/70">

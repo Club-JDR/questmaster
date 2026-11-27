@@ -9,6 +9,7 @@ import { useRoute } from "vue-router";
 
 import { apiGet, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonTable from "@shared/components/SkeletonTable.vue";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
 import { toParisInput } from "@shared/format";
@@ -40,13 +41,13 @@ const title = computed(() => {
   <RouterLink to="/admin/special-events/" class="btn btn-ghost btn-sm gap-1 mb-4">
     <i class="ph ph-arrow-left" aria-hidden="true"></i> Retour aux événements
   </RouterLink>
-  <LoadStatus
-    :state="page.state.value"
-    :skeleton="page.data.value ? undefined : 'table'"
-    loading="Chargement des annonces…"
-    not-found="Événement introuvable."
-    failed="Impossible de charger les annonces de l'événement."
-  />
+  <LoadStatus :state="page.state.value" loading="Chargement des annonces…" not-found="Événement introuvable." failed="Impossible de charger les annonces de l'événement.">
+    <!-- The "Annonces" heading, then a game per row (name, slug under it). -->
+    <template v-if="!page.data.value" #skeleton>
+      <div class="text-lg mb-2"><span class="skeleton inline-block align-middle h-5 w-32"></span></div>
+      <SkeletonTable two-line :rows="4" :columns="6" />
+    </template>
+  </LoadStatus>
   <template v-if="page.data.value">
     <h2 class="text-lg font-bold flex items-center gap-2 mb-2">
       <i class="ph ph-scroll" aria-hidden="true"></i> Annonces

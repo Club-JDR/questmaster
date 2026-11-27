@@ -109,7 +109,20 @@ async function upload(): Promise<void> {
     </form>
   </div>
   <AdminSearchBar placeholder="Rechercher par nom ou texte alternatif…" />
-  <LoadStatus :state="media.state.value" :skeleton="media.data.value ? undefined : 'grid'" loading="Chargement de la médiathèque…" failed="Impossible de charger la médiathèque." />
+  <LoadStatus :state="media.state.value" loading="Chargement de la médiathèque…" failed="Impossible de charger la médiathèque.">
+    <!-- The library's thumbnails: picture, name, alternative text. -->
+    <template v-if="!media.data.value" #skeleton>
+      <ul class="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
+        <li v-for="index in 8" :key="index" class="card bg-base-100 overflow-hidden">
+          <div class="skeleton h-32 w-full rounded-none"></div>
+          <span class="block p-2 text-xs">
+            <span class="block"><span class="skeleton inline-block align-middle h-3 w-3/4"></span></span>
+            <span class="block"><span class="skeleton inline-block align-middle h-3 w-1/2"></span></span>
+          </span>
+        </li>
+      </ul>
+    </template>
+  </LoadStatus>
   <template v-if="media.data.value">
     <ul v-if="media.data.value.items.length" class="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
       <li v-for="item in media.data.value.items" :key="item.id" class="card bg-base-100 overflow-hidden">

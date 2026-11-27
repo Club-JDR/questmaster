@@ -8,6 +8,8 @@ import { computed, ref, watch } from "vue";
 
 import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonField from "@shared/components/SkeletonField.vue";
+import SkeletonTable from "@shared/components/SkeletonTable.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 import type { SearchSchema } from "@shared/search/query";
@@ -144,12 +146,12 @@ async function saveSettings(): Promise<void> {
   </AdminPageHeader>
   <AdminSearchBar placeholder="ID… ou type:campagne" :schema="SCHEMA" :quick="QUICK" />
   <AdminActionStatus :status="outcome" />
-  <LoadStatus
-    :state="categories.state.value"
-    :skeleton="categories.data.value ? undefined : 'table'"
-    loading="Chargement des catégories…"
-    failed="Impossible de charger les catégories."
-  />
+  <LoadStatus :state="categories.state.value" loading="Chargement des catégories…" failed="Impossible de charger les catégories.">
+    <!-- A few categories. -->
+    <template v-if="!categories.data.value" #skeleton>
+      <SkeletonTable :rows="4" />
+    </template>
+  </LoadStatus>
   <template v-if="categories.data.value">
     <div class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra">
@@ -208,12 +210,24 @@ async function saveSettings(): Promise<void> {
       <h2 id="category-settings" class="font-semibold text-base flex items-center gap-2">
         <i class="ph ph-gear" aria-hidden="true"></i> Paramètres des catégories
       </h2>
-      <LoadStatus
-        :state="settings.state.value"
-        :skeleton="settings.data.value ? undefined : 'form'"
-        loading="Chargement des paramètres…"
-        failed="Impossible de charger les paramètres."
-      />
+      <LoadStatus :state="settings.state.value" loading="Chargement des paramètres…" failed="Impossible de charger les paramètres.">
+        <!-- The threshold, the two name templates, the save button. -->
+        <template v-if="!settings.data.value" #skeleton>
+          <div class="space-y-4">
+            <div class="flex flex-col gap-1 max-w-xs">
+              <SkeletonField />
+              <span class="block text-xs"><span class="skeleton inline-block align-middle h-3 w-full"></span></span>
+              <span class="block text-xs"><span class="skeleton inline-block align-middle h-3 w-2/3"></span></span>
+            </div>
+            <div class="grid gap-4 sm:grid-cols-2">
+              <SkeletonField />
+              <SkeletonField />
+            </div>
+            <span class="block text-xs"><span class="skeleton inline-block align-middle h-3 w-3/4"></span></span>
+            <div class="flex justify-end"><div class="skeleton h-10 w-28"></div></div>
+          </div>
+        </template>
+      </LoadStatus>
       <template v-if="settings.data.value">
         <div class="flex flex-col gap-1 max-w-xs">
           <label for="auto_threshold" :class="LABEL">Seuil d'auto-création</label>

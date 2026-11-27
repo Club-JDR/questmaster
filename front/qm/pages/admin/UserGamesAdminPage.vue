@@ -9,6 +9,7 @@ import { useRoute } from "vue-router";
 
 import { apiGet, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonTable from "@shared/components/SkeletonTable.vue";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
 import { toParisInput } from "@shared/format";
@@ -50,13 +51,15 @@ const title = computed(() => (page.data.value ? `Annonces de ${page.data.value.u
   <RouterLink to="/admin/users/" class="btn btn-ghost btn-sm gap-1 mb-4">
     <i class="ph ph-arrow-left" aria-hidden="true"></i> Retour aux utilisateurs
   </RouterLink>
-  <LoadStatus
-    :state="page.state.value"
-    :skeleton="page.data.value ? undefined : 'table'"
-    loading="Chargement des annonces…"
-    not-found="Utilisateur introuvable."
-    failed="Impossible de charger les annonces de l'utilisateur."
-  />
+  <LoadStatus :state="page.state.value" loading="Chargement des annonces…" not-found="Utilisateur introuvable." failed="Impossible de charger les annonces de l'utilisateur.">
+    <!-- The three sections (as GM, player, spectator): a heading, a table. -->
+    <template v-if="!page.data.value" #skeleton>
+      <section v-for="index in 3" :key="index" :class="{ 'mt-8': index > 1 }">
+        <div class="text-lg mb-2"><span class="skeleton inline-block align-middle h-5 w-44"></span></div>
+        <SkeletonTable two-line :rows="2" :columns="5" />
+      </section>
+    </template>
+  </LoadStatus>
   <template v-if="page.data.value">
     <section v-for="(section, index) in SECTIONS" :key="section.key" :class="{ 'mt-8': index > 0 }">
       <h2 class="text-lg font-bold flex items-center gap-2 mb-2">

@@ -8,6 +8,7 @@ import { useRoute } from "vue-router";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonTable from "@shared/components/SkeletonTable.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 
@@ -104,13 +105,24 @@ function removeTrophy(row: UserTrophy): Promise<void> {
     <i class="ph ph-arrow-left" aria-hidden="true"></i> Retour aux utilisateurs
   </AdminSectionLink>
   <AdminActionStatus :status="status" />
-  <LoadStatus
-    :state="page.state.value"
-    :skeleton="page.data.value ? undefined : 'table'"
-    loading="Chargement des badges…"
-    not-found="Utilisateur introuvable."
-    failed="Impossible de charger les badges."
-  />
+  <LoadStatus :state="page.state.value" loading="Chargement des badges…" not-found="Utilisateur introuvable." failed="Impossible de charger les badges.">
+    <!-- The "Attribuer un badge" card (one line of fields), then the member's badges. -->
+    <template v-if="!page.data.value" #skeleton>
+      <div class="card bg-base-100 mb-6">
+        <div class="card-body">
+          <div class="card-title text-base mb-2"><span class="skeleton inline-block align-middle h-4 w-36"></span></div>
+          <div class="flex items-center gap-3 flex-wrap">
+            <div class="skeleton h-4 w-12"></div>
+            <div class="skeleton h-10 w-64"></div>
+            <div class="skeleton h-4 w-16"></div>
+            <div class="skeleton h-10 w-24"></div>
+            <div class="skeleton h-10 w-28 ml-auto"></div>
+          </div>
+        </div>
+      </div>
+      <SkeletonTable :rows="4" :columns="3" />
+    </template>
+  </LoadStatus>
   <template v-if="page.data.value">
     <section v-if="available.length" class="card bg-base-100 mb-6" aria-labelledby="award-title">
       <form class="card-body" @submit.prevent="awardTrophy">

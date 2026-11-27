@@ -9,6 +9,7 @@ import { useRoute, useRouter } from "vue-router";
 
 import { apiGet, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonTable from "@shared/components/SkeletonTable.vue";
 import { useResource } from "@shared/composables/useResource";
 
 import LeaderboardTable from "../components/LeaderboardTable.vue";
@@ -172,12 +173,22 @@ const swatch = (color: number | null) =>
         />
       </div>
     </template>
-    <LoadStatus
-      v-else-if="eventState === 'loading'"
-      state="loading"
-      loading="Chargement de l'événement…"
-      skeleton="boards"
-    />
+    <LoadStatus v-else-if="eventState === 'loading'" state="loading" loading="Chargement de l'événement…">
+      <!-- The event's name, then its two tables. -->
+      <template #skeleton>
+        <p class="text-center text-lg mb-4"><span class="skeleton inline-block align-middle h-5 w-56"></span></p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div v-for="board in 2" :key="board" class="card bg-base-100">
+            <div class="card-body">
+              <div class="card-title justify-center w-full">
+                <span class="skeleton inline-block align-middle h-5 w-40"></span>
+              </div>
+              <SkeletonTable bare small :rows="10" :columns="3" :actions="false" />
+            </div>
+          </div>
+        </div>
+      </template>
+    </LoadStatus>
     <div v-else-if="eventState === 'not-found'" role="alert" class="alert alert-warning">
       <i class="ph ph-warning text-lg" aria-hidden="true"></i>
       <span>Événement introuvable.</span>

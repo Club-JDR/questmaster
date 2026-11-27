@@ -9,6 +9,7 @@ import { computed, ref, watch } from "vue";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonTable from "@shared/components/SkeletonTable.vue";
 import { useResource } from "@shared/composables/useResource";
 import { fromNaiveUtc, toParisInput } from "@shared/format";
 import { clausesOf, type SearchSchema } from "@shared/search/query";
@@ -131,7 +132,12 @@ for (const deletion of [channelRemoval, messageDeletion]) {
   <AdminActionStatus :status="outcome" />
 
   <h2 class="font-semibold text-base mb-2">Salons de publication</h2>
-  <LoadStatus :state="channels.state.value" :skeleton="channels.data.value ? undefined : 'table'" loading="Chargement des salons…" failed="Impossible de charger les salons." />
+  <LoadStatus :state="channels.state.value" loading="Chargement des salons…" failed="Impossible de charger les salons.">
+    <!-- A few channels, compact rows (table-sm). -->
+    <template v-if="!channels.data.value" #skeleton>
+      <SkeletonTable small :rows="2" :columns="3" class="mb-6" />
+    </template>
+  </LoadStatus>
   <div v-if="channels.data.value" class="card bg-base-100 overflow-x-auto mb-6">
     <table class="table table-sm">
       <thead>
@@ -165,7 +171,12 @@ for (const deletion of [channelRemoval, messageDeletion]) {
 
   <h2 class="font-semibold text-base mb-2">Messages envoyés</h2>
   <AdminSearchBar placeholder="Titre, contenu… ou type:embed salon:…" :schema="schema" :quick="QUICK" />
-  <LoadStatus :state="messages.state.value" :skeleton="messages.data.value ? undefined : 'table'" loading="Chargement des messages…" failed="Impossible de charger les messages." />
+  <LoadStatus :state="messages.state.value" loading="Chargement des messages…" failed="Impossible de charger les messages.">
+    <!-- A channel's messages. -->
+    <template v-if="!messages.data.value" #skeleton>
+      <SkeletonTable :rows="6" :columns="4" class="mb-4" />
+    </template>
+  </LoadStatus>
   <template v-if="messages.data.value">
     <div v-for="[label, items] in groups" :key="label" class="card bg-base-100 overflow-x-auto mb-4">
       <table class="table table-zebra">

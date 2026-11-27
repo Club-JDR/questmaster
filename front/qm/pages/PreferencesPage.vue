@@ -11,6 +11,7 @@ import { RouterLink, useRoute } from "vue-router";
 
 import { apiGet } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonField from "@shared/components/SkeletonField.vue";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
 
@@ -19,6 +20,9 @@ import PlayerPreferencesForm from "../components/preferences/PlayerPreferencesFo
 import SavedSearchesManager from "../components/preferences/SavedSearchesManager.vue";
 
 type Tab = "envies" | "recherches" | "annonces";
+
+/** A field label's line in the skeleton (the forms' label: text-sm, mb-0.5). */
+const SKELETON_LABEL = "block text-sm mb-0.5";
 
 const route = useRoute();
 const { session, ready } = useSession();
@@ -92,27 +96,62 @@ const page = useResource(async () => {
               loading="Chargement de vos envies de jeu…"
               failed="Impossible de charger vos préférences."
             >
+              <!-- PlayerPreferencesForm's blocks, on the same text lines. -->
               <template v-if="!page.data.value" #skeleton>
                 <div class="card bg-base-100">
-                  <div class="p-4 space-y-5">
-                    <div class="skeleton h-4 w-3/4"></div>
+                  <div class="card-body p-4 space-y-4">
+                    <!-- Texts take more lines on a phone. -->
+                    <p class="text-sm">
+                      <span class="skeleton inline-block align-middle h-4 w-full"></span><br />
+                      <span v-for="index in 3" :key="index" class="md:hidden">
+                        <span class="skeleton inline-block align-middle h-4 w-full"></span><br />
+                      </span>
+                      <span class="skeleton inline-block align-middle h-4 w-1/3"></span>
+                    </p>
                     <div class="space-y-2">
-                      <div class="skeleton h-4 w-24"></div>
-                      <div class="flex gap-1.5">
-                        <div v-for="index in 3" :key="index" class="skeleton h-7 w-28 rounded-full"></div>
-                      </div>
-                      <div class="skeleton h-8 w-72 max-w-full"></div>
-                    </div>
-                    <div class="flex flex-wrap gap-4">
-                      <div v-for="index in 4" :key="index" class="skeleton h-5 w-24"></div>
-                    </div>
-                    <div class="space-y-3">
-                      <div class="skeleton h-4 w-32"></div>
-                      <div v-for="index in 7" :key="index" class="flex items-center gap-4">
-                        <div class="skeleton h-5 w-20"></div>
-                        <div class="skeleton h-8 w-64 max-w-[60%]"></div>
+                      <span :class="SKELETON_LABEL"><span class="skeleton inline-block align-middle h-4 w-20"></span></span>
+                      <p class="text-xs"><span class="skeleton inline-block align-middle h-3 w-full"></span></p>
+                      <div class="flex flex-col gap-1 max-w-sm">
+                        <span class="text-sm"><span class="skeleton inline-block align-middle h-4 w-32"></span></span>
+                        <div class="skeleton h-8 w-full"></div>
                       </div>
                     </div>
+                    <div>
+                      <span :class="SKELETON_LABEL"><span class="skeleton inline-block align-middle h-4 w-20"></span></span>
+                      <div class="flex flex-wrap gap-4 text-sm">
+                        <span v-for="index in 4" :key="index" class="flex items-center gap-2">
+                          <span class="skeleton h-5 w-9 rounded-full"></span>
+                          <span class="skeleton inline-block align-middle h-4 w-20"></span>
+                        </span>
+                      </div>
+                    </div>
+                    <div>
+                      <span :class="SKELETON_LABEL"><span class="skeleton inline-block align-middle h-4 w-10"></span></span>
+                      <div class="flex items-center gap-2 text-sm">
+                        <span class="skeleton h-5 w-5"></span>
+                        <span class="skeleton inline-block align-middle h-4 w-24"></span>
+                      </div>
+                    </div>
+                    <div>
+                      <span :class="SKELETON_LABEL"><span class="skeleton inline-block align-middle h-4 w-28"></span></span>
+                      <p class="text-xs mb-1">
+                        <span v-for="index in 2" :key="index">
+                          <span class="skeleton inline-block align-middle h-3 w-full"></span><br />
+                        </span>
+                        <span v-for="index in 3" :key="index" class="md:hidden">
+                          <span class="skeleton inline-block align-middle h-3 w-full"></span><br />
+                        </span>
+                        <span class="skeleton inline-block align-middle h-3 w-2/3"></span>
+                      </p>
+                      <ul class="divide-y divide-base-300">
+                        <li v-for="index in 7" :key="index" class="py-2 flex items-center gap-x-4 text-sm">
+                          <span class="w-20"><span class="skeleton inline-block align-middle h-4 w-16"></span></span>
+                          <span class="skeleton inline-block align-middle h-4 w-24"></span>
+                          <span class="skeleton h-8 w-24"></span>
+                        </li>
+                      </ul>
+                    </div>
+                    <div></div>
                     <div class="skeleton h-10 w-full"></div>
                   </div>
                 </div>
@@ -135,10 +174,50 @@ const page = useResource(async () => {
           <template v-if="visited.has('annonces')">
             <LoadStatus
               :state="page.state.value"
-              :skeleton="page.data.value ? undefined : 'form'"
               loading="Chargement des préférences d'annonce…"
               failed="Impossible de charger vos préférences."
-            />
+            >
+              <!-- GameDefaultsForm's blocks: the intro, the fields' card, the two Markdown editors. -->
+              <template v-if="!page.data.value" #skeleton>
+                <div class="space-y-4">
+                  <p class="text-sm">
+                    <span class="skeleton inline-block align-middle h-4 w-full"></span><br />
+                    <span class="skeleton inline-block align-middle h-4 w-full"></span><br />
+                    <span class="skeleton inline-block align-middle h-4 w-1/4"></span>
+                  </p>
+                  <div class="card bg-base-100">
+                    <div class="card-body p-4 space-y-3">
+                      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <SkeletonField v-for="index in 3" :key="index" />
+                      </div>
+                      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <SkeletonField v-for="index in 2" :key="index" />
+                        <SkeletonField shape="toggle" class="self-end pb-2" />
+                      </div>
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <SkeletonField v-for="index in 2" :key="index" />
+                      </div>
+                      <div>
+                        <span :class="SKELETON_LABEL"><span class="skeleton inline-block align-middle h-4 w-20"></span></span>
+                        <div class="flex flex-wrap gap-4 text-sm">
+                          <span v-for="index in 4" :key="index" class="flex items-center gap-2">
+                            <span class="skeleton h-5 w-9 rounded-full"></span>
+                            <span class="skeleton inline-block align-middle h-4 w-20"></span>
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="card bg-base-100">
+                    <div class="card-body p-4 space-y-3">
+                      <SkeletonField v-for="index in 2" :key="index" shape="editor" />
+                    </div>
+                  </div>
+                  <div></div>
+                  <div class="skeleton h-10 w-full"></div>
+                </div>
+              </template>
+            </LoadStatus>
             <GameDefaultsForm
               v-if="page.data.value?.gameDefaults"
               :saved="page.data.value.gameDefaults"

@@ -8,6 +8,7 @@ import { computed, watch } from "vue";
 
 import { apiGet } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonTable from "@shared/components/SkeletonTable.vue";
 import { useResource } from "@shared/composables/useResource";
 import { toParisInput } from "@shared/format";
 import { fold, type SearchSchema } from "@shared/search/query";
@@ -59,12 +60,12 @@ watch(() => JSON.stringify(query.value), () => void events.load());
 <template>
   <AdminPageHeader title="Audit des annonces" icon="ph-scroll" />
   <AdminSearchBar placeholder="Texte… ou action:inscription utilisateur:… annonce:… après:-7j" :schema="SCHEMA" :quick="QUICK" />
-  <LoadStatus
-    :state="events.state.value"
-    :skeleton="events.data.value ? undefined : 'table'"
-    loading="Chargement de l'audit…"
-    failed="Impossible de charger l'audit des annonces."
-  />
+  <LoadStatus :state="events.state.value" loading="Chargement de l'audit…" failed="Impossible de charger l'audit des annonces.">
+    <!-- Compact rows (table-sm), no buttons. -->
+    <template v-if="!events.data.value" #skeleton>
+      <SkeletonTable small :rows="10" :columns="5" :actions="false" />
+    </template>
+  </LoadStatus>
   <template v-if="events.data.value">
     <div class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra table-sm">

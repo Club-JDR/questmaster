@@ -9,6 +9,7 @@ import { computed, ref, watch } from "vue";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonField from "@shared/components/SkeletonField.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 
@@ -121,12 +122,52 @@ async function clearCache(target: string, label: string): Promise<void> {
 <template>
   <AdminPageHeader title="Paramètres" icon="ph-sliders" />
   <AdminActionStatus :status="outcome" />
-  <LoadStatus
-    :state="settings.state.value"
-    :skeleton="settings.data.value ? undefined : 'form'"
-    loading="Chargement des paramètres…"
-    failed="Impossible de charger les paramètres."
-  />
+  <LoadStatus :state="settings.state.value" loading="Chargement des paramètres…" failed="Impossible de charger les paramètres.">
+    <!-- The operational form's three sections (display, game channels, Discord profiles), the cache, the overrides. -->
+    <template v-if="!settings.data.value" #skeleton>
+      <div class="rounded-box border border-base-300 p-4 space-y-4 mb-6">
+        <div class="text-base"><span class="skeleton inline-block align-middle h-4 w-24"></span></div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="space-y-3">
+            <div class="text-sm"><span class="skeleton inline-block align-middle h-4 w-20"></span></div>
+            <div class="flex flex-col gap-1 max-w-xs">
+              <SkeletonField />
+              <span class="block text-xs"><span class="skeleton inline-block align-middle h-3 w-full"></span></span>
+              <span class="block text-xs"><span class="skeleton inline-block align-middle h-3 w-1/2"></span></span>
+            </div>
+          </div>
+          <div class="space-y-3">
+            <div class="text-sm"><span class="skeleton inline-block align-middle h-4 w-28"></span></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <SkeletonField />
+              <SkeletonField />
+            </div>
+            <span class="block text-xs"><span class="skeleton inline-block align-middle h-3 w-full"></span></span>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div class="text-base"><span class="skeleton inline-block align-middle h-4 w-56"></span></div>
+        <p class="text-sm">
+          <span class="skeleton inline-block align-middle h-4 w-full"></span><br />
+          <span class="skeleton inline-block align-middle h-4 w-full"></span><br />
+          <span class="skeleton inline-block align-middle h-4 w-1/4"></span>
+        </p>
+        <SkeletonField shape="toggle" />
+        <div class="max-w-xs"><SkeletonField /></div>
+        <div class="divider"></div>
+        <div class="text-base"><span class="skeleton inline-block align-middle h-4 w-60"></span></div>
+        <p class="text-sm">
+          <span class="skeleton inline-block align-middle h-4 w-full"></span><br />
+          <span class="skeleton inline-block align-middle h-4 w-2/3"></span>
+        </p>
+        <div class="max-w-xs"><SkeletonField /></div>
+        <div class="flex justify-end"><div class="skeleton h-10 w-28"></div></div>
+      </div>
+      <!-- The cache box, then the overrides form. -->
+      <div class="skeleton rounded-box h-42 mb-6"></div>
+      <div class="skeleton rounded-box h-289"></div>
+    </template>
+  </LoadStatus>
   <template v-if="settings.data.value">
     <form
       id="operational-form"

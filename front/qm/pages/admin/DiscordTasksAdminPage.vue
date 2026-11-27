@@ -10,6 +10,7 @@ import { useRoute, useRouter } from "vue-router";
 
 import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonTable from "@shared/components/SkeletonTable.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 import SmartSearch from "@shared/components/SmartSearch.vue";
 import { useAction } from "@shared/composables/useAction";
@@ -274,7 +275,12 @@ watch(
   <AutoRefreshSwitch v-if="page === 1" class="!mb-1" v-model="enabled" :state="refreshState" :every-ms="REFRESH_MS" />
   <p role="status" class="sr-only">{{ newFailures }}</p>
   <AdminActionStatus :status="outcome" />
-  <LoadStatus :state="tasks.state.value" :skeleton="tasks.data.value ? undefined : 'table'" loading="Chargement des tâches…" failed="Impossible de charger les tâches." />
+  <LoadStatus :state="tasks.state.value" loading="Chargement des tâches…" failed="Impossible de charger les tâches.">
+    <!-- Compact rows (table-sm), an action and its target on two lines. -->
+    <template v-if="!tasks.data.value" #skeleton>
+      <SkeletonTable small two-line :rows="10" :columns="9" />
+    </template>
+  </LoadStatus>
   <template v-if="tasks.data.value">
     <div ref="list" class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra table-sm">

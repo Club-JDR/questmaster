@@ -91,7 +91,12 @@ const searchUrl = computed(() => `/annonces/?system=${systemId.value}`);
 
 <template>
   <div class="max-w-4xl mx-auto space-y-4">
-    <h1 v-if="page.state.value !== 'ready'" class="text-center font-black text-2xl my-4">
+    <!-- While loading, the skeleton draws the name where it will be: the heading stays for screen readers. -->
+    <h1
+      v-if="page.state.value !== 'ready'"
+      class="text-center font-black text-2xl my-4"
+      :class="{ 'sr-only': page.state.value === 'loading' }"
+    >
       Système
     </h1>
     <LoadStatus

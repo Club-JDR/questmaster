@@ -2,6 +2,7 @@
 /** Create or edit a special event (`/admin/special-events/new`, `<id>/edit`, `special_event.manage`). */
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonForm from "@shared/components/SkeletonForm.vue";
 import { hexColor, parseHexColor } from "@shared/format";
 
 import { useAdminForm } from "../../admin/forms";
@@ -46,12 +47,12 @@ const { id, row, form, busy, error, submit } = useAdminForm({
 
 <template>
   <AdminPageHeader :title="id === null ? 'Nouvel événement' : 'Événement'" icon="ph-sparkle" />
-  <LoadStatus
-    :state="row.state.value"
-    :skeleton="row.data.value ? undefined : 'form'"
-    not-found="Événement introuvable."
-    failed="Impossible de charger l'événement."
-  />
+  <LoadStatus :state="row.state.value" not-found="Événement introuvable." failed="Impossible de charger l'événement.">
+    <!-- Name, emoji, colour, the "active" toggle. -->
+    <template v-if="!row.data.value" #skeleton>
+      <SkeletonForm :fields="['input', 'input', 'input', 'toggle']" />
+    </template>
+  </LoadStatus>
   <div v-if="row.state.value === 'ready'" class="card bg-base-100 max-w-xl">
     <form class="card-body space-y-3" @submit.prevent="submit">
       <div class="flex flex-col gap-1">

@@ -6,9 +6,13 @@
  * A page whose shape no `PageSkeleton` kind draws gives its own in the
  * `skeleton` slot (hidden from assistive tech and, at first, from sight).
  */
+import { defineAsyncComponent } from "vue";
+
 import type { LoadState } from "../composables/useResource";
-import PageSkeleton from "./PageSkeleton.vue";
 import type { SkeletonKind } from "./skeleton";
+
+// Out of the first load (AdminShell is in it): a shape shows only after 150 ms anyway.
+const PageSkeleton = defineAsyncComponent(() => import("./PageSkeleton.vue"));
 
 withDefaults(
   defineProps<{
@@ -34,8 +38,9 @@ withDefaults(
 <template>
   <template v-if="state === 'loading'">
     <p role="status" :class="skeleton || $slots.skeleton ? 'sr-only' : 'text-center'">{{ loading }}</p>
-    <div v-if="$slots.skeleton" class="skeleton-page" aria-hidden="true"><slot name="skeleton" /></div>
-    <PageSkeleton v-else-if="skeleton" :kind="skeleton" />
+    <div v-if="$slots.skeleton || skeleton" class="skeleton-page" aria-hidden="true">
+      <slot name="skeleton"><PageSkeleton v-if="skeleton" :kind="skeleton" /></slot>
+    </div>
   </template>
   <div v-else-if="state === 'not-found'" role="alert" class="alert alert-warning">
     <i class="ph ph-warning text-lg" aria-hidden="true"></i>

@@ -2,6 +2,7 @@
 /** Create or edit a badge definition (`/admin/trophies/new`, `/admin/trophies/<id>/edit`, `trophy.manage`). */
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonForm from "@shared/components/SkeletonForm.vue";
 
 import { useAdminForm } from "../../admin/forms";
 import AdminFormFooter from "../../components/admin/AdminFormFooter.vue";
@@ -31,7 +32,12 @@ const { id, row, form, busy, error, submit } = useAdminForm({
 
 <template>
   <AdminPageHeader :title="id === null ? 'Nouveau badge' : 'Badge'" icon="ph-trophy" />
-  <LoadStatus :state="row.state.value" :skeleton="row.data.value ? undefined : 'form'" not-found="Badge introuvable." failed="Impossible de charger le badge." />
+  <LoadStatus :state="row.state.value" not-found="Badge introuvable." failed="Impossible de charger le badge.">
+    <!-- Name, icon, the "unique" toggle. -->
+    <template v-if="!row.data.value" #skeleton>
+      <SkeletonForm :fields="['input', 'input', 'toggle']" />
+    </template>
+  </LoadStatus>
   <div v-if="row.state.value === 'ready'" class="card bg-base-100 max-w-xl">
     <form class="card-body space-y-3" @submit.prevent="submit">
       <div class="flex flex-col gap-1">

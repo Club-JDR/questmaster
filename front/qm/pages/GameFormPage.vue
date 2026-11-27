@@ -21,6 +21,7 @@ import { RouterLink, useRoute, useRouter } from "vue-router";
 
 import { apiGet, apiSend, ApiError, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonField from "@shared/components/SkeletonField.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 import PageTour from "@shared/components/PageTour.vue";
 import { useAction } from "@shared/composables/useAction";
@@ -313,13 +314,47 @@ async function changeDate(): Promise<void> {
       <template v-else>{{ heading.title }}</template>
     </h1>
 
-    <LoadStatus
-      :state="form.state.value"
-      :skeleton="form.data.value ? undefined : 'form'"
-      loading="Chargement du formulaire…"
-      not-found="Annonce introuvable."
-      failed="Impossible de charger le formulaire."
-    />
+    <LoadStatus :state="form.state.value" loading="Chargement du formulaire…" not-found="Annonce introuvable." failed="Impossible de charger le formulaire.">
+      <!-- GameFormFields (three cards of fields, the texts, the tone) beside the image and the buttons. -->
+      <template v-if="!form.data.value" #skeleton>
+        <div class="flex flex-col lg:flex-row gap-4">
+          <div class="flex-1 min-w-0 space-y-4">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-x-4 gap-y-3">
+              <div v-for="card in 3" :key="card" class="card bg-base-100 shadow-md p-4 space-y-3">
+                <SkeletonField v-for="index in 4" :key="index" />
+              </div>
+            </div>
+            <div class="card bg-base-100">
+              <div class="card-body p-4 space-y-3">
+                <SkeletonField shape="editor" />
+                <SkeletonField shape="editor" />
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div v-for="card in 3" :key="card" class="skeleton h-40"></div>
+            </div>
+          </div>
+          <div class="w-full lg:w-64 xl:w-72 shrink-0 space-y-4">
+            <div class="card bg-base-100">
+              <div class="card-body p-4 space-y-2">
+                <span class="block text-sm mb-0.5"><span class="skeleton inline-block align-middle h-4 w-16"></span></span>
+                <div class="skeleton h-36 w-full"></div>
+                <div class="skeleton h-8 w-full"></div>
+                <p class="text-xs">
+                  <span class="skeleton inline-block align-middle h-3 w-full"></span><br />
+                  <span class="skeleton inline-block align-middle h-3 w-full"></span><br />
+                  <span class="skeleton inline-block align-middle h-3 w-full"></span><br />
+                  <span class="skeleton inline-block align-middle h-3 w-1/2"></span>
+                </p>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <div v-for="index in 3" :key="index" class="skeleton h-10 w-full"></div>
+            </div>
+          </div>
+        </div>
+      </template>
+    </LoadStatus>
 
     <div v-if="refusal" role="alert" class="alert alert-warning max-w-2xl mx-auto">
       <i class="ph ph-warning text-lg" aria-hidden="true"></i>

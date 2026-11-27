@@ -113,9 +113,19 @@ useAutoRefresh(mine.refresh, {
         <span>Impossible de charger votre agenda et vos statistiques pour le moment.</span>
       </div>
       <div v-else class="mb-8">
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6" aria-hidden="true">
-          <div class="skeleton h-96 w-full"></div>
-          <div class="skeleton h-96 w-full"></div>
+        <!-- AgendaPanel and MyStatsPanel: their headings, then their boxes (the agenda's grows with it). -->
+        <div class="skeleton-page grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch" aria-hidden="true">
+          <div class="flex flex-col">
+            <div class="text-lg mb-0.5 text-center"><span class="skeleton inline-block align-middle h-5 w-36"></span></div>
+            <p class="text-xs mb-2 text-center"><span class="skeleton inline-block align-middle h-3 w-28"></span></p>
+            <div class="skeleton rounded-box flex-1 min-h-37"></div>
+          </div>
+          <div class="flex flex-col">
+            <div class="text-lg mb-0.5 text-center"><span class="skeleton inline-block align-middle h-5 w-44"></span></div>
+            <div class="flex justify-center mb-1"><div class="skeleton h-6 w-44"></div></div>
+            <p class="text-xs mb-2 text-center"><span class="skeleton inline-block align-middle h-3 w-64 max-w-full"></span></p>
+            <div class="skeleton rounded-box h-186"></div>
+          </div>
         </div>
         <p role="status" class="sr-only">Chargement de votre agenda et de vos statistiques…</p>
       </div>
@@ -145,7 +155,8 @@ useAutoRefresh(mine.refresh, {
         <i class="ph ph-megaphone" aria-hidden="true"></i> Annonces ouvertes
       </h2>
       <AutoRefreshSwitch v-model="enabled" :state="refreshState" :every-ms="REFRESH_MS" :live="live" />
-      <GameCardGrid :games="openGames.data.value?.items ?? null" />
+      <!-- As many shapes as the section shows by default (the "Annonces ouvertes" setting). -->
+      <GameCardGrid :games="openGames.data.value?.items ?? null" :skeletons="8" />
       <div class="text-center mt-4">
         <RouterLink to="/annonces/" class="btn btn-sm btn-ghost" data-tour="dashboard-all-games">
           {{ allLink }} <i class="ph ph-arrow-right" aria-hidden="true"></i>

@@ -10,6 +10,7 @@ import { useRoute, useRouter } from "vue-router";
 
 import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonField from "@shared/components/SkeletonField.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 import UserTypeahead from "@shared/components/UserTypeahead.vue";
 import { useAction } from "@shared/composables/useAction";
@@ -159,7 +160,51 @@ const removalQuestion = computed(() => {
 
 <template>
   <AdminPageHeader title="Éditer l'annonce" icon="ph-note-pencil" />
-  <LoadStatus :state="page.state.value" :skeleton="page.data.value ? undefined : 'form'" not-found="Annonce introuvable." failed="Impossible de charger l'annonce." />
+  <LoadStatus :state="page.state.value" not-found="Annonce introuvable." failed="Impossible de charger l'annonce.">
+    <!-- The form's cards of two-column fields (identity, schedule, party, tone, texts, Discord), then the footer. -->
+    <template v-if="!page.data.value" #skeleton>
+      <div class="space-y-4">
+        <div v-for="count in [6, 6]" :key="count" class="card bg-base-100 shadow-md">
+          <div class="card-body p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+            <SkeletonField v-for="index in count" :key="index" />
+          </div>
+        </div>
+        <div class="card bg-base-100 shadow-md">
+          <div class="card-body p-4 space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <SkeletonField />
+              <div class="space-y-2 self-center">
+                <SkeletonField shape="toggle" />
+                <SkeletonField shape="toggle" />
+              </div>
+            </div>
+            <div class="skeleton h-32 w-full"></div>
+          </div>
+        </div>
+        <div class="card bg-base-100 shadow-md">
+          <div class="card-body p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+            <SkeletonField v-for="index in 4" :key="index" />
+          </div>
+        </div>
+        <div class="card bg-base-100 shadow-md">
+          <div class="card-body p-4 space-y-3">
+            <SkeletonField shape="editor" />
+            <SkeletonField />
+          </div>
+        </div>
+        <div class="card bg-base-100 shadow-md">
+          <div class="card-body p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+            <SkeletonField v-for="index in 4" :key="index" />
+          </div>
+        </div>
+        <div></div>
+        <div class="flex justify-end gap-2 pt-2">
+          <div class="skeleton h-10 w-20"></div>
+          <div class="skeleton h-10 w-28"></div>
+        </div>
+      </div>
+    </template>
+  </LoadStatus>
   <form v-if="form && game && page.data.value" id="admin-game-form" class="space-y-4" @submit.prevent="submit">
     <div :class="CARD">
       <div class="card-body p-4 grid grid-cols-1 md:grid-cols-2 gap-3">

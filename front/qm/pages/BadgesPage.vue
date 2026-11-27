@@ -70,12 +70,19 @@ const heading = computed(() =>
     </div>
   </form>
 
-  <LoadStatus
-    :state="page.state.value"
-    :skeleton="page.data.value ? undefined : 'grid'"
-    loading="Chargement des badges…"
-    failed="Impossible de charger ces badges."
-  >
+  <LoadStatus :state="page.state.value" loading="Chargement des badges…" failed="Impossible de charger ces badges.">
+    <!-- The badge cards below: icon, name, count. -->
+    <template v-if="!page.data.value" #skeleton>
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+        <div v-for="index in 10" :key="index" class="card bg-base-100">
+          <div class="card-body items-center text-center py-4 px-3">
+            <div class="skeleton w-16 h-16 rounded-full"></div>
+            <div class="text-sm mt-2 w-full"><span class="skeleton inline-block align-middle h-4 w-2/3"></span></div>
+            <div class="skeleton h-5 w-8 rounded-full"></div>
+          </div>
+        </div>
+      </div>
+    </template>
     <template #not-found>
       Utilisateur introuvable. Veuillez entrer un ID valide. Si vous ne savez pas comment le
       trouver, vous pouvez consulter

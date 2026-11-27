@@ -8,6 +8,8 @@ import { computed, ref, watch } from "vue";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonField from "@shared/components/SkeletonField.vue";
+import SkeletonTable from "@shared/components/SkeletonTable.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 
@@ -87,12 +89,26 @@ function grantName(row: Grant): string {
     de toutes les capacités.
   </p>
   <AdminActionStatus :status="outcome" />
-  <LoadStatus
-    :state="permissions.state.value"
-    :skeleton="permissions.data.value ? undefined : 'table'"
-    loading="Chargement des permissions…"
-    failed="Impossible de charger les permissions."
-  />
+  <LoadStatus :state="permissions.state.value" loading="Chargement des permissions…" failed="Impossible de charger les permissions.">
+    <!-- The grant form (one row of four), then a capability per row. -->
+    <template v-if="!permissions.data.value" #skeleton>
+      <div class="card bg-base-100 mb-6">
+        <div class="card-body grid gap-3 sm:grid-cols-4 sm:items-end">
+          <SkeletonField />
+          <div class="flex flex-col gap-1">
+            <span class="block text-sm mb-0.5"><span class="skeleton inline-block align-middle h-4 w-28"></span></span>
+            <div class="flex gap-4 items-center h-12">
+              <div class="skeleton h-5 w-16"></div>
+              <div class="skeleton h-5 w-24"></div>
+            </div>
+          </div>
+          <SkeletonField />
+          <div class="skeleton h-10 w-full"></div>
+        </div>
+      </div>
+      <SkeletonTable :rows="12" :columns="3" :actions="false" />
+    </template>
+  </LoadStatus>
   <template v-if="permissions.data.value">
     <div class="card bg-base-100 mb-6">
       <form id="grant-form" class="card-body grid gap-3 sm:grid-cols-4 sm:items-end" @submit.prevent="grant">

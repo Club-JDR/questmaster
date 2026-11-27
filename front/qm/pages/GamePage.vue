@@ -649,7 +649,14 @@ async function carryOver(ids: string[]): Promise<void> {
 <template>
   <div>
     <template v-if="!game">
-      <h1 ref="loadingHeading" class="text-center font-black text-2xl my-4">Annonce</h1>
+      <!-- The skeleton draws the hero where the title will be: the heading stays for screen readers. -->
+      <h1
+        ref="loadingHeading"
+        class="text-center font-black text-2xl my-4"
+        :class="{ 'sr-only': page.state.value === 'loading' }"
+      >
+        Annonce
+      </h1>
       <LoadStatus
         :state="page.state.value"
         :skeleton="page.data.value ? undefined : 'game'"

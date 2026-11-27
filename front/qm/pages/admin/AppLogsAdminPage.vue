@@ -10,6 +10,7 @@ import { useRoute, useRouter, type LocationQueryRaw } from "vue-router";
 
 import { apiGet, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonTable from "@shared/components/SkeletonTable.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 import SmartSearch from "@shared/components/SmartSearch.vue";
 import { useAutoRefresh } from "@shared/composables/useAutoRefresh";
@@ -158,12 +159,12 @@ function showDetails(log: AppLog): void {
 
   <StaleToast :stale="refreshState === 'failing'" />
   <AutoRefreshSwitch v-if="page === 1" class="!mb-1" v-model="enabled" :state="refreshState" :every-ms="REFRESH_MS" />
-  <LoadStatus
-    :state="logs.state.value"
-    :skeleton="logs.data.value ? undefined : 'table'"
-    loading="Chargement des journaux…"
-    failed="Impossible de charger les journaux."
-  />
+  <LoadStatus :state="logs.state.value" loading="Chargement des journaux…" failed="Impossible de charger les journaux.">
+    <!-- Compact rows (table-sm), no buttons. -->
+    <template v-if="!logs.data.value" #skeleton>
+      <SkeletonTable small :rows="10" :columns="6" :actions="false" />
+    </template>
+  </LoadStatus>
   <template v-if="logs.data.value">
     <div ref="list" class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra table-sm">

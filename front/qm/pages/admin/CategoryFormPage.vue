@@ -9,6 +9,7 @@ import { useRoute } from "vue-router";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonForm from "@shared/components/SkeletonForm.vue";
 
 import { CATEGORY_TYPE_LABELS, CATEGORY_TYPES, type CategoryType } from "../../admin/categories";
 import { useAdminForm } from "../../admin/forms";
@@ -41,12 +42,12 @@ const { id, row, form, busy, error, submit } = useAdminForm({
 
 <template>
   <AdminPageHeader :title="id === null ? 'Nouvelle catégorie' : 'Catégorie'" icon="ph-hash" />
-  <LoadStatus
-    :state="row.state.value"
-    :skeleton="row.data.value ? undefined : 'form'"
-    not-found="Catégorie introuvable."
-    failed="Impossible de charger la catégorie."
-  />
+  <LoadStatus :state="row.state.value" not-found="Catégorie introuvable." failed="Impossible de charger la catégorie.">
+    <!-- Discord id, type, size. -->
+    <template v-if="!row.data.value" #skeleton>
+      <SkeletonForm :fields="['input', 'input', 'input']" />
+    </template>
+  </LoadStatus>
   <div v-if="row.state.value === 'ready'" class="card bg-base-100 max-w-xl">
     <form class="card-body space-y-3" @submit.prevent="submit">
       <div v-if="id !== null" class="flex flex-col gap-1">

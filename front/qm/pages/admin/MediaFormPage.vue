@@ -9,6 +9,7 @@ import { useRoute, useRouter } from "vue-router";
 
 import { apiGet, apiSend } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonField from "@shared/components/SkeletonField.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
@@ -91,7 +92,44 @@ async function remove(): Promise<void> {
   <RouterLink :to="LIST" class="btn btn-ghost btn-sm gap-1 mb-4">
     <i class="ph ph-arrow-left" aria-hidden="true"></i> Médiathèque
   </RouterLink>
-  <LoadStatus :state="media.state.value" :skeleton="media.data.value ? undefined : 'form'" not-found="Média introuvable." failed="Impossible de charger le média." />
+  <LoadStatus :state="media.state.value" not-found="Média introuvable." failed="Impossible de charger le média.">
+    <!-- The file and its details, beside the description and removal cards. -->
+    <template v-if="!media.data.value" #skeleton>
+      <div class="grid gap-4 lg:grid-cols-2">
+        <div class="card bg-base-100">
+          <div class="card-body">
+            <div class="skeleton w-full aspect-video"></div>
+            <div class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm mt-3">
+              <template v-for="index in 6" :key="index">
+                <span class="skeleton inline-block align-middle h-4 w-20"></span>
+                <span class="skeleton inline-block align-middle h-4 w-2/3"></span>
+              </template>
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-col gap-4">
+          <div class="card bg-base-100">
+            <div class="card-body space-y-3">
+              <div class="card-title text-lg"><span class="skeleton inline-block align-middle h-5 w-28"></span></div>
+              <SkeletonField />
+              <SkeletonField shape="toggle" />
+              <div class="flex justify-end"><div class="skeleton h-10 w-28"></div></div>
+            </div>
+          </div>
+          <div class="card bg-base-100">
+            <div class="card-body">
+              <div class="card-title text-lg"><span class="skeleton inline-block align-middle h-5 w-28"></span></div>
+              <p class="text-sm">
+                <span class="skeleton inline-block align-middle h-4 w-full"></span><br />
+                <span class="skeleton inline-block align-middle h-4 w-1/2"></span>
+              </p>
+              <div class="skeleton h-8 w-44 mt-2"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
+  </LoadStatus>
   <template v-if="media.data.value">
     <AdminActionStatus :status="outcome" />
     <div class="grid gap-4 lg:grid-cols-2">

@@ -9,6 +9,7 @@ import { computed } from "vue";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonField from "@shared/components/SkeletonField.vue";
 import { useSession } from "@shared/composables/useSession";
 
 import { useAdminForm } from "../../admin/forms";
@@ -58,12 +59,35 @@ const { id, row, form, busy, error, submit } = useAdminForm({
 
 <template>
   <AdminPageHeader :title="editor ? 'Éditer un utilisateur' : 'Utilisateur'" icon="ph-user" />
-  <LoadStatus
-    :state="row.state.value"
-    :skeleton="row.data.value ? undefined : 'form'"
-    not-found="Utilisateur introuvable."
-    failed="Impossible de charger l'utilisateur."
-  />
+  <LoadStatus :state="row.state.value" not-found="Utilisateur introuvable." failed="Impossible de charger l'utilisateur.">
+    <!-- The member's card (fields, the posting checkbox, links), then the footer. -->
+    <template v-if="!row.data.value" #skeleton>
+      <div class="space-y-4 max-w-xl">
+        <div class="card bg-base-100">
+          <div class="card-body space-y-3">
+            <SkeletonField v-for="index in 3" :key="index" />
+            <div class="flex items-center gap-3 py-2">
+              <div class="skeleton h-6 w-6 shrink-0"></div>
+              <div class="flex-1 space-y-1">
+                <div class="skeleton h-4 w-56 max-w-full"></div>
+                <div class="skeleton h-3 w-72 max-w-full"></div>
+              </div>
+            </div>
+          </div>
+          <div class="card-body pt-0">
+            <div class="flex gap-2 flex-wrap">
+              <div v-for="index in 4" :key="index" class="skeleton h-8 w-32"></div>
+            </div>
+          </div>
+        </div>
+        <div></div>
+        <div class="flex justify-end gap-2 pt-2">
+          <div class="skeleton h-10 w-20"></div>
+          <div class="skeleton h-10 w-28"></div>
+        </div>
+      </div>
+    </template>
+  </LoadStatus>
   <form v-if="row.state.value === 'ready' && id !== null" class="space-y-4 max-w-xl" @submit.prevent="submit">
     <p v-if="!editor" role="status" class="alert alert-info text-sm">
       <i class="ph ph-lock-simple" aria-hidden="true"></i>

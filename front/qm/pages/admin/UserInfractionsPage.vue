@@ -9,6 +9,8 @@ import { useRoute } from "vue-router";
 
 import { ApiError, apiGet, apiSend } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonForm from "@shared/components/SkeletonForm.vue";
+import SkeletonTable from "@shared/components/SkeletonTable.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 
@@ -79,13 +81,17 @@ watch(deletion.status, (status) => {
   <RouterLink to="/admin/infractions/" class="btn btn-ghost btn-sm gap-1 mb-4">
     <i class="ph ph-arrow-left" aria-hidden="true"></i> Retour à la modération
   </RouterLink>
-  <LoadStatus
-    :state="page.state.value"
-    :skeleton="page.data.value ? undefined : 'table'"
-    loading="Chargement des infractions…"
-    not-found="Utilisateur introuvable."
-    failed="Impossible de charger les infractions."
-  />
+  <LoadStatus :state="page.state.value" loading="Chargement des infractions…" not-found="Utilisateur introuvable." failed="Impossible de charger les infractions.">
+    <!-- The "Nouvelle infraction" card (InfractionFields), then the member's infractions. -->
+    <template v-if="!page.data.value" #skeleton>
+      <SkeletonForm :fields="['input', 'input', 'textarea', 'input', 'input']" footer="submit" class="mb-6">
+        <template #title>
+          <div class="card-title text-base"><span class="skeleton inline-block align-middle h-4 w-40"></span></div>
+        </template>
+      </SkeletonForm>
+      <SkeletonTable small :rows="4" :columns="6" />
+    </template>
+  </LoadStatus>
   <template v-if="page.data.value">
     <AdminActionStatus :status="outcome" />
     <p v-if="page.data.value.deleted" class="mb-4">

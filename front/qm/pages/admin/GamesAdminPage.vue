@@ -10,6 +10,7 @@ import { computed, ref, watch } from "vue";
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SkeletonTable from "@shared/components/SkeletonTable.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 import { toParisInput } from "@shared/format";
@@ -119,7 +120,12 @@ function when(game: Row): string {
   <AdminPageHeader title="Annonces" icon="ph-scroll" />
   <AdminSearchBar placeholder="Nom, slug… ou statut:archivée badges:non mj:…" :schema="schema" :quick="QUICK" />
   <AdminActionStatus :status="outcome" />
-  <LoadStatus :state="games.state.value" :skeleton="games.data.value ? undefined : 'table'" loading="Chargement des annonces…" failed="Impossible de charger les annonces." />
+  <LoadStatus :state="games.state.value" loading="Chargement des annonces…" failed="Impossible de charger les annonces.">
+    <!-- A game per row: its name, its slug under it. -->
+    <template v-if="!games.data.value" #skeleton>
+      <SkeletonTable two-line :rows="10" :columns="6" />
+    </template>
+  </LoadStatus>
   <template v-if="games.data.value">
     <div class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra">
