@@ -99,11 +99,6 @@ class GameSessionService:
             self.outbox.enqueue_game_embed(
                 game, "add-session", start=_human(start), end=_human(end)
             )
-        if not commit:
-            db.session.flush()
-            return session
-        db.session.commit()
-        logger.info(f"Session added for game {game.id} from {start} to {end}")
         if actor_id is not None:
             log_game_event(
                 "create-session",
@@ -111,6 +106,11 @@ class GameSessionService:
                 f"Une session a été créée du {_human(start)} au {_human(end)}.",
                 user_id=actor_id,
             )
+        if not commit:
+            db.session.flush()
+            return session
+        db.session.commit()
+        logger.info(f"Session added for game {game.id} from {start} to {end}")
         self.invalidate_stats(game)
         return session
 
@@ -133,8 +133,6 @@ class GameSessionService:
             self.outbox.enqueue_game_embed(
                 game, "del-session", start=_human(start), end=_human(end)
             )
-        db.session.commit()
-        logger.info(f"Session removed for game {game_id} from {start} to {end}")
         if actor_id is not None:
             log_game_event(
                 "delete-session",
@@ -142,6 +140,8 @@ class GameSessionService:
                 f"Une session a été supprimée du {_human(start)} au {_human(end)}.",
                 user_id=actor_id,
             )
+        db.session.commit()
+        logger.info(f"Session removed for game {game_id} from {start} to {end}")
         self.invalidate_stats(game)
 
     def update(
@@ -197,11 +197,6 @@ class GameSessionService:
                 old_start=_human(old_start),
                 old_end=_human(old_end),
             )
-        if commit:
-            db.session.commit()
-        else:
-            db.session.flush()
-        logger.info(f"Session {session.id} updated to {new_start} - {new_end}")
         if actor_id is not None:
             log_game_event(
                 "edit-session",
@@ -209,8 +204,12 @@ class GameSessionService:
                 f"Une session a été éditée : {_human(old_start)} → {_human(old_end)}, "
                 f"remplacée par {_human(new_start)} → {_human(new_end)}.",
                 user_id=actor_id,
-                commit=commit,
             )
+        if commit:
+            db.session.commit()
+        else:
+            db.session.flush()
+        logger.info(f"Session {session.id} updated to {new_start} - {new_end}")
         if commit:
             self.invalidate_stats(game)
         return session

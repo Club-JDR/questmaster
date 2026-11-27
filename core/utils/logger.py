@@ -26,16 +26,27 @@ def sanitize_log_value(value: object) -> str:
     return "".join(c for c in str(value) if c.isprintable())
 
 
-def log_game_event(action, game_id, description=None, user_id=None, commit=True):
-    """Convenience wrapper to log a game event via GameEventService.
+def log_game_event(
+    action: str,
+    game_id: int,
+    description: str | None = None,
+    user_id: str | None = None,
+    *,
+    commit: bool = False,
+) -> None:
+    """Record a game event in the audit trail (``game_event``).
+
+    By default the event joins the caller's transaction: call it before the action's
+    ``commit()``, so the action and its event are written together or not at all.
 
     Args:
         action: Event action type.
         game_id: ID of the related game.
         description: Optional event description.
         user_id: Optional ID of the user that performed the action.
-        commit: True (default) after the action's own commit: a failure is logged and
-            never fails the action. False inside its transaction: the event commits with it.
+        commit: True only for an action outside the database that already happened (a
+            Discord message sent): the event commits alone, and a failure is logged
+            without failing the action.
     """
     from sqlalchemy.exc import SQLAlchemyError
 

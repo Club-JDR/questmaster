@@ -10,7 +10,7 @@ from core.exceptions import GameFullError
 from core.models import GameEvent
 from core.services.game import GameService
 from core.utils.logger import log_game_event
-from tests.factories import GameFactory, UserFactory
+from tests.factories import GameFactory, GameSessionFactory, UserFactory
 
 
 @pytest.fixture
@@ -61,4 +61,35 @@ def test_an_event_that_cannot_be_recorded_does_not_fail_the_action(db_session, g
         "core.services.game_event.GameEventService.log_event",
         side_effect=OperationalError("insert", {}, Exception("down")),
     ):
-        log_game_event("edit", game.id)
+        log_game_event("edit", game.id, commit=True)
+
+
+def test_an_action_and_its_event_commit_together(db_session, game):
+    GameService().close(game.slug)
+    db_session.rollback()
+    assert "fermée" in _event(db_session, game, "edit").description
+
+
+def test_an_event_that_cannot_be_recorded_undoes_its_action(db_session, game):
+    with patch(
+        "core.services.game_event.GameEventService.log_event",
+        side_effect=OperationalError("insert", {}, Exception("down")),
+    ):
+        with pytest.raises(OperationalError):
+            GameService().close(game.slug)
+    db_session.rollback()
+    db_session.refresh(game)
+    assert game.status == "open"
+
+
+def test_a_failed_trophy_still_lets_the_archive_record_its_event(db_session, game):
+    GameSessionFactory(db_session, game=game)
+    db_session.commit()
+    service = GameService()
+
+    def failing_award(**_):
+        db_session.execute(text("select 1 / 0"))  # aborts the transaction, like a real failure
+
+    with patch.object(service.trophy_service, "award", side_effect=failing_award):
+        service.archive(game.slug, award_trophies=True)
+    assert "Échec" in _event(db_session, game, "delete").description

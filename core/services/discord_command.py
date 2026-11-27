@@ -292,7 +292,7 @@ class DiscordCommandService:
         self.discord.send_game_embed(
             game, embed_type="alert", alert_message=message, player=user.id
         )
-        log_game_event("alert", game.id, "Un signalement a été fait.")
+        log_game_event("alert", game.id, "Un signalement a été fait.", commit=True)
         return MSG_ALERT_SENT
 
     def _send_general_alert(self, user: User, message: str) -> None:
