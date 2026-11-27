@@ -183,6 +183,8 @@ test.describe("as a GM", () => {
   test("saves preferences that prefill a new game", async ({ page }) => {
     await page.goto("/preferences/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mes préférences");
+    await page.getByRole("navigation", { name: "Sections des préférences" }).getByRole("link", { name: "Mes annonces (MJ)" }).click();
+    await expect(page).toHaveURL(/onglet=annonces/);
     await loaded(page);
     await expectAccessible(page);
     await page.getByLabel("Nombre de joueur·euses").fill("6");
@@ -198,6 +200,9 @@ test.describe("as a GM", () => {
     await useTheme(page, "dark");
     await page.goto("/preferences/");
     await loaded(page);
+    await expectAccessible(page);
+    await page.goto("/preferences/?onglet=annonces");
+    await loaded(page);
     await expect(page.locator(".CodeMirror").first()).toBeVisible();
     await expectAccessible(page);
   });
@@ -209,5 +214,27 @@ test.describe("as a player", () => {
   test("is told the form is for GMs", async ({ page }) => {
     await page.goto("/annonce/");
     await expect(page.getByRole("alert")).toContainText("Vous devez être MJ pour poster une annonce.");
+  });
+
+  test("saves what they like to play, then finds the games that fit", async ({ page }) => {
+    await page.goto("/preferences/");
+    await loaded(page);
+    await expect(page.getByRole("link", { name: "Mes annonces (MJ)" })).toHaveCount(0);
+    await expectAccessible(page);
+    await page.getByRole("button", { name: "Ajouter un créneau le samedi" }).click();
+    await expect(page.getByLabel("Samedi, créneau 1 : à partir de")).toHaveValue("20:00");
+    await page.getByRole("button", { name: "Enregistrer mes envies de jeu" }).click();
+    await expect(page.getByText("Envies de jeu mises à jour.")).toBeVisible();
+
+    await page.goto("/annonces/");
+    await loaded(page);
+    await page.getByRole("button", { name: "Dans mes dispos" }).click();
+    await expect(page).toHaveURL(/fit=availability/);
+    await expect(page.getByText("Selon vos préférences")).toBeVisible();
+    await page.goto("/preferences/");
+    await loaded(page);
+    await page.getByRole("button", { name: "Retirer le créneau 1 du samedi" }).click();
+    await page.getByRole("button", { name: "Enregistrer mes envies de jeu" }).click();
+    await expect(page.getByText("Envies de jeu mises à jour.")).toBeVisible();
   });
 });

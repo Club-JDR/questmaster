@@ -105,6 +105,11 @@ const {
       :gms="choices.data.value?.gms"
       @search="search"
     />
+    <p v-if="viewer.member && filters.fit.length" class="text-sm text-base-content/70 mt-1">
+      <i class="ph ph-heart" aria-hidden="true"></i>
+      Selon vos préférences, à régler dans
+      <RouterLink to="/preferences/" class="link">Mes préférences</RouterLink>.
+    </p>
 
     <AutoRefreshSwitch
       v-model="enabled"

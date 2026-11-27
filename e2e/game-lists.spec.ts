@@ -177,6 +177,8 @@ test.describe("logged-in player", () => {
     await quick.getByRole("button", { name: "Je joue" }).click();
     await expect(page).toHaveURL("/annonces/?mine=player");
     // "Ouvertes" is on by default: taking it out lists every status.
+    await quick.getByRole("button", { name: /^Statut/ }).click();
+    await expectAccessible(page); // the drop-down open
     await quick.getByRole("button", { name: "Ouvertes" }).click();
     await loaded(page);
     await expect(searchBox(page)).toHaveValue("moi:joueur");
@@ -191,9 +193,14 @@ test.describe("logged-in player", () => {
     const link = saved.getByRole("link", { name: /^Mes tables/ });
     await expect(link).toHaveAttribute("aria-current", "true");
     await expectAccessible(page);
-    // Clean up: the next run starts without a saved search.
-    await saved.getByRole("button", { name: /^Supprimer la recherche Mes tables/ }).click();
-    await expect(link).toHaveCount(0);
+
+    // The preferences list it, spelt out; deleting it there cleans up (the next run starts without one).
+    await page.goto("/preferences/?onglet=recherches");
+    const row = page.getByRole("listitem").filter({ hasText: /^Mes tables/ });
+    await expect(row).toContainText("moi:joueur");
+    await expectAccessible(page);
+    await row.getByRole("button", { name: /^Supprimer Mes tables/ }).click();
+    await expect(page.getByText("Aucune recherche enregistrée.")).toBeVisible();
   });
 });
 

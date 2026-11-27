@@ -109,7 +109,7 @@ async function leave(): Promise<void> {
           class="dropdown-content menu bg-base-100 text-base-content z-50 w-52 p-2"
         >
           <li class="menu-title">{{ user.name }}</li>
-          <li v-if="user.is_gm">
+          <li>
             <RouterLink id="preferencesLink" to="/preferences/"
               ><i class="ph ph-sliders-horizontal" aria-hidden="true"></i> Mes préférences</RouterLink
             >

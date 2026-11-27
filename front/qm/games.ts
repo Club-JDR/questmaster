@@ -31,12 +31,15 @@ export const RESTRICTIONS = ["all", "16+", "18+"] as const;
 export const FREQUENCIES = ["weekly", "bi-weekly", "monthly", "other"] as const;
 /** The viewer's own games: as GM, as player (`?mine=`). */
 export const MINE = ["player", "gm"] as const;
+/** The viewer's player preferences the games must fit (`?fit=`, set in « Mes préférences »). */
+export const FITS = ["systems", "ambiences", "vtts", "availability"] as const;
 
 export type Status = (typeof STATUSES)[number];
 export type GameType = (typeof TYPES)[number];
 export type Restriction = (typeof RESTRICTIONS)[number];
 export type Frequency = (typeof FREQUENCIES)[number];
 export type Mine = (typeof MINE)[number];
+export type Fit = (typeof FITS)[number];
 
 export interface GameFilters {
   name: string;
@@ -49,6 +52,8 @@ export interface GameFilters {
   gm: string;
   /** The viewer's games in these roles (either one); members only. */
   mine: Mine[];
+  /** Games fitting these of the viewer's preferences (all of them); members only. */
+  fit: Fit[];
   /** Games of any of these special events. */
   events: number[];
   /** First session from / until these days (`AAAA-MM-JJ`, Paris), times of day (`HH:MM`). */
@@ -73,6 +78,7 @@ export function defaultFilters(): GameFilters {
     restriction: [...RESTRICTIONS],
     gm: "",
     mine: [],
+    fit: [],
     events: [],
     after: null,
     before: null,
@@ -135,6 +141,7 @@ export function parseFilters(query: LocationQuery): GameFilters {
     restriction: checked(query, RESTRICTIONS, defaults.restriction),
     gm: first(query.gm)?.trim() ?? "",
     mine: listOf(query.mine, MINE),
+    fit: listOf(query.fit, FITS),
     events: idsOf(query.event),
     after: matching(query.after, DAY),
     before: matching(query.before, DAY),
@@ -161,6 +168,7 @@ export function filtersToQuery(filters: GameFilters): Record<string, string> {
     ["vtt", filters.vtt],
     ["gm", filters.gm],
     ["mine", filters.mine],
+    ["fit", filters.fit],
     ["event", filters.events],
     ["after", filters.after],
     ["before", filters.before],
@@ -206,7 +214,7 @@ export function sameQueryString(a: string, b: string): boolean {
  * The `GET /games/` query for some filters.
  *
  * @param filters - The list's filters.
- * @param member - Whether someone is logged in: `mine` needs it (dropped otherwise).
+ * @param member - Whether someone is logged in: `mine` and `fit` need it (dropped otherwise).
  * @returns The query.
  */
 export function apiQuery(filters: GameFilters, member: boolean): Query {
@@ -219,6 +227,7 @@ export function apiQuery(filters: GameFilters, member: boolean): Query {
     vtt_id: filters.vtt ?? undefined,
     gm: filters.gm || undefined,
     mine: member && filters.mine.length ? filters.mine : undefined,
+    fit: member && filters.fit.length ? filters.fit : undefined,
     special_event_id: filters.events.length ? filters.events.map(String) : undefined,
     after: filters.after ?? undefined,
     before: filters.before ?? undefined,
@@ -252,6 +261,17 @@ const MINE_VALUES: Record<Mine, SearchValue> = {
   gm: { value: "gm", label: "mj", aliases: ["meneur", "meneuse", "mene", "gm"] },
 };
 
+const FIT_VALUES: Record<Fit, SearchValue> = {
+  systems: { value: "systems", label: "systèmes", aliases: ["systeme", "jeux", "systems"] },
+  ambiences: { value: "ambiences", label: "ambiances", aliases: ["ambiance", "ambiences"] },
+  vtts: { value: "vtts", label: "vtt", aliases: ["vtts", "plateformes"] },
+  availability: {
+    value: "availability",
+    label: "dispos",
+    aliases: ["dispo", "disponibilites", "disponibilite", "availability"],
+  },
+};
+
 const WEEKDAY_VALUES: SearchValue[] = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"].map(
   (day, index) => ({ value: String(index + 1), label: day, aliases: [day.slice(0, 3)] }),
 );
@@ -276,7 +296,7 @@ export interface SearchChoices {
 export interface SearchViewer {
   /** Drafts may be listed (a GM's own, an admin). */
   drafts: boolean;
-  /** Logged in: `moi:joueur`. */
+  /** Logged in: `moi:joueur`, `selon:`. */
   member?: boolean;
   /** A GM: `moi:mj`. */
   gm?: boolean;
@@ -316,6 +336,19 @@ export function gameSearchSchema(
               description: "Mes parties : celles où je joue, celles que je mène",
               kind: "enum" as const,
               values: mine.map((role) => MINE_VALUES[role]),
+              negatable: false,
+              everyValueFilters: true,
+            },
+          ]
+        : []),
+      ...(member
+        ? [
+            {
+              key: "selon",
+              aliases: ["pourmoi", "compatible", "preferences"],
+              description: "Selon mes préférences : mes systèmes, ambiances, VTT, dispos",
+              kind: "enum" as const,
+              values: FITS.map((fit) => FIT_VALUES[fit]),
               negatable: false,
               everyValueFilters: true,
             },
@@ -412,6 +445,7 @@ export function filtersToSearch(filters: GameFilters, schema: SearchSchema): str
   choice("type", filters.type);
   choice("public", filters.restriction);
   add("moi", filters.mine);
+  add("selon", filters.fit);
   add("événement", filters.events.map(String));
   add("système", filters.system ? [String(filters.system)] : []);
   add("vtt", filters.vtt ? [String(filters.vtt)] : []);
@@ -453,6 +487,7 @@ export function searchToFilters(parsed: ParsedQuery): GameFilters {
     restriction: group("public", RESTRICTIONS),
     gm: clauseOf(parsed, "mj")?.values[0] ?? "",
     mine: (clauseOf(parsed, "moi")?.values ?? []) as Mine[],
+    fit: (clauseOf(parsed, "selon")?.values ?? []) as Fit[],
     events: (clauseOf(parsed, "événement")?.values ?? []).map(Number),
     after: day("après"),
     before: day("avant"),

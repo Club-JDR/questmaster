@@ -363,6 +363,8 @@ export interface paths {
                     player_id?: string;
                     /** @description The caller's games, as GM and/or as player (either role; repeatable). Needs a token (400 without). */
                     mine?: ("gm" | "player")[];
+                    /** @description The games fitting the caller's player preferences (all the criteria given; repeatable). `systems`, `ambiences`, `vtts`: one of theirs (an empty preference filters nothing). `availability`: every session to come starts in one of their slots (Europe/Paris; none set: any) and overlaps no session of a game they run or play in. Needs a token (400 without). */
+                    fit?: ("systems" | "ambiences" | "vtts" | "availability")[];
                     /** @description Games of any of these special events (repeatable) */
                     special_event_id?: number[];
                     /** @description Text the GM's name contains */
@@ -1676,6 +1678,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/me/player-preferences/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What I like to play
+         * @description Any member. Feeds the games list's `fit`. The systems are the caller's player interests (the system pages).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Player preferences */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlayerPreferences"];
+                    };
+                };
+            };
+        };
+        /**
+         * Replace what I like to play
+         * @description A key left out is emptied. A system dropped loses the caller's player interest (and its note).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PlayerPreferencesInput"];
+                };
+            };
+            responses: {
+                /** @description The preferences as saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlayerPreferences"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/me/saved-searches/": {
         parameters: {
             query?: never;
@@ -1743,6 +1812,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/me/saved-searches/order/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder my saved searches
+         * @description Every one of the caller's searches' ids, once each (400 otherwise).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SavedSearchOrder"];
+                };
+            };
+            responses: {
+                /** @description The saved searches, in the new order */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SavedSearch"][];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/me/saved-searches/{searchId}/": {
         parameters: {
             query?: never;
@@ -1777,7 +1890,38 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Rename one of my saved searches, or change its filters
+         * @description A key left out is kept; the same limits as when saving.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    searchId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SavedSearchUpdate"];
+                };
+            };
+            responses: {
+                /** @description The saved search, updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SavedSearch"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                404: components["responses"]["NotFound"];
+            };
+        };
         trace?: never;
     };
     "/search/": {
@@ -8709,6 +8853,98 @@ export interface components {
             name: string;
             /** @description The games list's URL query string */
             query: string;
+        };
+        /**
+         * @description A session fits it when it starts on that weekday from `start` and ends by `end` (Europe/Paris). An `end` at or before `start` runs past midnight (`00:00`: midnight). At most 2 a day, not overlapping (400 `AVAILABILITY_OVERLAP`; touching ends are fine).
+         * @example {
+         *       "weekday": 6,
+         *       "start": "20:00",
+         *       "end": "01:00"
+         *     }
+         */
+        AvailabilityWindow: {
+            /** @description ISO weekday (1 = Monday) */
+            weekday: number;
+            /** @description HH:MM */
+            start: string;
+            /** @description HH:MM; left out or empty on input, midnight (00:00) */
+            end: string;
+        };
+        /**
+         * @example {
+         *       "system_ids": [
+         *         3,
+         *         7
+         *       ],
+         *       "ambiences": [
+         *         "chill",
+         *         "epic"
+         *       ],
+         *       "vtt_ids": [
+         *         1
+         *       ],
+         *       "availability": [
+         *         {
+         *           "weekday": 2,
+         *           "start": "20:00",
+         *           "end": "23:30"
+         *         },
+         *         {
+         *           "weekday": 6,
+         *           "start": "14:00",
+         *           "end": "18:00"
+         *         }
+         *       ]
+         *     }
+         */
+        PlayerPreferences: {
+            /** @description The systems the member would play (their player interests) */
+            system_ids: number[];
+            ambiences: ("chill" | "serious" | "comic" | "epic")[];
+            vtt_ids: number[];
+            availability: components["schemas"]["AvailabilityWindow"][];
+        };
+        /**
+         * @description Every key is optional; one left out is emptied.
+         * @example {
+         *       "system_ids": [
+         *         3
+         *       ],
+         *       "availability": [
+         *         {
+         *           "weekday": 2,
+         *           "start": "20:00",
+         *           "end": "23:30"
+         *         }
+         *       ]
+         *     }
+         */
+        PlayerPreferencesInput: {
+            system_ids?: number[];
+            ambiences?: ("chill" | "serious" | "comic" | "epic")[];
+            vtt_ids?: number[];
+            availability?: components["schemas"]["AvailabilityWindow"][];
+        };
+        /**
+         * @example {
+         *       "name": "Mes soirées"
+         *     }
+         */
+        SavedSearchUpdate: {
+            name?: string;
+            /** @description The games list's URL query string */
+            query?: string;
+        };
+        /**
+         * @example {
+         *       "ids": [
+         *         "3f9c2a1b7d4e",
+         *         "a81d0c55e2f3"
+         *       ]
+         *     }
+         */
+        SavedSearchOrder: {
+            ids: string[];
         };
         /**
          * @example {

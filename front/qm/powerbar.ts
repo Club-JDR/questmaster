@@ -101,7 +101,7 @@ export function pagesFor(user: User | null, siteUrl: string): Page[] {
       }
     }
   }
-  if (user?.is_gm) pages.push({ label: "Mes préférences", icon: "ph-sliders-horizontal", to: "/preferences/" });
+  if (user) pages.push({ label: "Mes préférences", icon: "ph-sliders-horizontal", to: "/preferences/" });
   return pages;
 }
 

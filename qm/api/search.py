@@ -5,7 +5,12 @@ from flask import Blueprint, g, jsonify, request
 from core.services.quick_search import QuickSearchResult, QuickSearchService
 from core.services.saved_search import SavedSearchService
 from qm.api.auth import api_login_optional, api_login_required, load_current_user
-from qm.api.schemas import load_json_body, saved_search_schema
+from qm.api.schemas import (
+    load_json_body,
+    saved_search_order_schema,
+    saved_search_schema,
+    saved_search_update_schema,
+)
 
 search_bp = Blueprint("api_search", __name__)
 
@@ -92,6 +97,47 @@ def create_saved_search():
     data = load_json_body(saved_search_schema)
     saved = saved_search_service.create(g.current_user["sub"], data["name"], data["query"])
     return jsonify(saved), 201
+
+
+@search_bp.route("/users/me/saved-searches/order/", methods=["PUT"])
+@api_login_required
+def reorder_saved_searches():
+    """Put the caller's saved searches in a new order.
+
+    Body: ``{"ids": [...]}``, every one of their searches' ids, once each.
+
+    Returns:
+        JSON array of ``SavedSearch``, in the new order.
+
+    Raises:
+        ValidationError: If the ids are not exactly the caller's.
+    """
+    data = load_json_body(saved_search_order_schema)
+    return jsonify(saved_search_service.reorder(g.current_user["sub"], data["ids"]))
+
+
+@search_bp.route("/users/me/saved-searches/<search_id>/", methods=["PATCH"])
+@api_login_required
+def update_saved_search(search_id):
+    """Rename one of the caller's saved searches, or change its filters.
+
+    Body: ``{"name"?, "query"?}``, a key left out kept.
+
+    Args:
+        search_id: The saved search's id.
+
+    Returns:
+        JSON ``SavedSearch``, updated.
+
+    Raises:
+        ValidationError: If the name or query is empty or too long.
+        NotFoundError: If the caller has no such search.
+    """
+    data = load_json_body(saved_search_update_schema)
+    saved = saved_search_service.update(
+        g.current_user["sub"], search_id, data.get("name"), data.get("query")
+    )
+    return jsonify(saved)
 
 
 @search_bp.route("/users/me/saved-searches/<search_id>/", methods=["DELETE"])

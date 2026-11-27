@@ -33,6 +33,11 @@ export interface QuickQuery {
   title?: string;
   /** Quick queries of another group are set apart. */
   group?: string;
+  /**
+   * The drop-down holding it (its button's label): the quick queries of a menu
+   * gather where its first one is, the bar keeping only the most used ones.
+   */
+  menu?: string;
   /** Phosphor icon class, e.g. "ph-crown". */
   icon?: string;
   /** Inline colours (a special event's). */
@@ -289,6 +294,45 @@ const quickButtons = computed<QuickButton[]>(() =>
     divider: index > 0 && item.group !== all[index - 1]!.group,
   })),
 );
+
+/** The bar's entries: a quick query, or a drop-down of the quick queries of a menu. */
+type QuickEntry =
+  | { kind: "button"; item: QuickButton }
+  | { kind: "menu"; id: string; label: string; items: QuickButton[]; pressed: number };
+const quickEntries = computed<QuickEntry[]>(() => {
+  const entries: QuickEntry[] = [];
+  const menus = new Map<string, Extract<QuickEntry, { kind: "menu" }>>();
+  for (const item of quickButtons.value) {
+    if (!item.menu) {
+      entries.push({ kind: "button", item });
+      continue;
+    }
+    let menu = menus.get(item.menu);
+    if (!menu) {
+      menu = { kind: "menu", id: `${props.inputId}-menu-${menus.size}`, label: item.menu, items: [], pressed: 0 };
+      menus.set(item.menu, menu);
+      entries.push(menu);
+    }
+    menu.items.push(item);
+    if (item.pressed) menu.pressed += 1;
+  }
+  return entries;
+});
+const openMenu = ref<string | null>(null);
+const menuButtons = ref<Record<string, HTMLButtonElement | null>>({});
+function toggleMenu(label: string): void {
+  openMenu.value = openMenu.value === label ? null : label;
+}
+function closeMenu(focus = false): void {
+  const label = openMenu.value;
+  openMenu.value = null;
+  if (focus && label) menuButtons.value[label]?.focus();
+}
+/** Leaving a drop-down (focus or click elsewhere) closes it. */
+function onMenuFocusOut(event: FocusEvent): void {
+  const wrapper = event.currentTarget as HTMLElement;
+  if (!wrapper.contains(event.relatedTarget as Node | null)) closeMenu();
+}
 function runQuick(item: QuickQuery): void {
   run(props.quickToggles ? toggleQuick(props.query, item.query, props.schema) : item.query);
 }
@@ -486,25 +530,72 @@ const valuesOf = (key: string) => {
       :aria-label="quickToggles ? 'Requêtes rapides, à ajouter à la recherche' : 'Requêtes rapides'"
     >
       <span class="text-xs font-bold text-base-content/70">Requêtes rapides</span>
-      <template v-for="item in quickButtons" :key="item.query">
-        <span v-if="item.divider" class="w-px h-4 bg-base-content/30 mx-0.5" aria-hidden="true"></span>
-        <button
-          type="button"
-          class="btn btn-xs"
-          :class="[
-            item.style ? 'border-0' : item.pressed ? 'btn-primary' : 'btn-outline',
-            item.style && item.pressed ? 'ring-2 ring-offset-1 ring-base-content' : '',
-            !item.style && !item.pressed && item.query.startsWith('-') ? 'border-dashed' : '',
-          ]"
-          :style="item.style"
-          :title="item.title ?? item.query"
-          :aria-pressed="item.pressed"
-          @click="runQuick(item)"
+      <template v-for="entry in quickEntries" :key="entry.kind === 'menu' ? `menu-${entry.label}` : entry.item.query">
+        <template v-if="entry.kind === 'button'">
+          <span v-if="entry.item.divider" class="w-px h-4 bg-base-content/30 mx-0.5" aria-hidden="true"></span>
+          <button
+            type="button"
+            class="btn btn-xs"
+            :class="[
+              entry.item.style ? 'border-0' : entry.item.pressed ? 'btn-primary' : 'btn-outline',
+              entry.item.style && entry.item.pressed ? 'ring-2 ring-offset-1 ring-base-content' : '',
+              !entry.item.style && !entry.item.pressed && entry.item.query.startsWith('-') ? 'border-dashed' : '',
+            ]"
+            :style="entry.item.style"
+            :title="entry.item.title ?? entry.item.query"
+            :aria-pressed="entry.item.pressed"
+            @click="runQuick(entry.item)"
+          >
+            <i v-if="entry.item.pressed" class="ph ph-check" aria-hidden="true"></i>
+            <i v-else-if="entry.item.icon" class="ph" :class="entry.item.icon" aria-hidden="true"></i>
+            {{ entry.item.label }}
+          </button>
+        </template>
+        <div
+          v-else
+          class="relative"
+          @focusout="onMenuFocusOut"
+          @keydown.esc.stop.prevent="closeMenu(true)"
         >
-          <i v-if="item.pressed" class="ph ph-check" aria-hidden="true"></i>
-          <i v-else-if="item.icon" class="ph" :class="item.icon" aria-hidden="true"></i>
-          {{ item.label }}
-        </button>
+          <button
+            :ref="(el) => (menuButtons[entry.label] = el as HTMLButtonElement | null)"
+            type="button"
+            class="btn btn-xs gap-1"
+            :class="entry.pressed ? 'btn-primary btn-soft' : 'btn-outline'"
+            :aria-expanded="openMenu === entry.label"
+            :aria-controls="entry.id"
+            @click="toggleMenu(entry.label)"
+          >
+            {{ entry.label }}
+            <span v-if="entry.pressed" class="badge badge-xs badge-primary">
+              {{ entry.pressed }}<span class="sr-only"> appliquée{{ entry.pressed > 1 ? "s" : "" }}</span>
+            </span>
+            <i class="ph ph-caret-down" aria-hidden="true"></i>
+          </button>
+          <!-- Opaque and out of the flow: not `rounded-box` (the glass rule would make it a relative block). -->
+          <div
+            v-show="openMenu === entry.label"
+            :id="entry.id"
+            class="absolute z-30 mt-1 start-0 min-w-48 bg-base-100 border border-base-300 rounded-lg shadow-lg p-1.5 flex flex-col gap-1"
+          >
+            <template v-for="item in entry.items" :key="item.query">
+              <hr v-if="item.divider && item !== entry.items[0]" class="border-base-300 my-0.5" aria-hidden="true" />
+              <button
+                type="button"
+                class="btn btn-xs btn-ghost justify-start font-normal"
+                :class="{ 'btn-active': item.pressed, 'border-dashed': !item.pressed && item.query.startsWith('-') }"
+                :title="item.title ?? item.query"
+                :aria-pressed="item.pressed"
+                @click="runQuick(item)"
+              >
+                <i v-if="item.pressed" class="ph ph-check" aria-hidden="true"></i>
+                <i v-else-if="item.icon" class="ph" :class="item.icon" aria-hidden="true"></i>
+                <span v-else class="w-3.5" aria-hidden="true"></span>
+                {{ item.label }}
+              </button>
+            </template>
+          </div>
+        </div>
       </template>
     </div>
     <slot name="extra" />

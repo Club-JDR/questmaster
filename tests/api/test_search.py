@@ -66,3 +66,36 @@ class TestSavedSearches:
 
         response = api_client.delete(f"{self.BASE}nope/", headers=auth_headers_user)
         assert response.status_code == 404
+
+
+class TestSavedSearchEdits:
+    BASE = "/api/v1/users/me/saved-searches/"
+
+    def test_rename_then_reorder(self, api_client, db_session, auth_headers_user):
+        ids = [
+            api_client.post(
+                self.BASE, json={"name": name, "query": "open=on"}, headers=auth_headers_user
+            ).get_json()["id"]
+            for name in ("Une", "Deux")
+        ]
+
+        response = api_client.patch(
+            f"{self.BASE}{ids[0]}/", json={"name": "Première"}, headers=auth_headers_user
+        )
+        assert response.status_code == 200
+        assert response.get_json()["name"] == "Première"
+
+        response = api_client.put(
+            f"{self.BASE}order/", json={"ids": ids[::-1]}, headers=auth_headers_user
+        )
+        assert response.status_code == 200
+        assert [item["id"] for item in response.get_json()] == ids[::-1]
+
+        bad = api_client.put(
+            f"{self.BASE}order/", json={"ids": ids[:1]}, headers=auth_headers_user
+        )
+        assert bad.status_code == 400
+        missing = api_client.patch(
+            f"{self.BASE}nope/", json={"name": "x"}, headers=auth_headers_user
+        )
+        assert missing.status_code == 404

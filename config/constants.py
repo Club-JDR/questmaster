@@ -265,6 +265,17 @@ SAVED_SEARCHES_MAX = 20
 SAVED_SEARCH_NAME_MAX = 60
 SAVED_SEARCH_QUERY_MAX = 500
 
+# A member's availability: time windows per ISO weekday (1 = Monday), Europe/Paris, read on a
+# session's start and end. An end at or before the start runs past midnight. At most this many a day.
+AVAILABILITY_WINDOWS_PER_DAY = 2
+
+# The games list's "fits me" criteria (``?fit=``), read from the member's player preferences.
+FIT_SYSTEMS = "systems"
+FIT_AMBIENCES = "ambiences"
+FIT_VTTS = "vtts"
+FIT_AVAILABILITY = "availability"
+FIT_CRITERIA = (FIT_SYSTEMS, FIT_AMBIENCES, FIT_VTTS, FIT_AVAILABILITY)
+
 # The header's quick search: shortest term, and how many hits of each kind.
 QUICK_SEARCH_MIN_LENGTH = 2
 QUICK_SEARCH_GAMES = 5

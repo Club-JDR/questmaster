@@ -191,6 +191,51 @@ class SavedSearchSchema(Schema):
     query = fields.String(required=True)
 
 
+class AvailabilityWindowSchema(Schema):
+    """A weekday and time window a member can play in (checked by the service)."""
+
+    weekday = fields.Integer(required=True, strict=True)
+    start = fields.String(required=True)
+    end = fields.String(load_default=None, allow_none=True)
+
+
+class PlayerPreferencesSchema(Schema):
+    """Body of ``PUT /users/me/player-preferences/`` (values checked by the service)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    system_ids = fields.List(fields.Integer(strict=True), load_default=list)
+    ambiences = fields.List(fields.String(), load_default=list)
+    vtt_ids = fields.List(fields.Integer(strict=True), load_default=list)
+    availability = fields.List(fields.Nested(AvailabilityWindowSchema), load_default=list)
+
+
+class SavedSearchUpdateSchema(Schema):
+    """Body of ``PATCH /users/me/saved-searches/<id>/``: a key left out is kept."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    name = fields.String()
+    query = fields.String()
+
+
+class SavedSearchOrderSchema(Schema):
+    """Body of ``PUT /users/me/saved-searches/order/``."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    ids = fields.List(fields.String(), required=True)
+
+
 class TrimmedString(fields.String):
     """A string stripped of surrounding whitespace; blank becomes None when nullable."""
 
@@ -627,6 +672,9 @@ game_message_schema = GameMessageSchema()
 carry_over_schema = CarryOverSchema()
 preferences_schema = PreferencesSchema()
 saved_search_schema = SavedSearchSchema()
+saved_search_update_schema = SavedSearchUpdateSchema()
+saved_search_order_schema = SavedSearchOrderSchema()
+player_preferences_schema = PlayerPreferencesSchema()
 
 
 def load_json_body(schema: Schema, *, partial: bool = False, optional: bool = False) -> dict:

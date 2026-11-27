@@ -2927,6 +2927,111 @@ components:
         name: Mes tables
         query: open=on&closed=on&mine=player,gm
 
+    AvailabilityWindow:
+      type: object
+      required: [weekday, start, end]
+      description: >-
+        A session fits it when it starts on that weekday from `start` and ends by
+        `end` (Europe/Paris). An `end` at or before `start` runs past midnight
+        (`00:00`: midnight). At most 2 a day, not overlapping (400
+        `AVAILABILITY_OVERLAP`; touching ends are fine).
+      properties:
+        weekday:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: ISO weekday (1 = Monday)
+        start:
+          type: string
+          pattern: "^\\d{2}:\\d{2}$"
+          description: HH:MM
+        end:
+          type: string
+          pattern: "^\\d{2}:\\d{2}$"
+          description: HH:MM; left out or empty on input, midnight (00:00)
+      example:
+        weekday: 6
+        start: "20:00"
+        end: "01:00"
+
+    PlayerPreferences:
+      type: object
+      required: [system_ids, ambiences, vtt_ids, availability]
+      properties:
+        system_ids:
+          type: array
+          items:
+            type: integer
+          description: The systems the member would play (their player interests)
+        ambiences:
+          type: array
+          items:
+            type: string
+            enum: [chill, serious, comic, epic]
+        vtt_ids:
+          type: array
+          items:
+            type: integer
+        availability:
+          type: array
+          items:
+            $ref: "#/components/schemas/AvailabilityWindow"
+      example:
+        system_ids: [3, 7]
+        ambiences: [chill, epic]
+        vtt_ids: [1]
+        availability:
+          - {weekday: 2, start: "20:00", end: "23:30"}
+          - {weekday: 6, start: "14:00", end: "18:00"}
+
+    PlayerPreferencesInput:
+      type: object
+      description: Every key is optional; one left out is emptied.
+      properties:
+        system_ids:
+          type: array
+          items:
+            type: integer
+        ambiences:
+          type: array
+          items:
+            type: string
+            enum: [chill, serious, comic, epic]
+        vtt_ids:
+          type: array
+          items:
+            type: integer
+        availability:
+          type: array
+          items:
+            $ref: "#/components/schemas/AvailabilityWindow"
+      example:
+        system_ids: [3]
+        availability:
+          - {weekday: 2, start: "20:00", end: "23:30"}
+
+    SavedSearchUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        query:
+          type: string
+          description: The games list's URL query string
+      example:
+        name: Mes soirées
+
+    SavedSearchOrder:
+      type: object
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          items:
+            type: string
+      example:
+        ids: [3f9c2a1b7d4e, a81d0c55e2f3]
+
     SavedSearchInput:
       type: object
       required: [name, query]
@@ -3789,6 +3894,22 @@ paths:
             The caller's games, as GM and/or as player (either role; repeatable).
             Needs a token (400 without).
         - in: query
+          name: fit
+          schema:
+            type: array
+            items:
+              type: string
+              enum: [systems, ambiences, vtts, availability]
+          style: form
+          explode: true
+          description: >-
+            The games fitting the caller's player preferences (all the criteria
+            given; repeatable). `systems`, `ambiences`, `vtts`: one of theirs (an
+            empty preference filters nothing). `availability`: every session to
+            come starts in one of their slots (Europe/Paris; none set: any) and
+            overlaps no session of a game they run or play in. Needs a token
+            (400 without).
+        - in: query
           name: special_event_id
           schema:
             type: array
@@ -4602,6 +4723,42 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
 
+  /users/me/player-preferences/:
+    get:
+      summary: What I like to play
+      description: >-
+        Any member. Feeds the games list's `fit`. The systems are the caller's
+        player interests (the system pages).
+      tags: [Users]
+      responses:
+        "200":
+          description: Player preferences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlayerPreferences"
+    put:
+      summary: Replace what I like to play
+      description: >-
+        A key left out is emptied. A system dropped loses the caller's player
+        interest (and its note).
+      tags: [Users]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlayerPreferencesInput"
+      responses:
+        "200":
+          description: The preferences as saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlayerPreferences"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
   /users/me/saved-searches/:
     get:
       summary: My saved searches of the games list
@@ -4638,7 +4795,57 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
 
+  /users/me/saved-searches/order/:
+    put:
+      summary: Reorder my saved searches
+      description: Every one of the caller's searches' ids, once each (400 otherwise).
+      tags: [Users]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavedSearchOrder"
+      responses:
+        "200":
+          description: The saved searches, in the new order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SavedSearch"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
   /users/me/saved-searches/{searchId}/:
+    patch:
+      summary: Rename one of my saved searches, or change its filters
+      description: A key left out is kept; the same limits as when saving.
+      tags: [Users]
+      parameters:
+        - in: path
+          name: searchId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavedSearchUpdate"
+      responses:
+        "200":
+          description: The saved search, updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedSearch"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
     delete:
       summary: Delete one of my saved searches
       tags: [Users]

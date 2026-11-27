@@ -7,7 +7,14 @@ import pytest
 from core.repositories.game import GameRepository
 from core.utils.timezone import APP_TIMEZONE
 from tests.constants import TEST_SPECIAL_EVENT_ID
-from tests.factories import GameFactory, SpecialEventFactory
+from tests.factories import (
+    GameFactory,
+    GameSessionFactory,
+    SpecialEventFactory,
+    SystemFactory,
+    UserFactory,
+    VttFactory,
+)
 
 
 class TestGameRepository:
@@ -476,3 +483,154 @@ class TestGameSearchSchedule:
         part = admin_user.name[1:4].upper()
         assert saturday_game.slug in self.slugs({"gm_name": part})
         assert saturday_game.slug not in self.slugs({"gm_name": "zz-nobody-zz"})
+
+
+def paris(day: int, hour: int) -> datetime:
+    """A time in January 2030, Paris (the 5th is a Saturday, the 8th a Tuesday)."""
+    return datetime(2030, 1, day, hour, 0, tzinfo=APP_TIMEZONE)
+
+
+class TestGameSearchFit:
+    """``fit``: the games fitting a member's preferences."""
+
+    @pytest.fixture
+    def member(self, db_session):
+        return UserFactory(db_session)
+
+    @pytest.fixture
+    def saturday_evening(self, db_session):
+        """An open game whose only session is Saturday 5 Jan 2030, 20 h–23 h Paris."""
+        game = GameFactory(
+            db_session, status="open", date=paris(5, 20), ambience=["chill", "epic"]
+        )
+        GameSessionFactory(db_session, game_id=game.id, start=paris(5, 20), end=paris(5, 23))
+        return game
+
+    @staticmethod
+    def found(game, fit: dict) -> bool:
+        result = GameRepository().search({"status": ["open"], "fit": fit}, 1, 500)
+        return game in result.items
+
+    def test_systems_and_vtts(self, db_session, member, saturday_evening):
+        other_system, vtt = SystemFactory(db_session), VttFactory(db_session)
+        saturday_evening.vtt_id = vtt.id
+        db_session.flush()
+        base = {"user_id": member.id}
+
+        assert self.found(saturday_evening, {**base, "system_ids": [saturday_evening.system_id]})
+        assert not self.found(saturday_evening, {**base, "system_ids": [other_system.id]})
+        assert self.found(saturday_evening, {**base, "vtt_ids": [vtt.id]})
+        assert not self.found(saturday_evening, {**base, "vtt_ids": [vtt.id + 1]})
+
+    @pytest.mark.parametrize(
+        ("ambiences", "found"),
+        [(["epic"], True), (["comic", "chill"], True), (["serious", "comic"], False)],
+    )
+    def test_ambiences_overlap(self, member, saturday_evening, ambiences, found):
+        fit = {"user_id": member.id, "ambiences": ambiences}
+        assert self.found(saturday_evening, fit) is found
+
+    @pytest.mark.parametrize(
+        ("windows", "found"),
+        [
+            ([], True),
+            ([{"weekday": 6, "start": "20:00", "end": "23:00"}], True),
+            (
+                [
+                    {"weekday": 6, "start": "14:00", "end": "18:00"},
+                    {"weekday": 6, "start": "19:30", "end": "23:30"},
+                ],
+                True,
+            ),
+            (
+                [{"weekday": 6, "start": "20:30", "end": "23:30"}],
+                False,
+            ),  # starts before the window
+            ([{"weekday": 6, "start": "19:00", "end": "22:30"}], False),  # ends after it
+            (
+                [
+                    {"weekday": 5, "start": "20:00", "end": "23:00"},
+                    {"weekday": 7, "start": "20:00", "end": "23:00"},
+                ],
+                False,
+            ),
+            ([{"weekday": 6, "start": "19:00", "end": "01:00"}], True),  # past midnight
+            ([{"weekday": 6, "start": "19:00", "end": "00:00"}], True),  # until midnight
+            ([{"weekday": 6, "start": "19:00", "end": "22:00"}], False),
+        ],
+    )
+    def test_every_session_to_come_within_a_window(self, member, saturday_evening, windows, found):
+        """Start and end are read in Paris (19 h UTC is Saturday 20 h)."""
+        fit = {"user_id": member.id, "availability": windows}
+        assert self.found(saturday_evening, fit) is found
+
+    def test_one_session_out_of_the_windows_is_enough(self, db_session, member, saturday_evening):
+        GameSessionFactory(
+            db_session, game_id=saturday_evening.id, start=paris(8, 14), end=paris(8, 17)
+        )
+        fit = {
+            "user_id": member.id,
+            "availability": [{"weekday": 6, "start": "20:00", "end": "23:00"}],
+        }
+
+        assert not self.found(saturday_evening, fit)
+        fit["availability"].append({"weekday": 2, "start": "13:30", "end": "17:00"})
+        assert self.found(saturday_evening, fit)
+
+    def test_past_sessions_do_not_count(self, db_session, member, saturday_evening):
+        past = datetime(2020, 1, 7, 14, 0, tzinfo=APP_TIMEZONE)  # a Tuesday afternoon
+        GameSessionFactory(
+            db_session, game_id=saturday_evening.id, start=past, end=past.replace(hour=17)
+        )
+        fit = {
+            "user_id": member.id,
+            "availability": [{"weekday": 6, "start": "20:00", "end": "23:00"}],
+        }
+        assert self.found(saturday_evening, fit)
+
+    def test_a_session_after_midnight_fits_the_evening_before(self, db_session, member):
+        """A Friday window until 2 h takes a session starting Saturday 0 h 30."""
+        game = GameFactory(db_session, status="open", date=paris(5, 0))
+        GameSessionFactory(
+            db_session,
+            game_id=game.id,
+            start=paris(5, 0).replace(minute=30),
+            end=paris(5, 2),
+        )
+        late = {
+            "user_id": member.id,
+            "availability": [{"weekday": 5, "start": "21:00", "end": "02:00"}],
+        }
+        early = {
+            "user_id": member.id,
+            "availability": [{"weekday": 5, "start": "21:00", "end": "01:30"}],
+        }
+
+        assert self.found(game, late)
+        assert not self.found(game, early)
+
+    @pytest.mark.parametrize("role", ["player", "gm"])
+    def test_clashing_with_ones_own_sessions(self, db_session, member, saturday_evening, role):
+        """A session overlapping one of a game the member plays in or runs rules it out."""
+        mine = GameFactory(db_session, status="closed", date=paris(5, 22))
+        if role == "gm":
+            mine.gm_id = member.id
+        else:
+            mine.players.append(member)
+        GameSessionFactory(db_session, game_id=mine.id, start=paris(5, 22), end=paris(6, 1))
+        fit = {"user_id": member.id, "availability": []}
+
+        assert not self.found(saturday_evening, fit)
+
+    def test_back_to_back_is_no_clash(self, db_session, member, saturday_evening):
+        mine = GameFactory(db_session, status="closed", date=paris(5, 23))
+        mine.players.append(member)
+        GameSessionFactory(db_session, game_id=mine.id, start=paris(5, 23), end=paris(6, 2))
+
+        assert self.found(saturday_evening, {"user_id": member.id, "availability": []})
+
+    def test_ones_own_game_does_not_clash_with_itself(self, db_session, member, saturday_evening):
+        saturday_evening.players.append(member)
+        db_session.flush()
+
+        assert self.found(saturday_evening, {"user_id": member.id, "availability": []})

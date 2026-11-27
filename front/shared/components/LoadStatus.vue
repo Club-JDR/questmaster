@@ -3,6 +3,8 @@
  * What a page shows while its data is not ready: a status message while
  * loading (with `skeleton`, the shape of what comes, the message kept for screen
  * readers), an alert when it is missing or failed. Renders nothing once ready.
+ * A page whose shape no `PageSkeleton` kind draws gives its own in the
+ * `skeleton` slot (hidden from assistive tech and, at first, from sight).
  */
 import type { LoadState } from "../composables/useResource";
 import PageSkeleton from "./PageSkeleton.vue";
@@ -31,8 +33,9 @@ withDefaults(
 
 <template>
   <template v-if="state === 'loading'">
-    <p role="status" :class="skeleton ? 'sr-only' : 'text-center'">{{ loading }}</p>
-    <PageSkeleton v-if="skeleton" :kind="skeleton" />
+    <p role="status" :class="skeleton || $slots.skeleton ? 'sr-only' : 'text-center'">{{ loading }}</p>
+    <div v-if="$slots.skeleton" class="skeleton-page" aria-hidden="true"><slot name="skeleton" /></div>
+    <PageSkeleton v-else-if="skeleton" :kind="skeleton" />
   </template>
   <div v-else-if="state === 'not-found'" role="alert" class="alert alert-warning">
     <i class="ph ph-warning text-lg" aria-hidden="true"></i>

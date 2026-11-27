@@ -3,11 +3,26 @@
 from datetime import datetime, time, timedelta
 from typing import Optional
 
-from sqlalchemy import Time, and_, case, cast, false, func, or_
+from sqlalchemy import (
+    Integer,
+    Interval,
+    Time,
+    and_,
+    case,
+    cast,
+    exists,
+    false,
+    func,
+    literal,
+    or_,
+    select,
+)
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import aliased, joinedload, selectinload, subqueryload
 
 from config.constants import FORMER_MEMBER_ID, GAME_STATUS_DRAFT
-from core.models import Game, GameViewer, User
+from core.models import Game, GameSession, GameViewer, User
+from core.models.game import players_table
 from core.repositories.base import BaseRepository, Pagination, paginate_query
 from core.utils.timezone import APP_TIMEZONE, now_utc
 
@@ -490,7 +505,117 @@ class GameRepository(BaseRepository[Game]):
             )
         if filters.get("frequency"):
             query = query.filter(Game.frequency.in_(filters["frequency"]))
+        if filters.get("fit"):
+            query = GameRepository._apply_fit(query, filters["fit"])
         return GameRepository._apply_schedule(query, filters)
+
+    @staticmethod
+    def _apply_fit(query, fit: dict):
+        """Keep the games that fit a member's preferences.
+
+        Args:
+            query: Query over games.
+            fit: ``user_id``, then any of ``system_ids``, ``vtt_ids``,
+                ``ambiences`` (the game has one of them) and ``availability``
+                (see :meth:`_fits_availability`).
+
+        Returns:
+            The filtered query.
+        """
+        if fit.get("system_ids"):
+            query = query.filter(Game.system_id.in_(fit["system_ids"]))
+        if fit.get("vtt_ids"):
+            query = query.filter(Game.vtt_id.in_(fit["vtt_ids"]))
+        if fit.get("ambiences"):
+            wanted = cast(fit["ambiences"], ARRAY(Game.ambience.type.item_type))
+            query = query.filter(Game.ambience.overlap(wanted))
+        if "availability" in fit:
+            query = query.filter(
+                GameRepository._fits_availability(fit["user_id"], fit["availability"])
+            )
+        return query
+
+    @staticmethod
+    def _in_window(session, window: dict):
+        """Whether a session runs within a window of the member's availability.
+
+        It starts on the window's weekday from its start time and ends by its
+        end, both read in Europe/Paris. A window ending at or before its start
+        runs past midnight (00:00: midnight itself): a session starting after
+        midnight, before its end, fits it too.
+
+        Args:
+            session: An alias of ``GameSession``.
+            window: ``{"weekday", "start", "end"}``, times as ``HH:MM``.
+
+        Returns:
+            A SQLAlchemy condition over the session.
+        """
+        start = time.fromisoformat(window["start"])
+        local_start = func.timezone(APP_TIMEZONE.key, session.start)
+        local_end = func.timezone(APP_TIMEZONE.key, session.end)
+        weekday = cast(func.extract("isodow", local_start), Integer)
+        starts_at = cast(local_start, Time)
+        day = func.date_trunc("day", local_start)
+
+        def ends_by(offset: timedelta):
+            return local_end <= day + literal(offset, Interval())
+
+        end = time.fromisoformat(window["end"])
+        until = timedelta(hours=end.hour, minutes=end.minute)
+        if end > start:
+            return and_(weekday == window["weekday"], starts_at >= start, ends_by(until))
+        next_day = window["weekday"] % 7 + 1
+        return or_(
+            and_(
+                weekday == window["weekday"],
+                starts_at >= start,
+                ends_by(until + timedelta(days=1)),
+            ),
+            and_(weekday == next_day, starts_at < end, ends_by(until)),
+        )
+
+    @staticmethod
+    def _fits_availability(user_id: str, availability: list[dict]):
+        """Games none of whose sessions to come is out of the member's windows or clashes.
+
+        A session clashes when it overlaps a session of another game the member
+        runs or plays in. Without windows, only the clashes count. Sessions already
+        over are ignored: a campaign under way fits on its next sessions.
+
+        Args:
+            user_id: The member's Discord ID.
+            availability: ``[{"weekday", "start", "end"}]`` (see :meth:`_in_window`).
+
+        Returns:
+            A SQLAlchemy condition over games.
+        """
+        session = aliased(GameSession)
+        reasons = [GameRepository._clashes(session, user_id)]
+        if availability:
+            fits = or_(*(GameRepository._in_window(session, window) for window in availability))
+            reasons.append(~fits)
+        return ~exists().where(session.game_id == Game.id, session.end > now_utc(), or_(*reasons))
+
+    @staticmethod
+    def _clashes(session, user_id: str):
+        """Whether a session overlaps one of another game the user runs or plays in."""
+        mine = aliased(GameSession)
+        game = aliased(Game)  # not the listed game: no correlation with the outer query
+        my_games = select(game.id).where(
+            or_(
+                game.gm_id == user_id,
+                game.id.in_(
+                    select(players_table.c.game_id).where(players_table.c.player_id == user_id)
+                ),
+            )
+        )
+        return exists().where(
+            mine.game_id.in_(my_games),
+            mine.game_id != session.game_id,
+            mine.start < session.end,
+            mine.end > session.start,
+        )
 
     @staticmethod
     def _mine_condition(mine: dict):
@@ -573,6 +698,8 @@ class GameRepository(BaseRepository[Game]):
                 - after / before: Optional dates (Europe/Paris days, included)
                 - from_time / to_time: Optional times of day (Europe/Paris)
                 - weekdays: Optional list of ISO weekdays (1 = Monday)
+                - fit: Optional games fitting a member's preferences (see
+                  :meth:`_apply_fit`; ``PlayerPreferenceService.fit_filter``)
             page: Page number (1-indexed).
             per_page: Items per page.
             user_payload: Optional user auth payload for permission filtering.

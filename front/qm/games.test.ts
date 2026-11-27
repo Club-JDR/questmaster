@@ -26,6 +26,7 @@ describe("parseFilters", () => {
       restriction: ["16+"],
       gm: "",
       mine: [],
+      fit: [],
       events: [],
       after: null,
       before: null,
@@ -147,6 +148,18 @@ describe("the search field", () => {
 
   it("reads the viewer's roles and the events", () => {
     expect(read(`moi:joueur,mj événement:"Nuits d'Halloween"`)).toMatchObject({ mine: ["player", "gm"], events: [9] });
+  });
+
+  it("reads selon: (members only) and shows it back", () => {
+    const filters = read("selon:dispos,systèmes");
+    expect(filters.fit).toEqual(["availability", "systems"]);
+    expect(filtersToSearch(filters, schema)).toContain("selon:dispos,systèmes");
+    expect(filtersToQuery(filters)).toMatchObject({ fit: "availability,systems" });
+    expect(parseFilters({ fit: "vtts,moods" }).fit).toEqual(["vtts"]);
+    expect(apiQuery(filters, true).fit).toEqual(["availability", "systems"]);
+    expect(apiQuery(filters, false).fit).toBeUndefined();
+    const anonymous = gameSearchSchema({ systems: [], vtts: [], gms: [] }, { drafts: false });
+    expect(anonymous.fields.some((field) => field.key === "selon")).toBe(false);
   });
 
   it("offers moi:mj to GMs only, moi: to members only", () => {

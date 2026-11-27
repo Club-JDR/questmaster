@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reactive } from "vue";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 
-import { resetSavedSearches } from "../savedSearches";
+import { editSearch, resetSavedSearches } from "../savedSearches";
 import GamesPage from "./GamesPage.vue";
 
 const apiGet = vi.fn();
@@ -267,6 +267,70 @@ describe("GamesPage", () => {
       { name: "Complètes", query: "closed=on" },
     );
     expect(wrapper.get('a[href="/annonces/?closed=on"]').attributes("aria-current")).toBe("true");
+  });
+
+  it("tucks the less used quick queries in drop-downs", async () => {
+    const { wrapper } = await mountAt("/annonces/");
+    const menu = wrapper.findAll("button[aria-expanded]").find((button) => button.text().startsWith("Statut"))!;
+    // statut:ouverte, the default, is applied: the menu says so.
+    expect(menu.text()).toContain("1 appliquée");
+    expect(menu.attributes("aria-expanded")).toBe("false");
+    const panel = wrapper.get(`#${menu.attributes("aria-controls")}`);
+    const hidden = () => (panel.element as HTMLElement).style.display === "none";
+    expect(hidden()).toBe(true);
+
+    await menu.trigger("click");
+    expect(menu.attributes("aria-expanded")).toBe("true");
+    expect(hidden()).toBe(false);
+    await panel.trigger("keydown", { key: "Escape" });
+    expect(menu.attributes("aria-expanded")).toBe("false");
+    expect(hidden()).toBe(true);
+    expect(wrapper.findAll('[aria-label^="Requêtes rapides"] button[aria-expanded]').map((b) => b.text().split(" ")[0])).toEqual([
+      "Statut",
+      "Type",
+      "Quand",
+    ]);
+  });
+
+  it("keeps « Mes envies » and « Dans mes dispos » apart", async () => {
+    logIn({ is_gm: false });
+    const { wrapper, router } = await mountAt("/annonces/");
+
+    await quick(wrapper, "Dans mes dispos").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.query).toMatchObject({ fit: "availability" });
+    expect(quick(wrapper, "Dans mes dispos").attributes("aria-pressed")).toBe("true");
+    expect(quick(wrapper, "Mes envies").attributes("aria-pressed")).toBe("false");
+
+    await quick(wrapper, "Mes envies").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.query).toMatchObject({ fit: "systems,ambiences,vtts,availability" });
+    expect(wrapper.text()).toContain("Selon vos préférences");
+  });
+
+  it("updates a saved search opened from the preferences", async () => {
+    logIn({ is_gm: false });
+    saved = [{ id: "a", name: "Mes tables", query: "mine=player" }];
+    editSearch("a");
+    const { wrapper, router } = await mountAt("/annonces/?mine=player");
+    const update = () =>
+      wrapper.findAll("button").find((button) => button.text() === "Mettre à jour « Mes tables »")!;
+    expect(update().attributes("disabled")).toBeDefined(); // nothing changed yet
+
+    await router.push("/annonces/?mine=player&closed=on");
+    await flushPromises();
+    apiSend.mockResolvedValue({ id: "a", name: "Mes tables", query: "mine=player&closed=on" });
+    await update().trigger("click");
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenCalledWith(
+      "patch",
+      "/users/me/saved-searches/{searchId}/",
+      { searchId: "a" },
+      { query: "mine=player&closed=on" },
+    );
+    expect(wrapper.text()).toContain("« Mes tables » est mise à jour.");
+    expect(update()).toBeUndefined();
   });
 
   it("refreshes the list by itself, unless stopped", async () => {

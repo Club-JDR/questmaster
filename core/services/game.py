@@ -39,6 +39,7 @@ from core.repositories.base import Pagination
 from core.repositories.game import GameRepository
 from core.repositories.game_viewer import GameViewerRepository
 from core.services.game_session import GameSessionService
+from core.services.player_preferences import PlayerPreferenceService
 from core.services.rate_limit import (
     ALERT_LIMIT,
     NOTIFY_LIMIT,
@@ -93,6 +94,7 @@ class GameService:
         self.discord = discord_service or DiscordService()
         self.settings_service = settings_service or SettingsService()
         self.rate_limits = RateLimitService()
+        self.player_preferences = PlayerPreferenceService()
         self.viewer_repo = viewer_repository or GameViewerRepository()
         # State-pushing Discord calls go through the outbox (enqueued before
         # commit, executed by the scheduler), publish() included; only reads
@@ -2032,12 +2034,23 @@ class GameService:
         """Search games with filters.
 
         Args:
-            filters: Search filters dict.
+            filters: Search filters dict (``GameRepository.search``); ``fit``
+                is ``{"user_id", "criteria"}`` here, read from the member's
+                player preferences.
             page: Page number.
             per_page: Items per page.
             user_payload: User auth payload.
 
         Returns:
             Pagination of matching games.
+
+        Raises:
+            NotFoundError: If ``fit``'s user does not exist.
         """
+        if filters.get("fit"):
+            fit = filters["fit"]
+            filters = {
+                **filters,
+                "fit": self.player_preferences.fit_filter(fit["user_id"], fit["criteria"]),
+            }
         return self.repo.search(filters, page, per_page, user_payload)

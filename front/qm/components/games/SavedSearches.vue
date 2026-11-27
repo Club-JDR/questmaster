@@ -3,6 +3,8 @@
  * "Mes recherches", under the game list's search (members): each saved search
  * is a link to the list with its filters (marked when it is the one shown),
  * deletable; the current search can be saved under a name, its query offered.
+ * A search opened from « Mes préférences » to change its filters gets an
+ * « Mettre à jour » with the list's current filters.
  */
 import { computed, nextTick, ref } from "vue";
 import { RouterLink } from "vue-router";
@@ -11,7 +13,14 @@ import { ApiError } from "@shared/api/client";
 import { useAction } from "@shared/composables/useAction";
 
 import { sameQueryString } from "../../games";
-import { deleteSearch, saveSearch, searchHref, useSavedSearches } from "../../savedSearches";
+import {
+  deleteSearch,
+  editSearch,
+  saveSearch,
+  searchHref,
+  updateSearch,
+  useSavedSearches,
+} from "../../savedSearches";
 
 const NAME_MAX = 60;
 
@@ -31,6 +40,23 @@ const nameInput = ref<HTMLInputElement | null>(null);
 const saveButton = ref<HTMLButtonElement | null>(null);
 
 const current = computed(() => saved.items.find((item) => sameQueryString(item.query, props.query)));
+const editing = computed(() => saved.items.find((item) => item.id === saved.editing) ?? null);
+const done = ref("");
+
+async function updateEditing(): Promise<void> {
+  const item = editing.value;
+  if (!item) return;
+  const ok = await action.run(
+    () => updateSearch(item.id, { query: props.query }),
+    () => {
+      error.value = `« ${item.name} » n'a pas pu être mise à jour. Réessayez dans un instant.`;
+    },
+  );
+  if (ok) {
+    editSearch(null);
+    done.value = `« ${item.name} » est mise à jour.`;
+  }
+}
 
 async function startSaving(): Promise<void> {
   name.value = (props.search || "Toutes les annonces").slice(0, NAME_MAX);
@@ -77,6 +103,25 @@ async function remove(id: string, label: string): Promise<void> {
 </script>
 
 <template>
+  <div
+    v-if="editing"
+    class="alert alert-info alert-soft text-sm py-2 flex flex-wrap gap-2"
+    role="region"
+    aria-label="Modification d'une recherche enregistrée"
+  >
+    <i class="ph ph-pencil-simple" aria-hidden="true"></i>
+    <span>Ajustez les filtres de « {{ editing.name }} », puis mettez-la à jour.</span>
+    <button
+      type="button"
+      class="btn btn-xs btn-primary"
+      :disabled="action.busy.value || sameQueryString(editing.query, query)"
+      @click="updateEditing"
+    >
+      Mettre à jour « {{ editing.name }} »
+    </button>
+    <button type="button" class="btn btn-xs btn-ghost" @click="editSearch(null)">Annuler</button>
+  </div>
+  <p role="status" class="text-sm text-success-accent empty:hidden">{{ done }}</p>
   <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Mes recherches enregistrées">
     <span class="text-xs font-bold text-base-content/70">Mes recherches</span>
     <!-- Apart, not a `join`: joined, the two would overlap (WCAG 2.5.8, 24 px targets). -->

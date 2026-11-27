@@ -51,3 +51,20 @@ class UserSystemInterestRepository(BaseRepository[UserSystemInterest]):
             .order_by(User.name)
             .all()
         )
+
+    def list_by_user_and_role(self, user_id: str, role: str) -> list[UserSystemInterest]:
+        """List the systems a user declared interest in for a role.
+
+        Args:
+            user_id: User ID.
+            role: "player" or "gm".
+
+        Returns:
+            The user's UserSystemInterest rows for that role, by system ID.
+        """
+        return (
+            self.session.query(UserSystemInterest)
+            .filter(UserSystemInterest.user_id == user_id, UserSystemInterest.role == role)
+            .order_by(UserSystemInterest.system_id)
+            .all()
+        )

@@ -5,7 +5,7 @@ from datetime import date, time
 from flask import Blueprint, g, jsonify, request
 from marshmallow import ValidationError as MarshmallowValidationError
 
-from config.constants import GAME_FREQUENCIES
+from config.constants import FIT_CRITERIA, GAME_FREQUENCIES
 from core.exceptions import UnauthorizedError, ValidationError
 from core.services.game import GameService
 from core.services.setting import SettingsService
@@ -261,6 +261,30 @@ def _mine_filter(args) -> dict:
     return {"mine": {"user_id": g.current_user["sub"], "roles": roles}}
 
 
+def _fit_filter(args) -> dict:
+    """Read ``?fit=``: the games fitting some of the caller's player preferences.
+
+    Args:
+        args: The request's query arguments.
+
+    Returns:
+        ``{"fit": {"user_id", "criteria"}}``, or nothing without ``fit``.
+
+    Raises:
+        ValidationError: If a criterion is unknown, or nobody is logged in.
+    """
+    criteria = args.getlist("fit")
+    if not criteria:
+        return {}
+    if any(criterion not in FIT_CRITERIA for criterion in criteria):
+        raise ValidationError(
+            "Unknown criterion: systems, ambiences, vtts or availability.", field="fit"
+        )
+    if not g.current_user:
+        raise ValidationError("Log in to list the games that fit you.", field="fit")
+    return {"fit": {"user_id": g.current_user["sub"], "criteria": criteria}}
+
+
 @games_bp.route("/games/", methods=["GET"])
 @api_login_optional
 def list_games():
@@ -288,6 +312,11 @@ def list_games():
             Europe/Paris, included).
         weekday: One or more ISO weekdays of the first session (1 = Monday).
         frequency: One or more frequencies (weekly, bi-weekly, monthly, other).
+        fit: One or more of the caller's player preferences the games must
+            fit (logged-in callers only): ``systems``, ``ambiences``, ``vtts``
+            (one of theirs; an empty preference filters nothing) and
+            ``availability`` (every session to come within one of their time
+            windows, none overlapping a session of their other games).
         page: Page number (default: 1).
         per_page: Items per page (default: the card-grid page size setting,
             max: 100).
@@ -296,8 +325,9 @@ def list_games():
         Paginated list of game cards.
 
     Raises:
-        ValidationError: If a date, time, weekday, frequency or ``mine`` role
-            is malformed, or ``mine`` comes without a token.
+        ValidationError: If a date, time, weekday, frequency, ``mine`` role or
+            ``fit`` criterion is malformed, or ``mine`` or ``fit`` comes
+            without a token.
     """
     page, per_page = parse_pagination_args()
     if "per_page" not in request.args:
@@ -338,6 +368,7 @@ def list_games():
 
     filters.update(_schedule_filters(request.args))
     filters.update(_mine_filter(request.args))
+    filters.update(_fit_filter(request.args))
 
     result = game_service.search(filters, page, per_page, search_payload())
     return paginated_response(

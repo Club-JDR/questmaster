@@ -63,3 +63,45 @@ class TestSavedSearchService:
         assert service.list_for_user(member.id) == [kept]
         with pytest.raises(NotFoundError):
             service.delete(member.id, dropped["id"])
+
+
+class TestSavedSearchEdits:
+    def test_renames_and_changes_the_filters(self, member):
+        service = SavedSearchService()
+        saved = service.create(member.id, "Mardis", "day=2")
+
+        renamed = service.update(member.id, saved["id"], name="  Mes mardis ")
+        assert renamed == {**saved, "name": "Mes mardis"}
+        moved = service.update(member.id, saved["id"], query="?day=2&from=19:00")
+        assert moved == {**saved, "name": "Mes mardis", "query": "day=2&from=19:00"}
+        assert service.list_for_user(member.id) == [moved]
+
+    def test_update_checks_like_create(self, member, db_session):
+        service = SavedSearchService()
+        saved = service.create(member.id, "Mardis", "day=2")
+
+        with pytest.raises(ValidationError) as error:
+            service.update(member.id, saved["id"], name=" ")
+        assert error.value.field == "name"
+        with pytest.raises(NotFoundError):
+            service.update(UserFactory(db_session).id, saved["id"], name="Volée")
+
+    def test_reorders_every_one(self, member):
+        service = SavedSearchService()
+        first, second, third = (service.create(member.id, f"R{i}", f"page={i}") for i in range(3))
+
+        ordered = service.reorder(member.id, [third["id"], first["id"], second["id"]])
+
+        assert ordered == [third, first, second]
+        assert service.list_for_user(member.id) == ordered
+
+    @pytest.mark.parametrize(
+        "pick", [lambda ids: ids[:1], lambda ids: [*ids, ids[0]], lambda ids: [ids[0], "x"]]
+    )
+    def test_reorder_needs_exactly_theirs(self, member, pick):
+        service = SavedSearchService()
+        ids = [service.create(member.id, f"R{i}", f"page={i}")["id"] for i in range(2)]
+
+        with pytest.raises(ValidationError) as error:
+            service.reorder(member.id, pick(ids))
+        assert error.value.field == "ids"

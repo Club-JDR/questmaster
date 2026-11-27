@@ -7,13 +7,19 @@ profile and games), and editing a member by ``users.manage``.
 from flask import Blueprint, g, jsonify, request
 
 from core.services.game import GameService
+from core.services.player_preferences import PlayerPreferenceService
 from core.services.trophy import TrophyService
 from core.services.user import UserService
 from qm.api.access import ensure_gm
 from qm.api.auth import api_login_required, api_permission_required, load_current_user
 from qm.api.games import form_defaults_json, search_payload, without_discord_ids
 from qm.api.pagination import paginated_response, parse_pagination_args
-from qm.api.schemas import admin_user_schema, load_json_body, preferences_schema
+from qm.api.schemas import (
+    admin_user_schema,
+    load_json_body,
+    player_preferences_schema,
+    preferences_schema,
+)
 
 users_bp = Blueprint("api_users", __name__)
 
@@ -21,6 +27,7 @@ users_bp = Blueprint("api_users", __name__)
 user_service = UserService()
 trophy_service = TrophyService()
 game_service = GameService()
+player_preference_service = PlayerPreferenceService()
 
 
 @users_bp.route("/users/me/", methods=["GET"])
@@ -210,6 +217,35 @@ def update_my_preferences():
     clean = load_json_body(preferences_schema)["game_defaults"]
     data = {_DEFAULTS_FROM_API.get(k, k): v for k, v in clean.items() if v is not None}
     return _defaults_response(user_service.update_game_defaults(user.id, data))
+
+
+@users_bp.route("/users/me/player-preferences/", methods=["GET"])
+@api_login_required
+def get_my_player_preferences():
+    """Get what the caller likes to play (any member).
+
+    Returns:
+        JSON ``{"system_ids", "ambiences", "vtt_ids", "availability"}``.
+    """
+    return jsonify(player_preference_service.get(g.current_user["sub"]))
+
+
+@users_bp.route("/users/me/player-preferences/", methods=["PUT"])
+@api_login_required
+def update_my_player_preferences():
+    """Replace what the caller likes to play (a key left out is emptied).
+
+    The systems are the caller's player interests, as on the system pages.
+
+    Returns:
+        JSON preferences as saved.
+
+    Raises:
+        ValidationError: If a system or VTT is unknown, an ambience is unknown,
+            or a window is malformed or one too many for its day.
+    """
+    data = load_json_body(player_preferences_schema)
+    return jsonify(player_preference_service.update(g.current_user["sub"], data))
 
 
 @users_bp.route("/users/me/hints/", methods=["GET"])
