@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * The public site's news articles (`/admin/site/posts/`, `site.edit`), most
- * recently published first (drafts last), searched and paginated by the API.
+ * recently published first (drafts last), searched (text, status, author,
+ * SEO score) and paginated by the API.
  * Deleting needs `site.publish`.
  */
 import { computed, ref, watch } from "vue";
@@ -11,10 +12,12 @@ import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
 import { fromNaiveUtc, toParisInput } from "@shared/format";
+import type { SearchSchema } from "@shared/search/query";
 
-import { ADMIN_PAGE_SIZE, useDeletion, useListQuery, type ActionStatus } from "../../admin/lists";
+import { ADMIN_PAGE_SIZE, useDeletion, type ActionStatus } from "../../admin/lists";
+import { boundsParams, compactQuery, pickedOf, useAdminSearch, valueParam } from "../../admin/search";
 import { canOpen } from "../../admin/sections";
-import { STATUS_LABELS, type SitePost } from "../../admin/site";
+import { SEO_FIELD, SEO_QUICK, STATUS_FIELD, STATUS_LABELS, type SitePost } from "../../admin/site";
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminPager from "../../components/admin/AdminPager.vue";
@@ -25,11 +28,27 @@ import SeoBadge from "../../components/admin/SeoBadge.vue";
 const { session } = useSession();
 const canPublish = computed(() => canOpen(session.user as Schemas["User"] | null, "site.publish"));
 
-const { search, page } = useListQuery();
-const posts = useResource(() =>
-  apiGet("/site/posts/", {}, { page: page.value, per_page: ADMIN_PAGE_SIZE, ...(search.value ? { search: search.value } : {}) }),
-);
-watch([search, page], () => void posts.load());
+// ── Search: title or slug, `statut:`, `auteur:` and `seo:` ──
+const SCHEMA: SearchSchema = {
+  text: "le titre et le slug",
+  fields: [
+    STATUS_FIELD,
+    { key: "auteur", aliases: ["autrice", "par", "author"], description: "L'auteur·rice (une partie du nom suffit)", kind: "text" },
+    SEO_FIELD,
+  ],
+};
+const QUICK = [{ label: "Brouillons", query: "statut:brouillon" }, ...SEO_QUICK];
+const { page, parsed } = useAdminSearch(() => SCHEMA);
+const query = computed(() => ({
+  page: page.value,
+  per_page: ADMIN_PAGE_SIZE,
+  search: parsed.value.text || undefined,
+  status: pickedOf(parsed.value, "statut"),
+  author: valueParam(parsed.value, "auteur"),
+  ...boundsParams(parsed.value, "seo", ["min_seo", "max_seo"]),
+}));
+const posts = useResource(() => apiGet("/site/posts/", {}, compactQuery(query.value)));
+watch(() => JSON.stringify(query.value), () => void posts.load());
 
 const outcome = ref<ActionStatus | null>(null);
 const deletion = useDeletion(
@@ -51,7 +70,7 @@ watch(deletion.status, (status) => {
       <i class="ph ph-plus" aria-hidden="true"></i> Nouvelle actualité
     </RouterLink>
   </AdminPageHeader>
-  <AdminSearchBar placeholder="Rechercher par titre ou slug…" />
+  <AdminSearchBar placeholder="Titre, slug… ou auteur:… seo:<50" :schema="SCHEMA" :quick="QUICK" />
   <AdminActionStatus :status="outcome" />
   <LoadStatus :state="posts.state.value" :skeleton="posts.data.value ? undefined : 'table'" loading="Chargement des actualités…" failed="Impossible de charger les actualités." />
   <template v-if="posts.data.value">

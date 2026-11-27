@@ -41,6 +41,12 @@ const TIME_HINTS: [string, string][] = [
   ["19h", "une heure de la journée"],
   ["20h30", "une heure et des minutes"],
 ];
+const NUMBER_HINTS: [string, string][] = [
+  [">3", "plus de 3"],
+  [">=3", "3 ou plus"],
+  ["<3", "moins de 3"],
+  ["3", "exactement 3"],
+];
 const MAX_VALUES = 8;
 
 function tokenAt(parsed: ParsedQuery, caret: number): Token | undefined {
@@ -61,6 +67,14 @@ function valueOptions(token: Token, field: SearchField): Suggestion[] {
   const at = { start: token.start, end: token.end, continues: false };
   if (field.kind === "date") {
     return [...DATE_HINTS, ...(field.times ? TIME_HINTS : [])].filter(([word]) => !wanted || fold(word).startsWith(wanted)).map(([word, description]) => ({
+      ...at,
+      label: word,
+      description,
+      insert: `${prefix}${word} `,
+    }));
+  }
+  if (field.kind === "number") {
+    return NUMBER_HINTS.filter(([word]) => !wanted || word.startsWith(wanted)).map(([word, description]) => ({
       ...at,
       label: word,
       description,

@@ -16,6 +16,7 @@ from core.extensions import db
 from core.models import DiscordMessage
 from core.repositories.base import Pagination
 from core.repositories.discord_message import DiscordMessageRepository
+from core.repositories.list_filters import DiscordMessageFilters
 from core.services.discord import DiscordService
 from core.services.setting import SettingsService
 from core.utils.discord_components import build_link_button_rows, clean_link_buttons
@@ -41,19 +42,22 @@ class DiscordMessageService:
         self.settings = settings_service or SettingsService()
 
     def list_paginated(
-        self, page: int = 1, per_page: int = 25, search: str | None = None
+        self,
+        page: int = 1,
+        per_page: int = 25,
+        filters: DiscordMessageFilters = DiscordMessageFilters(),
     ) -> Pagination:
-        """Get a paginated, optionally searched, list of sent messages.
+        """Get a filtered page of sent messages.
 
         Args:
             page: Page number (1-based).
             per_page: Items per page.
-            search: Optional term matched against title and content.
+            filters: Text, channel and parts (see :class:`DiscordMessageFilters`).
 
         Returns:
             Pagination result of DiscordMessage instances.
         """
-        return self.repo.paginate(page=page, per_page=per_page, search=search)
+        return self.repo.paginate_filtered(page=page, per_page=per_page, filters=filters)
 
     def get_post_channels(self) -> list[dict]:
         """Return the configured channels an admin may post into.

@@ -5,6 +5,7 @@
 
 import type { Schemas } from "@shared/api/client";
 import { fromNaiveUtc, toParisInput } from "@shared/format";
+import type { SearchField } from "@shared/search/query";
 
 export type SitePage = Schemas["SitePage"];
 export type SitePost = Schemas["SitePost"];
@@ -13,6 +14,29 @@ export type ContentStatus = SitePage["status"];
 
 export const STATUS_LABELS: Record<ContentStatus, string> = { draft: "Brouillon", published: "Publié" };
 export const STATUSES = Object.keys(STATUS_LABELS) as ContentStatus[];
+
+/** The pages' and articles' search filters: `statut:` and `seo:` (the last score). */
+export const STATUS_FIELD: SearchField = {
+  key: "statut",
+  aliases: ["etat", "status"],
+  description: "Brouillon ou publié",
+  kind: "enum",
+  multiple: false,
+  values: [
+    { value: "draft", label: "brouillon", aliases: ["brouillons", "draft"] },
+    { value: "published", label: "publié", aliases: ["publiee", "publies", "published", "en-ligne"] },
+  ],
+};
+export const SEO_FIELD: SearchField = {
+  key: "seo",
+  aliases: ["score"],
+  description: "Le dernier score SEO, de 0 à 100 (sans score : exclu)",
+  kind: "number",
+};
+export const SEO_QUICK = [
+  { label: "SEO à revoir", query: "seo:<50", title: "Un score SEO sous 50" },
+  { label: "Bon SEO", query: "seo:>=80", title: "Un score SEO d'au moins 80" },
+];
 
 /** Where a content may be read on the site: `/actualites/<slug>/`, or the page's parent's slug. */
 export const POSTS_PREFIX = "/actualites/";

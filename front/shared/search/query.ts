@@ -8,6 +8,7 @@
  * - Keys and values ignore case and accents and accept aliases; a mistyped one
  *   gets a correction. Dates take `AAAA-MM-JJ` (optionally `THH:MM`),
  *   `aujourdhui`, `hier`, `demain` or `±Nj`; some date fields a time of day (`19h`).
+ * - Numbers take `N`, `>N`, `>=N`, `<N` or `<=N` (`tentatives:>3`).
  * - A `text` field takes any value; its `values` are only suggestions.
  *
  * Each page declares its fields (a `SearchSchema`) and turns the parsed clauses
@@ -25,7 +26,7 @@ export interface SearchValue {
   hint?: string;
 }
 
-export type FieldKind = "enum" | "date" | "text";
+export type FieldKind = "enum" | "date" | "text" | "number";
 
 /** A filter of a page: `key:value`. */
 export interface SearchField {
@@ -73,7 +74,7 @@ export interface Token {
   error?: TokenError;
 }
 
-/** A filter the query asks for, values in their canonical form (`SearchValue.value`, ISO dates). */
+/** A filter the query asks for, values in their canonical form (`SearchValue.value`, ISO dates, `>=N`). */
 export interface Clause {
   field: SearchField;
   negated: boolean;
@@ -240,6 +241,64 @@ function checkDate(field: SearchField, parts: string[], today: Date): Checked {
   return { values: [], error: { message: `date attendue (${formats})` } };
 }
 
+/**
+ * A number condition as typed in a query, in its canonical form.
+ *
+ * @param typed - `3`, `>3`, `>=3`, `≥3`, `<3`, `<=3`, `≤3`.
+ * @returns `3`, `>3`, `>=3`, `<3` or `<=3`; null when it reads as none.
+ */
+export function parseNumber(typed: string): string | null {
+  const match = /^(>=|<=|>|<|=)?(\d{1,6})$/.exec(typed.replace("≥", ">=").replace("≤", "<="));
+  if (!match) return null;
+  const op = match[1] === "=" ? "" : (match[1] ?? "");
+  return `${op}${Number(match[2])}`;
+}
+
+/** The inclusive bounds a number condition (`parseNumber`'s form) asks for. */
+export function numberBounds(value: string): { min?: number; max?: number } {
+  const match = /^(>=|<=|>|<)?(\d+)$/.exec(value);
+  if (!match) return {};
+  const n = Number(match[2]);
+  if (match[1] === ">") return { min: n + 1 };
+  if (match[1] === ">=") return { min: n };
+  if (match[1] === "<") return { max: n - 1 };
+  if (match[1] === "<=") return { max: n };
+  return { min: n, max: n };
+}
+
+/**
+ * Whether a number meets every condition of some clauses (`seo:>50 seo:<80`).
+ *
+ * @param clauses - The field's clauses.
+ * @param n - The row's number, null when it has none (it then meets none).
+ * @returns Whether it is kept (true without conditions).
+ */
+export function meetsNumbers(clauses: Clause[], n: number | null): boolean {
+  if (!clauses.length) return true;
+  if (n === null) return false;
+  return clauses.every((clause) => {
+    const { min, max } = numberBounds(clause.values[0]!);
+    return (min === undefined || n >= min) && (max === undefined || n <= max);
+  });
+}
+
+/** The inclusive bounds every condition of some clauses asks for, together. */
+export function boundsOf(clauses: Clause[]): { min?: number; max?: number } {
+  let min: number | undefined;
+  let max: number | undefined;
+  for (const clause of clauses) {
+    const bounds = numberBounds(clause.values[0]!);
+    if (bounds.min !== undefined) min = Math.max(min ?? bounds.min, bounds.min);
+    if (bounds.max !== undefined) max = Math.min(max ?? bounds.max, bounds.max);
+  }
+  return { ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) };
+}
+
+function checkNumber(parts: string[]): Checked {
+  const value = parts.length === 1 ? parseNumber(parts[0]!) : null;
+  return value ? { values: [value] } : { values: [], error: { message: "nombre attendu (3, >3, >=3, <3, <=3)" } };
+}
+
 function checkField(token: Token, field: SearchField, today: Date): Checked {
   const typed = token.value!;
   const parts = typed.split(",").filter(Boolean);
@@ -248,6 +307,7 @@ function checkField(token: Token, field: SearchField, today: Date): Checked {
   }
   if (field.kind === "text") return { values: [typed] };
   if (field.kind === "enum") return checkEnum(field, parts, `${token.negated ? "-" : ""}${token.key}:`);
+  if (field.kind === "number") return checkNumber(parts);
   return checkDate(field, parts, today);
 }
 
@@ -336,6 +396,7 @@ export function formatQuery(parts: [SearchField, string[], boolean?][], text = "
     .map(([field, values, negated]) => {
       const labels = values.map((value) => {
         if (field.kind === "date") return dateLabel(value);
+        if (field.kind === "number") return value;
         const known = field.values?.find((candidate) => candidate.value === value);
         return quote(known ? labelOf(known) : value);
       });

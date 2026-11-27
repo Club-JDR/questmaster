@@ -3436,6 +3436,12 @@ export interface paths {
                     page?: number;
                     per_page?: number;
                     search?: string;
+                    /** @description The messages of this channel */
+                    channel_id?: string;
+                    /** @description Parts each message has */
+                    with?: ("content" | "embeds" | "buttons")[];
+                    /** @description Parts no message has */
+                    without?: ("content" | "embeds" | "buttons")[];
                 };
                 header?: never;
                 path?: never;
@@ -4248,6 +4254,14 @@ export interface paths {
                     page?: components["parameters"]["Page"];
                     per_page?: components["parameters"]["PerPage"];
                     status?: "pending" | "done" | "failed" | "cancelled";
+                    /** @description Created from / until, ISO 8601 (no offset = UTC) */
+                    start?: string;
+                    /** @description ISO 8601 (no offset = UTC) */
+                    end?: string;
+                    /** @description Fewest attempts (included) */
+                    min_attempts?: number;
+                    /** @description Most attempts (included) */
+                    max_attempts?: number;
                 };
                 header?: never;
                 path?: never;
@@ -4266,6 +4280,7 @@ export interface paths {
                         };
                     };
                 };
+                400: components["responses"]["BadRequest"];
                 403: components["responses"]["Forbidden"];
             };
         };
@@ -4554,6 +4569,16 @@ export interface paths {
                     page?: components["parameters"]["Page"];
                     per_page?: components["parameters"]["PerPage"];
                     search?: components["parameters"]["Search"];
+                    /** @description Any of these actions */
+                    action?: ("create" | "edit" | "delete" | "create-session" | "edit-session" | "delete-session" | "register" | "unregister" | "alert")[];
+                    /** @description Text the acting user's name contains */
+                    user?: string;
+                    /** @description Text the game's name or slug contains */
+                    game?: string;
+                    /** @description ISO 8601 (no offset = UTC) */
+                    start?: string;
+                    /** @description ISO 8601 (no offset = UTC) */
+                    end?: string;
                 };
                 header?: never;
                 path?: never;
@@ -4572,6 +4597,7 @@ export interface paths {
                         };
                     };
                 };
+                400: components["responses"]["BadRequest"];
                 403: components["responses"]["Forbidden"];
             };
         };
@@ -4597,6 +4623,20 @@ export interface paths {
                     page?: components["parameters"]["Page"];
                     per_page?: components["parameters"]["PerPage"];
                     search?: components["parameters"]["Search"];
+                    /** @description Any of these statuses */
+                    status?: ("draft" | "open" | "closed" | "archived")[];
+                    /** @description Any of these types */
+                    type?: ("oneshot" | "campaign")[];
+                    /** @description Any of these restrictions */
+                    restriction?: ("all" | "16+" | "18+")[];
+                    /** @description The games of this system */
+                    system_id?: number;
+                    /** @description The games of this VTT */
+                    vtt_id?: number;
+                    /** @description Text the GM's name contains */
+                    gm?: string;
+                    /** @description Whether the badges were awarded */
+                    trophies?: boolean;
                 };
                 header?: never;
                 path?: never;
@@ -4615,6 +4655,7 @@ export interface paths {
                         };
                     };
                 };
+                400: components["responses"]["BadRequest"];
                 403: components["responses"]["Forbidden"];
             };
         };
@@ -4842,6 +4883,14 @@ export interface paths {
                     page?: components["parameters"]["Page"];
                     per_page?: components["parameters"]["PerPage"];
                     search?: components["parameters"]["Search"];
+                    /** @description Keep one status */
+                    status?: "draft" | "published";
+                    /** @description Shown in the menu (true) or not (false) */
+                    in_menu?: boolean;
+                    /** @description Lowest last SEO score (included; unscored left out) */
+                    min_seo?: number;
+                    /** @description Highest last SEO score (included; unscored left out) */
+                    max_seo?: number;
                 };
                 header?: never;
                 path?: never;
@@ -5058,6 +5107,14 @@ export interface paths {
                     page?: components["parameters"]["Page"];
                     per_page?: components["parameters"]["PerPage"];
                     search?: components["parameters"]["Search"];
+                    /** @description Keep one status */
+                    status?: "draft" | "published";
+                    /** @description Text the author's name contains */
+                    author?: string;
+                    /** @description Lowest last SEO score (included; unscored left out) */
+                    min_seo?: number;
+                    /** @description Highest last SEO score (included; unscored left out) */
+                    max_seo?: number;
                 };
                 header?: never;
                 path?: never;

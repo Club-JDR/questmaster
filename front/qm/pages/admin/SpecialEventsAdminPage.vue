@@ -1,24 +1,41 @@
 <script setup lang="ts">
-/** The special events' admin list (`/admin/special-events/`, `special_event.manage`). */
+/**
+ * The special events' admin list (`/admin/special-events/`, `special_event.manage`),
+ * searched by name and filtered on whether they are active (`actif:oui`).
+ */
 import { computed } from "vue";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useResource } from "@shared/composables/useResource";
 import { hexColor } from "@shared/format";
+import type { SearchSchema } from "@shared/search/query";
 
-import { matchesSearch, paginate, useDeletion, useListQuery } from "../../admin/lists";
+import { matchesSearch, paginate, useDeletion } from "../../admin/lists";
+import { matchesFilters, useAdminSearch, yesNoField } from "../../admin/search";
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminPager from "../../components/admin/AdminPager.vue";
 import AdminSearchBar from "../../components/admin/AdminSearchBar.vue";
 import DeleteButton from "../../components/admin/DeleteButton.vue";
 
-const { search, page } = useListQuery();
+const SCHEMA: SearchSchema = {
+  text: "le nom de l'événement",
+  fields: [yesNoField("actif", "Actif : proposé pour les annonces", ["active", "actifs"])],
+};
+const QUICK = [
+  { label: "Actifs", query: "actif:oui" },
+  { label: "Inactifs", query: "actif:non" },
+];
+const { page, parsed } = useAdminSearch(() => SCHEMA);
 const events = useResource(() => apiGet("/special-events/"));
 const shown = computed(() =>
   paginate(
-    (events.data.value ?? []).filter((event) => matchesSearch(search.value, "", event.name)),
+    (events.data.value ?? []).filter(
+      (event) =>
+        matchesSearch(parsed.value.text, "", event.name) &&
+        matchesFilters(parsed.value, event, { actif: (row) => row.active }),
+    ),
     page.value,
   ),
 );
@@ -39,7 +56,7 @@ const deletion = useDeletion(
       <i class="ph ph-plus" aria-hidden="true"></i> Nouvel événement
     </RouterLink>
   </AdminPageHeader>
-  <AdminSearchBar placeholder="Rechercher par nom…" />
+  <AdminSearchBar placeholder="Nom… ou actif:oui" :schema="SCHEMA" :quick="QUICK" />
   <AdminActionStatus :status="deletion.status.value" />
   <LoadStatus
     :state="events.state.value"

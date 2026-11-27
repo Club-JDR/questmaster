@@ -166,19 +166,20 @@ class GameService:
         StatsService.invalidate_club()
 
     def list_paginated(
-        self, page: int = 1, per_page: int = 25, search: str | None = None
+        self, page: int = 1, per_page: int = 25, filters: dict | None = None
     ) -> Pagination:
-        """List games (all statuses) paginated, for the admin panel.
+        """List games (all statuses) paginated and filtered, for the admin panel.
 
         Args:
             page: Page number (1-based).
             per_page: Items per page.
-            search: Optional term matched against game name and slug.
+            filters: Text, statuses, badges awarded, type, public, system, VTT and
+                GM name (see ``GameRepository.paginate_admin``).
 
         Returns:
             Pagination result of Game instances ordered by date (newest first).
         """
-        return self.repo.paginate(page=page, per_page=per_page, search=search)
+        return self.repo.paginate_admin(page=page, per_page=per_page, filters=filters)
 
     def list_by_gm(self, gm_id: str) -> list[Game]:
         """List all games run by a given GM.

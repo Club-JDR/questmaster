@@ -28,6 +28,7 @@ from core.exceptions import NotFoundError, UnauthorizedError, ValidationError
 from core.extensions import cache, db
 from core.models import Page, Post, Redirect
 from core.repositories.base import Pagination
+from core.repositories.list_filters import ContentFilters
 from core.repositories.page import PageRepository
 from core.repositories.post import PostRepository
 from core.repositories.redirect import RedirectRepository
@@ -454,19 +455,19 @@ class ContentService:
     # ------------------------------------------------------------------
 
     def list_pages_paginated(
-        self, page: int = 1, per_page: int = 25, search: str | None = None
+        self, page: int = 1, per_page: int = 25, filters: ContentFilters = ContentFilters()
     ) -> Pagination:
-        """Get a paginated, optionally searched, list of pages.
+        """Get a filtered page of pages.
 
         Args:
             page: Page number (1-based).
             per_page: Items per page.
-            search: Optional term matched against title and slug.
+            filters: What to keep (see :class:`ContentFilters`).
 
         Returns:
             Pagination result of Page instances.
         """
-        return self.pages.paginate(page=page, per_page=per_page, search=search)
+        return self.pages.paginate_filtered(page=page, per_page=per_page, filters=filters)
 
     def list_parent_choices(self, page: Page | None = None) -> list[Page]:
         """Return the pages that can be chosen as a parent.
@@ -642,19 +643,19 @@ class ContentService:
     # ------------------------------------------------------------------
 
     def list_posts_paginated(
-        self, page: int = 1, per_page: int = 25, search: str | None = None
+        self, page: int = 1, per_page: int = 25, filters: ContentFilters = ContentFilters()
     ) -> Pagination:
-        """Get a paginated, optionally searched, list of posts (all statuses).
+        """Get a filtered page of posts (all statuses).
 
         Args:
             page: Page number (1-based).
             per_page: Items per page.
-            search: Optional term matched against title and slug.
+            filters: What to keep (see :class:`ContentFilters`).
 
         Returns:
             Pagination result of Post instances.
         """
-        return self.posts.paginate(page=page, per_page=per_page, search=search)
+        return self.posts.paginate_filtered(page=page, per_page=per_page, filters=filters)
 
     def get_post(self, post_id: int) -> Post:
         """Get a post by ID, whatever its status.

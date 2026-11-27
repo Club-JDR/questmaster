@@ -233,8 +233,14 @@ test.describe("as an admin", () => {
     await page.goto(`/admin/game-events/?q=${game.slug}`);
     await loaded(page);
     const row = page.getByRole("row", { name: /Annonce E2E créée \(audit\)\./ });
-    await expect(row).toContainText("create");
+    await expect(row).toContainText("Création");
     await expect(row).toContainText(gm.name);
+
+    await page.goto(`/admin/game-events/?q=${encodeURIComponent(`annonce:${game.slug} -action:création`)}`);
+    await loaded(page);
+    await expect(page.getByRole("row", { name: /Annonce E2E créée \(audit\)\./ })).toHaveCount(0);
+    await page.goto(`/admin/game-events/?q=${game.slug}`);
+    await loaded(page);
 
     await page.getByRole("combobox", { name: "Rechercher dans la liste" }).fill("absent-e2e-audit");
     await page.getByRole("button", { name: "Rechercher" }).click();

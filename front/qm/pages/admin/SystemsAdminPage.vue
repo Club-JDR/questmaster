@@ -1,23 +1,48 @@
 <script setup lang="ts">
-/** The systems' admin list (`/admin/systems/`, `system.manage`): search, edit, delete. */
+/**
+ * The systems' admin list (`/admin/systems/`, `system.manage`): searched by id or
+ * name, filtered on a description or a reference link (`description:non`); edit, delete.
+ */
 import { computed } from "vue";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useResource } from "@shared/composables/useResource";
+import type { SearchSchema } from "@shared/search/query";
 
-import { matchesSearch, paginate, useDeletion, useListQuery } from "../../admin/lists";
+import { matchesSearch, paginate, useDeletion } from "../../admin/lists";
+import { matchesFilters, useAdminSearch, yesNoField } from "../../admin/search";
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminPager from "../../components/admin/AdminPager.vue";
 import AdminSearchBar from "../../components/admin/AdminSearchBar.vue";
 import DeleteButton from "../../components/admin/DeleteButton.vue";
 
-const { search, page } = useListQuery();
+const SCHEMA: SearchSchema = {
+  text: "l'id et le nom du système",
+  fields: [
+    yesNoField("description", "A une description (sa page publique)", ["texte", "presentation"]),
+    yesNoField("lien", "A un lien de référence (legrog, site officiel…)", ["url", "reference"]),
+  ],
+};
+const QUICK = [
+  { label: "Sans description", query: "description:non" },
+  { label: "Sans lien", query: "lien:non" },
+  { label: "Incomplets", query: "description:non lien:non" },
+];
+const filled = (text: string | null | undefined) => Boolean(text?.trim());
+const { page, parsed } = useAdminSearch(() => SCHEMA);
 const systems = useResource(() => apiGet("/systems/"));
 const shown = computed(() =>
   paginate(
-    (systems.data.value ?? []).filter((system) => matchesSearch(search.value, system.id, system.name)),
+    (systems.data.value ?? []).filter(
+      (system) =>
+        matchesSearch(parsed.value.text, system.id, system.name) &&
+        matchesFilters(parsed.value, system, {
+          description: (row) => filled(row.description),
+          lien: (row) => filled(row.reference_url),
+        }),
+    ),
     page.value,
   ),
 );
@@ -38,7 +63,7 @@ const deletion = useDeletion(
       <i class="ph ph-plus" aria-hidden="true"></i> Nouveau système
     </RouterLink>
   </AdminPageHeader>
-  <AdminSearchBar placeholder="Rechercher par ID ou nom…" />
+  <AdminSearchBar placeholder="ID, nom… ou description:non lien:non" :schema="SCHEMA" :quick="QUICK" />
   <AdminActionStatus :status="deletion.status.value" />
   <LoadStatus
     :state="systems.state.value"

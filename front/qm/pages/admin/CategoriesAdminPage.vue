@@ -10,9 +10,11 @@ import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
+import type { SearchSchema } from "@shared/search/query";
 
 import { CATEGORY_TYPE_LABELS, CATEGORY_TYPES } from "../../admin/categories";
-import { adminError, matchesSearch, paginate, useDeletion, useListQuery, type ActionStatus } from "../../admin/lists";
+import { adminError, matchesSearch, paginate, useDeletion, type ActionStatus } from "../../admin/lists";
+import { matchesFilters, useAdminSearch } from "../../admin/search";
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminPager from "../../components/admin/AdminPager.vue";
@@ -24,13 +26,33 @@ type Category = Schemas["Category"];
 const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const HINT = "text-xs text-base-content/70";
 
-const { search, page } = useListQuery();
+const SCHEMA: SearchSchema = {
+  text: "l'id de la catégorie",
+  fields: [
+    {
+      key: "type",
+      description: "Le type d'annonces qu'elle range",
+      kind: "enum",
+      values: [
+        { value: "oneshot", label: "one-shot", aliases: ["oneshot", "os"] },
+        { value: "campaign", label: "campagne", aliases: ["campaign", "campagnes"] },
+      ],
+    },
+  ],
+};
+const QUICK = CATEGORY_TYPES.map((type) => ({
+  label: CATEGORY_TYPE_LABELS[type],
+  query: `type:${type === "oneshot" ? "one-shot" : "campagne"}`,
+}));
+const { page, parsed } = useAdminSearch(() => SCHEMA);
 const categories = useResource(() => apiGet("/discord/categories/"));
 const settings = useResource(() => apiGet("/discord/category-settings/"));
 const shown = computed(() =>
   paginate(
-    (categories.data.value ?? []).filter((category) =>
-      matchesSearch(search.value, category.id, category.type, CATEGORY_TYPE_LABELS[category.type]),
+    (categories.data.value ?? []).filter(
+      (category) =>
+        matchesSearch(parsed.value.text, category.id, category.type, CATEGORY_TYPE_LABELS[category.type]) &&
+        matchesFilters(parsed.value, category, { type: (row) => row.type }),
     ),
     page.value,
   ),
@@ -120,7 +142,7 @@ async function saveSettings(): Promise<void> {
       <i class="ph ph-plus" aria-hidden="true"></i> Nouvelle catégorie
     </RouterLink>
   </AdminPageHeader>
-  <AdminSearchBar placeholder="Rechercher par ID ou type…" />
+  <AdminSearchBar placeholder="ID… ou type:campagne" :schema="SCHEMA" :quick="QUICK" />
   <AdminActionStatus :status="outcome" />
   <LoadStatus
     :state="categories.state.value"

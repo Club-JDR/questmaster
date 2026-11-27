@@ -751,3 +751,106 @@ describe("background refresh", () => {
     expect(announced()).toBe("3 tâche(s) en échec.");
   });
 });
+
+describe("the reference lists' filters", () => {
+  it("finds the systems without a description or a link", async () => {
+    apiGet.mockImplementation(async (path: string) => {
+      if (path === "/systems/")
+        return [
+          { ...SYSTEMS[0], description: "Des tentacules", reference_url: "" },
+          { ...SYSTEMS[1], description: "  ", reference_url: "https://www.legrog.org/" },
+        ];
+      throw new Error(`unexpected ${path}`);
+    });
+    const names = async (url: string) => {
+      const shown = (await mountAt(url)).wrapper.get("tbody").text();
+      return SYSTEMS.map((system) => system.name).filter((name) => shown.includes(name));
+    };
+    expect(await names("/admin/systems/?q=description:non")).toEqual(["Donjons & Dragons"]);
+    expect(await names("/admin/systems/?q=lien:non")).toEqual(["Cthulhu"]);
+    expect(await names("/admin/systems/?q=description:non lien:non")).toEqual([]);
+  });
+
+  it("finds the cumulative or unillustrated badges", async () => {
+    session.user = { id: "1", is_admin: false, permissions: ["trophy.manage"] };
+    const ids = async (url: string) =>
+      (await mountAt(url)).wrapper.findAll("tbody tr").map((row) => row.find("td").text());
+    expect(await ids("/admin/trophies/?q=cumulable:oui")).toEqual(["1", "3"]);
+    expect(await ids("/admin/trophies/?q=illustration:non")).toEqual(["2", "3"]);
+    expect(await ids("/admin/trophies/?q=cumulable:oui illustration:non")).toEqual(["3"]);
+  });
+
+  it("filters the categories by type", async () => {
+    session.user = { id: "1", is_admin: false, permissions: ["channel.manage"] };
+    const { wrapper } = await mountAt("/admin/channels/?q=type:one-shot");
+    const rows = wrapper.findAll("tbody tr");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.text()).toContain("One-shot");
+  });
+});
+
+describe("the audit trail's filters", () => {
+  beforeEach(() => {
+    session.user = { id: "1", is_admin: false, permissions: ["game_event.view"] };
+    apiGet.mockResolvedValue({ items: [], total: 0, page: 1, per_page: 25, pages: 1 });
+  });
+
+  it("sends the action, the user, the game and the period", async () => {
+    await mountAt("/admin/game-events/?q=action:inscription,alerte utilisateur:jadow annonce:nuit après:2026-07-03 boom");
+    expect(apiGet).toHaveBeenCalledWith(
+      "/game-events/",
+      {},
+      {
+        page: 1,
+        per_page: 25,
+        search: "boom",
+        action: ["register", "alert"],
+        user: "jadow",
+        game: "nuit",
+        start: "2026-07-02T22:00:00.000Z",
+      },
+    );
+  });
+
+  it("excludes an action by sending the others", async () => {
+    await mountAt("/admin/game-events/?q=-action:alerte");
+    const query = apiGet.mock.calls[0]![2] as { action: string[] };
+    expect(query.action).toHaveLength(8);
+    expect(query.action).not.toContain("alert");
+  });
+});
+
+describe("the Discord tasks' filters", () => {
+  beforeEach(() => {
+    session.user = { id: "1", is_admin: false, permissions: ["discord_task.manage"] };
+    apiGet.mockImplementation(async (path: string) => {
+      if (path === "/discord/tasks/counts/") return { pending: 0, failed: 1, done: 0, cancelled: 0 };
+      return { items: [], total: 0, page: 1, per_page: 25, pages: 1 };
+    });
+  });
+
+  it("reads the attempts and the creation days of the URL", async () => {
+    const { wrapper } = await mountAt("/admin/discord/tasks/?status=failed&attempts=%3E3&after=2026-07-03");
+    expect(apiGet).toHaveBeenCalledWith(
+      "/discord/tasks/",
+      {},
+      { page: 1, per_page: 25, status: "failed", start: "2026-07-02T22:00:00.000Z", min_attempts: 4 },
+    );
+    expect((wrapper.get("#task-search").element as HTMLInputElement).value).toBe(
+      "statut:echec tentatives:>3 après:2026-07-03",
+    );
+  });
+
+  it("puts a search in the URL", async () => {
+    const { wrapper, router } = await mountAt("/admin/discord/tasks/");
+    await wrapper.get("#task-search").setValue("tentatives:<=2 avant:2026-07-04");
+    await wrapper.get("form[role=search]").trigger("submit");
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({ attempts: "<=2", before: "2026-07-04" });
+    expect(apiGet).toHaveBeenLastCalledWith(
+      "/discord/tasks/",
+      {},
+      { page: 1, per_page: 25, end: "2026-07-04T21:59:59.000Z", max_attempts: 2 },
+    );
+  });
+});

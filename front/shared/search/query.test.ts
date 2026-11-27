@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { clauseOf, closest, dateLabel, formatQuery, parseDate, parseQuery, parseTime, type SearchSchema } from "./query";
+import {
+  boundsOf,
+  clauseOf,
+  clausesOf,
+  closest,
+  dateLabel,
+  formatQuery,
+  meetsNumbers,
+  numberBounds,
+  parseDate,
+  parseNumber,
+  parseQuery,
+  parseTime,
+  type SearchSchema,
+} from "./query";
 import { suggest } from "./suggest";
 
 const TODAY = new Date(2026, 10, 27);
@@ -157,5 +171,52 @@ describe("suggest", () => {
 
   it("suggests relative dates", () => {
     expect(suggest("après:", 6, SCHEMA)[0]?.options.map((o) => o.label)).toContain("aujourdhui");
+  });
+});
+
+describe("number filters", () => {
+  const NUMBERS: SearchSchema = {
+    text: null,
+    fields: [{ key: "tentatives", description: "Tentatives", kind: "number" }],
+  };
+
+  it("reads a number and its comparison", () => {
+    expect(["3", ">3", ">=3", "≥3", "<3", "<=3", "=3", "007"].map(parseNumber)).toEqual([
+      "3",
+      ">3",
+      ">=3",
+      ">=3",
+      "<3",
+      "<=3",
+      "3",
+      "7",
+    ]);
+    expect(["", "trois", ">", "3.5", "-2"].map(parseNumber)).toEqual([null, null, null, null, null]);
+  });
+
+  it("turns a comparison into inclusive bounds", () => {
+    expect(numberBounds("3")).toEqual({ min: 3, max: 3 });
+    expect(numberBounds(">3")).toEqual({ min: 4 });
+    expect(numberBounds("<=3")).toEqual({ max: 3 });
+  });
+
+  it("parses, refuses and formats a number filter", () => {
+    const parsed = parseQuery("tentatives:>3 tentatives:<=10", NUMBERS);
+    expect(clausesOf(parsed, "tentatives").map((c) => c.values)).toEqual([[">3"], ["<=10"]]);
+    expect(boundsOf(clausesOf(parsed, "tentatives"))).toEqual({ min: 4, max: 10 });
+    expect(parseQuery("tentatives:beaucoup", NUMBERS).errors[0]?.error?.message).toContain("nombre attendu");
+    expect(parseQuery("-tentatives:3", NUMBERS).errors[0]?.error?.message).toContain("ne peut pas être exclu");
+    expect(formatQuery([[NUMBERS.fields[0]!, [">=3"]]])).toBe("tentatives:>=3");
+  });
+
+  it("keeps a number meeting every condition, never a missing one", () => {
+    const clauses = clausesOf(parseQuery("tentatives:>3 tentatives:<10", NUMBERS), "tentatives");
+    expect([3, 4, 9, 10].map((n) => meetsNumbers(clauses, n))).toEqual([false, true, true, false]);
+    expect(meetsNumbers(clauses, null)).toBe(false);
+    expect(meetsNumbers([], null)).toBe(true);
+  });
+
+  it("suggests comparisons", () => {
+    expect(suggest("tentatives:>", 12, NUMBERS)[0]?.options.map((o) => o.label)).toEqual([">3", ">=3"]);
   });
 });

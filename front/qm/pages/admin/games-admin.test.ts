@@ -112,6 +112,17 @@ describe("the games list", () => {
     expect(wrapper.text()).toContain("Les badges ont déjà été distribués pour cette annonce.");
   });
 
+  it("sends the filters of the search, a system by its id", async () => {
+    await mountAdmin(ROUTES, "/admin/games/?q=statut:archivée badges:non système:cthulhu mj:notsag -type:campagne");
+    expect(apiGet).toHaveBeenCalledWith(
+      "/admin/games/",
+      {},
+      { page: 1, per_page: 25, status: ["archived"], type: ["oneshot"], system_id: "3", gm: "notsag", trophies: "false" },
+    );
+    // The list waits for the systems and VTTs a filter may name: one call, filtered.
+    expect(apiGet.mock.calls.filter((call) => call[0] === "/admin/games/")).toHaveLength(1);
+  });
+
   it("deletes a game after confirmation", async () => {
     const { wrapper } = await mountAdmin(ROUTES, "/admin/games/");
     await confirmDelete(wrapper, "La Nuit");

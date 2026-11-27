@@ -8,6 +8,7 @@ from sqlalchemy.orm import aliased
 from core.models import DiscordTask
 from core.models.discord_task import SETUP_GAME_RESOURCES_TASK
 from core.repositories.base import BaseRepository, Pagination, paginate_query
+from core.repositories.list_filters import DiscordTaskFilters, filter_bounds, filter_period
 
 #: Task types whose dead letter holds back the later tasks of their game.
 BLOCKING_WHEN_FAILED = (SETUP_GAME_RESOURCES_TASK,)
@@ -22,22 +23,24 @@ class DiscordTaskRepository(BaseRepository[DiscordTask]):
         """Return all tasks, newest first (admin list order)."""
         return self.session.query(DiscordTask).order_by(DiscordTask.id.desc())
 
-    def paginate_by_status(
-        self, page: int = 1, per_page: int = 25, status: str | None = None
+    def paginate_filtered(
+        self, page: int = 1, per_page: int = 25, filters: DiscordTaskFilters = DiscordTaskFilters()
     ) -> Pagination:
-        """Return a page of tasks, newest first, optionally filtered by status.
+        """Return a page of tasks, newest first, filtered.
 
         Args:
             page: Page number (1-based).
             per_page: Items per page.
-            status: Keep only tasks in this status, when given.
+            filters: Status, creation period and attempts (see :class:`DiscordTaskFilters`).
 
         Returns:
             Pagination result for the requested page.
         """
         query = self.base_query()
-        if status:
-            query = query.filter(DiscordTask.status == status)
+        if filters.status:
+            query = query.filter(DiscordTask.status == filters.status)
+        query = filter_period(query, DiscordTask.created_at, filters.start, filters.end)
+        query = filter_bounds(query, DiscordTask.attempts, filters.attempts)
         return paginate_query(query, page, per_page)
 
     def claim_next_due(self, now: datetime) -> DiscordTask | None:

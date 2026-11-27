@@ -2,7 +2,7 @@
 /**
  * Messages sent to Discord from the admin (`/admin/discord/`, `discord.send`):
  * the channels they may go to, and the sent messages grouped by channel
- * (searched and paginated by the API). Deleting a message deletes it on
+ * (searched by text, what they hold and channel, paginated by the API). Deleting a message deletes it on
  * Discord too.
  */
 import { computed, ref, watch } from "vue";
@@ -11,9 +11,11 @@ import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useResource } from "@shared/composables/useResource";
 import { fromNaiveUtc, toParisInput } from "@shared/format";
+import { clausesOf, type SearchSchema } from "@shared/search/query";
 
 import { messagePreview, type DiscordMessage } from "../../admin/discordMessages";
-import { ADMIN_PAGE_SIZE, useDeletion, useListQuery, type ActionStatus } from "../../admin/lists";
+import { ADMIN_PAGE_SIZE, useDeletion, type ActionStatus } from "../../admin/lists";
+import { compactQuery, useAdminSearch, valueParam } from "../../admin/search";
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminPager from "../../components/admin/AdminPager.vue";
@@ -23,15 +25,61 @@ import DeleteButton from "../../components/admin/DeleteButton.vue";
 type PostChannel = Schemas["PostChannel"];
 
 const channels = useResource(() => apiGet("/discord/channels/"));
-const { search, page } = useListQuery();
-const messages = useResource(() =>
-  apiGet(
-    "/discord/messages/",
-    {},
-    { page: page.value, per_page: ADMIN_PAGE_SIZE, ...(search.value ? { search: search.value } : {}) },
-  ),
+
+// ── Search: the text, `type:` (what the message holds, `-type:` what it lacks) and `salon:` ──
+const schema = computed<SearchSchema>(() => ({
+  text: "le contenu et les embeds",
+  fields: [
+    {
+      key: "type",
+      aliases: ["forme", "contient"],
+      description: "Ce que le message contient (-type: ce qu'il n'a pas)",
+      kind: "enum",
+      multiple: false,
+      values: [
+        { value: "content", label: "texte", aliases: ["contenu", "text"] },
+        { value: "embeds", label: "embed", aliases: ["embeds", "integre"] },
+        { value: "buttons", label: "boutons", aliases: ["bouton", "buttons", "liens"] },
+      ],
+    },
+    {
+      key: "salon",
+      aliases: ["canal", "channel"],
+      description: "Le salon où il a été envoyé",
+      kind: "enum",
+      multiple: false,
+      negatable: false,
+      values: (channels.data.value ?? []).map((channel) => ({ value: channel.channel_id, label: channel.label })),
+    },
+  ],
+}));
+const QUICK = [
+  { label: "Avec embed", query: "type:embed" },
+  { label: "Texte seul", query: "type:texte -type:embed -type:boutons" },
+  { label: "Avec boutons", query: "type:boutons" },
+];
+const { page, parsed } = useAdminSearch(() => schema.value);
+const query = computed(() => {
+  const asked = parsed.value;
+  const parts = clausesOf(asked, "type");
+  return {
+    page: page.value,
+    per_page: ADMIN_PAGE_SIZE,
+    search: asked.text || undefined,
+    channel_id: valueParam(asked, "salon"),
+    with: parts.filter((clause) => !clause.negated).map((clause) => clause.values[0]!),
+    without: parts.filter((clause) => clause.negated).map((clause) => clause.values[0]!),
+  };
+});
+const messages = useResource(() => apiGet("/discord/messages/", {}, compactQuery(query.value)), { immediate: false });
+// A channel is named, so the list waits for them (else it would load unfiltered first).
+watch(
+  [() => channels.state.value !== "loading", () => JSON.stringify(query.value)],
+  ([loaded]) => {
+    if (loaded) void messages.load();
+  },
+  { immediate: true },
 );
-watch([search, page], () => void messages.load());
 
 /** The page's messages by channel, in the list's order. */
 const groups = computed(() => {
@@ -116,7 +164,7 @@ for (const deletion of [channelRemoval, messageDeletion]) {
   </div>
 
   <h2 class="font-semibold text-base mb-2">Messages envoyés</h2>
-  <AdminSearchBar placeholder="Rechercher par titre ou contenu…" />
+  <AdminSearchBar placeholder="Titre, contenu… ou type:embed salon:…" :schema="schema" :quick="QUICK" />
   <LoadStatus :state="messages.state.value" :skeleton="messages.data.value ? undefined : 'table'" loading="Chargement des messages…" failed="Impossible de charger les messages." />
   <template v-if="messages.data.value">
     <div v-for="[label, items] in groups" :key="label" class="card bg-base-100 overflow-x-auto mb-4">

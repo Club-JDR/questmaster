@@ -5,7 +5,8 @@ from sqlalchemy.orm import aliased, selectinload
 from config.constants import CONTENT_STATUS_PUBLISHED
 from core.extensions import db
 from core.models import Page
-from core.repositories.base import BaseRepository
+from core.repositories.base import BaseRepository, Pagination, paginate_query
+from core.repositories.list_filters import ContentFilters, filter_bounds
 
 
 class PageRepository(BaseRepository[Page]):
@@ -34,6 +35,27 @@ class PageRepository(BaseRepository[Page]):
                 Page.title,
             )
         )
+
+    def paginate_filtered(
+        self, page: int = 1, per_page: int = 25, filters: ContentFilters = ContentFilters()
+    ) -> Pagination:
+        """Return a page of the pages tree (see :meth:`base_query`), filtered.
+
+        Args:
+            page: Page number (1-based).
+            per_page: Items per page.
+            filters: Text, status, menu and SEO score (``author`` is ignored).
+
+        Returns:
+            Pagination result for the requested page.
+        """
+        query = self.apply_search(self.base_query(), filters.search)
+        if filters.status:
+            query = query.filter(Page.status == filters.status)
+        if filters.in_menu is not None:
+            query = query.filter(Page.show_in_menu.is_(filters.in_menu))
+        query = filter_bounds(query, Page.seo_score, filters.seo)
+        return paginate_query(query, page, per_page)
 
     def _published_query(self):
         """Pages visible to the public."""

@@ -4,6 +4,7 @@ from core.extensions import db
 from core.models import GameEvent
 from core.repositories.base import Pagination
 from core.repositories.game_event import GameEventRepository
+from core.repositories.list_filters import GameEventFilters
 
 
 class GameEventService:
@@ -27,20 +28,19 @@ class GameEventService:
         return self.repo.get_recent(limit)
 
     def list_paginated(
-        self, page: int = 1, per_page: int = 25, search: str | None = None
+        self, page: int = 1, per_page: int = 25, filters: GameEventFilters = GameEventFilters()
     ) -> Pagination:
-        """Get a paginated, optionally searched, page of audit events.
+        """Get a filtered page of audit events.
 
         Args:
             page: Page number (1-based).
             per_page: Items per page.
-            search: Optional term matched against action, description, game
-                slug, and user name.
+            filters: Text, actions, user, game and period (see :class:`GameEventFilters`).
 
         Returns:
             Pagination result of GameEvent instances (newest first).
         """
-        return self.repo.paginate(page=page, per_page=per_page, search=search)
+        return self.repo.paginate_filtered(page=page, per_page=per_page, filters=filters)
 
     def log_event(
         self,

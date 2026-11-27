@@ -13,12 +13,19 @@ every field together (slug from the title, parent rules, SEO).
 
 from flask import Blueprint, current_app, g, jsonify, request
 
-from config.constants import CONTENT_KIND_PAGE, CONTENT_KIND_POST, CONTENT_STATUS_PUBLISHED
+from config.constants import (
+    CONTENT_KIND_PAGE,
+    CONTENT_KIND_POST,
+    CONTENT_STATUS_PUBLISHED,
+    CONTENT_STATUSES,
+)
 from core.models import Page, Post, Redirect
+from core.repositories.list_filters import ContentFilters
 from core.services.content import ContentService, post_path
 from core.utils.preview import make_preview_token
 from qm.api.auth import api_permission_required
 from qm.api.pagination import paginated_response, parse_pagination_args
+from qm.api.query_args import bounds_arg, choices_arg, flag_arg, search_arg, text_arg
 from qm.api.schemas import load_json_body, page_schema, post_schema, redirect_schema
 
 site_bp = Blueprint("api_site", __name__, url_prefix="/site")
@@ -33,8 +40,26 @@ def _can_publish() -> bool:
     return g.api_user.has_permission(_PUBLISH)
 
 
-def _search_arg() -> str | None:
-    return (request.args.get("search") or "").strip() or None
+def _content_filters(*, pages: bool) -> ContentFilters:
+    """The list filters of the site's pages (``pages``) or articles, from the query string.
+
+    Args:
+        pages: Read the pages' filters (``in_menu``), else the articles' (``author``).
+
+    Returns:
+        The filters.
+
+    Raises:
+        ValidationError: If the status, ``in_menu`` or a SEO bound is invalid.
+    """
+    statuses = choices_arg("status", CONTENT_STATUSES)
+    return ContentFilters(
+        search=search_arg(),
+        status=statuses[0] if len(statuses) == 1 else None,
+        in_menu=flag_arg("in_menu") if pages else None,
+        author=None if pages else text_arg("author"),
+        seo=bounds_arg("min_seo", "max_seo"),
+    )
 
 
 def _content_dict(content: Page | Post, *, detail: bool = False) -> dict:
@@ -91,13 +116,19 @@ def list_pages():
     Query parameters:
         page, per_page: Pagination.
         search: Matched against the title and the slug.
+        status: Keep one status (``draft``, ``published``).
+        in_menu: ``true``: the pages shown in the menu; ``false``: the others.
+        min_seo, max_seo: Last SEO score bounds (included; unscored pages left out).
 
     Returns:
         Paginated JSON envelope of pages.
+
+    Raises:
+        ValidationError: If a filter is invalid.
     """
     page, per_page = parse_pagination_args()
     pagination = content_service.list_pages_paginated(
-        page=page, per_page=per_page, search=_search_arg()
+        page=page, per_page=per_page, filters=_content_filters(pages=True)
     )
     return paginated_response(
         [_content_dict(p) for p in pagination.items], pagination.total, page, per_page
@@ -207,13 +238,19 @@ def list_posts():
     Query parameters:
         page, per_page: Pagination.
         search: Matched against the title and the slug.
+        status: Keep one status (``draft``, ``published``).
+        author: Text the author's name contains.
+        min_seo, max_seo: Last SEO score bounds (included; unscored articles left out).
 
     Returns:
         Paginated JSON envelope of articles.
+
+    Raises:
+        ValidationError: If a filter is invalid.
     """
     page, per_page = parse_pagination_args()
     pagination = content_service.list_posts_paginated(
-        page=page, per_page=per_page, search=_search_arg()
+        page=page, per_page=per_page, filters=_content_filters(pages=False)
     )
     return paginated_response(
         [_content_dict(p) for p in pagination.items], pagination.total, page, per_page
@@ -311,7 +348,7 @@ def list_redirects():
     """
     page, per_page = parse_pagination_args()
     pagination = content_service.list_redirects_paginated(
-        page=page, per_page=per_page, search=_search_arg()
+        page=page, per_page=per_page, search=search_arg()
     )
     return paginated_response(
         [_redirect_dict(r) for r in pagination.items], pagination.total, page, per_page

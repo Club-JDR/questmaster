@@ -5,13 +5,16 @@ inline: person-composed messages, not state sync, so no outbox) and the
 postable-channel list kept by ``SettingsService``.
 """
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, g, jsonify
 
 from core.models import DiscordMessage
+from core.repositories.discord_message import MESSAGE_PARTS
+from core.repositories.list_filters import DiscordMessageFilters
 from core.services.discord_message import DiscordMessageService
 from core.services.setting import SettingsService
 from qm.api.auth import api_permission_required
 from qm.api.pagination import paginated_response, parse_pagination_args
+from qm.api.query_args import choices_arg, search_arg, text_arg
 from qm.api.schemas import discord_message_schema, load_json_body, post_channel_schema
 
 discord_messages_bp = Blueprint("api_discord_messages", __name__, url_prefix="/discord")
@@ -55,13 +58,25 @@ def list_messages():
     Query parameters:
         page, per_page: Pagination.
         search: Matched against the content and embed titles.
+        channel_id: Keep the messages of this channel.
+        with, without: One or more parts (``content``, ``embeds``, ``buttons``) the
+            messages have / lack, each of them.
 
     Returns:
         Paginated JSON envelope of messages.
+
+    Raises:
+        ValidationError: If a part is unknown.
     """
     page, per_page = parse_pagination_args()
+    filters = DiscordMessageFilters(
+        search=search_arg(),
+        channel_id=text_arg("channel_id"),
+        with_parts=choices_arg("with", MESSAGE_PARTS),
+        without_parts=choices_arg("without", MESSAGE_PARTS),
+    )
     pagination = discord_message_service.list_paginated(
-        page=page, per_page=per_page, search=(request.args.get("search") or "").strip() or None
+        page=page, per_page=per_page, filters=filters
     )
     return paginated_response(
         [_message_dict(m) for m in pagination.items], pagination.total, page, per_page

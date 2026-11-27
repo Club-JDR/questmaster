@@ -29,6 +29,7 @@ from core.models import DiscordTask, Game
 from core.models.discord_task import FAILED_TASKS_ALERT_TASK, SETUP_GAME_RESOURCES_TASK
 from core.repositories.base import Pagination
 from core.repositories.discord_task import DiscordTaskRepository
+from core.repositories.list_filters import DiscordTaskFilters
 from core.utils.timezone import now_utc
 
 if TYPE_CHECKING:
@@ -675,19 +676,19 @@ class DiscordOutboxService:
         return deleted
 
     def list_paginated(
-        self, page: int = 1, per_page: int = 25, status: str | None = None
+        self, page: int = 1, per_page: int = 25, filters: DiscordTaskFilters = DiscordTaskFilters()
     ) -> Pagination:
         """Get a page of tasks, newest first.
 
         Args:
             page: Page number (1-based).
             per_page: Items per page.
-            status: Keep only tasks in this status, when given.
+            filters: Status, creation period and attempts (see :class:`DiscordTaskFilters`).
 
         Returns:
             Pagination of DiscordTask instances.
         """
-        return self.repo.paginate_by_status(page=page, per_page=per_page, status=status)
+        return self.repo.paginate_filtered(page=page, per_page=per_page, filters=filters)
 
     def count_by_status(self) -> dict[str, int]:
         """Count tasks per status.

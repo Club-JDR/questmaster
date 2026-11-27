@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * The Discord outbox (`/admin/discord/tasks/`, `discord_task.manage`): the
- * tasks newest first, by status (`?status=`), paginated by the API; retry a
+ * tasks newest first, by status (`?status=`), creation day (`?after=`,
+ * `?before=`) and attempts (`?attempts=>3`), paginated by the API; retry a
  * task that is not done, give up on a pending or failed one.
  */
 import { computed, ref, watch } from "vue";
@@ -15,9 +16,20 @@ import { useAction } from "@shared/composables/useAction";
 import { useAutoRefresh } from "@shared/composables/useAutoRefresh";
 import { useResource } from "@shared/composables/useResource";
 import { formatLogTime } from "@shared/format";
-import { clauseOf, fold, type ParsedQuery, type SearchSchema } from "@shared/search/query";
+import {
+  clauseOf,
+  fold,
+  formatQuery,
+  parseDate,
+  parseNumber,
+  parseQuery,
+  type ParsedQuery,
+  type SearchField,
+  type SearchSchema,
+} from "@shared/search/query";
 
 import { ADMIN_PAGE_SIZE, isInUse, useListQuery, type ActionStatus } from "../../admin/lists";
+import { boundsParams, compactQuery, PERIOD_FIELDS, periodParams } from "../../admin/search";
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminPager from "../../components/admin/AdminPager.vue";
@@ -65,23 +77,27 @@ const REFRESH_MS = 10_000;
 
 const route = useRoute();
 const { page } = useListQuery();
-const status = computed<Status | "">(() => {
-  const wanted = route.query.status;
-  return typeof wanted === "string" && (STATUSES as string[]).includes(wanted) ? (wanted as Status) : "";
+const read = (key: string) => (typeof route.query[key] === "string" ? (route.query[key] as string) : "");
+/** The URL's filters: `?status=`, `?after=` / `?before=` (Paris days or moments), `?attempts=` (`>3`). */
+const applied = computed(() => {
+  const wanted = read("status");
+  return {
+    status: (STATUSES as string[]).includes(wanted) ? (wanted as Status) : "",
+    after: parseDate(read("after")) ?? "",
+    before: parseDate(read("before")) ?? "",
+    attempts: parseNumber(read("attempts")) ?? "",
+  };
 });
-
-const tasks = useResource(() =>
-  apiGet(
-    "/discord/tasks/",
-    {},
-    { page: page.value, per_page: ADMIN_PAGE_SIZE, ...(status.value ? { status: status.value } : {}) },
-  ),
-);
 const counts = useResource(() => apiGet("/discord/tasks/counts/"));
-watch([status, page], () => void tasks.load());
 
-// ── Search: `statut:` only (`?status=`), each status with its count ──
+// ── Search: `statut:` (each status with its count), `tentatives:`, `après:`, `avant:` ──
 const slug = (status: Status) => fold(STATUS_LABELS[status]).replace(/ /g, "-");
+const ATTEMPTS: SearchField = {
+  key: "tentatives",
+  aliases: ["essais", "attempts", "retry"],
+  description: "Le nombre de tentatives (>3 : plus de 3)",
+  kind: "number",
+};
 const searchSchema = computed<SearchSchema>(() => ({
   text: null,
   fields: [
@@ -99,20 +115,60 @@ const searchSchema = computed<SearchSchema>(() => ({
         hint: String(counts.data.value?.[key] ?? ""),
       })),
     },
+    ATTEMPTS,
+    ...PERIOD_FIELDS.map((field) => ({ ...field, description: `${field.description.split(" (")[0]} (création, heure de Paris)` })),
   ],
 }));
-const searchQuery = computed(() => (status.value ? `statut:${slug(status.value)}` : ""));
-const quick = computed(() =>
-  STATUSES.map((key) => ({
+const searchQuery = computed(() => {
+  const { status, after, before, attempts } = applied.value;
+  const [statusField, attemptsField, afterField, beforeField] = searchSchema.value.fields as [
+    SearchField,
+    SearchField,
+    SearchField,
+    SearchField,
+  ];
+  return formatQuery([
+    [statusField, status ? [status] : []],
+    [attemptsField, attempts ? [attempts] : []],
+    [afterField, after ? [after] : []],
+    [beforeField, before ? [before] : []],
+  ]);
+});
+const quick = computed(() => [
+  ...STATUSES.map((key) => ({
     label: `${STATUS_LABELS[key]} (${counts.data.value?.[key] ?? 0})`,
     query: `statut:${slug(key)}`,
   })),
-);
+  { label: "Plus de 3 tentatives", query: "tentatives:>3" },
+  { label: "Aujourd'hui", query: "après:aujourdhui" },
+]);
 const router = useRouter();
 function filter(parsed: ParsedQuery): Promise<unknown> {
-  const wanted = clauseOf(parsed, "statut")?.values[0];
-  return router.push({ query: wanted ? { status: wanted } : {} });
+  const query: Record<string, string> = {};
+  const value = (key: string) => clauseOf(parsed, key)?.values[0];
+  const entries: [string, string | undefined][] = [
+    ["status", value("statut")],
+    ["attempts", value("tentatives")],
+    ["after", value("après")],
+    ["before", value("avant")],
+  ];
+  for (const [name, wanted] of entries) if (wanted) query[name] = wanted;
+  return router.push({ query });
 }
+
+// The URL's filters read back as a query: the same bounds as the search field's.
+const apiQuery = computed(() => {
+  const asked = parseQuery(searchQuery.value, searchSchema.value);
+  return {
+    page: page.value,
+    per_page: ADMIN_PAGE_SIZE,
+    status: applied.value.status || undefined,
+    ...periodParams(asked),
+    ...boundsParams(asked, "tentatives", ["min_attempts", "max_attempts"]),
+  };
+});
+const tasks = useResource(() => apiGet("/discord/tasks/", {}, compactQuery(apiQuery.value)));
+watch(() => JSON.stringify(apiQuery.value), () => void tasks.load());
 
 function payloadText(task: Task, key: string): string | null {
   const value = task.payload[key];
@@ -207,7 +263,7 @@ watch(
   <SmartSearch
     input-id="task-search"
     label="Filtrer les tâches"
-    placeholder="Un filtre : statut:échec, statut:en-attente…"
+    placeholder="Des filtres : statut:échec tentatives:>3 après:-7j…"
     :schema="searchSchema"
     :query="searchQuery"
     :quick="quick"

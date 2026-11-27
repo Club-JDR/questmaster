@@ -5,8 +5,9 @@ from datetime import datetime
 from sqlalchemy.orm import selectinload
 
 from config.constants import CONTENT_STATUS_PUBLISHED
-from core.models import Post
-from core.repositories.base import BaseRepository
+from core.models import Post, User
+from core.repositories.base import BaseRepository, Pagination, paginate_query
+from core.repositories.list_filters import ContentFilters, filter_bounds
 
 
 class PostRepository(BaseRepository[Post]):
@@ -22,6 +23,29 @@ class PostRepository(BaseRepository[Post]):
             .options(selectinload(Post.author))
             .order_by(Post.published_at.desc().nulls_last(), Post.id.desc())
         )
+
+    def paginate_filtered(
+        self, page: int = 1, per_page: int = 25, filters: ContentFilters = ContentFilters()
+    ) -> Pagination:
+        """Return a page of posts (see :meth:`base_query`), filtered.
+
+        Args:
+            page: Page number (1-based).
+            per_page: Items per page.
+            filters: Text, status, author and SEO score (``in_menu`` is ignored).
+
+        Returns:
+            Pagination result for the requested page.
+        """
+        query = self.apply_search(self.base_query(), filters.search)
+        if filters.status:
+            query = query.filter(Post.status == filters.status)
+        if filters.author:
+            query = query.join(Post.author).filter(
+                User.name.icontains(filters.author, autoescape=True)
+            )
+        query = filter_bounds(query, Post.seo_score, filters.seo)
+        return paginate_query(query, page, per_page)
 
     def _published_query(self, now: datetime):
         """Posts visible to the public at ``now`` (published, date reached)."""

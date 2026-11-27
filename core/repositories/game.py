@@ -53,6 +53,30 @@ class GameRepository(BaseRepository[Game]):
             .order_by(Game.date.desc())
         )
 
+    def paginate_admin(self, page: int = 1, per_page: int = 25, filters: dict | None = None):
+        """Return a page of every game (see :meth:`base_query`), filtered, for the admin list.
+
+        Args:
+            page: Page number (1-based).
+            per_page: Items per page.
+            filters: Dict containing (each optional; absent = no filter):
+                - search: Text the name or the slug contains
+                - status: List of statuses, drafts included
+                - trophies_awarded: Whether the game's badges were awarded
+                - game_type, restriction, system_id, vtt_id, gm_name: As in :meth:`search`
+
+        Returns:
+            Pagination of matching games, newest first.
+        """
+        filters = {"game_type": [], "restriction": [], **(filters or {})}
+        query = self.apply_search(self.base_query(), filters.get("search"))
+        if filters.get("status"):
+            query = query.filter(Game.status.in_(filters["status"]))
+        if filters.get("trophies_awarded") is not None:
+            query = query.filter(Game.trophies_awarded.is_(filters["trophies_awarded"]))
+        query = self._apply_filters(query, filters)
+        return paginate_query(query, page, per_page)
+
     def find_live_with_channel(self) -> list[Game]:
         """Return the open and closed games that have a Discord channel, players loaded.
 

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
  * Every game, drafts included (`/admin/games/`, admins only), newest first,
- * searched and paginated by the API: the raw editor, an archived game's
+ * searched (name, status, type, public, system, VTT, GM, badges awarded) and
+ * paginated by the API: the raw editor, an archived game's
  * badges awarded or taken back, and deletion (database only).
  */
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import ModalDialog from "@shared/components/ModalDialog.vue";
@@ -12,23 +13,66 @@ import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 import { toParisInput } from "@shared/format";
+import type { SearchSchema } from "@shared/search/query";
 
 import { TROPHY_ERRORS } from "../../admin/adminGames";
-import { ADMIN_PAGE_SIZE, useDeletion, useListQuery, type ActionStatus } from "../../admin/lists";
+import { ADMIN_PAGE_SIZE, useDeletion, type ActionStatus } from "../../admin/lists";
+import { compactQuery, flagParam, pickedOf, useAdminSearch, valueParam, yesNoField } from "../../admin/search";
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminPager from "../../components/admin/AdminPager.vue";
 import AdminSearchBar from "../../components/admin/AdminSearchBar.vue";
 import DeleteButton from "../../components/admin/DeleteButton.vue";
 import { actionError } from "../../gameDetails";
+import { gameSearchSchema } from "../../games";
 
 type Row = Schemas["AdminGameRow"];
 
-const { search, page } = useListQuery();
-const games = useResource(() =>
-  apiGet("/admin/games/", {}, { page: page.value, per_page: ADMIN_PAGE_SIZE, ...(search.value ? { search: search.value } : {}) }),
+// ── Search: the name, and the game lists' filters plus `badges:` ──
+const systems = useResource(() => apiGet("/systems/"));
+const vtts = useResource(() => apiGet("/vtts/"));
+const FIELDS = new Set(["statut", "type", "public", "système", "vtt", "mj"]);
+const schema = computed<SearchSchema>(() => {
+  const choices = { systems: systems.data.value ?? [], vtts: vtts.data.value ?? [], gms: [] };
+  return {
+    text: "le nom et le slug de l'annonce",
+    fields: [
+      ...gameSearchSchema(choices, true).fields.filter((field) => FIELDS.has(field.key)),
+      yesNoField("badges", "Badges distribués (une annonce archivée)", ["badge", "trophees"]),
+    ],
+  };
+});
+const QUICK = [
+  { label: "Brouillons", query: "statut:brouillon" },
+  { label: "Archivées sans badges", query: "statut:archivée badges:non" },
+  { label: "Campagnes en cours", query: "type:campagne statut:ouverte,complète" },
+];
+const { page, parsed } = useAdminSearch(() => schema.value);
+const query = computed(() => {
+  const asked = parsed.value;
+  return {
+    page: page.value,
+    per_page: ADMIN_PAGE_SIZE,
+    search: asked.text || undefined,
+    status: pickedOf(asked, "statut"),
+    type: pickedOf(asked, "type"),
+    restriction: pickedOf(asked, "public"),
+    system_id: valueParam(asked, "système"),
+    vtt_id: valueParam(asked, "vtt"),
+    gm: valueParam(asked, "mj"),
+    trophies: flagParam(asked, "badges"),
+  };
+});
+const games = useResource(() => apiGet("/admin/games/", {}, compactQuery(query.value)), { immediate: false });
+// A system or a VTT is named, so the list waits for them (else it would load unfiltered first).
+const choicesLoaded = computed(() => systems.state.value !== "loading" && vtts.state.value !== "loading");
+watch(
+  [choicesLoaded, () => JSON.stringify(query.value)],
+  ([loaded]) => {
+    if (loaded) void games.load();
+  },
+  { immediate: true },
 );
-watch([search, page], () => void games.load());
 
 const outcome = ref<ActionStatus | null>(null);
 const deletion = useDeletion(
@@ -73,7 +117,7 @@ function when(game: Row): string {
 
 <template>
   <AdminPageHeader title="Annonces" icon="ph-scroll" />
-  <AdminSearchBar placeholder="Rechercher par nom ou slug…" />
+  <AdminSearchBar placeholder="Nom, slug… ou statut:archivée badges:non mj:…" :schema="schema" :quick="QUICK" />
   <AdminActionStatus :status="outcome" />
   <LoadStatus :state="games.state.value" :skeleton="games.data.value ? undefined : 'table'" loading="Chargement des annonces…" failed="Impossible de charger les annonces." />
   <template v-if="games.data.value">

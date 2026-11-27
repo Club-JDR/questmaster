@@ -84,6 +84,18 @@ describe("the Discord messages", () => {
     expect(wrapper.text()).toContain("Soirée jeux");
   });
 
+  it("filters by what the messages hold and by channel, once the channels are known", async () => {
+    await mountAdmin(ROUTES, "/admin/discord/?q=type:embed -type:boutons salon:général");
+    const listed = apiGet.mock.calls.filter((call) => call[0] === "/discord/messages/");
+    expect(listed).toEqual([
+      [
+        "/discord/messages/",
+        {},
+        { page: 1, per_page: 25, channel_id: CHANNELS[1]!.channel_id, with: ["embeds"], without: ["buttons"] },
+      ],
+    ]);
+  });
+
   it("removes a channel and deletes a message after confirmation", async () => {
     const { wrapper } = await mountAdmin(ROUTES, "/admin/discord/");
     await confirmDelete(wrapper, "le salon Annonces");

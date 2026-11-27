@@ -10,10 +10,12 @@ checks): editing through ``PATCH /games/<slug>/``, deletion through
 
 from flask import Blueprint, jsonify, request
 
+from config.constants import GAME_STATUS, GAME_TYPES, RESTRICTIONS
 from core.services.game import GameService
 from qm.api.auth import api_admin_required
 from qm.api.games import game_detail
 from qm.api.pagination import paginated_response, parse_pagination_args
+from qm.api.query_args import choices_arg, flag_arg, search_arg, text_arg
 from qm.api.schemas import admin_game_schema, load_json_body
 
 admin_games_bp = Blueprint("api_admin_games", __name__, url_prefix="/admin/games")
@@ -39,6 +41,28 @@ def _admin_game(game) -> dict:
     }
 
 
+def _filters() -> dict:
+    """The admin list's filters, from the query string (see ``GameRepository.paginate_admin``).
+
+    Returns:
+        The filters given, by their repository names.
+
+    Raises:
+        ValidationError: If a status, type, restriction or flag is invalid.
+    """
+    filters = {
+        "search": search_arg(),
+        "status": list(choices_arg("status", GAME_STATUS)),
+        "game_type": list(choices_arg("type", GAME_TYPES)),
+        "restriction": list(choices_arg("restriction", RESTRICTIONS)),
+        "system_id": request.args.get("system_id", type=int),
+        "vtt_id": request.args.get("vtt_id", type=int),
+        "gm_name": text_arg("gm"),
+        "trophies_awarded": flag_arg("trophies"),
+    }
+    return {key: value for key, value in filters.items() if value not in (None, [])}
+
+
 @admin_games_bp.route("/", methods=["GET"])
 @api_admin_required
 def list_games():
@@ -47,14 +71,19 @@ def list_games():
     Query parameters:
         page, per_page: Pagination.
         search: Matched against the name and the slug.
+        status, type, restriction: One or more values each (any of them).
+        system_id, vtt_id: Keep the games of this system / VTT.
+        gm: Text the GM's name contains.
+        trophies: ``true``: badges awarded; ``false``: not awarded.
 
     Returns:
         Paginated JSON envelope of games, each with its GM (a public user).
+
+    Raises:
+        ValidationError: If a filter is invalid.
     """
     page, per_page = parse_pagination_args()
-    pagination = game_service.list_paginated(
-        page=page, per_page=per_page, search=(request.args.get("search") or "").strip() or None
-    )
+    pagination = game_service.list_paginated(page=page, per_page=per_page, filters=_filters())
     items = [
         {**game.to_dict(), "gm": game.gm.to_public_dict() if game.gm else None}
         for game in pagination.items

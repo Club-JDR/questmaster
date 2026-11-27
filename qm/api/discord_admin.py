@@ -11,12 +11,14 @@ from flask import Blueprint, g, jsonify, request
 
 from config.constants import DISCORD_CATEGORY_CHANNEL_LIMIT
 from core.models.discord_task import DISCORD_TASK_STATUSES, DiscordTask
+from core.repositories.list_filters import DiscordTaskFilters
 from core.services.channel import ChannelService
 from core.services.discord import DiscordService
 from core.services.discord_outbox import DiscordOutboxService
 from core.services.setting import SettingsService
 from qm.api.auth import api_permission_required
 from qm.api.pagination import paginated_response, parse_pagination_args
+from qm.api.query_args import bounds_arg, utc_arg
 from qm.api.schemas import (
     category_create_schema,
     category_settings_schema,
@@ -199,15 +201,26 @@ def list_tasks():
     Query parameters:
         page, per_page: Pagination.
         status: Keep one status (``pending``, ``done``, ``failed``, ``cancelled``).
+        start, end: Created from / until these ISO 8601 instants (no offset = UTC).
+        min_attempts, max_attempts: Attempt count bounds (included).
 
     Returns:
         Paginated JSON envelope of tasks.
+
+    Raises:
+        ValidationError: If a date or an attempt bound is invalid.
     """
     page, per_page = parse_pagination_args()
     status = request.args.get("status") or None
     if status not in DISCORD_TASK_STATUSES:
         status = None
-    pagination = outbox_service.list_paginated(page=page, per_page=per_page, status=status)
+    filters = DiscordTaskFilters(
+        status=status,
+        start=utc_arg("start"),
+        end=utc_arg("end"),
+        attempts=bounds_arg("min_attempts", "max_attempts"),
+    )
+    pagination = outbox_service.list_paginated(page=page, per_page=per_page, filters=filters)
     return paginated_response(
         [_task_dict(t) for t in pagination.items], pagination.total, page, per_page
     )

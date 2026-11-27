@@ -248,6 +248,7 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onShortcut));
 const valuesOf = (key: string) => {
   const field = fieldOf(props.schema, key)!;
   if (field.kind === "date") return field.times ? "AAAA-MM-JJ, aujourdhui, +7j, 19h…" : "AAAA-MM-JJ, aujourdhui, -7j…";
+  if (field.kind === "number") return "3, >3, >=3, <3, <=3";
   const labels = (field.values ?? []).map(labelOf);
   if (field.kind === "text" && !labels.length) return "texte";
   return labels.length > 6 ? `${labels.slice(0, 6).join(", ")}…` : labels.join(", ");

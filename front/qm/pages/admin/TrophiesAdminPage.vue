@@ -1,23 +1,47 @@
 <script setup lang="ts">
-/** The badge definitions' admin list (`/admin/trophies/`, `trophy.manage`): search, edit, delete. */
+/**
+ * The badge definitions' admin list (`/admin/trophies/`, `trophy.manage`): searched by
+ * id or name, filtered on being cumulative or illustrated (`cumulable:oui`); edit, delete.
+ */
 import { computed } from "vue";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useResource } from "@shared/composables/useResource";
+import type { SearchSchema } from "@shared/search/query";
 
-import { matchesSearch, paginate, useDeletion, useListQuery } from "../../admin/lists";
+import { matchesSearch, paginate, useDeletion } from "../../admin/lists";
+import { matchesFilters, useAdminSearch, yesNoField } from "../../admin/search";
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminPager from "../../components/admin/AdminPager.vue";
 import AdminSearchBar from "../../components/admin/AdminSearchBar.vue";
 import DeleteButton from "../../components/admin/DeleteButton.vue";
 
-const { search, page } = useListQuery();
+const SCHEMA: SearchSchema = {
+  text: "l'id et le nom du badge",
+  fields: [
+    yesNoField("cumulable", "Peut être reçu plusieurs fois (non : badge unique)", ["cumulables", "unique"]),
+    yesNoField("illustration", "A une image", ["image", "icone"]),
+  ],
+};
+const QUICK = [
+  { label: "Cumulables", query: "cumulable:oui" },
+  { label: "Uniques", query: "cumulable:non" },
+  { label: "Sans illustration", query: "illustration:non" },
+];
+const { page, parsed } = useAdminSearch(() => SCHEMA);
 const trophies = useResource(() => apiGet("/trophies/"));
 const shown = computed(() =>
   paginate(
-    (trophies.data.value ?? []).filter((trophy) => matchesSearch(search.value, trophy.id, trophy.name)),
+    (trophies.data.value ?? []).filter(
+      (trophy) =>
+        matchesSearch(parsed.value.text, trophy.id, trophy.name) &&
+        matchesFilters(parsed.value, trophy, {
+          cumulable: (row) => !row.unique,
+          illustration: (row) => Boolean(row.icon?.trim()),
+        }),
+    ),
     page.value,
   ),
 );
@@ -38,7 +62,7 @@ const deletion = useDeletion(
       <i class="ph ph-plus" aria-hidden="true"></i> Nouveau badge
     </RouterLink>
   </AdminPageHeader>
-  <AdminSearchBar placeholder="Rechercher par ID ou nom…" />
+  <AdminSearchBar placeholder="ID, nom… ou cumulable:oui illustration:non" :schema="SCHEMA" :quick="QUICK" />
   <AdminActionStatus :status="deletion.status.value" />
   <LoadStatus
     :state="trophies.state.value"

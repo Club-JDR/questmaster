@@ -5560,6 +5560,26 @@ paths:
         - in: query
           name: search
           schema: {type: string}
+        - in: query
+          name: channel_id
+          description: The messages of this channel
+          schema: {type: string}
+        - in: query
+          name: with
+          description: Parts each message has
+          schema:
+            type: array
+            items: {type: string, enum: [content, embeds, buttons]}
+          style: form
+          explode: true
+        - in: query
+          name: without
+          description: Parts no message has
+          schema:
+            type: array
+            items: {type: string, enum: [content, embeds, buttons]}
+          style: form
+          explode: true
       responses:
         "200":
           description: A page of messages
@@ -6004,6 +6024,22 @@ paths:
         - in: query
           name: status
           schema: {type: string, enum: [pending, done, failed, cancelled]}
+        - in: query
+          name: start
+          description: Created from / until, ISO 8601 (no offset = UTC)
+          schema: {type: string, format: date-time}
+        - in: query
+          name: end
+          description: ISO 8601 (no offset = UTC)
+          schema: {type: string, format: date-time}
+        - in: query
+          name: min_attempts
+          description: Fewest attempts (included)
+          schema: {type: integer, minimum: 0}
+        - in: query
+          name: max_attempts
+          description: Most attempts (included)
+          schema: {type: integer, minimum: 0}
       responses:
         "200":
           description: A page of tasks
@@ -6018,6 +6054,8 @@ paths:
                         type: array
                         items:
                           $ref: "#/components/schemas/DiscordTask"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
 
@@ -6179,6 +6217,30 @@ paths:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/PerPage"
         - $ref: "#/components/parameters/Search"
+        - in: query
+          name: action
+          description: Any of these actions
+          schema:
+            type: array
+            items: {type: string, enum: [create, edit, delete, create-session, edit-session, delete-session, register, unregister, alert]}
+          style: form
+          explode: true
+        - in: query
+          name: user
+          description: Text the acting user's name contains
+          schema: {type: string}
+        - in: query
+          name: game
+          description: Text the game's name or slug contains
+          schema: {type: string}
+        - in: query
+          name: start
+          description: ISO 8601 (no offset = UTC)
+          schema: {type: string, format: date-time}
+        - in: query
+          name: end
+          description: ISO 8601 (no offset = UTC)
+          schema: {type: string, format: date-time}
       responses:
         "200":
           description: A page of game events
@@ -6193,6 +6255,8 @@ paths:
                         type: array
                         items:
                           $ref: "#/components/schemas/AuditGameEvent"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
 
@@ -6205,6 +6269,46 @@ paths:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/PerPage"
         - $ref: "#/components/parameters/Search"
+        - in: query
+          name: status
+          description: Any of these statuses
+          schema:
+            type: array
+            items: {type: string, enum: [draft, open, closed, archived]}
+          style: form
+          explode: true
+        - in: query
+          name: type
+          description: Any of these types
+          schema:
+            type: array
+            items: {type: string, enum: [oneshot, campaign]}
+          style: form
+          explode: true
+        - in: query
+          name: restriction
+          description: Any of these restrictions
+          schema:
+            type: array
+            items: {type: string, enum: [all, "16+", "18+"]}
+          style: form
+          explode: true
+        - in: query
+          name: system_id
+          description: The games of this system
+          schema: {type: integer}
+        - in: query
+          name: vtt_id
+          description: The games of this VTT
+          schema: {type: integer}
+        - in: query
+          name: gm
+          description: Text the GM's name contains
+          schema: {type: string}
+        - in: query
+          name: trophies
+          description: Whether the badges were awarded
+          schema: {type: boolean}
       responses:
         "200":
           description: A page of games
@@ -6219,6 +6323,8 @@ paths:
                         type: array
                         items:
                           $ref: "#/components/schemas/AdminGameRow"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
 
@@ -6341,6 +6447,22 @@ paths:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/PerPage"
         - $ref: "#/components/parameters/Search"
+        - in: query
+          name: status
+          description: Keep one status
+          schema: {type: string, enum: [draft, published]}
+        - in: query
+          name: in_menu
+          description: Shown in the menu (true) or not (false)
+          schema: {type: boolean}
+        - in: query
+          name: min_seo
+          description: Lowest last SEO score (included; unscored left out)
+          schema: {type: integer, minimum: 0}
+        - in: query
+          name: max_seo
+          description: Highest last SEO score (included; unscored left out)
+          schema: {type: integer, minimum: 0}
       responses:
         "200":
           description: A page of pages
@@ -6474,6 +6596,22 @@ paths:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/PerPage"
         - $ref: "#/components/parameters/Search"
+        - in: query
+          name: status
+          description: Keep one status
+          schema: {type: string, enum: [draft, published]}
+        - in: query
+          name: author
+          description: Text the author's name contains
+          schema: {type: string}
+        - in: query
+          name: min_seo
+          description: Lowest last SEO score (included; unscored left out)
+          schema: {type: integer, minimum: 0}
+        - in: query
+          name: max_seo
+          description: Highest last SEO score (included; unscored left out)
+          schema: {type: integer, minimum: 0}
       responses:
         "200":
           description: A page of news articles
