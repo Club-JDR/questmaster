@@ -1,6 +1,11 @@
 """Tests for GameRepository."""
 
+from datetime import date, datetime, time
+
+import pytest
+
 from core.repositories.game import GameRepository
+from core.utils.timezone import APP_TIMEZONE
 from tests.constants import TEST_SPECIAL_EVENT_ID
 from tests.factories import GameFactory, SpecialEventFactory
 
@@ -381,3 +386,47 @@ class TestGameRepository:
         games = repo.find_by_viewer_with_relations(viewer.id)
 
         assert draft not in games
+
+
+class TestGameSearchSchedule:
+    """The list's GM-name, frequency and Paris-time schedule filters."""
+
+    @pytest.fixture
+    def saturday_game(self, db_session, published_game):
+        """The published game on Saturday 5 Dec 2026, 20:30 Paris (19:30 UTC), weekly."""
+        published_game.date = datetime(2026, 12, 5, 20, 30, tzinfo=APP_TIMEZONE)
+        published_game.frequency = "weekly"
+        db_session.flush()
+        return published_game
+
+    @staticmethod
+    def slugs(filters: dict) -> set[str]:
+        result = GameRepository().search({"status": ["open"], **filters}, 1, 100)
+        return {game.slug for game in result.items}
+
+    @pytest.mark.parametrize(
+        ("filters", "found"),
+        [
+            ({"after": date(2026, 12, 5)}, True),
+            ({"after": date(2026, 12, 6)}, False),
+            ({"before": date(2026, 12, 5)}, True),
+            ({"before": date(2026, 12, 4)}, False),
+            ({"from_time": time(19, 0)}, True),
+            ({"from_time": time(21, 0)}, False),
+            ({"to_time": time(20, 30)}, True),
+            ({"to_time": time(20, 0)}, False),
+            ({"weekdays": [6]}, True),
+            ({"weekdays": [1, 2, 3]}, False),
+            ({"frequency": ["weekly"]}, True),
+            ({"frequency": ["monthly"]}, False),
+        ],
+    )
+    def test_filters_on_the_paris_schedule(self, saturday_game, filters, found):
+        """Days, times and weekdays read the date in Europe/Paris, not UTC."""
+        assert (saturday_game.slug in self.slugs(filters)) is found
+
+    def test_filters_on_part_of_the_gm_name(self, saturday_game, admin_user):
+        """``gm_name`` matches part of the GM's name, case ignored."""
+        part = admin_user.name[1:4].upper()
+        assert saturday_game.slug in self.slugs({"gm_name": part})
+        assert saturday_game.slug not in self.slugs({"gm_name": "zz-nobody-zz"})

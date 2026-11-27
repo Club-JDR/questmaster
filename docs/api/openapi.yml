@@ -3662,6 +3662,56 @@ paths:
           schema:
             type: integer
         - in: query
+          name: gm
+          schema:
+            type: string
+          description: Text the GM's name contains
+        - in: query
+          name: after
+          schema:
+            type: string
+            format: date
+          description: First session from this day on (Europe/Paris, included)
+        - in: query
+          name: before
+          schema:
+            type: string
+            format: date
+          description: First session until this day (Europe/Paris, included)
+        - in: query
+          name: from_time
+          schema:
+            type: string
+            example: "19:00"
+          description: Starting from this time of day (HH:MM, Europe/Paris)
+        - in: query
+          name: to_time
+          schema:
+            type: string
+            example: "23:00"
+          description: Starting until this time of day (HH:MM, Europe/Paris)
+        - in: query
+          name: weekday
+          schema:
+            type: array
+            items:
+              type: integer
+              minimum: 1
+              maximum: 7
+          style: form
+          explode: true
+          description: ISO weekday of the first session, 1 = Monday (repeatable)
+        - in: query
+          name: frequency
+          schema:
+            type: array
+            items:
+              type: string
+              enum: [weekly, bi-weekly, monthly, other]
+          style: form
+          explode: true
+          description: Session frequency (repeatable)
+        - in: query
           name: page
           schema:
             type: integer

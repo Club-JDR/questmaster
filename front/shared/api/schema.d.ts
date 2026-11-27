@@ -362,6 +362,20 @@ export interface paths {
                     gm_id?: string;
                     player_id?: string;
                     special_event_id?: number;
+                    /** @description Text the GM's name contains */
+                    gm?: string;
+                    /** @description First session from this day on (Europe/Paris, included) */
+                    after?: string;
+                    /** @description First session until this day (Europe/Paris, included) */
+                    before?: string;
+                    /** @description Starting from this time of day (HH:MM, Europe/Paris) */
+                    from_time?: string;
+                    /** @description Starting until this time of day (HH:MM, Europe/Paris) */
+                    to_time?: string;
+                    /** @description ISO weekday of the first session, 1 = Monday (repeatable) */
+                    weekday?: number[];
+                    /** @description Session frequency (repeatable) */
+                    frequency?: ("weekly" | "bi-weekly" | "monthly" | "other")[];
                     page?: number;
                     per_page?: number;
                 };

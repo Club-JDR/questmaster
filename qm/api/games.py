@@ -1,8 +1,11 @@
 """Game endpoints for the QuestMaster API (read + CRUD)."""
 
+from datetime import date, time
+
 from flask import Blueprint, g, jsonify, request
 from marshmallow import ValidationError as MarshmallowValidationError
 
+from config.constants import GAME_FREQUENCIES
 from core.exceptions import UnauthorizedError, ValidationError
 from core.services.game import GameService
 from core.services.setting import SettingsService
@@ -198,6 +201,45 @@ def _clean_to_service_data(clean: dict) -> dict:
     return data
 
 
+def _schedule_filters(args) -> dict:
+    """Read the list's date, time, weekday, frequency and GM-name filters.
+
+    Args:
+        args: The request's query arguments.
+
+    Returns:
+        The filters given, typed (see ``GameRepository.search``).
+
+    Raises:
+        ValidationError: If one is malformed.
+    """
+    filters: dict = {}
+    for key, parse in (
+        ("after", date.fromisoformat),
+        ("before", date.fromisoformat),
+        ("from_time", time.fromisoformat),
+        ("to_time", time.fromisoformat),
+    ):
+        if args.get(key):
+            try:
+                filters[key] = parse(args[key])
+            except ValueError:
+                raise ValidationError(f"Invalid {key}.", field=key) from None
+    weekdays = args.getlist("weekday", type=int)
+    if weekdays:
+        if any(day not in range(1, 8) for day in weekdays):
+            raise ValidationError("Weekdays go from 1 (Monday) to 7.", field="weekday")
+        filters["weekdays"] = weekdays
+    frequency = args.getlist("frequency")
+    if frequency:
+        if any(value not in GAME_FREQUENCIES for value in frequency):
+            raise ValidationError("Unknown frequency.", field="frequency")
+        filters["frequency"] = frequency
+    if args.get("gm"):
+        filters["gm_name"] = args["gm"].strip()
+    return filters
+
+
 @games_bp.route("/games/", methods=["GET"])
 @api_login_optional
 def list_games():
@@ -216,12 +258,22 @@ def list_games():
         gm_id: Filter by GM user ID.
         player_id: Filter by player user ID.
         special_event_id: Filter by special event ID.
+        gm: Text the GM's name contains.
+        after, before: First session from / until this day (``AAAA-MM-JJ``,
+            Europe/Paris, included).
+        from_time, to_time: Starting from / until this time of day (``HH:MM``,
+            Europe/Paris, included).
+        weekday: One or more ISO weekdays of the first session (1 = Monday).
+        frequency: One or more frequencies (weekly, bi-weekly, monthly, other).
         page: Page number (default: 1).
         per_page: Items per page (default: the card-grid page size setting,
             max: 100).
 
     Returns:
         Paginated list of game cards.
+
+    Raises:
+        ValidationError: If a date, time, weekday or frequency is malformed.
     """
     page, per_page = parse_pagination_args()
     if "per_page" not in request.args:
@@ -258,6 +310,8 @@ def list_games():
 
     if request.args.get("special_event_id"):
         filters["special_event_id"] = request.args.get("special_event_id", type=int)
+
+    filters.update(_schedule_filters(request.args))
 
     result = game_service.search(filters, page, per_page, search_payload(status))
     return paginated_response(

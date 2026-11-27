@@ -1,8 +1,10 @@
 """Tests for the game API endpoints."""
 
-from datetime import datetime
+from datetime import date, datetime, time
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
+
+import pytest
 
 from core.exceptions import GamePostingBlockedError, NotFoundError
 from core.repositories.base import Pagination
@@ -128,6 +130,38 @@ class TestListGames:
         assert filters["game_type"] == ["oneshot"]
         assert filters["name"] == "dragon"
         assert filters["system_id"] == 1
+
+    @patch("qm.api.games.game_service")
+    def test_passes_schedule_filters_typed(self, mock_service, api_client):
+        """Dates, times, weekdays, frequencies and the GM's name reach the service typed."""
+        mock_service.search.return_value = Pagination(items=[], total=0, page=1, per_page=20)
+
+        api_client.get(
+            "/api/v1/games/?after=2026-12-01&before=2026-12-31&from_time=19:00&to_time=23:30"
+            "&weekday=6&weekday=7&frequency=weekly&gm=%20Ombre%20"
+        )
+
+        filters = mock_service.search.call_args[0][0]
+        assert filters["after"] == date(2026, 12, 1)
+        assert filters["before"] == date(2026, 12, 31)
+        assert filters["from_time"] == time(19, 0)
+        assert filters["to_time"] == time(23, 30)
+        assert filters["weekdays"] == [6, 7]
+        assert filters["frequency"] == ["weekly"]
+        assert filters["gm_name"] == "Ombre"
+
+    @pytest.mark.parametrize(
+        "query",
+        ["after=demain", "from_time=19h", "weekday=8", "frequency=daily"],
+    )
+    @patch("qm.api.games.game_service")
+    def test_refuses_a_malformed_schedule_filter(self, mock_service, api_client, query):
+        """A malformed date, time, weekday or frequency is a 400, not an ignored filter."""
+        response = api_client.get(f"/api/v1/games/?{query}")
+
+        assert response.status_code == 400
+        assert response.get_json()["code"] == "VALIDATION_ERROR"
+        mock_service.search.assert_not_called()
 
     @patch("qm.api.games.settings_service")
     @patch("qm.api.games.game_service")

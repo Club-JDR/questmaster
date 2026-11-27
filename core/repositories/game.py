@@ -1,14 +1,15 @@
 """Game repository for data access."""
 
+from datetime import datetime, time, timedelta
 from typing import Optional
 
-from sqlalchemy import and_, case, false, func, or_
-from sqlalchemy.orm import joinedload, selectinload, subqueryload
+from sqlalchemy import Time, and_, case, cast, false, func, or_
+from sqlalchemy.orm import aliased, joinedload, selectinload, subqueryload
 
 from config.constants import FORMER_MEMBER_ID, GAME_STATUS_DRAFT
 from core.models import Game, GameViewer, User
 from core.repositories.base import BaseRepository, Pagination, paginate_query
-from core.utils.timezone import now_utc
+from core.utils.timezone import APP_TIMEZONE, now_utc
 
 
 def _card_options() -> tuple:
@@ -453,6 +454,43 @@ class GameRepository(BaseRepository[Game]):
                 query = query.filter(getattr(Game, column) == filters[column])
         if filters.get("player_id"):
             query = query.join(Game.players).filter(User.id == filters["player_id"])
+        if filters.get("gm_name"):
+            gm = aliased(User)
+            query = query.join(gm, Game.gm).filter(
+                gm.name.icontains(filters["gm_name"], autoescape=True)
+            )
+        if filters.get("frequency"):
+            query = query.filter(Game.frequency.in_(filters["frequency"]))
+        return GameRepository._apply_schedule(query, filters)
+
+    @staticmethod
+    def _apply_schedule(query, filters: dict):
+        """Filter on the game's date, read in the club's time zone (Europe/Paris).
+
+        Args:
+            query: Query over games.
+            filters: ``after`` / ``before`` (dates, both days included),
+                ``from_time`` / ``to_time`` (times of day, included) and
+                ``weekdays`` (ISO days, 1 = Monday).
+
+        Returns:
+            The filtered query.
+        """
+        if filters.get("after"):
+            start = datetime.combine(filters["after"], time.min, tzinfo=APP_TIMEZONE)
+            query = query.filter(Game.date >= start)
+        if filters.get("before"):
+            end = datetime.combine(
+                filters["before"] + timedelta(days=1), time.min, tzinfo=APP_TIMEZONE
+            )
+            query = query.filter(Game.date < end)
+        local = func.timezone(APP_TIMEZONE.key, Game.date)
+        if filters.get("from_time"):
+            query = query.filter(cast(local, Time) >= filters["from_time"])
+        if filters.get("to_time"):
+            query = query.filter(cast(local, Time) <= filters["to_time"])
+        if filters.get("weekdays"):
+            query = query.filter(func.extract("isodow", local).in_(filters["weekdays"]))
         return query
 
     def search(
@@ -481,6 +519,11 @@ class GameRepository(BaseRepository[Game]):
                 - gm_id: Optional GM ID (for "my games" views)
                 - player_id: Optional player ID (for "my games as player" views)
                 - special_event_id: Optional special event ID
+                - gm_name: Optional text the GM's name contains
+                - frequency: Optional list of frequencies (weekly, bi-weekly, ...)
+                - after / before: Optional dates (Europe/Paris days, included)
+                - from_time / to_time: Optional times of day (Europe/Paris)
+                - weekdays: Optional list of ISO weekdays (1 = Monday)
             page: Page number (1-indexed).
             per_page: Items per page.
             user_payload: Optional user auth payload for permission filtering.
