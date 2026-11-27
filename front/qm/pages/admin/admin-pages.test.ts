@@ -590,17 +590,23 @@ describe("the application logs", () => {
 
   it("puts the form's filters in the URL, and resets them", async () => {
     const { wrapper, router } = await mountAt("/admin/app-logs/");
-    await wrapper.get("#filter-level").setValue("ERROR");
-    await wrapper.get("#filter-q").setValue("  boom ");
-    await wrapper.get("form").trigger("submit");
+    await wrapper.get("#log-search").setValue("  niveau:error boom après:2026-07-03 ");
+    await wrapper.get('form[role="search"]').trigger("submit");
     await flushPromises();
-    expect(router.currentRoute.value.query).toEqual({ level: "ERROR", q: "boom" });
-    expect(apiGet).toHaveBeenLastCalledWith("/app-logs/", {}, { page: 1, per_page: 25, level: "ERROR", search: "boom" });
+    expect(router.currentRoute.value.query).toEqual({ level: "ERROR", q: "boom", start: "2026-07-03T00:00" });
+    expect(apiGet).toHaveBeenLastCalledWith("/app-logs/", {}, {
+      page: 1,
+      per_page: 25,
+      start: "2026-07-02T22:00:00.000Z",
+      level: "ERROR",
+      search: "boom",
+    });
+    expect((wrapper.get("#log-search").element as HTMLInputElement).value).toBe("niveau:error après:2026-07-03 boom");
 
     await wrapper.findAll("button").find((button) => button.text() === "Réinitialiser")!.trigger("click");
     await flushPromises();
     expect(router.currentRoute.value.query).toEqual({});
-    expect((wrapper.get("#filter-level").element as HTMLSelectElement).value).toBe("");
+    expect((wrapper.get("#log-search").element as HTMLInputElement).value).toBe("");
   });
 
   it("shows the first line, who acted (and through whom), and the details on demand", async () => {
@@ -647,8 +653,10 @@ describe("the Discord tasks", () => {
   it("filters by the URL's status, with each status' count", async () => {
     const { wrapper } = await mountAt("/admin/discord/tasks/?status=failed");
     expect(apiGet).toHaveBeenCalledWith("/discord/tasks/", {}, { page: 1, per_page: 25, status: "failed" });
-    const current = wrapper.get('nav[aria-label="Filtrer par statut"] [aria-current="page"]');
-    expect(current.text()).toBe("Échec 1");
+    expect((wrapper.get("#task-search").element as HTMLInputElement).value).toBe("statut:echec");
+    const quick = wrapper.get('[aria-label="Requêtes rapides"]');
+    expect(quick.text()).toContain("Échec (1)");
+    expect(quick.text()).toContain("Terminée (30)");
     const row = wrapper.findAll("tbody tr")[0]!;
     expect(row.text()).toContain("Message (inscription)");
     expect(row.text()).toContain("234567890123456789");

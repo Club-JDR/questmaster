@@ -9,8 +9,10 @@ import { useRoute, useRouter } from "vue-router";
 
 import { apiGet, apiSend } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import SmartSearch from "@shared/components/SmartSearch.vue";
 import UserTypeahead from "@shared/components/UserTypeahead.vue";
 import { useResource } from "@shared/composables/useResource";
+import { clauseOf, fold, formatQuery, type ParsedQuery, type SearchSchema } from "@shared/search/query";
 
 import { SEVERITIES, SEVERITY_LABELS, type Infraction } from "../../admin/infractions";
 import { ADMIN_PAGE_SIZE, useDeletion, useListQuery } from "../../admin/lists";
@@ -41,20 +43,38 @@ const infractions = useResource(() =>
 );
 watch([search, page, severity], () => void infractions.load());
 
-// ── Filters ──
-const text = ref(search.value);
-const level = ref<number | "">(severity.value ?? "");
-watch([search, severity], ([newSearch, newSeverity]) => {
-  text.value = newSearch;
-  level.value = newSeverity ?? "";
-});
-function filter(): Promise<unknown> {
+// ── Search: free text and `gravité:` (`?q=`, `?severity=`) ──
+const SEARCH_SCHEMA: SearchSchema = {
+  text: "la règle, la raison et le membre",
+  fields: [
+    {
+      key: "gravité",
+      aliases: ["gravite", "niveau"],
+      description: "Note, rappel ou avertissement",
+      kind: "enum",
+      multiple: false,
+      negatable: false,
+      values: SEVERITIES.map((value) => ({
+        value: String(value),
+        label: fold(SEVERITY_LABELS[value]!).split(" ")[0]!,
+        aliases: [SEVERITY_LABELS[value]!.replace(/ /g, "-")],
+      })),
+    },
+  ],
+};
+const searchQuery = computed(() =>
+  formatQuery(
+    [[SEARCH_SCHEMA.fields[0]!, severity.value !== null ? [String(severity.value)] : []]],
+    search.value,
+  ),
+);
+function filter(parsed: ParsedQuery): Promise<unknown> {
   const query: Record<string, string> = {};
-  if (text.value.trim()) query.q = text.value.trim();
-  if (level.value !== "") query.severity = String(level.value);
+  if (parsed.text) query.q = parsed.text;
+  const level = clauseOf(parsed, "gravité")?.values[0];
+  if (level !== undefined) query.severity = level;
   return router.push({ query });
 }
-const filtered = computed(() => search.value !== "" || severity.value !== null);
 
 // ── Member picker ──
 const typeahead = ref<InstanceType<typeof UserTypeahead> | null>(null);
@@ -81,25 +101,19 @@ const deletion = useDeletion(
     />
     <button type="submit" class="btn btn-primary">Ouvrir</button>
   </form>
-  <form role="search" class="flex items-center gap-2 mb-4 flex-wrap" @submit.prevent="filter">
-    <label class="input input-bordered input-sm flex items-center gap-2 grow max-w-xs">
-      <i class="ph ph-magnifying-glass opacity-60" aria-hidden="true"></i>
-      <input
-        v-model="text"
-        type="search"
-        placeholder="Rechercher (règle, raison, utilisateur…)"
-        class="grow"
-        aria-label="Rechercher (règle, raison, utilisateur…)"
-      />
-    </label>
-    <label for="filter-severity" class="sr-only">Gravité</label>
-    <select id="filter-severity" v-model="level" class="select select-bordered select-sm w-auto">
-      <option value="">Toutes gravités</option>
-      <option v-for="value in SEVERITIES" :key="value" :value="value">{{ SEVERITY_LABELS[value] }}</option>
-    </select>
-    <button type="submit" class="btn btn-sm btn-primary">Filtrer</button>
-    <RouterLink v-if="filtered" to="/admin/infractions/" class="btn btn-sm btn-ghost">Réinitialiser</RouterLink>
-  </form>
+  <SmartSearch
+    input-id="infraction-search"
+    label="Rechercher des infractions"
+    placeholder="Règle, raison, membre… ou gravité:avertissement"
+    :schema="SEARCH_SCHEMA"
+    :query="searchQuery"
+    :quick="[
+      { label: 'Avertissements', query: 'gravité:avertissement' },
+      { label: 'Rappels', query: 'gravité:rappel' },
+      { label: 'Notes', query: 'gravité:note' },
+    ]"
+    @search="filter"
+  />
   <AdminActionStatus :status="deletion.status.value" />
   <LoadStatus
     :state="infractions.state.value"

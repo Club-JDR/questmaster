@@ -38,7 +38,8 @@ export const DASHBOARD_TOUR: TourStep[] = [
     target: "dashboard-all-games",
     optional: true,
     title: "Toutes les annonces",
-    text: "La liste complète, avec une recherche par nom, système, VTT, type, statut ou restriction.",
+    text: "La liste complète et sa recherche : tapez un nom, ou des filtres comme type:campagne, système:… ou -statut:complète. Les suggestions s'affichent dès qu'on clique dans le champ, et des requêtes rapides font le travail en un clic.",
+    note: "Le bouton ? de la recherche liste tous les filtres.",
   },
   {
     target: "nav-annoncesMenu",

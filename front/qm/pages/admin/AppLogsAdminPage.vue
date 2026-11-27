@@ -11,9 +11,11 @@ import { useRoute, useRouter, type LocationQueryRaw } from "vue-router";
 import { apiGet, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
+import SmartSearch from "@shared/components/SmartSearch.vue";
 import { useAutoRefresh } from "@shared/composables/useAutoRefresh";
 import { useResource } from "@shared/composables/useResource";
 import { formatLogTime, fromParisInput } from "@shared/format";
+import { clauseOf, formatQuery, type ParsedQuery, type SearchField, type SearchSchema } from "@shared/search/query";
 
 import { ADMIN_PAGE_SIZE, isInUse, useListQuery } from "../../admin/lists";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
@@ -32,7 +34,6 @@ const LEVEL_BADGES: Record<string, string> = {
   CRITICAL: "badge-error font-bold",
 };
 const REFRESH_MS = 15_000;
-const LABEL = "label py-1";
 const FILTERS = ["start", "end", "level", "logger", "q"] as const;
 type Filters = Record<(typeof FILTERS)[number], string>;
 
@@ -44,11 +45,61 @@ const applied = computed<Filters>(() => {
   const read = (key: string) => (typeof route.query[key] === "string" ? (route.query[key] as string) : "");
   return { start: read("start"), end: read("end"), level: read("level"), logger: read("logger"), q: read("q") };
 });
-const filtered = computed(() => FILTERS.some((key) => applied.value[key]));
 
-// The form's values, back to the URL's on navigation (back button, reset).
-const form = ref<Filters>({ ...applied.value });
-watch(applied, (values) => (form.value = { ...values }));
+// ── Search: free text and `niveau:`, `logger:`, `après:`, `avant:` (the URL's filters) ──
+const SEARCH_SCHEMA: SearchSchema = {
+  text: "le message, le logger et la trace",
+  fields: [
+    {
+      key: "niveau",
+      aliases: ["level"],
+      description: "Ce niveau et au-dessus",
+      kind: "enum",
+      multiple: false,
+      negatable: false,
+      values: LEVELS.map((level) => ({ value: level, label: level.toLowerCase(), aliases: level === "WARNING" ? ["warn"] : [] })),
+    },
+    { key: "logger", aliases: ["source"], description: "Nom du logger (contient)", kind: "text" },
+    { key: "après", aliases: ["apres", "du", "depuis"], description: "À partir du (heure de Paris)", kind: "date" },
+    { key: "avant", aliases: ["au", "jusqua"], description: "Jusqu'au (heure de Paris)", kind: "date" },
+  ],
+};
+const QUICK = [
+  { label: "Erreurs", query: "niveau:error" },
+  { label: "Avertissements et plus", query: "niveau:warning" },
+  { label: "Aujourd'hui", query: "après:aujourdhui" },
+  { label: "API", query: "logger:qm.api" },
+];
+const [LEVEL, LOGGER, AFTER, BEFORE] = SEARCH_SCHEMA.fields as [SearchField, SearchField, SearchField, SearchField];
+// A day alone means from its start / until its end.
+const DAY_START = "T00:00";
+const DAY_END = "T23:59";
+
+const searchQuery = computed(() => {
+  const { start, end, level, logger, q } = applied.value;
+  const day = (value: string, edge: string) => (value.endsWith(edge) ? value.slice(0, -edge.length) : value);
+  return formatQuery(
+    [
+      [LEVEL, (LEVELS as readonly string[]).includes(level) ? [level] : []],
+      [LOGGER, logger ? [logger] : []],
+      [AFTER, start ? [day(start, DAY_START)] : []],
+      [BEFORE, end ? [day(end, DAY_END)] : []],
+    ],
+    q,
+  );
+});
+
+function search(parsed: ParsedQuery): Promise<unknown> {
+  const value = (field: SearchField) => clauseOf(parsed, field.key)?.values[0] ?? "";
+  const moment = (date: string, edge: string) => (date && !date.includes("T") ? date + edge : date);
+  return apply({
+    start: moment(value(AFTER), DAY_START),
+    end: moment(value(BEFORE), DAY_END),
+    level: value(LEVEL),
+    logger: value(LOGGER),
+    q: parsed.text,
+  });
+}
 
 function apply(values: Filters): Promise<unknown> {
   const query: LocationQueryRaw = {};
@@ -95,44 +146,15 @@ function showDetails(log: AppLog): void {
 
 <template>
   <AdminPageHeader title="Journaux applicatifs" icon="ph-terminal-window" />
-  <form class="flex items-end gap-3 mb-4 flex-wrap" aria-label="Filtrer les journaux" @submit.prevent="apply(form)">
-    <div class="form-control">
-      <label :class="LABEL" for="filter-start"><span class="label-text text-xs">Du</span></label>
-      <input id="filter-start" v-model="form.start" type="datetime-local" class="input input-bordered input-sm" />
-    </div>
-    <div class="form-control">
-      <label :class="LABEL" for="filter-end"><span class="label-text text-xs">Au</span></label>
-      <input id="filter-end" v-model="form.end" type="datetime-local" class="input input-bordered input-sm" />
-    </div>
-    <div class="form-control">
-      <label :class="LABEL" for="filter-level"><span class="label-text text-xs">Niveau minimum</span></label>
-      <select id="filter-level" v-model="form.level" class="select select-bordered select-sm">
-        <option value="">Tous</option>
-        <option v-for="level in LEVELS" :key="level" :value="level">{{ level }}</option>
-      </select>
-    </div>
-    <div class="form-control">
-      <label :class="LABEL" for="filter-logger"><span class="label-text text-xs">Logger</span></label>
-      <input
-        id="filter-logger"
-        v-model="form.logger"
-        type="text"
-        placeholder="ex. core.services"
-        class="input input-bordered input-sm font-mono"
-      />
-    </div>
-    <div class="form-control grow max-w-xs">
-      <label :class="LABEL" for="filter-q"><span class="label-text text-xs">Recherche</span></label>
-      <div class="input input-bordered input-sm flex items-center gap-2">
-        <i class="ph ph-magnifying-glass opacity-60" aria-hidden="true"></i>
-        <input id="filter-q" v-model="form.q" type="search" placeholder="Message, logger, trace ID…" class="grow" />
-      </div>
-    </div>
-    <button type="submit" class="btn btn-sm btn-primary">Filtrer</button>
-    <button v-if="filtered" type="button" class="btn btn-sm btn-ghost" @click="router.push({ query: {} })">
-      Réinitialiser
-    </button>
-  </form>
+  <SmartSearch
+    input-id="log-search"
+    label="Rechercher dans les journaux"
+    placeholder="Message, logger, trace… ou niveau:warning après:aujourdhui"
+    :schema="SEARCH_SCHEMA"
+    :query="searchQuery"
+    :quick="QUICK"
+    @search="search"
+  />
 
   <StaleToast :stale="refreshState === 'failing'" />
   <AutoRefreshSwitch v-if="page === 1" class="!mb-1" v-model="enabled" :state="refreshState" :every-ms="REFRESH_MS" />
@@ -143,7 +165,7 @@ function showDetails(log: AppLog): void {
     failed="Impossible de charger les journaux."
   />
   <template v-if="logs.data.value">
-    <div ref="list" class="card bg-base-100 shadow-md overflow-x-auto">
+    <div ref="list" class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra table-sm">
         <thead>
           <tr>

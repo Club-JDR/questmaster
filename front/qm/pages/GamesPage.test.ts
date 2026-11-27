@@ -125,15 +125,35 @@ describe("GamesPage", () => {
   it("puts a search in the URL and lists what it finds", async () => {
     const { wrapper, router } = await mountAt("/annonces/");
 
-    await wrapper.get('input[name="name"]').setValue("Nuit");
-    const closed = wrapper.findAll("label").find((label) => label.text() === "Complètes")!;
-    await closed.get("input").setValue(true);
-    await wrapper.get("form").trigger("submit");
+    await wrapper.get("#game-search").setValue("Nuit statut:ouverte,complète");
+    await wrapper.get('form[role="search"]').trigger("submit");
     await flushPromises();
 
     expect(router.currentRoute.value.query).toEqual({ name: "Nuit", open: "on", closed: "on" });
     expect(gamesQuery()).toMatchObject({ name: "Nuit", status: ["open", "closed"] });
-    expect(wrapper.text()).toContain("actif");
+    expect(wrapper.text()).toContain("Filtres actifs");
+    expect((wrapper.get("#game-search").element as HTMLInputElement).value).toBe("statut:ouverte,complète Nuit");
+  });
+
+  it("shows the URL's filters as a query, systems by name", async () => {
+    const { wrapper } = await mountAt("/annonces/?campaign=on&system=3&name=Masques");
+    await flushPromises();
+    expect((wrapper.get("#game-search").element as HTMLInputElement).value).toBe(
+      `type:campagne système:"L'Appel de Cthulhu" Masques`,
+    );
+  });
+
+  it("points out a mistyped filter instead of searching", async () => {
+    const { wrapper, router } = await mountAt("/annonces/");
+    await wrapper.get("#game-search").setValue("statut:complte");
+    await wrapper.get('form[role="search"]').trigger("submit");
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({});
+    const alert = wrapper.get('form[role="search"] [role="alert"]');
+    expect(alert.text()).toContain("valeur inconnue");
+    await alert.get("button").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({ closed: "on" });
   });
 
   it("pages through the results", async () => {

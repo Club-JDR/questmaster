@@ -77,6 +77,7 @@ In CSS, never hardcode a brand colour: use `var(--cj-…)` for fixed colours, or
 - The glass draws its own rim and shadow: don't add `shadow-*` or `border border-base-300` to a glass surface.
 - Tables sit in a `card bg-base-100 overflow-x-auto`, `table-zebra` by default; admin lists use `table-sm` when rows are dense (several dates, ids or actions per row). `table-xs` is for tables nested in another panel (the charte, a help popover).
 
+**Search bars.** Every list searches through `front/shared/components/SmartSearch.vue`: one field for free text and `clé:valeur` filters (`-clé:` to exclude, `clé:a,b` for either, dates as `AAAA-MM-JJ`, `aujourdhui`, `-7j`), coloured as typed, with suggestions (WAI-ARIA combobox), a correction for a mistyped key or value, the active filters as removable chips and quick queries instead of rows of filter buttons. The language lives in `front/shared/search/` (pure, tested). A page declares its fields as a `SearchSchema` (keys in French, aliases, values with labels, what may be excluded or combined) and converts the parsed clauses to and from the query string it already had, so links and the API don't change (examples: `games.ts`, `ModerationAdminPage.vue`, `AppLogsAdminPage.vue`). A list without filters (`AdminSearchBar.vue`) takes everything as text.
 
 Both apps use the same stack (Tailwind v4 + DaisyUI v5) and share, besides the tokens:
 

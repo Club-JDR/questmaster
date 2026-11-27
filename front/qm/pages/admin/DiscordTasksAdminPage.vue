@@ -5,15 +5,17 @@
  * task that is not done, give up on a pending or failed one.
  */
 import { computed, ref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 
 import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
+import SmartSearch from "@shared/components/SmartSearch.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useAutoRefresh } from "@shared/composables/useAutoRefresh";
 import { useResource } from "@shared/composables/useResource";
 import { formatLogTime } from "@shared/format";
+import { clauseOf, fold, type ParsedQuery, type SearchSchema } from "@shared/search/query";
 
 import { ADMIN_PAGE_SIZE, isInUse, useListQuery, type ActionStatus } from "../../admin/lists";
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
@@ -77,6 +79,40 @@ const tasks = useResource(() =>
 );
 const counts = useResource(() => apiGet("/discord/tasks/counts/"));
 watch([status, page], () => void tasks.load());
+
+// ── Search: `statut:` only (`?status=`), each status with its count ──
+const slug = (status: Status) => fold(STATUS_LABELS[status]).replace(/ /g, "-");
+const searchSchema = computed<SearchSchema>(() => ({
+  text: null,
+  fields: [
+    {
+      key: "statut",
+      aliases: ["etat", "status"],
+      description: "Où en est la tâche",
+      kind: "enum",
+      multiple: false,
+      negatable: false,
+      values: STATUSES.map((key) => ({
+        value: key,
+        label: slug(key),
+        aliases: [key],
+        hint: String(counts.data.value?.[key] ?? ""),
+      })),
+    },
+  ],
+}));
+const searchQuery = computed(() => (status.value ? `statut:${slug(status.value)}` : ""));
+const quick = computed(() =>
+  STATUSES.map((key) => ({
+    label: `${STATUS_LABELS[key]} (${counts.data.value?.[key] ?? 0})`,
+    query: `statut:${slug(key)}`,
+  })),
+);
+const router = useRouter();
+function filter(parsed: ParsedQuery): Promise<unknown> {
+  const wanted = clauseOf(parsed, "statut")?.values[0];
+  return router.push({ query: wanted ? { status: wanted } : {} });
+}
 
 function payloadText(task: Task, key: string): string | null {
   const value = task.payload[key];
@@ -168,26 +204,15 @@ watch(
     tentatives ou a été refusée par Discord : corrigez la cause puis réessayez-la, ou abandonnez-la.
   </p>
 
-  <nav class="flex flex-wrap gap-2 mb-4" aria-label="Filtrer par statut">
-    <RouterLink
-      :to="{ query: {} }"
-      class="btn btn-sm"
-      :class="status ? 'btn-ghost' : 'btn-primary'"
-      :aria-current="status ? undefined : 'page'"
-      >Toutes</RouterLink
-    >
-    <RouterLink
-      v-for="key in STATUSES"
-      :key="key"
-      :to="{ query: { status: key } }"
-      class="btn btn-sm gap-2"
-      :class="status === key ? 'btn-primary' : 'btn-ghost'"
-      :aria-current="status === key ? 'page' : undefined"
-    >
-      {{ STATUS_LABELS[key] }}
-      <span class="badge badge-sm" :class="STATUS_BADGES[key]">{{ counts.data.value?.[key] ?? 0 }}</span>
-    </RouterLink>
-  </nav>
+  <SmartSearch
+    input-id="task-search"
+    label="Filtrer les tâches"
+    placeholder="Un filtre : statut:échec, statut:en-attente…"
+    :schema="searchSchema"
+    :query="searchQuery"
+    :quick="quick"
+    @search="filter"
+  />
 
   <StaleToast :stale="refreshState === 'failing'" />
   <AutoRefreshSwitch v-if="page === 1" class="!mb-1" v-model="enabled" :state="refreshState" :every-ms="REFRESH_MS" />
@@ -195,7 +220,7 @@ watch(
   <AdminActionStatus :status="outcome" />
   <LoadStatus :state="tasks.state.value" :skeleton="tasks.data.value ? undefined : 'table'" loading="Chargement des tâches…" failed="Impossible de charger les tâches." />
   <template v-if="tasks.data.value">
-    <div ref="list" class="card bg-base-100 shadow-md overflow-x-auto">
+    <div ref="list" class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra table-sm">
         <thead>
           <tr>

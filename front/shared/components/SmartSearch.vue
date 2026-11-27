@@ -1,0 +1,419 @@
+<script setup lang="ts">
+/**
+ * A list's search: one field for free text and `clé:valeur` filters
+ * (`../search/query.ts`), coloured as typed, with suggestions, corrections,
+ * quick queries and the active filters as removable chips.
+ *
+ * WAI-ARIA combobox pattern: the input keeps focus, ↑/↓ move in the
+ * suggestions, Tab or Enter on a chosen one completes it, Enter otherwise
+ * searches, Escape closes. `/` anywhere on the page goes to the field.
+ *
+ * The page owns the applied query (`query`, read from its URL) and turns the
+ * parsed clauses of `search` into its own query string.
+ */
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+
+import { fieldOf, labelOf, parseQuery, valueOf, type ParsedQuery, type SearchSchema, type Token } from "../search/query";
+import { suggest, type Suggestion } from "../search/suggest";
+
+export interface QuickQuery {
+  label: string;
+  query: string;
+  /** Why this one (e.g. "le système le plus joué ces 12 derniers mois"). */
+  title?: string;
+}
+
+const props = defineProps<{
+  /** The input's id (and the prefix of the other ids). */
+  inputId: string;
+  /** The accessible name of the field and the search landmark. */
+  label: string;
+  placeholder: string;
+  schema: SearchSchema;
+  /** The applied query (from the URL). */
+  query: string;
+  quick?: QuickQuery[];
+}>();
+const emit = defineEmits<{ search: [parsed: ParsedQuery, query: string] }>();
+
+const listboxId = `${props.inputId}-list`;
+const diagId = `${props.inputId}-diag`;
+const helpId = `${props.inputId}-help`;
+const optionId = (index: number) => `${listboxId}-opt-${index}`;
+
+const input = ref<HTMLInputElement | null>(null);
+const text = ref(props.query);
+watch(
+  () => props.query,
+  (value) => (text.value = value),
+);
+const parsed = computed(() => parseQuery(text.value, props.schema));
+const applied = computed(() => parseQuery(props.query, props.schema));
+
+// ── Each filter its colour (accent text, checked on the opaque field and chips) ──
+const TONES = [
+  "text-primary",
+  "text-campaign-accent",
+  "text-oneshot-accent",
+  "text-warning-accent",
+  "text-info-accent",
+] as const;
+const optionTone = (option: Suggestion) => toneOf(option.label.replace(/^-/, "").split(":")[0]!);
+function toneOf(key: string): string {
+  const field = fieldOf(props.schema, key);
+  const index = field ? props.schema.fields.indexOf(field) : -1;
+  return index < 0 ? "" : TONES[index % TONES.length]!;
+}
+
+// ── Highlighting: a copy of the text behind the transparent input ──
+interface Piece {
+  text: string;
+  cls: string;
+}
+function piecesOf(token: Token): Piece[] {
+  const bad = token.error ? " search-bad" : "";
+  if (token.kind === "text") return [{ text: token.raw, cls: bad.trim() }];
+  const sign = token.negated ? 1 : 0;
+  const key = token.raw.slice(sign, sign + token.key!.length + 1);
+  return [
+    ...(token.negated ? [{ text: "-", cls: "text-error-accent" + bad }] : []),
+    { text: key, cls: (toneOf(token.key!) || "text-primary") + bad },
+    { text: token.raw.slice(sign + key.length), cls: bad.trim() },
+  ];
+}
+const pieces = computed<Piece[]>(() => {
+  const out: Piece[] = [];
+  let at = 0;
+  for (const token of parsed.value.tokens) {
+    out.push({ text: text.value.slice(at, token.start), cls: "" }, ...piecesOf(token));
+    at = token.end;
+  }
+  out.push({ text: text.value.slice(at) + " ", cls: "" });
+  return out;
+});
+const scroll = ref(0);
+const syncScroll = () => (scroll.value = input.value?.scrollLeft ?? 0);
+
+// ── Suggestions ──
+const focused = ref(false);
+const options = ref<Suggestion[]>([]);
+const groups = ref<{ title: string; from: number; to: number }[]>([]);
+const active = ref(-1);
+const open = computed(() => focused.value && options.value.length > 0);
+
+function refresh(): void {
+  const caret = input.value?.selectionStart ?? text.value.length;
+  const found = suggest(text.value, caret, props.schema);
+  options.value = found.flatMap((group) => group.options);
+  let from = 0;
+  groups.value = found.map((group) => {
+    const range = { title: group.title, from, to: from + group.options.length };
+    from = range.to;
+    return range;
+  });
+  active.value = -1;
+}
+function close(): void {
+  options.value = [];
+  groups.value = [];
+  active.value = -1;
+}
+function move(step: number): void {
+  if (!open.value) return refresh();
+  const count = options.value.length;
+  active.value = (active.value + step + count + (active.value < 0 && step < 0 ? 1 : 0)) % count;
+  void nextTick(() => document.getElementById(optionId(active.value))?.scrollIntoView({ block: "nearest" }));
+}
+function replace(start: number, end: number, insert: string): void {
+  const before = text.value.slice(0, start);
+  const after = text.value.slice(end).replace(/^\s+/, "");
+  const gap = before && !/\s$/.test(before) ? " " : "";
+  const tail = after && !/\s$/.test(insert) ? " " : "";
+  text.value = before + gap + insert + tail + after;
+  const caret = (before + gap + insert).length;
+  void nextTick(() => {
+    input.value?.setSelectionRange(caret, caret);
+    syncScroll();
+    refresh();
+  });
+}
+function accept(index: number): void {
+  const option = options.value[index];
+  if (option) replace(option.start, option.end, option.insert);
+}
+
+// ── Searching ──
+const tried = ref(false);
+/** Mistakes are pointed out once the visitor tried to search, not while typing. */
+const shownErrors = computed(() => (tried.value ? parsed.value.errors : []));
+function submit(): void {
+  tried.value = true;
+  if (parsed.value.errors.length) {
+    input.value?.focus();
+    return;
+  }
+  close();
+  const query = text.value.trim().replace(/\s+/g, " ");
+  emit("search", parsed.value, query);
+}
+function run(query: string): void {
+  text.value = query;
+  submit();
+}
+function fix(token: Token): void {
+  text.value = text.value.slice(0, token.start) + token.error!.fix! + text.value.slice(token.end);
+  if (!parseQuery(text.value, props.schema).errors.length) submit();
+}
+function reset(): void {
+  run("");
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    move(event.key === "ArrowDown" ? 1 : -1);
+  } else if (event.key === "Tab" && open.value && !event.shiftKey) {
+    event.preventDefault();
+    accept(active.value >= 0 ? active.value : 0);
+  } else if (event.key === "Enter") {
+    event.preventDefault();
+    if (open.value && active.value >= 0) accept(active.value);
+    else submit();
+  } else if (event.key === "Escape" && open.value) {
+    event.preventDefault();
+    close();
+  }
+}
+function onInput(): void {
+  tried.value = false;
+  syncScroll();
+  refresh();
+}
+
+// ── Active filters, from the applied query ──
+interface Chip {
+  key: string;
+  /** The filter's name, coloured, then its values. */
+  name: string;
+  tone: string;
+  label: string;
+  tokens: Token[];
+}
+const chips = computed<Chip[]>(() => {
+  const tokens = applied.value.tokens.filter((token) => !token.error && !token.pending);
+  const result: Chip[] = tokens
+    .filter((token) => token.kind === "field")
+    .map((token) => {
+      const field = fieldOf(props.schema, token.key!)!;
+      const values = token
+        .value!.split(",")
+        .filter(Boolean)
+        .map((value) => {
+          const known = valueOf(field, value);
+          return known ? labelOf(known) : value;
+        });
+      const name = `${field.key}${token.negated ? " sauf" : ""}`;
+      return {
+        key: `${token.start}`,
+        name,
+        tone: toneOf(field.key),
+        label: `${name} : ${values.join(" ou ")}`,
+        tokens: [token],
+      };
+    });
+  const words = tokens.filter((token) => token.kind === "text");
+  if (words.length) {
+    result.push({ key: "text", name: "texte", tone: "", label: `texte : ${applied.value.text}`, tokens: words });
+  }
+  return result;
+});
+function removeChip(chip: Chip): void {
+  let query = props.query;
+  for (const token of [...chip.tokens].reverse()) query = query.slice(0, token.start) + query.slice(token.end);
+  run(query.replace(/\s+/g, " ").trim());
+}
+
+// ── Help and the "/" shortcut ──
+const helpOpen = ref(false);
+function onShortcut(event: KeyboardEvent): void {
+  const target = event.target as HTMLElement | null;
+  if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (target?.closest("input, textarea, select, [contenteditable]")) return;
+  event.preventDefault();
+  input.value?.focus();
+}
+onMounted(() => document.addEventListener("keydown", onShortcut));
+onBeforeUnmount(() => document.removeEventListener("keydown", onShortcut));
+
+const valuesOf = (key: string) => {
+  const field = fieldOf(props.schema, key)!;
+  if (field.kind === "date") return field.times ? "AAAA-MM-JJ, aujourdhui, +7j, 19h…" : "AAAA-MM-JJ, aujourdhui, -7j…";
+  const labels = (field.values ?? []).map(labelOf);
+  if (field.kind === "text" && !labels.length) return "texte";
+  return labels.length > 6 ? `${labels.slice(0, 6).join(", ")}…` : labels.join(", ");
+};
+</script>
+
+<template>
+  <form role="search" :aria-label="label" class="glass-nav bg-base-100 rounded-box my-3 p-2 space-y-2" @submit.prevent="submit">
+    <div class="flex gap-2 items-start">
+      <div class="relative grow min-w-0">
+        <div class="input w-full flex items-center gap-2">
+          <i class="ph ph-magnifying-glass text-base-content/70" aria-hidden="true"></i>
+          <div class="search-editor">
+            <div class="search-hl" aria-hidden="true">
+              <span :style="{ transform: `translateX(${-scroll}px)` }"
+                ><span v-for="(piece, index) in pieces" :key="index" :class="piece.cls">{{ piece.text }}</span></span
+              >
+            </div>
+            <input
+              :id="inputId"
+              ref="input"
+              v-model="text"
+              type="text"
+              role="combobox"
+              :aria-label="label"
+              :placeholder="placeholder"
+              aria-autocomplete="list"
+              :aria-expanded="open"
+              :aria-controls="listboxId"
+              :aria-activedescendant="open && active >= 0 ? optionId(active) : undefined"
+              :aria-describedby="shownErrors.length ? diagId : undefined"
+              :aria-invalid="shownErrors.length ? 'true' : undefined"
+              autocomplete="off"
+              spellcheck="false"
+              @input="onInput"
+              @keydown="onKeydown"
+              @keyup="syncScroll"
+              @scroll="syncScroll"
+              @focus="
+                focused = true;
+                refresh();
+              "
+              @click="refresh"
+              @blur="
+                focused = false;
+                close();
+              "
+            />
+          </div>
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs btn-circle"
+            :aria-expanded="helpOpen"
+            :aria-controls="helpId"
+            aria-label="Aide sur la recherche"
+            @click="helpOpen = !helpOpen"
+          >
+            <i class="ph ph-question" aria-hidden="true"></i>
+          </button>
+        </div>
+        <ul
+          :id="listboxId"
+          role="listbox"
+          aria-label="Suggestions"
+          class="menu menu-sm bg-base-100 rounded-box shadow-lg border border-base-300 absolute z-30 mt-1 w-full max-h-80 overflow-y-auto flex-nowrap"
+          :class="{ hidden: !open }"
+        >
+          <template v-for="group in groups" :key="group.title">
+            <li class="menu-title" role="presentation">{{ group.title }}</li>
+            <li
+              v-for="index in group.to - group.from"
+              :id="optionId(group.from + index - 1)"
+              :key="group.from + index"
+              role="option"
+              :aria-selected="group.from + index - 1 === active"
+            >
+              <a
+                class="grid grid-cols-[auto_1fr_auto] gap-3"
+                :class="{ 'menu-active': group.from + index - 1 === active }"
+                @mousedown.prevent="accept(group.from + index - 1)"
+              >
+                <!-- No accent on the active option: its background is the dark neutral. -->
+                <span
+                  class="font-mono"
+                  :class="group.from + index - 1 === active ? '' : optionTone(options[group.from + index - 1]!)"
+                  >{{
+                  options[group.from + index - 1]!.label
+                }}</span>
+                <span class="truncate text-base-content/70">{{ options[group.from + index - 1]!.description }}</span>
+                <span class="text-xs text-base-content/70 tabular-nums">{{ options[group.from + index - 1]!.hint }}</span>
+              </a>
+            </li>
+          </template>
+          <li role="presentation" class="text-xs text-base-content/70 px-3 pt-2 border-t border-base-300 mt-1">
+            Tab : compléter · ↑ ↓ : choisir · Entrée : rechercher · Échap : fermer
+          </li>
+        </ul>
+      </div>
+      <!-- On a phone the buttons keep to the field's row (icons only): the suggestions open below. -->
+      <button type="submit" class="btn btn-primary max-sm:btn-square">
+        <i class="ph ph-magnifying-glass sm:hidden" aria-hidden="true"></i>
+        <span class="max-sm:sr-only">Rechercher</span>
+      </button>
+      <button v-if="query" type="button" class="btn btn-ghost max-sm:btn-square" @click="reset">
+        <i class="ph ph-x-circle sm:hidden" aria-hidden="true"></i>
+        <span class="max-sm:sr-only">Réinitialiser</span>
+      </button>
+    </div>
+
+    <div v-if="shownErrors.length" :id="diagId" role="alert" class="space-y-1">
+      <p v-for="token in shownErrors" :key="token.start" class="flex flex-wrap items-center gap-2 text-sm">
+        <i class="ph-fill ph-warning-circle text-error" aria-hidden="true"></i>
+        <span><span class="font-mono font-bold">{{ token.raw }}</span> : {{ token.error!.message }}.</span>
+        <button v-if="token.error!.fix" type="button" class="btn btn-xs btn-outline" @click="fix(token)">
+          Corriger en <span class="font-mono">{{ token.error!.fix }}</span>
+        </button>
+      </p>
+    </div>
+
+    <div v-if="helpOpen" :id="helpId" class="bg-base-100 rounded-lg border border-base-300 p-3 text-sm space-y-2">
+      <p class="font-bold">Comment chercher</p>
+      <ul class="space-y-1">
+        <li v-if="schema.text"><code>mot "deux mots"</code> : du texte, cherché dans {{ schema.text }}.</li>
+        <li v-if="schema.fields.length"><code>clé:valeur</code> : un filtre ; <code>clé:a,b</code> : l'une ou l'autre.</li>
+        <li v-if="schema.fields.some((f) => f.kind === 'enum' && f.negatable !== false)"><code>-clé:valeur</code> : tout sauf cette valeur.</li>
+        <li>Majuscules et accents ignorés ; <kbd class="kbd kbd-xs">/</kbd> ramène au champ.</li>
+      </ul>
+      <table v-if="schema.fields.length" class="table table-xs">
+        <caption class="sr-only">Les filtres de cette liste</caption>
+        <thead>
+          <tr><th scope="col">Clé</th><th scope="col">Filtre</th><th scope="col">Valeurs</th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="field in schema.fields" :key="field.key">
+            <th scope="row" class="font-mono font-normal">
+              {{ field.key }}<span v-if="field.aliases?.length" class="block text-base-content/70">{{ field.aliases.join(", ") }}</span>
+            </th>
+            <td>{{ field.description }}</td>
+            <td>{{ valuesOf(field.key) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div v-if="chips.length" class="flex flex-wrap items-center gap-1.5" aria-label="Filtres actifs" role="group">
+      <span class="text-xs font-bold text-base-content/70">Filtres actifs</span>
+      <span v-for="chip in chips" :key="chip.key" class="badge bg-base-100 border-base-300 gap-1 pe-0.5">
+        <span class="font-semibold" :class="chip.tone">{{ chip.name }}</span> : {{ chip.label.slice(chip.name.length + 3) }}
+        <button type="button" class="btn btn-ghost btn-xs btn-circle" :aria-label="`Retirer le filtre ${chip.label}`" @click="removeChip(chip)">
+          <i class="ph ph-x" aria-hidden="true"></i>
+        </button>
+      </span>
+    </div>
+
+    <div v-if="quick?.length" class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Requêtes rapides">
+      <span class="text-xs font-bold text-base-content/70">Requêtes rapides</span>
+      <button
+        v-for="item in quick"
+        :key="item.query"
+        type="button"
+        class="btn btn-xs btn-outline"
+        :title="item.title ?? item.query"
+        @click="run(item.query)"
+      >
+        {{ item.label }}
+      </button>
+    </div>
+  </form>
+</template>

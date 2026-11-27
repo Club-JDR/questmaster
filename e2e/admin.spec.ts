@@ -62,7 +62,7 @@ test.describe("as an admin", () => {
     await page.getByRole("button", { name: "Enregistrer" }).click();
 
     await expect(page.getByText("Système créé.")).toBeVisible();
-    await page.getByRole("searchbox").fill(name);
+    await page.getByRole("combobox", { name: "Rechercher dans la liste" }).fill(name);
     await page.getByRole("button", { name: "Rechercher" }).click();
     await expect(page).toHaveURL(/q=E2E/);
     await page.getByRole("link", { name: `Éditer ${name}` }).click();
@@ -77,7 +77,7 @@ test.describe("as an admin", () => {
     await page.getByRole("button", { name: "Enregistrer" }).click();
     await expect(page.getByText("Système mis à jour.")).toBeVisible();
 
-    await page.getByRole("searchbox").fill(name);
+    await page.getByRole("combobox", { name: "Rechercher dans la liste" }).fill(name);
     await page.getByRole("button", { name: "Rechercher" }).click();
     await page.getByRole("button", { name: `Supprimer ${name}` }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
@@ -104,7 +104,7 @@ test.describe("as an admin", () => {
     await page.getByLabel("Couleur").fill("#3366cc");
     await page.getByRole("button", { name: "Enregistrer" }).click();
     await expect(page.getByText("Événement créé.")).toBeVisible();
-    await page.getByRole("searchbox").fill(name);
+    await page.getByRole("combobox", { name: "Rechercher dans la liste" }).fill(name);
     await page.getByRole("button", { name: "Rechercher" }).click();
     await expect(page.getByRole("row", { name: new RegExp(name) })).toContainText("#3366cc");
 
@@ -126,7 +126,7 @@ test.describe("as an admin", () => {
     await page.getByRole("button", { name: "Enregistrer" }).click();
     await expect(page.getByText("VTT créé.")).toBeVisible();
 
-    await page.getByRole("searchbox").fill(name);
+    await page.getByRole("combobox", { name: "Rechercher dans la liste" }).fill(name);
     await page.getByRole("button", { name: "Rechercher" }).click();
     await page.getByRole("link", { name: `Éditer ${name}` }).click();
     await loaded(page);
@@ -134,7 +134,7 @@ test.describe("as an admin", () => {
     await page.getByRole("button", { name: "Enregistrer" }).click();
     await expect(page.getByText("VTT mis à jour.")).toBeVisible();
 
-    await page.getByRole("searchbox").fill(`${name} bis`);
+    await page.getByRole("combobox", { name: "Rechercher dans la liste" }).fill(`${name} bis`);
     await page.getByRole("button", { name: "Rechercher" }).click();
     await page.getByRole("button", { name: `Supprimer ${name} bis` }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
@@ -157,7 +157,7 @@ test.describe("as an admin", () => {
     await page.getByLabel("Nom", { exact: true }).fill(event);
     await page.getByRole("button", { name: "Enregistrer" }).click();
     await expect(page.getByText("Événement créé.")).toBeVisible();
-    await page.getByRole("searchbox").fill(event);
+    await page.getByRole("combobox", { name: "Rechercher dans la liste" }).fill(event);
     await page.getByRole("button", { name: "Rechercher" }).click();
     await page.getByRole("link", { name: `Éditer ${event}` }).click();
     await loaded(page);
@@ -166,7 +166,7 @@ test.describe("as an admin", () => {
     await page.getByLabel("Couleur").fill("#cc3366");
     await page.getByRole("button", { name: "Enregistrer" }).click();
     await expect(page.getByText("Événement mis à jour.")).toBeVisible();
-    await page.getByRole("searchbox").fill(`${event} bis`);
+    await page.getByRole("combobox", { name: "Rechercher dans la liste" }).fill(`${event} bis`);
     await page.getByRole("button", { name: "Rechercher" }).click();
     await expect(page.getByRole("row", { name: new RegExp(`${event} bis`) })).toContainText("#cc3366");
     await page.getByRole("button", { name: `Supprimer ${event} bis` }).click();
@@ -236,7 +236,7 @@ test.describe("as an admin", () => {
     await expect(row).toContainText("create");
     await expect(row).toContainText(gm.name);
 
-    await page.getByRole("searchbox").fill("absent-e2e-audit");
+    await page.getByRole("combobox", { name: "Rechercher dans la liste" }).fill("absent-e2e-audit");
     await page.getByRole("button", { name: "Rechercher" }).click();
     await expect(page.getByRole("cell", { name: "Aucun événement." })).toBeVisible();
 
@@ -249,19 +249,18 @@ test.describe("as an admin", () => {
   test("filters the application logs through the URL, and resets", async ({ page }) => {
     await page.goto("/admin/app-logs/");
     await loaded(page);
-    await page.getByLabel("Du", { exact: true }).fill("2026-07-03T14:30");
-    await page.getByLabel("Niveau minimum").selectOption("CRITICAL");
-    await page.getByLabel("Recherche").fill("absent-e2e-journal");
-    await page.getByRole("button", { name: "Filtrer" }).click();
+    const search = page.getByRole("combobox", { name: "Rechercher dans les journaux" });
+    await search.fill("après:2026-07-03T14:30 niveau:critical absent-e2e-journal");
+    await page.getByRole("button", { name: "Rechercher" }).click();
     await expect(page).toHaveURL(/start=2026-07-03T14(:|%3A)30.*level=CRITICAL.*q=absent-e2e-journal/);
     await expect(page.getByRole("cell", { name: "Aucun journal." })).toBeVisible();
 
     await page.reload();
     await loaded(page);
-    await expect(page.getByLabel("Niveau minimum")).toHaveValue("CRITICAL");
+    await expect(search).toHaveValue("niveau:critical après:2026-07-03T14:30 absent-e2e-journal");
     await page.getByRole("button", { name: "Réinitialiser" }).click();
     await expect(page).toHaveURL(/\/admin\/app-logs\/$/);
-    await expect(page.getByLabel("Recherche")).toHaveValue("");
+    await expect(search).toHaveValue("");
   });
 
   test("retries the seeded failed Discord task, then gives up on it", async ({ page }) => {
@@ -272,15 +271,15 @@ test.describe("as an admin", () => {
 
     await page.goto("/admin/discord/tasks/?status=failed");
     await loaded(page);
-    const filters = page.getByRole("navigation", { name: "Filtrer par statut" });
-    await expect(filters.getByRole("link", { name: /^Échec/ })).toHaveAttribute("aria-current", "page");
+    const filters = page.getByRole("group", { name: "Requêtes rapides" });
+    await expect(page.getByRole("combobox", { name: "Filtrer les tâches" })).toHaveValue("statut:echec");
     await expect(row).toContainText("Missing Permissions (E2E)");
     await expect(row.getByRole("link", { name: game.name })).toBeVisible();
     await row.getByRole("button", { name: `Réessayer la tâche ${outboxTask.id}` }).click();
     await expect(page.getByText("Tâche remise en file")).toBeVisible();
     await expect(row).toHaveCount(0); // pending now: out of the "failed" filter
 
-    await filters.getByRole("link", { name: /^En attente/ }).click();
+    await filters.getByRole("button", { name: /^En attente/ }).click();
     await expect(row).toContainText("En attente");
     await row.getByRole("button", { name: `Abandonner la tâche ${outboxTask.id}` }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Abandonner" }).click();
@@ -347,7 +346,7 @@ test.describe("as an admin", () => {
     const { member } = seed();
     await page.goto("/admin/users/");
     await loaded(page);
-    await page.getByRole("searchbox").fill(member.id);
+    await page.getByRole("combobox", { name: "Rechercher dans la liste" }).fill(member.id);
     await page.getByRole("button", { name: "Rechercher" }).click();
     const row = page.getByRole("row").filter({ has: page.getByRole("cell", { name: member.id, exact: true }) });
     await expect(row).toContainText("Actif");
@@ -447,7 +446,7 @@ test.describe("as an admin", () => {
     await expect(page.getByRole("link", { name: /Voir en ligne/ })).toBeVisible();
 
     await page.getByRole("link", { name: "Toutes les pages" }).click();
-    await page.getByRole("searchbox").fill(title);
+    await page.getByRole("combobox", { name: "Rechercher dans la liste" }).fill(title);
     await page.getByRole("button", { name: "Rechercher" }).click();
     await page.getByRole("button", { name: `Supprimer ${title}` }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
@@ -485,7 +484,7 @@ test.describe("as an admin", () => {
     expect(await published.json()).toMatchObject({ title });
 
     await page.getByRole("link", { name: "Toutes les actualités" }).click();
-    await page.getByRole("searchbox").fill(title);
+    await page.getByRole("combobox", { name: "Rechercher dans la liste" }).fill(title);
     await page.getByRole("button", { name: "Rechercher" }).click();
     await page.getByRole("button", { name: `Supprimer ${title}` }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
@@ -540,7 +539,7 @@ test.describe("as an admin", () => {
     const { game, member } = seed();
     await page.goto("/admin/games/");
     await loaded(page);
-    await page.getByRole("searchbox").fill(game.slug);
+    await page.getByRole("combobox", { name: "Rechercher dans la liste" }).fill(game.slug);
     await page.getByRole("button", { name: "Rechercher" }).click();
     await page.getByRole("link", { name: `Éditer ${game.name}` }).click();
     await loaded(page);

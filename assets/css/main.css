@@ -426,6 +426,58 @@ body {
   }
 }
 
+/* ── Search field (front/shared/components/SmartSearch.vue) ───────────────────
+   The input's text is transparent; a copy behind it, split into coloured
+   pieces (keys, negation, mistakes), shows through. Both share the font and
+   the padding (none), and the copy follows the input's horizontal scroll. */
+.search-editor {
+  position: relative;
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+}
+
+.search-editor input,
+.search-hl {
+  position: absolute;
+  inset: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  white-space: pre;
+}
+
+.search-editor input {
+  width: 100%;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--color-base-content);
+  outline: none;
+
+  &::placeholder {
+    color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+  }
+
+  &::selection {
+    background: color-mix(in oklab, var(--color-primary) 25%, transparent);
+  }
+}
+
+.search-hl {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--color-base-content);
+}
+
+.search-bad {
+  text-decoration: underline wavy var(--color-error-accent);
+  text-underline-offset: 4px;
+}
+
 /* ── WCAG 1.4.3: menu section titles ──────────────────────────────────────────
    DaisyUI draws `.menu-title` at 40% of base-content (≈2.5:1). Raise it to the
    project's /70 floor (≥6.2:1 on base-100/200 in both themes). Kept in the

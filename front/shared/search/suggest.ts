@@ -1,0 +1,147 @@
+/**
+ * What the search field suggests where the caret is: the page's filters, then a
+ * filter's values, then values matching a word typed on its own.
+ */
+
+import {
+  fold,
+  labelOf,
+  parseQuery,
+  quote,
+  type ParsedQuery,
+  type SearchField,
+  type SearchSchema,
+  type Token,
+} from "./query";
+
+/** One suggestion: what it shows, and the text that replaces the token under the caret. */
+export interface Suggestion {
+  label: string;
+  description: string;
+  hint?: string;
+  start: number;
+  end: number;
+  insert: string;
+  /** A key was completed: suggest its values next. */
+  continues: boolean;
+}
+
+export interface SuggestionGroup {
+  title: string;
+  options: Suggestion[];
+}
+
+const DATE_HINTS: [string, string][] = [
+  ["aujourdhui", "aujourd'hui"],
+  ["-7j", "il y a 7 jours"],
+  ["+7j", "dans 7 jours"],
+  ["2026-12-01", "une date AAAA-MM-JJ"],
+];
+const TIME_HINTS: [string, string][] = [
+  ["19h", "une heure de la journée"],
+  ["20h30", "une heure et des minutes"],
+];
+const MAX_VALUES = 8;
+
+function tokenAt(parsed: ParsedQuery, caret: number): Token | undefined {
+  return parsed.tokens.find((token) => token.start <= caret && caret <= token.end);
+}
+
+function keyOption(field: SearchField, start: number, end: number, negated = false): Suggestion {
+  const insert = `${negated ? "-" : ""}${field.key}:`;
+  return { label: insert, description: field.description, start, end, insert, continues: true };
+}
+
+function valueOptions(token: Token, field: SearchField): Suggestion[] {
+  const typed = token.value ?? "";
+  const comma = typed.lastIndexOf(",");
+  const head = typed.slice(0, comma + 1);
+  const wanted = fold(typed.slice(comma + 1));
+  const prefix = `${token.negated ? "-" : ""}${token.key}:${head}`;
+  const at = { start: token.start, end: token.end, continues: false };
+  if (field.kind === "date") {
+    return [...DATE_HINTS, ...(field.times ? TIME_HINTS : [])].filter(([word]) => !wanted || fold(word).startsWith(wanted)).map(([word, description]) => ({
+      ...at,
+      label: word,
+      description,
+      insert: `${prefix}${word} `,
+    }));
+  }
+  if (!field.values) return [];
+  const chosen = head.split(",").filter(Boolean).map(fold);
+  return (field.values ?? [])
+    .filter((value) => !chosen.includes(fold(labelOf(value))))
+    .filter((value) => !wanted || [labelOf(value), ...(value.aliases ?? [])].some((name) => fold(name).includes(wanted)))
+    .slice(0, MAX_VALUES)
+    .map((value) => ({
+      ...at,
+      label: labelOf(value),
+      description: "",
+      hint: value.hint,
+      insert: `${prefix}${quote(labelOf(value))} `,
+    }));
+}
+
+function wordOptions(token: Token, schema: SearchSchema): SuggestionGroup[] {
+  const wanted = fold(token.value ?? "");
+  const negated = wanted.startsWith("-");
+  const word = negated ? wanted.slice(1) : wanted;
+  const keys = schema.fields
+    .filter((field) => [field.key, ...(field.aliases ?? [])].some((name) => fold(name).startsWith(word)))
+    .filter((field) => !negated || (field.kind === "enum" && field.negatable !== false))
+    .map((field) => keyOption(field, token.start, token.end, negated));
+  const values: Suggestion[] = [];
+  if (word.length >= 2) {
+    for (const field of schema.fields) {
+      if (negated && field.negatable === false) continue;
+      for (const value of field.values ?? []) {
+        if (![labelOf(value), ...(value.aliases ?? [])].some((name) => fold(name).includes(word))) continue;
+        const insert = `${negated ? "-" : ""}${field.key}:${quote(labelOf(value))} `;
+        values.push({
+          label: insert.trim(),
+          description: field.description,
+          hint: value.hint,
+          start: token.start,
+          end: token.end,
+          insert,
+          continues: false,
+        });
+      }
+    }
+  }
+  const groups: SuggestionGroup[] = [];
+  if (keys.length) groups.push({ title: "Filtres", options: keys });
+  if (values.length) groups.push({ title: "Valeurs", options: values.slice(0, MAX_VALUES) });
+  return groups;
+}
+
+/**
+ * The suggestions for the caret's place in a query.
+ *
+ * @param input - The query as typed.
+ * @param caret - The caret's offset.
+ * @param schema - The page's fields.
+ * @param today - The reference day of relative dates (tests).
+ * @returns Groups of suggestions, possibly none.
+ */
+export function suggest(input: string, caret: number, schema: SearchSchema, today: Date = new Date()): SuggestionGroup[] {
+  const parsed = parseQuery(input, schema, today);
+  const token = tokenAt(parsed, caret);
+  if (!token) {
+    if (!schema.fields.length) return [];
+    return [{ title: "Filtres", options: schema.fields.map((field) => keyOption(field, caret, caret)) }];
+  }
+  if (token.kind === "text") return wordOptions(token, schema);
+  if (token.field) {
+    const options = valueOptions(token, token.field);
+    return options.length ? [{ title: token.field.key, options }] : [];
+  }
+  const fix = token.error?.fix;
+  if (!fix) return [];
+  return [
+    {
+      title: "Vouliez-vous dire",
+      options: [{ label: fix, description: "", start: token.start, end: token.end, insert: fix, continues: false }],
+    },
+  ];
+}

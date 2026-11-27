@@ -11,6 +11,11 @@ async function loaded(page: Page): Promise<void> {
   await expect(page.getByRole("status").filter({ hasText: "Chargement" })).toHaveCount(0);
 }
 
+/** The lists' search field. */
+function searchBox(page: Page) {
+  return page.getByRole("combobox", { name: "Rechercher des annonces" });
+}
+
 function card(page: Page, slug: string) {
   return page.locator(`a[href="/annonces/${slug}/"]`);
 }
@@ -24,9 +29,7 @@ test.describe("anonymous visitor", () => {
     await expect(card(page, openGame.slug).getByRole("heading")).toHaveText(openGame.name);
     await expect(card(page, game.slug)).toHaveCount(0); // archived: not by default
 
-    await page.getByText("Recherche avancée").click();
-    await page.getByRole("textbox", { name: "Nom de l'annonce" }).fill("E2E Partie");
-    await page.getByText("Archivées", { exact: true }).click();
+    await searchBox(page).fill("E2E Partie statut:ouverte,archivée");
     await page.getByRole("button", { name: "Rechercher" }).click();
 
     await expect(page).toHaveURL(/\/annonces\/\?name=E2E\+Partie&open=on&archived=on$/);
@@ -34,39 +37,31 @@ test.describe("anonymous visitor", () => {
     await expect(card(page, openGame.slug)).toBeVisible();
     // Reloading the URL gives the same search (the filters live in the query string).
     await page.reload();
-    await expect(page.getByRole("textbox", { name: "Nom de l'annonce" })).toHaveValue("E2E Partie");
+    await expect(searchBox(page)).toHaveValue("statut:ouverte,archivée E2E Partie");
     await expect(card(page, game.slug)).toBeVisible();
   });
 
   test("narrows the list by VTT, type and public, through the URL", async ({ page }) => {
     const { openGame, lifeGames } = seed();
     const campaign = lifeGames.toBranch.slug;
-    const toggle = (group: string, label: string) =>
-      page.getByRole("group", { name: group }).getByText(label, { exact: true }).click();
-    const search = async (change: () => Promise<void>) => {
+    const search = async (query: string) => {
       await page.goto("/annonces/");
       await loaded(page);
-      await page.getByText("Recherche avancée").click();
-      await change();
+      await searchBox(page).fill(query);
       await page.getByRole("button", { name: "Rechercher" }).click();
       await loaded(page);
     };
 
-    await search(async () => {
-      await page.getByRole("combobox", { name: "VTT" }).selectOption({ label: "E2E VTT" });
-    });
+    await search('vtt:"E2E VTT"');
     await expect(page).toHaveURL(/vtt=\d+/);
     await expect(card(page, openGame.slug)).toBeVisible();
     await expect(card(page, campaign)).toHaveCount(0);
 
-    await search(() => toggle("Type", "One-shots"));
+    await search("type:campagne");
     await expect(card(page, campaign)).toBeVisible();
     await expect(card(page, openGame.slug)).toHaveCount(0);
 
-    await search(async () => {
-      await toggle("Public", "Tout public");
-      await toggle("Public", "18+");
-    });
+    await search("public:16+");
     await expect(page).toHaveURL(/\?16%2B=on$/); // only the ticked public
     await expect(card(page, openGame.slug)).toBeVisible(); // 16+
     await expect(card(page, campaign)).toHaveCount(0);
@@ -76,7 +71,9 @@ test.describe("anonymous visitor", () => {
     await expect(card(page, openGame.slug)).toBeVisible();
     await expect(card(page, campaign)).toHaveCount(0);
     // Drafts are no visitor's.
-    await expect(page.getByRole("group", { name: "Statut" }).getByText("Brouillons")).toHaveCount(0);
+    await searchBox(page).fill("statut:brouillon");
+    await page.getByRole("button", { name: "Rechercher" }).click();
+    await expect(page.getByRole("alert")).toContainText("valeur inconnue");
   });
 
   for (const theme of ["light", "dark"] as const) {
@@ -157,7 +154,7 @@ test.describe("anonymous visitor", () => {
     const heading = page.getByRole("heading", { level: 1, name: "Annonces" });
     await expect(heading).toBeFocused();
     await expect(card(page, openGame.slug)).toBeVisible();
-    await expect(page.getByRole("combobox", { name: "Système" })).toHaveValue(String(system.id));
+    await expect(searchBox(page)).toHaveValue(/^système:/);
   });
 
   test("is sent to the login page by the personal lists", async ({ page }) => {
@@ -194,10 +191,8 @@ test.describe("a GM", () => {
     const { openGame, lifeGames } = seed();
     await page.goto("/annonces/");
     await loaded(page);
-    await page.getByText("Recherche avancée").click();
-    const statuses = page.getByRole("group", { name: "Statut" });
-    await statuses.getByText("Ouvertes", { exact: true }).click();
-    await statuses.getByText("Brouillons", { exact: true }).click();
+    await searchBox(page).fill("statut:brouil");
+    await page.getByRole("option", { name: /brouillon/ }).click();
     await page.getByRole("button", { name: "Rechercher" }).click();
     await loaded(page);
     await expect(card(page, lifeGames.hiddenDraft.slug)).toBeVisible();
@@ -212,7 +207,8 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto("/annonces/");
       await loaded(page);
       await expectAccessible(page);
-      await page.getByText("Recherche avancée").click();
+      await searchBox(page).fill("sta");
+      await expect(page.getByRole("listbox", { name: "Suggestions" })).toBeVisible();
       await expectAccessible(page);
     });
 

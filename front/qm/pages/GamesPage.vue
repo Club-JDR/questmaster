@@ -40,8 +40,17 @@ const INTROS: Partial<Record<string, string>> = {
 
 /** The search's choices: loaded once, they don't depend on the filters. */
 const choices = useResource(async () => {
-  const [systems, vtts] = await Promise.all([apiGet("/systems/"), apiGet("/vtts/")]);
-  return { systems, vtts };
+  // The most played system and VTT feed two quick queries: not worth failing the search for.
+  const stats = apiGet("/stats/", {}, { period: "year" }).catch(() => null);
+  const [systems, vtts, club] = await Promise.all([apiGet("/systems/"), apiGet("/vtts/"), stats]);
+  const top = (rows?: { name: string }[]) => rows?.[0]?.name ?? null;
+  return {
+    systems,
+    vtts,
+    topSystem: top(club?.overview.top_systems.all),
+    topVtt: top(club?.overview.top_vtts.all),
+    gms: club?.gm_leaderboard.map((row) => row.name) ?? [],
+  };
 }, { key: () => "search-choices" });
 
 const event = useResource(
@@ -153,6 +162,9 @@ const {
         :systems="choices.data.value?.systems ?? []"
         :vtts="choices.data.value?.vtts ?? []"
         :show-drafts="showDrafts"
+        :top-system="choices.data.value?.topSystem"
+        :top-vtt="choices.data.value?.topVtt"
+        :gms="choices.data.value?.gms"
         @search="search"
       />
 
