@@ -1,4 +1,4 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, reactive } from "vue";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
@@ -143,6 +143,8 @@ beforeEach(() => {
   session.user = { id: "9", is_gm: true, is_admin: false, can_post_games: true };
   respond();
 });
+// A form left mounted keeps its draft timer: on a slow run (coverage), it would fire in a later test.
+enableAutoUnmount(afterEach);
 afterEach(() => {
   vi.clearAllMocks();
   takePendingFlashes();

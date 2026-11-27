@@ -182,8 +182,9 @@ Every pull request is checked by the CI pipeline which runs:
 - **Conventional commit check** — all commits must follow the [conventional commits](https://www.conventionalcommits.org/) format.
 - **Linting** — formatting, import ordering, and static analysis with [Ruff](https://docs.astral.sh/ruff/) and docstring lint with [pydoclint](https://github.com/jsh9/pydoclint).
 - **Frontend build** — `npm ci && npm run build` runs in a dedicated Docker stage; the result is the `front` image (nginx).
-- **Front tests** — Vitest (`npm run test:front`); the Docker build also checks the generated API types against `docs/api/openapi.yml` and type-checks the front (`vue-tsc`).
-- **Tests and coverage** — pytest (structural validation of `docs/api/openapi.yml` included) runs with coverage reported to [SonarCloud](https://sonarcloud.io/dashboard?id=Club-JDR_questmaster) for code quality analysis.
+- **Front tests** — Vitest with coverage (`npm run test:front -- --coverage`, LCOV in `test-results/front-coverage/`); the Docker build also checks the generated API types against `docs/api/openapi.yml` and type-checks the front (`vue-tsc`).
+- **Tests and coverage** — pytest (structural validation of `docs/api/openapi.yml` included) runs with coverage.
+- **SonarCloud** — once both test jobs pass, one [SonarCloud](https://sonarcloud.io/dashboard?id=Club-JDR_questmaster) analysis covers the Python and the TypeScript/Vue code (`sonar-project.properties`) with both coverage reports.
 - **Live Discord tests** — the `integration` tests, on the real Discord test server. Non-blocking: nothing waits for them.
 - **E2E tests** — after the tests job, Playwright runs against the images it built (`docker-compose.e2e.yml`, no secrets needed). Releases and image pushes wait for it.
 

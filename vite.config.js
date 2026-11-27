@@ -6,6 +6,8 @@ import tailwindcss from "@tailwindcss/vite";
 import { bundleBudget } from "./front/bundleBudget.js";
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
+// For globs (forward slashes, also on Windows).
+const front = here("./front").replaceAll("\\", "/");
 // Where `npm run dev` sends the API calls (`uv run flask run`).
 const api = process.env.QM_API_URL ?? "http://127.0.0.1:5000";
 // The live updates (`uv run uvicorn asgi_events:app --port 5001`); not running, the pages poll.
@@ -64,5 +66,25 @@ export default defineConfig({
     environment: "jsdom",
     restoreMocks: true,
     setupFiles: [here("./front/vitest.setup.ts")],
+    // `npm run test:front -- --coverage`: the LCOV report SonarCloud reads (sonar-project.properties).
+    coverage: {
+      provider: "v8",
+      // Paths from the repo root, where SonarCloud looks for them.
+      reporter: [["lcovonly", { projectRoot: here(".") }], "text-summary"],
+      reportsDirectory: here("./test-results/front-coverage"),
+      // Globs start at Vite's root (front/qm/); the rest of front/ sits above it.
+      allowExternal: true,
+      include: ["**/*.{ts,vue,js}", `${front}/**/*.{ts,vue,js}`],
+      exclude: [
+        "**/node_modules/**",
+        "**/*.test.{ts,js}",
+        "**/*.d.ts",
+        "**/testing.ts", // test helpers
+        `${front}/vitest.setup.ts`,
+        `${front}/qm/dist/**`,
+        `${front}/vitrine/.nuxt/**`,
+        `${front}/vitrine/.output/**`,
+      ],
+    },
   },
 });

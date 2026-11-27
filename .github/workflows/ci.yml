@@ -112,8 +112,15 @@ jobs:
         run: npm run lint:front
 
       # The Docker build runs the rest (types vs docs/api/openapi.yml, vue-tsc).
-      - name: Run Vitest
-        run: npm run test:front
+      - name: Run Vitest with coverage
+        run: npm run test:front -- --coverage
+
+      - name: Upload front coverage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: front-coverage
+          path: test-results/front-coverage/lcov.info
+          retention-days: 1
 
   tests:
     name: Run Tests
@@ -122,16 +129,11 @@ jobs:
       !cancelled() &&
       (needs.changes.result == 'skipped' || needs.changes.outputs.unsafe != 'false')
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read # SonarCloud
     env:
       COMPOSE_FILE: docker-compose.yml:docker-compose.dev.yml
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
 
       - name: Create .env file
         uses: iamsauravsharma/create-dotenv@89d637291004897518689e16bce1f46dabbdafb1 # v4.0.0
@@ -237,15 +239,65 @@ jobs:
           sudo chmod -R 777 test-results/
           sed -i -e 's|<source>/github/workspace/qm|<source>qm|' -e 's|<source>/github/workspace/core|<source>core|' test-results/coverage.xml
 
+      - name: Upload Python coverage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: python-coverage
+          path: |
+            test-results/coverage.xml
+            test-results/junit.xml
+          retention-days: 1
+
+      - name: Shut down containers
+        run: docker compose down
+
+  # One analysis, both coverage sets: Python (pytest) and the fronts (Vitest).
+  sonar:
+    name: SonarCloud Analysis
+    needs: [front, tests]
+    if: >-
+      !cancelled() &&
+      needs.front.result == 'success' &&
+      needs.tests.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Download Python coverage
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: python-coverage
+          path: test-results
+
+      - name: Download front coverage
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: front-coverage
+          path: test-results/front-coverage
+
+      # The TypeScript analysis resolves types: dependencies and Nuxt's generated tsconfig.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '26'
+          cache: npm
+
+      - name: Install dependencies from lockfile
+        run: npm ci --ignore-scripts
+
+      - name: Generate the public site's types
+        run: npx nuxt prepare front/vitrine
+
       - name: SonarCloud Scan
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: https://sonarcloud.io
-
-      - name: Shut down containers
-        run: docker compose down
 
   # The real Discord test server (the E2E job covers the same journeys on a fake).
   # Nothing waits for this job: a Discord outage never blocks a release.
@@ -376,7 +428,7 @@ jobs:
   push-image:
     name: Push Docker Images to GHCR
     runs-on: ubuntu-latest
-    needs: [lint, front, tests, e2e, release]
+    needs: [lint, front, tests, sonar, e2e, release]
     # lint/tests transitively depend on the PR-only `changes` job, which is
     # skipped on push events; without always() that skip propagates here and
     # this job is skipped too even though lint/tests/release all succeeded.
@@ -385,6 +437,7 @@ jobs:
       needs.lint.result == 'success' &&
       needs.front.result == 'success' &&
       needs.tests.result == 'success' &&
+      needs.sonar.result == 'success' &&
       needs.e2e.result == 'success' &&
       needs.release.result == 'success' &&
       github.ref == 'refs/heads/main' &&
@@ -429,7 +482,7 @@ jobs:
   release:
     name: Semantic Release
     runs-on: ubuntu-latest
-    needs: [lint, front, tests, e2e]
+    needs: [lint, front, tests, sonar, e2e]
     # lint/tests transitively depend on the PR-only `changes` job, which is
     # skipped on push events; without always() that skip propagates here and
     # this job is skipped too even though lint/tests both succeeded.
@@ -438,6 +491,7 @@ jobs:
       needs.lint.result == 'success' &&
       needs.front.result == 'success' &&
       needs.tests.result == 'success' &&
+      needs.sonar.result == 'success' &&
       needs.e2e.result == 'success' &&
       github.ref == 'refs/heads/main' &&
       github.event_name == 'push'
