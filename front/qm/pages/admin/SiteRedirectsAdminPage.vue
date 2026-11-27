@@ -88,7 +88,7 @@ watch(deletion.status, (status) => {
     <i class="ph ph-lock-simple" aria-hidden="true"></i>
     <span>Ajouter ou supprimer une redirection est réservé aux personnes ayant le droit « Publier le contenu du site ».</span>
   </p>
-  <div v-if="canPublish" class="card bg-base-100 shadow-md mb-4">
+  <div v-if="canPublish" class="card bg-base-100 mb-4">
     <form id="redirect-form" class="card-body grid gap-3 md:grid-cols-[1fr_1fr_auto_auto] md:items-end" @submit.prevent="create">
       <div class="flex flex-col gap-1">
         <label for="source_path" :class="LABEL">Ancienne adresse</label>
@@ -128,7 +128,7 @@ watch(deletion.status, (status) => {
   <AdminSearchBar placeholder="Rechercher une adresse…" />
   <LoadStatus :state="redirects.state.value" :skeleton="redirects.data.value ? undefined : 'table'" loading="Chargement des redirections…" failed="Impossible de charger les redirections." />
   <template v-if="redirects.data.value">
-    <div class="card bg-base-100 shadow-md overflow-x-auto">
+    <div class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra">
         <thead>
           <tr>

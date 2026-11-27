@@ -23,7 +23,7 @@ const groups = computed(() => visibleGroups(session.user as Schemas["User"] | nu
     <section
       v-for="(group, index) in groups"
       :key="group.label"
-      class="card bg-base-100 shadow-md h-full"
+      class="card bg-base-100 h-full"
       :aria-labelledby="`admin-group-${index}`"
     >
       <div class="card-body p-4 gap-2">

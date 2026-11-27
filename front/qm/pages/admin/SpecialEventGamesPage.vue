@@ -52,7 +52,7 @@ const title = computed(() => {
       <i class="ph ph-scroll" aria-hidden="true"></i> Annonces
       <span class="badge badge-neutral badge-sm">{{ page.data.value.games.length }}</span>
     </h2>
-    <div class="card bg-base-100 shadow-md overflow-x-auto">
+    <div class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra">
         <thead>
           <tr>

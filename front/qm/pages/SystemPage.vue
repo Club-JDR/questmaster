@@ -103,7 +103,7 @@ const searchUrl = computed(() => `/annonces/?system=${systemId.value}`);
     />
 
     <template v-if="page.data.value">
-      <div class="card bg-base-100 shadow-md">
+      <div class="card bg-base-100">
         <div class="card-body p-4 sm:p-6">
           <div class="flex items-center gap-4">
             <div
@@ -158,7 +158,7 @@ const searchUrl = computed(() => `/annonces/?system=${systemId.value}`);
 
       <section
         v-if="session.status === 'authenticated'"
-        class="card bg-base-100 shadow-md"
+        class="card bg-base-100"
         aria-labelledby="interest-heading"
       >
         <div class="card-body p-4 sm:p-6">
@@ -208,7 +208,7 @@ const searchUrl = computed(() => `/annonces/?system=${systemId.value}`);
         <section
           v-for="(list, index) in lists"
           :key="list.title"
-          class="card bg-base-100 shadow-md"
+          class="card bg-base-100"
           :aria-labelledby="`matchmaking-${index}`"
         >
           <div class="card-body p-4">

@@ -47,7 +47,7 @@ const deletion = useDeletion(
     failed="Impossible de charger les badges."
   />
   <template v-if="trophies.data.value">
-    <div class="card bg-base-100 shadow-md overflow-x-auto">
+    <div class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra">
         <thead>
           <tr>

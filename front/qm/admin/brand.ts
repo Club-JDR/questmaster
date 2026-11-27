@@ -46,6 +46,8 @@ export interface ThemeTokens {
     zebra: number;
     haze: number;
     worstBackdropHex: string;
+    /** Clearer glass of the navigation surfaces (`glass-nav`). */
+    glass?: number;
     pairs: FrostPair[];
   };
 }
@@ -72,7 +74,7 @@ export interface DesignTokens {
 export const TOKENS_URL = "/brand/tokens.json";
 
 /** The glass surfaces of a theme's frost table, in column order. */
-export const FROST_SURFACES = ["verre", "voile", "zébrage"] as const;
+export const FROST_SURFACES = ["verre", "voile", "zébrage", "verre liquide"] as const;
 
 /**
  * Load the resolved tokens.

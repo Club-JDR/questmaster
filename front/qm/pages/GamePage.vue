@@ -717,7 +717,7 @@ async function carryOver(ids: string[]): Promise<void> {
           @discard="stopEditing"
           @stay="leaving = false"
         />
-        <section data-game-edit class="card bg-base-100 shadow-md mb-4" aria-labelledby="edit-heading">
+        <section data-game-edit class="card bg-base-100 mb-4" aria-labelledby="edit-heading">
           <div class="card-body p-4">
             <h2
               id="edit-heading"

@@ -24,7 +24,7 @@ const sorted = computed(() => [...props.items].sort((a, b) => a.name.localeCompa
       <component
         :is="linkTo ? RouterLink : 'div'"
         :to="linkTo ? linkTo(item) : undefined"
-        class="card bg-base-100 shadow text-center h-full"
+        class="card bg-base-100 text-center h-full"
         :class="{ 'hover:shadow-md transition-shadow no-underline text-inherit': linkTo }"
       >
         <div class="card-body items-center gap-3 p-4">

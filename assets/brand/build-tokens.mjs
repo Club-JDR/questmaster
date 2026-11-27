@@ -211,6 +211,8 @@ const forbidden = tokens.contrast.forbidden.map((pair) => {
  * backdrop: base-100 at `card` opacity, then the `veil` (base-200 inside the
  * glass) and `zebra` stripe of `ink` (default base-content) on top of it.
  * Checks base-content, its 70% secondary-text floor, primary and every *-accent.
+ * With `glass`, also the clearer glass of navigation surfaces (base-100 at
+ * `glass`): base-content, /70 and primary only.
  */
 function frostPairs(themeId, theme) {
   const { frost, colors } = theme;
@@ -231,12 +233,20 @@ function frostPairs(themeId, theme) {
       .filter((k) => k.endsWith("-accent"))
       .map((k) => [k, () => toRgb(color(k))]),
   ];
-  return surfaces.flatMap(([surface, bg]) =>
-    texts.map(([fg, paint]) => {
+  const pairs = (surface, bg, list) =>
+    list.map(([fg, paint]) => {
       const ratio = Math.round(contrastRatio(paint(bg), bg) * 100) / 100;
       return { theme: themeId, fg, surface, ratio, min: 4.5, pass: ratio >= 4.5 };
-    }),
-  );
+    });
+  // Navigation glass: clearer, holds no coloured text, so only base-content, /70 and primary.
+  const glass = frost.glass
+    ? pairs(
+        "verre liquide",
+        over(toRgb(color("base-100")), frost.glass, toRgb(frost["worst-backdrop"])),
+        texts.slice(0, 3),
+      )
+    : [];
+  return [...surfaces.flatMap(([surface, bg]) => pairs(surface, bg, texts)), ...glass];
 }
 
 const frosted = Object.entries(tokens.themes)
@@ -261,6 +271,7 @@ function tokensCss() {
     lines.push(`  --cj-${id}-frost-card: ${pct(card)};`);
     lines.push(`  --cj-${id}-frost-veil: ${pct(veil)};`);
     lines.push(`  --cj-${id}-frost-zebra: ${pct(zebra)};`);
+    if (theme.frost.glass) lines.push(`  --cj-${id}-frost-glass: ${pct(theme.frost.glass)};`);
   }
   lines.push("}", "");
   return lines.join("\n");
@@ -314,6 +325,11 @@ function resolvedJson() {
             zebra: theme.frost.zebra,
             worstBackdrop: theme.frost["worst-backdrop"],
             worstBackdropHex: toHex(theme.frost["worst-backdrop"]),
+            ...(theme.frost.glass
+              ? {
+                  glass: theme.frost.glass,
+                }
+              : {}),
             pairs: frosted.filter((p) => p.theme === id),
           },
         }

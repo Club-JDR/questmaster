@@ -24,7 +24,7 @@ const padding = computed(() =>
 </script>
 
 <template>
-  <div class="card bg-base-100 shadow-md">
+  <div class="card bg-base-100">
     <div class="card-body">
       <h2 :id="headingId" class="card-title justify-center" :class="accentClass">
         <i class="ph ph-medal" aria-hidden="true"></i> {{ title }}

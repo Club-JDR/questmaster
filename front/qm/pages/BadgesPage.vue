@@ -90,7 +90,7 @@ const heading = computed(() =>
       v-if="page.data.value.badges.length"
       class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4"
     >
-      <li v-for="badge in page.data.value.badges" :key="badge.name" class="card bg-base-100 shadow-md">
+      <li v-for="badge in page.data.value.badges" :key="badge.name" class="card bg-base-100">
         <div class="card-body items-center text-center py-4 px-3">
           <img :src="badge.icon" class="w-16 h-16 object-contain" alt="" />
           <h2 class="font-semibold text-sm mt-2">{{ badge.name }}</h2>

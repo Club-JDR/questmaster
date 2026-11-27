@@ -69,7 +69,7 @@ const { id, row, form, busy, error, submit } = useAdminForm({
       <i class="ph ph-lock-simple" aria-hidden="true"></i>
       <span>Modifier un utilisateur est réservé aux personnes ayant le droit « Modifier les utilisateurs ».</span>
     </p>
-    <div class="card bg-base-100 shadow-md">
+    <div class="card bg-base-100">
       <fieldset :disabled="!editor" class="card-body space-y-3">
         <div class="flex flex-col gap-1">
           <label for="discord_id" :class="LABEL">Discord ID</label>

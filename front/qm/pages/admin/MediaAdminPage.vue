@@ -70,7 +70,7 @@ async function upload(): Promise<void> {
 <template>
   <AdminPageHeader title="Médiathèque" icon="ph-images" />
   <AdminActionStatus :status="outcome" />
-  <div class="card bg-base-100 shadow-md mb-4">
+  <div class="card bg-base-100 mb-4">
     <form id="upload-form" class="card-body grid gap-3 md:grid-cols-2" @submit.prevent="upload">
       <h2 class="card-title text-lg md:col-span-2">Ajouter un fichier</h2>
       <div class="flex flex-col gap-1">
@@ -112,7 +112,7 @@ async function upload(): Promise<void> {
   <LoadStatus :state="media.state.value" :skeleton="media.data.value ? undefined : 'grid'" loading="Chargement de la médiathèque…" failed="Impossible de charger la médiathèque." />
   <template v-if="media.data.value">
     <ul v-if="media.data.value.items.length" class="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
-      <li v-for="item in media.data.value.items" :key="item.id" class="card bg-base-100 shadow-md overflow-hidden">
+      <li v-for="item in media.data.value.items" :key="item.id" class="card bg-base-100 overflow-hidden">
         <RouterLink :to="`/admin/media/${item.id}/edit`" class="block">
           <img
             v-if="item.kind === 'image'"

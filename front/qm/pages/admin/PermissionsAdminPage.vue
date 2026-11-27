@@ -94,7 +94,7 @@ function grantName(row: Grant): string {
     failed="Impossible de charger les permissions."
   />
   <template v-if="permissions.data.value">
-    <div class="card bg-base-100 shadow-md mb-6">
+    <div class="card bg-base-100 mb-6">
       <form id="grant-form" class="card-body grid gap-3 sm:grid-cols-4 sm:items-end" @submit.prevent="grant">
         <div class="flex flex-col gap-1">
           <label for="permission_key" :class="LABEL">Capacité</label>
@@ -137,7 +137,7 @@ function grantName(row: Grant): string {
       </form>
     </div>
 
-    <div class="card bg-base-100 shadow-md overflow-x-auto">
+    <div class="card bg-base-100 overflow-x-auto">
       <table class="table">
         <thead>
           <tr>

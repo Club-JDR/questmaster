@@ -63,7 +63,7 @@ const title = computed(() => (page.data.value ? `Annonces de ${page.data.value.u
         <i class="ph" :class="section.icon" aria-hidden="true"></i> {{ section.title }}
         <span class="badge badge-neutral badge-sm">{{ page.data.value.games[section.key].length }}</span>
       </h2>
-      <div class="card bg-base-100 shadow-md overflow-x-auto">
+      <div class="card bg-base-100 overflow-x-auto">
         <table class="table table-zebra">
           <thead>
             <tr>

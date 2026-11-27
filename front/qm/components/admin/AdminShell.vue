@@ -32,7 +32,7 @@ const active = computed(() => activeSection(route.path));
   </div>
   <div v-else class="flex flex-col lg:flex-row gap-4">
     <nav class="lg:w-64 flex-shrink-0" aria-label="Administration">
-      <div class="card bg-base-100 shadow-md lg:sticky lg:top-24">
+      <div class="card glass-nav bg-base-100 lg:sticky lg:top-24">
         <ul class="menu w-full">
           <li class="menu-title flex-row items-center gap-2">
             <i class="ph ph-gear" aria-hidden="true"></i> Administration

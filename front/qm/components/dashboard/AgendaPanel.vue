@@ -40,7 +40,7 @@ const prefetchOn = useGamePrefetch();
     </h2>
     <p class="text-center text-xs text-base-content/70 mb-2">Les sessions à venir</p>
 
-    <div class="rounded-box border border-base-300 bg-base-100 flex-1">
+    <div class="rounded-box bg-base-100 flex-1">
       <template
         v-for="group in [
           { key: 'past', label: 'Passées', icon: 'ph-clock-counter-clockwise', rows: agenda.past },

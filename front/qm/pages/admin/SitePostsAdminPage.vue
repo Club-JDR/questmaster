@@ -55,7 +55,7 @@ watch(deletion.status, (status) => {
   <AdminActionStatus :status="outcome" />
   <LoadStatus :state="posts.state.value" :skeleton="posts.data.value ? undefined : 'table'" loading="Chargement des actualités…" failed="Impossible de charger les actualités." />
   <template v-if="posts.data.value">
-    <div class="card bg-base-100 shadow-md overflow-x-auto">
+    <div class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra">
         <thead>
           <tr>

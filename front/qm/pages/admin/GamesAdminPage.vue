@@ -77,7 +77,7 @@ function when(game: Row): string {
   <AdminActionStatus :status="outcome" />
   <LoadStatus :state="games.state.value" :skeleton="games.data.value ? undefined : 'table'" loading="Chargement des annonces…" failed="Impossible de charger les annonces." />
   <template v-if="games.data.value">
-    <div class="card bg-base-100 shadow-md overflow-x-auto">
+    <div class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra">
         <thead>
           <tr>

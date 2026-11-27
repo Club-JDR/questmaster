@@ -16,7 +16,7 @@ defineProps<{ kind: SkeletonKind }>();
       v-if="kind === 'grid'"
       class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 mt-4"
     >
-      <div v-for="index in 10" :key="index" class="card bg-base-100 shadow">
+      <div v-for="index in 10" :key="index" class="card bg-base-100">
         <div class="card-body items-center gap-3 p-4">
           <div class="skeleton w-16 h-16 rounded-full"></div>
           <div class="skeleton h-4 w-2/3"></div>
@@ -24,7 +24,7 @@ defineProps<{ kind: SkeletonKind }>();
       </div>
     </div>
 
-    <div v-else-if="kind === 'table'" class="card bg-base-100 shadow-md">
+    <div v-else-if="kind === 'table'" class="card bg-base-100">
       <div class="p-4 space-y-4">
         <div class="skeleton h-4 w-1/3"></div>
         <div v-for="index in 8" :key="index" class="flex gap-4">
@@ -37,7 +37,7 @@ defineProps<{ kind: SkeletonKind }>();
 
     <!-- Two columns of rankings. -->
     <div v-else-if="kind === 'boards'" class="grid grid-cols-1 md:grid-cols-2 gap-6">
-      <div v-for="board in 4" :key="board" class="card bg-base-100 shadow-md">
+      <div v-for="board in 4" :key="board" class="card bg-base-100">
         <div class="p-4 space-y-3">
           <div class="skeleton h-5 w-1/2"></div>
           <div v-for="index in 6" :key="index" class="skeleton h-5 w-full"></div>
@@ -45,7 +45,7 @@ defineProps<{ kind: SkeletonKind }>();
       </div>
     </div>
 
-    <div v-else-if="kind === 'form'" class="card bg-base-100 shadow-md max-w-3xl">
+    <div v-else-if="kind === 'form'" class="card bg-base-100 max-w-3xl">
       <div class="p-4 space-y-4">
         <div v-for="index in 5" :key="index" class="space-y-2">
           <div class="skeleton h-4 w-32"></div>
@@ -56,7 +56,7 @@ defineProps<{ kind: SkeletonKind }>();
     </div>
 
     <!-- A card with a title and text (a system). -->
-    <div v-else-if="kind === 'card'" class="card bg-base-100 shadow-md">
+    <div v-else-if="kind === 'card'" class="card bg-base-100">
       <div class="p-4 sm:p-6 space-y-4">
         <div class="flex items-center gap-4">
           <div class="skeleton w-16 h-16 rounded-full shrink-0"></div>
@@ -79,7 +79,7 @@ defineProps<{ kind: SkeletonKind }>();
     <div v-else-if="kind === 'game'" class="space-y-4">
       <div class="skeleton h-64 w-full"></div>
       <div class="flex flex-col lg:flex-row gap-4">
-        <div class="flex-1 card bg-base-100 shadow-md">
+        <div class="flex-1 card bg-base-100">
           <div class="p-4 space-y-4">
             <div v-for="index in 8" :key="index" class="skeleton h-4 w-full"></div>
           </div>

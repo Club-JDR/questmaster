@@ -147,7 +147,7 @@ async function save(): Promise<void> {
     </div>
 
     <form v-if="loaded && values" class="max-w-3xl mx-auto space-y-4" @submit.prevent="save">
-      <div class="card bg-base-100 shadow-md">
+      <div class="card bg-base-100">
         <div class="card-body p-4 space-y-3">
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div class="flex flex-col gap-1">
@@ -230,7 +230,7 @@ async function save(): Promise<void> {
         </div>
       </div>
 
-      <div class="card bg-base-100 shadow-md">
+      <div class="card bg-base-100">
         <div class="card-body p-4 space-y-3">
           <div class="flex flex-col gap-1">
             <label id="pref_description_label" :class="LABEL" @click="description?.focus()">

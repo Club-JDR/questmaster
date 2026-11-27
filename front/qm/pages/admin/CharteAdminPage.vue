@@ -101,7 +101,7 @@ function frostPair(theme: ThemeTokens, fg: string, surface: string) {
         </div>
       </template>
       <ul class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <li v-for="color in group.colors" :key="color.id" class="card bg-base-100 border border-base-300 overflow-hidden">
+        <li v-for="color in group.colors" :key="color.id" class="card bg-base-100 overflow-hidden">
           <div class="h-20 border-b border-base-300" :style="{ background: color.value }" aria-hidden="true"></div>
           <div class="card-body p-4 gap-1">
             <h3 class="font-bold">{{ color.name }}</h3>
@@ -122,7 +122,7 @@ function frostPair(theme: ThemeTokens, fg: string, surface: string) {
     <section id="typographie" class="mb-10" aria-labelledby="typographie-title">
       <h2 id="typographie-title" class="text-xl font-bold mb-3">Typographie</h2>
       <ul class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <li v-for="font in tokens.font" :key="font.id" class="card bg-base-100 border border-base-300">
+        <li v-for="font in tokens.font" :key="font.id" class="card bg-base-100">
           <div class="card-body p-4 gap-2">
             <p class="text-4xl leading-tight" :style="{ fontFamily: `var(${font.css})` }">Club JDR · Lancez les dés</p>
             <h3 class="font-bold">{{ font.name }}</h3>
@@ -160,7 +160,7 @@ function frostPair(theme: ThemeTokens, fg: string, surface: string) {
             <span class="badge badge-warning">Attention</span>
             <span class="badge badge-error">Erreur</span>
           </div>
-          <div class="card bg-base-100 shadow-md">
+          <div class="card bg-base-100">
             <div class="card-body p-4 gap-1 text-sm">
               <p>Texte courant sur une carte.</p>
               <p class="text-base-content/70">Texte secondaire (opacité minimale /70).</p>
@@ -208,14 +208,17 @@ function frostPair(theme: ThemeTokens, fg: string, surface: string) {
       <p class="text-sm text-base-content/70 mb-4">
         Les pages QuestMaster sont posées sur une brume aux couleurs de la bannière et des dés en filigrane. Les cartes,
         <code>collapse</code> et panneaux <code>rounded-box</code> en <code>bg-base-100</code> sont en verre : base-100
-        translucide, flou et liseré. À l'intérieur, <code>base-200</code> devient un voile qui fonce le verre. Valeurs :
+        translucide, flou et liseré. À l'intérieur, <code>base-200</code> devient un voile qui fonce le verre. Les surfaces
+        de navigation (<code>glass-nav</code> : menu admin, recherche avancée) sont en verre liquide, plus clair, sans
+        texte coloré. Valeurs :
         <code>themes.&lt;thème&gt;.frost</code> → <code>var(--cj-&lt;thème&gt;-frost-*)</code>.
       </p>
       <template v-for="theme in frosted" :key="theme.id">
         <h3 class="font-bold mb-1">Thème {{ theme.name.toLowerCase() }}</h3>
         <p class="text-sm text-base-content/70 mb-2">
           Carte à {{ percent(theme.frost!.card) }} %, voile {{ percent(theme.frost!.veil) }} %, zébrage
-          {{ percent(theme.frost!.zebra) }} %, brume {{ theme.frost!.haze }}.
+          {{ percent(theme.frost!.zebra) }} %, brume {{ theme.frost!.haze
+          }}<template v-if="theme.frost!.glass">, navigation en verre liquide à {{ percent(theme.frost!.glass) }} %</template>.
         </p>
         <div class="grid grid-cols-1 xl:grid-cols-[3fr_2fr] gap-4 items-start mb-6">
           <!-- A local copy of the page backdrop (dice symbols from AppBackdrop.vue): this theme's glass whatever the viewer's. -->
@@ -228,7 +231,7 @@ function frostPair(theme: ThemeTokens, fg: string, surface: string) {
               <use href="#qm-d10" />
             </svg>
             <div class="relative grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-              <div class="card bg-base-100 shadow-md overflow-hidden">
+              <div class="card bg-base-100 overflow-hidden">
                 <div class="bg-base-200 p-4 text-center">
                   <div class="text-3xl font-black text-primary">3<span class="text-base-content/20">/</span>5</div>
                   <div class="text-sm font-semibold text-base-content/70">Joueur·euses</div>
@@ -243,7 +246,7 @@ function frostPair(theme: ThemeTokens, fg: string, surface: string) {
                   Bandeau collé au bord : pas d'arrondi propre, la carte le découpe.
                 </div>
               </div>
-              <div class="card bg-base-100 shadow-md overflow-x-auto">
+              <div class="card bg-base-100 overflow-x-auto">
                 <table class="table table-zebra table-sm">
                   <caption class="sr-only">Exemple de tableau zébré sur une carte givrée</caption>
                   <thead>
@@ -272,9 +275,16 @@ function frostPair(theme: ThemeTokens, fg: string, surface: string) {
                   </tbody>
                 </table>
               </div>
+              <div v-if="theme.frost!.glass" class="glass-nav bg-base-100 rounded-box md:col-span-2 p-2 flex flex-wrap items-center gap-1 text-sm">
+                <span class="rounded-full px-3 py-1 font-semibold text-primary">Modération</span>
+                <span class="rounded-full px-3 py-1">Utilisateurs</span>
+                <span class="rounded-full px-3 py-1">Trophées</span>
+                <span class="px-3 py-1 text-base-content/70">Verre liquide : navigation seulement</span>
+              </div>
             </div>
           </div>
-          <div class="overflow-x-auto">
+          <!-- Scrolls sideways on narrow screens: reachable with the keyboard. -->
+          <div class="overflow-x-auto" tabindex="0" role="region" :aria-label="`Contrastes, thème ${theme.name.toLowerCase()}`">
             <table class="table table-sm">
               <caption class="text-left text-sm font-bold mb-1">
                 Contraste sur le verre, thème {{ theme.name.toLowerCase() }}, pire cas (fond
@@ -286,6 +296,7 @@ function frostPair(theme: ThemeTokens, fg: string, surface: string) {
                   <th scope="col">Verre</th>
                   <th scope="col">Voile</th>
                   <th scope="col">Zébrage</th>
+                  <th scope="col">Verre liquide</th>
                 </tr>
               </thead>
               <tbody>
@@ -390,7 +401,7 @@ function frostPair(theme: ThemeTokens, fg: string, surface: string) {
     <section id="logos" class="mb-10" aria-labelledby="logos-title">
       <h2 id="logos-title" class="text-xl font-bold mb-3">Logos</h2>
       <ul class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <li v-for="logo in LOGOS" :key="logo.file" class="card bg-base-100 border border-base-300">
+        <li v-for="logo in LOGOS" :key="logo.file" class="card bg-base-100">
           <div class="card-body p-4 items-center text-center gap-2">
             <div class="rounded-box bg-[var(--cj-nuit)] p-3">
               <img :src="`/brand/${logo.file}`" alt="" :width="logo.size" :height="logo.size" />

@@ -39,7 +39,7 @@ const deletion = useDeletion(
   <AdminActionStatus :status="deletion.status.value" />
   <LoadStatus :state="vtts.state.value" :skeleton="vtts.data.value ? undefined : 'table'" loading="Chargement des VTTs…" failed="Impossible de charger les VTTs." />
   <template v-if="vtts.data.value">
-    <div class="card bg-base-100 shadow-md overflow-x-auto">
+    <div class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra">
         <thead>
           <tr>

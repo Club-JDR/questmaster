@@ -22,5 +22,15 @@
     <svg class="qm-die qm-die-violet qm-die-extra" style="right:200px;top:340px;--die-size:70px;--die-rotate:32deg"><use href="#qm-d4" /></svg>
     <svg class="qm-die qm-die-violet qm-die-extra" style="left:170px;top:290px;--die-size:80px;--die-rotate:-6deg"><use href="#qm-d10" /></svg>
     <svg class="qm-die qm-die-gold qm-die-extra" style="right:150px;bottom:330px;--die-size:64px;--die-rotate:-26deg"><use href="#qm-d8" /></svg>
+    <!-- Centre: dice under the content, so the glass surfaces have something sharp
+         passing behind them as the page scrolls. Spaced so no two strokes cross
+         (the contrast check assumes a single die stroke under a card). -->
+    <svg class="qm-die qm-die-violet" style="left:30%;top:22%;--die-size:180px;--die-rotate:-8deg"><use href="#qm-d8" /></svg>
+    <svg class="qm-die qm-die-gold" style="left:56%;top:30%;--die-size:120px;--die-rotate:16deg"><use href="#qm-d4" /></svg>
+    <svg class="qm-die qm-die-violet" style="left:40%;top:58%;--die-size:240px;--die-rotate:6deg"><use href="#qm-d20" /></svg>
+    <svg class="qm-die qm-die-gold" style="left:68%;top:62%;--die-size:110px;--die-rotate:-22deg"><use href="#qm-d6" /></svg>
+    <svg class="qm-die qm-die-gold" style="left:22%;top:72%;--die-size:100px;--die-rotate:28deg"><use href="#qm-d10" /></svg>
+    <svg class="qm-die qm-die-violet" style="left:50%;top:12%;--die-size:90px;--die-rotate:-30deg"><use href="#qm-d6" /></svg>
+    <svg class="qm-die qm-die-violet" style="left:70%;top:14%;--die-size:130px;--die-rotate:12deg"><use href="#qm-d10" /></svg>
   </div>
 </template>

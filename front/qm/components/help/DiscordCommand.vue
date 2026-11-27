@@ -49,7 +49,7 @@ const role = computed(() => ROLES[props.role]);
 <template>
   <!-- `border` opts out of the frosted surfaces' 1px rim, which would hide the coloured bar. -->
   <details
-    class="collapse collapse-arrow bg-base-100 shadow border border-[var(--frost-rim)] border-s-4"
+    class="collapse collapse-arrow bg-base-100 border border-[var(--frost-rim)] border-s-4"
     :class="role.border"
     :data-command="name"
   >

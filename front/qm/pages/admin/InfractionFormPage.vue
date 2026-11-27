@@ -62,7 +62,7 @@ async function submit(): Promise<void> {
     not-found="Infraction introuvable."
     failed="Impossible de charger l'infraction."
   />
-  <div v-if="infraction.data.value" class="card bg-base-100 shadow-md max-w-xl">
+  <div v-if="infraction.data.value" class="card bg-base-100 max-w-xl">
     <form class="card-body space-y-3" @submit.prevent="submit">
       <p class="text-sm text-base-content/70">
         Utilisateur :

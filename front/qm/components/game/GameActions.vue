@@ -217,7 +217,7 @@ function fold(): void {
       <ul
         v-show="managing"
         id="manage-actions"
-        class="rounded-box border border-base-300 bg-base-100 mt-2 p-2 space-y-1"
+        class="rounded-box bg-base-100 mt-2 p-2 space-y-1"
         @keydown.esc="fold"
       >
         <li v-if="running && game.channel">

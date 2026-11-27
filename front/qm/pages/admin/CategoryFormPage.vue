@@ -47,7 +47,7 @@ const { id, row, form, busy, error, submit } = useAdminForm({
     not-found="Catégorie introuvable."
     failed="Impossible de charger la catégorie."
   />
-  <div v-if="row.state.value === 'ready'" class="card bg-base-100 shadow-md max-w-xl">
+  <div v-if="row.state.value === 'ready'" class="card bg-base-100 max-w-xl">
     <form class="card-body space-y-3" @submit.prevent="submit">
       <div v-if="id !== null" class="flex flex-col gap-1">
         <label for="id" :class="LABEL">Discord ID</label>

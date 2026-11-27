@@ -55,7 +55,7 @@ const { id, row, form, busy, error, submit } = useAdminForm({
     not-found="Système introuvable."
     failed="Impossible de charger le système."
   />
-  <div v-if="row.state.value === 'ready'" class="card bg-base-100 shadow-md max-w-xl">
+  <div v-if="row.state.value === 'ready'" class="card bg-base-100 max-w-xl">
     <form class="card-body space-y-3" @submit.prevent="submit">
       <div class="flex flex-col gap-1">
         <label for="name" :class="LABEL">Nom</label>

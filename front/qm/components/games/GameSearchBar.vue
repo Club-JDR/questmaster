@@ -74,7 +74,7 @@ function submit(): void {
 </script>
 
 <template>
-  <details class="bg-base-100 rounded-box my-3 shadow-sm" :open="isFiltered(filters, kind)">
+  <details class="glass-nav bg-base-100 rounded-box my-3" :open="isFiltered(filters, kind)">
     <summary class="btn btn-sm btn-outline m-2 cursor-pointer">
       <i class="ph ph-funnel" aria-hidden="true"></i> Recherche avancée
       <span v-if="isFiltered(filters, kind)" class="badge badge-primary badge-sm">actif</span>

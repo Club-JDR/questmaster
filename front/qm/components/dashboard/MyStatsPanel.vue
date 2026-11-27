@@ -92,7 +92,7 @@ function showPeople(which: "gms" | "players"): void {
       Sur l'ensemble de votre activité, {{ stats.period.description }}
     </p>
 
-    <div class="rounded-box border border-base-300 bg-base-100 p-3 space-y-2 flex-1">
+    <div class="rounded-box bg-base-100 p-3 space-y-2 flex-1">
       <div>
         <h3 class="text-sm font-bold mb-1 text-center">Vue d'ensemble</h3>
         <ul class="grid grid-cols-2 gap-1.5 text-center">

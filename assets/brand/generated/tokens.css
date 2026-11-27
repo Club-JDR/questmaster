@@ -22,13 +22,15 @@
   --cj-font-titre: "Bebas Neue", Impact, sans-serif;
   --cj-font-texte: "Atkinson Hyperlegible", system-ui, sans-serif;
   /* light theme: page backdrop haze and frosted surfaces */
-  --cj-light-backdrop-haze: 0.6;
-  --cj-light-frost-card: 55%;
-  --cj-light-frost-veil: 7%;
+  --cj-light-backdrop-haze: 0.8;
+  --cj-light-frost-card: 50%;
+  --cj-light-frost-veil: 5%;
   --cj-light-frost-zebra: 4%;
+  --cj-light-frost-glass: 35%;
   /* dark theme: page backdrop haze and frosted surfaces */
   --cj-dark-backdrop-haze: 0.36;
-  --cj-dark-frost-card: 55%;
+  --cj-dark-frost-card: 50%;
   --cj-dark-frost-veil: 22%;
   --cj-dark-frost-zebra: 14%;
+  --cj-dark-frost-glass: 40%;
 }

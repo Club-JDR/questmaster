@@ -366,7 +366,7 @@ async function changeDate(): Promise<void> {
         />
 
         <div class="w-full lg:w-64 xl:w-72 flex-shrink-0 space-y-4">
-          <div class="card bg-base-100 shadow-md" data-tour="post-image">
+          <div class="card bg-base-100" data-tour="post-image">
             <div class="card-body p-4">
               <ImageUrlField v-model="values.img" />
             </div>

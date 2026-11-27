@@ -143,7 +143,7 @@ async function confirmRemove(id: number): Promise<void> {
 </script>
 
 <template>
-  <section class="card bg-base-100 shadow-md" aria-labelledby="sessions-heading">
+  <section class="card bg-base-100" aria-labelledby="sessions-heading">
     <div class="card-body p-4">
       <div class="flex items-center justify-between gap-2">
         <h2

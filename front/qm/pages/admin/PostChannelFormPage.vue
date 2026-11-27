@@ -48,7 +48,7 @@ async function submit(): Promise<void> {
 
 <template>
   <AdminPageHeader title="Nouveau salon de publication" icon="ph-hash" />
-  <div class="card bg-base-100 shadow-md max-w-xl">
+  <div class="card bg-base-100 max-w-xl">
     <form class="card-body space-y-3" @submit.prevent="submit">
       <div class="flex flex-col gap-1">
         <label for="label" :class="LABEL">Nom</label>

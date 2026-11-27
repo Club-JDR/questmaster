@@ -59,7 +59,7 @@ function updated(row: SitePage): string {
   <AdminActionStatus :status="outcome" />
   <LoadStatus :state="pages.state.value" :skeleton="pages.data.value ? undefined : 'table'" loading="Chargement des pages…" failed="Impossible de charger les pages." />
   <template v-if="pages.data.value">
-    <div class="card bg-base-100 shadow-md overflow-x-auto">
+    <div class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra">
         <thead>
           <tr>

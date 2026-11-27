@@ -488,17 +488,26 @@ html:has(.edit-bar) {
   --frost-veil: var(--cj-light-frost-veil);
   --frost-zebra: var(--cj-light-frost-zebra);
   --frost-ink: var(--color-base-content);
-  --frost-rim: color-mix(in oklab, white 55%, transparent);
+  /* Liquid glass (navigation surfaces): tint from tokens.json (themes.light.frost.glass). */
+  --frost-glass: var(--cj-light-frost-glass);
+  --glass-rim-hi: oklch(100% 0 0 / 0.95);
+  --glass-rim-lo: oklch(100% 0 0 / 0.35);
+  --glass-sheen: oklch(100% 0 0 / 0.45);
+  --glass-drop: color-mix(in oklab, var(--cj-nuit) 22%, transparent);
+  --glass-depth: color-mix(in oklab, var(--cj-nuit) 16%, transparent);
 }
 
-/* Frosted surfaces (light and dark): opaque cards read as cut-outs on the
+/* Liquid glass surfaces (light and dark): opaque cards read as cut-outs on the
    backdrop haze, worst on admin pages where two large blocks (sidebar, table)
    cover most of the page. Page surfaces (cards, collapses and the bordered
-   rounded-box panels of the dashboard, the search bar) let the haze through
-   and blur the dice behind them, with a thin rim to keep their edge. Menus,
-   dropdowns, typeahead lists, modals and inputs keep the opaque base-100 so
-   content laid over them stays fully legible.
-   Inside a frosted surface, base-200 (header/footer bands, hover rows,
+   rounded-box panels of the dashboard, the search bar) are liquid glass: a
+   translucent base-100 tint, little blur so the dice stay crisp behind, strong
+   saturation, a gradient rim that catches the light, a soft sheen in the
+   top-left corner (light only) and a deeper drop shadow. Navigation surfaces
+   (`glass-nav`: admin sidebar, game search panel) use a clearer tint and hold
+   no *-accent text. Menus, dropdowns, typeahead lists, modals and inputs keep
+   the opaque base-100 so content laid over them stays fully legible.
+   Inside a glass surface, base-200 (header/footer bands, hover rows,
    dividers) becomes a veil of --frost-ink: an opaque band has about the same
    lightness as the haze-tinted glass and vanishes, a veil always darkens it.
    Zebra stripes get a lighter veil. A surface with backdrop-filter is its own
@@ -506,31 +515,129 @@ html:has(.edit-bar) {
    above its later siblings, or its dropdown would slide under the next one.
    Without backdrop-filter support everything stays opaque.
    Per-theme values (--frost-*) are set in the theme blocks around this rule;
-   opacities and the haze come from tokens.json (themes.<id>.frost →
+   tints and the haze come from tokens.json (themes.<id>.frost →
    --cj-<id>-*), where the build also checks text contrast on the glass over
-   each theme's worst backdrop: change them there, never here. The fixed
-   `nuit` theme has no backdrop and is not frosted. */
+   each theme's worst backdrop (computed for these filters): change them there,
+   never here. The fixed `nuit` theme has no backdrop and is not frosted. */
 @supports (backdrop-filter: blur(1px)) {
   :is([data-theme="light"], [data-theme="dark"])
     :is(.card, .collapse, .rounded-box:not(.menu, .dropdown-content)).bg-base-100 {
     --color-base-200: color-mix(in oklab, var(--frost-ink) var(--frost-veil), transparent);
     background-color: color-mix(in oklab, var(--color-base-100) var(--frost-card), transparent);
-    backdrop-filter: blur(12px) saturate(1.2);
+    backdrop-filter: blur(3px) saturate(1.9) brightness(1.04);
+    /* The rim replaces any border; keep its width so layouts don't shift. */
+    border-color: transparent;
+    /* Relief: lit top edge, a soft glow just under it, a lens-like hollow
+       along the bottom edge (kept within the padding, away from text), then
+       the drop shadow that lifts the pane off the page. */
+    box-shadow:
+      inset 0 1px 0 var(--glass-rim-hi),
+      inset 0 -1px 0 var(--glass-rim-lo),
+      inset 0 10px 14px -14px var(--glass-rim-hi),
+      inset 0 -10px 14px -12px var(--glass-depth),
+      0 16px 36px -16px var(--glass-drop),
+      0 2px 6px -2px var(--glass-drop);
 
-    &:not(.border) {
-      border: 1px solid var(--frost-rim);
+    /* The rim and sheen need a positioned box. Cards and collapses already are
+       (DaisyUI); never override a sticky one, it would lose its stickiness. */
+    &:not(.card, .collapse, [class*="sticky"]) {
+      position: relative;
     }
 
     /* z-index only: never touch `position`, or a sticky surface (the admin
-       sidebar) loses its stickiness on focus. Cards and collapses are already
-       positioned by DaisyUI. */
-    &:is(:focus-within, :has(details[open])) {
+       sidebar) loses its stickiness on focus. A surface with its own z-index
+       (the edit bar, z-30) keeps it. */
+    &:is(:focus-within, :has(details[open])):not([class*="z-"]) {
       z-index: 2;
     }
 
     & .table-zebra tbody tr:nth-child(2n) {
       background-color: color-mix(in oklab, var(--frost-ink) var(--frost-zebra), transparent);
     }
+
+    /* Under the content: the backdrop-filter makes the surface a stacking context. */
+    &::before,
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: inherit;
+      pointer-events: none;
+    }
+
+    /* Rim: a 2px gradient ring, bright top-left and bottom-right. */
+    &::before {
+      padding: 2px;
+      background: linear-gradient(
+        135deg,
+        var(--glass-rim-hi) 0%,
+        var(--glass-rim-lo) 14%,
+        transparent 30%,
+        transparent 60%,
+        var(--glass-rim-lo) 78%,
+        var(--glass-rim-hi) 100%
+      );
+      mask:
+        linear-gradient(#000 0 0) content-box exclude,
+        linear-gradient(#000 0 0);
+    }
+
+    &::after {
+      background: radial-gradient(260px 160px at 18% 0%, var(--glass-sheen), transparent 70%);
+    }
+
+    /* Navigation: clearer tint, rounder. Only base-content, /70 and primary on it. */
+    &.glass-nav {
+      background-color: color-mix(in oklab, var(--color-base-100) var(--frost-glass), transparent);
+      border-radius: calc(var(--radius-box) * 1.5);
+    }
+  }
+
+  /* Buttons: a light catching their top edge. Outline buttons fill with the
+     navigation glass (their text is checked as primary on it). */
+  :is([data-theme="light"], [data-theme="dark"]) .btn:not(.btn-ghost, .btn-link, :disabled, .btn-disabled) {
+    --btn-shadow: inset 0 1px 0 var(--glass-rim-lo), 0 4px 12px -6px var(--glass-drop);
+
+    &.btn-outline:not(:hover, :focus-visible, :active, .btn-active) {
+      --btn-bg: color-mix(in oklab, var(--color-base-100) var(--frost-glass), transparent);
+      backdrop-filter: blur(3px) saturate(1.9) brightness(1.04);
+    }
+  }
+}
+
+/* Dark liquid glass over a picture (the game hero's info bar): black at 65%,
+   the floor for its white/80 text over a white image (>= 4.5:1). */
+.hero-glass {
+  background-color: oklch(0% 0 0 / 0.65);
+  backdrop-filter: blur(4px) saturate(1.6);
+  box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.22);
+}
+
+/* Glass edge on a picture frame (the game hero): a light rim over the image. */
+.hero-rim::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    inset 0 1px 0 oklch(100% 0 0 / 0.45),
+    inset 0 0 0 1px oklch(100% 0 0 / 0.14);
+}
+
+/* Reduced transparency asked for: every glass surface turns opaque base-100
+   (`:root` outweighs the glass rule's specificity). */
+@media (prefers-reduced-transparency: reduce) {
+  :root:is([data-theme="light"], [data-theme="dark"])
+    :is(.card, .collapse, .rounded-box:not(.menu, .dropdown-content)).bg-base-100.bg-base-100 {
+    background-color: var(--color-base-100);
+    backdrop-filter: none;
+  }
+
+  .hero-glass {
+    background-color: oklch(0% 0 0 / 0.8);
+    backdrop-filter: none;
   }
 }
 
@@ -567,7 +674,13 @@ html:has(.edit-bar) {
   --frost-veil: var(--cj-dark-frost-veil);
   --frost-zebra: var(--cj-dark-frost-zebra);
   --frost-ink: var(--cj-ombre);
-  --frost-rim: color-mix(in oklab, var(--cj-ivoire) 11%, transparent);
+  --frost-glass: var(--cj-dark-frost-glass);
+  --glass-rim-hi: color-mix(in oklab, var(--cj-ivoire) 38%, transparent);
+  --glass-rim-lo: color-mix(in oklab, var(--cj-ivoire) 10%, transparent);
+  /* No sheen in dark: it would lighten the Or top-left corner, the worst case. */
+  --glass-sheen: transparent;
+  --glass-drop: oklch(0% 0 0 / 0.45);
+  --glass-depth: oklch(0% 0 0 / 0.35);
 }
 
 /* ── FullCalendar ───────────────────────────────────────────────

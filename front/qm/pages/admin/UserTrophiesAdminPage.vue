@@ -112,7 +112,7 @@ function removeTrophy(row: UserTrophy): Promise<void> {
     failed="Impossible de charger les badges."
   />
   <template v-if="page.data.value">
-    <section v-if="available.length" class="card bg-base-100 shadow-md mb-6" aria-labelledby="award-title">
+    <section v-if="available.length" class="card bg-base-100 mb-6" aria-labelledby="award-title">
       <form class="card-body" @submit.prevent="awardTrophy">
         <h2 id="award-title" class="card-title text-base mb-2">
           <i class="ph ph-plus-circle" aria-hidden="true"></i> Attribuer un badge
@@ -141,7 +141,7 @@ function removeTrophy(row: UserTrophy): Promise<void> {
       </form>
     </section>
 
-    <div class="card bg-base-100 shadow-md overflow-x-auto">
+    <div class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra">
         <thead>
           <tr>

@@ -84,7 +84,7 @@ for (const deletion of [channelRemoval, messageDeletion]) {
 
   <h2 class="font-semibold text-base mb-2">Salons de publication</h2>
   <LoadStatus :state="channels.state.value" :skeleton="channels.data.value ? undefined : 'table'" loading="Chargement des salons…" failed="Impossible de charger les salons." />
-  <div v-if="channels.data.value" class="card bg-base-100 shadow-md overflow-x-auto mb-6">
+  <div v-if="channels.data.value" class="card bg-base-100 overflow-x-auto mb-6">
     <table class="table table-sm">
       <thead>
         <tr>
@@ -119,7 +119,7 @@ for (const deletion of [channelRemoval, messageDeletion]) {
   <AdminSearchBar placeholder="Rechercher par titre ou contenu…" />
   <LoadStatus :state="messages.state.value" :skeleton="messages.data.value ? undefined : 'table'" loading="Chargement des messages…" failed="Impossible de charger les messages." />
   <template v-if="messages.data.value">
-    <div v-for="[label, items] in groups" :key="label" class="card bg-base-100 shadow-md overflow-x-auto mb-4">
+    <div v-for="[label, items] in groups" :key="label" class="card bg-base-100 overflow-x-auto mb-4">
       <table class="table table-zebra">
         <caption class="text-left font-semibold text-sm px-4 pt-3">
           <i class="ph ph-hash" aria-hidden="true"></i> {{ label }}
@@ -160,7 +160,7 @@ for (const deletion of [channelRemoval, messageDeletion]) {
         </tbody>
       </table>
     </div>
-    <div v-if="!groups.length" class="card bg-base-100 shadow-md p-4 text-sm text-base-content/70">
+    <div v-if="!groups.length" class="card bg-base-100 p-4 text-sm text-base-content/70">
       Aucun message envoyé.
     </div>
     <AdminPager

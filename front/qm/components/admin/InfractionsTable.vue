@@ -20,7 +20,7 @@ function when(infraction: Infraction): string {
 </script>
 
 <template>
-  <div class="card bg-base-100 shadow-md overflow-x-auto">
+  <div class="card bg-base-100 overflow-x-auto">
     <table class="table table-zebra table-sm">
       <thead>
         <tr>

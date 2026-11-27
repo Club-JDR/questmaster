@@ -142,7 +142,7 @@ const gameLists = computed(() => {
     </p>
 
     <ul class="flex flex-wrap justify-center gap-3 mb-2">
-      <li v-for="tile in tiles" :key="tile.label" class="card bg-base-100 shadow-md text-center w-32">
+      <li v-for="tile in tiles" :key="tile.label" class="card bg-base-100 text-center w-32">
         <div class="card-body p-3">
           <i class="ph text-2xl stat-icon self-center mb-1" :class="tile.icon" aria-hidden="true"></i>
           <p class="text-3xl font-black text-primary">{{ tile.value }}</p>
@@ -175,7 +175,7 @@ const gameLists = computed(() => {
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-      <section class="card bg-base-100 shadow-md">
+      <section class="card bg-base-100">
         <div class="card-body">
           <h2 class="card-title justify-center text-base">
             <i class="ph ph-chart-pie-slice" aria-hidden="true"></i> Répartition
@@ -201,7 +201,7 @@ const gameLists = computed(() => {
         </div>
       </section>
 
-      <section class="card bg-base-100 shadow-md">
+      <section class="card bg-base-100">
         <div class="card-body">
           <h2 class="card-title justify-center text-base">
             <i class="ph ph-wave-sine" aria-hidden="true"></i> Activité ({{
@@ -219,7 +219,7 @@ const gameLists = computed(() => {
         </div>
       </section>
 
-      <section class="card bg-base-100 shadow-md">
+      <section class="card bg-base-100">
         <div class="card-body items-center">
           <h2 class="card-title justify-center text-base">
             <i class="ph ph-shield-check" aria-hidden="true"></i> Avertissements
@@ -248,7 +248,7 @@ const gameLists = computed(() => {
       </section>
     </div>
 
-    <section class="card bg-base-100 shadow-md mb-6">
+    <section class="card bg-base-100 mb-6">
       <div class="card-body">
         <div class="flex flex-col items-center gap-1 mb-3">
           <h2 class="card-title text-base">
@@ -277,7 +277,7 @@ const gameLists = computed(() => {
     </h2>
 
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-      <div class="card bg-base-100 shadow-md text-center">
+      <div class="card bg-base-100 text-center">
         <div class="card-body">
           <h3 class="card-title justify-center text-oneshot-accent">
             <i class="ph ph-scroll" aria-hidden="true"></i> Sessions OS
@@ -287,7 +287,7 @@ const gameLists = computed(() => {
           </p>
         </div>
       </div>
-      <div class="card bg-base-100 shadow-md text-center">
+      <div class="card bg-base-100 text-center">
         <div class="card-body">
           <h3 class="card-title justify-center text-campaign-accent">
             <i class="ph ph-books" aria-hidden="true"></i> Sessions de Campagnes
@@ -297,7 +297,7 @@ const gameLists = computed(() => {
           </p>
         </div>
       </div>
-      <div class="card bg-base-100 shadow-md text-center">
+      <div class="card bg-base-100 text-center">
         <div class="card-body">
           <h3 class="card-title justify-center text-primary">
             <i class="ph ph-chart-bar" aria-hidden="true"></i> Total
@@ -308,7 +308,7 @@ const gameLists = computed(() => {
     </div>
 
     <div v-if="gameLists" class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-      <section v-for="list in gameLists" :key="list.title" class="card bg-base-100 shadow-md">
+      <section v-for="list in gameLists" :key="list.title" class="card bg-base-100">
         <div class="card-body">
           <h3 class="card-title" :class="list.accent">
             <i class="ph" :class="list.icon" aria-hidden="true"></i> {{ list.title }}
@@ -348,7 +348,7 @@ const gameLists = computed(() => {
       </section>
     </div>
 
-    <section class="card bg-base-100 shadow-md">
+    <section class="card bg-base-100">
       <div class="card-body">
         <h3 id="gm-leaderboard" class="card-title justify-center">
           <i class="ph ph-trophy" aria-hidden="true"></i> Classement des MJs

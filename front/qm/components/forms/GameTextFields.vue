@@ -20,7 +20,7 @@ defineExpose({ focusDescription: () => description.value?.focus() });
 </script>
 
 <template>
-  <div class="card bg-base-100 shadow-md" data-tour="post-description">
+  <div class="card bg-base-100" data-tour="post-description">
     <div class="card-body p-4 space-y-3">
       <div class="flex flex-col gap-1">
         <label id="game_description_label" :class="LABEL" @click="description?.focus()">Description du scénario</label>

@@ -111,7 +111,7 @@ async function confirm(): Promise<void> {
 
 <template>
   <!-- Not overflow-hidden: the avatar tooltips must overlap the card's edges. -->
-  <section id="playerListCard" class="card bg-base-100 shadow-md" aria-labelledby="roster-heading">
+  <section id="playerListCard" class="card bg-base-100" aria-labelledby="roster-heading">
     <div class="card-body p-0">
       <div class="bg-base-200 rounded-t-box p-4 text-center">
         <h2 id="roster-heading">

@@ -10,7 +10,7 @@ const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 
 <template>
   <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-    <div class="card bg-base-100 shadow-md" data-tour="post-restriction">
+    <div class="card bg-base-100" data-tour="post-restriction">
       <div class="card-body p-4 space-y-3">
         <fieldset>
           <legend :class="LABEL">Avertissement</legend>
@@ -37,7 +37,7 @@ const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
       </div>
     </div>
 
-    <div class="card bg-base-100 shadow-md" data-tour="post-classification">
+    <div class="card bg-base-100" data-tour="post-classification">
       <div class="card-body p-4">
         <fieldset>
           <legend :class="LABEL">Classification</legend>
@@ -64,7 +64,7 @@ const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
       </div>
     </div>
 
-    <div class="card bg-base-100 shadow-md" data-tour="post-ambience">
+    <div class="card bg-base-100" data-tour="post-ambience">
       <div class="card-body p-4">
         <AmbienceToggles v-model="values.ambience" />
       </div>

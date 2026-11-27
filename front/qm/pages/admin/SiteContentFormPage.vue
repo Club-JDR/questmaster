@@ -225,7 +225,7 @@ async function submit(): Promise<void> {
       >
     </div>
     <form id="content-form" class="grid gap-4 xl:grid-cols-3" @submit.prevent="submit">
-      <div class="card bg-base-100 shadow-md xl:col-span-2">
+      <div class="card bg-base-100 xl:col-span-2">
         <div class="card-body space-y-3">
           <div class="flex flex-col gap-1">
             <label for="title" :class="LABEL"
@@ -271,7 +271,7 @@ async function submit(): Promise<void> {
       </div>
 
       <div class="flex flex-col gap-4">
-        <div class="card bg-base-100 shadow-md">
+        <div class="card bg-base-100">
           <div class="card-body space-y-3">
             <h2 class="card-title text-lg">Publication</h2>
             <div class="flex flex-col gap-1">
@@ -347,7 +347,7 @@ async function submit(): Promise<void> {
           </div>
         </div>
 
-        <div class="card bg-base-100 shadow-md">
+        <div class="card bg-base-100">
           <div class="card-body space-y-3">
             <h2 class="card-title text-lg">Référencement</h2>
             <div class="flex flex-col gap-1">

@@ -37,7 +37,7 @@ const hasClassification = computed(() => Object.keys(classification.value).lengt
 </script>
 
 <template>
-  <div class="card bg-base-100 shadow-md overflow-hidden">
+  <div class="card bg-base-100 overflow-hidden">
     <div class="card-body p-4">
       <h2 class="sr-only">Description</h2>
       <!-- Sanitized server-side (core/web/markdown.py). -->

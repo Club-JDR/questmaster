@@ -91,7 +91,7 @@ watch(deletion.status, (status) => {
     <p v-if="page.data.value.deleted" class="mb-4">
       Ce compte a été supprimé ; ses infractions sont conservées.
     </p>
-    <div v-else class="card bg-base-100 shadow-md mb-6 max-w-xl">
+    <div v-else class="card bg-base-100 mb-6 max-w-xl">
       <form id="new-infraction" class="card-body space-y-3" @submit.prevent="create">
         <h2 class="card-title text-base">
           <i class="ph ph-plus-circle" aria-hidden="true"></i> Nouvelle infraction

@@ -36,7 +36,7 @@ watch([search, page], () => void events.load());
     failed="Impossible de charger l'audit des annonces."
   />
   <template v-if="events.data.value">
-    <div class="card bg-base-100 shadow-md overflow-x-auto">
+    <div class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra table-sm">
         <thead>
           <tr>

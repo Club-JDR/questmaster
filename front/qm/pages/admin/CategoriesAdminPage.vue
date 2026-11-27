@@ -129,7 +129,7 @@ async function saveSettings(): Promise<void> {
     failed="Impossible de charger les catégories."
   />
   <template v-if="categories.data.value">
-    <div class="card bg-base-100 shadow-md overflow-x-auto">
+    <div class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra">
         <thead>
           <tr>
@@ -181,7 +181,7 @@ async function saveSettings(): Promise<void> {
     <AdminPager :page="shown.page" :pages="shown.pages" :total="shown.total" label="Pages des catégories" />
   </template>
 
-  <section class="card bg-base-100 shadow-md mt-6" aria-labelledby="category-settings">
+  <section class="card bg-base-100 mt-6" aria-labelledby="category-settings">
     <form id="category-settings-form" class="card-body space-y-4" @submit.prevent="saveSettings">
       <h2 id="category-settings" class="font-semibold text-base flex items-center gap-2">
         <i class="ph ph-gear" aria-hidden="true"></i> Paramètres des catégories

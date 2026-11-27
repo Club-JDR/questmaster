@@ -95,7 +95,7 @@ async function remove(): Promise<void> {
   <template v-if="media.data.value">
     <AdminActionStatus :status="outcome" />
     <div class="grid gap-4 lg:grid-cols-2">
-      <div class="card bg-base-100 shadow-md">
+      <div class="card bg-base-100">
         <div class="card-body">
           <img
             v-if="isImage"
@@ -130,7 +130,7 @@ async function remove(): Promise<void> {
       </div>
 
       <div class="flex flex-col gap-4">
-        <div class="card bg-base-100 shadow-md">
+        <div class="card bg-base-100">
           <form id="description-form" class="card-body space-y-3" @submit.prevent="save">
             <h2 class="card-title text-lg">Description</h2>
             <div class="flex flex-col gap-1">
@@ -146,7 +146,7 @@ async function remove(): Promise<void> {
             </div>
           </form>
         </div>
-        <div class="card bg-base-100 shadow-md">
+        <div class="card bg-base-100">
           <div class="card-body">
             <h2 class="card-title text-lg">Supprimer</h2>
             <p v-if="media.data.value.references" class="text-sm">

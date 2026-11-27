@@ -99,7 +99,7 @@ async function submit(): Promise<void> {
       </span>
     </div>
     <div class="grid gap-4 lg:grid-cols-2 items-start">
-      <div class="card bg-base-100 shadow-md">
+      <div class="card bg-base-100">
         <form id="compose-form" class="card-body space-y-3" @submit.prevent="submit">
           <div class="flex flex-col gap-1">
             <label for="channel" :class="LABEL">Salon</label>
@@ -219,7 +219,7 @@ async function submit(): Promise<void> {
         </form>
       </div>
 
-      <div class="card bg-base-100 shadow-md lg:sticky lg:top-4">
+      <div class="card bg-base-100 lg:sticky lg:top-4">
         <div class="card-body">
           <h2 class="font-semibold text-base mb-1">Aperçu</h2>
           <div class="rounded-box bg-base-200 p-4 space-y-2 text-sm" aria-hidden="true">

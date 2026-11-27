@@ -41,7 +41,7 @@ const gmLines = computed(() => systemStatsLines(props.game.system_stats.gm));
 </script>
 
 <template>
-  <section class="relative rounded-2xl overflow-hidden mt-4 mb-4 shadow-2xl" data-tour="game-hero">
+  <section class="hero-rim relative rounded-2xl overflow-hidden mt-4 mb-4 shadow-2xl" data-tour="game-hero">
     <!-- Decorative: the name is the heading below. -->
     <img
       :src="image"
@@ -104,7 +104,7 @@ const gmLines = computed(() => systemStatsLines(props.game.system_stats.gm));
         </h1>
       </div>
 
-      <div class="bg-black/75 backdrop-blur-sm px-4 sm:px-6 py-3">
+      <div class="hero-glass px-4 sm:px-6 py-3">
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
           <!-- DaisyUI shows a tooltip when a descendant has :focus-visible, so the
                tabindex sits on the inner element, not on .tooltip itself. -->

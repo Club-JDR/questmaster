@@ -37,7 +37,7 @@ const ACTION = "btn btn-ghost btn-xs";
   <AdminSearchBar placeholder="Rechercher par ID, nom ou pseudo…" />
   <LoadStatus :state="users.state.value" :skeleton="users.data.value ? undefined : 'table'" loading="Chargement des utilisateurs…" failed="Impossible de charger les utilisateurs." />
   <template v-if="users.data.value">
-    <div class="card bg-base-100 shadow-md overflow-x-auto">
+    <div class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra">
         <thead>
           <tr>

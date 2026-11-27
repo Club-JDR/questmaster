@@ -23,7 +23,7 @@ watch(
   <section
     data-theme="nuit"
     aria-label="Édition de l'annonce"
-    class="edit-bar sticky top-24 z-30 mb-4 rounded-xl bg-base-100 text-base-content shadow-xl px-4 py-3"
+    class="edit-bar sticky top-24 z-30 mb-4 rounded-box bg-base-100 text-base-content px-4 py-3"
     @keydown.esc="leaving && emit('stay')"
   >
     <div class="flex flex-wrap items-center gap-2">

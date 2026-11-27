@@ -19,7 +19,7 @@ function action(event: GameEvent) {
 </script>
 
 <template>
-  <section id="event-list" class="card bg-base-100 shadow-md" aria-labelledby="activity-heading">
+  <section id="event-list" class="card bg-base-100" aria-labelledby="activity-heading">
     <div class="card-body p-4">
       <h2
         id="activity-heading"
