@@ -12,6 +12,8 @@ from core.models.base import SerializableMixin
 DISCORD_TASK_STATUSES = ("pending", "done", "failed", "cancelled")
 #: Task type of a publish's Discord work (role, channel, pinned details, announcement).
 SETUP_GAME_RESOURCES_TASK = "setup_game_resources"
+#: Task type of the admins' channel alert about dead-lettered tasks.
+FAILED_TASKS_ALERT_TASK = "alert_failed_tasks"
 
 
 def _utcnow() -> datetime:

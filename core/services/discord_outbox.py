@@ -22,11 +22,11 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
-from config.constants import PLAYER_ROLE_PERMISSION
+from config.constants import EMBED_COLOR_RED, PLAYER_ROLE_PERMISSION, SITE_BASE_URL
 from core.exceptions import DiscordAPIError, NotFoundError, ValidationError
 from core.extensions import db
 from core.models import DiscordTask, Game
-from core.models.discord_task import SETUP_GAME_RESOURCES_TASK
+from core.models.discord_task import FAILED_TASKS_ALERT_TASK, SETUP_GAME_RESOURCES_TASK
 from core.repositories.base import Pagination
 from core.repositories.discord_task import DiscordTaskRepository
 from core.utils.timezone import now_utc
@@ -62,6 +62,8 @@ _CHANNEL_EMBEDS = frozenset(
 )
 #: Keyword arguments a ``game_embed`` task may carry to ``send_game_embed``.
 _EMBED_KWARGS = ("player", "start", "end", "old_start", "old_end")
+#: Characters of a failed task's error quoted in the admins' alert.
+_ALERT_ERROR_LENGTH = 300
 #: Saves a resumable task's progress and commits (``None``: commit the game row only).
 Checkpoint = Callable[[dict | None], None]
 
@@ -293,6 +295,50 @@ def _setup_game_resources(discord: DiscordService, payload: dict, checkpoint: Ch
         logger.info(f"Announcement {game.msg_id} posted for game {game.id}")
 
 
+def _failed_tasks_embed(count: int, task: DiscordTask | None) -> dict:
+    """Embed telling the admins how many tasks are dead-lettered, quoting the latest."""
+    if count == 1:
+        summary = "**1 tâche Discord en échec** attend un·e admin : la relancer ou l'abandonner."
+    else:
+        summary = (
+            f"**{count} tâches Discord en échec** attendent un·e admin : "
+            "les relancer ou les abandonner."
+        )
+    lines = [summary]
+    if task is not None and task.status == "failed":
+        game = db.session.get(Game, task.game_id) if task.game_id else None
+        about = f" (annonce `{game.slug}`)" if game else ""
+        error = (task.last_error or "")[:_ALERT_ERROR_LENGTH]
+        lines.append(f"Dernière : `{task.task_type}`{about}\n> {error}")
+    lines.append(f"{SITE_BASE_URL}/admin/discord/tasks/?status=failed")
+    return {
+        "title": "Tâches Discord en échec",
+        "color": EMBED_COLOR_RED,
+        "description": "\n".join(lines),
+    }
+
+
+def _alert_failed_tasks(discord: DiscordService, payload: dict) -> None:
+    """Post the dead-lettered tasks' count, as of now, to the admins' channel.
+
+    One alert waits at a time (see ``_enqueue_failed_alert``): it reports every
+    failure since it was queued, and nothing once an admin has dealt with them.
+    """
+    from core.services.setting import SettingsService
+
+    channel_id = SettingsService().get("ADMIN_CHANNEL_ID")
+    if not channel_id:
+        logger.warning("No admin channel configured; failed Discord tasks alert skipped")
+        return
+    count = DiscordTaskRepository().count_by_status().get("failed", 0)
+    if not count:
+        logger.info("No failed Discord task left; alert skipped")
+        return
+    task = db.session.get(DiscordTask, payload["task_id"])
+    discord.send_embed(_failed_tasks_embed(count, task), channel_id)
+    logger.info(f"Admins alerted about {count} failed Discord task(s)")
+
+
 #: Executors: ``(discord, payload)``, plus a ``checkpoint`` for the resumable ones.
 TASK_REGISTRY: dict[str, Callable[..., None]] = {
     "grant_game_access": _grant_game_access,
@@ -304,6 +350,7 @@ TASK_REGISTRY: dict[str, Callable[..., None]] = {
     "delete_role": _delete_role,
     "delete_message": _delete_message,
     SETUP_GAME_RESOURCES_TASK: _setup_game_resources,
+    FAILED_TASKS_ALERT_TASK: _alert_failed_tasks,
 }
 #: Task types whose executor also takes a ``checkpoint`` (multi-step, resumable).
 _RESUMABLE_TASKS = frozenset({SETUP_GAME_RESOURCES_TASK})
@@ -588,6 +635,7 @@ class DiscordOutboxService:
                 f"Discord task {task.id} ({task.task_type}, game {task.game_id}) failed "
                 f"permanently after {task.attempts} attempt(s): {task.last_error}"
             )
+            self._enqueue_failed_alert(task)
             return
         task.next_attempt_at = now_utc() + _backoff(task.attempts)
         logger.warning(
@@ -596,6 +644,20 @@ class DiscordOutboxService:
             f"{task.last_error}",
             exc_info=not isinstance(exc, DiscordAPIError),
         )
+
+    def _enqueue_failed_alert(self, task: DiscordTask) -> None:
+        """Queue the admins' alert about a dead letter, in its transaction (no commit).
+
+        Skipped when an alert is already waiting (it will count this one too), and
+        for a failed alert itself, so a broken admin channel cannot loop.
+
+        Args:
+            task: Task just dead-lettered.
+        """
+        if task.task_type == FAILED_TASKS_ALERT_TASK:
+            return
+        if not self.repo.has_pending(FAILED_TASKS_ALERT_TASK):
+            self.enqueue(FAILED_TASKS_ALERT_TASK, {"task_id": task.id})
 
     # -- Retention + admin ----------------------------------------------------
 

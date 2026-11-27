@@ -83,6 +83,19 @@ class DiscordTaskRepository(BaseRepository[DiscordTask]):
             .one_or_none()
         )
 
+    def has_pending(self, task_type: str) -> bool:
+        """Whether a task of a given type is waiting to run.
+
+        Args:
+            task_type: Task type to look for.
+
+        Returns:
+            True if a pending task of that type exists.
+        """
+        return self.session.query(
+            exists().where(DiscordTask.task_type == task_type, DiscordTask.status == "pending")
+        ).scalar()
+
     def lock(self, task_id: int) -> DiscordTask | None:
         """Lock a task row (``FOR UPDATE``) in the current transaction.
 

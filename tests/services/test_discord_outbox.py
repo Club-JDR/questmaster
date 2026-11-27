@@ -15,6 +15,7 @@ from core.exceptions import (
 )
 from core.extensions import db
 from core.models import DiscordTask
+from core.models.discord_task import FAILED_TASKS_ALERT_TASK
 from core.repositories.discord_task import DiscordTaskRepository
 from core.services.discord_outbox import (
     GM_SETUP_RETRIES,
@@ -685,3 +686,108 @@ class TestAsyncPublish:
 
     def test_discord_sync_is_none_for_a_draft(self, db_session, publish_service, sample_game):
         assert publish_service.discord_sync(sample_game) is None
+
+
+@pytest.fixture
+def admin_channel():
+    """The admins' channel the dead-letter alert is posted to."""
+    with patch("core.services.setting.SettingsService.get", return_value="admin_chan"):
+        yield "admin_chan"
+
+
+def _dead_letter(db_session, outbox, mock_discord, game):
+    """Enqueue an embed that Discord rejects for good, and drain it."""
+    mock_discord.send_game_embed.side_effect = DiscordAPIError("Missing Permissions", 403)
+    task = outbox.enqueue_game_embed(game, "add-session", start="a", end="b")
+    db_session.commit()
+    outbox.drain()
+    return task
+
+
+def _alerts():
+    return db.session.query(DiscordTask).filter_by(task_type=FAILED_TASKS_ALERT_TASK).all()
+
+
+class TestFailedTasksAlert:
+    def test_a_dead_letter_alerts_the_admins_channel(
+        self, db_session, outbox, mock_discord, open_game, admin_channel
+    ):
+        _dead_letter(db_session, outbox, mock_discord, open_game)
+
+        embed, channel = mock_discord.send_embed.call_args.args
+        assert channel == admin_channel
+        assert "1 tâche Discord en échec" in embed["description"]
+        assert open_game.slug in embed["description"]
+        assert "Missing Permissions" in embed["description"]
+        assert [alert.status for alert in _alerts()] == ["done"]
+
+    def test_failures_while_an_alert_waits_share_it(
+        self, db_session, outbox, mock_discord, open_game, admin_channel
+    ):
+        mock_discord.send_game_embed.side_effect = DiscordAPIError("Missing Permissions", 403)
+        for _ in range(3):
+            outbox.enqueue_game_embed(open_game, "add-session", start="a", end="b")
+        db_session.commit()
+
+        outbox.drain()
+
+        assert len(_alerts()) == 1
+        mock_discord.send_embed.assert_called_once()
+        assert (
+            "3 tâches Discord en échec" in mock_discord.send_embed.call_args.args[0]["description"]
+        )
+
+    def test_a_retried_failure_does_not_alert(
+        self, db_session, outbox, mock_discord, open_game, admin_channel
+    ):
+        mock_discord.send_game_embed.side_effect = DiscordAPIError("Bad gateway", 502)
+        outbox.enqueue_game_embed(open_game, "add-session", start="a", end="b")
+        db_session.commit()
+
+        outbox.drain()
+
+        assert _alerts() == []
+
+    def test_the_alert_rides_the_dead_letter_transaction(
+        self, db_session, outbox, mock_discord, open_game, admin_channel
+    ):
+        task = outbox.enqueue_game_embed(open_game, "add-session", start="a", end="b")
+        task.attempts = MAX_ATTEMPTS - 1
+        db_session.commit()
+        mock_discord.send_game_embed.side_effect = DiscordAPIError("Bad gateway", 502)
+
+        outbox.drain(batch_size=1)
+
+        db_session.refresh(task)
+        assert task.status == "failed"
+        assert [alert.payload for alert in _alerts()] == [{"task_id": task.id}]
+
+    def test_a_failed_alert_does_not_alert_about_itself(
+        self, db_session, outbox, mock_discord, open_game, admin_channel
+    ):
+        mock_discord.send_embed.side_effect = DiscordAPIError("Unknown Channel", 404)
+
+        _dead_letter(db_session, outbox, mock_discord, open_game)
+        outbox.drain()
+
+        assert [alert.status for alert in _alerts()] == ["failed"]
+
+    def test_nothing_is_sent_once_the_failures_are_dealt_with(
+        self, db_session, outbox, mock_discord, open_game, admin_channel
+    ):
+        task = _dead_letter(db_session, outbox, mock_discord, open_game)
+        mock_discord.send_embed.reset_mock()
+        outbox.cancel(task.id)
+        DiscordOutboxService().enqueue(FAILED_TASKS_ALERT_TASK, {"task_id": task.id})
+        db_session.commit()
+
+        outbox.drain()
+
+        mock_discord.send_embed.assert_not_called()
+
+    def test_no_admin_channel_skips_the_alert(self, db_session, outbox, mock_discord, open_game):
+        with patch("core.services.setting.SettingsService.get", return_value=None):
+            _dead_letter(db_session, outbox, mock_discord, open_game)
+
+        mock_discord.send_embed.assert_not_called()
+        assert [alert.status for alert in _alerts()] == ["done"]

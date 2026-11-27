@@ -47,6 +47,7 @@ const TASK_TYPE_LABELS: Record<string, string> = {
   delete_role: "Suppression du rôle",
   delete_message: "Suppression de l'annonce",
   setup_game_resources: "Publication (rôle, salon, annonce)",
+  alert_failed_tasks: "Alerte aux admins (tâches en échec)",
 };
 const EMBED_TYPE_LABELS: Record<string, string> = {
   annonce: "mise à jour de l'annonce",

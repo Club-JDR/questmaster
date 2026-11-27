@@ -248,6 +248,12 @@ leaves no task, and a committed one is always eventually pushed to Discord.
   grants and channel messages of that game wait for it, since they need its channel. Fix the
   cause, then **Réessayer** (back in the queue, attempts reset; a publication resumes from the
   last step it completed) or **Abandonner** it.
+- **Alert.** A dead letter also posts a message to the admin channel (setting
+  `ADMIN_CHANNEL_ID`): how many tasks are in **Échec**, the latest one and its error, and a link
+  to this page filtered on them. It goes through the queue itself (task **Alerte aux admins**),
+  so it is retried like the others; one alert waits at a time and counts every failure since it
+  was queued, and nothing is sent if they were all dealt with before it ran. A failed alert
+  raises no alert.
 - **Retry by the GM.** The GM (or an admin) can also press **Réessayer** on the page of a game
   whose publication failed, unless the GM is blocked from posting or the game is archived. It
   resumes from the last completed step, with limits: one attempt each time (a new failure is
