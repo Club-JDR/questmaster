@@ -10,6 +10,8 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
+from flask import Flask
+
 from config.constants import (
     ALERT_MESSAGE_MAX_LENGTH,
     DISCORD_MESSAGE_MAX_LENGTH,
@@ -197,7 +199,7 @@ class DiscordCommandService:
             return MSG_NOT_A_GAME_CHANNEL
         return self._game_summary(game)
 
-    def dispatch_async(self, app, payload: dict) -> None:
+    def dispatch_async(self, app: Flask, payload: dict) -> None:
         """Queue a mutating command onto the bounded worker pool, then follow up.
 
         Args:

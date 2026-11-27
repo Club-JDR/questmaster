@@ -35,11 +35,24 @@ Services:
 | `UserService` | [`UserRepository`](repositories.md#core.repositories.UserRepository) | [`User`](models.md#core.models.User) | User retrieval, creation, Discord profile initialization, per-user game-form defaults, and admin [view-as](../admin.md#view-as-user-impersonation) target validation |
 | `VttService` | [`VttRepository`](repositories.md#core.repositories.VttRepository) | [`Vtt`](models.md#core.models.Vtt) | Virtual tabletop CRUD with cache invalidation |
 | `SettingsService` | [`SettingRepository`](repositories.md#core.repositories.SettingRepository) | [`AppSetting`](models.md#core.models.AppSetting) | Runtime config overrides (DB → env), the managed postable-channel list, and fully DB-managed operational settings (dashboard sizes, page size, role/category auto-provisioning thresholds, direct-permissions mode) |
+| `ApiAuthService` | [`ApiRefreshTokenRepository`](repositories.md#core.repositories.ApiRefreshTokenRepository) | [`ApiRefreshToken`](models.md#core.models.ApiRefreshToken) | The API's browser sessions: server-side Discord login (authorization code flow, player role required), opaque rotating refresh tokens with reuse detection, admin view-as, revocation and pruning |
 | `AppLogService` | [`AppLogRepository`](repositories.md#core.repositories.AppLogRepository) | [`AppLog`](models.md#core.models.AppLog) | Browse (paginated/filtered) and prune persisted application logs for the admin log viewer |
 | `ModerationService` | [`InfractionRepository`](repositories.md#core.repositories.InfractionRepository) | [`Infraction`](models.md#core.models.Infraction) | Record, edit, delete and list moderation entries (admin `/admin/infractions/` and the `/avertir` slash command) |
 | `ContentService` | [`PageRepository`](repositories.md#core.repositories.PageRepository), [`PostRepository`](repositories.md#core.repositories.PostRepository), [`RedirectRepository`](repositories.md#core.repositories.RedirectRepository) | [`Page`](models.md#core.models.Page), [`Post`](models.md#core.models.Post), [`Redirect`](models.md#core.models.Redirect) | Public site content: admin CRUD (slugs, publishing, one-level page tree, automatic redirects on moves) and the site's cached read side (menu, sitemap, redirects, previews) |
 | `MediaService` | [`MediaRepository`](repositories.md#core.repositories.MediaRepository) | [`Media`](models.md#core.models.Media) | Media library: content-checked uploads (images re-encoded to WebP variants, PDFs), descriptions, deletion of unreferenced files, and image-choice validation reused by systems, VTTs and site content |
 | `ShowcaseService` | [`GameRepository`](repositories.md#core.repositories.GameRepository), [`SystemRepository`](repositories.md#core.repositories.SystemRepository) | — | Read-only QuestMaster highlights for the public site home page (upcoming games, key figures, Discord counts and invite), cached |
+
+## Services outside the package exports
+
+These modules are imported by their path (`from core.services.rate_limit import ...`), not from
+`core.services`:
+
+| Module | Class | Description |
+| --- | --- | --- |
+| `discord_reconcile` | `DiscordReconcileService` | Daily safety net of the outbox: compares live games' players with their Discord channel access and **enqueues** the missing grants (job `reconcile_game_access`, `flask reconcile-game-access`) |
+| `live_updates` | `LiveUpdateService` | Live updates: ORM flush/commit listeners publish `{"game", "rev"}` on Redis once a change to a published game is committed (`queue_game_change` for a change outside the ORM); the `events` container streams them |
+| `member_purge` | `MemberPurgeService` | Deletes a member's data three years after their last activity (daily job, `flask purge-inactive-members`) or on request (`flask delete-member`); their games stay, attributed to a former member |
+| `rate_limit` | `RateLimitService` | Fixed-window limits counted in Redis, shared by every worker (auth endpoints, alerts, GM notifications, Discord setup retries); without Redis nothing is limited |
 
 ## Branching a campaign into a one-shot
 
@@ -77,4 +90,24 @@ announcement and the roster by hand ("One-shot ponctuel"). It composes
 ::: core.services
     options:
       show_root_heading: false
+      members_order: source
+
+::: core.services.discord_reconcile
+    options:
+      show_root_heading: true
+      members_order: source
+
+::: core.services.live_updates
+    options:
+      show_root_heading: true
+      members_order: source
+
+::: core.services.member_purge
+    options:
+      show_root_heading: true
+      members_order: source
+
+::: core.services.rate_limit
+    options:
+      show_root_heading: true
       members_order: source

@@ -165,7 +165,9 @@ class GameService:
                 stats_service.invalidate(user_id)
         StatsService.invalidate_club()
 
-    def list_paginated(self, page: int = 1, per_page: int = 25, search: str | None = None):
+    def list_paginated(
+        self, page: int = 1, per_page: int = 25, search: str | None = None
+    ) -> Pagination:
         """List games (all statuses) paginated, for the admin panel.
 
         Args:

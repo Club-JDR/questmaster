@@ -144,7 +144,7 @@ New logic should go in the **service layer**. API endpoints should stay thin.
 
 ### Browser end-to-end tests (Playwright)
 
-`e2e/` drives a real browser against the complete stack (Flask, PostgreSQL, Redis, built front) started with `docker-compose.e2e.yml`, an isolated project (`questmaster-e2e`: own containers and a fresh database, `front` on port 8100). It needs no Discord account: Discord is a fake (`e2e/fake_discord/`), and `flask e2e-seed` (only registered with `QM_E2E=1`, see `qm/e2e.py`) creates fixture users with primed role/profile caches and opens their API sessions. See [e2e/README.md](e2e/README.md).
+`e2e/` drives a real browser against the complete stack (Flask, PostgreSQL, Redis, built front) started with `docker-compose.e2e.yml`, an isolated project (`questmaster-e2e`: own containers and a fresh database, `front` on port 8100). It needs no Discord account: Discord is a fake (`e2e/fake_discord/`), and `flask e2e-seed` (only registered with `QM_E2E=1`, see `qm/e2e.py`) creates fixture users with primed role/profile caches and opens their API sessions. See [e2e/README.md](https://github.com/Club-JDR/questmaster/blob/main/e2e/README.md).
 
 ```sh
 docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build --wait front

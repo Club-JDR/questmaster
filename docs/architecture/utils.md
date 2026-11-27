@@ -17,6 +17,7 @@ The utils layer lives in `core/utils/` and provides **helper functions** shared 
 | `stats_period` | Statistics periods (`month`, `year`, `all`): `validate_period` for user input, `resolve_period` to the Europe/Paris calendar window and chart granularity |
 | `timezone` | The UTC ↔ Europe/Paris boundary (`to_utc`, `to_local`, wall-clock parsing) |
 | `discord_components` | Validate and build Discord link buttons |
+| `discord_invite` | Discord invite codes and links (`parse_invite_code`, `invite_url`) |
 
 ## Web helpers (`core/web/`)
 
@@ -26,12 +27,75 @@ Flask helpers:
 | --- | --- |
 | `app` | `create_base_app(__name__, upload_endpoints=...)`: the base of an app factory (settings, logging, trace ID, database, cache, upload size limit, ProxyFix); `set_request_profile_lookup(app, mode_for)`: how users loaded during a request resolve their Discord profile, never through Discord (`CACHED`: Redis only, every QuestMaster request; `OFF`: stored names) |
 | `markdown` | Render Markdown to sanitized HTML (`markdown-it-py` + `nh3`): a strict profile for member text, a richer one (HTML, images, tables, table of contents) for site content |
+| `refresh_cookie` | The API's refresh-token cookie (`HttpOnly`, `SameSite=Strict`, scoped to `/api/v1/auth/`, `__Secure-` prefixed when Secure): set, clear, name |
 
 ## API Reference
 
 ::: core.utils
     options:
       show_root_heading: false
+      members_order: source
+      members:
+        - get_app_version
+
+::: core.utils.dates
+    options:
+      show_root_heading: true
+      members_order: source
+
+::: core.utils.discord_components
+    options:
+      show_root_heading: true
+      members_order: source
+
+::: core.utils.discord_invite
+    options:
+      show_root_heading: true
+      members_order: source
+
+::: core.utils.form_parsers
+    options:
+      show_root_heading: true
+      members_order: source
+
+::: core.utils.game_embeds
+    options:
+      show_root_heading: true
+      members_order: source
+
+::: core.utils.game_form_defaults
+    options:
+      show_root_heading: true
+      members_order: source
+
+::: core.utils.logger
+    options:
+      show_root_heading: true
+      members_order: source
+
+::: core.utils.media
+    options:
+      show_root_heading: true
+      members_order: source
+
+::: core.utils.preview
+    options:
+      show_root_heading: true
+      members_order: source
+
+::: core.utils.scheduling
+    options:
+      show_root_heading: true
+      members_order: source
+
+::: core.utils.stats_period
+    options:
+      show_root_heading: true
+      members_order: source
+
+::: core.utils.timezone
+    options:
+      show_root_heading: true
       members_order: source
 
 ### Web helpers
@@ -46,6 +110,7 @@ Flask helpers:
       show_root_heading: true
       members_order: source
 
+::: core.web.refresh_cookie
     options:
       show_root_heading: true
       members_order: source

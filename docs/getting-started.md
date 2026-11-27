@@ -209,43 +209,9 @@ flask setup-test-db
 
 ## Deployment
 
-`TAG=<version> docker compose up -d` (without the two variables above) starts the production stack
-from the released images. One container per role, all on one version tag:
-
-| Container | Image | Role |
-| --- | --- | --- |
-| `front` | `ghcr.io/club-jdr/questmaster-front` | QuestMaster's pages (nginx, port 8080, static) |
-| `back` | `ghcr.io/club-jdr/questmaster` | The API (gunicorn, port 8000); runs the migrations at start |
-| `scheduler` | same as `back`, entrypoint `python scheduler_entrypoint.py` | Background jobs, Discord outbox |
-| `events` | same as `back`, entrypoint `uvicorn asgi_events:app` | Live game updates (server-sent events from Redis, port 8000, 64 MB) |
-| `site` | `ghcr.io/club-jdr/club-jdr-site` | The public site (Node, port 3000) |
-
-The reverse proxy terminates TLS and keeps one origin per site:
-
-- `questmaster.club-jdr.fr`: everything to `front`, which passes `/api/` and `/discord/` to `back`
-  (`API_UPSTREAM`, default `http://back:8000`), `/api/v1/events/` to `events` (`EVENTS_UPSTREAM`,
-  default `http://events:8000`). The proxy may send `/api/` and `/discord/` to `back` itself, never
-  `/api/v1/events/`: a long-lived stream, passed unbuffered (the vhost's own location for it), with
-  HTTP/2 on (browsers open 6 HTTP/1.1 connections per host, and each open tab streams on one).
-  It must pass the `Host`, set `X-Forwarded-Proto` and `X-Forwarded-For` (the client's address, for the
-  rate limits), and accept 10 MB bodies (media uploads). `QM_PROXY_HOPS` on `back` is the number of proxies
-  a request goes through: 2 by default (the proxy, then `front`), 1 if the proxy sends `/api/` to `back` itself.
-- `club-jdr.fr`: `/media/` from the media volume, everything else to `site`.
-
-`front` also reads `QM_VERSION` and `SITE_BASE_URL` (served to the browser as `/config.json`), and
-needs the Docker network's DNS to find `back`. Health checks: `/healthz` (`front`, `site`),
-`/api/v1/health/` (`back`), `/api/v1/events/health/` (`events`).
-
-Upgrading from 1.x:
-
-- register `https://questmaster.club-jdr.fr/api/v1/auth/discord/callback/` in the Discord
-  application's OAuth2 redirects (the former `/callback/` can go after the release);
-- `db` and `redis` are no longer published on the host (use `docker compose exec`); pgAdmin and the
-  tests are out of the production file: `docker compose up -d --remove-orphans`;
-- drop `DISCORD_REDIRECT_URI` from the environment;
-- rename the `app` service to `back` (or set `API_UPSTREAM` on `front` and `NUXT_API_BASE` on `site`);
-- add the `front` container and point the proxy at it; `back` answers 404 to every page;
-- members log in again once: the Flask session is gone.
+`TAG=<version> docker compose up -d` (without the two variables above) starts the production
+stack from the released images: see [Deployment](deployment.md) for the containers, the host
+proxy and each container's variables.
 
 ## Building the documentation locally
 
@@ -258,9 +224,9 @@ uv sync --extra docs
 Serve the documentation with live reload:
 
 ```sh
-mkdocs serve
+uv run mkdocs serve -a localhost:8002
 ```
 
-The site will be available at [http://127.0.0.1:8000](http://127.0.0.1:8000).
-
-_Note: the same port is used for the app. Either run them separately or change the port using `-a localhost:<port>`._
+The site will be available at <http://localhost:8002> (the default port, 8000, is the front's).
+Before pushing, build it as the CI does: `uv run mkdocs build --strict` fails on a broken link, a
+page missing from the nav or a docstring griffe cannot read.

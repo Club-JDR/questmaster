@@ -13,6 +13,7 @@ import json
 import logging
 import re
 import string
+from typing import Any
 
 from flask import current_app, g, has_app_context
 from sqlalchemy.exc import SQLAlchemyError
@@ -164,7 +165,7 @@ class SettingsService:
         if has_app_context():
             g.pop(_G_CACHE_KEY, None)
 
-    def get(self, key: str, default=None):
+    def get(self, key: str, default: Any = None) -> Any:
         """Resolve a configuration value: database override, then environment.
 
         Args:
@@ -598,7 +599,9 @@ class SettingsService:
         """
         return self._get_positive_int(DASHBOARD_AGENDA_LIMIT_KEY, DASHBOARD_AGENDA_LIMIT_DEFAULT)
 
-    def set_dashboard_agenda_limit(self, value, updated_by_id: str | None = None) -> None:
+    def set_dashboard_agenda_limit(
+        self, value: int | str, updated_by_id: str | None = None
+    ) -> None:
         """Set the number of upcoming sessions listed in the dashboard agenda.
 
         Args:
@@ -619,7 +622,7 @@ class SettingsService:
         """
         return self._get_positive_int(DASHBOARD_OPEN_LIMIT_KEY, DASHBOARD_OPEN_LIMIT_DEFAULT)
 
-    def set_dashboard_open_limit(self, value, updated_by_id: str | None = None) -> None:
+    def set_dashboard_open_limit(self, value: int | str, updated_by_id: str | None = None) -> None:
         """Set the number of open announcements previewed on the dashboard.
 
         Args:
@@ -639,7 +642,7 @@ class SettingsService:
         """
         return self._get_positive_int(GAMES_PER_PAGE_KEY, GAMES_PER_PAGE)
 
-    def set_games_per_page(self, value, updated_by_id: str | None = None) -> None:
+    def set_games_per_page(self, value: int | str, updated_by_id: str | None = None) -> None:
         """Set the number of game cards shown per page on the public card grid.
 
         Args:
@@ -662,7 +665,9 @@ class SettingsService:
             PROFILE_REFRESH_BATCH_SIZE_KEY, PROFILE_REFRESH_BATCH_SIZE_DEFAULT
         )
 
-    def set_profile_refresh_batch_size(self, value, updated_by_id: str | None = None) -> None:
+    def set_profile_refresh_batch_size(
+        self, value: int | str, updated_by_id: str | None = None
+    ) -> None:
         """Set the number of users the scheduler refreshes from Discord per run.
 
         Args:
@@ -685,7 +690,9 @@ class SettingsService:
             CATEGORY_AUTO_THRESHOLD_KEY, DISCORD_CATEGORY_AUTO_THRESHOLD_DEFAULT
         )
 
-    def set_category_auto_threshold(self, value, updated_by_id: str | None = None) -> None:
+    def set_category_auto_threshold(
+        self, value: int | str, updated_by_id: str | None = None
+    ) -> None:
         """Set the fill level at which a fresh Discord category is auto-provisioned.
 
         Args:
@@ -699,7 +706,7 @@ class SettingsService:
 
     def update_category_settings(
         self,
-        auto_threshold=None,
+        auto_threshold: int | str | None = None,
         name_templates: dict[str, str] | None = None,
         updated_by_id: str | None = None,
     ) -> None:

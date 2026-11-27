@@ -8,6 +8,9 @@ on:
       - "mkdocs.yml"
       - "core/**"
       - "qm/**"
+      # Included pages (include-markdown).
+      - "CONTRIBUTING.md"
+      - "front/vitrine/README.md"
 
   workflow_dispatch:
 
@@ -30,4 +33,5 @@ jobs:
         run: uv sync --frozen --no-build --no-install-project --extra docs
 
       - name: Build and deploy
-        run: uv run --no-sync mkdocs gh-deploy --force
+        # --strict: a broken link, a missing page or an unreadable docstring fails the job.
+        run: uv run --no-sync mkdocs gh-deploy --force --strict

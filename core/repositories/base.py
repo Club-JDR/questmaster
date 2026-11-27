@@ -3,6 +3,7 @@
 import math
 
 from sqlalchemy import String, cast, inspect, or_
+from sqlalchemy.orm import Query
 
 from core.exceptions import NotFoundError
 from core.extensions import db
@@ -75,7 +76,7 @@ class BaseRepository[T]:
     def __init__(self, session=None):
         self.session = session or db.session
 
-    def base_query(self):
+    def base_query(self) -> Query:
         """Return the base query used for listing and pagination.
 
         Subclasses override this to apply default ordering or joins.
@@ -85,7 +86,7 @@ class BaseRepository[T]:
         """
         return self.session.query(self.model_class)
 
-    def apply_search(self, query, search: str | None):
+    def apply_search(self, query: Query, search: str | None) -> Query:
         """Apply a case-insensitive search filter over ``search_columns``.
 
         Args:

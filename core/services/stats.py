@@ -30,7 +30,7 @@ from config.constants import (
     STATS_TOP_GLOBAL,
 )
 from core.extensions import cache, db
-from core.models import User
+from core.models import Game, User
 from core.repositories.game import GameRepository
 from core.repositories.system import SystemRepository
 from core.repositories.trophy import TrophyRepository
@@ -198,7 +198,7 @@ class StatsService:
         except Exception as exc:  # noqa: BLE001 - best-effort cache invalidation
             logger.warning("Failed to invalidate club stats: %s", exc)
 
-    def invalidate_for_game(self, game) -> None:
+    def invalidate_for_game(self, game: Game) -> None:
         """Invalidate the cached stats of everyone involved in a game (GM + players).
 
         Args:

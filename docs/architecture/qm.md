@@ -1,0 +1,108 @@
+# QuestMaster app (`qm/`)
+
+`qm/` is the Flask app built on `core/`: the REST API, the Discord interactions endpoint, the
+scheduler and the CLI. It serves no page, no template and no static file; the pages are the Vue
+front ([Fronts](fronts.md)). `core/` never imports from it.
+
+| Module | Role |
+| --- | --- |
+| `__init__.py` | `create_app()`: the base app (`core.web.app.create_base_app`), CLI commands, the Discord bot client, the blueprints; starts the scheduler when `QM_RUN_SCHEDULER=1` |
+| `api/` | The REST API, `/api/v1/` |
+| `discord_interactions.py` | `POST /discord/interactions`, the slash commands: [Discord Bot](../discord-bot.md) |
+| `scheduler.py` | The background jobs (below) |
+| `cli.py` | The `flask` commands and the slash command definitions: [CLI](cli.md) |
+| `e2e.py` | Fixtures of the browser tests (`flask e2e-seed`…), registered only with `QM_E2E=1` |
+
+Entry points at the repository root: `wsgi_qm.py` (gunicorn, the `back` container) and
+`scheduler_entrypoint.py` (the `scheduler` container).
+
+## The REST API (`qm/api/`)
+
+`create_api_blueprint()` mounts one blueprint per area under `/api/v1/` (each listed in
+`SUB_BLUEPRINTS`). Every path is documented in `docs/api/openapi.yml`, browsable in the
+[API Reference](../api/reference.md).
+
+| Module | Paths | Covers |
+| --- | --- | --- |
+| `health.py` | `/health/` | Health check of the container |
+| `auth.py` | `/auth/` | Discord login and callback, refresh, logout, admin view-as; the auth decorators |
+| `games.py` | `/games/` | Game list, search, read and CRUD, the form's starting values |
+| `game_page.py` | `/games/<slug>/page/`, `alert/`, `notify/` | The game page's public read model, the report, the GM's notification, the roster carry-over |
+| `lifecycle.py` | `/games/<slug>/publish/`… | Publish, close, reopen, archive, retry a failed Discord setup, trophy corrections |
+| `registrations.py` | `/games/<slug>/register/`… | Sign up, leave, follow as a spectator, manage the roster |
+| `sessions.py` | `/games/<slug>/sessions/` | Session writes |
+| `dashboard.py` | `/dashboard/open-games/`, `/users/me/dashboard/` | The landing page |
+| `users.py` | `/users/` | Profiles, search, my games, preferences, game-form defaults, guided-tour hints |
+| `stats.py`, `leaderboards.py` | `/stats/`, `/calendar/events/`, `/leaderboards/` | Read-only figures, calendar, badge leaderboards |
+| `reference_data.py` | `/systems/`, `/vtts/`, `/special-events/` | Reference data (read and admin) |
+| `trophies.py`, `moderation.py` | `/trophies/`, `/infractions/` | Badges and moderation (admin) |
+| `discord_messages.py`, `discord_admin.py` | `/discord/` | Admin Discord messages, game categories, the outbox queue |
+| `settings.py`, `permissions.py` | `/settings/`, `/permissions/` | Runtime settings and cache, RBAC grants (admin) |
+| `audit.py` | `/app-logs/`, `/game-events/` | Application logs and the games' audit trail (admin) |
+| `admin_games.py` | `/admin/games/` | The raw games editor (admin) |
+| `site.py`, `media.py` | `/site/`, `/media/` | Public site CMS and the media library (admin) |
+| `public_site.py` | `/public/` | The public site's anonymous, read-only API |
+
+Shared helpers:
+
+| Module | What |
+| --- | --- |
+| `auth.py` | `api_login_required`, `api_login_optional` (public pages), `api_admin_required`, `api_permission_required("key")`, `api_any_permission_required(...)`; the caller ends up in `g.current_user` / `g.api_user`, with live roles. A write also needs the Discord player role at the time |
+| `access.py` | Checks on an already loaded game and user (`ensure_game_editor`…) |
+| `schemas.py` | Marshmallow schemas of the request bodies, `load_json_body` |
+| `pagination.py` | `?page=&per_page=` parsing and the paginated envelope |
+| `errors.py` | App-wide JSON errors |
+
+### Errors
+
+Every error, a route that does not exist included, answers the same envelope:
+
+```json
+{"error": "Game is full", "code": "GAME_FULL", "details": {"game_id": 12}}
+```
+
+A domain exception (`core.exceptions`) brings its own HTTP status and `code`: `NOT_FOUND`,
+`UNAUTHORIZED`, `VALIDATION_ERROR`, `RATE_LIMITED`, `GAME_FULL`, `GAME_CLOSED`,
+`DUPLICATE_REGISTRATION`, `SESSION_CONFLICT`, `RESOURCE_IN_USE`… (see
+[Exceptions](exceptions.md)). Database and Discord failures become `DATABASE_ERROR` (500) and
+`DISCORD_API_ERROR` (502), constraint violations `CONFLICT` (409). The message is English and
+meant for logs; the front picks its French wording from the `code`.
+
+### Adding an endpoint
+
+1. The logic goes in a service; the endpoint parses, checks access, calls it and serialises.
+2. Its path goes in `docs/api/openapi.yml` in the same commit, with precise response schemas and
+   an `example` on each component schema: `tests/api/test_openapi_spec.py` fails on a route
+   missing from the spec, a documented path that no longer exists, or a dangling `$ref`.
+3. `npm run front:types` regenerates `front/shared/api/schema.d.ts`; commit it.
+4. A public page's endpoints use `api_login_optional` (documented
+   `security: [{}, {bearerAuth: []}]`) and expose users through `User.to_public_dict()` only.
+
+## Scheduler (`qm/scheduler.py`)
+
+APScheduler in the `scheduler` container (`QM_RUN_SCHEDULER=1` on exactly one process: two would
+run every job twice). One worker runs the jobs one at a time; the outbox drain has a worker of its
+own, so a slow job never delays it. Each job calls a service.
+
+| Job | Every | Does |
+| --- | --- | --- |
+| `drain_discord_outbox` | 5 s | Runs the due [Discord outbox](overview.md#the-discord-outbox) tasks |
+| `refresh_missing_profiles` | 60 s | Refreshes the Discord profiles a request found missing from Redis |
+| `refresh_user_profiles` | 5 min | Refreshes a random batch of active members' profiles |
+| `send_session_reminders` | 15 min | Enqueues the reminder of sessions starting within 24 hours |
+| `monitor_role_count` | 12 h | Switches to direct channel permissions when the guild nears its role limit |
+| `check_inactive_users` | 24 h | Checks whether inactive members came back |
+| `monitor_category_capacity` | 24 h | Reconciles category sizes, creates a category when one is nearly full |
+| `reconcile_game_access` | 24 h | Re-grants the channel access Discord lost track of (`DiscordReconcileService`) |
+| `prune_app_logs`, `prune_discord_tasks`, `prune_api_refresh_tokens` | 24 h | Retention of logs, finished tasks, expired refresh tokens |
+| `purge_inactive_members` | 24 h | Deletes the data of members inactive for three years (`MemberPurgeService`) |
+
+The daily jobs start at a random offset and drift by up to an hour, so they never line up.
+Without a scheduler (a local `flask run`), queued Discord actions wait: run
+`flask drain-discord-outbox`, or set `QM_RUN_SCHEDULER=1` on that one process.
+
+## Discord interactions (`qm/discord_interactions.py`)
+
+The `/discord/interactions` blueprint checks Discord's Ed25519 signature, answers read-only
+commands inline and runs the others in the background, through `DiscordCommandService` and the
+same services as the API. Details, setup and the commands: [Discord Bot](../discord-bot.md).

@@ -107,7 +107,7 @@ class MediaService:
         return self.repo.count_references(media_id)
 
     def resolve_image(
-        self, media_id, field: str = "icon_media_id"
+        self, media_id: int | str | None, field: str = "icon_media_id"
     ) -> tuple[int | None, str | None]:
         """Validate an optional image reference and return its public URL.
 

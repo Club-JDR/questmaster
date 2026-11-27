@@ -29,6 +29,7 @@ Models define:
 | `DiscordMessage` | A message (content, embeds and/or link buttons) sent to Discord from the admin panel |
 | `DiscordTask` | A Discord action waiting in (or done by) the transactional outbox: type, JSON payload of stable ids, game, status, attempts, next attempt, last error |
 | `PermissionGrant` | An RBAC grant: one capability granted to a Discord role or an individual user |
+| `ApiRefreshToken` | One refresh token of an API browser session: only its SHA-256 hash is stored, rotated on each use within its login `family_id` (reuse revokes the family), `impersonator_id` while an admin views as a member |
 | `AppLog` | A persisted application log record written by the database log handler |
 | `Infraction` | A moderation entry against a user (note, reminder or warning, by integer severity) |
 | `Page` | An editable page of the public site, optionally a sub-page of another (one level), listed in the site menu or not |

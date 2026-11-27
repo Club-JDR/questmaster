@@ -1,6 +1,7 @@
 """GameEvent repository for audit log data access."""
 
 from sqlalchemy import String, cast, or_
+from sqlalchemy.orm import Query
 
 from core.models import Game, GameEvent, User
 from core.repositories.base import BaseRepository
@@ -20,7 +21,7 @@ class GameEventRepository(BaseRepository[GameEvent]):
             .order_by(GameEvent.timestamp.desc())
         )
 
-    def apply_search(self, query, search: str | None):
+    def apply_search(self, query: Query, search: str | None) -> Query:
         """Search across action, description, game slug, and user name.
 
         Args:

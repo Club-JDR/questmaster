@@ -1,0 +1,91 @@
+# Deployment
+
+`TAG=<version> docker compose up -d` starts the production stack from the released images,
+`docker-compose.yml` alone (without the local `COMPOSE_FILE` of
+[Getting Started](getting-started.md#local-development-recommended)). One container per role,
+all on one version tag. A release's one-off steps (data transfer, cut-over) belong in its
+runbook, not here.
+
+## Topology
+
+```mermaid
+flowchart LR
+    internet([Internet]) -- "443" --> proxy["host nginx<br/>TLS (Certbot)"]
+    proxy -- "questmaster.club-jdr.fr<br/>127.0.0.1:8000" --> front
+    proxy -- "club-jdr.fr<br/>127.0.0.1:8080" --> site
+
+    subgraph compose ["docker compose (one network)"]
+        front["front :8080"] -- "/api/, /discord/" --> back["back :8000"]
+        front -- "/api/v1/events/" --> events["events :8000"]
+        site["site :3000"] -- "NUXT_API_BASE" --> back
+        scheduler
+        back --> db[("db")]
+        back --> redis[("redis")]
+        scheduler --> db
+        scheduler --> redis
+        events --> redis
+        back -- "rw" --> media[["media_data"]]
+        site -- "ro" --> media
+    end
+```
+
+| Container | Image | Role | Health check |
+| --- | --- | --- | --- |
+| `front` | `ghcr.io/club-jdr/questmaster-front` | QuestMaster's pages (nginx, port 8080, static) | `/healthz` |
+| `back` | `ghcr.io/club-jdr/questmaster` | The API (gunicorn, port 8000); runs the migrations at start | `/api/v1/health/` |
+| `scheduler` | same as `back`, entrypoint `python scheduler_entrypoint.py` | Background jobs, Discord outbox; 2 minutes to stop (a task killed half-way runs again) | none (no web server) |
+| `events` | same as `back`, entrypoint `uvicorn asgi_events:app` | Live game updates (server-sent events from Redis, port 8000, one worker, 64 MB) | `/api/v1/events/health/` |
+| `site` | `ghcr.io/club-jdr/club-jdr-site` | The public site (Node, port 3000), serves `/media/` from the volume | `/healthz` |
+| `db` | `postgres:18-alpine` | PostgreSQL, volume `db_data` | `pg_isready` + `SELECT 1` |
+| `redis` | `redis:8.12-alpine` | Cache, profiles, rate limits, live-update channel | `redis-cli ping` |
+
+Only `front` and `site` are published, on the loopback: reached directly, they would bypass
+TLS and accept any `X-Forwarded-For` (the rate limits read it), and Docker's published ports go
+around the host firewall. `db` and `redis` stay inside the network: use `docker compose exec`.
+
+## Host proxy
+
+The host's nginx terminates TLS and keeps one origin per site. Reference vhosts:
+`deploy/nginx/questmaster.club-jdr.fr.conf` and `deploy/nginx/club-jdr.fr.conf` (the server's own
+`ssl_*` and Certbot lines stay as they are).
+
+- `questmaster.club-jdr.fr`: everything to `front`, which passes `/api/` and `/discord/` to `back`
+  (`API_UPSTREAM`) and `/api/v1/events/` to `events` (`EVENTS_UPSTREAM`). The proxy may send
+  `/api/` and `/discord/` to `back` itself (then `QM_PROXY_HOPS=1`), never `/api/v1/events/`.
+- `/api/v1/events/` is a long-lived stream: its own location, unbuffered, no gzip, a one-hour read
+  timeout, and HTTP/2 on the vhost (browsers open 6 HTTP/1.1 connections per host, and each open
+  tab streams on one). `front` limits the streams per client address.
+- The proxy passes `Host` and `X-Forwarded-Host`, sets `X-Forwarded-Proto` and `X-Forwarded-For`
+  (the client's address), and accepts bodies of at least 10 MB (media uploads; the reference vhost
+  allows 20 MB).
+- `club-jdr.fr`: everything to `site`, gzip on (Node does not compress); `www.` redirects to the
+  bare domain. `site` serves `/media/` itself: nginx cannot read the Docker volume.
+
+## Variables per container
+
+`back` and `scheduler` read the `.env` file (the variables of
+[Getting Started](getting-started.md#environment-variables)); the compose file sets what depends
+on the stack itself:
+
+| Container | Set by the compose file | Notes |
+| --- | --- | --- |
+| `back` | `POSTGRES_HOST=db`, `REDIS_HOST=redis`, `MEDIA_ROOT=/srv/media`, `QM_PROXY_HOPS` (default 2: the proxy, then `front`), `TAG` | Plus `.env`: secrets, Discord, `POSTGRES_*`, `QUESTMASTER_BASE_URL`, `SITE_BASE_URL`, `MEDIA_BASE_URL`, logging |
+| `scheduler` | `QM_RUN_SCHEDULER=1`, `POSTGRES_HOST=db`, `REDIS_HOST=redis`, `TAG` | Plus `.env`. Exactly one process runs the jobs |
+| `events` | `REDIS_HOST=redis` | Also reads `REDIS_PORT`, `QM_LOG_LEVEL`; no `.env`, no database |
+| `front` | `API_UPSTREAM=http://back:8000`, `EVENTS_UPSTREAM=http://events:8000`, `QM_VERSION=$TAG`, `SITE_BASE_URL` | Served to the browser as `/config.json`; needs the network's DNS to find `back` |
+| `site` | `NUXT_API_BASE=http://back:8000/api/v1`, `NUXT_PUBLIC_SITE_URL=$SITE_BASE_URL`, `NUXT_MEDIA_ROOT=/srv/media` | Never reaches the database or Redis |
+| `db` | — | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` from `.env` |
+
+Never in production: `COMPOSE_FILE` with `docker-compose.dev.yml`, `QM_SESSION_COOKIE_SECURE=0`,
+`QM_E2E`.
+
+## Upgrading from 1.x
+
+- register `https://questmaster.club-jdr.fr/api/v1/auth/discord/callback/` in the Discord
+  application's OAuth2 redirects (the former `/callback/` can go after the release);
+- `db` and `redis` are no longer published on the host (use `docker compose exec`); pgAdmin and the
+  tests are out of the production file: `docker compose up -d --remove-orphans`;
+- drop `DISCORD_REDIRECT_URI` from the environment;
+- rename the `app` service to `back` (or set `API_UPSTREAM` on `front` and `NUXT_API_BASE` on `site`);
+- add the `front` container and point the proxy at it; `back` answers 404 to every page;
+- members log in again once: the Flask session is gone.

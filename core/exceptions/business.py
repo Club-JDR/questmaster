@@ -169,7 +169,13 @@ class ResourceInUseError(QuestMasterError):
 
     http_status = 409
 
-    def __init__(self, message: str, resource_type=None, resource_id=None, **kwargs):
+    def __init__(
+        self,
+        message: str,
+        resource_type: str | None = None,
+        resource_id: int | str | None = None,
+        **kwargs,
+    ):
         kwargs.setdefault("code", "RESOURCE_IN_USE")
         details = kwargs.pop("details", {})
         if resource_type is not None:

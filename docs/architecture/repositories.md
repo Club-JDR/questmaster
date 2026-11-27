@@ -29,6 +29,7 @@ Repositories:
 | `DiscordMessageRepository` | [`DiscordMessage`](models.md#core.models.DiscordMessage) | Admin-sent Discord message queries (search + pagination) |
 | `DiscordTaskRepository` | [`DiscordTask`](models.md#core.models.DiscordTask) | Outbox queries: claim the next due task (`FOR UPDATE SKIP LOCKED`, per-game FIFO), admin list by status, retention pruning |
 | `PermissionGrantRepository` | [`PermissionGrant`](models.md#core.models.PermissionGrant) | RBAC grant lookups and subject (role/user) resolution |
+| `ApiRefreshTokenRepository` | [`ApiRefreshToken`](models.md#core.models.ApiRefreshToken) | Refresh-token lookup by hash (row-locked for rotation), revocation per family or per user, retention pruning |
 | `AppLogRepository` | [`AppLog`](models.md#core.models.AppLog) | Application log queries (paginated/filtered, newest-first) and retention pruning |
 | `InfractionRepository` | [`Infraction`](models.md#core.models.Infraction) | Moderation log queries (per user, severity filter, search + pagination) |
 | `PageRepository` | [`Page`](models.md#core.models.Page) | Public site pages: published lookups by path, menu entries, sub-pages, parent choices |

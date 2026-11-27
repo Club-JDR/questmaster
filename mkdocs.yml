@@ -16,7 +16,7 @@ theme:
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
       primary: blue
-      accent: ligh-blue
+      accent: light-blue
       toggle:
         icon: material/brightness-4
         name: Switch to light mode
@@ -37,6 +37,10 @@ plugins:
         python:
           options:
             docstring_style: google
+            # A parameter without a type hint is a typing matter (ruff, review), not a
+            # docs failure; strict mode still fails on unknown parameters and broken links.
+            docstring_options:
+              warn_missing_types: false
             show_source: true
             show_root_heading: true
             members_order: source
@@ -44,7 +48,12 @@ plugins:
 markdown_extensions:
   - admonition
   - pymdownx.details
-  - pymdownx.superfences
+  # Mermaid diagrams (```mermaid fences), drawn by Material in both palettes.
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.highlight:
       anchor_linenums: true
   - pymdownx.inlinehilite
@@ -55,15 +64,20 @@ nav:
   - Home: index.md
   - Getting Started: getting-started.md
   - Architecture:
+      - Overview: architecture/overview.md
+      - Fronts: architecture/fronts.md
+      - QuestMaster app (qm/): architecture/qm.md
       - Models: architecture/models.md
       - Repositories: architecture/repositories.md
       - Services: architecture/services.md
       - Client: architecture/client.md
       - Exceptions: architecture/exceptions.md
       - Utils: architecture/utils.md
+      - Core infrastructure: architecture/infrastructure.md
       - CLI: architecture/cli.md
   - API:
       - Reference: api/reference.md
+  - Deployment: deployment.md
   - Admin Panel: admin.md
   - Discord Bot: discord-bot.md
   - Contributing: contributing.md

@@ -11,6 +11,7 @@ QuestMaster exposes Flask CLI commands for common setup tasks. They are register
 | `flask sync-discord-commands` | Register/update the guild's Discord slash commands (see [Discord Bot](../discord-bot.md)) |
 | `flask clear-cache [target]` | Clear cached `Flask-Caching` data — the whole backend by default, or a single named target |
 | `flask drain-discord-outbox [--batch-size N]` | Run the due [Discord outbox](../admin.md#discord-tasks) tasks once (for a process without the scheduler) |
+| `flask reconcile-game-access` | Compare live games' players with Discord now and queue the missing channel grants (the daily job's check; run the outbox after it) |
 | `flask purge-inactive-members [--apply] [--force]` | List the members inactive for three years, or delete their data as the daily job does (see [Inactive members](../admin.md#inactive-members)) |
 | `flask delete-member <Discord id> [--apply]` | Check that a member can be deleted on request, or delete their data |
 

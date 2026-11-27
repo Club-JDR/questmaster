@@ -13,10 +13,22 @@ Clients:
 | Client | Description |
 | --- | --- |
 | `Discord` | Low-level Discord REST API client with retry logic and rate-limit handling |
+| `discord_oauth` | Discord OAuth2 for the server-side login (authorization code exchange, the member's identity); called by `ApiAuthService` only |
+| `ProfileRefreshQueue` | Redis set of the users a request found missing from the profile cache; the scheduler refreshes them first (requests never call Discord) |
 
 ## API Reference
 
 ::: core.client
     options:
       show_root_heading: false
+      members_order: source
+
+::: core.client.discord_oauth
+    options:
+      show_root_heading: true
+      members_order: source
+
+::: core.client.profile_refresh_queue
+    options:
+      show_root_heading: true
       members_order: source

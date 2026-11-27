@@ -1,6 +1,7 @@
 """Infraction repository for moderation-log data access."""
 
 from sqlalchemy import String, cast, or_
+from sqlalchemy.orm import Query
 
 from core.models import Infraction, User
 from core.repositories.base import BaseRepository, Pagination, paginate_query
@@ -19,7 +20,7 @@ class InfractionRepository(BaseRepository[Infraction]):
             .order_by(Infraction.created_at.desc())
         )
 
-    def apply_search(self, query, search: str | None):
+    def apply_search(self, query: Query, search: str | None) -> Query:
         """Search across rule article, reason, and the warned user's name/ID.
 
         Args:
