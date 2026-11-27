@@ -4,7 +4,7 @@ import { defineComponent, type App } from "vue";
 import { createMemoryHistory, createRouter, useRouter } from "vue-router";
 
 import FlashMessages from "./components/FlashMessages.vue";
-import { installErrorHandler, UNEXPECTED_ERROR } from "./errorHandler";
+import { installErrorHandler, NEW_VERSION, UNEXPECTED_ERROR } from "./errorHandler";
 
 const Page = defineComponent({
   components: { FlashMessages },
@@ -18,12 +18,16 @@ const Page = defineComponent({
         throw new Error("later");
       },
       leave: () => router.push("/gone/"),
+      stale: () => {
+        throw new TypeError("Failed to fetch dynamically imported module: http://x/assets/Fields-1a2b.js");
+      },
     };
   },
   template: `<FlashMessages />
     <button id="throws" @click="fail">a</button>
     <button id="rejects" @click="reject">b</button>
-    <button id="gone" @click="leave">c</button>`,
+    <button id="gone" @click="leave">c</button>
+    <button id="stale" @click="stale">d</button>`,
 });
 
 let stop = () => {};
@@ -93,5 +97,22 @@ describe("installErrorHandler", () => {
 
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
     expect(logged).not.toHaveBeenCalled();
+  });
+
+  it("offers to reload when a piece of code is gone, once", async () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const wrapper = await mountPage();
+    await wrapper.get("#stale").trigger("click");
+    await wrapper.get("#stale").trigger("click");
+    await flushPromises();
+
+    expect(wrapper.findAll('[role="alert"]')).toHaveLength(1);
+    const alert = wrapper.get('[role="alert"]');
+    expect(alert.text()).toContain(NEW_VERSION);
+    const link = alert.get("a");
+    expect(link.text()).toBe("Recharger la page");
+    expect(link.attributes("href")).toBe("/annonces/?open=on");
+    expect(logged).not.toHaveBeenCalled();
+    expect(warned).toHaveBeenCalledWith(expect.stringContaining("/annonces/?open=on"), expect.any(TypeError));
   });
 });
