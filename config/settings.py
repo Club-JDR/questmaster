@@ -110,7 +110,9 @@ class Settings:
     CACHE_TYPE = "RedisCache"
     CACHE_REDIS_HOST = os.environ.get("REDIS_HOST")
     CACHE_REDIS_PORT = 6379
-    CACHE_REDIS_DB = 0
+    # Cache, profile queue, rate limits and live updates share this Redis database;
+    # the tests use their own so they never touch the dev instance's.
+    CACHE_REDIS_DB = int(os.environ.get("QM_REDIS_DB", "0"))
     CACHE_DEFAULT_TIMEOUT = 300  # 5 minutes
     CACHE_KEY_PREFIX = "QuestMaster:"
 

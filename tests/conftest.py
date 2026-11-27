@@ -10,6 +10,13 @@ from dotenv import load_dotenv
 config = load_dotenv()
 
 import os
+
+# A Redis database of their own, read when config.settings is imported: the tests
+# must never clear the dev instance's cache nor queue its scheduler fake users.
+TEST_REDIS_DB = "15"
+os.environ["QM_REDIS_DB"] = TEST_REDIS_DB
+
+from collections.abc import Iterable
 from contextlib import contextmanager
 from unittest.mock import patch
 
@@ -49,12 +56,33 @@ def pytest_addoption(parser):
     )
 
 
+class InMemoryProfileRefreshQueue:
+    """``ProfileRefreshQueue`` kept in memory: requests in tests queue fixture users only."""
+
+    def __init__(self) -> None:
+        self.user_ids: set[str] = set()
+
+    def push(self, user_ids: Iterable[str]) -> None:
+        """Queue users for a refresh."""
+        self.user_ids.update(user_ids)
+
+    def pop(self, count: int) -> list[str]:
+        """Take up to ``count`` queued users off the queue."""
+        return [self.user_ids.pop() for _ in range(min(count, len(self.user_ids)))]
+
+    def size(self) -> int:
+        """Return how many users are waiting for a refresh."""
+        return len(self.user_ids)
+
+
 @pytest.fixture(scope="module")
 def test_app(request):
     """Create and configure the Flask test application."""
     app = create_app()
     app.config["RATE_LIMITS_ENABLED"] = False  # on where it is tested
     app.config["LIVE_UPDATES_ENABLED"] = False  # likewise
+    # The Redis queue is tested on its own (tests/utils/test_profile_refresh_queue.py).
+    app.extensions["profile_refresh_queue"] = InMemoryProfileRefreshQueue()
     with app.app_context():
         _setup_test_database()
         yield app
