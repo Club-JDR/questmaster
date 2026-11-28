@@ -112,13 +112,14 @@ beforeEach(() => {
     if (path === "/site/posts/{postId}/") return POST;
     if (path === "/site/redirects/")
       return {
-        items: [{ id: 4, source_path: "/old/", target_url: "/new/", status_code: 301, hits: 0, last_hit_at: null, created_at: "2026-11-01T09:00:00" }],
+        items: [{ id: 4, source_path: "/old/", target_url: "/new/", status_code: 301, hits: 12, last_hit_at: "2026-11-20T09:00:00", created_at: "2026-11-01T09:00:00" }],
         page: 1,
         pages: 1,
         total: 1,
         per_page: 25,
       };
     if (path === "/media/images/") return [];
+    if (path === "/site/seo-check/") return { slug: [], seo_title: [], focus_keyphrase: [] };
     throw new Error(`unexpected ${path}`);
   });
   apiSend.mockImplementation(async (method: string, _path: string, _params: unknown, body: Record<string, unknown>) =>
@@ -158,6 +159,25 @@ describe("the site pages", () => {
     expect(body).toMatchObject({ title: "D&D", parent_id: 1, focus_keyphrase: "dnd", status: "draft" });
     expect(typeof body.seo_score).toBe("number");
     expect(wrapper.text()).toContain("Page enregistrée.");
+  });
+
+  it("compares the keyphrase with the other contents a moment after the typing stops", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/site/pages/2/edit");
+    apiGet.mockClear();
+    vi.useFakeTimers();
+    try {
+      await wrapper.get("#focus_keyphrase").setValue("rentrée");
+      const other = { kind: "post", id: 3, title: "La rentrée", path: "/actualites/rentree/" };
+      apiGet.mockResolvedValueOnce({ slug: [], seo_title: [], focus_keyphrase: [other] });
+      await vi.advanceTimersByTimeAsync(600);
+    } finally {
+      vi.useRealTimers();
+    }
+    await flushPromises();
+    const [path, , query] = apiGet.mock.calls.at(-1)!;
+    expect(path).toBe("/site/seo-check/");
+    expect(query).toMatchObject({ kind: "page", id: 2, parent_id: 1, title: "D&D", focus_keyphrase: "rentrée" });
+    expect(wrapper.text()).toContain("Expression clé déjà visée par « La rentrée » (/actualites/rentree/)");
   });
 
   it("warns when the API kept the status asked for (no publish right)", async () => {
@@ -237,6 +257,8 @@ describe("the redirections", () => {
     apiSend.mockRejectedValueOnce(new ApiError(400, "TAKEN", "x", { field: "source_path" }));
     const { wrapper } = await mountAdmin(ROUTES, "/admin/site/redirects/");
     expect(wrapper.get("tbody tr").text()).toContain("2026-11-01 10:00");
+    expect(wrapper.get("tbody tr").text()).toContain("12 fois");
+    expect(wrapper.get("tbody tr").text()).toContain("dernière : 2026-11-20 10:00");
     await wrapper.get("#source_path").setValue("/2023/old/");
     await wrapper.get("#target_url").setValue("/new/");
     await wrapper.get("#redirect-form").trigger("submit");

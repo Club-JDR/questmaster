@@ -76,7 +76,7 @@ server {
     default_type application/json;
     include /etc/nginx/security_headers.conf;
     add_header Cache-Control "no-cache";
-    return 200 '{"version":"${QM_VERSION}","siteUrl":"${SITE_BASE_URL}"}';
+    return 200 '{"version":"${QM_VERSION}","siteUrl":"${SITE_BASE_URL}","pagespeedKey":"${PAGESPEED_API_KEY}"}';
   }
 
   # Hashed names: a file never changes. A missing one is a 404, never the app's page.

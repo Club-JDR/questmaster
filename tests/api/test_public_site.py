@@ -83,14 +83,17 @@ class TestHome:
         game = GameFactory(db_session, status="open", party_size=5, type="campaign")
         post = _published_post(db_session)
         figures = {"players": 10, "gms": 2, "open_games": 1, "games_total": 3, "systems": 4}
+        events = [{"id": 3, "name": "Halloween", "emoji": None, "color": None, "open_games": 1}]
 
         with (
             patch("qm.api.public_site.showcase_service.get_key_figures", return_value=figures),
             patch("qm.api.public_site.showcase_service.list_upcoming_games", return_value=[game]),
+            patch("qm.api.public_site.showcase_service.list_running_events", return_value=events),
         ):
             data = api_client.get(f"{BASE}/home/").get_json()
 
         assert data["figures"] == figures
+        assert data["events"] == events
         assert data["games"] == [
             {
                 "slug": game.slug,

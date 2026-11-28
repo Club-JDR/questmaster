@@ -30,3 +30,4 @@ export const META_MAX: number;
 
 export function normalize(text: string): string;
 export function analyze(input: SeoInput): { score: number; results: SeoCheck[] };
+export function scoreOf(results: SeoCheck[]): number;

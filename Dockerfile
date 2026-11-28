@@ -21,8 +21,9 @@ ENV API_UPSTREAM=http://back:8000 \
   EVENTS_UPSTREAM=http://events:8000 \
   SITE_BASE_URL=https://club-jdr.fr \
   QM_VERSION=dev \
+  PAGESPEED_API_KEY= \
   NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
-  NGINX_ENVSUBST_FILTER="^(API_UPSTREAM|EVENTS_UPSTREAM|SITE_BASE_URL|QM_VERSION|NGINX_LOCAL_RESOLVERS)$"
+  NGINX_ENVSUBST_FILTER="^(API_UPSTREAM|EVENTS_UPSTREAM|SITE_BASE_URL|QM_VERSION|PAGESPEED_API_KEY|NGINX_LOCAL_RESOLVERS)$"
 COPY docker/front/default.conf.template /etc/nginx/templates/default.conf.template
 COPY docker/front/security_headers.conf /etc/nginx/security_headers.conf
 COPY --from=front-builder /app/front/qm/dist/ /usr/share/nginx/html/

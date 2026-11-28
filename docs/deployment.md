@@ -77,7 +77,7 @@ on the stack itself:
 | `back` | `POSTGRES_HOST=db`, `REDIS_HOST=redis`, `MEDIA_ROOT=/srv/media`, `QM_PROXY_HOPS` (default 2: the proxy, then `front`), `TAG` | Plus `.env`: secrets, Discord, `POSTGRES_*`, `QUESTMASTER_BASE_URL`, `SITE_BASE_URL`, `MEDIA_BASE_URL`, logging |
 | `scheduler` | `QM_RUN_SCHEDULER=1`, `POSTGRES_HOST=db`, `REDIS_HOST=redis`, `TAG` | Plus `.env`. Exactly one process runs the jobs |
 | `events` | `REDIS_HOST=redis` | Also reads `REDIS_PORT`, `QM_LOG_LEVEL`; no `.env`, no database |
-| `front` | `API_UPSTREAM=http://back:8000`, `EVENTS_UPSTREAM=http://events:8000`, `QM_VERSION=$TAG`, `SITE_BASE_URL` | Served to the browser as `/config.json`; needs the network's DNS to find `back` |
+| `front` | `API_UPSTREAM=http://back:8000`, `EVENTS_UPSTREAM=http://events:8000`, `QM_VERSION=$TAG`, `SITE_BASE_URL`, `PAGESPEED_API_KEY` | Served to the browser as `/config.json`; needs the network's DNS to find `back`. `PAGESPEED_API_KEY` (optional, `.env`): a Google browser key restricted to QuestMaster's origin and the PageSpeed Insights API, for the admin's page audits; without it Google's keyless quota applies |
 | `site` | `NUXT_API_BASE=http://back:8000/api/v1`, `NUXT_PUBLIC_SITE_URL=$SITE_BASE_URL`, `NUXT_MEDIA_ROOT=/srv/media`, `NUXT_PUBLIC_GA_ID=$GA_MEASUREMENT_ID` | Never reaches the database or Redis. Without `GA_MEASUREMENT_ID` (`.env`): no cookie banner, no Google Analytics |
 | `db` | — | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` from `.env` |
 

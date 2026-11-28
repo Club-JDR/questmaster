@@ -11,11 +11,11 @@ over `ContentService` and `ShowcaseService`; the admin CMS is `/api/v1/site/`):
 | Path | Used by |
 | --- | --- |
 | `layout/` | menu, Discord and QuestMaster links (every page) |
-| `home/` | figures, upcoming games, latest news |
+| `home/` | figures, running special events, upcoming games, latest news |
 | `posts/`, `posts/<slug>/` | news list, article (+ related) |
 | `pages/<slug>/`, `pages/<parent>/<slug>/` | editable pages (+ table of contents, sub-pages) |
 | `preview/<token>/` | signed admin preview of any page or article |
-| `redirect/?path=` | moved URLs, asked on a 404 |
+| `redirect/?path=` | moved URLs, asked on a 404 (each answer counts a hit, in Redis, stored by the scheduler) |
 | `sitemap/` | `/sitemap.xml` |
 
 Markdown arrives rendered and sanitized (`body_html`), media with absolute URLs

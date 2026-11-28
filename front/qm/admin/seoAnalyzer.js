@@ -285,9 +285,14 @@ export function analyze(input) {
     }
   }
 
-  const points = { [GOOD]: 100, [OK]: 50, [BAD]: 0 };
-  const score = results.length
-    ? Math.round(results.reduce((total, r) => total + points[r.status], 0) / results.length)
+  return { score: scoreOf(results), results };
+}
+
+const POINTS = { [GOOD]: 100, [OK]: 50, [BAD]: 0 };
+
+// The 0-100 score of a list of checks (the analysis', plus any made elsewhere).
+export function scoreOf(results) {
+  return results.length
+    ? Math.round(results.reduce((total, r) => total + POINTS[r.status], 0) / results.length)
     : 0;
-  return { score, results };
 }

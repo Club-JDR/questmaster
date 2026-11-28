@@ -8,6 +8,7 @@ every write.
 
 import logging
 from collections import defaultdict
+from dataclasses import dataclass, field
 from datetime import datetime
 from urllib.parse import urlsplit
 
@@ -33,6 +34,7 @@ from core.repositories.page import PageRepository
 from core.repositories.post import PostRepository
 from core.repositories.redirect import RedirectRepository
 from core.services.media import MediaService
+from core.services.redirect_hits import RedirectHitService
 from core.utils.logger import sanitize_log_value
 from core.utils.timezone import now_utc
 
@@ -90,6 +92,49 @@ def post_path(slug: str) -> str:
     return f"/actualites/{slug}/"
 
 
+@dataclass(frozen=True)
+class SeoDraft:
+    """What the editor is typing, checked against the other contents.
+
+    Attributes:
+        kind: ``page`` or ``post``.
+        content_id: The edited content, None when creating.
+        title: Its title (the SEO title's fallback, and the slug's).
+        slug: Its slug, None to derive it from the title.
+        parent_id: A page's parent, None for a top-level page or a post.
+        seo_title: Its SEO title, None to use the title.
+        focus_keyphrase: Its focus keyphrase, if any.
+    """
+
+    kind: str
+    content_id: int | None = None
+    title: str = ""
+    slug: str | None = None
+    parent_id: int | None = None
+    seo_title: str | None = None
+    focus_keyphrase: str | None = None
+
+
+@dataclass
+class SeoDuplicates:
+    """The other contents sharing what should be unique to one.
+
+    Attributes:
+        slug: Content at the same address (saving would be refused).
+        seo_title: Content with the same title in search results.
+        focus_keyphrase: Content targeting the same keyphrase (they compete).
+    """
+
+    slug: list[Page | Post] = field(default_factory=list)
+    seo_title: list[Page | Post] = field(default_factory=list)
+    focus_keyphrase: list[Page | Post] = field(default_factory=list)
+
+
+def _comparable(text: str | None) -> str:
+    """What two titles or keyphrases are compared on: no case, accent nor punctuation."""
+    return slugify(text or "", separator=" ")
+
+
 def _text(data: dict, key: str) -> str | None:
     """Return a stripped text field, or None when empty."""
     value = data.get(key)
@@ -113,6 +158,7 @@ class ContentService:
         self.pages = page_repository or PageRepository()
         self.redirects = redirect_repository or RedirectRepository()
         self.media = media_service or MediaService()
+        self.hits = RedirectHitService(self.redirects)
 
     # ------------------------------------------------------------------
     # Cache
@@ -292,12 +338,36 @@ class ContentService:
         Returns:
             ``(target_url, status_code)``, or None if no redirection matches.
         """
+        match = self._match_redirect(path)
+        return match[1:] if match else None
+
+    def serve_redirect(self, path: str) -> tuple[str, int] | None:
+        """Find where an unknown public path redirects to, and count the serving.
+
+        Same match as :meth:`find_redirect`; a match adds a hit to the
+        redirection (counted in Redis, stored by the scheduler).
+
+        Args:
+            path: Requested path.
+
+        Returns:
+            ``(target_url, status_code)``, or None if no redirection matches.
+        """
+        match = self._match_redirect(path)
+        if match is None:
+            return None
+        source, target, status_code = match
+        self.hits.record(source)
+        return target, status_code
+
+    def _match_redirect(self, path: str) -> tuple[str, str, int] | None:
+        """Return ``(source_path, target_url, status_code)`` of the matching redirection."""
         redirects = self._get_redirect_map()
         alternative = path[:-1] if path.endswith("/") and len(path) > 1 else f"{path}/"
         for candidate in (path, alternative):
             if candidate in redirects:
                 target, status_code = redirects[candidate]
-                return target, status_code
+                return candidate, target, status_code
         return None
 
     def get_preview(self, kind: str, content_id: int) -> Page | Post:
@@ -417,6 +487,8 @@ class ContentService:
             "focus_keyphrase": _text(data, "focus_keyphrase"),
             "noindex": bool(data.get("noindex")),
             "seo_score": seo_score,
+            # The analysis that gave the score ran in the editor, just before saving.
+            "seo_checked_at": now_utc() if seo_score is not None else None,
             "og_image_media_id": self._check_media(
                 data.get("og_image_media_id"), "og_image_media_id"
             ),
@@ -449,6 +521,65 @@ class ContentService:
                 Redirect(source_path=old_path, target_url=new_path, status_code=301)
             )
         logger.info(f"Redirect added: {old_path} -> {new_path}")
+
+    # ------------------------------------------------------------------
+    # SEO checks (admin, while typing)
+    # ------------------------------------------------------------------
+
+    def find_seo_duplicates(self, draft: SeoDraft) -> SeoDuplicates:
+        """Find the other contents sharing the edited one's address, SEO title or keyphrase.
+
+        Titles and keyphrases are compared without case, accents nor punctuation;
+        the address as the service would build it (slug from the title when blank).
+
+        Args:
+            draft: What the editor is typing.
+
+        Returns:
+            The other pages and posts, by what they share.
+
+        Raises:
+            ValidationError: If the kind is unknown.
+        """
+        if draft.kind not in (CONTENT_KIND_PAGE, CONTENT_KIND_POST):
+            raise ValidationError("Unknown content kind.", field="kind")
+        slug = slugify(
+            draft.slug or draft.title, max_length=CONTENT_SLUG_MAX_LENGTH, word_boundary=True
+        )
+        title = _comparable(draft.seo_title or draft.title)
+        keyphrase = _comparable(draft.focus_keyphrase)
+        found = SeoDuplicates()
+        for other in self._other_contents(draft):
+            if slug and self._same_address(draft, slug, other):
+                found.slug.append(other)
+            if title and _comparable(other.seo_title or other.title) == title:
+                found.seo_title.append(other)
+            if keyphrase and _comparable(other.focus_keyphrase) == keyphrase:
+                found.focus_keyphrase.append(other)
+        return found
+
+    def _other_contents(self, draft: SeoDraft) -> list[Page | Post]:
+        """Every page and post but the edited one."""
+        pages = [
+            page
+            for page in self.pages.list_with_parents()
+            if not (draft.kind == CONTENT_KIND_PAGE and page.id == draft.content_id)
+        ]
+        posts = [
+            post
+            for post in self.posts.get_all()
+            if not (draft.kind == CONTENT_KIND_POST and post.id == draft.content_id)
+        ]
+        return [*pages, *posts]
+
+    @staticmethod
+    def _same_address(draft: SeoDraft, slug: str, other: Page | Post) -> bool:
+        """Whether another content lives at the address the draft would take."""
+        if draft.kind == CONTENT_KIND_POST:
+            return isinstance(other, Post) and other.slug == slug
+        return (
+            isinstance(other, Page) and other.slug == slug and other.parent_id == draft.parent_id
+        )
 
     # ------------------------------------------------------------------
     # Pages (admin)

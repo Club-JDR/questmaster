@@ -26,6 +26,7 @@ import DeleteButton from "../../components/admin/DeleteButton.vue";
 type Redirect = Schemas["SiteRedirect"];
 
 const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
+const dateTime = (naiveUtc: string) => toParisInput(fromNaiveUtc(naiveUtc)).replace("T", " ");
 const STATUS_CODES = [301, 302] as const;
 
 const { session } = useSession();
@@ -81,7 +82,8 @@ watch(deletion.status, (status) => {
   <AdminPageHeader title="Redirections du site" icon="ph-arrow-bend-up-right" />
   <p class="text-sm text-base-content/70 mb-4 max-w-3xl">
     Une adresse inconnue du site est redirigée vers sa destination. Renommer une page ou une actualité publiée crée
-    automatiquement une redirection permanente (301) depuis son ancienne adresse.
+    automatiquement une redirection permanente (301) depuis son ancienne adresse. Le nombre de visites suivies est mis
+    à jour toutes les dix minutes.
   </p>
   <AdminActionStatus :status="outcome" />
   <p v-if="!canPublish" role="status" class="alert alert-info text-sm mb-4">
@@ -136,6 +138,7 @@ watch(deletion.status, (status) => {
             <th scope="col">Destination</th>
             <th scope="col">Type</th>
             <th scope="col">Créée</th>
+            <th scope="col">Suivie</th>
             <th scope="col" class="text-right">Actions</th>
           </tr>
         </thead>
@@ -144,7 +147,12 @@ watch(deletion.status, (status) => {
             <td class="text-xs break-all">{{ row.source_path }}</td>
             <td class="text-xs break-all">{{ row.target_url }}</td>
             <td>{{ row.status_code }}</td>
-            <td class="text-xs whitespace-nowrap">{{ toParisInput(fromNaiveUtc(row.created_at)).replace("T", " ") }}</td>
+            <td class="text-xs whitespace-nowrap">{{ dateTime(row.created_at) }}</td>
+            <td class="text-xs whitespace-nowrap">
+              {{ row.hits }} fois<template v-if="row.last_hit_at"
+                ><br /><span class="text-base-content/70">dernière : {{ dateTime(row.last_hit_at) }}</span></template
+              >
+            </td>
             <td class="text-right">
               <DeleteButton
                 v-if="canPublish"
@@ -155,7 +163,7 @@ watch(deletion.status, (status) => {
             </td>
           </tr>
           <tr v-if="!redirects.data.value.items.length">
-            <td colspan="5" class="text-center text-base-content/70 py-6">Aucune redirection.</td>
+            <td colspan="6" class="text-center text-base-content/70 py-6">Aucune redirection.</td>
           </tr>
         </tbody>
       </table>

@@ -14,7 +14,13 @@ from config.constants import (
 from core.exceptions import NotFoundError, UnauthorizedError, ValidationError
 from core.extensions import cache
 from core.models import Redirect
-from core.services.content import ContentService, page_path, post_path
+from core.services.content import (
+    ContentService,
+    SeoDraft,
+    SeoDuplicates,
+    page_path,
+    post_path,
+)
 from tests.constants import TEST_ADMIN_USER_ID
 from tests.factories import MediaFactory, PageFactory, PostFactory, RedirectFactory
 
@@ -475,3 +481,68 @@ def test_editor_without_publish_right_cannot_change_content_online(service, db_s
             )
         assert exc.value.code == "PUBLISH_REQUIRED"
         assert content.status == CONTENT_STATUS_PUBLISHED
+
+
+# ---------------------------------------------------------------------------
+# SEO checks
+# ---------------------------------------------------------------------------
+
+
+def test_seo_duplicates_compare_without_case_accents_or_punctuation(service, db_session):
+    marker = uuid4().hex[:8]
+    post = PostFactory(db_session, focus_keyphrase=f"Jeu de rôle {marker}")
+    page = PageFactory(db_session, title=f"Le Club ! {marker}", seo_title=None)
+
+    found = service.find_seo_duplicates(
+        SeoDraft(
+            kind="post",
+            title="Autre",
+            seo_title=f"le club {marker}",
+            focus_keyphrase=f"jeu-de-role {marker.upper()}",
+        )
+    )
+
+    assert found.focus_keyphrase == [post]
+    assert found.seo_title == [page]
+    assert found.slug == []
+
+
+def test_seo_duplicates_find_the_address_as_saving_would_build_it(service, db_session):
+    parent = PageFactory(db_session)
+    sibling = PageFactory(db_session, parent_id=parent.id, slug=_slug("regles"))
+    PageFactory(db_session, slug=sibling.slug)  # top level: another address
+
+    found = service.find_seo_duplicates(
+        SeoDraft(kind="page", title=sibling.slug.replace("-", " "), parent_id=parent.id)
+    )
+
+    assert found.slug == [sibling]
+
+
+def test_seo_duplicates_leave_out_the_edited_content(service, db_session):
+    post = PostFactory(db_session, focus_keyphrase=f"unique {uuid4().hex[:8]}")
+
+    found = service.find_seo_duplicates(
+        SeoDraft(
+            kind="post",
+            content_id=post.id,
+            title=post.title,
+            slug=post.slug,
+            focus_keyphrase=post.focus_keyphrase,
+        )
+    )
+
+    assert found == SeoDuplicates()
+
+
+def test_seo_duplicates_need_a_known_kind(service):
+    with pytest.raises(ValidationError):
+        service.find_seo_duplicates(SeoDraft(kind="menu", title="x"))
+
+
+def test_saving_a_score_dates_it(service):
+    page = service.create_page({"title": f"Daté {uuid4().hex[:6]}", "seo_score": 70}, None)
+    unscored = service.create_page({"title": f"Sans score {uuid4().hex[:6]}"}, None)
+
+    assert page.seo_checked_at is not None
+    assert unscored.seo_checked_at is None

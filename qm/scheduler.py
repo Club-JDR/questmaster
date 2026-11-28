@@ -24,6 +24,8 @@ SESSION_REMINDER_CHECK_FREQUENCY = 15
 # register right after a publish expect channel access promptly; an idle drain
 # is a single indexed query.
 OUTBOX_DRAIN_FREQUENCY_SECONDS = 5
+# How often (minutes) the redirection hits counted in Redis are stored.
+REDIRECT_HITS_FLUSH_MINUTES = 10
 # Per-fire random drift (seconds) applied to the long-running jobs so repeated
 # runs do not realign on the same instant. ±1h.
 DAILY_JOB_JITTER = 3600
@@ -274,6 +276,24 @@ def drain_discord_outbox(app):
             app.logger.info(f"[Scheduler] Executed {processed} Discord task(s)")
 
 
+def flush_redirect_hits(app):
+    """Add the public site's redirection hits counted in Redis to the database.
+
+    Args:
+        app: Flask application instance for context.
+    """
+    from core.services.redirect_hits import RedirectHitService
+
+    with app.app_context():
+        try:
+            updated = RedirectHitService().flush()
+        except Exception as e:
+            app.logger.warning(f"[Scheduler] Redirect hits flush failed: {e}")
+            return
+        if updated:
+            app.logger.info(f"[Scheduler] Stored the hits of {updated} redirection(s)")
+
+
 def reconcile_game_access(app):
     """Daily: re-grant channel access to players Discord lost track of.
 
@@ -388,6 +408,7 @@ def _add_frequent_jobs(scheduler: BackgroundScheduler, app) -> None:
         (refresh_user_profiles, {"minutes": FREQUENCY}),
         (refresh_missing_profiles, {"seconds": MISSING_PROFILE_REFRESH_SECONDS}),
         (send_session_reminders, {"minutes": SESSION_REMINDER_CHECK_FREQUENCY}),
+        (flush_redirect_hits, {"minutes": REDIRECT_HITS_FLUSH_MINUTES}),
     )
     for func, options in jobs:
         # Passing the function and ``args`` (instead of a ``lambda``) keeps the job's

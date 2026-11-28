@@ -111,7 +111,7 @@ function updated(row: SitePage): string {
               <template v-if="row.show_in_menu">{{ row.position }} · {{ row.menu_label || row.title }}</template>
               <template v-else>—</template>
             </td>
-            <td><SeoBadge :score="row.seo_score" /></td>
+            <td><SeoBadge :score="row.seo_score" :checked-at="row.seo_checked_at" /></td>
             <td class="text-xs whitespace-nowrap">
               {{ updated(row) }}<template v-if="row.updated_by"><br />{{ row.updated_by.name }}</template>
             </td>

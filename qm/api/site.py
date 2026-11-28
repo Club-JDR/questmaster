@@ -21,7 +21,7 @@ from config.constants import (
 )
 from core.models import Page, Post, Redirect
 from core.repositories.list_filters import ContentFilters
-from core.services.content import ContentService, post_path
+from core.services.content import ContentService, SeoDraft, post_path
 from core.utils.preview import make_preview_token
 from qm.api.auth import api_permission_required
 from qm.api.pagination import paginated_response, parse_pagination_args
@@ -223,6 +223,58 @@ def list_parent_choices():
     exclude = request.args.get("exclude", type=int)
     page = content_service.get_page(exclude) if exclude else None
     return jsonify([_content_dict(p) for p in content_service.list_parent_choices(page)])
+
+
+# ---------------------------------------------------------------------------
+# SEO checks
+# ---------------------------------------------------------------------------
+
+
+def _content_ref(content: Page | Post) -> dict:
+    """Name another content for the editor (the ``SiteContentRef`` schema)."""
+    is_page = isinstance(content, Page)
+    return {
+        "kind": CONTENT_KIND_PAGE if is_page else CONTENT_KIND_POST,
+        "id": content.id,
+        "title": content.title,
+        "path": content.path if is_page else post_path(content.slug),
+    }
+
+
+@site_bp.route("/seo-check/", methods=["GET"])
+@api_permission_required(_EDIT)
+def seo_check():
+    """Find the other contents sharing what the editor types (asked while typing).
+
+    Query parameters:
+        kind: ``page`` or ``post`` (required).
+        id: The edited content, left out of the answer.
+        title, slug, parent_id, seo_title, focus_keyphrase: The form's values.
+
+    Returns:
+        JSON with ``slug``, ``seo_title`` and ``focus_keyphrase``: the other
+        contents sharing each.
+
+    Raises:
+        ValidationError: If the kind is unknown.
+    """
+    draft = SeoDraft(
+        kind=text_arg("kind") or "",
+        content_id=request.args.get("id", type=int),
+        title=text_arg("title") or "",
+        slug=text_arg("slug"),
+        parent_id=request.args.get("parent_id", type=int),
+        seo_title=text_arg("seo_title"),
+        focus_keyphrase=text_arg("focus_keyphrase"),
+    )
+    found = content_service.find_seo_duplicates(draft)
+    return jsonify(
+        {
+            "slug": [_content_ref(c) for c in found.slug],
+            "seo_title": [_content_ref(c) for c in found.seo_title],
+            "focus_keyphrase": [_content_ref(c) for c in found.focus_keyphrase],
+        }
+    )
 
 
 # ---------------------------------------------------------------------------

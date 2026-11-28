@@ -183,15 +183,17 @@ def get_layout():
 
 @public_site_bp.route("/home/", methods=["GET"])
 def get_home():
-    """Get the home page's figures, upcoming games and latest news.
+    """Get the home page's figures, running events, upcoming games and latest news.
 
     Returns:
         JSON with ``figures`` (``players`` and ``gms`` may be None when Discord
-        is unreachable), ``games`` and ``posts``.
+        is unreachable), ``events`` (the special events running), ``games``
+        and ``posts``.
     """
     return jsonify(
         {
             "figures": showcase_service.get_key_figures(),
+            "events": showcase_service.list_running_events(),
             "games": [
                 _game_json(g) for g in showcase_service.list_upcoming_games(HOME_GAMES_LIMIT)
             ],
@@ -285,7 +287,8 @@ def find_redirect():
             without its trailing slash.
 
     Returns:
-        JSON with ``target_url`` and ``status_code`` (301, 302…).
+        JSON with ``target_url`` and ``status_code`` (301, 302…); the serving is
+        counted in the redirection's ``hits``.
 
     Raises:
         ValidationError: If ``path`` is missing, relative or too long (400).
@@ -294,7 +297,7 @@ def find_redirect():
     path = request.args.get("path", "")
     if not path.startswith("/") or len(path) > MAX_REDIRECT_PATH_LENGTH:
         raise ValidationError("path must be an absolute site path", field="path")
-    target = content_service.find_redirect(path)
+    target = content_service.serve_redirect(path)
     if target is None:
         raise NotFoundError("No redirection for this path", resource_type="redirect")
     target_url, status_code = target

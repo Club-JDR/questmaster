@@ -103,7 +103,7 @@ watch(deletion.status, (status) => {
               {{ row.published_at ? toParisInput(fromNaiveUtc(row.published_at)).replace("T", " ") : "—" }}
             </td>
             <td class="text-xs">{{ row.author?.name ?? "—" }}</td>
-            <td><SeoBadge :score="row.seo_score" /></td>
+            <td><SeoBadge :score="row.seo_score" :checked-at="row.seo_checked_at" /></td>
             <td class="text-right whitespace-nowrap">
               <RouterLink
                 :to="`/admin/site/posts/${row.id}/edit`"

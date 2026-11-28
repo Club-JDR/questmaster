@@ -7,6 +7,8 @@ import type { Schemas } from "@shared/api/client";
 import { fromNaiveUtc, toParisInput } from "@shared/format";
 import type { SearchField } from "@shared/search/query";
 
+import type { SeoCheck } from "./seoAnalyzer";
+
 export type SitePage = Schemas["SitePage"];
 export type SitePost = Schemas["SitePost"];
 export type ContentKind = "page" | "post";
@@ -157,6 +159,47 @@ export function postBody(form: ContentForm, seoScore: number): Schemas["SitePost
     published_at: form.publishedAt || null,
     cover_media_id: form.coverMediaId,
   };
+}
+
+export type SeoDuplicates = Schemas["SiteSeoCheck"];
+
+/** The `/site/seo-check/` query of a form being typed. */
+export function seoCheckQuery(kind: ContentKind, id: number | null, form: ContentForm) {
+  const blank = (value: string) => value.trim() || undefined;
+  return {
+    kind,
+    title: form.title.trim(),
+    ...(id === null ? {} : { id }),
+    ...(kind === "page" && form.parentId !== null ? { parent_id: form.parentId } : {}),
+    ...(blank(form.slug) ? { slug: blank(form.slug) } : {}),
+    ...(blank(form.seoTitle) ? { seo_title: blank(form.seoTitle) } : {}),
+    ...(blank(form.focusKeyphrase) ? { focus_keyphrase: blank(form.focusKeyphrase) } : {}),
+  };
+}
+
+function named(contents: Schemas["SiteContentRef"][]): string {
+  const names = contents.slice(0, 2).map((content) => `« ${content.title} » (${content.path})`);
+  return contents.length > 2 ? `${names.join(", ")} et ${contents.length - 2} autre(s)` : names.join(" et ");
+}
+
+/**
+ * The checks the other contents add to the live analysis: what should be unique to one.
+ *
+ * @param found - The `/site/seo-check/` answer.
+ * @returns A failed check per value another content already uses.
+ */
+export function duplicateChecks(found: SeoDuplicates): SeoCheck[] {
+  const checks: SeoCheck[] = [];
+  if (found.slug.length)
+    checks.push({ status: "bad", message: `Cette adresse est déjà prise par ${named(found.slug)} : changez le slug.` });
+  if (found.seo_title.length)
+    checks.push({ status: "bad", message: `Même titre SEO que ${named(found.seo_title)} : distinguez-les.` });
+  if (found.focus_keyphrase.length)
+    checks.push({
+      status: "bad",
+      message: `Expression clé déjà visée par ${named(found.focus_keyphrase)} : les deux contenus se concurrencent.`,
+    });
+  return checks;
 }
 
 /** Wordings of the fields the content service may refuse (`_FIELD_MESSAGES`). */

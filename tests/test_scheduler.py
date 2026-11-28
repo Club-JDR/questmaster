@@ -9,8 +9,10 @@ from qm.scheduler import (
     MISSING_PROFILE_REFRESH_BATCH,
     MISSING_PROFILE_REFRESH_SECONDS,
     OUTBOX_DRAIN_FREQUENCY_SECONDS,
+    REDIRECT_HITS_FLUSH_MINUTES,
     check_inactive_users,
     drain_discord_outbox,
+    flush_redirect_hits,
     monitor_category_capacity,
     monitor_role_count,
     prune_discord_tasks,
@@ -363,6 +365,17 @@ class TestStartScheduler:
         assert jobs["purge_inactive_members"]["hours"] == 24
         assert jobs["refresh_missing_profiles"]["seconds"] == MISSING_PROFILE_REFRESH_SECONDS
         assert jobs["reconcile_game_access"]["hours"] == 24
+        assert jobs["flush_redirect_hits"]["minutes"] == REDIRECT_HITS_FLUSH_MINUTES
+
+
+class TestFlushRedirectHits:
+    @patch("core.services.redirect_hits.RedirectHitService")
+    def test_a_failure_is_logged_not_raised(self, mock_hits_cls, test_app):
+        mock_hits_cls.return_value.flush.side_effect = RuntimeError("redis down")
+
+        flush_redirect_hits(test_app)
+
+        mock_hits_cls.return_value.flush.assert_called_once_with()
 
 
 class TestSchedulerEntrypoint:

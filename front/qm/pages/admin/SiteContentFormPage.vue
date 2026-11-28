@@ -6,7 +6,7 @@
  * `site.publish`), and its referencing with a Google preview and a live SEO
  * analysis (`seoAnalyzer.js`, in the browser). Saving stays on the form.
  */
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
@@ -19,15 +19,18 @@ import { useSession } from "@shared/composables/useSession";
 
 import { adminError, type ActionStatus } from "../../admin/lists";
 import { canOpen } from "../../admin/sections";
-import { analyze, META_MAX, SEO_TITLE_MAX } from "../../admin/seoAnalyzer";
+import { analyze, META_MAX, scoreOf, SEO_TITLE_MAX } from "../../admin/seoAnalyzer";
 import {
   CONTENT_CODE_ERRORS,
   CONTENT_FIELD_ERRORS,
+  duplicateChecks,
   pageBody,
   POSTS_PREFIX,
   postBody,
   SEO_BADGES,
+  seoCheckQuery,
   seoLevel,
+  type SeoDuplicates,
   slugPreview,
   STATUS_LABELS,
   STATUSES,
@@ -39,6 +42,7 @@ import {
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import MediaPicker from "../../components/admin/MediaPicker.vue";
+import PageSpeedAudit from "../../components/admin/PageSpeedAudit.vue";
 import MarkdownEditor from "../../components/forms/MarkdownEditor.vue";
 import { flashOnNextPage } from "../../flash";
 import { useUnsavedGuard } from "../../unsaved";
@@ -108,10 +112,46 @@ const analysis = computed(() =>
     siteUrl: config.siteUrl,
   }),
 );
-const level = computed(() => SEO_BADGES[seoLevel(analysis.value.score)]);
+// ── What other contents already use, a moment after the typing stops (only the latest answer counts) ──
+const SEO_CHECK_DELAY_MS = 500;
+const duplicates = ref<SeoDuplicates | null>(null);
+const checkQuery = computed(() =>
+  form.value.title.trim() ? JSON.stringify(seoCheckQuery(kind.value, contentId.value, form.value)) : "",
+);
+let checkTimer: ReturnType<typeof setTimeout> | undefined;
+let asked = 0;
+watch(
+  checkQuery,
+  (query) => {
+    clearTimeout(checkTimer);
+    const call = ++asked;
+    if (!query) {
+      duplicates.value = null;
+      return;
+    }
+    checkTimer = setTimeout(async () => {
+      try {
+        const answer = await apiGet("/site/seo-check/", {}, JSON.parse(query));
+        if (call === asked) duplicates.value = answer;
+      } catch {
+        // The analysis still shows; only the comparison with the other contents is missing.
+        if (call === asked) duplicates.value = null;
+      }
+    }, SEO_CHECK_DELAY_MS);
+  },
+  { immediate: true },
+);
+onBeforeUnmount(() => clearTimeout(checkTimer));
+const results = computed(() => [
+  ...(duplicates.value ? duplicateChecks(duplicates.value) : []),
+  ...analysis.value.results,
+]);
+const score = computed(() => scoreOf(results.value));
+
+const level = computed(() => SEO_BADGES[seoLevel(score.value)]);
 const checks = computed(() => {
   const order = { bad: 0, ok: 1, good: 2 };
-  return [...analysis.value.results].sort((a, b) => order[a.status] - order[b.status]);
+  return [...results.value].sort((a, b) => order[a.status] - order[b.status]);
 });
 const CHECK_STYLE = {
   good: { icon: "ph-check-circle", color: "text-success-accent", said: "Bon" },
@@ -152,17 +192,17 @@ async function submit(): Promise<void> {
       outcome.value = null;
       statusKept.value = false;
       const requested = form.value.status;
-      const score = analysis.value.score;
+      const seoScore = score.value;
       const id = contentId.value;
       let saved: SitePage | SitePost;
       if (isPost.value) {
-        const body = postBody(form.value, score);
+        const body = postBody(form.value, seoScore);
         saved =
           id === null
             ? await apiSend("post", "/site/posts/", {}, body)
             : await apiSend("put", "/site/posts/{postId}/", { postId: id }, body);
       } else {
-        const body = pageBody(form.value, score);
+        const body = pageBody(form.value, seoScore);
         saved =
           id === null
             ? await apiSend("post", "/site/pages/", {}, body)
@@ -464,7 +504,7 @@ async function submit(): Promise<void> {
             <section aria-labelledby="seo-analysis-heading">
               <h3 id="seo-analysis-heading" class="font-semibold mb-1">Analyse SEO en direct</h3>
               <p aria-live="polite" class="badge gap-1" :class="level.badge">
-                <i class="ph" :class="level.icon" aria-hidden="true"></i> Score SEO : {{ analysis.score }}/100 ({{
+                <i class="ph" :class="level.icon" aria-hidden="true"></i> Score SEO : {{ score }}/100 ({{
                   level.said
                 }})
               </p>
@@ -474,8 +514,13 @@ async function submit(): Promise<void> {
                   <span><span class="sr-only">{{ CHECK_STYLE[check.status].said }} : </span>{{ check.message }}</span>
                 </li>
               </ul>
-              <p class="text-xs text-base-content/70 mt-2">Indicatif : calculé dans votre navigateur, sans service externe.</p>
+              <p class="text-xs text-base-content/70 mt-2">
+                Indicatif : calculé dans votre navigateur, sans service externe, et comparé aux autres pages et
+                actualités du site.
+              </p>
             </section>
+
+            <PageSpeedAudit v-if="content?.public_url" :key="content.public_url" :url="content.public_url" />
           </div>
         </div>
       </div>

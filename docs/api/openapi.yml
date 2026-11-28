@@ -1686,6 +1686,7 @@ components:
         focus_keyphrase: {type: [string, "null"]}
         noindex: {type: boolean}
         seo_score: {type: [integer, "null"]}
+        seo_checked_at: {type: [string, "null"], format: date-time, description: When that score was computed}
         og_image_media_id: {type: [integer, "null"], description: Sharing image (media library)}
         path: {type: string, description: Public path on the site}
         preview_url:
@@ -1712,6 +1713,7 @@ components:
         focus_keyphrase: club jdr
         noindex: false
         seo_score: 82
+        seo_checked_at: "2026-11-12T18:30:00"
         og_image_media_id: null
         path: /nous-rejoindre/
         preview_url: https://club-jdr.fr/apercu/eyJrIjoicGFnZSJ9.abc/
@@ -1780,6 +1782,7 @@ components:
         focus_keyphrase: {type: [string, "null"]}
         noindex: {type: boolean}
         seo_score: {type: [integer, "null"]}
+        seo_checked_at: {type: [string, "null"], format: date-time, description: When that score was computed}
         og_image_media_id: {type: [integer, "null"], description: Sharing image (media library)}
         path: {type: string, description: Public path on the site}
         preview_url:
@@ -1806,6 +1809,7 @@ components:
         focus_keyphrase: halloween jdr
         noindex: false
         seo_score: 74
+        seo_checked_at: "2026-10-20T10:00:00"
         og_image_media_id: 42
         path: /actualites/soiree-halloween-2026/
         preview_url: https://club-jdr.fr/apercu/eyJrIjoicG9zdCJ9.def/
@@ -1839,6 +1843,49 @@ components:
         status: published
         published_at: "2026-10-20T10:00:00"
         cover_media_id: 42
+
+    SiteContentRef:
+      type: object
+      description: Another page or article, named for the editor
+      required: [kind, id, title, path]
+      properties:
+        kind: {type: string, enum: [page, post]}
+        id: {type: integer}
+        title: {type: string}
+        path: {type: string, description: Public path on the site}
+      example:
+        kind: post
+        id: 31
+        title: Rentrée du club
+        path: /actualites/rentree-du-club/
+
+    SiteSeoCheck:
+      type: object
+      description: >-
+        The other contents sharing what the editor types. Titles and keyphrases are
+        compared without case, accents nor punctuation; the slug as saving would build it.
+      required: [slug, seo_title, focus_keyphrase]
+      properties:
+        slug:
+          type: array
+          description: At the same address (saving would be refused, `SLUG_TAKEN`)
+          items: {$ref: "#/components/schemas/SiteContentRef"}
+        seo_title:
+          type: array
+          description: Same title in search results
+          items: {$ref: "#/components/schemas/SiteContentRef"}
+        focus_keyphrase:
+          type: array
+          description: Same focus keyphrase (they compete in search results)
+          items: {$ref: "#/components/schemas/SiteContentRef"}
+      example:
+        slug: []
+        seo_title: []
+        focus_keyphrase:
+          - kind: post
+            id: 31
+            title: Rentrée du club
+            path: /actualites/rentree-du-club/
 
     SiteRedirect:
       type: object
@@ -3754,8 +3801,13 @@ components:
 
     PublicHome:
       type: object
-      required: [figures, games, posts]
+      required: [figures, events, games, posts]
       properties:
+        events:
+          type: array
+          description: The special events running (cached five minutes), by name
+          items:
+            $ref: "#/components/schemas/PublicEvent"
         figures:
           type: object
           required: [players, gms, open_games, games_total, systems]
@@ -3775,8 +3827,27 @@ components:
             $ref: "#/components/schemas/PublicPostSummary"
       example:
         figures: {players: 412, gms: 38, open_games: 12, games_total: 950, systems: 64}
+        events:
+          - {id: 3, name: Halloween, emoji: "🎃", color: "#ff7a00", open_games: 5}
         games: []
         posts: []
+
+    PublicEvent:
+      type: object
+      description: A special event running now; its games are on QuestMaster (`/annonces/?event=<id>`)
+      required: [id, name, emoji, color, open_games]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        emoji: {type: [string, "null"]}
+        color: {type: [string, "null"], description: "#rrggbb"}
+        open_games: {type: integer, description: Its games open for registration}
+      example:
+        id: 3
+        name: Halloween
+        emoji: "🎃"
+        color: "#ff7a00"
+        open_games: 5
 
     PublicPostList:
       type: object
@@ -7568,6 +7639,53 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /site/seo-check/:
+    get:
+      summary: Other contents sharing a slug, SEO title or keyphrase (`site.edit`)
+      description: Asked by the content editor while typing (debounced).
+      tags: [Site]
+      parameters:
+        - in: query
+          name: kind
+          required: true
+          schema: {type: string, enum: [page, post]}
+        - in: query
+          name: id
+          description: The edited content (left out)
+          schema: {type: integer}
+        - in: query
+          name: title
+          schema: {type: string}
+        - in: query
+          name: slug
+          description: Blank to derive it from the title
+          schema: {type: string}
+        - in: query
+          name: parent_id
+          description: A page's parent
+          schema: {type: integer}
+        - in: query
+          name: seo_title
+          schema: {type: string}
+        - in: query
+          name: focus_keyphrase
+          schema: {type: string}
+      responses:
+        "200":
+          description: The contents sharing each value
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteSeoCheck"
+        "400":
+          description: Unknown kind
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /site/posts/:
     get:

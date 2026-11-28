@@ -80,6 +80,7 @@ services:
       - EVENTS_UPSTREAM=http://events:8000
       - QM_VERSION=${TAG:-dev}
       - SITE_BASE_URL=${SITE_BASE_URL:-https://club-jdr.fr}
+      - PAGESPEED_API_KEY=${PAGESPEED_API_KEY:-}
     depends_on:
       back:
         condition: service_healthy

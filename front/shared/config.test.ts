@@ -15,14 +15,14 @@ describe("loadConfig", () => {
     ] as const) {
       answer(body, status);
       await loadConfig();
-      expect(frontConfig()).toEqual({ version: "", siteUrl: "https://club-jdr.fr" });
+      expect(frontConfig()).toEqual({ version: "", siteUrl: "https://club-jdr.fr", pagespeedKey: "" });
     }
   });
 
   it("reads the deployment's values, for who already holds the config too", async () => {
     const held = frontConfig();
-    answer(JSON.stringify({ version: "v2.0.0", siteUrl: "http://localhost:8080" }));
+    answer(JSON.stringify({ version: "v2.0.0", siteUrl: "http://localhost:8080", pagespeedKey: "k3y" }));
     await loadConfig();
-    expect(held).toEqual({ version: "v2.0.0", siteUrl: "http://localhost:8080" });
+    expect(held).toEqual({ version: "v2.0.0", siteUrl: "http://localhost:8080", pagespeedKey: "k3y" });
   });
 });

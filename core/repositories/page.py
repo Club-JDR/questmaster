@@ -138,6 +138,14 @@ class PageRepository(BaseRepository[Page]):
         """
         return self._published_query().order_by(Page.position, Page.title).all()
 
+    def list_with_parents(self) -> list[Page]:
+        """List every page, whatever its status, its parent loaded (for their paths).
+
+        Returns:
+            All pages.
+        """
+        return self.session.query(Page).options(selectinload(Page.parent)).all()
+
     def list_menu(self) -> list[Page]:
         """List published top-level pages shown in the site navigation.
 

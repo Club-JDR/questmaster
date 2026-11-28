@@ -5785,6 +5785,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/site/seo-check/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Other contents sharing a slug, SEO title or keyphrase (`site.edit`)
+         * @description Asked by the content editor while typing (debounced).
+         */
+        get: {
+            parameters: {
+                query: {
+                    kind: "page" | "post";
+                    /** @description The edited content (left out) */
+                    id?: number;
+                    title?: string;
+                    /** @description Blank to derive it from the title */
+                    slug?: string;
+                    /** @description A page's parent */
+                    parent_id?: number;
+                    seo_title?: string;
+                    focus_keyphrase?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The contents sharing each value */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteSeoCheck"];
+                    };
+                };
+                /** @description Unknown kind */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/site/posts/": {
         parameters: {
             query?: never;
@@ -7839,6 +7899,7 @@ export interface components {
          *       "focus_keyphrase": "club jdr",
          *       "noindex": false,
          *       "seo_score": 82,
+         *       "seo_checked_at": "2026-11-12T18:30:00",
          *       "og_image_media_id": null,
          *       "path": "/nous-rejoindre/",
          *       "preview_url": "https://club-jdr.fr/apercu/eyJrIjoicGFnZSJ9.abc/",
@@ -7873,6 +7934,11 @@ export interface components {
             focus_keyphrase?: string | null;
             noindex?: boolean;
             seo_score?: number | null;
+            /**
+             * Format: date-time
+             * @description When that score was computed
+             */
+            seo_checked_at?: string | null;
             /** @description Sharing image (media library) */
             og_image_media_id?: number | null;
             /** @description Public path on the site */
@@ -7938,6 +8004,7 @@ export interface components {
          *       "focus_keyphrase": "halloween jdr",
          *       "noindex": false,
          *       "seo_score": 74,
+         *       "seo_checked_at": "2026-10-20T10:00:00",
          *       "og_image_media_id": 42,
          *       "path": "/actualites/soiree-halloween-2026/",
          *       "preview_url": "https://club-jdr.fr/apercu/eyJrIjoicG9zdCJ9.def/",
@@ -7971,6 +8038,11 @@ export interface components {
             focus_keyphrase?: string | null;
             noindex?: boolean;
             seo_score?: number | null;
+            /**
+             * Format: date-time
+             * @description When that score was computed
+             */
+            seo_checked_at?: string | null;
             /** @description Sharing image (media library) */
             og_image_media_id?: number | null;
             /** @description Public path on the site */
@@ -8014,6 +8086,46 @@ export interface components {
             seo_score?: number | null;
             /** @description An image of the media library */
             og_image_media_id?: number | null;
+        };
+        /**
+         * @description Another page or article, named for the editor
+         * @example {
+         *       "kind": "post",
+         *       "id": 31,
+         *       "title": "Rentrée du club",
+         *       "path": "/actualites/rentree-du-club/"
+         *     }
+         */
+        SiteContentRef: {
+            /** @enum {string} */
+            kind: "page" | "post";
+            id: number;
+            title: string;
+            /** @description Public path on the site */
+            path: string;
+        };
+        /**
+         * @description The other contents sharing what the editor types. Titles and keyphrases are compared without case, accents nor punctuation; the slug as saving would build it.
+         * @example {
+         *       "slug": [],
+         *       "seo_title": [],
+         *       "focus_keyphrase": [
+         *         {
+         *           "kind": "post",
+         *           "id": 31,
+         *           "title": "Rentrée du club",
+         *           "path": "/actualites/rentree-du-club/"
+         *         }
+         *       ]
+         *     }
+         */
+        SiteSeoCheck: {
+            /** @description At the same address (saving would be refused, `SLUG_TAKEN`) */
+            slug: components["schemas"]["SiteContentRef"][];
+            /** @description Same title in search results */
+            seo_title: components["schemas"]["SiteContentRef"][];
+            /** @description Same focus keyphrase (they compete in search results) */
+            focus_keyphrase: components["schemas"]["SiteContentRef"][];
         };
         /**
          * @example {
@@ -10002,11 +10114,22 @@ export interface components {
          *         "games_total": 950,
          *         "systems": 64
          *       },
+         *       "events": [
+         *         {
+         *           "id": 3,
+         *           "name": "Halloween",
+         *           "emoji": "🎃",
+         *           "color": "#ff7a00",
+         *           "open_games": 5
+         *         }
+         *       ],
          *       "games": [],
          *       "posts": []
          *     }
          */
         PublicHome: {
+            /** @description The special events running (cached five minutes), by name */
+            events: components["schemas"]["PublicEvent"][];
             figures: {
                 /** @description Discord player role holders */
                 players: number | null;
@@ -10018,6 +10141,25 @@ export interface components {
             };
             games: components["schemas"]["PublicGame"][];
             posts: components["schemas"]["PublicPostSummary"][];
+        };
+        /**
+         * @description A special event running now; its games are on QuestMaster (`/annonces/?event=<id>`)
+         * @example {
+         *       "id": 3,
+         *       "name": "Halloween",
+         *       "emoji": "🎃",
+         *       "color": "#ff7a00",
+         *       "open_games": 5
+         *     }
+         */
+        PublicEvent: {
+            id: number;
+            name: string;
+            emoji: string | null;
+            /** @description #rrggbb */
+            color: string | null;
+            /** @description Its games open for registration */
+            open_games: number;
         };
         /**
          * @example {

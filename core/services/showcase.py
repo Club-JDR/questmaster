@@ -7,6 +7,7 @@ from core.exceptions import DiscordAPIError
 from core.extensions import cache
 from core.models import Game
 from core.repositories.game import GameRepository
+from core.repositories.special_event import SpecialEventRepository
 from core.repositories.system import SystemRepository
 from core.services.discord import DiscordService
 from core.services.setting import DISCORD_INVITE_KEY, SettingsService
@@ -22,6 +23,9 @@ ROLE_COUNTS_CACHE_KEY = "vitrine:role_counts:v1"
 ROLE_COUNTS_CACHE_TIMEOUT = 24 * 3600  # 1 day
 # Retry Discord sooner when the role counts could not be fetched.
 ROLE_COUNTS_DEGRADED_CACHE_TIMEOUT = 60
+# The events running, with their open games: short, an event is switched on by hand.
+RUNNING_EVENTS_CACHE_KEY = "vitrine:running_events:v1"
+RUNNING_EVENTS_CACHE_TIMEOUT = 300  # 5 minutes
 
 
 class ShowcaseService:
@@ -37,11 +41,13 @@ class ShowcaseService:
         system_repository: SystemRepository | None = None,
         discord_service: DiscordService | None = None,
         settings_service: SettingsService | None = None,
+        event_repository: SpecialEventRepository | None = None,
     ):
         self.games = game_repository or GameRepository()
         self.systems = system_repository or SystemRepository()
         self.discord = discord_service or DiscordService()
         self.settings = settings_service or SettingsService()
+        self.events = event_repository or SpecialEventRepository()
 
     def list_upcoming_games(self, limit: int = 4) -> list[Game]:
         """Return the open games to advertise, soonest first.
@@ -82,6 +88,32 @@ class ShowcaseService:
             }
             cache.set(KEY_FIGURES_CACHE_KEY, figures, timeout=KEY_FIGURES_CACHE_TIMEOUT)
         return figures
+
+    def list_running_events(self) -> list[dict]:
+        """Return the special events running now, with their open games (cached).
+
+        Cached for five minutes: shown to every visitor, switched on and off by hand.
+
+        Returns:
+            ``{"id", "name", "emoji", "color", "open_games"}`` dicts, by name;
+            ``color`` is ``#rrggbb`` or None.
+        """
+        events = cache.get(RUNNING_EVENTS_CACHE_KEY)
+        if events is None:
+            events = [
+                {
+                    "id": event.id,
+                    "name": event.name,
+                    "emoji": event.emoji or None,
+                    "color": f"#{event.color:06x}" if isinstance(event.color, int) else None,
+                    "open_games": self.games.search(
+                        {"status": [GAME_STATUS_OPEN], "special_event_ids": [event.id]}, 1, 1, {}
+                    ).total,
+                }
+                for event in self.events.get_active()
+            ]
+            cache.set(RUNNING_EVENTS_CACHE_KEY, events, timeout=RUNNING_EVENTS_CACHE_TIMEOUT)
+        return events
 
     def get_discord_url(self) -> str | None:
         """Return the link that brings a visitor onto the club's Discord server.

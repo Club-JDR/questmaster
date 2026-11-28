@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Home page: hero and figures, the club, next games, news, membership. */
+/** Home page: hero and figures, the club, running events and next games, news, membership. */
 import type { Site } from "~/composables/usePublicApi";
 
 const layout = await useSiteLayout();
@@ -17,6 +17,11 @@ function seatsLeft(game: Site["PublicGame"]): string {
   const left = game.party_size - game.player_count;
   if (left <= 0) return "Complet";
   return `${left} place${left > 1 ? "s" : ""} sur ${game.party_size}`;
+}
+
+function openGames(count: number): string {
+  if (count === 0) return "Pas de partie ouverte pour l'instant";
+  return `${count} partie${count > 1 ? "s" : ""} ouverte${count > 1 ? "s" : ""}`;
 }
 </script>
 
@@ -176,6 +181,24 @@ function seatsLeft(game: Site["PublicGame"]): string {
         <div class="panneau-tete">
           <h2 id="parties-titre">Prochaines parties</h2>
           <a class="link" :href="`${qm}/annonces/`">Toutes les annonces</a>
+        </div>
+        <div v-if="data.events.length" class="evenements">
+          <h3 id="evenements-titre">En ce moment</h3>
+          <ul aria-labelledby="evenements-titre">
+            <li v-for="event in data.events" :key="event.id">
+              <a
+                class="evenement"
+                :href="`${qm}/annonces/?event=${event.id}`"
+                :style="event.color ? { borderInlineStartColor: event.color } : undefined"
+              >
+                <span class="evenement-nom"
+                  ><span v-if="event.emoji" aria-hidden="true">{{ event.emoji }} </span
+                  >{{ event.name }}</span
+                >
+                <small>{{ openGames(event.open_games) }}</small>
+              </a>
+            </li>
+          </ul>
         </div>
         <ul v-if="data.games.length" class="parties">
           <li v-for="game in data.games" :key="game.slug" class="partie">

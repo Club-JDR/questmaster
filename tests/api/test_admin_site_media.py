@@ -389,3 +389,31 @@ def test_vtt_icon_from_media_library(admin_api, db_session):
     stored = db_session.get(Vtt, vtt.id)
     assert stored.icon_media_id == media.id
     assert stored.icon.startswith("http") and stored.icon.endswith(media.path)
+
+
+class TestSeoCheck:
+    def test_names_the_contents_sharing_a_value(self, admin_api, db_session):
+        client, headers = admin_api
+        post = PostFactory(db_session, focus_keyphrase="Murder party API")
+        response = client.get(
+            "/api/v1/site/seo-check/?kind=page&title=Autre&focus_keyphrase=murder+party+api",
+            headers=headers,
+        )
+        assert response.status_code == 200
+        body = response.get_json()
+        assert body["slug"] == [] and body["seo_title"] == []
+        assert {
+            "kind": "post",
+            "id": post.id,
+            "title": post.title,
+            "path": f"/actualites/{post.slug}/",
+        } in body["focus_keyphrase"]
+
+    def test_unknown_kind(self, admin_api):
+        client, headers = admin_api
+        response = client.get("/api/v1/site/seo-check/?kind=menu&title=x", headers=headers)
+        assert response.status_code == 400
+
+    def test_requires_site_edit(self, api_client, player_headers):
+        response = api_client.get("/api/v1/site/seo-check/?kind=page", headers=player_headers)
+        assert response.status_code == 403

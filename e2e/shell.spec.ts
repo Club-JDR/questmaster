@@ -41,7 +41,7 @@ test("the page is revalidated, its bundles never", async ({ page, request }) => 
 
   // Outside the API's auth endpoints, the page reads its config from the container.
   const config = await request.get("/config.json");
-  expect(Object.keys(await config.json()).sort()).toEqual(["siteUrl", "version"]);
+  expect(Object.keys(await config.json()).sort()).toEqual(["pagespeedKey", "siteUrl", "version"]);
   await page.goto("/annonces/");
   const { siteUrl } = (await config.json()) as { siteUrl: string };
   const site = { name: "Site du club (autre site)" };

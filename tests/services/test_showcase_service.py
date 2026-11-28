@@ -10,9 +10,10 @@ from core.extensions import cache
 from core.services.showcase import (
     KEY_FIGURES_CACHE_KEY,
     ROLE_COUNTS_CACHE_KEY,
+    RUNNING_EVENTS_CACHE_KEY,
     ShowcaseService,
 )
-from tests.factories import GameFactory
+from tests.factories import GameFactory, SpecialEventFactory
 
 ROLE_IDS = {"DISCORD_PLAYER_ROLE_ID": "111", "DISCORD_GM_ROLE_ID": "222"}
 
@@ -150,3 +151,36 @@ def test_discord_url_is_the_configured_invite(invite, url):
     service = ShowcaseService(discord_service=MagicMock(), settings_service=settings)
 
     assert service.get_discord_url() == url
+
+
+@pytest.fixture
+def no_cached_events():
+    cache.delete(RUNNING_EVENTS_CACHE_KEY)
+    yield
+    cache.delete(RUNNING_EVENTS_CACHE_KEY)
+
+
+def test_running_events_with_their_open_games(db_session, no_cached_events):
+    running = SpecialEventFactory(db_session, active=True, emoji="🎃", color=0xFF7A00)
+    stopped = SpecialEventFactory(db_session, active=False)
+    soon = datetime.now() + timedelta(days=2)
+    for status in ("open", "open", "closed", "draft"):
+        GameFactory(db_session, status=status, date=soon, special_event_id=running.id)
+
+    events = {e["id"]: e for e in ShowcaseService().list_running_events()}
+
+    assert stopped.id not in events
+    assert events[running.id] == {
+        "id": running.id,
+        "name": running.name,
+        "emoji": "🎃",
+        "color": "#ff7a00",
+        "open_games": 2,
+    }
+
+
+def test_running_events_are_cached(db_session, no_cached_events):
+    first = ShowcaseService().list_running_events()
+    SpecialEventFactory(db_session, active=True)
+
+    assert ShowcaseService().list_running_events() == first
