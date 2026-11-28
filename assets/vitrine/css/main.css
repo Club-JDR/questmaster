@@ -990,7 +990,13 @@ html {
     overflow-x: auto;
   }
 
-  /* Illustrations with a caption (credit, description). */
+  /* Illustrations with a caption (credit, description). Block, not DaisyUI's
+     `.card figure` flex row: the caption goes under its image, never beside it. */
+  & figure {
+    display: block;
+    margin-block: 1.5em;
+  }
+
   & figure img {
     display: block;
     margin: 0 auto;
