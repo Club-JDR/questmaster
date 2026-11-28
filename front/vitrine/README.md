@@ -42,6 +42,9 @@ read-only) lets the site serve it (`server/routes/media/`, WebP and PDF only).
   `front/vitrine/app`) and the shared `ClubHeader.vue` (`overlay`, `nav-position="end"`).
 - Links inside `body_html` are routed by `useProseLinks` (media files, other sites, anchors and
   new-tab clicks left to the browser).
+- An address pointing into a closed `<details>` of a page (old sub-pages folded into one,
+  redirected to `#their-id`) opens it and scrolls to it: `utils/revealAnchor.ts`,
+  `plugins/reveal-anchor.client.ts`. Without JavaScript, the block stays closed.
 - Accessibility: route changes move focus to `main h1` and announce the page
   (`plugins/route-a11y.client.ts`); `SiteLink` marks a link current only when told so.
 - Audience: GA4 only after the visitor accepts the cookie banner (CNIL). `CookieBanner.vue`

@@ -889,8 +889,9 @@ html {
   }
 }
 
-/* Section headings reached from the table of contents clear the sticky header. */
-.prose :is(h2, h3)[id] {
+/* Section headings reached from the table of contents, and folded blocks reached by an
+   address (revealAnchor), clear the sticky header. */
+.prose :is(h2, h3, details)[id] {
   scroll-margin-top: 100px;
 }
 
