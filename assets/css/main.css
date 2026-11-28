@@ -556,12 +556,14 @@ html:has(.edit-bar) {
   --frost-veil: var(--cj-light-frost-veil);
   --frost-zebra: var(--cj-light-frost-zebra);
   --frost-ink: var(--color-base-content);
+  /* Light only: the veil mixes with base-300 (tokens.json themes.light.frost.veil-base). */
+  --frost-veil-base: var(--cj-light-frost-veil-base);
   /* Liquid glass (navigation surfaces): tint from tokens.json (themes.light.frost.glass). */
   --frost-glass: var(--cj-light-frost-glass);
   --glass-rim-hi: oklch(100% 0 0 / 0.95);
   --glass-rim-lo: oklch(100% 0 0 / 0.35);
   --glass-sheen: oklch(100% 0 0 / 0.45);
-  --glass-drop: color-mix(in oklab, var(--cj-nuit) 22%, transparent);
+  --glass-drop: color-mix(in oklab, var(--cj-nuit) 45%, transparent);
   --glass-depth: color-mix(in oklab, var(--cj-nuit) 16%, transparent);
 }
 
@@ -590,7 +592,11 @@ html:has(.edit-bar) {
 @supports (backdrop-filter: blur(1px)) {
   :is([data-theme="light"], [data-theme="dark"])
     :is(.card, .collapse, .rounded-box:not(.menu, .dropdown-content)).bg-base-100 {
-    --color-base-200: color-mix(in oklab, var(--frost-ink) var(--frost-veil), transparent);
+    --color-base-200: color-mix(
+      in oklab,
+      var(--frost-ink) var(--frost-veil),
+      var(--frost-veil-base, transparent)
+    );
     background-color: color-mix(in oklab, var(--color-base-100) var(--frost-card), transparent);
     backdrop-filter: blur(3px) saturate(1.9) brightness(1.04);
     /* The rim replaces any border; keep its width so layouts don't shift. */
@@ -655,10 +661,10 @@ html:has(.edit-bar) {
       background: radial-gradient(260px 160px at 18% 0%, var(--glass-sheen), transparent 70%);
     }
 
-    /* Navigation: clearer tint, rounder. Only base-content, /70 and primary on it. */
+    /* Navigation: own tint (frost.glass), rounder. Only base-content, /70 and primary on it. */
     &.glass-nav {
       background-color: color-mix(in oklab, var(--color-base-100) var(--frost-glass), transparent);
-      border-radius: calc(var(--radius-box) * 1.5);
+      border-radius: calc(var(--radius-box) * 2);
     }
   }
 

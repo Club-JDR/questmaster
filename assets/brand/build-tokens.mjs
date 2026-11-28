@@ -6,7 +6,8 @@
  *   - assets/brand/generated/tokens.css         plain `:root { --cj-* }` custom
  *     properties (brand, semantic, fonts) for any app, Tailwind or not;
  *   - assets/brand/generated/daisyui-themes.css the light/dark
- *     `@plugin "daisyui/theme"` blocks, values resolved to oklch literals;
+ *     `@plugin "daisyui/theme"` blocks, values resolved to oklch literals,
+ *     plus the shared radii (`radius` → --radius-*) in every theme;
  *   - assets/public/brand/tokens.json           resolved tokens (oklch + hex)
  *     and measured contrast pairs, served at /brand/tokens.json by
  *     every app and read by QuestMaster's "Charte graphique" admin page.
@@ -210,10 +211,21 @@ const forbidden = tokens.contrast.forbidden.map((pair) => {
  * Text on a theme's frosted surfaces (themes.<id>.frost), over its worst
  * backdrop: base-100 at `card` opacity, then the `veil` (base-200 inside the
  * glass) and `zebra` stripe of `ink` (default base-content) on top of it.
+ * With `veil-base`, the veil is mixed with that colour at `veil-base-alpha`
+ * instead of transparent (as CSS color-mix does, premultiplied).
  * Checks base-content, its 70% secondary-text floor, primary and every *-accent.
  * With `glass`, also the clearer glass of navigation surfaces (base-100 at
  * `glass`): base-content, /70 and primary only.
  */
+function veilOver(ink, frost, card) {
+  if (!frost["veil-base"]) return over(ink, frost.veil, card);
+  const base = toRgb(resolve(frost["veil-base"]));
+  const baseAlpha = frost["veil-base-alpha"];
+  const alpha = frost.veil + (1 - frost.veil) * baseAlpha;
+  const color = ink.map((x, i) => (frost.veil * x + (1 - frost.veil) * baseAlpha * base[i]) / alpha);
+  return over(color, alpha, card);
+}
+
 function frostPairs(themeId, theme) {
   const { frost, colors } = theme;
   const color = (key) => resolve(colors[key]);
@@ -222,7 +234,7 @@ function frostPairs(themeId, theme) {
   const card = over(toRgb(color("base-100")), frost.card, toRgb(frost["worst-backdrop"]));
   const surfaces = [
     ["verre", card],
-    ["voile", over(ink, frost.veil, card)],
+    ["voile", veilOver(ink, frost, card)],
     ["zébrage", over(ink, frost.zebra, card)],
   ];
   const texts = [
@@ -272,6 +284,11 @@ function tokensCss() {
     lines.push(`  --cj-${id}-frost-veil: ${pct(veil)};`);
     lines.push(`  --cj-${id}-frost-zebra: ${pct(zebra)};`);
     if (theme.frost.glass) lines.push(`  --cj-${id}-frost-glass: ${pct(theme.frost.glass)};`);
+    if (theme.frost["veil-base"]) {
+      const base = resolve(theme.frost["veil-base"]);
+      const alpha = pct(theme.frost["veil-base-alpha"]);
+      lines.push(`  --cj-${id}-frost-veil-base: color-mix(in oklab, ${base} ${alpha}, transparent);`);
+    }
   }
   lines.push("}", "");
   return lines.join("\n");
@@ -288,6 +305,10 @@ function themesCss() {
       const ref = refOf(value);
       const note = ref ? " /* " + ref + " */" : "";
       lines.push(`  --color-${key}: ${resolve(value)};${note}`);
+    }
+    // Same radii in every theme (DaisyUI reads them per theme).
+    for (const [id, entry] of Object.entries(tokens.radius ?? {})) {
+      lines.push(`  --radius-${id}: ${entry.value};`);
     }
     lines.push("}", "");
     blocks.push(lines.join("\n"));

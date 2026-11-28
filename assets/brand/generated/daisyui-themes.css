@@ -31,6 +31,9 @@
   --color-info-accent: oklch(43% 0.09 228);
   --color-success-accent: oklch(42.5% 0.11 152);
   --color-warning-accent: oklch(43.5% 0.1 85);
+  --radius-box: 0.85rem;
+  --radius-field: 0.6rem;
+  --radius-selector: 0.5rem;
 }
 
 @plugin "daisyui/theme" {
@@ -63,6 +66,9 @@
   --color-info-accent: oklch(76% 0.1 228);
   --color-success-accent: oklch(75% 0.12 152);
   --color-warning-accent: oklch(84% 0.13 95);
+  --radius-box: 0.85rem;
+  --radius-field: 0.6rem;
+  --radius-selector: 0.5rem;
 }
 
 @plugin "daisyui/theme" {
@@ -94,4 +100,7 @@
   --color-info-accent: oklch(72% 0.1 228);
   --color-success-accent: oklch(70% 0.12 152);
   --color-warning-accent: oklch(84% 0.13 95);
+  --radius-box: 0.85rem;
+  --radius-field: 0.6rem;
+  --radius-selector: 0.5rem;
 }

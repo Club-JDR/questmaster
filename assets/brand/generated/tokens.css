@@ -23,10 +23,11 @@
   --cj-font-texte: "Atkinson Hyperlegible", system-ui, sans-serif;
   /* light theme: page backdrop haze and frosted surfaces */
   --cj-light-backdrop-haze: 0.8;
-  --cj-light-frost-card: 50%;
+  --cj-light-frost-card: 68%;
   --cj-light-frost-veil: 5%;
   --cj-light-frost-zebra: 4%;
-  --cj-light-frost-glass: 35%;
+  --cj-light-frost-glass: 68%;
+  --cj-light-frost-veil-base: color-mix(in oklab, oklch(88% 0.012 75) 25%, transparent);
   /* dark theme: page backdrop haze and frosted surfaces */
   --cj-dark-backdrop-haze: 0.36;
   --cj-dark-frost-card: 50%;
