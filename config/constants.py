@@ -268,6 +268,9 @@ SAVED_SEARCH_QUERY_MAX = 500
 # session's start and end. An end at or before the start runs past midnight. At most this many a day.
 AVAILABILITY_WINDOWS_PER_DAY = 2
 
+# The most systems, and VTTs, a member's player preferences may list (far above the club's catalogue).
+PLAYER_PREFERENCE_IDS_MAX = 200
+
 # The games list's "fits me" criteria (``?fit=``), read from the member's player preferences.
 FIT_SYSTEMS = "systems"
 FIT_AMBIENCES = "ambiences"

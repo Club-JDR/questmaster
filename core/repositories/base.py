@@ -140,6 +140,20 @@ class BaseRepository[T]:
         """
         return self.session.get(self.model_class, id)
 
+    def count_existing(self, ids: list[int]) -> int:
+        """Count how many of some primary keys exist, in one query.
+
+        Args:
+            ids: Distinct primary key values.
+
+        Returns:
+            How many of them match a row.
+        """
+        if not ids:
+            return 0
+        key = inspect(self.model_class).primary_key[0]
+        return self.session.query(key).filter(key.in_(ids)).count()
+
     def get_by_id_or_404(self, id: int) -> T:
         """Retrieve an entity by ID, which must exist.
 

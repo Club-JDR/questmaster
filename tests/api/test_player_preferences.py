@@ -2,6 +2,7 @@
 
 from datetime import datetime
 
+from config.constants import PLAYER_PREFERENCE_IDS_MAX
 from core.utils.timezone import APP_TIMEZONE
 from tests.factories import GameFactory, GameSessionFactory, SystemFactory
 
@@ -33,6 +34,8 @@ class TestPlayerPreferencesEndpoints:
             {"ambiences": ["gloomy"]},
             {"availability": [{"weekday": 9, "start": "20:00", "end": "23:30"}]},
             {"system_ids": ["three"]},
+            {"system_ids": list(range(1, PLAYER_PREFERENCE_IDS_MAX + 2))},
+            {"vtt_ids": list(range(1, PLAYER_PREFERENCE_IDS_MAX + 2))},
         ):
             response = api_client.put(self.BASE, json=body, headers=auth_headers_user)
             assert response.status_code == 400, body

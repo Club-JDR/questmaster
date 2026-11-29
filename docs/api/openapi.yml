@@ -3132,6 +3132,7 @@ components:
       properties:
         system_ids:
           type: array
+          maxItems: 200
           items:
             type: integer
         ambiences:
@@ -3141,6 +3142,7 @@ components:
             enum: [chill, serious, comic, epic]
         vtt_ids:
           type: array
+          maxItems: 200
           items:
             type: integer
         availability:

@@ -119,6 +119,20 @@ class TestPlayerPreferenceService:
             PlayerPreferenceService().update(member.id, data)
         assert error.value.field == field
 
+    def test_one_unknown_id_among_known_ones_is_refused(self, member, db_session):
+        known = [SystemFactory(db_session).id for _ in range(3)]
+        with pytest.raises(ValidationError) as error:
+            PlayerPreferenceService().update(member.id, {"system_ids": [*known, 999_999_999]})
+        assert error.value.field == "system_ids"
+
+    def test_ids_are_checked_in_one_query_whatever_their_number(
+        self, member, db_session, count_queries
+    ):
+        ids = [SystemFactory(db_session).id for _ in range(5)]
+        with count_queries() as statements:
+            PlayerPreferenceService()._known_ids(ids, PlayerPreferenceService().systems, "s")
+        assert len(statements) == 1
+
 
 class TestFitFilter:
     def test_keeps_the_criteria_asked_and_set(self, member, db_session):

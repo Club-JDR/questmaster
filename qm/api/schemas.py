@@ -20,6 +20,7 @@ from config.constants import (
     INFRACTION_SEVERITY_LABELS,
     INFRACTION_SEVERITY_REMINDER,
     PARTY_SIZE_MAX,
+    PLAYER_PREFERENCE_IDS_MAX,
     REDIRECT_STATUS_CODES,
     RESTRICTIONS,
     SESSION_LENGTH_MAX,
@@ -207,9 +208,17 @@ class PlayerPreferencesSchema(Schema):
 
         unknown = EXCLUDE
 
-    system_ids = fields.List(fields.Integer(strict=True), load_default=list)
+    system_ids = fields.List(
+        fields.Integer(strict=True),
+        load_default=list,
+        validate=validate.Length(max=PLAYER_PREFERENCE_IDS_MAX),
+    )
     ambiences = fields.List(fields.String(), load_default=list)
-    vtt_ids = fields.List(fields.Integer(strict=True), load_default=list)
+    vtt_ids = fields.List(
+        fields.Integer(strict=True),
+        load_default=list,
+        validate=validate.Length(max=PLAYER_PREFERENCE_IDS_MAX),
+    )
     availability = fields.List(fields.Nested(AvailabilityWindowSchema), load_default=list)
 
 

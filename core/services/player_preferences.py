@@ -170,7 +170,7 @@ class PlayerPreferenceService:
     def _known_ids(values, repository, field: str) -> list[int]:
         """Distinct, sorted IDs, each an existing row of the repository's model."""
         ids = sorted(set(values or []))
-        if any(repository.get_by_id(item) is None for item in ids):
+        if repository.count_existing(ids) != len(ids):
             raise ValidationError("Unknown ID.", field=field)
         return ids
 
