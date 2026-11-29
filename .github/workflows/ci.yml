@@ -189,6 +189,12 @@ jobs:
           docker compose logs back
           exit 1
 
+      # back ran `flask db upgrade` on the empty database at start (entrypoint.sh); the
+      # tests build theirs with create_all, so only this step sees a model without its
+      # migration (or the other way round).
+      - name: Check models against migrations
+        run: docker compose exec -T back flask db check
+
       - name: Run front
         run: |
           docker compose up -d --no-build --wait --wait-timeout 60 front || (docker compose logs front; exit 1)
