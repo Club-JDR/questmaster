@@ -41,6 +41,8 @@ class GameEvent(db.Model, SerializableMixin):
     __table_args__ = (
         db.Index("ix_gameevent_timestamp", "timestamp"),
         db.Index("ix_gameevent_game", "game_id"),
+        # Created by migration b7f8a9c0d1e2: the audit trail filters by user.
+        db.Index("ix_gameevent_user", "user_id"),
     )
 
     def update_from_dict(self, data):
