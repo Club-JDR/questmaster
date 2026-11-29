@@ -4,10 +4,10 @@ info:
   description: REST API for game announcements, registrations, and events
   version: 1.0.0
 servers:
-  - url: https://api.questmaster.club-jdr.fr/api/v1
+  - url: https://questmaster.club-jdr.fr/api/v1
     description: Production
   - url: http://localhost:8000/api/v1
-    description: Local development
+    description: Local development (the Vite dev server, passing /api/ on to Flask)
 
 security:
   - bearerAuth: []

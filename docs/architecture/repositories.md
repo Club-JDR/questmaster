@@ -35,7 +35,17 @@ Repositories:
 | `PageRepository` | [`Page`](models.md#core.models.Page) | Public site pages: published lookups by path, menu entries, sub-pages, parent choices |
 | `PostRepository` | [`Post`](models.md#core.models.Post) | Public site news: published/recent/related articles |
 | `MediaRepository` | [`Media`](models.md#core.models.Media) | Media library listing, image choices and reference counting (pages, posts, systems, VTTs) |
-| `RedirectRepository` | [`Redirect`](models.md#core.models.Redirect) | Public site redirections |
+| `RedirectRepository` | [`Redirect`](models.md#core.models.Redirect) | Public site redirections, and the hits the scheduler adds to them |
+
+## Modules outside the package exports
+
+Imported by their path (`from core.repositories.kudos import ...`), not from `core.repositories`:
+
+| Module | Class | Description |
+| --- | --- | --- |
+| `kudos` | `KudosRepository` | Kudos received (hidden ones for their receiver only), given, unseen, counts |
+| `member_purge` | `MemberPurgeRepository` | The inactivity purge's queries: last activity, and every row referring to a member (written on tables, never on loaded users) |
+| `list_filters` | — | The admin lists' filter dataclasses (`GameEventFilters`, `DiscordTaskFilters`, `DiscordMessageFilters`, `ContentFilters`, `Bounds`) and the query helpers they share |
 
 ## API Reference
 

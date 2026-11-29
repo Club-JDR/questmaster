@@ -50,9 +50,15 @@ These modules are imported by their path (`from core.services.rate_limit import 
 | Module | Class | Description |
 | --- | --- | --- |
 | `discord_reconcile` | `DiscordReconcileService` | Daily safety net of the outbox: compares live games' players with their Discord channel access and **enqueues** the missing grants (job `reconcile_game_access`, `flask reconcile-game-access`) |
+| `kudos` | `KudosService` | Kudos between table-mates (a past session of a non-draft game together, once per game): leave, rewrite, withdraw (or a moderator removes), hide, report to the admins' channel (inline, a person-composed message), toasts |
 | `live_updates` | `LiveUpdateService` | Live updates: ORM flush/commit listeners publish `{"game", "rev"}` on Redis once a change to a published game is committed (`queue_game_change` for a change outside the ORM); the `events` container streams them |
 | `member_purge` | `MemberPurgeService` | Deletes a member's data three years after their last activity (daily job, `flask purge-inactive-members`) or on request (`flask delete-member`); their games stay, attributed to a former member |
+| `player_preferences` | `PlayerPreferenceService` | A member's player preferences (systems as player interests, ambiences, VTTs, availability windows) and the games list's "fits me" filter they make (`fit_filter`) |
+| `profile` | `ProfileService` | A member's profile for the other members: interests, current games, badges, kudos, statistics and network, and what the viewer shares with them; composes the services that own each part |
+| `quick_search` | `QuickSearchService` | The header's quick search: one term against games, GMs, members (logged in only), systems, events and badges |
 | `rate_limit` | `RateLimitService` | Fixed-window limits counted in Redis, shared by every worker (auth endpoints, alerts, GM notifications, Discord setup retries); without Redis nothing is limited |
+| `redirect_hits` | `RedirectHitService` | Counts each served redirection in Redis (`record`, best effort) and adds the counts to `Redirect.hits` (`flush`, scheduler) |
+| `saved_search` | `SavedSearchService` | A member's named, ordered searches of the games list (stored on the user) |
 | `scheduler_heartbeat` | `SchedulerHeartbeatService` | The scheduler's heartbeat in Redis: each outbox drain `beat()`s, the API reads `health()` (`/health/scheduler/`: `ok`, `stale` after 2 minutes, `missing`, `error`) |
 
 ## Branching a campaign into a one-shot

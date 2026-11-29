@@ -33,6 +33,8 @@ Entry points at the repository root: `wsgi_qm.py` (gunicorn, the `back` containe
 | `sessions.py` | `/games/<slug>/sessions/` | Session writes |
 | `dashboard.py` | `/dashboard/open-games/`, `/users/me/dashboard/` | The landing page |
 | `users.py` | `/users/` | Profiles, search, my games, preferences, game-form defaults, guided-tour hints |
+| `profiles.py` | `/users/<id>/profile/`, `/users/<id>/kudos/`, `/kudos/` | A member's profile (members only), and the kudos: leave, rewrite, withdraw, hide, report, toasts |
+| `search.py` | `/search/`, `/users/me/saved-searches/` | The header's quick search (public; members and drafts with a token), the games list's saved searches |
 | `stats.py`, `leaderboards.py` | `/stats/`, `/calendar/events/`, `/leaderboards/` | Read-only figures, calendar, badge leaderboards |
 | `reference_data.py` | `/systems/`, `/vtts/`, `/special-events/` | Reference data (read and admin) |
 | `trophies.py`, `moderation.py` | `/trophies/`, `/infractions/` | Badges and moderation (admin) |
@@ -51,6 +53,7 @@ Shared helpers:
 | `access.py` | Checks on an already loaded game and user (`ensure_game_editor`…) |
 | `schemas.py` | Marshmallow schemas of the request bodies, `load_json_body` |
 | `pagination.py` | `?page=&per_page=` parsing and the paginated envelope |
+| `query_args.py` | The list filters' query-string readers (`search_arg`, `utc_arg`, `flag_arg`, `choices_arg`, `bounds_arg`), each refusing a bad value with a `ValidationError` |
 | `errors.py` | App-wide JSON errors |
 
 ### Errors

@@ -17,9 +17,10 @@ Models define:
 | `GameSession` | A scheduled session belonging to a game |
 | `GameEvent` | Audit trail entry for game lifecycle events |
 | `GameViewer` | A user following a game as a spectator — a personal-agenda signal, not a registration |
-| `User` | A Discord-authenticated user |
+| `User` | A Discord-authenticated user; also keeps their saved searches of the games list and their player preferences (JSONB, read through their services) |
 | `Trophy` | An achievement definition |
 | `UserTrophy` | A trophy awarded to a user |
+| `Kudos` | A table-mate's thumbs-up to a member for a game they played together, maybe with a message: one per giver, receiver and game; seen, hidden and reported dates |
 | `System` | A tabletop RPG system (e.g. D&D 5e, Pathfinder); optionally carries a `description` (Markdown) and/or `reference_url` for its public page |
 | `UserSystemInterest` | A user's declared interest (player or GM) in a system — passive matchmaking, not a registration |
 | `Channel` | A Discord channel category managed by the app |
@@ -35,7 +36,7 @@ Models define:
 | `Page` | An editable page of the public site, optionally a sub-page of another (one level), listed in the site menu or not |
 | `Post` | A news article ("actualité") of the public site, with an excerpt and a cover image |
 | `Media` | A file of the admin media library: a re-encoded WebP image (with resized variants) or a PDF |
-| `Redirect` | A 301/302 redirection from an old public-site path to a new URL (created automatically when a page or post moves) |
+| `Redirect` | A 301/302 redirection from an old public-site path to a new URL (created automatically when a page or post moves), with how often it was served (`hits`, `last_hit_at`) |
 | `SeoMixin` | SEO and social-sharing fields shared by `Page` and `Post` (title, meta description, focus keyphrase, `noindex`, sharing image, score) |
 
 ## API Reference

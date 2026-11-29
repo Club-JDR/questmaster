@@ -13,6 +13,7 @@ The utils layer lives in `core/utils/` and provides **helper functions** shared 
 | `dates` | French day and month names whatever the process locale (`strftime_fr`) |
 | `media` | Public URLs and `srcset` of media library files (Flask-free, shared by both apps) |
 | `preview` | Signed, expiring tokens for public site draft previews (built by the admin, checked by the site) |
+| `redis_client` | `cache_redis(config)`: the process's client of the cache's Redis server (short timeouts), for the code that talks to Redis directly (rate limits, live updates, redirect hits, profile queue); `REDIS_ERRORS`, what "Redis out of reach" raises |
 | `scheduling` | Time-window overlap checks |
 | `stats_period` | Statistics periods (`month`, `year`, `all`): `validate_period` for user input, `resolve_period` to the Europe/Paris calendar window and chart granularity |
 | `timezone` | The UTC ↔ Europe/Paris boundary (`to_utc`, `to_local`, wall-clock parsing) |
