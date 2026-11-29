@@ -48,13 +48,17 @@ class TestProfile:
         data = response.get_json()
         assert data["user"]["id"] == TEST_GM_USER_ID
         assert "username" not in data["user"]
-        assert [g["slug"] for g in data["games"]["gm"]] == [shared_game.slug]
+        # The test users' ids are real members of the dev database: other games of
+        # theirs may be listed too, so only the fixture's game is looked for.
+        assert shared_game.slug in [g["slug"] for g in data["games"]["gm"]]
         assert data["interests"]["availability"] is None
-        assert data["together"]["shared_games"] == [
-            {"id": shared_game.id, "name": shared_game.name, "slug": shared_game.slug}
-        ]
+        assert {
+            "id": shared_game.id,
+            "name": shared_game.name,
+            "slug": shared_game.slug,
+        } in data["together"]["shared_games"]
         assert data["kudos"] == {"count": 0, "with_message": 0, "latest": []}
-        assert data["stats"]["network"]["links"][0]["id"] == TEST_REGULAR_USER_ID
+        assert TEST_REGULAR_USER_ID in [link["id"] for link in data["stats"]["network"]["links"]]
 
     def test_own_profile_has_the_availability(
         self, api_client, auth_headers_user, mock_discord_lookups
