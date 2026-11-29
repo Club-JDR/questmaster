@@ -1,7 +1,7 @@
 """Tests for KudosService: thumbs-up between members who played together."""
 
 from datetime import datetime, timedelta
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -84,6 +84,20 @@ class TestGive:
         service.give(alice.id, gm.id, game.id, None)
         with pytest.raises(DuplicateKudosError):
             service.give(alice.id, gm.id, game.id, "encore")
+
+    def test_a_second_click_racing_the_first_is_a_duplicate_not_a_crash(self, service, table):
+        """Both clicks pass the duplicate check; the unique constraint refuses the second."""
+        gm, alice, bob, game = table
+        service.give(alice.id, gm.id, game.id, None)
+
+        with (
+            patch.object(service.repo, "find", return_value=None),
+            pytest.raises(DuplicateKudosError),
+        ):
+            service.give(alice.id, gm.id, game.id, "encore")
+
+        assert service.summary(gm.id)["count"] == 1
+        assert service.give(bob.id, gm.id, game.id, None).id
 
     def test_refuses_a_message_too_long(self, service, table):
         gm, alice, _, game = table

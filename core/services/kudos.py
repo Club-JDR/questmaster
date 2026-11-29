@@ -8,6 +8,8 @@ Discord channel (a person-composed message, sent inline) and hides it.
 
 import logging
 
+from sqlalchemy.exc import IntegrityError
+
 from config.constants import (
     EMBED_COLOR_RED,
     KUDOS_MESSAGE_MAX_LENGTH,
@@ -33,6 +35,8 @@ from core.services.setting import SettingsService
 from core.utils.timezone import now_utc
 
 logger = logging.getLogger(__name__)
+
+KUDOS_UNIQUE_CONSTRAINT = "uq_kudos_giver_game"
 
 
 def _clean_message(message: str | None) -> str | None:
@@ -182,10 +186,17 @@ class KudosService:
         if self.repo.find(giver_id, receiver_id, game_id):
             raise DuplicateKudosError("You already left a kudos for this game.")
         self.rate_limits.hit(KUDOS_LIMIT, giver_id)
-        kudos = self.repo.add(
-            Kudos(giver_id=giver_id, receiver_id=receiver_id, game_id=game_id, message=cleaned)
-        )
-        db.session.commit()
+        try:
+            kudos = self.repo.add(
+                Kudos(giver_id=giver_id, receiver_id=receiver_id, game_id=game_id, message=cleaned)
+            )
+            db.session.commit()
+        except IntegrityError as error:
+            # Two quick clicks: both passed the check above, the second insert loses.
+            db.session.rollback()
+            if getattr(error.orig.diag, "constraint_name", None) != KUDOS_UNIQUE_CONSTRAINT:
+                raise
+            raise DuplicateKudosError("You already left a kudos for this game.") from error
         logger.info("Kudos %s left for a game played together", kudos.id)
         return kudos
 
