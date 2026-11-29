@@ -92,21 +92,27 @@ const searchUrl = computed(() => `/annonces/?system=${systemId.value}`);
 
 <template>
   <div class="max-w-4xl mx-auto space-y-4">
-    <!-- While loading, the skeleton draws the name where it will be: the heading stays for screen readers. -->
-    <h1
-      v-if="page.state.value !== 'ready'"
-      class="text-center font-black text-2xl my-4"
-      :class="{ 'sr-only': page.state.value === 'loading' }"
-    >
-      Système
-    </h1>
+    <!-- While loading, the skeleton draws the name where it will be: the heading stays for screen readers.
+         An error has its own. -->
+    <h1 v-if="page.state.value === 'loading'" class="sr-only">Système</h1>
     <LoadStatus
       :state="page.state.value"
       :skeleton="page.data.value ? undefined : 'card'"
       loading="Chargement du système…"
       not-found="Système introuvable."
       failed="Impossible de charger ce système."
-    />
+      page
+      :retry="page.load"
+    >
+      <template v-if="page.state.value === 'not-found'" #actions>
+        <RouterLink to="/systemes/" class="btn btn-primary">
+          <i class="ph-bold ph-dice-five" aria-hidden="true"></i> Voir les systèmes
+        </RouterLink>
+        <RouterLink to="/" class="btn btn-ghost">
+          <i class="ph-bold ph-house" aria-hidden="true"></i> Retour à l'accueil
+        </RouterLink>
+      </template>
+    </LoadStatus>
 
     <template v-if="page.data.value">
       <div class="card bg-base-100">

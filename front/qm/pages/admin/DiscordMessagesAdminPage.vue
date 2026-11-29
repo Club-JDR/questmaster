@@ -132,7 +132,7 @@ for (const deletion of [channelRemoval, messageDeletion]) {
   <AdminActionStatus :status="outcome" />
 
   <h2 class="font-semibold text-base mb-2">Salons de publication</h2>
-  <LoadStatus :state="channels.state.value" loading="Chargement des salons…" failed="Impossible de charger les salons.">
+  <LoadStatus :state="channels.state.value" :retry="channels.load" loading="Chargement des salons…" failed="Impossible de charger les salons.">
     <!-- A few channels, compact rows (table-sm). -->
     <template v-if="!channels.data.value" #skeleton>
       <SkeletonTable small :rows="2" :columns="3" class="mb-6" />
@@ -171,7 +171,7 @@ for (const deletion of [channelRemoval, messageDeletion]) {
 
   <h2 class="font-semibold text-base mb-2">Messages envoyés</h2>
   <AdminSearchBar placeholder="Titre, contenu… ou type:embed salon:…" :schema="schema" :quick="QUICK" />
-  <LoadStatus :state="messages.state.value" loading="Chargement des messages…" failed="Impossible de charger les messages.">
+  <LoadStatus :state="messages.state.value" :retry="messages.load" loading="Chargement des messages…" failed="Impossible de charger les messages.">
     <!-- A channel's messages. -->
     <template v-if="!messages.data.value" #skeleton>
       <SkeletonTable :rows="6" :columns="4" class="mb-4" />

@@ -92,7 +92,7 @@ async function remove(): Promise<void> {
   <RouterLink :to="LIST" class="btn btn-ghost btn-sm gap-1 mb-4">
     <i class="ph ph-arrow-left" aria-hidden="true"></i> Médiathèque
   </RouterLink>
-  <LoadStatus :state="media.state.value" not-found="Média introuvable." failed="Impossible de charger le média.">
+  <LoadStatus :state="media.state.value" :retry="media.load" not-found="Média introuvable." failed="Impossible de charger le média.">
     <!-- The file and its details, beside the description and removal cards. -->
     <template v-if="!media.data.value" #skeleton>
       <div class="grid gap-4 lg:grid-cols-2">

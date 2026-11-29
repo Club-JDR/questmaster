@@ -275,7 +275,7 @@ watch(
   <AutoRefreshSwitch v-if="page === 1" class="!mb-1" v-model="enabled" :state="refreshState" :every-ms="REFRESH_MS" />
   <p role="status" class="sr-only">{{ newFailures }}</p>
   <AdminActionStatus :status="outcome" />
-  <LoadStatus :state="tasks.state.value" loading="Chargement des tâches…" failed="Impossible de charger les tâches.">
+  <LoadStatus :state="tasks.state.value" :retry="tasks.load" loading="Chargement des tâches…" failed="Impossible de charger les tâches.">
     <!-- Compact rows (table-sm), an action and its target on two lines. -->
     <template v-if="!tasks.data.value" #skeleton>
       <SkeletonTable small two-line :rows="10" :columns="9" />

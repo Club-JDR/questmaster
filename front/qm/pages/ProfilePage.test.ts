@@ -210,7 +210,7 @@ describe("ProfilePage", () => {
     apiGet.mockRejectedValue(new ApiError(404, "NOT_FOUND", "nope"));
     const { wrapper } = await mountAt("/membres/9/");
 
-    expect(wrapper.text()).toContain("Membre introuvable.");
+    expect(wrapper.get("h1").text()).toBe("Membre introuvable");
     wrapper.unmount();
   });
 });

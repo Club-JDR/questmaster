@@ -9,6 +9,16 @@ import type { Router } from "vue-router";
 
 export const APP_NAME = "QuestMaster";
 
+let navigated = false;
+
+/**
+ * Whether the visitor went from a page to another since the app loaded: a
+ * content that replaces the page then takes the focus, as a new page would.
+ */
+export function hasNavigated(): boolean {
+  return navigated;
+}
+
 /** The page title: "QuestMaster - <page>". */
 export function pageTitle(title: string | undefined): string {
   return title ? `${APP_NAME} - ${title}` : APP_NAME;
@@ -35,6 +45,7 @@ export function installRouteA11y(router: Router, announce: (message: string) => 
       return;
     }
     if (to.path === from.path) return;
+    navigated = true;
     await nextTick();
     const heading = document.querySelector<HTMLElement>("main h1");
     if (heading) {

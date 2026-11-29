@@ -9,6 +9,7 @@ import { computed, defineAsyncComponent } from "vue";
 import { useRoute } from "vue-router";
 
 import type { Schemas } from "@shared/api/client";
+import ErrorState from "@shared/components/ErrorState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useSession } from "@shared/composables/useSession";
 
@@ -44,10 +45,12 @@ const active = computed(() => activeSection(route.path));
       </div>
     </template>
   </LoadStatus>
-  <div v-else-if="!allowed" role="alert" class="alert alert-error max-w-2xl mx-auto">
-    <i class="ph ph-lock text-lg" aria-hidden="true"></i>
-    <span>Cette page d'administration n'est pas ouverte à votre compte.</span>
-  </div>
+  <ErrorState
+    v-else-if="!allowed"
+    kind="forbidden"
+    message="Il faudrait une autre clé : cette page d'administration n'est pas ouverte à votre compte."
+    document-title="Accès refusé"
+  />
   <div v-else class="flex flex-col lg:flex-row gap-4">
     <nav class="lg:w-64 flex-shrink-0" aria-label="Administration">
       <div class="card glass-nav bg-base-100 lg:sticky lg:top-24">

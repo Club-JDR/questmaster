@@ -86,7 +86,7 @@ describe("LeaderboardPage", () => {
   it("reports an unknown event", async () => {
     respond({ eventStatus: 404 });
     const { wrapper } = await mountAt("/badges/classement/?event=99");
-    expect(wrapper.get('[role="alert"]').text()).toBe("Événement introuvable.");
+    expect(wrapper.get('[role="alert"] h2').text()).toBe("Événement introuvable");
   });
 
   it("reports a failed load", async () => {

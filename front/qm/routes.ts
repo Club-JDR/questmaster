@@ -419,6 +419,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Charte graphique – Admin", requiresAuth: true, admin: { permission: "site.edit" } },
   },
   {
+    path: "/admin/charte/erreurs/",
+    name: "admin-charte-errors",
+    component: () => import("./pages/admin/ErrorPagesAdminPage.vue"),
+    meta: { title: "Pages d'erreur – Admin", requiresAuth: true, admin: { permission: "site.edit" } },
+  },
+  {
     path: "/:pathMatch(.*)*",
     name: "not-found",
     component: () => import("./pages/NotFoundPage.vue"),

@@ -107,7 +107,7 @@ test.describe("anonymous visitor", () => {
 
   test("is told an unknown game does not exist", async ({ page }) => {
     await page.goto("/annonces/e2e-pas-de-partie/");
-    await expect(page.getByRole("alert")).toContainText("Annonce introuvable.");
+    await expect(page.getByRole("heading", { level: 1, name: "Annonce introuvable" })).toBeVisible();
   });
 });
 

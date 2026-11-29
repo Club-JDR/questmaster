@@ -75,7 +75,7 @@ describe("the settings", () => {
   it("is for admins only", async () => {
     session.user = { id: "1", is_admin: false, permissions: ["permissions.manage"] };
     const { wrapper } = await mountAdmin(ROUTES, "/admin/settings/");
-    expect(wrapper.get("[role=alert]").text()).toContain("n'est pas ouverte à votre compte");
+    expect(wrapper.get("[data-error=forbidden]").text()).toContain("n'est pas ouverte à votre compte");
     expect(apiGet).not.toHaveBeenCalled();
   });
 

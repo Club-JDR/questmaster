@@ -10,7 +10,7 @@ import { useRoute, useRouter } from "vue-router";
 import { apiGet, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import SkeletonTable from "@shared/components/SkeletonTable.vue";
-import { useResource } from "@shared/composables/useResource";
+import { isLoadError, useResource } from "@shared/composables/useResource";
 
 import LeaderboardTable from "../components/LeaderboardTable.vue";
 import StaleToast from "../components/StaleToast.vue";
@@ -87,10 +87,12 @@ const swatch = (color: number | null) =>
     </div>
   </div>
 
-  <div v-if="badgesState === 'failed'" role="alert" class="alert alert-error">
-    <i class="ph ph-x-circle text-lg" aria-hidden="true"></i>
-    <span>Impossible de charger le classement. Réessayez dans un instant.</span>
-  </div>
+  <LoadStatus
+    v-if="isLoadError(badgesState)"
+    state="failed"
+    failed="Impossible de charger le classement."
+    :retry="global.load"
+  />
   <LoadStatus
     v-else-if="badgesState !== 'ready'"
     state="loading"
@@ -189,14 +191,13 @@ const swatch = (color: number | null) =>
         </div>
       </template>
     </LoadStatus>
-    <div v-else-if="eventState === 'not-found'" role="alert" class="alert alert-warning">
-      <i class="ph ph-warning text-lg" aria-hidden="true"></i>
-      <span>Événement introuvable.</span>
-    </div>
-    <div v-else-if="eventState === 'failed'" role="alert" class="alert alert-error">
-      <i class="ph ph-x-circle text-lg" aria-hidden="true"></i>
-      <span>Impossible de charger cet événement. Réessayez dans un instant.</span>
-    </div>
+    <LoadStatus
+      v-else-if="eventState !== 'idle' && isLoadError(eventState)"
+      :state="eventState === 'not-found' ? 'not-found' : 'failed'"
+      not-found="Événement introuvable."
+      failed="Impossible de charger cet événement."
+      :retry="board.load"
+    />
     <div v-else-if="events.length === 0" role="alert" class="alert alert-info">
       <i class="ph ph-info" aria-hidden="true"></i>
       <span>Aucun évènement spécial n'a encore été créé.</span>

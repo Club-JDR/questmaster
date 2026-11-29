@@ -146,7 +146,7 @@ async function saveSettings(): Promise<void> {
   </AdminPageHeader>
   <AdminSearchBar placeholder="ID… ou type:campagne" :schema="SCHEMA" :quick="QUICK" />
   <AdminActionStatus :status="outcome" />
-  <LoadStatus :state="categories.state.value" loading="Chargement des catégories…" failed="Impossible de charger les catégories.">
+  <LoadStatus :state="categories.state.value" :retry="categories.load" loading="Chargement des catégories…" failed="Impossible de charger les catégories.">
     <!-- A few categories. -->
     <template v-if="!categories.data.value" #skeleton>
       <SkeletonTable :rows="4" />
@@ -210,7 +210,7 @@ async function saveSettings(): Promise<void> {
       <h2 id="category-settings" class="font-semibold text-base flex items-center gap-2">
         <i class="ph ph-gear" aria-hidden="true"></i> Paramètres des catégories
       </h2>
-      <LoadStatus :state="settings.state.value" loading="Chargement des paramètres…" failed="Impossible de charger les paramètres.">
+      <LoadStatus :state="settings.state.value" :retry="settings.load" loading="Chargement des paramètres…" failed="Impossible de charger les paramètres.">
         <!-- The threshold, the two name templates, the save button. -->
         <template v-if="!settings.data.value" #skeleton>
           <div class="space-y-4">

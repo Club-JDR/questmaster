@@ -31,4 +31,31 @@ describe("LoadStatus", () => {
     expect(wrapper.find(".skeleton-page").exists()).toBe(false);
     expect(wrapper.find('[role="alert"]').exists()).toBe(true);
   });
+
+  it("says what is missing, refused or failed under the page's title", async () => {
+    const wrapper = mount(LoadStatus, { props: { state: "not-found", notFound: "Système introuvable." } });
+    expect(wrapper.get("[role=alert] h2").text()).toBe("Système introuvable");
+    expect(wrapper.get("[data-error]").attributes("data-error")).toBe("not-found");
+
+    await wrapper.setProps({ state: "forbidden" });
+    expect(wrapper.get("h2").text()).toBe("Cette porte est scellée");
+
+    await wrapper.setProps({ state: "failed", failed: "Impossible de charger les systèmes." });
+    expect(wrapper.get("h2").text()).toBe("Échec critique");
+    expect(wrapper.text()).toContain("Impossible de charger les systèmes. Relancez les dés");
+  });
+
+  it("loads again in place", async () => {
+    const retry = vi.fn();
+    const wrapper = mount(LoadStatus, { props: { state: "failed", retry } });
+    await wrapper.get("button").trigger("click");
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it("stands for the page whose title comes from the data", () => {
+    const wrapper = mount(LoadStatus, { props: { state: "not-found", notFound: "Annonce introuvable.", page: true } });
+    expect(wrapper.get("h1").text()).toBe("Annonce introuvable");
+    expect(document.title).toBe("QuestMaster - Annonce introuvable");
+    wrapper.unmount();
+  });
 });

@@ -160,7 +160,7 @@ const removalQuestion = computed(() => {
 
 <template>
   <AdminPageHeader title="Éditer l'annonce" icon="ph-note-pencil" />
-  <LoadStatus :state="page.state.value" not-found="Annonce introuvable." failed="Impossible de charger l'annonce.">
+  <LoadStatus :state="page.state.value" :retry="page.load" not-found="Annonce introuvable." failed="Impossible de charger l'annonce.">
     <!-- The form's cards of two-column fields (identity, schedule, party, tone, texts, Discord), then the footer. -->
     <template v-if="!page.data.value" #skeleton>
       <div class="space-y-4">

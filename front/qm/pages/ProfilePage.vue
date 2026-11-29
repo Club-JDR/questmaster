@@ -118,6 +118,8 @@ async function withdraw(kudos: Schemas["Kudos"]): Promise<void> {
       loading="Chargement du profil…"
       not-found="Membre introuvable."
       failed="Impossible de charger ce profil."
+      page
+      :retry="page.load"
     >
       <!-- The header card, then the side menu and a section. -->
       <template v-if="!page.data.value" #skeleton>

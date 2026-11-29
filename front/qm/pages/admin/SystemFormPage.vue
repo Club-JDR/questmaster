@@ -50,7 +50,7 @@ const { id, row, form, busy, error, submit } = useAdminForm({
 
 <template>
   <AdminPageHeader :title="id === null ? 'Nouveau système' : 'Système'" icon="ph-cube" />
-  <LoadStatus :state="row.state.value" not-found="Système introuvable." failed="Impossible de charger le système.">
+  <LoadStatus :state="row.state.value" :retry="row.load" not-found="Système introuvable." failed="Impossible de charger le système.">
     <!-- Name, icon, media picker, description, reference link. -->
     <template v-if="!row.data.value" #skeleton>
       <SkeletonForm :fields="['input', 'input', 'picker', 'textarea', 'input']" />

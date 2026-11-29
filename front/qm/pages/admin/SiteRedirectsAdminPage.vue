@@ -128,7 +128,7 @@ watch(deletion.status, (status) => {
     </form>
   </div>
   <AdminSearchBar placeholder="Rechercher une adresse…" />
-  <LoadStatus :state="redirects.state.value" :skeleton="redirects.data.value ? undefined : 'table'" loading="Chargement des redirections…" failed="Impossible de charger les redirections." />
+  <LoadStatus :state="redirects.state.value" :retry="redirects.load" :skeleton="redirects.data.value ? undefined : 'table'" loading="Chargement des redirections…" failed="Impossible de charger les redirections." />
   <template v-if="redirects.data.value">
     <div class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra">

@@ -59,7 +59,7 @@ const { id, row, form, busy, error, submit } = useAdminForm({
 
 <template>
   <AdminPageHeader :title="editor ? 'Éditer un utilisateur' : 'Utilisateur'" icon="ph-user" />
-  <LoadStatus :state="row.state.value" not-found="Utilisateur introuvable." failed="Impossible de charger l'utilisateur.">
+  <LoadStatus :state="row.state.value" :retry="row.load" not-found="Utilisateur introuvable." failed="Impossible de charger l'utilisateur.">
     <!-- The member's card (fields, the posting checkbox, links), then the footer. -->
     <template v-if="!row.data.value" #skeleton>
       <div class="space-y-4 max-w-xl">

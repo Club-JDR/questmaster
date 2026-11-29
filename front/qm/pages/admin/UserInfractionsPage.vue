@@ -81,7 +81,7 @@ watch(deletion.status, (status) => {
   <RouterLink to="/admin/infractions/" class="btn btn-ghost btn-sm gap-1 mb-4">
     <i class="ph ph-arrow-left" aria-hidden="true"></i> Retour à la modération
   </RouterLink>
-  <LoadStatus :state="page.state.value" loading="Chargement des infractions…" not-found="Utilisateur introuvable." failed="Impossible de charger les infractions.">
+  <LoadStatus :state="page.state.value" :retry="page.load" loading="Chargement des infractions…" not-found="Utilisateur introuvable." failed="Impossible de charger les infractions.">
     <!-- The "Nouvelle infraction" card (InfractionFields), then the member's infractions. -->
     <template v-if="!page.data.value" #skeleton>
       <SkeletonForm :fields="['input', 'input', 'textarea', 'input', 'input']" footer="submit" class="mb-6">

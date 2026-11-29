@@ -159,7 +159,7 @@ function showDetails(log: AppLog): void {
 
   <StaleToast :stale="refreshState === 'failing'" />
   <AutoRefreshSwitch v-if="page === 1" class="!mb-1" v-model="enabled" :state="refreshState" :every-ms="REFRESH_MS" />
-  <LoadStatus :state="logs.state.value" loading="Chargement des journaux…" failed="Impossible de charger les journaux.">
+  <LoadStatus :state="logs.state.value" :retry="logs.load" loading="Chargement des journaux…" failed="Impossible de charger les journaux.">
     <!-- Compact rows (table-sm), no buttons. -->
     <template v-if="!logs.data.value" #skeleton>
       <SkeletonTable small :rows="10" :columns="6" :actions="false" />

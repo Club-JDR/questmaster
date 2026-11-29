@@ -34,7 +34,8 @@ export default defineConfig({
     tailwindcss(),
     devConfig,
     // First load, gzipped (2026-11-23: app 52 KiB, widget 70). Raise only for code every page needs.
-    bundleBudget({ app: 60, widget: 80 }),
+    // 2026-11-29: app 63 KiB, the error pages (ErrorState.vue) in it: they must show offline.
+    bundleBudget({ app: 65, widget: 80 }),
   ],
   resolve: {
     alias: { "@shared": here("./front/shared") },

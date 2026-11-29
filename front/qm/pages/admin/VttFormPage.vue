@@ -36,7 +36,7 @@ const { id, row, form, busy, error, submit } = useAdminForm({
 
 <template>
   <AdminPageHeader :title="id === null ? 'Nouveau VTT' : 'VTT'" icon="ph-desktop" />
-  <LoadStatus :state="row.state.value" not-found="VTT introuvable." failed="Impossible de charger le VTT.">
+  <LoadStatus :state="row.state.value" :retry="row.load" not-found="VTT introuvable." failed="Impossible de charger le VTT.">
     <!-- Name, icon, media picker. -->
     <template v-if="!row.data.value" #skeleton>
       <SkeletonForm :fields="['input', 'input', 'picker']" />

@@ -57,7 +57,7 @@ async function submit(): Promise<void> {
 
 <template>
   <AdminPageHeader title="Modifier une infraction" icon="ph-warning-octagon" />
-  <LoadStatus :state="infraction.state.value" not-found="Infraction introuvable." failed="Impossible de charger l'infraction.">
+  <LoadStatus :state="infraction.state.value" :retry="infraction.load" not-found="Infraction introuvable." failed="Impossible de charger l'infraction.">
     <!-- The member's line, then InfractionFields. -->
     <template v-if="!infraction.data.value" #skeleton>
       <SkeletonForm :fields="['input', 'input', 'textarea', 'input', 'input']">

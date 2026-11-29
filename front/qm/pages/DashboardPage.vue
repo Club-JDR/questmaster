@@ -11,9 +11,10 @@ import { RouterLink, useRoute } from "vue-router";
 import { apiGet } from "@shared/api/client";
 import { useAutoRefresh } from "@shared/composables/useAutoRefresh";
 import { useLiveUpdates } from "@shared/composables/useLiveUpdates";
-import { useResource } from "@shared/composables/useResource";
+import { isLoadError, useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
 
+import LoadStatus from "@shared/components/LoadStatus.vue";
 import PageTour from "@shared/components/PageTour.vue";
 
 import AutoRefreshSwitch from "../components/AutoRefreshSwitch.vue";
@@ -105,14 +106,13 @@ useAutoRefresh(mine.refresh, {
         <AgendaPanel :agenda="mine.data.value.agenda" />
         <MyStatsPanel :stats="mine.data.value.stats" :period="period" />
       </div>
-      <div
-        v-else-if="mine.state.value === 'failed' || mine.state.value === 'not-found'"
-        role="alert"
-        class="alert alert-warning mb-8"
-      >
-        <i class="ph ph-warning" aria-hidden="true"></i>
-        <span>Impossible de charger votre agenda et vos statistiques pour le moment.</span>
-      </div>
+      <LoadStatus
+        v-else-if="isLoadError(mine.state.value)"
+        state="failed"
+        failed="Impossible de charger votre agenda et vos statistiques."
+        :retry="mine.load"
+        class="mb-8"
+      />
       <div v-else class="mb-8">
         <!-- AgendaPanel and MyStatsPanel: their headings, then their boxes (the agenda's grows with it). -->
         <div class="skeleton-page grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch" aria-hidden="true">
@@ -132,14 +132,12 @@ useAutoRefresh(mine.refresh, {
       </div>
     </template>
 
-    <div
-      v-if="openGames.state.value === 'failed' || openGames.state.value === 'not-found'"
-      role="alert"
-      class="alert alert-error mt-4"
-    >
-      <i class="ph ph-x-circle" aria-hidden="true"></i>
-      <span>Impossible de charger les annonces ouvertes. Réessayez dans un instant.</span>
-    </div>
+    <LoadStatus
+      v-if="isLoadError(openGames.state.value)"
+      state="failed"
+      failed="Impossible de charger les annonces ouvertes."
+      :retry="openGames.load"
+    />
     <div
       v-else-if="openGames.data.value && openGames.data.value.items.length === 0"
       role="note"

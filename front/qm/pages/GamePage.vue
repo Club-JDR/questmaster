@@ -649,21 +649,27 @@ async function carryOver(ids: string[]): Promise<void> {
 <template>
   <div>
     <template v-if="!game">
-      <!-- The skeleton draws the hero where the title will be: the heading stays for screen readers. -->
-      <h1
-        ref="loadingHeading"
-        class="text-center font-black text-2xl my-4"
-        :class="{ 'sr-only': page.state.value === 'loading' }"
-      >
-        Annonce
-      </h1>
+      <!-- The skeleton draws the hero where the title will be: the heading stays for screen readers.
+           An error has its own. -->
+      <h1 v-if="page.state.value === 'loading'" ref="loadingHeading" class="sr-only">Annonce</h1>
       <LoadStatus
         :state="page.state.value"
         :skeleton="page.data.value ? undefined : 'game'"
         loading="Chargement de l'annonce…"
         not-found="Annonce introuvable."
         failed="Impossible de charger cette annonce."
-      />
+        page
+        :retry="page.load"
+      >
+        <template v-if="page.state.value === 'not-found'" #actions>
+          <RouterLink to="/annonces/" class="btn btn-primary">
+            <i class="ph-bold ph-scroll" aria-hidden="true"></i> Voir les annonces
+          </RouterLink>
+          <RouterLink to="/" class="btn btn-ghost">
+            <i class="ph-bold ph-house" aria-hidden="true"></i> Retour à l'accueil
+          </RouterLink>
+        </template>
+      </LoadStatus>
     </template>
 
     <template v-else>

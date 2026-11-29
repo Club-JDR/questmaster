@@ -32,7 +32,7 @@ const { id, row, form, busy, error, submit } = useAdminForm({
 
 <template>
   <AdminPageHeader :title="id === null ? 'Nouveau badge' : 'Badge'" icon="ph-trophy" />
-  <LoadStatus :state="row.state.value" not-found="Badge introuvable." failed="Impossible de charger le badge.">
+  <LoadStatus :state="row.state.value" :retry="row.load" not-found="Badge introuvable." failed="Impossible de charger le badge.">
     <!-- Name, icon, the "unique" toggle. -->
     <template v-if="!row.data.value" #skeleton>
       <SkeletonForm :fields="['input', 'input', 'toggle']" />

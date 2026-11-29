@@ -90,7 +90,7 @@ async function submit(): Promise<void> {
 
 <template>
   <AdminPageHeader :title="messageId === null ? 'Composer un message' : 'Éditer le message'" icon="ph-paper-plane-tilt" />
-  <LoadStatus :state="page.state.value" not-found="Message introuvable." failed="Impossible de charger le message.">
+  <LoadStatus :state="page.state.value" :retry="page.load" not-found="Message introuvable." failed="Impossible de charger le message.">
     <!-- The compose card (channel, text, embeds, buttons, footer) and the preview beside it. -->
     <template v-if="!page.data.value" #skeleton>
       <div class="grid gap-4 lg:grid-cols-2 items-start">

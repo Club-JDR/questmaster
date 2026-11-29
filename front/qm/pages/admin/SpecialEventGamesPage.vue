@@ -41,7 +41,7 @@ const title = computed(() => {
   <RouterLink to="/admin/special-events/" class="btn btn-ghost btn-sm gap-1 mb-4">
     <i class="ph ph-arrow-left" aria-hidden="true"></i> Retour aux événements
   </RouterLink>
-  <LoadStatus :state="page.state.value" loading="Chargement des annonces…" not-found="Événement introuvable." failed="Impossible de charger les annonces de l'événement.">
+  <LoadStatus :state="page.state.value" :retry="page.load" loading="Chargement des annonces…" not-found="Événement introuvable." failed="Impossible de charger les annonces de l'événement.">
     <!-- The "Annonces" heading, then a game per row (name, slug under it). -->
     <template v-if="!page.data.value" #skeleton>
       <div class="text-lg mb-2"><span class="skeleton inline-block align-middle h-5 w-32"></span></div>

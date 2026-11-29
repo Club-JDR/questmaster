@@ -65,7 +65,7 @@ const deletion = useDeletion(
   <AdminSearchBar placeholder="ID, nom… ou cumulable:oui illustration:non" :schema="SCHEMA" :quick="QUICK" />
   <AdminActionStatus :status="deletion.status.value" />
   <LoadStatus
-    :state="trophies.state.value"
+    :state="trophies.state.value" :retry="trophies.load"
     :skeleton="trophies.data.value ? undefined : 'table'"
     loading="Chargement des badges…"
     failed="Impossible de charger les badges."

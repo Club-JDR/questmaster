@@ -92,7 +92,7 @@ const page = useResource(async () => {
         <div v-show="current === 'envies'">
           <template v-if="visited.has('envies')">
             <LoadStatus
-              :state="page.state.value"
+              :state="page.state.value" :retry="page.load"
               loading="Chargement de vos envies de jeu…"
               failed="Impossible de charger vos préférences."
             >
@@ -173,7 +173,7 @@ const page = useResource(async () => {
         <div v-if="isGm" v-show="current === 'annonces'">
           <template v-if="visited.has('annonces')">
             <LoadStatus
-              :state="page.state.value"
+              :state="page.state.value" :retry="page.load"
               loading="Chargement des préférences d'annonce…"
               failed="Impossible de charger vos préférences."
             >

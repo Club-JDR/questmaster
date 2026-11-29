@@ -7,7 +7,7 @@ import { useResource } from "@shared/composables/useResource";
 import IconGrid from "../components/IconGrid.vue";
 import StaleToast from "../components/StaleToast.vue";
 
-const { data: systems, state, stale } = useResource(() => apiGet("/systems/"), { key: () => "systems" });
+const { data: systems, state, stale, load } = useResource(() => apiGet("/systems/"), { key: () => "systems" });
 </script>
 
 <template>
@@ -16,6 +16,7 @@ const { data: systems, state, stale } = useResource(() => apiGet("/systems/"), {
   </h1>
   <LoadStatus
     :state="state"
+    :retry="load"
     :skeleton="systems ? undefined : 'grid'"
     loading="Chargement des systèmes…"
     failed="Impossible de charger les systèmes."

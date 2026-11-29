@@ -122,7 +122,7 @@ async function clearCache(target: string, label: string): Promise<void> {
 <template>
   <AdminPageHeader title="Paramètres" icon="ph-sliders" />
   <AdminActionStatus :status="outcome" />
-  <LoadStatus :state="settings.state.value" loading="Chargement des paramètres…" failed="Impossible de charger les paramètres.">
+  <LoadStatus :state="settings.state.value" :retry="settings.load" loading="Chargement des paramètres…" failed="Impossible de charger les paramètres.">
     <!-- The operational form's three sections (display, game channels, Discord profiles), the cache, the overrides. -->
     <template v-if="!settings.data.value" #skeleton>
       <div class="rounded-box border border-base-300 p-4 space-y-4 mb-6">

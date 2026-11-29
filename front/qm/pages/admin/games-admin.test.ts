@@ -93,7 +93,7 @@ describe("the games list", () => {
   it("is for admins only", async () => {
     session.user = { id: "1", is_admin: false, permissions: ["users.view"] };
     const { wrapper } = await mountAdmin(ROUTES, "/admin/games/");
-    expect(wrapper.get("[role=alert]").text()).toContain("n'est pas ouverte à votre compte");
+    expect(wrapper.get("[data-error=forbidden]").text()).toContain("n'est pas ouverte à votre compte");
     session.user = { id: "1", is_admin: true, permissions: [] };
   });
 

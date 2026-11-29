@@ -1,3 +1,4 @@
+import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reactive } from "vue";
 import type { RouteRecordRaw } from "vue-router";
@@ -5,6 +6,7 @@ import type { RouteRecordRaw } from "vue-router";
 import built from "../../../../assets/public/brand/tokens.json";
 import type { DesignTokens } from "../../admin/brand";
 import CharteAdminPage from "./CharteAdminPage.vue";
+import ErrorPagesAdminPage from "./ErrorPagesAdminPage.vue";
 import { mountAdmin } from "./testing";
 
 const session = reactive({
@@ -17,6 +19,7 @@ vi.mock("@shared/composables/useSession", () => ({
 
 const ROUTES: RouteRecordRaw[] = [
   { path: "/admin/charte/", component: CharteAdminPage, meta: { admin: { permission: "site.edit" } } },
+  { path: "/admin/charte/erreurs/", component: ErrorPagesAdminPage, meta: { admin: { permission: "site.edit" } } },
 ];
 
 // The real resolved tokens (what the build copies to /brand/tokens.json).
@@ -59,8 +62,24 @@ describe("the charte", () => {
   it("is for site editors", async () => {
     session.user = { id: "1", is_admin: false, permissions: ["media.upload"] };
     const { wrapper } = await mountAdmin(ROUTES, "/admin/charte/");
-    expect(wrapper.get("[role=alert]").text()).toContain("n'est pas ouverte à votre compte");
+    expect(wrapper.get("[data-error=forbidden]").text()).toContain("n'est pas ouverte à votre compte");
     expect(fetchMock).not.toHaveBeenCalled();
     session.user = { id: "1", is_admin: false, permissions: ["site.edit"] };
+  });
+});
+
+describe("the error pages' preview", () => {
+  it("shows each error as a page, or under a page's title, without one", async () => {
+    const { wrapper, router } = await mountAdmin(ROUTES, "/admin/charte/erreurs/");
+    expect(wrapper.findAll("h1").map((h1) => h1.text())).toEqual(["Cette page s'est perdue dans le donjon"]);
+    const picker = wrapper.get(`nav[aria-label="Aperçu des pages d'erreur"]`);
+    expect(picker.get('[aria-current="page"]').text()).toBe("Adresse inconnue");
+
+    await router.push("/admin/charte/erreurs/?type=echec&niveau=section");
+    await flushPromises();
+    expect(wrapper.get("h1").text()).toBe("Systèmes");
+    expect(wrapper.get("[role=alert] h2").text()).toBe("Échec critique");
+    await wrapper.get("[role=alert] button").trigger("click");
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringContaining("/api/"), expect.anything());
   });
 });

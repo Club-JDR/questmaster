@@ -116,7 +116,7 @@ const deletion = useDeletion(
     @search="filter"
   />
   <AdminActionStatus :status="deletion.status.value" />
-  <LoadStatus :state="infractions.state.value" loading="Chargement des infractions…" failed="Impossible de charger les infractions.">
+  <LoadStatus :state="infractions.state.value" :retry="infractions.load" loading="Chargement des infractions…" failed="Impossible de charger les infractions.">
     <!-- InfractionsTable: compact rows (table-sm), a column per detail. -->
     <template v-if="!infractions.data.value" #skeleton>
       <SkeletonTable small :rows="10" :columns="7" />

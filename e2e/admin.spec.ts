@@ -653,7 +653,8 @@ test.describe("as a player", () => {
 
   test("is refused an admin section", async ({ page }) => {
     await page.goto("/admin/systems/");
-    await expect(page.getByRole("alert")).toContainText("n'est pas ouverte à votre compte");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cette porte est scellée");
+    await expect(page.locator("main")).toContainText("n'est pas ouverte à votre compte");
     await expect(page.getByRole("table")).toHaveCount(0);
   });
 });

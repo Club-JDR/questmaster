@@ -105,7 +105,7 @@ function removeTrophy(row: UserTrophy): Promise<void> {
     <i class="ph ph-arrow-left" aria-hidden="true"></i> Retour aux utilisateurs
   </AdminSectionLink>
   <AdminActionStatus :status="status" />
-  <LoadStatus :state="page.state.value" loading="Chargement des badges…" not-found="Utilisateur introuvable." failed="Impossible de charger les badges.">
+  <LoadStatus :state="page.state.value" :retry="page.load" loading="Chargement des badges…" not-found="Utilisateur introuvable." failed="Impossible de charger les badges.">
     <!-- The "Attribuer un badge" card (one line of fields), then the member's badges. -->
     <template v-if="!page.data.value" #skeleton>
       <div class="card bg-base-100 mb-6">

@@ -163,7 +163,7 @@ describe("AdminShell", () => {
   it("refuses a section without its capability, without calling the API", async () => {
     session.user = { id: "1", is_admin: false, permissions: ["vtt.manage"] };
     const { wrapper } = await mountAt("/admin/systems/");
-    expect(wrapper.get("[role=alert]").text()).toContain("n'est pas ouverte à votre compte");
+    expect(wrapper.get("[data-error=forbidden]").text()).toContain("n'est pas ouverte à votre compte");
     expect(wrapper.find("table").exists()).toBe(false);
     expect(apiGet).not.toHaveBeenCalled();
   });
@@ -236,7 +236,7 @@ describe("SystemFormPage", () => {
 
   it("says when the system does not exist", async () => {
     const { wrapper } = await mountAt("/admin/systems/99/edit");
-    expect(wrapper.text()).toContain("Système introuvable.");
+    expect(wrapper.get("[data-error=not-found] h2").text()).toBe("Système introuvable");
     expect(wrapper.find("form").exists()).toBe(false);
   });
 });
@@ -486,7 +486,7 @@ describe("a user's badges", () => {
   it("says when the user does not exist", async () => {
     apiGet.mockRejectedValueOnce(new ApiError(404, "NOT_FOUND", "nope"));
     const { wrapper } = await mountAt("/admin/users/42/trophies");
-    expect(wrapper.text()).toContain("Utilisateur introuvable.");
+    expect(wrapper.get("[data-error=not-found] h2").text()).toBe("Utilisateur introuvable");
     expect(wrapper.find("table").exists()).toBe(false);
   });
 });

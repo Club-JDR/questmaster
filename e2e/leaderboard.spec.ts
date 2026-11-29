@@ -75,7 +75,7 @@ test.describe("logged-in player", () => {
     await expect(page.getByRole("heading", { level: 2, name: event.name })).toBeVisible();
 
     await page.goto(`${PATH}?event=999999`);
-    await expect(page.getByRole("alert")).toHaveText("Événement introuvable.");
+    await expect(page.getByRole("alert").getByRole("heading", { name: "Événement introuvable" })).toBeVisible();
   });
 
   test("keeps the session across reloads (refresh cookie, token in memory)", async ({ page }) => {

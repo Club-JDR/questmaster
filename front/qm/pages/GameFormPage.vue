@@ -314,7 +314,7 @@ async function changeDate(): Promise<void> {
       <template v-else>{{ heading.title }}</template>
     </h1>
 
-    <LoadStatus :state="form.state.value" loading="Chargement du formulaire…" not-found="Annonce introuvable." failed="Impossible de charger le formulaire.">
+    <LoadStatus :state="form.state.value" :retry="form.load" loading="Chargement du formulaire…" not-found="Annonce introuvable." failed="Impossible de charger le formulaire.">
       <!-- GameFormFields (three cards of fields, the texts, the tone) beside the image and the buttons. -->
       <template v-if="!form.data.value" #skeleton>
         <div class="flex flex-col lg:flex-row gap-4">

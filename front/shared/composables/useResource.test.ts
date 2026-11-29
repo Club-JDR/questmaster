@@ -106,7 +106,7 @@ describe("useResource with a key", () => {
 
   it.each([
     [404, "not-found"],
-    [403, "failed"],
+    [403, "forbidden"],
   ])("forgets it once refused (%i)", async (status, state) => {
     await seen();
     const refused = open(async () => Promise.reject(new ApiError(status, "X", "no")));

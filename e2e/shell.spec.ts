@@ -1,5 +1,6 @@
 /**
- * What the front container serves around the pages: unknown URLs, the static
+ * What the front container serves around the pages: unknown URLs and the error
+ * pages (a failed load, an unknown game, offline), the static
  * files, the runtime config, the embeddable calendar; and the login's round trip
  * (Discord itself is never reached).
  */
@@ -13,13 +14,54 @@ for (const theme of ["light", "dark"] as const) {
     await page.goto("/page-qui-n-existe-pas/");
     await expect(page).toHaveTitle("QuestMaster - Page introuvable");
     await expect(
-      page.getByRole("heading", { level: 1, name: "La page demandée n'a pas été trouvée" }),
+      page.getByRole("heading", { level: 1, name: "Cette page s'est perdue dans le donjon" }),
     ).toBeVisible();
     await expectAccessible(page);
     await page.getByRole("link", { name: "Voir les annonces" }).click();
     await expect(page).toHaveURL("/annonces/");
   });
 }
+
+for (const theme of ["light", "dark"] as const) {
+  test(`a page whose data fails says so, and tries again in place (${theme})`, async ({ page }) => {
+    await useTheme(page, theme);
+    let failing = true;
+    await page.route("**/api/v1/systems/", async (route) =>
+      failing ? route.fulfill({ status: 500, json: { code: "INTERNAL_ERROR", error: "boom" } }) : route.continue(),
+    );
+    await page.goto("/systemes/");
+    const error = page.getByRole("alert");
+    await expect(error.getByRole("heading", { level: 2, name: "Échec critique" })).toBeVisible();
+    await expect(error).toContainText("Impossible de charger les systèmes.");
+    await expectAccessible(page);
+
+    failing = false;
+    await error.getByRole("button", { name: "Réessayer" }).click();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  });
+
+  test(`an unknown game is a page of its own (${theme})`, async ({ page }) => {
+    await useTheme(page, theme);
+    await page.goto("/annonces/e2e-pas-de-partie/");
+    await expect(page.getByRole("heading", { level: 1, name: "Annonce introuvable" })).toBeVisible();
+    await expect(page).toHaveTitle("QuestMaster - Annonce introuvable");
+    await expectAccessible(page);
+  });
+}
+
+test("offline, a page says so, and loads by itself once the network is back", async ({ page, context }) => {
+  await page.route("**/api/v1/systems/", (route) => route.abort("internetdisconnected"));
+  await page.goto("/systemes/");
+  await expect(page.getByRole("heading", { name: "Échec critique" })).toBeVisible();
+  await context.setOffline(true);
+  await expect(page.getByRole("heading", { name: "Le lien avec la table est rompu" })).toBeVisible();
+
+  await page.unroute("**/api/v1/systems/");
+  await context.setOffline(false);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+});
 
 test("missing files and API paths are not the app's page", async ({ request }) => {
   for (const path of ["/assets/gone.js", "/static/img/gone.png", "/robots.txt", "/api/v1/gone/"]) {

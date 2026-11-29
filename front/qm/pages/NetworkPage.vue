@@ -266,7 +266,7 @@ const sizeOf = (games: number) => `${Math.round(radius(games) * 2)}px`;
 
   <StaleToast :stale="network.stale.value" />
   <LoadStatus
-    :state="network.state.value"
+    :state="network.state.value" :retry="network.load"
     loading="Chargement du réseau…"
     failed="Impossible de charger le réseau du club."
   >

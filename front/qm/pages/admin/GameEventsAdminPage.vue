@@ -60,7 +60,7 @@ watch(() => JSON.stringify(query.value), () => void events.load());
 <template>
   <AdminPageHeader title="Audit des annonces" icon="ph-scroll" />
   <AdminSearchBar placeholder="Texte… ou action:inscription utilisateur:… annonce:… après:-7j" :schema="SCHEMA" :quick="QUICK" />
-  <LoadStatus :state="events.state.value" loading="Chargement de l'audit…" failed="Impossible de charger l'audit des annonces.">
+  <LoadStatus :state="events.state.value" :retry="events.load" loading="Chargement de l'audit…" failed="Impossible de charger l'audit des annonces.">
     <!-- Compact rows (table-sm), no buttons. -->
     <template v-if="!events.data.value" #skeleton>
       <SkeletonTable small :rows="10" :columns="5" :actions="false" />

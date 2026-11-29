@@ -1,6 +1,6 @@
 /**
  * Load a page's data and track the request's state, the pattern every page
- * repeats: loading, ready, not found (an API 404), or failed.
+ * repeats: loading, ready, not found (an API 404), forbidden (an API 403), or failed.
  */
 
 import { ref, shallowRef, type Ref, type ShallowRef } from "vue";
@@ -9,7 +9,18 @@ import { ApiError } from "../api/client";
 import { logUnexpected } from "../errors";
 import { dropCached, loadCached, readCache, shareLoad } from "../resourceCache";
 
-export type LoadState = "loading" | "ready" | "not-found" | "failed";
+export type LoadState = "loading" | "ready" | "not-found" | "forbidden" | "failed";
+
+/** Whether a load ended without data: missing, refused or failed. */
+export function isLoadError(state: LoadState): boolean {
+  return state === "not-found" || state === "forbidden" || state === "failed";
+}
+
+function failureState(error: unknown): LoadState {
+  if (!(error instanceof ApiError)) return "failed";
+  if (error.status === 404) return "not-found";
+  return error.status === 403 ? "forbidden" : "failed";
+}
 
 export interface Resource<T> {
   data: ShallowRef<T | null>;
@@ -75,7 +86,7 @@ export function useResource<T>(
         return;
       }
       data.value = null;
-      state.value = error instanceof ApiError && error.status === 404 ? "not-found" : "failed";
+      state.value = failureState(error);
     }
   }
 

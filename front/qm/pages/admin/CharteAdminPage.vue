@@ -6,6 +6,7 @@
  * every colour is also given as text.
  */
 import { computed, ref } from "vue";
+import { RouterLink } from "vue-router";
 
 import LoadStatus from "@shared/components/LoadStatus.vue";
 
@@ -46,7 +47,11 @@ function frostPair(theme: ThemeTokens, fg: string, surface: string) {
 </script>
 
 <template>
-  <AdminPageHeader title="Charte graphique" icon="ph-palette" />
+  <AdminPageHeader title="Charte graphique" icon="ph-palette">
+    <RouterLink to="/admin/charte/erreurs/" class="btn btn-sm btn-ghost">
+      <i class="ph ph-warning-octagon" aria-hidden="true"></i> Pages d'erreur
+    </RouterLink>
+  </AdminPageHeader>
   <LoadStatus :state="state" loading="Chargement de la charte…" failed="" />
   <div v-if="state === 'ready' && !tokens" role="alert" class="alert alert-warning">
     <i class="ph ph-warning" aria-hidden="true"></i>

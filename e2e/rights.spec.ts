@@ -15,7 +15,7 @@ async function loaded(page: Page): Promise<void> {
 test.describe("someone else's draft", () => {
   test("does not exist for a visitor", async ({ page }) => {
     await page.goto(`/annonces/${seed().lifeGames.hiddenDraft.slug}/`);
-    await expect(page.getByRole("alert")).toContainText("Annonce introuvable.");
+    await expect(page.getByRole("heading", { level: 1, name: "Annonce introuvable" })).toBeVisible();
   });
 
   test.describe("as a player", () => {
@@ -23,7 +23,7 @@ test.describe("someone else's draft", () => {
 
     test("does not exist either", async ({ page }) => {
       await page.goto(`/annonces/${seed().lifeGames.hiddenDraft.slug}/`);
-      await expect(page.getByRole("alert")).toContainText("Annonce introuvable.");
+      await expect(page.getByRole("heading", { level: 1, name: "Annonce introuvable" })).toBeVisible();
     });
   });
 
@@ -68,7 +68,7 @@ test.describe("the volunteer", () => {
     await expect(page.locator(".CodeMirror")).toHaveCount(0);
 
     await page.goto(`/annonces/${lifeGames.hiddenDraft.slug}/`);
-    await expect(page.getByRole("alert")).toContainText("Annonce introuvable.");
+    await expect(page.getByRole("heading", { level: 1, name: "Annonce introuvable" })).toBeVisible();
   });
 
   test("sees only the admin sections of their capabilities", async ({ page }) => {
@@ -89,7 +89,8 @@ test.describe("the volunteer", () => {
 
     for (const path of ["/admin/systems/", "/admin/users/", "/admin/permissions/"]) {
       await page.goto(path);
-      await expect(page.getByRole("alert"), path).toContainText("n'est pas ouverte à votre compte");
+      await expect(page.getByRole("heading", { level: 1 }), path).toHaveText("Cette porte est scellée");
+      await expect(page.locator("main"), path).toContainText("n'est pas ouverte à votre compte");
       await expect(page.getByRole("table")).toHaveCount(0);
     }
   });

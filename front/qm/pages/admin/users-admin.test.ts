@@ -142,7 +142,7 @@ describe("the user form", () => {
 
   it("says when the member does not exist", async () => {
     const { wrapper } = await mountAdmin(ROUTES, `/admin/users/${BOB.id}/edit`);
-    expect(wrapper.text()).toContain("Utilisateur introuvable.");
+    expect(wrapper.get("[data-error=not-found] h2").text()).toBe("Utilisateur introuvable");
     expect(wrapper.find("form").exists()).toBe(false);
   });
 });

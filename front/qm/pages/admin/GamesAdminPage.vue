@@ -120,7 +120,7 @@ function when(game: Row): string {
   <AdminPageHeader title="Annonces" icon="ph-scroll" />
   <AdminSearchBar placeholder="Nom, slug… ou statut:archivée badges:non mj:…" :schema="schema" :quick="QUICK" />
   <AdminActionStatus :status="outcome" />
-  <LoadStatus :state="games.state.value" loading="Chargement des annonces…" failed="Impossible de charger les annonces.">
+  <LoadStatus :state="games.state.value" :retry="games.load" loading="Chargement des annonces…" failed="Impossible de charger les annonces.">
     <!-- A game per row: its name, its slug under it. -->
     <template v-if="!games.data.value" #skeleton>
       <SkeletonTable two-line :rows="10" :columns="6" />

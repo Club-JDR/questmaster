@@ -1,9 +1,11 @@
 <script setup lang="ts">
 /**
- * The French error pages, in the site's frame.
+ * The French error pages, in the site's frame, with QuestMaster's drawings.
  * Their links reload the page, leaving the error state behind.
  */
 import type { NuxtError } from "#app";
+
+import ErrorIllustration from "@shared/components/ErrorIllustration.vue";
 
 const props = defineProps<{ error: NuxtError }>();
 const notFound = computed(() => props.error.statusCode === 404);
@@ -19,6 +21,7 @@ useSeoMeta({ robots: "noindex" });
   <SiteFrame>
     <section class="fen-titre" aria-labelledby="titre">
       <div class="conteneur">
+        <ErrorIllustration :kind="notFound ? 'not-found' : 'failed'" class="illustration-erreur" />
         <template v-if="notFound">
           <p class="badge badge-primary etiquette">Erreur 404</p>
           <h1 id="titre">Cette page s'est perdue dans le donjon</h1>

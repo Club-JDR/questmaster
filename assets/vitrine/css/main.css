@@ -792,6 +792,11 @@ html {
     0 0 40px color-mix(in oklab, var(--cj-nuit) 70%, transparent);
 }
 
+/* The error pages' drawing (ErrorIllustration.vue, shared with QuestMaster). */
+.illustration-erreur {
+  max-width: min(280px, 70vw);
+}
+
 .chapo {
   max-width: 52ch;
   font-size: 19px;

@@ -10,7 +10,7 @@ import { RouterLink, useRoute, useRouter } from "vue-router";
 import { apiGet } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useLiveUpdates } from "@shared/composables/useLiveUpdates";
-import { useResource } from "@shared/composables/useResource";
+import { isLoadError, useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
 
 import AutoRefreshSwitch from "../components/AutoRefreshSwitch.vue";
@@ -119,9 +119,10 @@ const {
       :live="live"
     />
     <LoadStatus
-      v-if="games.state.value === 'failed' || games.state.value === 'not-found'"
+      v-if="isLoadError(games.state.value)"
       state="failed"
       failed="Impossible de charger les annonces."
+      :retry="games.load"
     />
     <div
       v-else-if="games.data.value && games.data.value.items.length === 0"

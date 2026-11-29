@@ -42,7 +42,7 @@ const { id, row, form, busy, error, submit } = useAdminForm({
 
 <template>
   <AdminPageHeader :title="id === null ? 'Nouvelle catégorie' : 'Catégorie'" icon="ph-hash" />
-  <LoadStatus :state="row.state.value" not-found="Catégorie introuvable." failed="Impossible de charger la catégorie.">
+  <LoadStatus :state="row.state.value" :retry="row.load" not-found="Catégorie introuvable." failed="Impossible de charger la catégorie.">
     <!-- Discord id, type, size. -->
     <template v-if="!row.data.value" #skeleton>
       <SkeletonForm :fields="['input', 'input', 'input']" />

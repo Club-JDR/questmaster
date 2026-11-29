@@ -247,7 +247,7 @@ async function submit(): Promise<void> {
       <i class="ph ph-arrow-square-out" aria-hidden="true"></i> Voir en ligne <span class="sr-only">(nouvel onglet)</span>
     </a>
   </div>
-  <LoadStatus :state="page.state.value" :not-found="isPost ? 'Actualité introuvable.' : 'Page introuvable.'" failed="Impossible de charger le contenu.">
+  <LoadStatus :state="page.state.value" :retry="page.load" :not-found="isPost ? 'Actualité introuvable.' : 'Page introuvable.'" failed="Impossible de charger le contenu.">
     <!-- The text card (title, address, Markdown body) beside the publication and SEO cards. -->
     <template v-if="!page.data.value" #skeleton>
       <div class="grid gap-4 xl:grid-cols-3">

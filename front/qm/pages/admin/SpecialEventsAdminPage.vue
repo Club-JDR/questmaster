@@ -59,7 +59,7 @@ const deletion = useDeletion(
   <AdminSearchBar placeholder="Nom… ou actif:oui" :schema="SCHEMA" :quick="QUICK" />
   <AdminActionStatus :status="deletion.status.value" />
   <LoadStatus
-    :state="events.state.value"
+    :state="events.state.value" :retry="events.load"
     :skeleton="events.data.value ? undefined : 'table'"
     loading="Chargement des événements…"
     failed="Impossible de charger les événements."

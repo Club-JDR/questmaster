@@ -172,7 +172,11 @@ describe("GamePage", () => {
 
   it("says when the game does not exist", async () => {
     const { wrapper } = await mountAt("/annonces/inconnue/");
-    expect(wrapper.text()).toContain("Annonce introuvable.");
+    // The error stands for the page: one heading, the tab named after it, a way out.
+    expect(wrapper.findAll("h1").map((h1) => h1.text())).toEqual(["Annonce introuvable"]);
+    expect(wrapper.get("[data-error=not-found]").text()).toContain("Erreur 404");
+    expect(document.title).toContain("Annonce introuvable");
+    expect(wrapper.get('a[href="/annonces/"]').text()).toContain("Voir les annonces");
   });
 
   it("lets a member sign up once the reading countdown is over", async () => {

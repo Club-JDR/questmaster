@@ -109,7 +109,7 @@ async function upload(): Promise<void> {
     </form>
   </div>
   <AdminSearchBar placeholder="Rechercher par nom ou texte alternatif…" />
-  <LoadStatus :state="media.state.value" loading="Chargement de la médiathèque…" failed="Impossible de charger la médiathèque.">
+  <LoadStatus :state="media.state.value" :retry="media.load" loading="Chargement de la médiathèque…" failed="Impossible de charger la médiathèque.">
     <!-- The library's thumbnails: picture, name, alternative text. -->
     <template v-if="!media.data.value" #skeleton>
       <ul class="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">

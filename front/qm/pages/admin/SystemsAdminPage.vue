@@ -66,7 +66,7 @@ const deletion = useDeletion(
   <AdminSearchBar placeholder="ID, nom… ou description:non lien:non" :schema="SCHEMA" :quick="QUICK" />
   <AdminActionStatus :status="deletion.status.value" />
   <LoadStatus
-    :state="systems.state.value"
+    :state="systems.state.value" :retry="systems.load"
     :skeleton="systems.data.value ? undefined : 'table'"
     loading="Chargement des systèmes…"
     failed="Impossible de charger les systèmes."

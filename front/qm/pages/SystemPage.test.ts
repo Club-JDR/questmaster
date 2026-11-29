@@ -140,7 +140,7 @@ describe("SystemPage", () => {
   it("reports an unknown system", async () => {
     respond({ systemStatus: 404 });
     const wrapper = await mountAt("/systemes/999/");
-    expect(wrapper.get('[role="alert"]').text()).toBe("Système introuvable.");
-    expect(wrapper.get("h1").text()).toBe("Système");
+    expect(wrapper.findAll("h1").map((h1) => h1.text())).toEqual(["Système introuvable"]);
+    expect(wrapper.get('a[href="/systemes/"]').text()).toContain("Voir les systèmes");
   });
 });

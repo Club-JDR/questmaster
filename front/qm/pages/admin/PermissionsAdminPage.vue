@@ -89,7 +89,7 @@ function grantName(row: Grant): string {
     de toutes les capacités.
   </p>
   <AdminActionStatus :status="outcome" />
-  <LoadStatus :state="permissions.state.value" loading="Chargement des permissions…" failed="Impossible de charger les permissions.">
+  <LoadStatus :state="permissions.state.value" :retry="permissions.load" loading="Chargement des permissions…" failed="Impossible de charger les permissions.">
     <!-- The grant form (one row of four), then a capability per row. -->
     <template v-if="!permissions.data.value" #skeleton>
       <div class="card bg-base-100 mb-6">
