@@ -1,0 +1,8 @@
+# /etc/cron.d/qm-backup: QuestMaster backups (docs/deployment.md, "Backups").
+# Backup every hour; prune on Sundays; verify on the 1st, after that hour's backup.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+15 * * * *  root  /usr/local/sbin/qm-backup backup >>/var/log/qm-backup.log 2>&1
+45 5 * * 0  root  /usr/local/sbin/qm-backup prune  >>/var/log/qm-backup.log 2>&1
+45 6 1 * *  root  /usr/local/sbin/qm-backup verify >>/var/log/qm-backup.log 2>&1

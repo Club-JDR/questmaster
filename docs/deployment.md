@@ -108,6 +108,81 @@ The privacy page promises technical logs (address, date, page, browser) kept a y
   must stay under a year.
 - The application's own log (`app_log`, admin actions): `QM_LOG_RETENTION_DAYS`, 30 days by default.
 
+## Backups
+
+The database (`db_data`) and the media library (`media_data`) are the stack's only state. Once
+WordPress is gone, the volume is the only copy of the site's images. Redis holds nothing
+that must survive (cache, rate limits, the scheduler's heartbeat).
+
+`deploy/backup/qm-backup.sh` runs on the host from cron, as root, and sends everything to a
+[restic](https://restic.net/) repository off the host (S3):
+
+| Command | When | What it does |
+| --- | --- | --- |
+| `backup` | hourly | `pg_dump -Fc -Z0` from `db` into `/var/backups/questmaster/qm.dump` (written aside, kept only if it holds more than 15 tables of data), then one restic snapshot of the dump, the media volume, `docker-compose.yml` and `.env` |
+| `prune` | weekly | `restic forget --prune` on this tag only: the last 24 hourly, 30 daily and 6 monthly snapshots, then `restic check` |
+| `verify` | monthly, and once at install | Restores the latest dump into a scratch database `qm_restore_check`, compares a few tables' row counts with the live ones, checks that the media snapshot holds what predates the dump, reads 5% of the repository's data, drops the scratch database |
+
+At most an hour of data is lost. Restic encrypts and deduplicates: each run uploads the new
+images and the dump's changed tables only (the dump is left uncompressed for that; use a
+repository of format 2, `restic init` since 0.14, which compresses). Hourly snapshots older than
+a day stay until Sunday's prune, then only each day's last one is kept. `pg_dump` takes a
+consistent snapshot with the stack running, and media files are only ever added or deleted, so
+nothing stops during a backup. One run at a time (`flock`: a run waits up to 50 minutes for the
+other). A failed step stops the run, keeps the previous dump, and pings
+`<QM_BACKUP_PING_URL>/fail`.
+
+### Install
+
+```sh
+sudo install -m 755 deploy/backup/qm-backup.sh /usr/local/sbin/qm-backup
+sudo install -m 600 -D deploy/backup/backup.env.example /etc/questmaster/backup.env
+sudo install -m 644 deploy/backup/qm-backup.cron /etc/cron.d/qm-backup   # no dot in the name
+sudo editor /etc/questmaster/backup.env                                  # paths, repository, keys, ping URL
+sudo sh -c 'umask 077; editor /etc/questmaster/restic-password'
+sudo sh -c 'set -a; . /etc/questmaster/backup.env; restic init'          # a new repository only
+sudo qm-backup backup && sudo qm-backup verify
+```
+
+- **The restic password and the S3 keys also live outside the host** (the club's password
+  manager): without the password the snapshots cannot be read. Losing the host must not lose them.
+- **The hourly job's keys should not be able to delete.** A compromised host could otherwise erase its
+  own backups. Give `backup` and `verify` an S3 key that can write but not delete (or turn on the
+  bucket's object lock), and run `prune` with a key of its own, from the cron line or by hand.
+- **Sharing an existing restic repository** works (the snapshots carry the `questmaster` tag), as
+  long as the other jobs' `forget` is limited to their own tag, host or paths: a bare
+  `restic forget --keep-daily 7` would apply its policy to QuestMaster's snapshots too.
+- `.env` holds the stack's secrets (Discord token, signing keys); it goes into the encrypted
+  snapshot so that a restore is complete. `QM_BACKUP_INCLUDE_ENV=0` leaves it out; then keep a
+  copy in the password manager.
+- `QM_BACKUP_PING_URL`: a [healthchecks.io](https://healthchecks.io/) check (period one hour,
+  grace 30 minutes). It alerts both on failure and when a run never happens, which
+  silence alone does not show. The log is `/var/log/qm-backup.log`.
+
+### Restore
+
+In the stack's folder, the maintenance page on (Host proxy), with the snapshot's id from
+`restic snapshots --tag questmaster` (or `latest`):
+
+```sh
+set -a; . /etc/questmaster/backup.env; set +a
+restic restore <id> --target /tmp/qm-restore
+# the database: stop what writes, recreate it empty, load the dump
+docker compose stop back scheduler events
+docker compose exec -T db sh -c 'dropdb -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
+docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --exit-on-error' \
+  < /tmp/qm-restore/var/backups/questmaster/qm.dump
+# the media: <media> is the volume's folder, as `restic snapshots` lists it (…/<project>_media_data/_data)
+sudo rsync -a --delete /tmp/qm-restore/<media>/ <media>/
+docker compose up -d
+```
+
+On a new host, restore `docker-compose.yml` and `.env` first (they are in the same snapshot),
+`docker compose up -d db` so the volumes exist, then follow the steps above; the media go to the
+new volume's folder (`docker volume inspect <project>_media_data -f '{{.Mountpoint}}'`). `back` runs the
+migrations at start, so a dump from an older version is brought up to date. The `redis` data needs
+no restore. To restore a single image, use `restic restore <id> --include <its path>`.
+
 ## Upgrading from 1.x
 
 - register `https://questmaster.club-jdr.fr/api/v1/auth/discord/callback/` in the Discord

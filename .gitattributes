@@ -1,2 +1,6 @@
 # Generated, then compared byte for byte by `npm run front:types:check`: never CRLF.
 front/shared/api/schema.d.ts text eol=lf
+
+# Run on the Linux host (cron, sh): a CRLF checkout would break them.
+*.sh text eol=lf
+deploy/backup/* text eol=lf

@@ -18,6 +18,6 @@ It lets Game Masters create games with all the details — name, system, number 
 
 - [Getting Started](getting-started.md) — set up a local development environment.
 - [Architecture](architecture/overview.md) — the containers, a request's path, the backend layers and the Discord outbox, then the fronts, the `qm/` app and the `core/` reference.
-- [Deployment](deployment.md) — the production stack, the host proxy and each container's variables.
+- [Deployment](deployment.md) — the production stack, the host proxy, each container's variables, logs and backups.
 - [Contributing](contributing.md) — guidelines for contributing to the project.
 - [GitHub Repository](https://github.com/Club-JDR/questmaster)
