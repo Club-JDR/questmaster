@@ -6,7 +6,8 @@ from unittest.mock import patch
 import pytest
 
 from core.extensions import cache
-from tests.constants import TEST_GM_USER_ID, TEST_REGULAR_USER_ID
+from tests.api.conftest import make_jwt_token
+from tests.constants import TEST_ADMIN_USER_ID, TEST_GM_USER_ID, TEST_REGULAR_USER_ID
 from tests.factories import GameFactory, GameSessionFactory
 
 PAST = datetime(2025, 9, 1, 20, 0)
@@ -164,3 +165,33 @@ class TestKudos:
         assert response.status_code == 200
         assert response.get_json()["reported"] is True
         discord.send_embed.assert_called_once()
+
+    def test_no_kudos_write_while_an_admin_views_as_the_member(
+        self, api_client, test_app, shared_game, auth_headers_user, mock_discord_lookups
+    ):
+        """The kudos would read as the member's own words: every write is refused."""
+        kudos = self._give(api_client, auth_headers_user, shared_game).get_json()
+        act = {"sub": TEST_ADMIN_USER_ID, "name": "Admin", "username": "admin"}
+        as_gm = make_jwt_token(test_app, TEST_GM_USER_ID, is_gm=True, act=act)
+        as_user = make_jwt_token(test_app, TEST_REGULAR_USER_ID, act=act)
+        url = f"/api/v1/kudos/{kudos['id']}/"
+        writes = [
+            ("post", f"/api/v1/users/{TEST_REGULAR_USER_ID}/kudos/", as_gm, {"game_id": 1}),
+            ("patch", url, as_user, {"message": "Réécrit"}),
+            ("delete", url, as_user, None),
+            ("post", f"{url}hide/", as_gm, None),
+            ("post", f"{url}show/", as_gm, None),
+            ("post", f"{url}report/", as_gm, {}),
+        ]
+
+        for method, path, token, body in writes:
+            response = getattr(api_client, method)(
+                path, json=body, headers={"Authorization": f"Bearer {token}"}
+            )
+            assert (response.status_code, response.get_json()["code"]) == (403, "VIEWING_AS")
+        board = api_client.get(
+            f"/api/v1/users/{TEST_GM_USER_ID}/kudos/", headers=auth_headers_user
+        )
+        assert [(k["message"], k["hidden"]) for k in board.get_json()["items"]] == [
+            ("Merci !", False)
+        ]

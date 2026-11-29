@@ -5437,7 +5437,8 @@ paths:
       description: >-
         For a game both played (a session already started): else 403 `NOT_TABLEMATE`; once
         per game (409 `KUDOS_ALREADY_GIVEN`); never to oneself (400 `SELF_KUDOS`); a message
-        of 280 characters at most (400 `MESSAGE_TOO_LONG`).
+        of 280 characters at most (400 `MESSAGE_TOO_LONG`). Refused while an admin views the
+        site as the member (403 `VIEWING_AS`).
       tags: [Users]
       parameters:
         - in: path
@@ -5476,6 +5477,7 @@ paths:
   /kudos/{kudosId}/:
     patch:
       summary: Rewrite the message of a kudos I left
+      description: Refused while an admin views the site as the member (403 `VIEWING_AS`).
       tags: [Users]
       parameters:
         - in: path
@@ -5498,10 +5500,13 @@ paths:
                 $ref: "#/components/schemas/Kudos"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
     delete:
       summary: Withdraw a kudos I left (or remove any, with `moderation.manage`)
+      description: Refused while an admin views the site as the member (403 `VIEWING_AS`).
       tags: [Users]
       parameters:
         - in: path
@@ -5512,12 +5517,15 @@ paths:
       responses:
         "204":
           description: Deleted
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
 
   /kudos/{kudosId}/hide/:
     post:
       summary: Hide a kudos from my profile (the thumb still counts)
+      description: Refused while an admin views the site as the member (403 `VIEWING_AS`).
       tags: [Users]
       parameters:
         - in: path
@@ -5532,12 +5540,15 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Kudos"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
 
   /kudos/{kudosId}/show/:
     post:
       summary: Show a kudos I hid on my profile again
+      description: Refused while an admin views the site as the member (403 `VIEWING_AS`).
       tags: [Users]
       parameters:
         - in: path
@@ -5552,13 +5563,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Kudos"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
 
   /kudos/{kudosId}/report/:
     post:
       summary: Report a kudos I received to the admins
-      description: Posted to the admins' Discord channel; the kudos is hidden at once.
+      description: >-
+        Posted to the admins' Discord channel; the kudos is hidden at once. Refused while an
+        admin views the site as the member (403 `VIEWING_AS`).
       tags: [Users]
       parameters:
         - in: path
@@ -5580,6 +5595,8 @@ paths:
                 $ref: "#/components/schemas/Kudos"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "429":

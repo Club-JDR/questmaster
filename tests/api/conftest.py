@@ -20,6 +20,7 @@ def make_jwt_token(
     is_player=True,
     expired=False,
     iat_override=None,
+    act=None,
 ):
     """Mint a JWT token for testing.
 
@@ -31,6 +32,7 @@ def make_jwt_token(
         is_player: Whether the user has the player role.
         expired: If True, set ``exp`` in the past.
         iat_override: Override the ``iat`` claim (datetime).
+        act: The ``act`` claim of a view-as session (the admin), if any.
 
     Returns:
         Encoded JWT string.
@@ -52,6 +54,8 @@ def make_jwt_token(
         "iat": iat,
         "exp": exp,
     }
+    if act is not None:
+        payload["act"] = act
     return jwt.encode(
         payload,
         app.config["JWT_SECRET_KEY"],

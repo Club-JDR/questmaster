@@ -2134,7 +2134,7 @@ export interface paths {
         put?: never;
         /**
          * Leave a member a kudos
-         * @description For a game both played (a session already started): else 403 `NOT_TABLEMATE`; once per game (409 `KUDOS_ALREADY_GIVEN`); never to oneself (400 `SELF_KUDOS`); a message of 280 characters at most (400 `MESSAGE_TOO_LONG`).
+         * @description For a game both played (a session already started): else 403 `NOT_TABLEMATE`; once per game (409 `KUDOS_ALREADY_GIVEN`); never to oneself (400 `SELF_KUDOS`); a message of 280 characters at most (400 `MESSAGE_TOO_LONG`). Refused while an admin views the site as the member (403 `VIEWING_AS`).
          */
         post: {
             parameters: {
@@ -2191,7 +2191,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Withdraw a kudos I left (or remove any, with `moderation.manage`) */
+        /**
+         * Withdraw a kudos I left (or remove any, with `moderation.manage`)
+         * @description Refused while an admin views the site as the member (403 `VIEWING_AS`).
+         */
         delete: {
             parameters: {
                 query?: never;
@@ -2210,12 +2213,16 @@ export interface paths {
                     };
                     content?: never;
                 };
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
             };
         };
         options?: never;
         head?: never;
-        /** Rewrite the message of a kudos I left */
+        /**
+         * Rewrite the message of a kudos I left
+         * @description Refused while an admin views the site as the member (403 `VIEWING_AS`).
+         */
         patch: {
             parameters: {
                 query?: never;
@@ -2241,6 +2248,7 @@ export interface paths {
                     };
                 };
                 400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
             };
         };
@@ -2255,7 +2263,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Hide a kudos from my profile (the thumb still counts) */
+        /**
+         * Hide a kudos from my profile (the thumb still counts)
+         * @description Refused while an admin views the site as the member (403 `VIEWING_AS`).
+         */
         post: {
             parameters: {
                 query?: never;
@@ -2276,6 +2287,7 @@ export interface paths {
                         "application/json": components["schemas"]["Kudos"];
                     };
                 };
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
             };
         };
@@ -2294,7 +2306,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Show a kudos I hid on my profile again */
+        /**
+         * Show a kudos I hid on my profile again
+         * @description Refused while an admin views the site as the member (403 `VIEWING_AS`).
+         */
         post: {
             parameters: {
                 query?: never;
@@ -2315,6 +2330,7 @@ export interface paths {
                         "application/json": components["schemas"]["Kudos"];
                     };
                 };
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
             };
         };
@@ -2335,7 +2351,7 @@ export interface paths {
         put?: never;
         /**
          * Report a kudos I received to the admins
-         * @description Posted to the admins' Discord channel; the kudos is hidden at once.
+         * @description Posted to the admins' Discord channel; the kudos is hidden at once. Refused while an admin views the site as the member (403 `VIEWING_AS`).
          */
         post: {
             parameters: {
@@ -2362,6 +2378,7 @@ export interface paths {
                     };
                 };
                 400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["RateLimited"];
             };

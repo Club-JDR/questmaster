@@ -59,5 +59,6 @@ export function kudosError(error: unknown, fallback: string): string {
     SELF_KUDOS: "Vous ne pouvez pas vous laisser un pouce.",
     MESSAGE_TOO_LONG: `Le message dépasse ${KUDOS_MESSAGE_MAX} caractères.`,
     RATE_LIMITED: "Trop de pouces d'un coup : réessayez dans quelques minutes.",
+    VIEWING_AS: "Les pouces d'un membre ne se modifient pas en l'incarnant.",
   });
 }

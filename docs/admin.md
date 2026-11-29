@@ -109,6 +109,9 @@ individual capabilities (RBAC grants) cannot start one, no matter what they're g
   admin role) revokes the view-as session and opens a new session of the admin's own.
 - **While it lasts**, each refresh (every 15 minutes at most) checks the *admin* is still an
   admin and a player; otherwise the view-as session is revoked (`NOT_AN_ADMIN`).
+  Kudos are the one thing an admin cannot write as the member (leave, rewrite, withdraw,
+  hide, show, report: 403 `VIEWING_AS`), since they would read as the member's own words;
+  dismissing their toasts is accepted but not recorded.
 - **Logging out** while impersonating ends the whole session (`POST /api/v1/auth/logout/`),
   rather than restoring the admin.
 

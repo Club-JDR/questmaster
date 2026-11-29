@@ -4,8 +4,11 @@ A profile is what the dashboard shows of a member, for the others to see;
 kudos are the thumbs-up, maybe with a message, table-mates leave each other.
 """
 
+from functools import wraps
+
 from flask import Blueprint, g, jsonify, request
 
+from core.exceptions import UnauthorizedError
 from core.models import Kudos
 from core.services.kudos import KudosService
 from core.services.profile import ProfileService
@@ -56,6 +59,22 @@ def kudos_json(kudos: Kudos) -> dict:
 def _viewing_as() -> bool:
     """Whether an admin is viewing the site as this member (nothing is marked seen then)."""
     return bool(g.current_user.get("act"))
+
+
+def _not_while_viewing_as(view):
+    """Refuse a kudos write in an admin's view-as session: it would read as the member's own."""
+
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        if _viewing_as():
+            raise UnauthorizedError(
+                "Kudos cannot be written while viewing the site as a member.",
+                code="VIEWING_AS",
+                action="kudos",
+            )
+        return view(*args, **kwargs)
+
+    return wrapper
 
 
 @profiles_bp.route("/users/<user_id>/profile/", methods=["GET"])
@@ -137,6 +156,7 @@ def list_kudos(user_id):
 
 @profiles_bp.route("/users/<user_id>/kudos/", methods=["POST"])
 @api_login_required
+@_not_while_viewing_as
 def give_kudos(user_id):
     """Leave a member a kudos for a game played together.
 
@@ -150,7 +170,8 @@ def give_kudos(user_id):
 
     Raises:
         ValidationError: Oneself (``SELF_KUDOS``), message too long (``MESSAGE_TOO_LONG``).
-        UnauthorizedError: Not played together (``NOT_TABLEMATE``).
+        UnauthorizedError: Not played together (``NOT_TABLEMATE``), or viewing as the
+            member (``VIEWING_AS``).
         DuplicateKudosError: Already left for this game (``KUDOS_ALREADY_GIVEN``).
         RateLimitedError: Too many kudos in a short time.
     """
@@ -161,6 +182,7 @@ def give_kudos(user_id):
 
 @profiles_bp.route("/kudos/<int:kudos_id>/", methods=["PATCH"])
 @api_login_required
+@_not_while_viewing_as
 def update_kudos(kudos_id):
     """Rewrite the message of a kudos one left.
 
@@ -173,6 +195,7 @@ def update_kudos(kudos_id):
         JSON ``Kudos``.
 
     Raises:
+        UnauthorizedError: While viewing the site as the member (``VIEWING_AS``).
         NotFoundError: If it does not exist or is someone else's.
         ValidationError: If the message is too long.
     """
@@ -183,6 +206,7 @@ def update_kudos(kudos_id):
 
 @profiles_bp.route("/kudos/<int:kudos_id>/", methods=["DELETE"])
 @api_login_required
+@_not_while_viewing_as
 def delete_kudos(kudos_id):
     """Withdraw a kudos one left, or remove one as a moderator (``moderation.manage``).
 
@@ -193,6 +217,7 @@ def delete_kudos(kudos_id):
         Empty 204 response.
 
     Raises:
+        UnauthorizedError: While viewing the site as the member (``VIEWING_AS``).
         NotFoundError: If it does not exist or is not the caller's to delete.
     """
     caller = load_current_user()
@@ -204,6 +229,7 @@ def delete_kudos(kudos_id):
 
 @profiles_bp.route("/kudos/<int:kudos_id>/hide/", methods=["POST"])
 @api_login_required
+@_not_while_viewing_as
 def hide_kudos(kudos_id):
     """Hide a kudos from one's profile (its receiver only; the thumb still counts).
 
@@ -214,6 +240,7 @@ def hide_kudos(kudos_id):
         JSON ``Kudos``.
 
     Raises:
+        UnauthorizedError: While viewing the site as the member (``VIEWING_AS``).
         NotFoundError: If it does not exist or is not the caller's.
     """
     return jsonify(kudos_json(kudos_service.set_hidden(kudos_id, g.current_user["sub"], True)))
@@ -221,6 +248,7 @@ def hide_kudos(kudos_id):
 
 @profiles_bp.route("/kudos/<int:kudos_id>/show/", methods=["POST"])
 @api_login_required
+@_not_while_viewing_as
 def show_kudos(kudos_id):
     """Show a hidden kudos on one's profile again (its receiver only).
 
@@ -231,6 +259,7 @@ def show_kudos(kudos_id):
         JSON ``Kudos``.
 
     Raises:
+        UnauthorizedError: While viewing the site as the member (``VIEWING_AS``).
         NotFoundError: If it does not exist or is not the caller's.
     """
     return jsonify(kudos_json(kudos_service.set_hidden(kudos_id, g.current_user["sub"], False)))
@@ -238,6 +267,7 @@ def show_kudos(kudos_id):
 
 @profiles_bp.route("/kudos/<int:kudos_id>/report/", methods=["POST"])
 @api_login_required
+@_not_while_viewing_as
 def report_kudos(kudos_id):
     """Report a kudos to the admins (its receiver only); it is hidden at once.
 
@@ -250,6 +280,7 @@ def report_kudos(kudos_id):
         JSON ``Kudos``.
 
     Raises:
+        UnauthorizedError: While viewing the site as the member (``VIEWING_AS``).
         NotFoundError: If it does not exist or is not the caller's.
         ValidationError: If the reason is too long.
         RateLimitedError: Too many reports in a short time.
