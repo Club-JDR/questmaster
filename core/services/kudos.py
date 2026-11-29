@@ -48,6 +48,11 @@ def _clean_message(message: str | None) -> str | None:
     return cleaned or None
 
 
+def _quote(text: str) -> str:
+    """Quote every line of a text for Discord, so none reads as the surrounding message."""
+    return "\n".join(f"> {line}" for line in text.splitlines())
+
+
 class KudosService:
     """Leave, change, hide, report and read the kudos members leave each other."""
 
@@ -340,7 +345,7 @@ class KudosService:
         lines = [
             f"**Signalement de <@{kudos.receiver_id}>** sur un remerciement de "
             f"<@{kudos.giver_id}> :",
-            f"> {kudos.message}" if kudos.message else "(pouce sans message)",
+            _quote(kudos.message) if kudos.message else "(pouce sans message)",
             f"**Annonce :** {game}",
             f"**Profil :** {Settings.QUESTMASTER_BASE_URL}/membres/{kudos.receiver_id}/?onglet=remerciements",
         ]

@@ -139,6 +139,15 @@ class TestChanges:
         with pytest.raises(NotFoundError):
             service.report(kudos.id, alice.id, None)
 
+    def test_a_report_quotes_every_line_of_the_message(self, service, table):
+        _, alice, bob, game = table
+        kudos = service.give(alice.id, bob.id, game.id, "Première ligne\nDeuxième ligne")
+
+        service.report(kudos.id, bob.id, None)
+
+        description = service.discord.send_embed.call_args.args[0]["description"]
+        assert "> Première ligne\n> Deuxième ligne\n" in description
+
 
 class TestToasts:
     def test_seen_one_by_one_or_all_at_once(self, service, table):
