@@ -20,9 +20,9 @@ from config.constants import (
     HUMAN_TIMEFORMAT,
     INFRACTION_SEVERITY_NOTE,
     INFRACTION_SEVERITY_REMINDER,
-    SITE_BASE_URL,
     USER_PLACEHOLDER_NAME,
 )
+from config.settings import Settings
 from core.exceptions import (
     DiscordAPIError,
     DuplicateRegistrationError,
@@ -819,7 +819,7 @@ class DiscordCommandService:
 
         lines = [
             f"**{game.name}**",
-            f"Annonce : {SITE_BASE_URL}/annonces/{game.slug}/",
+            f"Annonce : {Settings.QUESTMASTER_BASE_URL}/annonces/{game.slug}/",
         ]
         if game.role:
             lines.append(f"Rôle : <@&{game.role}>")

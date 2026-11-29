@@ -13,8 +13,8 @@ from config.constants import (
     KUDOS_MESSAGE_MAX_LENGTH,
     KUDOS_REPORT_MAX_LENGTH,
     KUDOS_UNSEEN_LIMIT,
-    SITE_BASE_URL,
 )
+from config.settings import Settings
 from core.exceptions import (
     DuplicateKudosError,
     NotFoundError,
@@ -332,13 +332,17 @@ class KudosService:
 
     @staticmethod
     def _report_embed(kudos: Kudos, reason: str) -> dict:
-        game = f"{SITE_BASE_URL}/annonces/{kudos.game.slug}" if kudos.game else "(supprimée)"
+        game = (
+            f"{Settings.QUESTMASTER_BASE_URL}/annonces/{kudos.game.slug}"
+            if kudos.game
+            else "(supprimée)"
+        )
         lines = [
             f"**Signalement de <@{kudos.receiver_id}>** sur un remerciement de "
             f"<@{kudos.giver_id}> :",
             f"> {kudos.message}" if kudos.message else "(pouce sans message)",
             f"**Annonce :** {game}",
-            f"**Profil :** {SITE_BASE_URL}/membres/{kudos.receiver_id}/?onglet=remerciements",
+            f"**Profil :** {Settings.QUESTMASTER_BASE_URL}/membres/{kudos.receiver_id}/?onglet=remerciements",
         ]
         if reason:
             lines.insert(2, f"**Motif :** {reason}")

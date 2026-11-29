@@ -15,8 +15,8 @@ from config.constants import (
     EMBED_COLOR_RED,
     EMBED_COLOR_YELLOW,
     SESSION_REMINDER_HORIZON_HOURS,
-    SITE_BASE_URL,
 )
+from config.settings import Settings
 from core.utils.game_embeds import (
     _build_embed_fields,
     _build_embed_title,
@@ -374,7 +374,10 @@ class TestBuildAnnonceComponents:
     def test_button_points_to_game_url(self):
         game = _make_game(slug="my-game")
         components = build_annonce_components(game)
-        assert components[0]["components"][0]["url"] == f"{SITE_BASE_URL}/annonces/my-game/"
+        assert (
+            components[0]["components"][0]["url"]
+            == f"{Settings.QUESTMASTER_BASE_URL}/annonces/my-game/"
+        )
 
     def test_closed_game_shows_consulter_button(self):
         game = _make_game(slug="my-game", status="closed")
@@ -384,7 +387,7 @@ class TestBuildAnnonceComponents:
         assert len(buttons) == 1
         assert buttons[0]["style"] == 5  # link button
         assert buttons[0]["label"] == "Consulter"
-        assert buttons[0]["url"] == f"{SITE_BASE_URL}/annonces/my-game/"
+        assert buttons[0]["url"] == f"{Settings.QUESTMASTER_BASE_URL}/annonces/my-game/"
 
     def test_open_game_shows_inscrire_button(self):
         game = _make_game(status="open")
@@ -432,7 +435,7 @@ class TestBuildAnnonceDetailsEmbed:
     def test_description_contains_game_url(self):
         game = _make_game(slug="my-slug")
         embed, _ = build_annonce_details_embed(game)
-        assert f"{SITE_BASE_URL}/annonces/my-slug" in embed["description"]
+        assert f"{Settings.QUESTMASTER_BASE_URL}/annonces/my-slug" in embed["description"]
 
     def test_description_mentions_ajouter_session_command(self):
         game = _make_game()
@@ -484,7 +487,7 @@ class TestBuildNotifyContent:
         assert "<@&role_42>" in content
         assert "My Game" in content
         assert "Rendez-vous ce soir !" in content
-        assert f"{SITE_BASE_URL}/annonces/my-game/" in content
+        assert f"{Settings.QUESTMASTER_BASE_URL}/annonces/my-game/" in content
 
     def test_stays_short_around_the_message(self):
         """The wrapper text (everything but mentions and the GM's message) is minimal."""
@@ -667,7 +670,7 @@ class TestBuildAlertEmbed:
         with embed_app.app_context():
             game = _make_game(slug="alert-game")
             embed, _ = build_alert_embed(game, player="p", alert_message="msg")
-            assert f"{SITE_BASE_URL}/annonces/alert-game" in embed["description"]
+            assert f"{Settings.QUESTMASTER_BASE_URL}/annonces/alert-game" in embed["description"]
 
 
 def test_the_longest_alert_fits_an_embed(db_session):

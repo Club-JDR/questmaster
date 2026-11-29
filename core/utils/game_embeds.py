@@ -18,8 +18,8 @@ from config.constants import (
     EMBED_COLOR_YELLOW,
     HUMAN_TIMEFORMAT,
     SESSION_REMINDER_HORIZON_HOURS,
-    SITE_BASE_URL,
 )
+from config.settings import Settings
 from core.models import Game
 from core.utils.timezone import format_local
 
@@ -61,7 +61,7 @@ def build_notify_content(game, message: str) -> str:
     Returns:
         The full message content to send, ready for the Discord API.
     """
-    game_url = f"{SITE_BASE_URL}/annonces/{game.slug}/"
+    game_url = f"{Settings.QUESTMASTER_BASE_URL}/annonces/{game.slug}/"
     return f"{player_mentions(game)}\n📣 **{game.name}**\n{message}\n🔗 {game_url}".strip()
 
 
@@ -144,7 +144,7 @@ def build_annonce_components(game) -> list[dict]:
     """
     from core.utils.discord_components import build_link_button_rows
 
-    game_url = f"{SITE_BASE_URL}/annonces/{game.slug}/"
+    game_url = f"{Settings.QUESTMASTER_BASE_URL}/annonces/{game.slug}/"
     label = "Consulter" if game.status == "closed" else "S'inscrire"
     return build_link_button_rows([{"label": label, "url": game_url}])
 
@@ -208,7 +208,7 @@ def build_annonce_details_embed(game, **_) -> tuple[dict, str]:
     Returns:
         Tuple of (embed dict, game channel ID).
     """
-    game_url = f"{SITE_BASE_URL}/annonces/{game.slug}"
+    game_url = f"{Settings.QUESTMASTER_BASE_URL}/annonces/{game.slug}"
 
     role_line = f"Le rôle associé est <@&{game.role}>.\n\n" if game.role else "\n"
 
@@ -243,7 +243,7 @@ def build_add_session_embed(game, start=None, end=None, **_) -> tuple[dict, str]
     Returns:
         Tuple of (embed dict, game channel ID).
     """
-    game_url = f"{SITE_BASE_URL}/annonces/{game.slug}"
+    game_url = f"{Settings.QUESTMASTER_BASE_URL}/annonces/{game.slug}"
 
     embed = {
         "title": "Nouvelle session prévue",
@@ -269,7 +269,7 @@ def build_session_reminder_embed(game, start=None, end=None, **_) -> tuple[dict,
     Returns:
         Tuple of (embed dict, game channel ID).
     """
-    game_url = f"{SITE_BASE_URL}/annonces/{game.slug}"
+    game_url = f"{Settings.QUESTMASTER_BASE_URL}/annonces/{game.slug}"
 
     embed = {
         "title": "Rappel de session",
@@ -357,7 +357,7 @@ def build_alert_embed(game, player=None, alert_message=None, **_) -> tuple[dict,
     Returns:
         Tuple of (embed dict, admin channel ID).
     """
-    game_url = f"{SITE_BASE_URL}/annonces/{game.slug}"
+    game_url = f"{Settings.QUESTMASTER_BASE_URL}/annonces/{game.slug}"
 
     embed = {
         "title": "Signalement",

@@ -221,8 +221,7 @@ DISCORD_NAME_MAX = 100  # Discord cap: characters in a role or channel name.
 # to leave room for the "PJ_" prefix and any "-N" uniqueness suffix.
 MAX_SLUG_LENGTH = 90
 
-# Site
-SITE_BASE_URL = "https://questmaster.club-jdr.fr"
+# QuestMaster's own address (the links in Discord messages): Settings.QUESTMASTER_BASE_URL.
 
 # Discord Embed Colors
 EMBED_COLOR_BLUE = 0x2196F3

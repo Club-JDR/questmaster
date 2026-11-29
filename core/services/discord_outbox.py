@@ -22,7 +22,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
-from config.constants import EMBED_COLOR_RED, PLAYER_ROLE_PERMISSION, SITE_BASE_URL
+from config.constants import EMBED_COLOR_RED, PLAYER_ROLE_PERMISSION
+from config.settings import Settings
 from core.exceptions import DiscordAPIError, NotFoundError, ValidationError
 from core.extensions import db
 from core.models import DiscordTask, Game
@@ -311,7 +312,7 @@ def _failed_tasks_embed(count: int, task: DiscordTask | None) -> dict:
         about = f" (annonce `{game.slug}`)" if game else ""
         error = (task.last_error or "")[:_ALERT_ERROR_LENGTH]
         lines.append(f"Dernière : `{task.task_type}`{about}\n> {error}")
-    lines.append(f"{SITE_BASE_URL}/admin/discord/tasks/?status=failed")
+    lines.append(f"{Settings.QUESTMASTER_BASE_URL}/admin/discord/tasks/?status=failed")
     return {
         "title": "Tâches Discord en échec",
         "color": EMBED_COLOR_RED,
