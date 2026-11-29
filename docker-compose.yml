@@ -140,6 +140,11 @@ services:
       - NUXT_MEDIA_ROOT=/srv/media
       # GA4 measurement id (G-…), loaded only after consent; empty: no banner, no tag.
       - NUXT_PUBLIC_GA_ID=${GA_MEASUREMENT_ID:-}
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/healthz" ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
     depends_on:
       back:
         condition: service_healthy

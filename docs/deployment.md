@@ -68,11 +68,16 @@ The host's nginx terminates TLS and keeps one origin per site. Reference vhosts:
 - Both send HSTS (`Strict-Transport-Security`), a day for now: raise it to a year
   (`max-age=31536000`) once both have run HTTPS-only for a few weeks. Never `includeSubDomains`
   on `club-jdr.fr`: it would bind the club's other subdomains.
-- Maintenance page: while `front` does not answer (502, 504) or during a deploy (`set $maintenance 1;` in the
-  vhost, the deployer's address let through), the proxy serves `deploy/nginx/maintenance/maintenance.html`, a
-  self-contained page (no script, fonts inline). Copy it to the host once, and after each change
-  (it is generated from the design tokens by `npm run tokens`):
-  `sudo install -D -m 644 deploy/nginx/maintenance/maintenance.html /var/www/questmaster-maintenance/maintenance.html`.
+- Maintenance pages: while `front` or `site` does not answer (502, 504) or during a deploy
+  (`set $maintenance 1;` in the vhost, the deployer's address let through), the proxy serves
+  `deploy/nginx/maintenance/maintenance.html` for QuestMaster and `site-maintenance.html` for
+  `club-jdr.fr`: self-contained pages (no script, fonts inline). Copy them to the host once, and
+  after each change (they are generated from the design tokens by `npm run tokens`):
+
+  ```sh
+  sudo install -D -m 644 deploy/nginx/maintenance/maintenance.html /var/www/questmaster-maintenance/maintenance.html
+  sudo install -D -m 644 deploy/nginx/maintenance/site-maintenance.html /var/www/club-jdr-maintenance/maintenance.html
+  ```
 
 ## Variables per container
 
