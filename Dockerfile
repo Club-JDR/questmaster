@@ -3,6 +3,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY assets/ ./assets/
+# Generated from the tokens too: `npm run build` checks it is up to date.
+COPY deploy/nginx/maintenance/ ./deploy/nginx/maintenance/
 COPY vite.config.js ./
 # Vue fronts (front/: QuestMaster and the public site): their TypeScript types
 # are checked against the API spec.

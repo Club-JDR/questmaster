@@ -65,6 +65,11 @@ The host's nginx terminates TLS and keeps one origin per site. Reference vhosts:
   allows 20 MB).
 - `club-jdr.fr`: everything to `site`, gzip on (Node does not compress); `www.` redirects to the
   bare domain. `site` serves `/media/` itself: nginx cannot read the Docker volume.
+- Maintenance page: while `front` does not answer (502, 504) or during a deploy (`set $maintenance 1;` in the
+  vhost, the deployer's address let through), the proxy serves `deploy/nginx/maintenance/maintenance.html`, a
+  self-contained page (no script, fonts inline). Copy it to the host once, and after each change
+  (it is generated from the design tokens by `npm run tokens`):
+  `sudo install -D -m 644 deploy/nginx/maintenance/maintenance.html /var/www/questmaster-maintenance/maintenance.html`.
 
 ## Variables per container
 
