@@ -196,6 +196,22 @@ class StatsService:
             resolve_period(period, year=year, month=month)  # validate before caching
         return self._compute_club(period, year, month)
 
+    def get_club_network(self) -> dict:
+        """Return who played with whom across the club, for the relationship graph.
+
+        A node per current member who shared a non-draft game with another one
+        (former members and members with no table-mate left out), a link per pair,
+        all-time. Memoised with the club statistics and dropped with them.
+
+        Returns:
+            Dict with ``members`` (``id``, ``name``, ``games`` taken part in, by
+            name) and ``links``: ``[a, b, a_ran, b_ran, mates, campaign]`` rows,
+            ``a`` and ``b`` indexes in ``members``, then the games ``a`` ran with
+            ``b`` as a player, the games ``b`` ran with ``a``, the games both
+            played in, and 1 when one of them was a campaign (else 0).
+        """
+        return self._compute_network()
+
     def invalidate(self, user_id: str) -> None:
         """Drop the cached dashboard data for a single user.
 
@@ -216,7 +232,7 @@ class StatsService:
 
     @classmethod
     def invalidate_club(cls) -> None:
-        """Drop the cached club statistics (every period at once).
+        """Drop the cached club statistics (every period at once) and network.
 
         Called by the same write paths that invalidate a user's dashboard
         stats (sessions, registrations, game lifecycle), and by
@@ -224,6 +240,7 @@ class StatsService:
         """
         try:
             cache.delete_memoized(cls._compute_club)
+            cache.delete_memoized(cls._compute_network)
         except Exception as exc:  # noqa: BLE001 - best-effort cache invalidation
             logger.warning("Failed to invalidate club stats: %s", exc)
 
@@ -294,6 +311,24 @@ class StatsService:
             # Listing every game only makes sense over a month (the old monthly view).
             "breakdown": self._breakdown(games, with_games=resolved.bucket == "day"),
         }
+
+    @cache.memoize(timeout=STATS_CLUB_CACHE_TIMEOUT)
+    def _compute_network(self) -> dict:
+        pairs = self.repo.network_pairs()
+        linked = {uid for row in pairs for uid in row[:2]}
+        members = [
+            {"id": uid, "name": name, "games": games}
+            for uid, name, games in self.repo.network_members()
+            if uid in linked
+        ]
+        index = {member["id"]: i for i, member in enumerate(members)}
+        links = []
+        for a, b, a_ran, b_ran, mates, campaign in pairs:
+            i, j = index[a], index[b]
+            if i > j:  # the pairs come ordered by id, the links by member index
+                i, j, a_ran, b_ran = j, i, b_ran, a_ran
+            links.append([i, j, a_ran, b_ran, mates, int(campaign)])
+        return {"members": members, "links": sorted(links)}
 
     # ------------------------------------------------------------------ agenda
 

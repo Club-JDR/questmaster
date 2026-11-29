@@ -93,6 +93,7 @@ export function buildMenus(): NavMenu[] {
         link("Classement", "/badges/classement/", { id: "trophiesLeaderboardLink" }),
         link("Calendrier", "/calendrier/", { id: "calendarLink" }),
         link("Statistiques", "/stats/", { id: "statsLink" }),
+        link("Réseau du club", "/stats/reseau/", { id: "networkLink", requires: "user" }),
         link("Systèmes", "/systemes/", { id: "systemsLink" }),
         link("VTTs", "/vtts/", { id: "vttsLink" }),
         separator,

@@ -129,6 +129,12 @@ const gameLists = computed(() => {
     </div>
   </nav>
 
+  <p class="text-center text-sm mb-3">
+    <RouterLink to="/stats/reseau/" class="link"
+      ><i class="ph ph-graph" aria-hidden="true"></i> Le réseau du club : qui a joué avec qui</RouterLink
+    >
+  </p>
+
   <LoadStatus
     :state="stats.state.value"
     :skeleton="stats.data.value ? undefined : 'stats'"

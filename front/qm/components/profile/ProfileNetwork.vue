@@ -23,7 +23,9 @@ import {
   networkSimulation,
   type GraphNode,
 } from "./networkGraph";
-import { MAX_ZOOM, useGraphZoom, type Point } from "./graphZoom";
+import { useGraphPointer, reducedMotion } from "../graph/graphPointer";
+import { MAX_ZOOM, useGraphZoom, type Point } from "../graph/graphZoom";
+import NetworkLegend from "../graph/NetworkLegend.vue";
 
 const props = defineProps<{
   network: Schemas["DashboardStats"]["network"];
@@ -36,11 +38,6 @@ const helpOpen = ref(false);
 const viewBox = `0 0 ${GRAPH_WIDTH} ${GRAPH_HEIGHT}`;
 /** Steps a still layout is computed in, at once. */
 const SETTLE_TICKS = 300;
-/** A pointer moved further than this (px) drags instead of clicking. */
-const DRAG_THRESHOLD = 4;
-
-const reducedMotion = () =>
-  typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** The positions move outside Vue's reactivity: each step triggers a redraw. */
 const nodes = shallowRef<GraphNode[]>([]);
@@ -81,115 +78,29 @@ const zoom = useGraphZoom(() => ({
 }));
 const zoomLabel = computed(() => `${Math.round(zoom.scale.value * 100)} %`);
 
-/** Where a pointer is in the box (px), whatever the zoom. */
-function local(event: { clientX: number; clientY: number }): Point {
-  const rect = box.value!.getBoundingClientRect();
-  return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+/** Where a point of the box is in the drawing (its 800-wide units), the zoom undone. */
+function toGraph(point: Point): Point | null {
+  if (!box.value) return null;
+  const unzoomed = zoom.unzoom(point);
+  return {
+    x: (unzoomed.x / box.value.clientWidth) * GRAPH_WIDTH,
+    y: (unzoomed.y / box.value.clientHeight) * GRAPH_HEIGHT,
+  };
 }
 
-/** Where a pointer is in the drawing (its 800-wide units), the zoom undone. */
-function toGraph(event: PointerEvent): Point {
-  const rect = box.value!.getBoundingClientRect();
-  const point = zoom.unzoom(local(event));
-  return { x: (point.x / rect.width) * GRAPH_WIDTH, y: (point.y / rect.height) * GRAPH_HEIGHT };
-}
-
-/** The wheel zooms the graph (the page scrolls around it, not over it). */
-function onWheel(event: WheelEvent): void {
-  event.preventDefault();
-  zoom.wheel(event.deltaY, local(event));
-}
-
-// The background: one pointer pans, two pinch.
-const pointers = new Map<number, Point>();
-let pinch = 0;
-const spread = () => {
-  const [a, b] = [...pointers.values()];
-  return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
-};
-const middle = (): Point => {
-  const [a, b] = [...pointers.values()];
-  return a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : { x: 0, y: 0 };
-};
-
-function press(event: PointerEvent): void {
-  if (event.button !== 0 || !box.value) return;
-  box.value.setPointerCapture?.(event.pointerId);
-  pointers.set(event.pointerId, local(event));
-  if (pointers.size === 2) pinch = spread();
-}
-
-// Dragging a member (mouse, pen or finger).
-let drag: { node: GraphNode; x: number; y: number; moved: boolean } | null = null;
-let justDragged = false;
-
-function grab(node: GraphNode, event: PointerEvent): void {
-  if (event.button !== 0 || !box.value) return;
-  // Not a pan of the background. No pointer capture yet: it would send the click
-  // to the captured element, not to the link, which would no longer open.
-  event.stopPropagation();
-  drag = { node, x: event.clientX, y: event.clientY, moved: false };
-  justDragged = false;
-  node.fx = node.x;
-  node.fy = node.y;
-  if (!reducedMotion()) simulation?.alphaTarget(0.3).restart();
-}
-
-function moveNode(event: PointerEvent, held: NonNullable<typeof drag>): void {
-  if (!held.moved && Math.hypot(event.clientX - held.x, event.clientY - held.y) > DRAG_THRESHOLD) {
-    held.moved = true;
-    // A real drag: follow the pointer even out of the box.
-    box.value?.setPointerCapture?.(event.pointerId);
-  }
-  if (!held.moved) return;
-  const point = toGraph(event);
-  held.node.fx = point.x;
-  held.node.fy = point.y;
-  if (reducedMotion()) {
-    held.node.x = point.x;
-    held.node.y = point.y;
-    clamp(held.node);
+// The background pans once zoomed in (the page scrolls over it until then);
+// a member dragged pulls the others, and a click on them opens their profile.
+const pointer = useGraphPointer<GraphNode>({
+  box,
+  zoom,
+  simulation: () => simulation,
+  toGraph,
+  panOnlyZoomed: true,
+  movedStill: (node) => {
+    clamp(node);
     redraw();
-  }
-}
-
-function move(event: PointerEvent): void {
-  if (drag) return moveNode(event, drag);
-  const previous = pointers.get(event.pointerId);
-  if (!previous) return;
-  const now = local(event);
-  pointers.set(event.pointerId, now);
-  if (pointers.size === 2) {
-    const distance = spread();
-    if (pinch) zoom.zoomAt(distance / pinch, middle());
-    pinch = distance;
-  } else if (zoom.zoomed.value) {
-    zoom.panBy(now.x - previous.x, now.y - previous.y);
-  }
-}
-
-function drop(): void {
-  if (!drag) return;
-  justDragged = drag.moved;
-  drag.node.fx = null;
-  drag.node.fy = null;
-  drag = null;
-  simulation?.alphaTarget(0);
-}
-
-function release(event: PointerEvent): void {
-  drop();
-  pointers.delete(event.pointerId);
-  if (pointers.size < 2) pinch = 0;
-}
-
-/** A drag ends with a click: it must not open the profile. */
-function swallowDragClick(event: MouseEvent): void {
-  if (!justDragged) return;
-  justDragged = false;
-  event.preventDefault();
-  event.stopPropagation();
-}
+  },
+});
 
 const lists = computed(() => [
   {
@@ -232,11 +143,11 @@ const plural = (n: number) => `${n} annonce${n > 1 ? "s" : ""}`;
           class="network-box relative w-full select-none overflow-hidden rounded-box bg-base-200"
           :class="{ 'network-zoomed': zoom.zoomed.value }"
           :style="{ aspectRatio: `${GRAPH_WIDTH} / ${GRAPH_HEIGHT}` }"
-          @pointerdown="press"
-          @pointermove="move"
-          @pointerup="release"
-          @pointercancel="release"
-          @wheel="onWheel"
+          @pointerdown="pointer.press($event)"
+          @pointermove="pointer.move"
+          @pointerup="pointer.release"
+          @pointercancel="pointer.release"
+          @wheel="pointer.wheel"
         >
           <div class="absolute inset-0 origin-top-left" :style="{ transform: zoom.transform.value }">
           <svg :viewBox="viewBox" class="absolute inset-0 w-full h-full overflow-visible" aria-hidden="true">
@@ -283,10 +194,10 @@ const plural = (n: number) => `${n} annonce${n > 1 ? "s" : ""}`;
               class="network-node absolute -translate-x-1/2 -translate-y-[28%] transition-opacity"
               :class="{ 'opacity-40': hovered && hovered !== node.link.id }"
               :style="style"
-              @pointerdown="grab(node, $event)"
+              @pointerdown="pointer.press($event, node)"
               @pointerenter="hovered = node.link.id"
               @pointerleave="hovered = null"
-              @click.capture="swallowDragClick"
+              @click.capture="pointer.swallowDragClick"
             >
               <RouterLink
                 :to="memberPath(node.link.id)"
@@ -314,21 +225,7 @@ const plural = (n: number) => `${n} annonce${n > 1 ? "s" : ""}`;
           </div>
         </div>
         <figcaption class="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 text-xs mt-2">
-          <span class="flex flex-wrap items-center gap-x-5 gap-y-1">
-            <span class="flex items-center gap-1.5">
-              <svg width="34" height="10" viewBox="0 0 34 10" aria-hidden="true">
-                <line x1="1" y1="5" x2="26" y2="5" stroke-width="2.5" class="network-gm" />
-                <path d="M24 0 L33 5 L24 10 z" class="network-gm-fill" />
-              </svg>
-              MJ → joueur·euse de sa table
-            </span>
-            <span class="flex items-center gap-1.5">
-              <svg width="34" height="10" viewBox="0 0 34 10" aria-hidden="true">
-                <line x1="1" y1="5" x2="33" y2="5" stroke-width="2.5" class="network-mate" />
-              </svg>
-              Joueur·euses d'une même partie
-            </span>
-          </span>
+          <NetworkLegend :arrows="true" />
           <span class="flex items-center gap-1 ml-auto">
             <button
               type="button"

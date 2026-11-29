@@ -541,10 +541,13 @@ class TestClubStats:
         with pytest.raises(ValidationError):
             StatsService().get_club_stats(period, year=year, month=month)
 
-    def test_invalidate_club_drops_every_period(self, db_session):
+    def test_invalidate_club_drops_every_period_and_the_network(self, db_session):
         with patch("core.services.stats.cache.delete_memoized") as mock_delete:
             StatsService.invalidate_club()
-        mock_delete.assert_called_once_with(StatsService._compute_club)
+        assert mock_delete.call_args_list == [
+            call(StatsService._compute_club),
+            call(StatsService._compute_network),
+        ]
 
     def test_session_change_invalidates_the_club_stats(self, db_session, default_system):
         """A new session shows up immediately, not after the cache TTL."""

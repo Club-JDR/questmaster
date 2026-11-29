@@ -2684,6 +2684,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stats/network/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The club's relationship graph
+         * @description Who played with whom, all-time: a member per current member who shared a non-draft game with another one (former members left out), a link per pair. Cached with the club statistics. Members only.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The graph */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClubNetwork"];
+                    };
+                };
+                /** @description Not logged in */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/open-games/": {
         parameters: {
             query?: never;
@@ -8477,6 +8525,42 @@ export interface components {
             gm: number;
             mine: number;
             mate: number;
+        };
+        /**
+         * @description The club's relationship graph. `links` rows are `[a, b, a_ran, b_ran, mates, campaign]`: `a` and `b` indexes in `members` (`a < b`), the games `a` ran with `b` as a player, the games `b` ran with `a`, the games both played in, and 1 when one of the shared games was a campaign (else 0).
+         * @example {
+         *       "members": [
+         *         {
+         *           "id": "234567890123456789",
+         *           "name": "Jadow",
+         *           "games": 14
+         *         },
+         *         {
+         *           "id": "345678901234567890",
+         *           "name": "Mira",
+         *           "games": 6
+         *         }
+         *       ],
+         *       "links": [
+         *         [
+         *           0,
+         *           1,
+         *           2,
+         *           0,
+         *           1,
+         *           1
+         *         ]
+         *       ]
+         *     }
+         */
+        ClubNetwork: {
+            members: {
+                id: string;
+                name: string;
+                /** @description Non-draft games taken part in, as GM or player. */
+                games: number;
+            }[];
+            links: number[][];
         };
         /**
          * @description The caller's statistics for a period. Badges and `network` are always all-time. Ratios: `role` is the GM share, `type` the one-shot share.

@@ -17,6 +17,8 @@ import {
 
 import type { Schemas } from "@shared/api/client";
 
+import { tieLines } from "../graph/ties";
+
 type Link = Schemas["NetworkLink"];
 
 export const GRAPH_WIDTH = 800;
@@ -62,16 +64,9 @@ export interface GraphEdge {
   arrow: boolean;
 }
 
-const games = (n: number) => `${n} annonce${n > 1 ? "s" : ""}`;
-
 /** The ties in words, one a line: from the viewer's side on their own profile (`owner` null). */
 function ties(link: Link, owner: string | null): string[] {
-  const tie = (words: string, n: number) => `${words} (${games(n)})`;
-  const lines: string[] = [];
-  if (link.gm) lines.push(tie(owner ? "MJ de " + owner : "Votre MJ", link.gm));
-  if (link.mine) lines.push(tie(owner ? "A joué à la table de " + owner : "A été votre joueur·euse", link.mine));
-  if (link.mate) lines.push(tie(owner ? "A joué avec " + owner : "A joué avec vous", link.mate));
-  return lines;
+  return tieLines({ ranBy: link.gm, ran: link.mine, mates: link.mate }, owner);
 }
 
 /**

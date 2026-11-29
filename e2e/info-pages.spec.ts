@@ -82,6 +82,12 @@ test.describe("anonymous visitor", () => {
     await page.goto("/profil/");
     await expect(page).toHaveURL("/api/v1/auth/discord/login/?next=%2Fprofil%2F");
   });
+
+  test("is sent to the login page by the club network", async ({ page }) => {
+    await page.route("**/auth/discord/login/*", (route) => route.fulfill({ body: "login" }));
+    await page.goto("/stats/reseau/");
+    await expect(page).toHaveURL("/api/v1/auth/discord/login/?next=%2Fstats%2Freseau%2F");
+  });
 });
 
 test.describe("logged-in player", () => {
@@ -133,9 +139,38 @@ test.describe("logged-in player", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Statistiques" })).toBeFocused();
   });
 
+  test("explores the club network from the menu", async ({ page }) => {
+    const { player, gm } = seed();
+    await page.goto("/stats/");
+    await page.locator("#infoMenu").click();
+    await page.locator("#networkLink").click();
+    await expect(page).toHaveURL("/stats/reseau/");
+    await expect(page.getByRole("heading", { level: 1, name: "Réseau du club" })).toBeFocused();
+    await loaded(page);
+    await expect(page.getByRole("status").filter({ hasText: "Disposition" })).toHaveCount(0);
+    // Drawn with WebGL (sigma's canvases in the box).
+    await expect(page.getByRole("img", { name: /Graphe des liens/ }).locator("canvas").first()).toBeVisible();
+
+    await page.getByRole("searchbox", { name: "Chercher un membre" }).fill(gm.name);
+    await page.getByRole("list", { name: "Membres trouvés" }).getByRole("button", { name: new RegExp(gm.name) }).click();
+    const panel = page.getByRole("complementary");
+    await expect(panel.getByRole("heading", { level: 2 })).toHaveText(gm.name);
+    await expect(page).toHaveURL(new RegExp(`membre=${gm.id}`));
+
+    // A tie is a step further.
+    await panel.getByRole("button", { name: player.name, exact: true }).click();
+    await expect(panel.getByRole("heading", { level: 2 })).toHaveText(player.name);
+    await expect(panel.getByRole("link", { name: "Voir son profil" })).toHaveAttribute(
+      "href",
+      `/membres/${player.id}/`,
+    );
+
+    await expect(page.getByRole("row", { name: new RegExp(gm.name) }).first()).toBeVisible();
+  });
+
   for (const theme of ["light", "dark"] as const) {
     test(`meets WCAG 2.2 AA in the ${theme} theme`, async ({ page }) => {
-      test.slow(); // nine accessibility checks
+      test.slow(); // ten accessibility checks
       const { system, gm } = seed();
       await useTheme(page, theme);
       for (const path of [
@@ -144,6 +179,8 @@ test.describe("logged-in player", () => {
         "/calendrier/",
         "/stats/",
         "/stats/?period=month",
+        "/stats/reseau/",
+        `/stats/reseau/?membre=${gm.id}`,
         "/systemes/",
         `/systemes/${system.id}/`,
         "/vtts/",

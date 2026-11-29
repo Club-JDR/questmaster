@@ -7,7 +7,7 @@ from core.exceptions import ValidationError
 from core.services.game_session import GameSessionService
 from core.services.stats import StatsService
 from core.utils.timezone import to_local, to_utc
-from qm.api.auth import api_login_optional
+from qm.api.auth import api_login_optional, api_login_required
 
 stats_bp = Blueprint("api_stats", __name__)
 
@@ -65,6 +65,18 @@ def get_stats():
             "overview": {key: stats[key] for key in _OVERVIEW_KEYS},
         }
     )
+
+
+@stats_bp.route("/stats/network/", methods=["GET"])
+@api_login_required
+def get_club_network():
+    """Get who played with whom across the club (members only).
+
+    Returns:
+        JSON object with ``members`` and ``links`` (see
+        ``StatsService.get_club_network``).
+    """
+    return jsonify(stats_service.get_club_network())
 
 
 @stats_bp.route("/calendar/events/", methods=["GET"])

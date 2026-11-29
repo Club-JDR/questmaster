@@ -21,9 +21,10 @@ export interface Point {
  * Track a graph's zoom.
  *
  * @param size - The box's current size (px).
+ * @param maxZoom - The closest zoom.
  * @returns The scale, the offset, the CSS transform and what changes them.
  */
-export function useGraphZoom(size: () => { width: number; height: number }) {
+export function useGraphZoom(size: () => { width: number; height: number }, maxZoom = MAX_ZOOM) {
   const scale = ref(1);
   const offset = ref<Point>({ x: 0, y: 0 });
 
@@ -38,7 +39,7 @@ export function useGraphZoom(size: () => { width: number; height: number }) {
 
   /** Scale by a factor, the given point (in the box) staying where it is. */
   function zoomAt(factor: number, at: Point): void {
-    const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, scale.value * factor));
+    const next = Math.min(maxZoom, Math.max(MIN_ZOOM, scale.value * factor));
     const ratio = next / scale.value;
     offset.value = { x: at.x - (at.x - offset.value.x) * ratio, y: at.y - (at.y - offset.value.y) * ratio };
     scale.value = next;
@@ -58,6 +59,14 @@ export function useGraphZoom(size: () => { width: number; height: number }) {
   /** A point of the screen in the box, back to the unzoomed drawing (px of the box). */
   function unzoom(point: Point): Point {
     return { x: (point.x - offset.value.x) / scale.value, y: (point.y - offset.value.y) / scale.value };
+  }
+
+  /** Zoom to a scale with a point of the unzoomed drawing (px of the box) in the middle. */
+  function focusOn(point: Point, to: number): void {
+    const { x, y } = centre();
+    scale.value = Math.min(maxZoom, Math.max(MIN_ZOOM, to));
+    offset.value = { x: x - point.x * scale.value, y: y - point.y * scale.value };
+    bound();
   }
 
   function reset(): void {
@@ -81,6 +90,8 @@ export function useGraphZoom(size: () => { width: number; height: number }) {
     wheel: (deltaY: number, at: Point) => zoomAt(deltaY < 0 ? STEP : 1 / STEP, at),
     panBy,
     unzoom,
+    focusOn,
+    maxZoom,
     reset,
   };
 }

@@ -20,7 +20,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import aliased, joinedload, selectinload, subqueryload
 
-from config.constants import FORMER_MEMBER_ID, GAME_STATUS_DRAFT
+from config.constants import FORMER_MEMBER_ID, GAME_STATUS_DRAFT, GAME_TYPE_CAMPAIGN
 from core.models import Game, GameSession, GameViewer, User
 from core.models.game import players_table
 from core.repositories.base import BaseRepository, Pagination, paginate_query
@@ -365,6 +365,79 @@ class GameRepository(BaseRepository[Game]):
             .filter(Game.status != GAME_STATUS_DRAFT)
             .all()
         )
+
+    @staticmethod
+    def _participations():
+        """Who took part in which non-draft game, current members only, as a subquery.
+
+        One row per (game, member): the GM, then each registered player (a GM
+        registered on their own game counts once). Former members (the
+        placeholder account, or a member who lost the player role) are left out.
+
+        Returns:
+            A subquery with ``game_id``, ``type``, ``gm_id`` and ``user_id``.
+        """
+        current = (
+            Game.status != GAME_STATUS_DRAFT,
+            User.id != FORMER_MEMBER_ID,
+            User.not_player_as_of.is_(None),
+        )
+        as_gm = (
+            select(Game.id.label("game_id"), Game.type, Game.gm_id, Game.gm_id.label("user_id"))
+            .join(User, User.id == Game.gm_id)
+            .where(*current)
+        )
+        as_player = (
+            select(Game.id, Game.type, Game.gm_id, players_table.c.player_id)
+            .join(players_table, players_table.c.game_id == Game.id)
+            .join(User, User.id == players_table.c.player_id)
+            .where(*current)
+        )
+        return as_gm.union(as_player).subquery("part")
+
+    def network_pairs(self) -> list[tuple]:
+        """Count, for each pair of current members, the non-draft games they shared.
+
+        Returns:
+            Rows ``(a, b, a_ran, b_ran, mates, campaign)``, ``a < b``: games ``a``
+            ran with ``b`` as a player, games ``b`` ran with ``a`` as a player,
+            games both played in, and whether one of them was a campaign.
+        """
+        part = self._participations()
+        a, b = aliased(part, name="a"), aliased(part, name="b")
+
+        def games_where(condition):
+            return func.count().filter(condition)
+
+        query = (
+            select(
+                a.c.user_id,
+                b.c.user_id,
+                games_where(a.c.gm_id == a.c.user_id),
+                games_where(a.c.gm_id == b.c.user_id),
+                games_where(and_(a.c.gm_id != a.c.user_id, a.c.gm_id != b.c.user_id)),
+                func.bool_or(a.c.type == GAME_TYPE_CAMPAIGN),
+            )
+            .join(b, and_(a.c.game_id == b.c.game_id, a.c.user_id < b.c.user_id))
+            .group_by(a.c.user_id, b.c.user_id)
+        )
+        return [tuple(row) for row in self.session.execute(query)]
+
+    def network_members(self) -> list[tuple]:
+        """The current members who took part in a non-draft game, with how many.
+
+        Returns:
+            Rows ``(id, name, games)``, by name; the stored name, so no Discord
+            profile is looked up.
+        """
+        part = self._participations()
+        query = (
+            select(User.id, User.name, func.count(part.c.game_id))
+            .join(part, part.c.user_id == User.id)
+            .group_by(User.id, User.name)
+            .order_by(User.name, User.id)
+        )
+        return [tuple(row) for row in self.session.execute(query)]
 
     def find_by_special_event(self, event_id: int) -> list[Game]:
         """Find all games for a special event.

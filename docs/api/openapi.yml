@@ -2304,6 +2304,47 @@ components:
         mine: 0
         mate: 1
 
+    ClubNetwork:
+      type: object
+      description: >-
+        The club's relationship graph. `links` rows are `[a, b, a_ran, b_ran, mates,
+        campaign]`: `a` and `b` indexes in `members` (`a < b`), the games `a` ran with
+        `b` as a player, the games `b` ran with `a`, the games both played in, and 1
+        when one of the shared games was a campaign (else 0).
+      required: [members, links]
+      properties:
+        members:
+          type: array
+          items:
+            type: object
+            required: [id, name, games]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              games:
+                type: integer
+                description: Non-draft games taken part in, as GM or player.
+        links:
+          type: array
+          items:
+            type: array
+            items:
+              type: integer
+            minItems: 6
+            maxItems: 6
+      example:
+        members:
+          - id: "234567890123456789"
+            name: Jadow
+            games: 14
+          - id: "345678901234567890"
+            name: Mira
+            games: 6
+        links:
+          - [0, 1, 2, 0, 1, 1]
+
     DashboardStats:
       type: object
       description: >-
@@ -5740,6 +5781,28 @@ paths:
                 $ref: "#/components/schemas/StatsResponse"
         "400":
           description: Unknown period, or an incomplete/invalid year and month
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /stats/network/:
+    get:
+      summary: The club's relationship graph
+      description: >-
+        Who played with whom, all-time: a member per current member who shared a
+        non-draft game with another one (former members left out), a link per pair.
+        Cached with the club statistics. Members only.
+      tags: [Stats]
+      responses:
+        "200":
+          description: The graph
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClubNetwork"
+        "403":
+          description: Not logged in
           content:
             application/json:
               schema:

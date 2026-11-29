@@ -109,6 +109,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Statistiques" },
   },
   {
+    path: "/stats/reseau/",
+    name: "club-network",
+    component: () => import("./pages/NetworkPage.vue"),
+    meta: { title: "Réseau du club", requiresAuth: true },
+  },
+  {
     path: "/systemes/",
     name: "systems",
     component: () => import("./pages/SystemsPage.vue"),

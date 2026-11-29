@@ -202,3 +202,26 @@ class TestGetCalendarEvents:
         )
         data = response.get_json()
         assert data[0]["end"] == "2026-01-15T23:59:59"
+
+
+class TestGetClubNetwork:
+    """Tests for GET /api/v1/stats/network/."""
+
+    def test_members_only(self, api_client):
+        assert api_client.get("/api/v1/stats/network/").status_code == 403
+
+    @patch("qm.api.stats.stats_service")
+    def test_returns_the_graph(self, mock_service, api_client, auth_headers_user):
+        graph = {
+            "members": [
+                {"id": "234567890123456789", "name": "Ann", "games": 3},
+                {"id": "345678901234567890", "name": "Bob", "games": 1},
+            ],
+            "links": [[0, 1, 1, 0, 0, 1]],
+        }
+        mock_service.get_club_network.return_value = graph
+
+        response = api_client.get("/api/v1/stats/network/", headers=auth_headers_user)
+
+        assert response.status_code == 200
+        assert response.get_json() == graph
