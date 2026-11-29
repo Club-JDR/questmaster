@@ -28,6 +28,9 @@ export default defineNuxtConfig({
   nitro: {
     // Brand images shared with QuestMaster (logo, favicons): /brand/…
     publicAssets: [{ dir: here("../../assets/public/brand"), baseURL: "/brand", maxAge: 2592000 }],
+    // The page cache (`swr` in routeRules), in memory and bounded: each query string is
+    // an entry of its own, so an unbounded store would grow with every made-up `?x=`.
+    storage: { cache: { driver: "lru-cache", maxSize: 32 * 1024 * 1024 } },
   },
 
   runtimeConfig: {
@@ -73,7 +76,13 @@ export default defineNuxtConfig({
   routeRules: {
     // Every answer: no framing by another site, no MIME sniffing, no full URL in the
     // Referer. No script-src: Nuxt inlines its own bootstrap script in each page.
+    //
+    // Pages are cached a minute, then served stale while one render refreshes them:
+    // an edit shows within the minute, and the pages already seen stay up while the
+    // API is down (deploy, migration). Never cached by Nitro: errors (4xx/5xx),
+    // answers setting a cookie or `no-store` (the redirections).
     "/**": {
+      swr: 60,
       headers: {
         "content-security-policy": "frame-ancestors 'self'; base-uri 'self'; object-src 'none'",
         "x-content-type-options": "nosniff",
@@ -81,7 +90,13 @@ export default defineNuxtConfig({
       },
     },
     // Fingerprinted build files never change.
-    "/_nuxt/**": { headers: { "cache-control": "public, max-age=31536000, immutable" } },
+    "/_nuxt/**": { cache: false, headers: { "cache-control": "public, max-age=31536000, immutable" } },
+    // Drafts behind a token, live checks, files streamed from the volume, the
+    // browser's API calls (the redirection lookup counts hits): never cached.
+    "/apercu/**": { cache: false },
+    "/healthz": { cache: false },
+    "/media/**": { cache: false },
+    "/_api/**": { cache: false },
   },
 
   typescript: { strict: true },

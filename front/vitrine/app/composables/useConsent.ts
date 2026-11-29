@@ -15,8 +15,16 @@ export interface ConsentState {
   choose: (answer: Consent) => void;
 }
 
+/** Whether this tab has read the cookie into the state yet. */
+let cookieRead = false;
+
 /**
  * The consent state of this page.
+ *
+ * The choice is read in the browser only. Pages are cached (`swr` in
+ * `routeRules`), and Nitro renders a cached page without the request's cookies:
+ * read on the server, the choice would always be "not answered yet", and a
+ * visitor who answered would get the banner again and no tag.
  *
  * @returns The shared state and the way to answer.
  */
@@ -30,7 +38,11 @@ export function useConsent(): ConsentState {
     encode: (value) => value ?? "",
     decode: (value) => value ?? null,
   });
-  const choice = useState<Consent | null>("consent-choice", () => parseConsent(cookie.value));
+  const choice = useState<Consent | null>("consent-choice", () => null);
+  if (import.meta.client && !cookieRead) {
+    cookieRead = true;
+    choice.value = parseConsent(cookie.value);
+  }
   const reopened = useState("consent-reopened", () => false);
 
   return {

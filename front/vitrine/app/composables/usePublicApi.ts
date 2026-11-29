@@ -64,11 +64,15 @@ export async function answerMissing(error: unknown) {
   // Everything needing the Nuxt context is taken before the await, which loses it.
   const nuxtApp = useNuxtApp();
   const path = useRoute().path;
+  const event = useRequestEvent();
   const target = await $fetch<Site["PublicRedirect"]>("/public/redirect/", {
     baseURL: publicApiBase(),
     query: { path },
   }).catch(() => null);
   if (target) {
+    // Never kept in the page cache (`routeRules`): each serving is counted by the API.
+    // (h3's setResponseHeader is a server auto-import only: not defined in app code.)
+    event?.node.res.setHeader("cache-control", "no-store");
     return nuxtApp.runWithContext(() =>
       navigateTo(target.target_url, {
         redirectCode: target.status_code,
