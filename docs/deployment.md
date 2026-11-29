@@ -65,6 +65,9 @@ The host's nginx terminates TLS and keeps one origin per site. Reference vhosts:
   allows 20 MB).
 - `club-jdr.fr`: everything to `site`, gzip on (Node does not compress); `www.` redirects to the
   bare domain. `site` serves `/media/` itself: nginx cannot read the Docker volume.
+- Both send HSTS (`Strict-Transport-Security`), a day for now: raise it to a year
+  (`max-age=31536000`) once both have run HTTPS-only for a few weeks. Never `includeSubDomains`
+  on `club-jdr.fr`: it would bind the club's other subdomains.
 - Maintenance page: while `front` does not answer (502, 504) or during a deploy (`set $maintenance 1;` in the
   vhost, the deployer's address let through), the proxy serves `deploy/nginx/maintenance/maintenance.html`, a
   self-contained page (no script, fonts inline). Copy it to the host once, and after each change
