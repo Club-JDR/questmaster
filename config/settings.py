@@ -109,7 +109,7 @@ class Settings:
     }
     CACHE_TYPE = "RedisCache"
     CACHE_REDIS_HOST = os.environ.get("REDIS_HOST")
-    CACHE_REDIS_PORT = 6379
+    CACHE_REDIS_PORT = int(os.environ.get("REDIS_PORT") or 6379)  # as asgi_events.py reads it
     # Cache, profile queue, rate limits and live updates share this Redis database;
     # the tests use their own so they never touch the dev instance's.
     CACHE_REDIS_DB = int(os.environ.get("QM_REDIS_DB", "0"))

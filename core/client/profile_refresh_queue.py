@@ -12,11 +12,11 @@ from typing import Any, Self
 
 import redis
 
+from core.utils.redis_client import REDIS_ERRORS, cache_redis
+
 logger = logging.getLogger(__name__)
 
 QUEUE_KEY = "QuestMaster:profile_refresh_queue"
-# A request's teardown must never wait on a struggling Redis.
-SOCKET_TIMEOUT_SECONDS = 0.5
 
 
 class ProfileRefreshQueue:
@@ -35,14 +35,7 @@ class ProfileRefreshQueue:
         Returns:
             A queue on that server.
         """
-        client = redis.Redis(
-            host=config["CACHE_REDIS_HOST"],
-            port=config["CACHE_REDIS_PORT"],
-            db=config["CACHE_REDIS_DB"],
-            socket_timeout=SOCKET_TIMEOUT_SECONDS,
-            socket_connect_timeout=SOCKET_TIMEOUT_SECONDS,
-        )
-        return cls(client)
+        return cls(cache_redis(config))
 
     def push(self, user_ids: Iterable[str]) -> None:
         """Queue users for a refresh; best effort, a Redis error is only logged.
@@ -55,7 +48,7 @@ class ProfileRefreshQueue:
             return
         try:
             self.client.sadd(QUEUE_KEY, *ids)
-        except redis.RedisError as exc:
+        except REDIS_ERRORS as exc:
             logger.warning(f"Could not queue {len(ids)} profile refreshes: {exc}")
 
     def pop(self, count: int) -> list[str]:

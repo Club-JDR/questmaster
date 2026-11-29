@@ -14,12 +14,11 @@ from flask import current_app
 
 from core.exceptions import RateLimitedError
 from core.utils.logger import sanitize_log_value
+from core.utils.redis_client import REDIS_ERRORS, cache_redis
 
 logger = logging.getLogger(__name__)
 
 KEY_PREFIX = "QuestMaster:rate:"
-# A request must never wait on a struggling Redis.
-SOCKET_TIMEOUT_SECONDS = 0.5
 
 
 @dataclass(frozen=True)
@@ -52,6 +51,7 @@ SETUP_RETRY_LIMIT = RateLimit("setup-retry", 5, timedelta(hours=1))
 class RateLimitService:
     """Count actions and refuse those over their limit."""
 
+    #: Set by the tests to another client; None: the cache's.
     _client: redis.Redis | None = None
 
     @property
@@ -59,18 +59,9 @@ class RateLimitService:
         """The cache's Redis server (connected on first use).
 
         Returns:
-            The Redis client, shared by every instance.
+            The Redis client, shared by the process.
         """
-        if RateLimitService._client is None:
-            config = current_app.config
-            RateLimitService._client = redis.Redis(
-                host=config["CACHE_REDIS_HOST"],
-                port=config["CACHE_REDIS_PORT"],
-                db=config["CACHE_REDIS_DB"],
-                socket_timeout=SOCKET_TIMEOUT_SECONDS,
-                socket_connect_timeout=SOCKET_TIMEOUT_SECONDS,
-            )
-        return RateLimitService._client
+        return RateLimitService._client or cache_redis(current_app.config)
 
     def hit(self, limit: RateLimit, key: str) -> None:
         """Count an action about to be done.
@@ -91,7 +82,7 @@ class RateLimitService:
             pipeline.expire(name, int(limit.window.total_seconds()), nx=True)
             pipeline.ttl(name)
             count, _, ttl = pipeline.execute()
-        except redis.RedisError as exc:
+        except REDIS_ERRORS as exc:
             logger.warning(f"Rate limit '{limit.scope}' not checked: {exc}")
             return
         if count > limit.count:

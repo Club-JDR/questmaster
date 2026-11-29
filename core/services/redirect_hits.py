@@ -14,6 +14,7 @@ from flask import current_app
 
 from core.extensions import db
 from core.repositories.redirect import RedirectRepository
+from core.utils.redis_client import REDIS_ERRORS, cache_redis
 from core.utils.timezone import now_utc
 
 logger = logging.getLogger(__name__)
@@ -22,13 +23,12 @@ logger = logging.getLogger(__name__)
 HITS_KEY = "QuestMaster:redirect-hits"
 #: The hits a flush is adding to the database (kept until committed).
 FLUSHING_KEY = "QuestMaster:redirect-hits:flushing"
-# A visitor's redirection must never wait on a struggling Redis.
-SOCKET_TIMEOUT_SECONDS = 0.5
 
 
 class RedirectHitService:
     """Count the redirections served, then store the counts."""
 
+    #: Set by the tests to another client; None: the cache's.
     _client: redis.Redis | None = None
 
     def __init__(self, repository: RedirectRepository | None = None):
@@ -36,22 +36,12 @@ class RedirectHitService:
 
     @property
     def client(self) -> redis.Redis:
-        """The cache's Redis server (connected on first use).
+        """The cache's Redis server (connected on first use), answering ``str``.
 
         Returns:
-            The Redis client, shared by every instance.
+            The Redis client, shared by the process.
         """
-        if RedirectHitService._client is None:
-            config = current_app.config
-            RedirectHitService._client = redis.Redis(
-                host=config["CACHE_REDIS_HOST"],
-                port=config["CACHE_REDIS_PORT"],
-                db=config["CACHE_REDIS_DB"],
-                socket_timeout=SOCKET_TIMEOUT_SECONDS,
-                socket_connect_timeout=SOCKET_TIMEOUT_SECONDS,
-                decode_responses=True,
-            )
-        return RedirectHitService._client
+        return RedirectHitService._client or cache_redis(current_app.config, decode_responses=True)
 
     def record(self, source_path: str) -> None:
         """Count one serving of a redirection.
@@ -64,7 +54,7 @@ class RedirectHitService:
             pipeline.hincrby(HITS_KEY, f"count:{source_path}", 1)
             pipeline.hset(HITS_KEY, f"last:{source_path}", now_utc().timestamp())
             pipeline.execute()
-        except redis.RedisError as exc:
+        except REDIS_ERRORS as exc:
             logger.warning(f"Redirect hit not counted: {exc}")
 
     def _take_pending(self) -> dict[str, str]:

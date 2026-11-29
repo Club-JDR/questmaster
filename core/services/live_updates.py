@@ -25,13 +25,12 @@ from sqlalchemy.orm import Session, scoped_session
 from config.constants import GAME_STATUS_DRAFT, LIVE_EVENTS_CHANNEL
 from core.models import DiscordTask, Game, GameSession, GameViewer
 from core.models.discord_task import SETUP_GAME_RESOURCES_TASK
+from core.utils.redis_client import REDIS_ERRORS, cache_redis
 
 logger = logging.getLogger(__name__)
 
 #: ``session.info`` key of the game ids waiting for the commit.
 PENDING_KEY = "live_updates.games"
-# A commit must never wait on a struggling Redis.
-SOCKET_TIMEOUT_SECONDS = 0.5
 
 
 def queue_game_change(session: Session, game_id: int) -> None:
@@ -50,6 +49,7 @@ def queue_game_change(session: Session, game_id: int) -> None:
 class LiveUpdateService:
     """Publish game changes on Redis."""
 
+    #: Set by the tests to another client; None: the cache's.
     _client: redis.Redis | None = None
 
     @property
@@ -57,18 +57,9 @@ class LiveUpdateService:
         """The cache's Redis server (connected on first use).
 
         Returns:
-            The Redis client, shared by every instance.
+            The Redis client, shared by the process.
         """
-        if LiveUpdateService._client is None:
-            config = current_app.config
-            LiveUpdateService._client = redis.Redis(
-                host=config["CACHE_REDIS_HOST"],
-                port=config["CACHE_REDIS_PORT"],
-                db=config["CACHE_REDIS_DB"],
-                socket_timeout=SOCKET_TIMEOUT_SECONDS,
-                socket_connect_timeout=SOCKET_TIMEOUT_SECONDS,
-            )
-        return LiveUpdateService._client
+        return LiveUpdateService._client or cache_redis(current_app.config)
 
     def publish(self, game_ids: Iterable[int]) -> None:
         """Signal that games changed, one message each (ascending ids).
@@ -84,7 +75,7 @@ class LiveUpdateService:
             for game_id in sorted(game_ids):
                 pipeline.publish(LIVE_EVENTS_CHANNEL, json.dumps({"game": game_id, "rev": rev}))
             pipeline.execute()
-        except (redis.RedisError, OSError) as exc:
+        except REDIS_ERRORS as exc:
             logger.warning(f"Live updates of games {sorted(game_ids)} not sent: {exc}")
 
 
