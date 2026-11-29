@@ -132,6 +132,16 @@ class TestStatsService:
         assert network["player_count"] == 1  # only the table-mate (U excluded)
         assert network["players"][0]["name"] == mate.name
 
+    def test_network_links_leave_out_former_members(self, db_session, default_system):
+        """As in the club's network: a member who lost the player role is no tie."""
+        user, other_gm, mate = _build_scenario(db_session, default_system)
+        mate.not_player_as_of = datetime(2026, 1, 1)
+        db_session.flush()
+
+        links = StatsService().get_dashboard_stats(user.id, 10)["stats"]["network"]["links"]
+
+        assert [link["id"] for link in links] == [other_gm.id]
+
     def test_rythme_shape(self, db_session, default_system):
         user, *_ = _build_scenario(db_session, default_system)
         rythme = StatsService().get_dashboard_stats(user.id, 10, "year")["stats"]["rythme"]

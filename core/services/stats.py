@@ -716,12 +716,16 @@ class StatsService:
 
         ``gm``: games this person ran with the member as a player; ``mine``: games
         the member ran with them as a player; ``mate``: games they both played in.
+        Former members (the placeholder account, or a member who lost the player
+        role) are left out, as in the club's network.
         """
         counts: dict[str, Counter] = {}
         meta = {}
 
         def tie(person, kind):
             if person is None or person.id in (user_id, FORMER_MEMBER_ID):
+                return
+            if person.not_player_as_of is not None:
                 return
             counts.setdefault(person.id, Counter())[kind] += 1
             meta[person.id] = person
