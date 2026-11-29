@@ -648,6 +648,36 @@ html {
   font-size: 15px;
 }
 
+/* A list's pages: newer on the left, older on the right. */
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-top: 8px;
+}
+
+.pager-position {
+  flex: 1 1 auto;
+  color: var(--doux);
+  text-align: center;
+}
+
+/* Older always on the right, even alone (first page). */
+.pager > [rel="next"] {
+  margin-left: auto;
+}
+
+/* A phone: the position on a row of its own, the two buttons side by side below. */
+@media (max-width: 520px) {
+  .pager-position {
+    flex-basis: 100%;
+    order: -1;
+  }
+}
+
 /* Club pillars */
 
 .panneau-large {

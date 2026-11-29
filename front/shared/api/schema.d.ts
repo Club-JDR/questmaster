@@ -6491,17 +6491,22 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the published news articles, newest first */
+        /**
+         * List the published news articles, newest first
+         * @description 12 a page. A page past the last one answers 404 (page 1 always exists, empty when nothing is published).
+         */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    page?: components["parameters"]["Page"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Article summaries */
+                /** @description One page of article summaries */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -6510,6 +6515,7 @@ export interface paths {
                         "application/json": components["schemas"]["PublicPostList"];
                     };
                 };
+                404: components["responses"]["NotFound"];
             };
         };
         put?: never;
@@ -10264,6 +10270,10 @@ export interface components {
         };
         /**
          * @example {
+         *       "total": 85,
+         *       "page": 1,
+         *       "per_page": 12,
+         *       "pages": 8,
          *       "items": [
          *         {
          *           "slug": "assemblee-generale-2026",
@@ -10275,8 +10285,8 @@ export interface components {
          *       ]
          *     }
          */
-        PublicPostList: {
-            items: components["schemas"]["PublicPostSummary"][];
+        PublicPostList: components["schemas"]["PaginatedResponse"] & {
+            items?: components["schemas"]["PublicPostSummary"][];
         };
         /**
          * @example {

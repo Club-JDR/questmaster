@@ -58,6 +58,8 @@ REDIRECT_STATUS_CODES = (301, 302)
 CONTENT_KIND_PAGE = "page"
 CONTENT_KIND_POST = "post"
 CONTENT_SLUG_MAX_LENGTH = 80
+# The public site's news list: articles per page.
+SITE_POSTS_PER_PAGE = 12
 # First path segments the public site already routes: a page slug must not
 # shadow them (pages are served at /<slug>/).
 SITE_RESERVED_SLUGS = frozenset(

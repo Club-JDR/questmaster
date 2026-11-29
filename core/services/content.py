@@ -22,6 +22,7 @@ from config.constants import (
     CONTENT_STATUS_PUBLISHED,
     CONTENT_STATUSES,
     REDIRECT_STATUS_CODES,
+    SITE_POSTS_PER_PAGE,
     SITE_RESERVED_SLUGS,
 )
 from config.settings import Settings
@@ -198,13 +199,27 @@ class ContentService:
         """
         return self.posts.list_published(now_utc(), limit=limit)
 
-    def list_published_posts(self) -> list[Post]:
-        """Return every publicly visible post, newest first.
+    def list_published_posts(
+        self, page: int = 1, per_page: int = SITE_POSTS_PER_PAGE
+    ) -> Pagination:
+        """Return one page of the publicly visible posts, newest first.
+
+        Args:
+            page: Page number (1-based).
+            per_page: Posts per page.
 
         Returns:
-            All published posts whose publication date is reached.
+            Pagination of the published posts whose publication date is reached.
+
+        Raises:
+            NotFoundError: If ``page`` is past the last one (page 1 always exists).
         """
-        return self.posts.list_published(now_utc())
+        result = self.posts.paginate_published(now_utc(), page, per_page)
+        if page > 1 and page > result.pages:
+            raise NotFoundError(
+                f"News page {page} not found", resource_type="post", resource_id=page
+            )
+        return result
 
     def get_published_post(self, slug: str) -> Post:
         """Return a publicly visible post by slug.

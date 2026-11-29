@@ -33,8 +33,9 @@ read-only) lets the site serve it (`server/routes/media/`, WebP and PDF only).
 
 ## Pages and head
 
-- `app/pages/`: `index`, `actualites/`, `actualites/[slug]`, `apercu/[token]` (noindex,
-  `no-store`, banner) and the catch-all `[...path]` (pages, then redirections, then 404).
+- `app/pages/`: `index`, `actualites/` (12 a page, `?page=`: own canonical, `prev`/`next`),
+  `actualites/[slug]`, `apercu/[token]` (noindex, `no-store`, banner) and the catch-all
+  `[...path]` (pages, then redirections, then 404).
   `public/img/`: the site's own images; `/brand/` comes from `assets/public/brand/`.
 - Head: `useSiteSeo`, `usePageHead`, `usePostHead` (canonical from `NUXT_PUBLIC_SITE_URL`,
   `og:*`, robots, Article JSON-LD); `app.vue` sets the title template and Organization JSON-LD.

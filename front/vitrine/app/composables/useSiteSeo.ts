@@ -15,6 +15,8 @@ export interface SeoInput {
   /** Absolute URL of the sharing image (defaults to the site's). */
   image?: string | null;
   type?: "website" | "article";
+  /** Canonical path, when it is not the route's own (a list's page: `/actualites/?page=2`). */
+  path?: string;
 }
 
 /**
@@ -26,7 +28,7 @@ export function useSiteSeo(input: MaybeRefOrGetter<SeoInput>): void {
   const siteUrl = useRuntimeConfig().public.siteUrl;
   const route = useRoute();
   const seo = computed(() => toValue(input));
-  const url = computed(() => `${siteUrl}${route.path}`);
+  const url = computed(() => `${siteUrl}${seo.value.path ?? route.path}`);
   const description = computed(() => seo.value.description || DEFAULT_DESCRIPTION);
 
   useHead({

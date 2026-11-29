@@ -70,6 +70,20 @@ class PostRepository(BaseRepository[Post]):
             query = query.limit(limit)
         return query.all()
 
+    def paginate_published(self, now: datetime, page: int, per_page: int) -> Pagination:
+        """One page of the publicly visible posts, newest first.
+
+        Args:
+            now: Reference time; posts scheduled after it are excluded.
+            page: Page number (1-based).
+            per_page: Posts per page.
+
+        Returns:
+            Pagination of published posts.
+        """
+        query = self._published_query(now).order_by(Post.published_at.desc(), Post.id.desc())
+        return paginate_query(query, page, per_page)
+
     def get_published_by_slug(self, slug: str, now: datetime) -> Post | None:
         """Find a publicly visible post by its slug.
 

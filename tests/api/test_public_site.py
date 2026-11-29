@@ -125,6 +125,25 @@ class TestPosts:
         assert draft.slug not in slugs
         assert scheduled.slug not in slugs
 
+    def test_lists_twelve_a_page_newest_first(self, api_client, db_session):
+        newest = [_published_post(db_session, title=f"Article {n}") for n in range(13)][::-1]
+
+        first = api_client.get(f"{BASE}/posts/").get_json()
+        second = api_client.get(f"{BASE}/posts/?page=2").get_json()
+
+        assert (first["page"], first["per_page"]) == (1, 12)
+        assert first["pages"] == -(-first["total"] // 12) >= 2
+        assert [p["slug"] for p in first["items"]] == [p.slug for p in newest[:12]]
+        assert second["items"][0]["slug"] == newest[12].slug
+
+    def test_a_page_past_the_last_one_is_not_found(self, api_client, db_session):
+        _published_post(db_session)
+        pages = api_client.get(f"{BASE}/posts/").get_json()["pages"]
+
+        assert api_client.get(f"{BASE}/posts/?page={pages + 1}").status_code == 404
+        assert api_client.get(f"{BASE}/posts/?page=abc").get_json()["page"] == 1
+        assert api_client.get(f"{BASE}/posts/?page=-3").get_json()["page"] == 1
+
     def test_post_with_rendered_body_cover_and_seo_fallbacks(self, api_client, db_session):
         cover = MediaFactory(db_session, width=1600, height=900, alt_text="Une table")
         post = _published_post(

@@ -78,6 +78,28 @@ test("a news article opens from the list, focus on its title", async ({ page, re
   await expectAccessible(page);
 });
 
+test("the news list pages through, focus on the list", async ({ page, request }) => {
+  const { pages } = await api<{ pages: number }>(request, "posts/");
+  test.skip(pages < 2, "a single page of articles in this database");
+  await page.goto("/actualites/");
+  await expect(page.locator('link[rel="next"]')).toHaveAttribute("href", /\/actualites\/\?page=2$/);
+  await expect(page.locator('link[rel="prev"]')).toHaveCount(0);
+  await expectAccessible(page);
+
+  await page.getByRole("link", { name: "Plus anciennes" }).click();
+
+  await expect(page).toHaveURL(/\/actualites\/\?page=2$/);
+  await expect(page.locator(".pager-position")).toHaveText(`Page 2 sur ${pages}`);
+  await expect(page.getByRole("region", { name: "Liste des actualités" })).toBeFocused();
+  await expect(page.locator("#annonce-route")).toHaveText(`Actualités, page 2 sur ${pages}`);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\?page=2$/);
+  await expect(page).toHaveTitle("Actualités, page 2 · Club JDR");
+  await expectAccessible(page);
+
+  const past = await page.goto(`/actualites/?page=${pages + 1}`);
+  expect(past?.status()).toBe(404);
+});
+
 test("a sub-page opens from the menu, breadcrumb to its parent", async ({ page, request }, info) => {
   const child = await firstSubpage(request);
   await page.goto("/");

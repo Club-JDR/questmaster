@@ -24,11 +24,21 @@ def test_list_recent_posts_hides_drafts_and_scheduled_posts(db_session):
     draft = PostFactory(db_session)
     scheduled = _published(db_session, days_ago=-3)
 
-    slugs = [p.slug for p in ContentService().list_published_posts()]
+    slugs = [p.slug for p in ContentService().list_published_posts(per_page=1000).items]
 
     assert visible.slug in slugs
     assert draft.slug not in slugs
     assert scheduled.slug not in slugs
+
+
+def test_a_news_page_past_the_last_one_is_not_found(db_session):
+    _published(db_session, days_ago=1)
+    service = ContentService()
+    last = service.list_published_posts().pages
+
+    assert service.list_published_posts(last).items
+    with pytest.raises(NotFoundError):
+        service.list_published_posts(last + 1)
 
 
 def test_list_recent_posts_is_newest_first_and_limited(db_session):

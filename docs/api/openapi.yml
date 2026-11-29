@@ -3893,14 +3893,19 @@ components:
         open_games: 5
 
     PublicPostList:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/PublicPostSummary"
+      allOf:
+        - $ref: "#/components/schemas/PaginatedResponse"
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/PublicPostSummary"
       example:
+        total: 85
+        page: 1
+        per_page: 12
+        pages: 8
         items:
           - slug: assemblee-generale-2026
             path: /actualites/assemblee-generale-2026/
@@ -8122,15 +8127,22 @@ paths:
   /public/posts/:
     get:
       summary: List the published news articles, newest first
+      description: >-
+        12 a page. A page past the last one answers 404 (page 1 always exists, empty
+        when nothing is published).
       security: []
       tags: [Public site]
+      parameters:
+        - $ref: "#/components/parameters/Page"
       responses:
         "200":
-          description: Article summaries
+          description: One page of article summaries
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/PublicPostList"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /public/posts/{slug}/:
     get:
       summary: Get a published news article

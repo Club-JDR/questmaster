@@ -23,6 +23,7 @@ from core.services.content import post_path
 from core.utils.media import media_srcset, media_url
 from core.utils.preview import read_preview_token
 from core.web.markdown import content_summary, render_content_markdown, render_content_with_toc
+from qm.api.pagination import paginated_response
 
 public_site_bp = Blueprint("api_public_site", __name__, url_prefix="/public")
 
@@ -206,12 +207,21 @@ def get_home():
 
 @public_site_bp.route("/posts/", methods=["GET"])
 def list_posts():
-    """List the published news articles, newest first.
+    """List the published news articles, newest first, ``SITE_POSTS_PER_PAGE`` a page.
+
+    Query parameters:
+        page: Page number (1-based; anything else reads as 1).
 
     Returns:
-        JSON with ``items`` (article summaries).
+        Paginated JSON of article summaries.
+
+    Raises:
+        NotFoundError: If the page is past the last one (404).
     """
-    return jsonify({"items": [_post_summary(p) for p in content_service.list_published_posts()]})
+    page = max(1, request.args.get("page", 1, type=int))
+    result = content_service.list_published_posts(page)
+    items = [_post_summary(p) for p in result.items]
+    return paginated_response(items, result.total, result.page, result.per_page)
 
 
 @public_site_bp.route("/posts/<slug>/", methods=["GET"])
