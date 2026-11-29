@@ -4,8 +4,18 @@
 # bypass TLS. Docker's published ports go around the host firewall (ufw).
 # Local development and tests add docker-compose.dev.yml; the browser E2E stack
 # is docker-compose.e2e.yml.
+# Every container's log rotates (Docker's default json-file grows without bound): at
+# most 5 files of 10 MB per service, and gone with the container at each deploy. The
+# privacy page promises technical logs kept a year at most (docs/deployment.md, Logs).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
 services:
   back:
+    logging: *logging
     image: ghcr.io/club-jdr/questmaster:${TAG:-latest}
     restart: unless-stopped
     healthcheck:
@@ -41,6 +51,7 @@ services:
   # from `back`, whose synchronous workers one open stream would pin. Down (or Redis
   # down), the pages poll instead. Not published: reached through `front`.
   events:
+    logging: *logging
     image: ghcr.io/club-jdr/questmaster:${TAG:-latest}
     entrypoint:
       - uvicorn
@@ -66,6 +77,7 @@ services:
   # QuestMaster's Vue front (front/qm/), static; the stack's entry point. One
   # origin: /api/ and /discord/ go to `back`, /api/v1/events/ to `events`.
   front:
+    logging: *logging
     image: ghcr.io/club-jdr/questmaster-front:${TAG:-latest}
     restart: unless-stopped
     healthcheck:
@@ -85,6 +97,7 @@ services:
       back:
         condition: service_healthy
   scheduler:
+    logging: *logging
     image: ghcr.io/club-jdr/questmaster:${TAG:-latest}
     entrypoint: [ "python", "scheduler_entrypoint.py" ]
     restart: always
@@ -114,6 +127,7 @@ services:
   # serves the media volume (read-only) itself when the reverse proxy does not;
   # port 8080 is where a local MEDIA_BASE_URL points.
   site:
+    logging: *logging
     image: ghcr.io/club-jdr/club-jdr-site:${TAG:-latest}
     restart: unless-stopped
     ports:
@@ -130,6 +144,7 @@ services:
       back:
         condition: service_healthy
   db:
+    logging: *logging
     image: postgres:18-alpine
     restart: always
     env_file:
@@ -152,6 +167,7 @@ services:
       retries: 10
       start_period: 30s
   redis:
+    logging: *logging
     image: redis:8.12-alpine
     restart: always
     healthcheck:

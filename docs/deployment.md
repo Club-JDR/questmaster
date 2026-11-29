@@ -89,6 +89,17 @@ on the stack itself:
 Never in production: `COMPOSE_FILE` with `docker-compose.dev.yml`, `QM_SESSION_COOKIE_SECURE=0`,
 `QM_E2E`.
 
+## Logs
+
+The privacy page promises technical logs (address, date, page, browser) kept a year at most.
+
+- Containers: every service uses the `x-logging` anchor of `docker-compose.yml`, at most 5 files
+  of 10 MB each, and a container's log goes with it when a deploy recreates it.
+- Host nginx (the access logs with the visitors' addresses): rotated by the host's `logrotate`
+  (`/etc/logrotate.d/nginx`; Debian's default keeps 14 days). Its `rotate` count times its period
+  must stay under a year.
+- The application's own log (`app_log`, admin actions): `QM_LOG_RETENTION_DAYS`, 30 days by default.
+
 ## Upgrading from 1.x
 
 - register `https://questmaster.club-jdr.fr/api/v1/auth/discord/callback/` in the Discord
