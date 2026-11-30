@@ -15,6 +15,7 @@ from config.constants import (
 from core.exceptions import NotFoundError
 from core.models import GameEvent, GameViewer, Infraction
 from core.services.discord_command import (
+    MSG_ALERT_BAD_TARGET,
     MSG_ALERT_SENT,
     MSG_ALERT_TOO_LONG,
     MSG_ALREADY_PUBLISHED,
@@ -178,6 +179,7 @@ class TestSignaler:
             embed_type="alert",
             alert_message="Au secours",
             player=channel_game.gm_id,
+            alert_context={"reason": None, "role": "MJ"},
         )
         events = (
             db_session.query(GameEvent).filter_by(game_id=channel_game.id, action="alert").all()
@@ -235,6 +237,73 @@ class TestSignaler:
         embed = mock_discord.send_embed.call_args.args[0]
         assert "<@42>" in embed["description"]
         assert "Souci général" in embed["description"]
+
+    def test_signaler_with_reason_person_and_session(
+        self, db_session, command_service, channel_game, regular_user, mock_discord
+    ):
+        channel_game.players.append(regular_user)
+        session = GameSessionFactory(
+            db_session,
+            game_id=channel_game.id,
+            start=datetime(2030, 9, 1, 20, 0),
+            end=datetime(2030, 9, 1, 23, 0),
+        )
+        _resolve_as(command_service, _make_user(channel_game.gm_id))
+        options = [
+            _opt("message", "Pas venu·e"),
+            _opt("motif", "absence"),
+            _opt("personne", regular_user.id),
+            _opt("session", "01/09/2030 20:00"),
+        ]
+
+        assert (
+            command_service._execute(_payload("signaler", channel_game.channel, options=options))
+            == MSG_ALERT_SENT
+        )
+
+        context = mock_discord.send_game_embed.call_args.kwargs["alert_context"]
+        assert context["reason"] == "Absence sans prévenir"
+        assert (context["target_id"], context["target_role"]) == (regular_user.id, "Joueur·euse")
+        assert context["session_start"] == session.start
+
+    @pytest.mark.parametrize(
+        ("option", "reply"),
+        [
+            (_opt("personne", "999999999999999999"), MSG_ALERT_BAD_TARGET),
+            (_opt("session", "02/09/2030 20:00"), MSG_SESSION_NOT_FOUND),
+            (_opt("session", "demain"), MSG_BAD_DATE_FORMAT),
+        ],
+    )
+    def test_signaler_refuses_a_person_or_session_not_the_games(
+        self, db_session, command_service, channel_game, mock_discord, option, reply
+    ):
+        _resolve_as(command_service, _make_user(channel_game.gm_id))
+        options = [_opt("message", "x"), option]
+
+        assert (
+            command_service._execute(_payload("signaler", channel_game.channel, options=options))
+            == reply
+        )
+        mock_discord.send_game_embed.assert_not_called()
+
+    def test_signaler_outside_a_game_carries_reason_and_person(
+        self, db_session, command_service, mock_discord
+    ):
+        _resolve_as(command_service, _make_user("42"))
+        options = [
+            _opt("message", "Propos déplacés"),
+            _opt("motif", "behaviour"),
+            _opt("personne", "77"),
+        ]
+
+        assert (
+            command_service._execute(_payload("signaler", "000000000000000000", options=options))
+            == MSG_ALERT_SENT
+        )
+
+        embed = mock_discord.send_embed.call_args.args[0]
+        assert embed["title"] == "Signalement : Comportement inapproprié"
+        assert embed["fields"] == [{"name": "Personne concernée", "value": "<@77>"}]
 
     def test_unknown_channel_returns_notice(self, db_session, command_service):
         _resolve_as(command_service, _make_user("42"))

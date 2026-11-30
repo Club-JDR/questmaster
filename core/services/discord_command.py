@@ -14,6 +14,7 @@ from flask import Flask
 
 from config.constants import (
     ALERT_MESSAGE_MAX_LENGTH,
+    ALERT_REASONS,
     DISCORD_MESSAGE_MAX_LENGTH,
     EMBED_COLOR_RED,
     GAME_STATUS_LABELS,
@@ -35,12 +36,11 @@ from core.exceptions import (
 )
 from core.models import Game, Infraction, User
 from core.services.discord import DiscordService
-from core.services.game import GameService
+from core.services.game import AlertDetails, GameService
 from core.services.game_session import GameSessionService
 from core.services.moderation import ModerationService
 from core.services.rate_limit import ALERT_LIMIT, RateLimitService
 from core.services.user import UserService
-from core.utils.logger import log_game_event
 from core.utils.scheduling import resolve_session_end
 from core.utils.timezone import format_local, now_utc, to_utc
 
@@ -71,6 +71,10 @@ MSG_ALERT_SENT = "Signalement effectué."
 MSG_ALERT_TOO_LONG = (
     f"Message trop long : {ALERT_MESSAGE_MAX_LENGTH} caractères au maximum. "
     "Le signalement n'a pas été envoyé."
+)
+MSG_ALERT_BAD_TARGET = (
+    "La personne concernée doit être le·a MJ ou un·e joueur·euse de la partie, "
+    "et pas vous. Le signalement n'a pas été envoyé."
 )
 MSG_PLAYERS_NOTIFIED = "Joueur·euses notifié·es."
 MSG_SESSION_ADDED = "Session ajoutée."
@@ -276,39 +280,74 @@ class DiscordCommandService:
         """``/signaler`` — send an alert to the admins.
 
         Inside a game channel the alert references the game (participants
-        only), as the web alert button does. Anywhere else a general alert
-        carrying only the caller and the message is posted.
+        only) and goes through ``GameService.send_alert``, as the web alert
+        button does: the optional ``motif``, ``personne`` and ``session`` are
+        checked against the game there. Anywhere else a general alert carrying
+        the caller, the message, the reason and the person is posted.
         """
         message = self._option(payload, "message")
         if len(message) > ALERT_MESSAGE_MAX_LENGTH:
             return MSG_ALERT_TOO_LONG
+        reason = self._option(payload, "motif")
         if game is None:
             self.rate_limits.hit(ALERT_LIMIT, user.id)
-            self._send_general_alert(user, message)
+            self._send_general_alert(user, message, reason, self._option(payload, "personne"))
             return MSG_ALERT_SENT
         if not self._is_participant(game, user):
             return MSG_NOT_PARTICIPANT
-        self.rate_limits.hit(ALERT_LIMIT, user.id)
-        self.discord.send_game_embed(
-            game, embed_type="alert", alert_message=message, player=user.id
-        )
-        log_game_event("alert", game.id, "Un signalement a été fait.", commit=True)
+        try:
+            details = self._alert_details(game, payload, reason)
+            self.games.send_alert(game.slug, message, user.id, details)
+        except _CommandInputError as exc:
+            return exc.message
+        except ValidationError as exc:
+            return MSG_ALERT_BAD_TARGET if exc.field == "target_id" else MSG_GENERIC_ERROR
         return MSG_ALERT_SENT
 
-    def _send_general_alert(self, user: User, message: str) -> None:
+    def _alert_details(self, game: Game, payload: dict, reason: str | None) -> AlertDetails:
+        """Read ``/signaler``'s reason, person and session options.
+
+        Args:
+            game: The game of the channel.
+            payload: The interaction payload from Discord.
+            reason: The ``motif`` option, if given.
+
+        Returns:
+            What the report is about, for ``GameService.send_alert``.
+
+        Raises:
+            _CommandInputError: A session date badly written or matching no session.
+        """
+        session_id = None
+        raw_session = self._option(payload, "session")
+        if raw_session:
+            session = self._find_session(game, self._parse_datetime(raw_session))
+            if session is None:
+                raise _CommandInputError(MSG_SESSION_NOT_FOUND)
+            session_id = session.id
+        return AlertDetails(reason, self._option(payload, "personne"), session_id)
+
+    def _send_general_alert(
+        self, user: User, message: str, reason: str | None, target_id: str | None
+    ) -> None:
         """Post a game-less alert embed to the admin channel.
 
         Args:
             user: The member sending the alert.
             message: Free-text alert message.
+            reason: Key of ``ALERT_REASONS`` (the ``motif`` option), if given.
+            target_id: The member concerned (the ``personne`` option), if given.
         """
         from core.services.setting import SettingsService
 
+        label = ALERT_REASONS.get(reason or "")
         embed = {
-            "title": "Signalement",
+            "title": f"Signalement : {label}" if label else "Signalement",
             "color": EMBED_COLOR_RED,
             "description": f"**Signalement de <@{user.id}> :**\n{message}",
         }
+        if target_id:
+            embed["fields"] = [{"name": "Personne concernée", "value": f"<@{target_id}>"}]
         self.discord.send_embed(embed, SettingsService().get("ADMIN_CHANNEL_ID"))
         logger.info(f"General alert sent by user {user.id}")
 

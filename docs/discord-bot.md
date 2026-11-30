@@ -14,7 +14,7 @@ Dates use the `JJ/MM/AAAA HH:MM` format; durations use `3h` / `2h30` forms.
 | Command | Description | Who |
 | --- | --- | --- |
 | `/info` | Compact game summary (announcement URL, role or player list, next session, status) | anyone in the channel |
-| `/signaler <message>` | Send an alert to the admins. In a game channel it references the game (participants only, same as the "Signaler" button); anywhere else it carries only the caller and the message | anyone (participants only in a game channel) |
+| `/signaler <message> [motif] [personne] [session]` | Send an alert to the admins. `motif` is one of the web dialog's templates (its title on the admins' embed), `personne` a member, `session` a session start. In a game channel it references the game and goes through `GameService.send_alert` (participants only, same as the "Signaler" button): the person must be the GM or a player, the session one of the game's. Anywhere else it carries the caller, the message, the reason and the person | anyone (participants only in a game channel) |
 | `/notifier <message>` | Notify the game's players in the channel | GM, admins |
 | `/ajouter-session <debut> [duree] [fin]` | Add a game session and post the embed. Without `duree`/`fin`, the game's configured session length is used | GM, admins |
 | `/editer-session <debut> <nouveau_debut> [duree] [nouvelle_fin]` | Reschedule the session starting at `debut`. Without `duree`/`nouvelle_fin`, the session keeps its current duration | GM, admins |

@@ -6,7 +6,7 @@ import click
 from flask import current_app
 from flask.cli import with_appcontext
 
-from config.constants import ALERT_MESSAGE_MAX_LENGTH, INFRACTION_SEVERITY_LABELS
+from config.constants import ALERT_MESSAGE_MAX_LENGTH, ALERT_REASONS, INFRACTION_SEVERITY_LABELS
 from core.exceptions import NotFoundError, ValidationError
 from core.extensions import cache
 
@@ -31,7 +31,26 @@ SLASH_COMMANDS = [
                 "type": 3,
                 "required": True,
                 "max_length": ALERT_MESSAGE_MAX_LENGTH,
-            }
+            },
+            {
+                "name": "motif",
+                "description": "De quoi s'agit-il ?",
+                "type": 3,
+                "required": False,
+                "choices": [{"name": label, "value": key} for key, label in ALERT_REASONS.items()],
+            },
+            {
+                "name": "personne",
+                "description": "La personne concernée (MJ ou joueur·euse de la partie)",
+                "type": 6,
+                "required": False,
+            },
+            {
+                "name": "session",
+                "description": "Début de la session concernée (JJ/MM/AAAA HH:MM)",
+                "type": 3,
+                "required": False,
+            },
         ],
     },
     {

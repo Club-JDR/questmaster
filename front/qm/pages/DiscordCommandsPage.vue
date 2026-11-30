@@ -49,15 +49,20 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
 
       <DiscordCommand
         name="signaler"
-        args="message"
+        args="message [motif] [personne] [session]"
         summary="Signale un problème aux admins."
         role="player"
         scope="anywhere"
-        :examples="['/signaler message: Le lien FoundryVTT ne fonctionne plus']"
+        :examples="[
+          '/signaler message: Le lien FoundryVTT ne fonctionne plus',
+          '/signaler message: Absent·e sans prévenir motif: Joueur·euse absent·e personne: @Jadow session: 05/12/2026 20:30',
+        ]"
       >
         Utilisable partout. Dans le salon d'une partie, le signalement référence la partie (réservé
         aux MJ, admins et joueur·euses inscrit·es), comme le bouton « Signaler » de la page de
-        l'annonce. Ailleurs, seuls votre nom et votre message sont transmis aux admins.
+        l'annonce. Le motif reprend ses modèles (problème avec le MJ, absence, retards…) ; la
+        personne doit être le·a MJ ou un·e joueur·euse de la partie, la session l'une des siennes.
+        Ailleurs, votre nom, votre message, le motif et la personne sont transmis aux admins.
       </DiscordCommand>
 
       <DiscordCommand
