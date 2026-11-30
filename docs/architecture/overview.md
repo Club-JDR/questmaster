@@ -51,8 +51,10 @@ flowchart LR
 | `site` | `front/vitrine/` | The public site (club-jdr.fr), server-rendered; reads only the anonymous public API and serves the media files |
 | `db`, `redis` | — | PostgreSQL (all data, the Discord outbox included), Redis (cache, Discord profiles, rate limits, live-update channel) |
 
-Discord is the only outside service the code calls. A VTT (Foundry, Roll20…) is reference data
-(a name and a link on each game), never called. Production setup, ports and variables:
+The code calls two outside services: Discord, and HelloAsso for the membership payments
+(`core/client/helloasso.py`, through `MembershipService` only; its webhook only names a
+checkout to re-read). A VTT (Foundry, Roll20…) is reference data (a name and a link on each
+game), never called. Production setup, ports and variables:
 [Deployment](../deployment.md).
 
 ## A request's path

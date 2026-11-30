@@ -45,7 +45,14 @@ DISCORD_ADMIN_ROLE_ID=""
 DISCORD_PLAYER_ROLE_ID=""
 POSTS_CHANNEL_ID=""
 ADMIN_CHANNEL_ID=""
+MEMBERS_CHANNEL_ID=""  # where new members are welcomed (no welcome when unset)
 UNITTEST_CHANNEL_ID=""
+# Memberships (HelloAsso): joining stays closed without the three credentials.
+HELLOASSO_CLIENT_ID=""
+HELLOASSO_CLIENT_SECRET=""
+HELLOASSO_ORGANIZATION_SLUG=""
+HELLOASSO_API_BASE="https://api.helloasso-sandbox.com"  # https://api.helloasso.com in production
+HELLOASSO_RETURN_BASE_URL=""  # https root of the return pages (QUESTMASTER_BASE_URL when unset)
 FLASK_APP="qm"
 ```
 
@@ -170,6 +177,13 @@ Then one terminal for each of the last three commands of the table. The schedule
 run their image: `docker compose up -d --build scheduler events` after changing code they use
 (while working on `asgi_events.py`, stop `events` and run `uv run uvicorn asgi_events:app --port 5001`
 instead). Without `events` the pages poll every 10 seconds.
+
+To try memberships locally, use the HelloAsso **sandbox** credentials. HelloAsso refuses
+return URLs that are not https: set `HELLOASSO_RETURN_BASE_URL` to an https tunnel (for
+instance `cloudflared tunnel --url http://localhost:<port>`) in front of a small proxy that
+passes `/api/` to Flask and redirects everything else to the front (`localhost:8000`). The
+sandbox's notification URL is then `<tunnel>/api/v1/webhooks/helloasso/`. HelloAsso also
+refuses placeholder payer names such as "Test".
 
 Run the tests:
 

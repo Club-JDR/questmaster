@@ -38,6 +38,7 @@ Entry points at the repository root: `wsgi_qm.py` (gunicorn, the `back` containe
 | `stats.py`, `leaderboards.py` | `/stats/`, `/calendar/events/`, `/leaderboards/` | Read-only figures, calendar, badge leaderboards |
 | `reference_data.py` | `/systems/`, `/vtts/`, `/special-events/` | Reference data (read and admin) |
 | `trophies.py`, `moderation.py` | `/trophies/`, `/infractions/` | Badges and moderation (admin) |
+| `memberships.py` | `/memberships/`, `/membership-tiers/`, `/webhooks/helloasso/` | Joining (the member's overview, checkout, return), the HelloAsso webhook (no login; re-reads the checkout), tiers, the season's list and CSV export (admin) |
 | `discord_messages.py`, `discord_admin.py` | `/discord/` | Admin Discord messages, game categories, the outbox queue |
 | `settings.py`, `permissions.py` | `/settings/`, `/permissions/` | Runtime settings and cache, RBAC grants (admin) |
 | `audit.py` | `/app-logs/`, `/game-events/` | Application logs and the games' audit trail (admin) |
@@ -98,6 +99,7 @@ own, so a slow job never delays it. Each job calls a service.
 | `monitor_category_capacity` | 24 h | Reconciles category sizes, creates a category when one is nearly full |
 | `reconcile_game_access` | 24 h | Re-grants the channel access Discord lost track of (`DiscordReconcileService`) |
 | `prune_app_logs`, `prune_discord_tasks`, `prune_api_refresh_tokens` | 24 h | Retention of logs, finished tasks, expired refresh tokens |
+| `sync_membership_payments` | 1 h | Re-reads the HelloAsso checkouts still unconfirmed (a lost webhook) |
 | `purge_inactive_members` | 24 h | Deletes the data of members inactive for three years (`MemberPurgeService`) |
 
 The daily jobs start at a random offset and drift by up to an hour, so they never line up.

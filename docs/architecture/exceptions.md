@@ -12,6 +12,8 @@ QuestMasterError             # Base for all application errors
   +-- DatabaseError          # Database operation failure
   +-- DiscordError           # Discord integration base error
   |     +-- DiscordAPIError  # Discord API call failure
+  +-- MembershipError        # Joining refused: closed, already a member, not eligible (409)
+  +-- PaymentProviderError   # HelloAsso unreachable or refusing the request (502)
   +-- GameError              # Game-related base error
         +-- GameFullError          # Game has no open slots
         +-- GameClosedError        # Game is not accepting registrations

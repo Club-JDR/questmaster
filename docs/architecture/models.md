@@ -33,6 +33,9 @@ Models define:
 | `ApiRefreshToken` | One refresh token of an API browser session: only its SHA-256 hash is stored, rotated on each use within its login `family_id` (reuse revokes the family), `impersonator_id` while an admin views as a member |
 | `AppLog` | A persisted application log record written by the database log handler |
 | `Infraction` | A moderation entry against a user (note, reminder or warning, by integer severity) |
+| `MembershipTier` | What joining costs for a season: label, price, text (Markdown), internal-rules link, open or closed, the season's Discord role |
+| `Membership` | A member's membership of a season: status (pending, active, expired, cancelled, refunded), payer identity, when the rules were accepted, activation and end |
+| `Payment` | One HelloAsso checkout of a membership: checkout intent and order ids, amount, donation, state |
 | `Page` | An editable page of the public site, optionally a sub-page of another (one level), listed in the site menu or not |
 | `Post` | A news article ("actualité") of the public site, with an excerpt and a cover image |
 | `Media` | A file of the admin media library: a re-encoded WebP image (with resized variants) or a PDF |

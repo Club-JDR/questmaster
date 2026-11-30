@@ -87,7 +87,7 @@ on the stack itself:
 
 | Container | Set by the compose file | Notes |
 | --- | --- | --- |
-| `back` | `POSTGRES_HOST=db`, `REDIS_HOST=redis`, `MEDIA_ROOT=/srv/media`, `QM_PROXY_HOPS` (default 2: the proxy, then `front`), `TAG` | Plus `.env`: secrets, Discord, `POSTGRES_*`, `QUESTMASTER_BASE_URL`, `SITE_BASE_URL`, `MEDIA_BASE_URL`, logging |
+| `back` | `POSTGRES_HOST=db`, `REDIS_HOST=redis`, `MEDIA_ROOT=/srv/media`, `QM_PROXY_HOPS` (default 2: the proxy, then `front`), `TAG` | Plus `.env`: secrets, Discord, `POSTGRES_*`, `QUESTMASTER_BASE_URL`, `SITE_BASE_URL`, `MEDIA_BASE_URL`, `HELLOASSO_*` and `MEMBERS_CHANNEL_ID` (see [Memberships](#memberships-helloasso)), logging |
 | `scheduler` | `QM_RUN_SCHEDULER=1`, `POSTGRES_HOST=db`, `REDIS_HOST=redis`, `TAG` | Plus `.env`. Exactly one process runs the jobs |
 | `events` | `REDIS_HOST=redis` | Also reads `REDIS_PORT`, `QM_LOG_LEVEL`; no `.env`, no database |
 | `front` | `API_UPSTREAM=http://back:8000`, `EVENTS_UPSTREAM=http://events:8000`, `QM_VERSION=$TAG`, `SITE_BASE_URL`, `PAGESPEED_API_KEY` | Served to the browser as `/config.json`; needs the network's DNS to find `back`. `PAGESPEED_API_KEY` (optional, `.env`): a Google browser key restricted to QuestMaster's origin and the PageSpeed Insights API, for the admin's page audits; without it Google's keyless quota applies |
@@ -96,6 +96,21 @@ on the stack itself:
 
 Never in production: `COMPOSE_FILE` with `docker-compose.dev.yml`, `QM_SESSION_COOKIE_SECURE=0`,
 `QM_E2E`.
+
+## Memberships (HelloAsso)
+
+Joining (`/adherer/`) stays closed until `.env` holds the production credentials:
+
+- `HELLOASSO_CLIENT_ID`, `HELLOASSO_CLIENT_SECRET`, `HELLOASSO_ORGANIZATION_SLUG` (HelloAsso back
+  office → API), and `HELLOASSO_API_BASE=https://api.helloasso.com`;
+- `MEMBERS_CHANNEL_ID`, the channel where new members are welcomed (or its override on the
+  settings page).
+
+In the HelloAsso back office, set the notification URL to
+`https://questmaster.club-jdr.fr/api/v1/webhooks/helloasso/`. HelloAsso signs it only for its
+partners, so the webhook checks nothing in the call: it re-reads the checkout through the API,
+and an hourly job catches a lost notification. Then open the season's tier on the
+**Adhésions** admin page, with its text and rules link.
 
 ## Logs
 

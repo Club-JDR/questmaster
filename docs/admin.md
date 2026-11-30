@@ -40,6 +40,7 @@ unlocks a section for a delegated user (— = admins only).
 | Communauté | Utilisateurs | `/admin/users/` | `users.view` | List users (searched by the API); edit display name, activity status and posting right (`users.manage`); every user action (games, badges, moderation, [view-as](#view-as-user-impersonation)) from the edit page |
 | Communauté | Modération | `/admin/infractions/` | `moderation.manage` | Moderation log (notes, reminders, warnings), searched and filterable by severity; per-user history and new entries ( dates in Paris time) |
 | Communauté | Badges | `/admin/trophies/` | `trophy.manage` | CRUD for trophy **definitions**; a user's badges at `/admin/users/<id>/trophies` |
+| Communauté | Adhésions | `/admin/memberships/` | `membership.view` | Each season's tier (preview; text, rules link, duplicate, open/close with `membership.manage`), a season's members by status, CSV export (see [Memberships](#memberships)) |
 | Discord | Catégories (salons) | `/admin/channels/` | `channel.manage` | Manage Discord channel categories — create, auto-provision, reconcile sizes (see below) |
 | Discord | Messages Discord | `/admin/discord/` | `discord.send` | Manage postable channels; compose, send, edit and delete Discord messages (see below) |
 | Discord | Tâches Discord | `/admin/discord/tasks/` | `discord_task.manage` | The Discord outbox queue: pending, failed, done and cancelled tasks (`?status=`); retry or cancel one (see below) |
@@ -231,6 +232,62 @@ Behaviour and guarantees (implemented in `DiscordMessageService`, which wraps
 - **Channels are validated.** The target must be one of the configured postable channels;
   a free-typed or unknown channel ID is rejected.
 
+## Memberships
+
+Members join the club for a **season** (a calendar year) on QuestMaster's `/adherer/`, logged
+in with Discord, and pay on HelloAsso. The public site only links there.
+
+### Who may join
+
+- **Played on the server:** any game badge (one-shot or campaign, as a player or a GM).
+  Without one, the page says joining is for members who already played and suggests a first
+  game.
+- **No recent infraction** at least as severe as the setting (see
+  [Operational settings](#operational-settings-fully-db-managed)).
+- **Not in a view-as session:** an admin viewing as a member cannot pay for them.
+
+The checkout request checks all of this again on the server.
+
+### The joining steps
+
+1. **L'adhésion:** the tier's text (Markdown), the season, its end (31 December), the price and
+   the Discord role.
+2. **Conditions:** the eligibility shown as met, and a required box accepting the **internal
+   rules**, linked to the tier's rules link (their Discord post). When it was ticked is
+   recorded (`rules_accepted_at`).
+3. **Coordonnées:** first name, last name, email (on the HelloAsso receipt and the members'
+   register, never shown on QuestMaster).
+4. **Don:** optional, 5, 10 or 20 € or another amount (at most 1 000 €), added to the same
+   HelloAsso payment.
+5. **Récapitulatif**, then HelloAsso's payment page. HelloAsso also offers a contribution to
+   its own running costs, which does not go to the club.
+
+A name HelloAsso refuses (a placeholder such as "Test") sends the member back to that field.
+From December, a tier of the next season opens joining for that season: the page offers the
+earliest open season the member has not joined.
+
+### After the payment
+
+The webhook, the return page (`/adherer/merci/`) and an hourly job (for a lost webhook) all
+re-read the checkout from HelloAsso; nothing it sends is trusted as is. Once paid, the
+membership is **active** until 31 December, and the outbox:
+
+- grants the season's role « Adhérent·es <season> », which the bot created when the tier was
+  opened (task **Création du rôle des adhérent·es**);
+- posts a welcome in the members' channel (setting `MEMBERS_CHANNEL_ID`), mentioning only the
+  new member. Without the setting, no welcome.
+
+### The admin page
+
+- **Formules par saison:** each season's tier, open or closed. The **eye** previews the joining
+  steps as a member sees them (nothing is paid). With `membership.manage`, the **pencil** edits
+  its text and rules link, **copy** prefills next season with the same name, price, text and
+  link, and the **padlock** closes or reopens it. **Ouvrir la saison** creates a tier.
+- **Adhérent·es:** a season's memberships, filtered by status.
+- **Exporter en CSV:** the season shown, with its status filter: `;`-separated UTF-8 that Excel
+  opens as is (name, first name, email, Discord, status, date, amount paid, donation). A value
+  typed by a member never runs as a spreadsheet formula. Each export is logged with its admin.
+
 ## Discord Tasks
 
 The Discord actions QuestMaster triggers on its own (channel access on registration and
@@ -379,6 +436,7 @@ default when unset:
 | Dashboard agenda / open limits | Number of agenda and open-game items shown on the personalised landing dashboard |
 | Cards per page | Number of game cards shown per page on the public card grid |
 | Profiles per refresh | Number of active members whose Discord profile the scheduler refreshes per run |
+| Membership: blocking severity, period | Joining is refused to a member who received an infraction at least this severe (default: warning) within this many months (default 6) |
 
 The Discord **category** auto-provisioning settings (auto-create threshold and per-type name
 templates) are also DB-managed by `SettingsService`, but their admin form lives on the
