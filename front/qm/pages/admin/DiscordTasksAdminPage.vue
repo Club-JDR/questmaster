@@ -63,6 +63,9 @@ const TASK_TYPE_LABELS: Record<string, string> = {
   delete_message: "Suppression de l'annonce",
   setup_game_resources: "Publication (rôle, salon, annonce)",
   alert_failed_tasks: "Alerte aux admins (tâches en échec)",
+  create_membership_role: "Création du rôle des adhérent·es",
+  grant_membership_role: "Rôle d'adhérent·e",
+  welcome_member: "Bienvenue à un·e adhérent·e",
 };
 const EMBED_TYPE_LABELS: Record<string, string> = {
   annonce: "mise à jour de l'annonce",

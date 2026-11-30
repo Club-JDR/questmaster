@@ -35,6 +35,8 @@ const OPERATIONAL = {
   dashboard_open_limit: 6,
   games_per_page: 12,
   profile_refresh_batch_size: 50,
+  membership_blocking_severity: 2,
+  membership_infraction_window_months: 6,
 };
 const SETTINGS = {
   overrides: [
@@ -56,7 +58,8 @@ const SETTINGS = {
     },
   ],
   operational: OPERATIONAL,
-  limits: { discord_role_limit: 250, dashboard_limit_max: 30, games_per_page_max: 60, profile_refresh_batch_size_max: 100 },
+  limits: { discord_role_limit: 250, dashboard_limit_max: 30, games_per_page_max: 60, profile_refresh_batch_size_max: 100,
+    membership_infraction_window_months_max: 36 },
   cache_targets: [
     { target: "systems", label: "Systèmes" },
     { target: "badges", label: "Badges" },
@@ -92,6 +95,19 @@ describe("the settings", () => {
       operational: { ...OPERATIONAL, games_per_page: 24, direct_permissions: true },
     });
     expect(wrapper.text()).toContain("Paramètres mis à jour.");
+  });
+
+  it("saves the membership rules", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/settings/");
+
+    await wrapper.get("#membership_blocking_severity").setValue("1");
+    await wrapper.get("#membership_infraction_window_months").setValue("12");
+    await wrapper.get("#operational-form").trigger("submit");
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenCalledWith("patch", "/settings/", {}, {
+      operational: { ...OPERATIONAL, membership_blocking_severity: 1, membership_infraction_window_months: 12 },
+    });
   });
 
   it("words a refused value by its field, and shows what is stored", async () => {

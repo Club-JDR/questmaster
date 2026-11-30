@@ -12,6 +12,7 @@ from .game_viewer import GameViewer
 from .infraction import Infraction
 from .kudos import Kudos
 from .media import Media
+from .membership import Membership, MembershipTier, Payment
 from .page import Page
 from .permission_grant import PermissionGrant
 from .post import Post
@@ -38,6 +39,9 @@ __all__ = [
     "Infraction",
     "Kudos",
     "Media",
+    "Membership",
+    "MembershipTier",
+    "Payment",
     "Page",
     "PermissionGrant",
     "Post",

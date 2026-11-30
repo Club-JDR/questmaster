@@ -52,6 +52,12 @@
           "icon": "ph-trophy",
           "href": "/admin/trophies/",
           "permission": "trophy.manage"
+        },
+        {
+          "label": "Adhésions",
+          "icon": "ph-hand-heart",
+          "href": "/admin/memberships/",
+          "permission": "membership.view"
         }
       ]
     },

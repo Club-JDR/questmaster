@@ -43,6 +43,37 @@ INFRACTION_SEVERITY_LABELS = {
     INFRACTION_SEVERITY_WARNING: "Avertissement",
 }
 
+# Memberships (adhésions). A season is a calendar year; one tier per season for now.
+MEMBERSHIP_STATUS_PENDING = "pending"  # checkout started, not paid
+MEMBERSHIP_STATUS_ACTIVE = "active"
+MEMBERSHIP_STATUS_EXPIRED = "expired"
+MEMBERSHIP_STATUS_CANCELLED = "cancelled"
+MEMBERSHIP_STATUS_REFUNDED = "refunded"
+MEMBERSHIP_STATUSES = (
+    MEMBERSHIP_STATUS_PENDING,
+    MEMBERSHIP_STATUS_ACTIVE,
+    MEMBERSHIP_STATUS_EXPIRED,
+    MEMBERSHIP_STATUS_CANCELLED,
+    MEMBERSHIP_STATUS_REFUNDED,
+)
+MEMBERSHIP_DEFAULT_TIER_LABEL = "Adhésion"
+MEMBERSHIP_ROLE_NAME_TEMPLATE = "Adhérent·es {season}"
+# Posted in the members' channel once a membership is paid ({user}: the mention).
+MEMBERSHIP_WELCOME_TEMPLATE = (
+    "Bienvenue à {user}, qui rejoint les adhérent·es {season} du club ! 🎉"
+)
+# Joining is refused after an infraction at least this severe within the window.
+MEMBERSHIP_BLOCKING_SEVERITY_DEFAULT = INFRACTION_SEVERITY_WARNING
+MEMBERSHIP_INFRACTION_WINDOW_MONTHS_DEFAULT = 6
+MEMBERSHIP_INFRACTION_WINDOW_MONTHS_MAX = 36
+# Largest donation on top of the membership (cents): a typo guard, not a policy.
+MEMBERSHIP_DONATION_MAX_CENTS = 100_000
+PAYMENT_PROVIDER_HELLOASSO = "helloasso"
+PAYMENT_PROVIDER_MANUAL = "manual"
+PAYMENT_STATE_PENDING = "pending"
+PAYMENT_STATE_PAID = "paid"
+PAYMENT_STATE_REFUNDED = "refunded"
+
 # Public site content (pages, posts, media, redirects)
 CONTENT_STATUS_DRAFT = "draft"
 CONTENT_STATUS_PUBLISHED = "published"

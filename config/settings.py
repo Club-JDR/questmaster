@@ -95,6 +95,8 @@ class Settings:
     DISCORD_INVITE = os.environ.get("DISCORD_INVITE") or "PQtFvW9JGE"
     POSTS_CHANNEL_ID = os.environ.get("POSTS_CHANNEL_ID")
     ADMIN_CHANNEL_ID = os.environ.get("ADMIN_CHANNEL_ID")
+    # Where new members are welcomed (core/services/discord_outbox.py, welcome_member).
+    MEMBERS_CHANNEL_ID = os.environ.get("MEMBERS_CHANNEL_ID")
     SQLALCHEMY_DATABASE_URI = f"""postgresql+psycopg://{os.environ.get("POSTGRES_USER")}:{os.environ.get("POSTGRES_PASSWORD")}@{os.environ.get("POSTGRES_HOST")}:5432/{os.environ.get("POSTGRES_DB")}"""
     # pool_pre_ping: check a pooled connection is still alive before reusing it,
     # so a Postgres restart or idle-connection timeout surfaces as one extra
@@ -149,6 +151,22 @@ class Settings:
     # site, checked by /api/v1/public/preview/; derived from FLASK_AUTH_SECRET
     # when unset, so a single .env keeps working.
     SITE_PREVIEW_SECRET = secret_for("SITE_PREVIEW_SECRET", "site-preview")
+
+    # HelloAsso (memberships, see core/services/membership.py). The API root is the
+    # sandbox unless set: production sets https://api.helloasso.com. Joining is
+    # closed while the credentials are missing.
+    HELLOASSO_CLIENT_ID = os.environ.get("HELLOASSO_CLIENT_ID")
+    HELLOASSO_CLIENT_SECRET = os.environ.get("HELLOASSO_CLIENT_SECRET")
+    HELLOASSO_ORGANIZATION_SLUG = os.environ.get("HELLOASSO_ORGANIZATION_SLUG")
+    HELLOASSO_API_BASE = os.environ.get(
+        "HELLOASSO_API_BASE", "https://api.helloasso-sandbox.com"
+    ).rstrip("/")
+    # Root of the return URLs HelloAsso sends the payer to. HelloAsso refuses
+    # anything but https, so plain-HTTP local dev points this at a tunnel that
+    # redirects to the front; QuestMaster's own URL everywhere else.
+    HELLOASSO_RETURN_BASE_URL = (
+        os.environ.get("HELLOASSO_RETURN_BASE_URL") or QUESTMASTER_BASE_URL
+    ).rstrip("/")
 
     # Scheduler (see qm/scheduler.py). Only one process should run
     # background jobs; opt in per-process rather than defaulting on, so the web

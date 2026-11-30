@@ -22,11 +22,17 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
-from config.constants import EMBED_COLOR_RED, PLAYER_ROLE_PERMISSION
+from config.constants import (
+    EMBED_COLOR_RED,
+    MEMBERSHIP_ROLE_NAME_TEMPLATE,
+    MEMBERSHIP_STATUS_ACTIVE,
+    MEMBERSHIP_WELCOME_TEMPLATE,
+    PLAYER_ROLE_PERMISSION,
+)
 from config.settings import Settings
 from core.exceptions import DiscordAPIError, NotFoundError, ValidationError
 from core.extensions import db
-from core.models import DiscordTask, Game
+from core.models import DiscordTask, Game, Membership, MembershipTier
 from core.models.discord_task import FAILED_TASKS_ALERT_TASK, SETUP_GAME_RESOURCES_TASK
 from core.repositories.base import Pagination
 from core.repositories.discord_task import DiscordTaskRepository
@@ -216,6 +222,70 @@ def _delete_message(discord: DiscordService, payload: dict) -> None:
     logger.info(f"Message {payload['message_id']} deleted")
 
 
+#: A season's members role carries no permission: it only marks them.
+_MEMBERSHIP_ROLE_PERMISSION = "0"
+
+
+def _create_membership_role(discord: DiscordService, payload: dict) -> None:
+    """Create a tier's « Adhérent·es <season> » role (the drain commits its id with the task)."""
+    tier = db.session.get(MembershipTier, payload["tier_id"])
+    if tier is None:
+        logger.info(f"Membership tier {payload['tier_id']} no longer exists; nothing to do")
+        return
+    if tier.discord_role_id:
+        return
+    name = MEMBERSHIP_ROLE_NAME_TEMPLATE.format(season=tier.season)
+    tier.discord_role_id = discord.create_role(name=name, permissions=_MEMBERSHIP_ROLE_PERMISSION)[
+        "id"
+    ]
+    logger.info(f"Role {tier.discord_role_id} created for membership tier {tier.id}")
+
+
+def _grant_membership_role(discord: DiscordService, payload: dict) -> None:
+    """Give an active member their season's members role.
+
+    Raises:
+        LookupError: While the tier's role is not created yet (retried with backoff).
+    """
+    membership = db.session.get(Membership, payload["membership_id"])
+    if membership is None or membership.status != MEMBERSHIP_STATUS_ACTIVE:
+        logger.info(f"Membership {payload['membership_id']} is not active; no role to grant")
+        return
+    if membership.user_id is None:
+        return
+    role_id = membership.tier.discord_role_id
+    if not role_id:
+        # Created by its own task (``create_membership_role``), never here: a role
+        # created by a try that then fails would be left behind on Discord.
+        raise LookupError(f"Membership tier {membership.tier_id} has no Discord role yet")
+    discord.add_role_to_user(membership.user_id, role_id)
+    logger.info(f"Members role {role_id} added to user {membership.user_id}")
+
+
+def _welcome_member(discord: DiscordService, payload: dict) -> None:
+    """Welcome a new member in the members' channel, mentioning them (them only)."""
+    from core.services.setting import SettingsService
+
+    membership = db.session.get(Membership, payload["membership_id"])
+    if membership is None or membership.status != MEMBERSHIP_STATUS_ACTIVE:
+        logger.info(f"Membership {payload['membership_id']} is not active; no welcome")
+        return
+    if membership.user_id is None:
+        return
+    channel_id = SettingsService().get("MEMBERS_CHANNEL_ID")
+    if not channel_id:
+        logger.warning("No members channel configured; welcome skipped")
+        return
+    discord.send_message(
+        MEMBERSHIP_WELCOME_TEMPLATE.format(
+            user=f"<@{membership.user_id}>", season=membership.season
+        ),
+        channel_id,
+        allowed_mentions={"parse": [], "users": [membership.user_id]},
+    )
+    logger.info(f"Membership {membership.id} welcomed in channel {channel_id}")
+
+
 def _create_game_role(discord: DiscordService, game: Game) -> None:
     """Create the game's player role (setup step 1)."""
     game.role = discord.create_role(
@@ -351,6 +421,9 @@ TASK_REGISTRY: dict[str, Callable[..., None]] = {
     "delete_game_channel": _delete_game_channel,
     "delete_role": _delete_role,
     "delete_message": _delete_message,
+    "create_membership_role": _create_membership_role,
+    "grant_membership_role": _grant_membership_role,
+    "welcome_member": _welcome_member,
     SETUP_GAME_RESOURCES_TASK: _setup_game_resources,
     FAILED_TASKS_ALERT_TASK: _alert_failed_tasks,
 }

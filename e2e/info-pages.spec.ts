@@ -108,6 +108,21 @@ test.describe("logged-in player", () => {
     await expect(page).toHaveTitle(`QuestMaster - Profil de ${gm.name}`);
   });
 
+  for (const theme of ["light", "dark"] as const) {
+    test(`reads the membership page, closed with no season open (${theme})`, async ({ page }) => {
+      await useTheme(page, theme);
+      await page.goto("/adherer/");
+      await expect(page).toHaveTitle("QuestMaster - Adhérer au club");
+      await expect(page.getByText("Les adhésions ne sont pas ouvertes en ce moment.")).toBeVisible();
+      await expectAccessible(page);
+
+      // HelloAsso's return naming no checkout of this member.
+      await page.goto("/adherer/merci/?checkoutIntentId=1&code=succeeded");
+      await expect(page.getByText("Ce paiement est introuvable.")).toBeVisible();
+      await expectAccessible(page);
+    });
+  }
+
   test("declares and withdraws an interest in a system", async ({ page }) => {
     const { system, player } = seed();
     await page.goto(`/systemes/${system.id}/`);

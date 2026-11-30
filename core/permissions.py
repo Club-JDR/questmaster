@@ -41,6 +41,10 @@ PERMISSIONS: list[Permission] = [
     Permission("site.edit", "Rédiger le contenu du site (brouillons)", "admin.list_pages"),
     Permission("site.publish", "Publier le contenu du site", "admin.list_pages"),
     Permission("media.upload", "Gérer la médiathèque", "admin.list_media"),
+    Permission("membership.view", "Consulter les adhésions", "admin.list_memberships"),
+    Permission(
+        "membership.manage", "Gérer les adhésions et les formules", "admin.list_memberships"
+    ),
 ]
 
 PERMISSION_KEYS: frozenset[str] = frozenset(p.key for p in PERMISSIONS)

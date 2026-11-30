@@ -241,6 +241,21 @@ export async function apiGet<P extends GetPath>(
 }
 
 /**
+ * Download a file an API path answers (a CSV export), authenticated like `apiGet`.
+ *
+ * @param path - A path of the spec that answers a file.
+ * @param query - The query string.
+ * @returns The file, and the name the API gives it (`Content-Disposition`).
+ * @throws {ApiError} On a non-2xx answer.
+ */
+export async function apiDownload(path: GetPath, query: Query = {}): Promise<{ blob: Blob; filename: string | null }> {
+  const response = await authorizedSend(buildUrl(path, {}, query));
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? null;
+  return { blob: await response.blob(), filename };
+}
+
+/**
  * POST a JSON body to an API path (the action needs a session: the API
  * answers 403 to anonymous writes).
  *

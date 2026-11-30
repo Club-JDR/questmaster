@@ -20,6 +20,7 @@ from qm.api.health import health_bp
 from qm.api.leaderboards import leaderboards_bp
 from qm.api.lifecycle import lifecycle_bp
 from qm.api.media import media_bp
+from qm.api.memberships import memberships_bp
 from qm.api.moderation import moderation_bp
 from qm.api.permissions import permissions_bp
 from qm.api.profiles import profiles_bp
@@ -60,6 +61,7 @@ SUB_BLUEPRINTS = (
     media_bp,
     public_site_bp,
     search_bp,
+    memberships_bp,
 )
 
 

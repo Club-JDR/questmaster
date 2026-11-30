@@ -28,8 +28,9 @@ def test_every_capability_opens_a_section():
     """A grantable capability no section uses would grant nothing."""
     used = {section["permission"] for section in _sections()}
     # site.publish widens site.edit's pages (publishing, deleting), users.manage users.view's
-    # (editing a member): no section of their own.
-    assert PERMISSION_KEYS - used == {"site.publish", "users.manage"}
+    # (editing a member), membership.manage membership.view's (the season's tiers): no section
+    # of their own.
+    assert PERMISSION_KEYS - used == {"site.publish", "users.manage", "membership.manage"}
 
 
 def test_every_section_is_a_front_page():

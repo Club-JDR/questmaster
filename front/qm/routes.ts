@@ -62,6 +62,18 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Annonce" },
   },
   {
+    path: "/adherer/",
+    name: "membership",
+    component: () => import("./pages/MembershipPage.vue"),
+    meta: { title: "Adhérer au club", requiresAuth: true },
+  },
+  {
+    path: "/adherer/merci/",
+    name: "membership-return",
+    component: () => import("./pages/MembershipReturnPage.vue"),
+    meta: { title: "Adhésion", requiresAuth: true },
+  },
+  {
     path: "/preferences/",
     name: "preferences",
     component: () => import("./pages/PreferencesPage.vue"),
@@ -303,6 +315,12 @@ export const routes: RouteRecordRaw[] = [
     name: "admin-user-games",
     component: () => import("./pages/admin/UserGamesAdminPage.vue"),
     meta: { title: "Annonces d'un utilisateur – Admin", requiresAuth: true, admin: { permission: "users.view" } },
+  },
+  {
+    path: "/admin/memberships/",
+    name: "admin-memberships",
+    component: () => import("./pages/admin/MembershipsAdminPage.vue"),
+    meta: { title: "Adhésions – Admin", requiresAuth: true, admin: { permission: "membership.view" } },
   },
   {
     path: "/admin/infractions/",

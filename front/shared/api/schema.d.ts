@@ -6765,6 +6765,385 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/memberships/me/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's view of the season to join (this year's, or next year's once open) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The overview */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MembershipOverview"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/memberships/me/checkout/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open a HelloAsso checkout for the caller
+         * @description Refused with 409 `MEMBERSHIP_CLOSED`, `ALREADY_MEMBER` or `MEMBERSHIP_NOT_ELIGIBLE` (`details.reasons`), and with 403 in an admin's view-as session. 400 `PAYER_REFUSED` (`details.field`) when HelloAsso refuses a name or the email it takes for a placeholder ("Test"...). 502 `PAYMENT_PROVIDER_ERROR` when HelloAsso cannot be reached or refuses anything else.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MembershipCheckout"];
+                };
+            };
+            responses: {
+                /** @description HelloAsso's payment page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "redirect_url": "https://www.helloasso.com/associations/club/checkout/abc"
+                         *     }
+                         */
+                        "application/json": {
+                            redirect_url: string;
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/memberships/me/checkout/{intentId}/confirm/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Re-read the caller's checkout from HelloAsso (the return page) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The `checkoutIntentId` of HelloAsso's return URL */
+                    intentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The membership, as HelloAsso confirms it */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnMembership"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhooks/helloasso/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** HelloAsso's notification (anonymous; the checkout it names is re-read, never trusted) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            responses: {
+                /** @description Handled (also when it is about nothing of ours) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "ok": true
+                         *     }
+                         */
+                        "application/json": {
+                            ok?: boolean;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/memberships/export/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export a season's memberships as CSV (`membership.view`)
+         * @description `;`-separated, UTF-8 with a BOM (Excel), by last name: name, first name, email, Discord name and id, season, status, date joined, amount paid and its donation part (paid payments only). A value starting like a formula is prefixed with `'`. Each export is logged with the admin who made it.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The current season by default */
+                    season?: number;
+                    /** @description Every status by default */
+                    status?: "pending" | "active" | "expired" | "cancelled" | "refunded";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The file, as an attachment `adherents-<season>.csv` */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/csv": string;
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/memberships/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a season's memberships by last name (`membership.view`) */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The current season by default */
+                    season?: number;
+                    status?: "pending" | "active" | "expired" | "cancelled" | "refunded";
+                    page?: number;
+                    per_page?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page of memberships */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaginatedResponse"] & {
+                            season: number;
+                            items?: components["schemas"]["AdminMembership"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/membership-tiers/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List every season's tiers, newest first (`membership.view`) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The tiers */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MembershipTier"][];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /** Open a season's tier; the bot creates its « Adhérent·es <season> » role (`membership.manage`) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MembershipTierWrite"];
+                };
+            };
+            responses: {
+                /** @description The new tier */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MembershipTier"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/membership-tiers/{tierId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change a tier's price, label, text or rules link, or open / close it (`membership.manage`) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tierId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MembershipTierWrite"];
+                };
+            };
+            responses: {
+                /** @description The updated tier */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MembershipTier"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7554,7 +7933,9 @@ export interface components {
          *       "dashboard_agenda_limit": 5,
          *       "dashboard_open_limit": 6,
          *       "games_per_page": 12,
-         *       "profile_refresh_batch_size": 50
+         *       "profile_refresh_batch_size": 50,
+         *       "membership_blocking_severity": 2,
+         *       "membership_infraction_window_months": 6
          *     }
          */
         OperationalSettings: {
@@ -7566,6 +7947,13 @@ export interface components {
             dashboard_open_limit?: number;
             games_per_page?: number;
             profile_refresh_batch_size?: number;
+            /**
+             * @description Lowest infraction severity that bars a member from joining (2 by default)
+             * @enum {integer}
+             */
+            membership_blocking_severity?: 0 | 1 | 2;
+            /** @description How many months back such an infraction bars joining (6 by default) */
+            membership_infraction_window_months?: number;
         };
         /**
          * @example {
@@ -7591,7 +7979,8 @@ export interface components {
          *         "discord_role_limit": 250,
          *         "dashboard_limit_max": 30,
          *         "games_per_page_max": 60,
-         *         "profile_refresh_batch_size_max": 100
+         *         "profile_refresh_batch_size_max": 100,
+         *         "membership_infraction_window_months_max": 36
          *       },
          *       "cache_targets": [
          *         {
@@ -10434,6 +10823,169 @@ export interface components {
                 /** Format: date */
                 lastmod: string;
             }[];
+        };
+        /**
+         * @description What joining costs for a season (a calendar year)
+         * @example {
+         *       "id": 1,
+         *       "season": 2027,
+         *       "label": "Adhésion",
+         *       "price_cents": 1500,
+         *       "description": "- Voter à l'assemblée générale",
+         *       "description_html": "<ul> <li>Voter à l'assemblée générale</li> </ul>",
+         *       "rules_url": "https://discord.com/channels/1/2/3",
+         *       "is_active": true,
+         *       "has_discord_role": true
+         *     }
+         */
+        MembershipTier: {
+            id: number;
+            season: number;
+            label: string;
+            /** @description Price in euro cents */
+            price_cents: number;
+            /** @description What membership gives (Markdown source), shown before paying */
+            description: string | null;
+            /** @description The description rendered and sanitized */
+            description_html: string | null;
+            /** @description The internal rules members accept before paying (their Discord post) */
+            rules_url: string | null;
+            /** @description Whether members may join with it now */
+            is_active: boolean;
+            /** @description Whether the bot already created its « Adhérent·es <season> » role */
+            has_discord_role: boolean;
+        };
+        /**
+         * @description `POST`: `season` and `price_cents` required. `PATCH`: any field; `season` is ignored
+         * @example {
+         *       "season": 2027,
+         *       "price_cents": 1500
+         *     }
+         */
+        MembershipTierWrite: {
+            season?: number;
+            price_cents?: number;
+            /** @description « Adhésion » by default */
+            label?: string;
+            /** @description What membership gives (Markdown); empty clears it */
+            description?: string | null;
+            /** @description The internal rules' link (absolute https, their Discord post); empty clears it */
+            rules_url?: string | null;
+            is_active?: boolean;
+        };
+        /**
+         * @description A member's membership of a season
+         * @example {
+         *       "id": 12,
+         *       "season": 2027,
+         *       "status": "active",
+         *       "first_name": "Ada",
+         *       "last_name": "Lovelace",
+         *       "email": "ada@example.org",
+         *       "activated_at": "2027-01-04T18:12:00+00:00",
+         *       "expires_on": "2027-12-31"
+         *     }
+         */
+        OwnMembership: {
+            id: number;
+            season: number;
+            /**
+             * @description `pending`: checkout started, payment not confirmed
+             * @enum {string}
+             */
+            status: "pending" | "active" | "expired" | "cancelled" | "refunded";
+            first_name: string;
+            last_name: string;
+            email: string;
+            /** Format: date-time */
+            activated_at: string | null;
+            /** Format: date */
+            expires_on: string | null;
+        };
+        /**
+         * @example {
+         *       "id": 12,
+         *       "season": 2027,
+         *       "status": "active",
+         *       "first_name": "Ada",
+         *       "last_name": "Lovelace",
+         *       "email": "ada@example.org",
+         *       "activated_at": "2027-01-04T18:12:00+00:00",
+         *       "expires_on": "2027-12-31",
+         *       "created_at": "2027-01-04T18:10:00+00:00",
+         *       "user": {
+         *         "id": "200000000000000001",
+         *         "name": "Ada",
+         *         "avatar": "/static/img/avatar.webp"
+         *       },
+         *       "tier": {
+         *         "id": 1,
+         *         "season": 2027,
+         *         "label": "Adhésion",
+         *         "price_cents": 1500,
+         *         "is_active": true,
+         *         "has_discord_role": true
+         *       }
+         *     }
+         */
+        AdminMembership: components["schemas"]["OwnMembership"] & {
+            /** @description Null for a manual entry or a deleted account */
+            user: components["schemas"]["PublicUser"] | null;
+            tier: components["schemas"]["MembershipTier"];
+            /** Format: date-time */
+            created_at: string;
+        };
+        /**
+         * @example {
+         *       "season": 2027,
+         *       "tier": {
+         *         "id": 1,
+         *         "season": 2027,
+         *         "label": "Adhésion",
+         *         "price_cents": 1500,
+         *         "description": null,
+         *         "description_html": null,
+         *         "rules_url": "https://discord.com/channels/1/2/3",
+         *         "is_active": true,
+         *         "has_discord_role": true
+         *       },
+         *       "membership": null,
+         *       "reasons": [],
+         *       "donation_max_cents": 100000
+         *     }
+         */
+        MembershipOverview: {
+            /** @description The season to join: this year's, or next year's once its tier is open and the caller joined this one (or this one has no open tier) */
+            season: number;
+            /** @description The tier open to joining; null while joining is closed */
+            tier: components["schemas"]["MembershipTier"] | null;
+            membership: components["schemas"]["OwnMembership"] | null;
+            /** @description Why the caller may not join: `NO_BADGE` (never played on the server), `RECENT_INFRACTION` (an infraction at least as severe as the setting, within its window) */
+            reasons: ("NO_BADGE" | "RECENT_INFRACTION")[];
+            /** @description Largest donation accepted on top of the price, in cents */
+            donation_max_cents: number;
+        };
+        /**
+         * @example {
+         *       "first_name": "Ada",
+         *       "last_name": "Lovelace",
+         *       "email": "ada@example.org",
+         *       "accepts_rules": true,
+         *       "donation_cents": 500
+         *     }
+         */
+        MembershipCheckout: {
+            first_name: string;
+            last_name: string;
+            /** Format: email */
+            email: string;
+            /** @description The internal rules accepted; anything but true is a 400 */
+            accepts_rules: boolean;
+            /**
+             * @description An optional donation on top of the price (up to `donation_max_cents`), sent to HelloAsso in the same payment
+             * @default 0
+             */
+            donation_cents: number;
         };
     };
     responses: {

@@ -15,6 +15,7 @@ from config.constants import (
     DASHBOARD_LIMIT_MAX,
     DISCORD_ROLE_LIMIT,
     GAMES_PER_PAGE_MAX,
+    MEMBERSHIP_INFRACTION_WINDOW_MONTHS_MAX,
     PROFILE_REFRESH_BATCH_SIZE_MAX,
 )
 from core.exceptions import DiscordAPIError
@@ -58,12 +59,17 @@ def _settings_payload() -> dict:
             "dashboard_open_limit": settings_service.get_dashboard_open_limit(),
             "games_per_page": settings_service.get_games_per_page(),
             "profile_refresh_batch_size": settings_service.get_profile_refresh_batch_size(),
+            "membership_blocking_severity": settings_service.get_membership_blocking_severity(),
+            "membership_infraction_window_months": (
+                settings_service.get_membership_infraction_window_months()
+            ),
         },
         "limits": {
             "discord_role_limit": DISCORD_ROLE_LIMIT,
             "dashboard_limit_max": DASHBOARD_LIMIT_MAX,
             "games_per_page_max": GAMES_PER_PAGE_MAX,
             "profile_refresh_batch_size_max": PROFILE_REFRESH_BATCH_SIZE_MAX,
+            "membership_infraction_window_months_max": MEMBERSHIP_INFRACTION_WINDOW_MONTHS_MAX,
         },
         "cache_targets": [
             {"target": target, "label": label} for target, label in CACHE_TARGET_LABELS.items()

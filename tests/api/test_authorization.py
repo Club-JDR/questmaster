@@ -11,11 +11,13 @@ import pytest
 
 from qm import create_app
 
-# Authenticated by something else than a Bearer token (Discord, the refresh cookie, a signature).
+# Authenticated by something else than a Bearer token (Discord, the refresh cookie, a signature),
+# or trusting nothing it is sent (HelloAsso's webhook only names a checkout, re-read through its API).
 PUBLIC_WRITES = {
     "/api/v1/auth/refresh/",
     "/api/v1/auth/logout/",
     "/api/v1/auth/view-as/stop/",
+    "/api/v1/webhooks/helloasso/",
     "/discord/interactions",
 }
 GATES = ("api_permission_required", "api_any_permission_required", "api_admin_required")

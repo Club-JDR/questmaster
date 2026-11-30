@@ -622,7 +622,12 @@ test.describe("as an admin", () => {
       "/admin/media/",
       "/admin/charte/",
     ],
-    users: ({ member }) => ["/admin/users/", `/admin/users/${member.id}/edit`, "/admin/infractions/"],
+    users: ({ member }) => [
+      "/admin/users/",
+      `/admin/users/${member.id}/edit`,
+      "/admin/infractions/",
+      "/admin/memberships/",
+    ],
     // The category's edit page is checked by its scenario, which then deletes it.
     discord: () => [
       "/admin/discord/tasks/",

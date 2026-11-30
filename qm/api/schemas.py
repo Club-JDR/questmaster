@@ -462,6 +462,8 @@ class OperationalSettingsSchema(Schema):
     dashboard_open_limit = fields.Integer()
     games_per_page = fields.Integer()
     profile_refresh_batch_size = fields.Integer()
+    membership_blocking_severity = fields.Integer()
+    membership_infraction_window_months = fields.Integer()
 
 
 class SettingsSchema(Schema):
@@ -688,6 +690,37 @@ class MediaDescriptionSchema(Schema):
     is_decorative = fields.Boolean(load_default=False)
 
 
+class MembershipCheckoutSchema(Schema):
+    """Body of ``POST /memberships/me/checkout/``: the payer's identity and choices."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    first_name = TrimmedString(required=True, validate=validate.Length(min=1, max=128))
+    last_name = TrimmedString(required=True, validate=validate.Length(min=1, max=128))
+    email = TrimmedString(required=True, validate=[validate.Email(), validate.Length(max=254)])
+    accepts_rules = fields.Boolean(load_default=False)
+    donation_cents = fields.Integer(load_default=0)
+
+
+class MembershipTierSchema(Schema):
+    """A season's tier (``POST /membership-tiers/`` full body, ``PATCH`` partial)."""
+
+    class Meta:
+        """Ignore unknown keys (the Discord role is the bot's)."""
+
+        unknown = EXCLUDE
+
+    season = fields.Integer(required=True, validate=validate.Range(min=2000, max=2100))
+    price_cents = fields.Integer(required=True, validate=validate.Range(min=1))
+    label = TrimmedString(validate=validate.Length(min=1, max=128))
+    description = fields.String(allow_none=True)
+    rules_url = fields.String(allow_none=True)
+    is_active = fields.Boolean()
+
+
 system_schema = SystemSchema()
 vtt_schema = VttSchema()
 special_event_schema = SpecialEventSchema()
@@ -721,6 +754,8 @@ player_preferences_schema = PlayerPreferencesSchema()
 kudos_schema = KudosSchema()
 kudos_update_schema = KudosUpdateSchema()
 kudos_report_schema = KudosReportSchema()
+membership_checkout_schema = MembershipCheckoutSchema()
+membership_tier_schema = MembershipTierSchema()
 
 
 def load_json_body(schema: Schema, *, partial: bool = False, optional: bool = False) -> dict:

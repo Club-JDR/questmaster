@@ -393,6 +393,23 @@ def purge_inactive_members(app):
             app.logger.warning(f"[Scheduler] Inactive member purge failed: {e}")
 
 
+def sync_membership_payments(app):
+    """Hourly: re-read the HelloAsso checkouts still unconfirmed (a lost webhook).
+
+    Args:
+        app: Flask application instance for context.
+    """
+    from core.services.membership import MembershipService
+
+    with app.app_context():
+        try:
+            confirmed = MembershipService().sync_pending()
+            if confirmed:
+                app.logger.info(f"[Scheduler] Confirmed {confirmed} membership payment(s)")
+        except Exception as e:
+            app.logger.warning(f"[Scheduler] Membership payment sync failed: {e}")
+
+
 def _add_frequent_jobs(scheduler: BackgroundScheduler, app) -> None:
     """Schedule the short jobs, each on its own interval.
 
@@ -409,6 +426,7 @@ def _add_frequent_jobs(scheduler: BackgroundScheduler, app) -> None:
         (refresh_missing_profiles, {"seconds": MISSING_PROFILE_REFRESH_SECONDS}),
         (send_session_reminders, {"minutes": SESSION_REMINDER_CHECK_FREQUENCY}),
         (flush_redirect_hits, {"minutes": REDIRECT_HITS_FLUSH_MINUTES}),
+        (sync_membership_payments, {"hours": 1}),
     )
     for func, options in jobs:
         # Passing the function and ``args`` (instead of a ``lambda``) keeps the job's

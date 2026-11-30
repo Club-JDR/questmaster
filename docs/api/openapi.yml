@@ -1245,6 +1245,14 @@ components:
         profile_refresh_batch_size:
           type: integer
           minimum: 1
+        membership_blocking_severity:
+          type: integer
+          enum: [0, 1, 2]
+          description: Lowest infraction severity that bars a member from joining (2 by default)
+        membership_infraction_window_months:
+          type: integer
+          minimum: 1
+          description: How many months back such an infraction bars joining (6 by default)
       example:
         direct_permissions: false
         role_auto_threshold: 200
@@ -1252,6 +1260,8 @@ components:
         dashboard_open_limit: 6
         games_per_page: 12
         profile_refresh_batch_size: 50
+        membership_blocking_severity: 2
+        membership_infraction_window_months: 6
 
     Settings:
       type: object
@@ -1292,7 +1302,8 @@ components:
         operational: {direct_permissions: false, role_auto_threshold: 200, dashboard_agenda_limit: 5,
                       dashboard_open_limit: 6, games_per_page: 12, profile_refresh_batch_size: 50}
         limits: {discord_role_limit: 250, dashboard_limit_max: 30, games_per_page_max: 60,
-                 profile_refresh_batch_size_max: 100}
+                 profile_refresh_batch_size_max: 100,
+                 membership_infraction_window_months_max: 36}
         cache_targets: [{target: systems, label: Systèmes}, {target: vtts, label: VTT}]
         role_count: 187
 
@@ -4054,6 +4065,151 @@ components:
               lastmod: {type: string, format: date}
       example:
         items: [{path: /faq/, lastmod: "2026-11-12"}]
+
+    MembershipTier:
+      type: object
+      description: What joining costs for a season (a calendar year)
+      required: [id, season, label, price_cents, description, description_html, rules_url,
+                 is_active, has_discord_role]
+      properties:
+        id: {type: integer}
+        season: {type: integer}
+        label: {type: string}
+        price_cents: {type: integer, description: Price in euro cents}
+        description:
+          type: [string, "null"]
+          description: What membership gives (Markdown source), shown before paying
+        description_html:
+          type: [string, "null"]
+          description: The description rendered and sanitized
+        rules_url:
+          type: [string, "null"]
+          description: The internal rules members accept before paying (their Discord post)
+        is_active: {type: boolean, description: Whether members may join with it now}
+        has_discord_role:
+          type: boolean
+          description: Whether the bot already created its « Adhérent·es <season> » role
+      example: {id: 1, season: 2027, label: Adhésion, price_cents: 1500,
+                description: "- Voter à l'assemblée générale",
+                description_html: "<ul>
+<li>Voter à l'assemblée générale</li>
+</ul>",
+                rules_url: "https://discord.com/channels/1/2/3",
+                is_active: true, has_discord_role: true}
+
+    MembershipTierWrite:
+      type: object
+      description: "`POST`: `season` and `price_cents` required. `PATCH`: any field; `season` is ignored"
+      properties:
+        season: {type: integer, minimum: 2000, maximum: 2100}
+        price_cents: {type: integer, minimum: 1}
+        label: {type: string, minLength: 1, maxLength: 128, description: « Adhésion » by default}
+        description:
+          type: [string, "null"]
+          maxLength: 5000
+          description: What membership gives (Markdown); empty clears it
+        rules_url:
+          type: [string, "null"]
+          maxLength: 500
+          description: The internal rules' link (absolute https, their Discord post); empty clears it
+        is_active: {type: boolean}
+      example: {season: 2027, price_cents: 1500}
+
+    OwnMembership:
+      type: object
+      description: A member's membership of a season
+      required: [id, season, status, first_name, last_name, email, activated_at, expires_on]
+      properties:
+        id: {type: integer}
+        season: {type: integer}
+        status:
+          type: string
+          enum: [pending, active, expired, cancelled, refunded]
+          description: "`pending`: checkout started, payment not confirmed"
+        first_name: {type: string}
+        last_name: {type: string}
+        email: {type: string}
+        activated_at: {type: [string, "null"], format: date-time}
+        expires_on: {type: [string, "null"], format: date}
+      example: {id: 12, season: 2027, status: active, first_name: Ada, last_name: Lovelace,
+                email: ada@example.org, activated_at: "2027-01-04T18:12:00+00:00",
+                expires_on: "2027-12-31"}
+
+    AdminMembership:
+      allOf:
+        - $ref: "#/components/schemas/OwnMembership"
+        - type: object
+          required: [user, tier, created_at]
+          properties:
+            user:
+              description: Null for a manual entry or a deleted account
+              oneOf:
+                - $ref: "#/components/schemas/PublicUser"
+                - type: "null"
+            tier:
+              $ref: "#/components/schemas/MembershipTier"
+            created_at: {type: string, format: date-time}
+      example: {id: 12, season: 2027, status: active, first_name: Ada, last_name: Lovelace,
+                email: ada@example.org, activated_at: "2027-01-04T18:12:00+00:00",
+                expires_on: "2027-12-31", created_at: "2027-01-04T18:10:00+00:00",
+                user: {id: "200000000000000001", name: Ada, avatar: /static/img/avatar.webp},
+                tier: {id: 1, season: 2027, label: Adhésion, price_cents: 1500, is_active: true,
+                       has_discord_role: true}}
+
+    MembershipOverview:
+      type: object
+      required: [season, tier, membership, reasons, donation_max_cents]
+      properties:
+        season:
+          type: integer
+          description: >-
+            The season to join: this year's, or next year's once its tier is open and
+            the caller joined this one (or this one has no open tier)
+        tier:
+          description: The tier open to joining; null while joining is closed
+          oneOf:
+            - $ref: "#/components/schemas/MembershipTier"
+            - type: "null"
+        membership:
+          oneOf:
+            - $ref: "#/components/schemas/OwnMembership"
+            - type: "null"
+        reasons:
+          type: array
+          description: >-
+            Why the caller may not join: `NO_BADGE` (never played on the server),
+            `RECENT_INFRACTION` (an infraction at least as severe as the setting, within its window)
+          items:
+            type: string
+            enum: [NO_BADGE, RECENT_INFRACTION]
+        donation_max_cents:
+          type: integer
+          description: Largest donation accepted on top of the price, in cents
+      example: {season: 2027, tier: {id: 1, season: 2027, label: Adhésion, price_cents: 1500,
+                description: null, description_html: null,
+                rules_url: "https://discord.com/channels/1/2/3", is_active: true,
+                has_discord_role: true}, membership: null, reasons: [],
+                donation_max_cents: 100000}
+
+    MembershipCheckout:
+      type: object
+      required: [first_name, last_name, email, accepts_rules]
+      properties:
+        first_name: {type: string, minLength: 1, maxLength: 128}
+        last_name: {type: string, minLength: 1, maxLength: 128}
+        email: {type: string, format: email, maxLength: 254}
+        accepts_rules:
+          type: boolean
+          description: The internal rules accepted; anything but true is a 400
+        donation_cents:
+          type: integer
+          minimum: 0
+          default: 0
+          description: >-
+            An optional donation on top of the price (up to `donation_max_cents`), sent to
+            HelloAsso in the same payment
+      example: {first_name: Ada, last_name: Lovelace, email: ada@example.org, accepts_rules: true,
+                donation_cents: 500}
 
 paths:
   # ---- Health ----
@@ -8261,3 +8417,224 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PublicSitemap"
+
+  /memberships/me/:
+    get:
+      summary: The caller's view of the season to join (this year's, or next year's once open)
+      tags: [Memberships]
+      responses:
+        "200":
+          description: The overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MembershipOverview"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /memberships/me/checkout/:
+    post:
+      summary: Open a HelloAsso checkout for the caller
+      description: >-
+        Refused with 409 `MEMBERSHIP_CLOSED`, `ALREADY_MEMBER` or `MEMBERSHIP_NOT_ELIGIBLE`
+        (`details.reasons`), and with 403 in an admin's view-as session. 400
+        `PAYER_REFUSED` (`details.field`) when HelloAsso refuses a name or the email it
+        takes for a placeholder ("Test"...). 502 `PAYMENT_PROVIDER_ERROR` when HelloAsso
+        cannot be reached or refuses anything else.
+      tags: [Memberships]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MembershipCheckout"
+      responses:
+        "200":
+          description: HelloAsso's payment page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [redirect_url]
+                properties:
+                  redirect_url: {type: string}
+              example: {redirect_url: "https://www.helloasso.com/associations/club/checkout/abc"}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /memberships/me/checkout/{intentId}/confirm/:
+    post:
+      summary: Re-read the caller's checkout from HelloAsso (the return page)
+      tags: [Memberships]
+      parameters:
+        - in: path
+          name: intentId
+          required: true
+          schema: {type: integer}
+          description: The `checkoutIntentId` of HelloAsso's return URL
+      responses:
+        "200":
+          description: The membership, as HelloAsso confirms it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnMembership"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /webhooks/helloasso/:
+    post:
+      summary: HelloAsso's notification (anonymous; the checkout it names is re-read, never trusted)
+      tags: [Memberships]
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Handled (also when it is about nothing of ours)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: {type: boolean}
+              example: {ok: true}
+
+  /memberships/export/:
+    get:
+      summary: Export a season's memberships as CSV (`membership.view`)
+      description: >-
+        `;`-separated, UTF-8 with a BOM (Excel), by last name: name, first name, email,
+        Discord name and id, season, status, date joined, amount paid and its donation part
+        (paid payments only). A value starting like a formula is prefixed with `'`. Each
+        export is logged with the admin who made it.
+      tags: [Memberships]
+      parameters:
+        - in: query
+          name: season
+          schema: {type: integer}
+          description: The current season by default
+        - in: query
+          name: status
+          schema: {type: string, enum: [pending, active, expired, cancelled, refunded]}
+          description: Every status by default
+      responses:
+        "200":
+          description: The file, as an attachment `adherents-<season>.csv`
+          content:
+            text/csv:
+              schema: {type: string}
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /memberships/:
+    get:
+      summary: List a season's memberships by last name (`membership.view`)
+      tags: [Memberships]
+      parameters:
+        - in: query
+          name: season
+          schema: {type: integer}
+          description: The current season by default
+        - in: query
+          name: status
+          schema: {type: string, enum: [pending, active, expired, cancelled, refunded]}
+        - in: query
+          name: page
+          schema: {type: integer, minimum: 1, default: 1}
+        - in: query
+          name: per_page
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        "200":
+          description: A page of memberships
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - type: object
+                    required: [season]
+                    properties:
+                      season: {type: integer}
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/AdminMembership"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /membership-tiers/:
+    get:
+      summary: List every season's tiers, newest first (`membership.view`)
+      tags: [Memberships]
+      responses:
+        "200":
+          description: The tiers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MembershipTier"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Open a season's tier; the bot creates its « Adhérent·es <season> » role (`membership.manage`)
+      tags: [Memberships]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MembershipTierWrite"
+      responses:
+        "201":
+          description: The new tier
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MembershipTier"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /membership-tiers/{tierId}/:
+    patch:
+      summary: Change a tier's price, label, text or rules link, or open / close it (`membership.manage`)
+      tags: [Memberships]
+      parameters:
+        - in: path
+          name: tierId
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MembershipTierWrite"
+      responses:
+        "200":
+          description: The updated tier
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MembershipTier"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"

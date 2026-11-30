@@ -81,6 +81,8 @@ def test_app(request):
     app = create_app()
     app.config["RATE_LIMITS_ENABLED"] = False  # on where it is tested
     app.config["LIVE_UPDATES_ENABLED"] = False  # likewise
+    # Never HelloAsso from the tests, whatever the .env holds: a test passes its mock.
+    app.config["HELLOASSO_CLIENT_ID"] = None
     # The Redis queue is tested on its own (tests/utils/test_profile_refresh_queue.py).
     app.extensions["profile_refresh_queue"] = InMemoryProfileRefreshQueue()
     with app.app_context():

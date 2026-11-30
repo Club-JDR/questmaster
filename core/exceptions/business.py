@@ -193,3 +193,45 @@ class DuplicateKudosError(QuestMasterError):
     def __init__(self, message: str, **kwargs):
         kwargs.setdefault("code", "KUDOS_ALREADY_GIVEN")
         super().__init__(message, **kwargs)
+
+
+class MembershipError(QuestMasterError):
+    """Joining cannot go ahead (closed season, already a member, not eligible).
+
+    Codes: ``MEMBERSHIP_CLOSED``, ``ALREADY_MEMBER``, ``MEMBERSHIP_NOT_ELIGIBLE`` (with
+    ``details["reasons"]``).
+    """
+
+    http_status = 409
+
+    def __init__(self, message: str, **kwargs):
+        kwargs.setdefault("code", "MEMBERSHIP_ERROR")
+        super().__init__(message, **kwargs)
+
+
+class PaymentProviderError(QuestMasterError):
+    """The payment provider (HelloAsso) could not be reached or refused the request.
+
+    Args:
+        message: Description of the failure.
+        status_code: The provider's HTTP status (None when it could not be reached).
+        provider_errors: The provider's own ``{"code", "message"}`` errors, kept on the
+            exception for the service to read, never sent to the client.
+    """
+
+    http_status = 502
+
+    def __init__(
+        self,
+        message: str,
+        status_code: int | None = None,
+        provider_errors: list[dict] | None = None,
+        **kwargs,
+    ):
+        kwargs.setdefault("code", "PAYMENT_PROVIDER_ERROR")
+        details = kwargs.pop("details", {})
+        self.status_code = status_code
+        self.provider_errors = provider_errors or []
+        if status_code is not None:
+            details["status_code"] = status_code
+        super().__init__(message, details=details, **kwargs)

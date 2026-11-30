@@ -13,6 +13,7 @@ import SkeletonField from "@shared/components/SkeletonField.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 
+import { SEVERITIES, SEVERITY_LABELS } from "../../admin/infractions";
 import { adminError, type ActionStatus } from "../../admin/lists";
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
@@ -35,6 +36,8 @@ const operational = ref<Operational>({
   dashboard_open_limit: 1,
   games_per_page: 1,
   profile_refresh_batch_size: 1,
+  membership_blocking_severity: 2,
+  membership_infraction_window_months: 6,
 });
 const overrides = ref<Record<string, string>>({});
 const { saved: markSaved } = useUnsavedGuard(() => [operational.value, overrides.value]);
@@ -54,6 +57,8 @@ const OPERATIONAL_ERRORS: Record<string, string> = {
   dashboard_open_limit: "Le nombre d'annonces ouvertes est hors limites.",
   games_per_page: "Le nombre de cartes par page est hors limites.",
   profile_refresh_batch_size: "Le nombre de profils rafraîchis par cycle est hors limites.",
+  membership_blocking_severity: "Niveau de gravité inconnu.",
+  membership_infraction_window_months: "La durée doit être un nombre de mois dans les limites.",
 };
 
 const OVERRIDE_ERRORS: Record<string, string> = {
@@ -123,7 +128,7 @@ async function clearCache(target: string, label: string): Promise<void> {
   <AdminPageHeader title="Paramètres" icon="ph-sliders" />
   <AdminActionStatus :status="outcome" />
   <LoadStatus :state="settings.state.value" :retry="settings.load" loading="Chargement des paramètres…" failed="Impossible de charger les paramètres.">
-    <!-- The operational form's three sections (display, game channels, Discord profiles), the cache, the overrides. -->
+    <!-- The operational form's four sections (display, game channels, Discord profiles, memberships), the cache, the overrides. -->
     <template v-if="!settings.data.value" #skeleton>
       <div class="rounded-box border border-base-300 p-4 space-y-4 mb-6">
         <div class="text-base"><span class="skeleton inline-block align-middle h-4 w-24"></span></div>
@@ -161,6 +166,19 @@ async function clearCache(target: string, label: string): Promise<void> {
           <span class="skeleton inline-block align-middle h-4 w-2/3"></span>
         </p>
         <div class="max-w-xs"><SkeletonField /></div>
+        <div class="divider"></div>
+        <div class="text-base"><span class="skeleton inline-block align-middle h-4 w-24"></span></div>
+        <p class="text-sm">
+          <span class="skeleton inline-block align-middle h-4 w-full"></span><br />
+          <span class="skeleton inline-block align-middle h-4 w-1/3"></span>
+        </p>
+        <div class="flex flex-wrap gap-4">
+          <div class="w-xs"><SkeletonField /></div>
+          <div class="w-xs">
+            <SkeletonField />
+            <span class="block text-xs mt-1"><span class="skeleton inline-block align-middle h-3 w-24"></span></span>
+          </div>
+        </div>
         <div class="flex justify-end"><div class="skeleton h-10 w-28"></div></div>
       </div>
       <!-- The cache box, then the overrides form. -->
@@ -298,6 +316,44 @@ async function clearCache(target: string, label: string): Promise<void> {
           Nombre de membres actifs synchronisés à chaque exécution (maximum
           {{ limits.profile_refresh_batch_size_max }}).
         </span>
+      </div>
+
+      <div class="divider"></div>
+
+      <h2 class="font-semibold text-base">Adhésions</h2>
+      <p class="text-sm text-base-content/70">
+        L'adhésion est refusée à un membre qui a reçu une infraction au moins aussi grave que ce niveau pendant la
+        période indiquée.
+      </p>
+      <div class="flex flex-wrap gap-4">
+        <div class="flex flex-col gap-1 max-w-xs">
+          <label for="membership_blocking_severity" :class="LABEL">Gravité qui bloque l'adhésion</label>
+          <select
+            id="membership_blocking_severity"
+            v-model.number="operational.membership_blocking_severity"
+            class="select select-bordered w-full"
+          >
+            <option v-for="severity in SEVERITIES" :key="severity" :value="severity">
+              {{ SEVERITY_LABELS[severity] }} et plus
+            </option>
+          </select>
+        </div>
+        <div class="flex flex-col gap-1 max-w-xs">
+          <label for="membership_infraction_window_months" :class="LABEL">Période (mois)</label>
+          <input
+            id="membership_infraction_window_months"
+            v-model.number="operational.membership_infraction_window_months"
+            type="number"
+            min="1"
+            :max="limits.membership_infraction_window_months_max"
+            class="input input-bordered w-full font-mono"
+            aria-describedby="membership_window_help"
+            required
+          />
+          <span id="membership_window_help" :class="HINT">
+            Maximum {{ limits.membership_infraction_window_months_max }} mois.
+          </span>
+        </div>
       </div>
       <div class="flex justify-end gap-2">
         <button type="submit" class="btn btn-primary" :disabled="busy">Enregistrer</button>

@@ -28,6 +28,10 @@ from config.constants import (
     DISCORD_ROLE_AUTO_THRESHOLD_DEFAULT,
     GAMES_PER_PAGE,
     GAMES_PER_PAGE_MAX,
+    INFRACTION_SEVERITY_LABELS,
+    MEMBERSHIP_BLOCKING_SEVERITY_DEFAULT,
+    MEMBERSHIP_INFRACTION_WINDOW_MONTHS_DEFAULT,
+    MEMBERSHIP_INFRACTION_WINDOW_MONTHS_MAX,
     PROFILE_REFRESH_BATCH_SIZE_DEFAULT,
     PROFILE_REFRESH_BATCH_SIZE_MAX,
 )
@@ -68,12 +72,21 @@ PROFILE_REFRESH_BATCH_SIZE_KEY = "profile_refresh_batch_size"
 CATEGORY_AUTO_THRESHOLD_KEY = "discord_category_auto_threshold"
 CATEGORY_NAME_TEMPLATES_KEY = "discord_category_name_templates"
 
+# Fully DB-managed membership rules: joining is refused to a member who received an
+# infraction at least this severe within the last N months.
+MEMBERSHIP_BLOCKING_SEVERITY_KEY = "membership_blocking_severity"
+MEMBERSHIP_INFRACTION_WINDOW_KEY = "membership_infraction_window_months"
+
 # Bounded integers of the settings page: stored key and inclusive maximum.
 _BOUNDED_SETTINGS: dict[str, tuple[str, int]] = {
     "dashboard_agenda_limit": (DASHBOARD_AGENDA_LIMIT_KEY, DASHBOARD_LIMIT_MAX),
     "dashboard_open_limit": (DASHBOARD_OPEN_LIMIT_KEY, DASHBOARD_LIMIT_MAX),
     "games_per_page": (GAMES_PER_PAGE_KEY, GAMES_PER_PAGE_MAX),
     "profile_refresh_batch_size": (PROFILE_REFRESH_BATCH_SIZE_KEY, PROFILE_REFRESH_BATCH_SIZE_MAX),
+    "membership_infraction_window_months": (
+        MEMBERSHIP_INFRACTION_WINDOW_KEY,
+        MEMBERSHIP_INFRACTION_WINDOW_MONTHS_MAX,
+    ),
 }
 
 # Setting groups, used only to organise the admin settings page.
@@ -95,6 +108,11 @@ OVERRIDABLE_SETTINGS: list[dict[str, str]] = [
     {"key": "DISCORD_PLAYER_ROLE_ID", "label": "ID du rôle Joueur", "group": _GROUP_ROLES},
     {"key": "POSTS_CHANNEL_ID", "label": "ID du salon des annonces", "group": _GROUP_CHANNELS},
     {"key": "ADMIN_CHANNEL_ID", "label": "ID du salon admin", "group": _GROUP_CHANNELS},
+    {
+        "key": "MEMBERS_CHANNEL_ID",
+        "label": "ID du salon des adhérent·es",
+        "group": _GROUP_CHANNELS,
+    },
     {
         "key": DISCORD_INVITE_KEY,
         "label": "Invitation Discord (code ou lien)",
@@ -451,6 +469,8 @@ class SettingsService:
             return DIRECT_PERMISSIONS_KEY, "true" if value else "false"
         if name == "role_auto_threshold":
             return ROLE_AUTO_THRESHOLD_KEY, self._clean_threshold(value)
+        if name == "membership_blocking_severity":
+            return MEMBERSHIP_BLOCKING_SEVERITY_KEY, self._clean_severity(value)
         if name not in _BOUNDED_SETTINGS:
             raise ValidationError(f"Unknown setting '{name}'.", field=name)
         key, maximum = _BOUNDED_SETTINGS[name]
@@ -589,6 +609,56 @@ class SettingsService:
         if parsed <= 0 or parsed > maximum:
             raise ValidationError(f"Value must be between 1 and {maximum}.", field=field)
         return str(parsed)
+
+    @staticmethod
+    def _clean_severity(value) -> str:
+        """Validate an infraction severity setting.
+
+        Args:
+            value: Raw value to parse.
+
+        Returns:
+            The value to store.
+
+        Raises:
+            ValidationError: If the value is not a known severity.
+        """
+        try:
+            parsed = int(value)
+        except TypeError, ValueError:
+            raise ValidationError(
+                "Value must be an integer.", field="membership_blocking_severity"
+            )
+        if parsed not in INFRACTION_SEVERITY_LABELS:
+            raise ValidationError("Unknown severity.", field="membership_blocking_severity")
+        return str(parsed)
+
+    def get_membership_blocking_severity(self) -> int:
+        """Return the lowest infraction severity that bars a member from joining.
+
+        Returns:
+            The stored severity, or :data:`MEMBERSHIP_BLOCKING_SEVERITY_DEFAULT` when
+            unset or invalid.
+        """
+        setting = self.repo.get_by_key(MEMBERSHIP_BLOCKING_SEVERITY_KEY)
+        try:
+            value = int(setting.value) if setting and setting.value else None
+        except ValueError:
+            value = None
+        if value not in INFRACTION_SEVERITY_LABELS:
+            return MEMBERSHIP_BLOCKING_SEVERITY_DEFAULT
+        return value
+
+    def get_membership_infraction_window_months(self) -> int:
+        """Return how many months back an infraction bars a member from joining.
+
+        Returns:
+            The stored value, or :data:`MEMBERSHIP_INFRACTION_WINDOW_MONTHS_DEFAULT`
+            when unset or invalid.
+        """
+        return self._get_positive_int(
+            MEMBERSHIP_INFRACTION_WINDOW_KEY, MEMBERSHIP_INFRACTION_WINDOW_MONTHS_DEFAULT
+        )
 
     def get_dashboard_agenda_limit(self) -> int:
         """Return the number of upcoming sessions listed in the dashboard agenda.

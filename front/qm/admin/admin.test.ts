@@ -39,7 +39,7 @@ describe("admin sections", () => {
     const groups = visibleGroups(user({ permissions: ["app_log.view"] }));
     expect(groups.map((group) => group.label)).toEqual(["Système"]);
     expect(groups[0]!.sections.map((section) => section.href)).toEqual(["/admin/app-logs/"]);
-    expect(visibleGroups(user({ is_admin: true })).flatMap((group) => group.sections)).toHaveLength(18);
+    expect(visibleGroups(user({ is_admin: true })).flatMap((group) => group.sections)).toHaveLength(19);
   });
 
   it("highlights the longest matching section, sub-pages and extra prefixes included", () => {
