@@ -3799,7 +3799,7 @@ components:
 
     PublicLayout:
       type: object
-      required: [menu, discord_url, questmaster_url]
+      required: [menu, discord_url, questmaster_url, membership]
       properties:
         menu:
           type: array
@@ -3809,10 +3809,25 @@ components:
           type: [string, "null"]
           description: The configured invite (setting `DISCORD_INVITE`); null when invalid
         questmaster_url: {type: string}
+        membership:
+          description: >-
+            The season open to joining (the earliest of this year and next), joined on
+            QuestMaster at `join_url`; null when joining is closed
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [season, label, price_cents, join_url]
+              properties:
+                season: {type: integer}
+                label: {type: string}
+                price_cents: {type: integer, description: Price in euro cents}
+                join_url: {type: string, description: QuestMaster's joining page}
       example:
         menu: [{path: /faq/, label: FAQ, children: []}]
         discord_url: https://discord.gg/PQtFvW9JGE
         questmaster_url: https://questmaster.club-jdr.fr
+        membership: {season: 2027, label: Adhésion, price_cents: 1500,
+                     join_url: "https://questmaster.club-jdr.fr/adherer/"}
 
     PublicGame:
       type: object
@@ -3864,13 +3879,14 @@ components:
             $ref: "#/components/schemas/PublicEvent"
         figures:
           type: object
-          required: [players, gms, open_games, games_total, systems]
+          required: [players, gms, open_games, games_total, systems, members]
           properties:
             players: {type: [integer, "null"], description: Discord player role holders, null when unreachable}
             gms: {type: [integer, "null"], description: Discord GM role holders, null when unreachable}
             open_games: {type: integer}
             games_total: {type: integer}
             systems: {type: integer}
+            members: {type: integer, description: The current season's active memberships}
         games:
           type: array
           items:
@@ -3880,7 +3896,7 @@ components:
           items:
             $ref: "#/components/schemas/PublicPostSummary"
       example:
-        figures: {players: 412, gms: 38, open_games: 12, games_total: 950, systems: 64}
+        figures: {players: 412, gms: 38, open_games: 12, games_total: 950, systems: 64, members: 57}
         events:
           - {id: 3, name: Halloween, emoji: "🎃", color: "#ff7a00", open_games: 5}
         games: []

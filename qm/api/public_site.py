@@ -20,6 +20,7 @@ from core.exceptions import NotFoundError, ValidationError
 from core.models import Game, Media, Page, Post
 from core.services import ContentService, ShowcaseService
 from core.services.content import post_path
+from core.services.membership import MembershipService
 from core.utils.media import media_srcset, media_url
 from core.utils.preview import read_preview_token
 from core.web.markdown import content_summary, render_content_markdown, render_content_with_toc
@@ -29,6 +30,7 @@ public_site_bp = Blueprint("api_public_site", __name__, url_prefix="/public")
 
 content_service = ContentService()
 showcase_service = ShowcaseService()
+membership_service = MembershipService()
 
 HOME_GAMES_LIMIT = 4
 HOME_POSTS_LIMIT = 3
@@ -170,14 +172,28 @@ def get_layout():
 
     Returns:
         JSON with ``menu`` (pages listed in the navigation, each with its
-        ``children``), ``discord_url`` (invite link, or None when invalid) and
-        ``questmaster_url``.
+        ``children``), ``discord_url`` (invite link, or None when invalid),
+        ``questmaster_url`` and ``membership``: the season open to joining
+        (``season``, ``label``, ``price_cents``, ``join_url``), or None.
     """
+    questmaster_url = current_app.config["QUESTMASTER_BASE_URL"].rstrip("/")
+    tier = membership_service.current_offer()
+    membership = (
+        {
+            "season": tier.season,
+            "label": tier.label,
+            "price_cents": tier.price_cents,
+            "join_url": f"{questmaster_url}/adherer/",
+        }
+        if tier
+        else None
+    )
     return jsonify(
         {
             "menu": content_service.get_menu(),
             "discord_url": showcase_service.get_discord_url(),
-            "questmaster_url": current_app.config["QUESTMASTER_BASE_URL"].rstrip("/"),
+            "questmaster_url": questmaster_url,
+            "membership": membership,
         }
     )
 

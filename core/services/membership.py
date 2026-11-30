@@ -45,6 +45,7 @@ from core.models import Membership, MembershipTier, Payment
 from core.repositories.membership import MembershipRepository, MembershipTierRepository
 from core.services.discord_outbox import DiscordOutboxService
 from core.services.setting import SettingsService
+from core.services.showcase import KEY_FIGURES_CACHE_KEY
 from core.utils.logger import sanitize_log_value
 from core.utils.timezone import now_utc, to_local
 
@@ -497,11 +498,14 @@ class MembershipService:
             db.session.rollback()
             logger.info(f"Checkout {checkout_intent_id} is not a known membership payment")
             return None
-        if payment.state == PAYMENT_STATE_PENDING:
+        was_pending = payment.state == PAYMENT_STATE_PENDING
+        if was_pending:
             intent = self.helloasso.get_checkout_intent(checkout_intent_id)
             self._apply_intent(payment, intent)
         membership = payment.membership
         db.session.commit()
+        if was_pending and payment.state != PAYMENT_STATE_PENDING:
+            cache.delete(KEY_FIGURES_CACHE_KEY)  # the site's member count
         return membership
 
     def _apply_intent(self, payment: Payment, intent: dict) -> None:
@@ -732,6 +736,21 @@ class MembershipService:
             f"{sanitize_log_value(exported_by)}: {len(memberships)} row(s)"
         )
         return [MembershipExportRow.of(membership) for membership in memberships]
+
+    def current_offer(self) -> MembershipTier | None:
+        """Return the tier the site advertises: the earliest open season, this year or next.
+
+        Returns:
+            The open tier, or None when joining is closed (or HelloAsso not configured).
+        """
+        if not self.helloasso:
+            return None
+        this_year = current_season()
+        for season in (this_year, this_year + 1):
+            tier = self.tier_repo.find_active(season)
+            if tier is not None:
+                return tier
+        return None
 
     def count_active(self, season: int | None = None) -> int:
         """Count the active members of a season (the current one by default).

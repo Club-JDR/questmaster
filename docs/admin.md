@@ -235,7 +235,9 @@ Behaviour and guarantees (implemented in `DiscordMessageService`, which wraps
 ## Memberships
 
 Members join the club for a **season** (a calendar year) on QuestMaster's `/adherer/`, logged
-in with Discord, and pay on HelloAsso. The public site only links there.
+in with Discord, and pay on HelloAsso. While a season is open, the public site's « Adhérer »
+links go there and its home page shows the season and its price (`membership` of
+`/public/layout/`); its key figures count the season's members.
 
 ### Who may join
 

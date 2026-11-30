@@ -3,7 +3,8 @@
  * What frames every page: fixed illustration, skip link,
  * cookie banner, club header (transparent over the hero, menu at the end),
  * footer (with "Gérer les cookies"), and the live region announcing
- * client-side page changes (plugins/route-a11y).
+ * client-side page changes (plugins/route-a11y). « Adhérer » goes to
+ * QuestMaster's joining page, and shows only while a season is open.
  */
 import ClubHeader from "@shared/components/ClubHeader.vue";
 
@@ -63,7 +64,7 @@ watch(
           </svg>
           Discord
         </a>
-        <SiteLink class="btn btn-sm btn-orange" to="/#adherer">Adhérer</SiteLink>
+        <a v-if="layout.membership" class="btn btn-sm btn-orange" :href="layout.membership.join_url">Adhérer</a>
       </template>
     </ClubHeader>
 
@@ -82,7 +83,7 @@ watch(
         <a v-if="layout.questmaster_url" class="link" :href="`${layout.questmaster_url}/`"
           >QuestMaster</a
         >
-        <SiteLink class="link" to="/#adherer">Adhérer</SiteLink>
+        <a v-if="layout.membership" class="link" :href="layout.membership.join_url">Adhérer</a>
         <a v-if="layout.discord_url" class="link" :href="layout.discord_url">Discord</a>
       </nav>
       <nav aria-label="Informations légales">

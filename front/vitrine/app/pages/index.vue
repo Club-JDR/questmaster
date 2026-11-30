@@ -9,6 +9,9 @@ if (error.value) await answerMissing(error.value);
 useSiteSeo({});
 
 const qm = computed(() => layout.value.questmaster_url);
+const membership = computed(() => layout.value.membership);
+const price = (cents: number) =>
+  new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(cents / 100);
 
 /** Above this, the figures alone: one mark per seat would not fit. */
 const GAUGE_MAX_SEATS = 12;
@@ -62,6 +65,10 @@ function openGames(count: number): string {
           <div v-if="data.figures.gms != null" class="chiffre">
             <dt>meneur·euses de jeu</dt>
             <dd>{{ data.figures.gms }}</dd>
+          </div>
+          <div v-if="data.figures.members" class="chiffre">
+            <dt>adhérent·es</dt>
+            <dd>{{ data.figures.members }}</dd>
           </div>
           <div class="chiffre">
             <dt>parties ouvertes</dt>
@@ -246,16 +253,22 @@ function openGames(count: number): string {
       </section>
     </div>
 
-    <section id="adherer" class="adhesion" aria-labelledby="adherer-titre">
+    <section v-if="membership" id="adherer" class="adhesion" aria-labelledby="adherer-titre">
       <img class="sceau" src="/img/sceau-480.webp" alt="" width="220" height="220" />
       <div class="encart">
         <h2 id="adherer-titre">Adhérez au Club JDR</h2>
         <p>
-          L'adhésion fait vivre l'association. L'adhésion en ligne avec paiement HelloAsso arrive
-          bientôt sur ce site : en attendant, renseignez-vous sur notre Discord.
+          L'adhésion fait vivre l'association : elle donne une voix à l'assemblée générale et
+          soutient les parties et les événements du club.
         </p>
-        <div v-if="layout.discord_url" class="actions">
-          <a class="btn btn-orange" :href="layout.discord_url">Nous contacter sur Discord</a>
+        <p>
+          Les adhésions {{ membership.season }} sont ouvertes : <strong>{{ price(membership.price_cents) }}</strong>,
+          jusqu'au 31 décembre {{ membership.season }}. Elles se font en ligne sur QuestMaster, avec
+          votre compte Discord, et sont ouvertes aux membres qui ont déjà joué sur notre serveur.
+        </p>
+        <div class="actions">
+          <a class="btn btn-orange" :href="membership.join_url">Adhérer pour {{ membership.season }}</a>
+          <a v-if="layout.discord_url" class="link" :href="layout.discord_url">Une question ? Discord</a>
         </div>
       </div>
     </section>

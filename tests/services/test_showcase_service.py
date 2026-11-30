@@ -63,7 +63,8 @@ def test_get_key_figures_counts_and_caches(db_session, no_cached_figures):
 
     figures = _service().get_key_figures()
 
-    assert set(figures) == {"players", "gms", "open_games", "games_total", "systems"}
+    assert set(figures) == {"players", "gms", "open_games", "games_total", "systems", "members"}
+    assert figures["members"] >= 0
     assert figures["players"] == 80
     assert figures["gms"] == 12
     assert figures["open_games"] >= 1

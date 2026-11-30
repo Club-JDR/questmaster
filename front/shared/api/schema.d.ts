@@ -10549,7 +10549,13 @@ export interface components {
          *         }
          *       ],
          *       "discord_url": "https://discord.gg/PQtFvW9JGE",
-         *       "questmaster_url": "https://questmaster.club-jdr.fr"
+         *       "questmaster_url": "https://questmaster.club-jdr.fr",
+         *       "membership": {
+         *         "season": 2027,
+         *         "label": "Adhésion",
+         *         "price_cents": 1500,
+         *         "join_url": "https://questmaster.club-jdr.fr/adherer/"
+         *       }
          *     }
          */
         PublicLayout: {
@@ -10557,6 +10563,15 @@ export interface components {
             /** @description The configured invite (setting `DISCORD_INVITE`); null when invalid */
             discord_url: string | null;
             questmaster_url: string;
+            /** @description The season open to joining (the earliest of this year and next), joined on QuestMaster at `join_url`; null when joining is closed */
+            membership: null | {
+                season: number;
+                label: string;
+                /** @description Price in euro cents */
+                price_cents: number;
+                /** @description QuestMaster's joining page */
+                join_url: string;
+            };
         };
         /**
          * @description An open game advertised on the home page
@@ -10608,7 +10623,8 @@ export interface components {
          *         "gms": 38,
          *         "open_games": 12,
          *         "games_total": 950,
-         *         "systems": 64
+         *         "systems": 64,
+         *         "members": 57
          *       },
          *       "events": [
          *         {
@@ -10634,6 +10650,8 @@ export interface components {
                 open_games: number;
                 games_total: number;
                 systems: number;
+                /** @description The current season's active memberships */
+                members: number;
             };
             games: components["schemas"]["PublicGame"][];
             posts: components["schemas"]["PublicPostSummary"][];

@@ -19,6 +19,7 @@ from config.constants import (
 )
 from core.client.helloasso import HelloAssoClient
 from core.exceptions import MembershipError, PaymentProviderError, ValidationError
+from core.extensions import cache
 from core.models import DiscordTask, Membership, MembershipTier
 from core.services.discord_outbox import DiscordOutboxService
 from core.services.membership import (
@@ -30,6 +31,7 @@ from core.services.membership import (
     MembershipService,
 )
 from core.services.setting import SettingsService
+from core.services.showcase import KEY_FIGURES_CACHE_KEY
 from core.utils.timezone import now_utc
 from tests.factories import InfractionFactory, UserFactory, UserTrophyFactory
 
@@ -148,6 +150,23 @@ class TestEligibility:
     def test_unknown_severity_setting_is_refused(self, db_session):
         with pytest.raises(ValidationError):
             SettingsService().update(operational={"membership_blocking_severity": 9})
+
+
+class TestCurrentOffer:
+    def test_earliest_open_season(self, db_session, service, tier):
+        db_session.add(MembershipTier(season=SEASON + 1, label="Adhésion", price_cents=1500))
+        db_session.flush()
+        assert service.current_offer() == tier
+
+    def test_next_season_opened_ahead(self, db_session, service, tier):
+        tier.is_active = False
+        upcoming = MembershipTier(season=SEASON + 1, label="Adhésion", price_cents=1500)
+        db_session.add(upcoming)
+        db_session.flush()
+        assert service.current_offer() == upcoming
+
+    def test_closed_without_helloasso(self, db_session, tier):
+        assert MembershipService(helloasso=None).current_offer() is None
 
 
 class TestSeasonToJoin:
@@ -395,6 +414,14 @@ class TestConfirmation:
         assert membership.payments[0].order_id == 5005
         service.outbox.drain()
         mock_discord.add_role_to_user.assert_called_once_with(player.id, "77")
+
+    def test_activation_clears_the_site_figures(self, service, helloasso, pending):
+        cache.set(KEY_FIGURES_CACHE_KEY, {"members": 0})
+        helloasso.get_checkout_intent.return_value = _paid_intent(pending.id)
+
+        service.confirm_checkout(9001)
+
+        assert cache.get(KEY_FIGURES_CACHE_KEY) is None
 
     def test_paid_membership_is_welcomed(
         self, test_app, db_session, service, helloasso, mock_discord, pending, player, monkeypatch

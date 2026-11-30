@@ -7,16 +7,18 @@ from core.exceptions import DiscordAPIError
 from core.extensions import cache
 from core.models import Game
 from core.repositories.game import GameRepository
+from core.repositories.membership import MembershipRepository
 from core.repositories.special_event import SpecialEventRepository
 from core.repositories.system import SystemRepository
 from core.services.discord import DiscordService
 from core.services.setting import DISCORD_INVITE_KEY, SettingsService
 from core.utils.discord_invite import invite_url, parse_invite_code
+from core.utils.timezone import now_utc, to_local
 
 logger = logging.getLogger(__name__)
 
 # Bump the suffix when the figures change shape, so a deploy never reads a stale dict.
-KEY_FIGURES_CACHE_KEY = "vitrine:key_figures:v3"
+KEY_FIGURES_CACHE_KEY = "vitrine:key_figures:v4"
 KEY_FIGURES_CACHE_TIMEOUT = 600  # 10 minutes
 # Discord role counts move slowly and cost an API call: cached separately, longer.
 ROLE_COUNTS_CACHE_KEY = "vitrine:role_counts:v1"
@@ -45,6 +47,7 @@ class ShowcaseService:
     ):
         self.games = game_repository or GameRepository()
         self.systems = system_repository or SystemRepository()
+        self.memberships = MembershipRepository()
         self.discord = discord_service or DiscordService()
         self.settings = settings_service or SettingsService()
         self.events = event_repository or SpecialEventRepository()
@@ -75,8 +78,9 @@ class ShowcaseService:
             Dict with ``players`` and ``gms`` (Discord server members holding
             the player / GM role, or ``None`` if unavailable), ``open_games``
             (games currently open for registration), ``games_total`` (games
-            ever published, whatever their status) and ``systems`` (game
-            systems in the catalogue).
+            ever published, whatever their status), ``systems`` (game
+            systems in the catalogue) and ``members`` (the current season's
+            active memberships; activating one clears the cache).
         """
         figures = cache.get(KEY_FIGURES_CACHE_KEY)
         if figures is None:
@@ -85,6 +89,7 @@ class ShowcaseService:
                 "open_games": self.games.search({"status": [GAME_STATUS_OPEN]}, 1, 1, {}).total,
                 "games_total": self.games.count_published(),
                 "systems": self.systems.count(),
+                "members": self.memberships.count_active(to_local(now_utc()).year),
             }
             cache.set(KEY_FIGURES_CACHE_KEY, figures, timeout=KEY_FIGURES_CACHE_TIMEOUT)
         return figures

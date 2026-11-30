@@ -27,7 +27,7 @@ export function usePublicApi<T>(path: string | (() => string)) {
   return useFetch<T>(path, { baseURL: publicApiBase() });
 }
 
-const NO_LAYOUT: Site["PublicLayout"] = { menu: [], discord_url: null, questmaster_url: "" };
+const NO_LAYOUT: Site["PublicLayout"] = { menu: [], discord_url: null, questmaster_url: "", membership: null };
 
 /**
  * The menu and links every page shows, fetched once per visit.

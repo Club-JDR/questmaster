@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import pytest
 
+from core.models import MembershipTier
 from core.services.content import ContentService
 from core.utils.preview import make_preview_token
 from tests.factories import (
@@ -76,13 +77,34 @@ class TestLayout:
         assert all(item["path"] != draft.path for item in data["menu"])
         assert data["discord_url"] == "https://discord.com/invite/club-jdr"
         assert data["questmaster_url"] == test_app.config["QUESTMASTER_BASE_URL"].rstrip("/")
+        assert data["membership"] is None  # no HelloAsso credentials in the tests
+
+    def test_layout_advertises_the_open_season(self, api_client, test_app):
+        tier = MembershipTier(season=2099, label="Adhésion", price_cents=1500)
+        with patch("qm.api.public_site.membership_service.current_offer", return_value=tier):
+            data = api_client.get(f"{BASE}/layout/").get_json()
+
+        base = test_app.config["QUESTMASTER_BASE_URL"].rstrip("/")
+        assert data["membership"] == {
+            "season": 2099,
+            "label": "Adhésion",
+            "price_cents": 1500,
+            "join_url": f"{base}/adherer/",
+        }
 
 
 class TestHome:
     def test_figures_games_and_posts(self, api_client, db_session):
         game = GameFactory(db_session, status="open", party_size=5, type="campaign")
         post = _published_post(db_session)
-        figures = {"players": 10, "gms": 2, "open_games": 1, "games_total": 3, "systems": 4}
+        figures = {
+            "players": 10,
+            "gms": 2,
+            "open_games": 1,
+            "games_total": 3,
+            "systems": 4,
+            "members": 5,
+        }
         events = [{"id": 3, "name": "Halloween", "emoji": None, "color": None, "open_games": 1}]
 
         with (

@@ -2,7 +2,7 @@
  * What a full page load gives for free and client-side navigation must redo
  * (WCAG 2.4.3, 4.1.3): after a navigation to another page, focus moves to its
  * main heading and the change is announced (the frame's live region). A link
- * to an anchor (`/#adherer`) keeps the browser's scroll to it instead.
+ * to an anchor (`/#club`) keeps the browser's scroll to it instead.
  */
 export default defineNuxtPlugin((nuxtApp) => {
   const router = useRouter();
