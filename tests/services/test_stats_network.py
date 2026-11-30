@@ -92,7 +92,8 @@ class TestClubNetwork:
         nodes, links = _graph(gm, ann, gone)
 
         assert set(nodes) == {gm.id, ann.id}
-        assert set(links) == {tuple(sorted((gm.id, ann.id)))}
+        # A link's pair comes in member order (by name), not by id: compare unordered.
+        assert {frozenset(pair) for pair in links} == {frozenset((gm.id, ann.id))}
         assert all(
             m["id"] != FORMER_MEMBER_ID for m in StatsService().get_club_network()["members"]
         )
