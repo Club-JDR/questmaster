@@ -15,11 +15,10 @@ vi.mock("@shared/api/client", async (importOriginal) => ({
 const kudos = (id: number, message: string | null) => ({
   id,
   giver: { id: String(id), name: `Membre ${id}`, avatar: "/a.webp" },
-  receiver_id: "1",
+  receiver: { id: "1", name: "Lou", avatar: "/a.webp" },
   game: { id: 42, name: "La Nuit", slug: "la-nuit" },
   message,
   created_at: "2026-11-26T21:30:00+00:00",
-  hidden: false,
   reported: false,
 });
 

@@ -43,7 +43,7 @@ Imported by their path (`from core.repositories.kudos import ...`), not from `co
 
 | Module | Class | Description |
 | --- | --- | --- |
-| `kudos` | `KudosRepository` | Kudos received (hidden ones for their receiver only), given, unseen, counts |
+| `kudos` | `KudosRepository` | Kudos received and sent (by date, game or the other member's name), given to one member, unseen, counts |
 | `membership` | `MembershipTierRepository`, `MembershipRepository` | A season's open tier; a member's membership, a season's list (paginated, or whole for the export), payments by checkout intent, pending checkouts to sync, and the eligibility checks (game badge, recent infraction) |
 | `member_purge` | `MemberPurgeRepository` | The inactivity purge's queries: last activity, and every row referring to a member (written on tables, never on loaded users) |
 | `list_filters` | — | The admin lists' filter dataclasses (`GameEventFilters`, `DiscordTaskFilters`, `DiscordMessageFilters`, `ContentFilters`, `Bounds`) and the query helpers they share |

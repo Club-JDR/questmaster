@@ -1,12 +1,17 @@
 """Kudos: a thumbs-up, maybe with a short message, left to a member one played with.
 
 Only someone who shared a past session of a non-draft game with the member may
-leave one, once per game. The receiver sees each one once as a toast, may hide
-it from their profile, and may report it: the report goes to the admins'
-Discord channel (a person-composed message, sent inline) and hides it.
+leave one, once per game. Kudos are private: the other members only see how
+many a member has; the receiver reads them (and a moderator, to remove one),
+the giver reads, rewrites and withdraws the ones they left. A rewritten or
+withdrawn message is kept in the application log, for moderation. The receiver
+sees each kudos once as a toast and may report it: the report goes to the
+admins' Discord channel (a person-composed message, sent inline) and hides its
+message from them.
 """
 
 import logging
+from dataclasses import dataclass
 
 from sqlalchemy.exc import IntegrityError
 
@@ -14,6 +19,7 @@ from config.constants import (
     EMBED_COLOR_RED,
     KUDOS_MESSAGE_MAX_LENGTH,
     KUDOS_REPORT_MAX_LENGTH,
+    KUDOS_SORTS,
     KUDOS_UNSEEN_LIMIT,
 )
 from config.settings import Settings
@@ -52,13 +58,37 @@ def _clean_message(message: str | None) -> str | None:
     return cleaned or None
 
 
+@dataclass(frozen=True)
+class KudosListing:
+    """How a list of kudos is read: its order (one of ``KUDOS_SORTS``) and page."""
+
+    sort: str = "date"
+    page: int = 1
+    per_page: int = 20
+
+
+def _checked_sort(sort: str | None) -> str:
+    """The order of a kudos list, ``date`` when none; refused when unknown."""
+    sort = sort or "date"
+    if sort not in KUDOS_SORTS:
+        raise ValidationError(
+            "Unknown order.", field="sort", code="INVALID_SORT", details={"allowed": KUDOS_SORTS}
+        )
+    return sort
+
+
+def _not_found(kudos_id: int) -> NotFoundError:
+    """The error for a kudos that does not exist, or is not the caller's."""
+    return NotFoundError("Kudos not found.", resource_type="Kudos", resource_id=kudos_id)
+
+
 def _quote(text: str) -> str:
     """Quote every line of a text for Discord, so none reads as the surrounding message."""
     return "\n".join(f"> {line}" for line in text.splitlines())
 
 
 class KudosService:
-    """Leave, change, hide, report and read the kudos members leave each other."""
+    """Leave, rewrite, withdraw, report and read the kudos members leave each other."""
 
     def __init__(
         self,
@@ -89,35 +119,59 @@ class KudosService:
             return []
         return self.games.find_shared_played(giver_id, receiver_id, now_utc())
 
-    def board(self, receiver_id: str, viewer_id: str, page: int, per_page: int) -> Pagination:
-        """A member's kudos, newest first: the hidden ones for themselves only.
+    def received(
+        self, receiver_id: str, viewer_id: str, listing: KudosListing, can_moderate: bool
+    ) -> Pagination:
+        """A member's kudos: private, read by the member themselves or a moderator.
 
         Args:
             receiver_id: The member.
             viewer_id: Who reads them.
-            page: Page number (1-based).
-            per_page: Items per page.
+            listing: Order and page.
+            can_moderate: Whether the viewer holds ``moderation.manage``.
 
         Returns:
-            Pagination of kudos, the giver and game loaded.
+            Pagination of kudos, the giver, receiver and game loaded.
 
         Raises:
             NotFoundError: If the member does not exist.
+            UnauthorizedError: If the viewer is someone else (``KUDOS_PRIVATE``).
+            ValidationError: If the order is unknown (``INVALID_SORT``).
         """
         self.users.get_by_id_or_404(receiver_id)
-        return self.repo.received(receiver_id, page, per_page, hidden=viewer_id == receiver_id)
+        if viewer_id != receiver_id and not can_moderate:
+            raise UnauthorizedError(
+                "A member's kudos are theirs to read.", code="KUDOS_PRIVATE", action="kudos"
+            )
+        sort = _checked_sort(listing.sort)
+        return self.repo.received(receiver_id, sort, listing.page, listing.per_page)
 
-    def summary(self, receiver_id: str) -> dict:
-        """How many kudos a member has.
+    def sent(self, giver_id: str, listing: KudosListing) -> Pagination:
+        """The kudos a member left, to rewrite or withdraw them.
+
+        Args:
+            giver_id: The member.
+            listing: Order and page.
+
+        Returns:
+            Pagination of kudos, the giver, receiver and game loaded.
+
+        Raises:
+            ValidationError: If the order is unknown (``INVALID_SORT``).
+        """
+        sort = _checked_sort(listing.sort)
+        return self.repo.sent(giver_id, sort, listing.page, listing.per_page)
+
+    def count(self, receiver_id: str) -> int:
+        """How many kudos a member has (the only figure the other members see).
 
         Args:
             receiver_id: The member.
 
         Returns:
-            ``{"count", "with_message"}`` (messages they hid are not counted).
+            The count.
         """
-        total, with_message = self.repo.count_received(receiver_id)
-        return {"count": total, "with_message": with_message}
+        return self.repo.count_received(receiver_id)
 
     def given(self, giver_id: str, receiver_id: str) -> list[Kudos]:
         """The kudos one member already left another.
@@ -203,6 +257,8 @@ class KudosService:
     def update(self, kudos_id: int, giver_id: str, message: str | None) -> Kudos:
         """Rewrite the message of a kudos one left (its game stays).
 
+        The message it replaces goes to the application log, for moderation.
+
         Args:
             kudos_id: The kudos.
             giver_id: Who asks: only its giver may.
@@ -217,13 +273,19 @@ class KudosService:
             RateLimitedError: If the giver wrote kudos too often.
         """
         kudos = self._own(kudos_id, giver_id)
-        kudos.message = _clean_message(message)
+        cleaned = _clean_message(message)
+        if cleaned == kudos.message:
+            return kudos
         self.rate_limits.hit(KUDOS_LIMIT, giver_id)
+        previous, kudos.message = kudos.message, cleaned
         db.session.commit()
+        logger.info("Kudos %s rewritten by its giver; it read: %r", kudos_id, previous)
         return kudos
 
     def withdraw(self, kudos_id: int, actor_id: str, *, can_moderate: bool = False) -> None:
         """Delete a kudos: its giver withdraws it, or a moderator removes it.
+
+        Its message goes to the application log, for moderation.
 
         Args:
             kudos_id: The kudos.
@@ -235,33 +297,15 @@ class KudosService:
         """
         kudos = self._get(kudos_id)
         if kudos.giver_id != actor_id and not can_moderate:
-            raise NotFoundError("Kudos not found.", resource_type="Kudos", resource_id=kudos_id)
+            raise _not_found(kudos_id)
+        message = kudos.message
         self.repo.delete(kudos)
         db.session.commit()
-        if kudos.giver_id != actor_id:
-            logger.info("Kudos %s removed by a moderator", kudos_id)
-
-    def set_hidden(self, kudos_id: int, receiver_id: str, hidden: bool) -> Kudos:
-        """Hide a kudos from one's profile, or show it again (the thumb still counts).
-
-        Args:
-            kudos_id: The kudos.
-            receiver_id: Who asks: only its receiver may.
-            hidden: Whether it is hidden.
-
-        Returns:
-            The kudos.
-
-        Raises:
-            NotFoundError: If it does not exist or is not theirs.
-        """
-        kudos = self._received(kudos_id, receiver_id)
-        kudos.hidden_at = now_utc() if hidden else None
-        db.session.commit()
-        return kudos
+        who = "its giver" if kudos.giver_id == actor_id else "a moderator"
+        logger.info("Kudos %s removed by %s; it read: %r", kudos_id, who, message)
 
     def report(self, kudos_id: int, receiver_id: str, reason: str | None) -> Kudos:
-        """Report a kudos to the admins (its receiver only); it is hidden at once.
+        """Report a kudos to the admins (its receiver only); its message is hidden from them.
 
         Args:
             kudos_id: The kudos.
@@ -327,19 +371,19 @@ class KudosService:
     def _get(self, kudos_id: int) -> Kudos:
         kudos = self.repo.get_by_id(kudos_id)
         if kudos is None:
-            raise NotFoundError("Kudos not found.", resource_type="Kudos", resource_id=kudos_id)
+            raise _not_found(kudos_id)
         return kudos
 
     def _own(self, kudos_id: int, giver_id: str) -> Kudos:
         kudos = self._get(kudos_id)
         if kudos.giver_id != giver_id:
-            raise NotFoundError("Kudos not found.", resource_type="Kudos", resource_id=kudos_id)
+            raise _not_found(kudos_id)
         return kudos
 
     def _received(self, kudos_id: int, receiver_id: str) -> Kudos:
         kudos = self._get(kudos_id)
         if kudos.receiver_id != receiver_id:
-            raise NotFoundError("Kudos not found.", resource_type="Kudos", resource_id=kudos_id)
+            raise _not_found(kudos_id)
         return kudos
 
     @staticmethod

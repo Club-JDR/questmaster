@@ -67,28 +67,25 @@ function profile(overrides: Partial<Profile> = {}): Profile {
     },
     games: { player: [], gm: [] },
     badges: [{ name: "Fidèle", icon: "/b.webp", quantity: 2 }],
-    kudos: {
-      count: 1,
-      with_message: 1,
-      latest: [
-        {
-          id: 7,
-          giver: person("2", "Yanis"),
-          receiver_id: "3",
-          game: GAME,
-          message: "Merci !",
-          created_at: "2026-11-26T21:30:00+00:00",
-          hidden: false,
-          reported: false,
-        },
-      ],
-    },
+    kudos: { count: 2 },
     stats: stats(),
     together: { games: 1, sessions: 3, shared_games: [GAME], given: [] },
     can_moderate: false,
     ...overrides,
   };
 }
+
+const OTHER_GAME = { id: 43, name: "Aliens", slug: "aliens" };
+const kudos = (id: number, giver: string, receiver: string, game = GAME): Schemas["Kudos"] => ({
+  id,
+  giver: person(giver, giver === "1" ? "Lou" : "Yanis"),
+  receiver: person(receiver, receiver === "1" ? "Lou" : "Camille"),
+  game,
+  message: `Merci n°${id} !`,
+  created_at: "2026-11-26T21:30:00+00:00",
+  reported: false,
+});
+const page = (items: Schemas["Kudos"][]) => ({ items, total: items.length, page: 1, per_page: 20, pages: 1 });
 
 let answer: Profile = profile();
 
@@ -182,19 +179,46 @@ describe("ProfilePage", () => {
     wrapper.unmount();
   });
 
-  it("switches sections through ?onglet= and hides a kudos on one's own profile", async () => {
+  it("keeps another member's kudos private: their count only", async () => {
+    const { wrapper } = await mountAt("/membres/3/?onglet=remerciements");
+
+    expect(wrapper.get("#remerciements").text()).toContain("2 pouces reçus");
+    expect(wrapper.text()).toContain("Les remerciements sont privés : seul·e Camille peut les lire.");
+    expect(apiGet).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+
+  it("lists one's received kudos grouped by game, then the sent ones to rewrite", async () => {
     answer = profile({ user: { ...person("1", "Lou"), is_gm: true }, together: null });
+    apiGet.mockImplementation(async (path: string) => {
+      if (path === "/users/{userId}/profile/") return answer;
+      if (path === "/users/{userId}/kudos/") return page([kudos(8, "2", "1", OTHER_GAME), kudos(7, "2", "1")]);
+      if (path === "/users/me/kudos/sent/") return page([kudos(9, "1", "3")]);
+      throw new Error(`unexpected ${path}`);
+    });
     apiSend.mockResolvedValue({});
     const { wrapper, router } = await mountAt("/profil/");
 
     await router.push("/profil/?onglet=remerciements");
     await flushPromises();
-    expect(wrapper.get("h2#profile-kudos").text()).toContain("Remerciements");
-    await wrapper.get('button[aria-label="Masquer le message de Yanis"]').trigger("click");
+    expect(apiGet).toHaveBeenCalledWith("/users/{userId}/kudos/", { userId: "1" }, { sort: "date", page: 1, per_page: 20 });
+    await wrapper.get("select").setValue("game");
+    await flushPromises();
+    expect(apiGet).toHaveBeenCalledWith("/users/{userId}/kudos/", { userId: "1" }, { sort: "game", page: 1, per_page: 20 });
+    expect(wrapper.findAll("#remerciements h3").map((h) => h.text())).toEqual(["Aliens", "La Nuit des Langoliers"]);
+
+    await router.push("/profil/?onglet=remerciements&liste=envoyes");
+    await flushPromises();
+    expect(apiGet).toHaveBeenCalledWith("/users/me/kudos/sent/", {}, { sort: "game", page: 1, per_page: 20 });
+    expect(wrapper.get('a[aria-current="page"].tab').text()).toBe("Envoyés");
+    await wrapper.get('button[aria-label="Modifier le pouce laissé à Camille pour La Nuit des Langoliers"]').trigger("click");
+    const rewrite = wrapper.findAll("#remerciements form").find((form) => form.text().includes("Enregistrer"))!;
+    await rewrite.get("textarea").setValue("Merci encore");
+    await rewrite.trigger("submit");
     await flushPromises();
 
-    expect(apiSend).toHaveBeenCalledWith("post", "/kudos/{kudosId}/hide/", { kudosId: 7 });
-    expect(wrapper.get('[role="status"]').text()).toBe("Message masqué de votre profil.");
+    expect(apiSend).toHaveBeenCalledWith("patch", "/kudos/{kudosId}/", { kudosId: 9 }, { message: "Merci encore" });
+    expect(wrapper.get('[role="status"]').text()).toBe("Pouce modifié.");
     wrapper.unmount();
   });
 

@@ -120,6 +120,13 @@ components:
       description: Game id (the raw editor addresses games by id, their slug being editable)
       schema:
         type: integer
+    KudosSort:
+      in: query
+      name: sort
+      description: >-
+        `date` (newest first), `game` (by name) or `member` (the other member, by name);
+        else 400 `INVALID_SORT`
+      schema: {type: string, enum: [date, game, member], default: date}
     Page:
       in: query
       name: page
@@ -3473,15 +3480,16 @@ components:
       type: object
       description: >-
         A thumbs-up a table-mate left a member for a game played together, maybe with a
-        plain-text message. `hidden`/`reported`: the receiver hid or reported it.
-      required: [id, giver, receiver_id, game, message, created_at, hidden, reported]
+        plain-text message. Private: read by its receiver (and a moderator) and its giver.
+        `reported`: the receiver reported it (always false to the giver).
+      required: [id, giver, receiver, game, message, created_at, reported]
       properties:
         id:
           type: integer
         giver:
           $ref: "#/components/schemas/PublicUser"
-        receiver_id:
-          type: string
+        receiver:
+          $ref: "#/components/schemas/PublicUser"
         game:
           description: Null once the game is deleted
           oneOf:
@@ -3492,18 +3500,15 @@ components:
         created_at:
           type: string
           format: date-time
-        hidden:
-          type: boolean
         reported:
           type: boolean
       example:
         id: 7
         giver: {id: "123456789012345678", name: Alice, avatar: /static/img/avatar.webp}
-        receiver_id: "234567890123456789"
+        receiver: {id: "234567890123456789", name: Jadow, avatar: /static/img/avatar.webp}
         game: {id: 42, name: La Nuit des Masques, slug: la-nuit-des-masques-notsag}
         message: Merci pour cette soirée !
         created_at: "2026-11-26T21:30:00+00:00"
-        hidden: false
         reported: false
 
     KudosInput:
@@ -3638,18 +3643,11 @@ components:
             $ref: "#/components/schemas/UserBadge"
         kudos:
           type: object
-          required: [count, with_message, latest]
+          description: Kudos are private; everyone sees how many a member has
+          required: [count]
           properties:
             count:
               type: integer
-            with_message:
-              type: integer
-              description: Kudos with a message the member did not hide
-            latest:
-              type: array
-              description: The 5 latest (hidden ones for the member only)
-              items:
-                $ref: "#/components/schemas/Kudos"
         stats:
           $ref: "#/components/schemas/DashboardStats"
         together:
@@ -3673,7 +3671,7 @@ components:
                 $ref: "#/components/schemas/Kudos"
         can_moderate:
           type: boolean
-          description: The viewer may delete any kudos (`moderation.manage`)
+          description: The viewer may read and delete any member's kudos (`moderation.manage`)
       example:
         user: {id: "234567890123456789", name: Jadow, avatar: /static/img/avatar.webp, is_gm: true}
         former: false
@@ -3685,7 +3683,7 @@ components:
           availability: null
         games: {player: [], gm: []}
         badges: [{name: Joueur·euse de one-shot, icon: /static/img/trophies/oneshot.webp, quantity: 12}]
-        kudos: {count: 0, with_message: 0, latest: []}
+        kudos: {count: 0}
         stats:
           period: {key: all, description: depuis le début, bucket: year, start: null, end: null}
           since: null
@@ -5578,8 +5576,10 @@ paths:
 
   /users/{userId}/kudos/:
     get:
-      summary: A member's kudos, newest first
-      description: The ones they hid are listed to themselves only.
+      summary: The kudos a member received
+      description: >-
+        Private: the member themselves, or a moderator (`moderation.manage`); anyone else
+        gets 403 `KUDOS_PRIVATE`.
       tags: [Users]
       parameters:
         - in: path
@@ -5587,6 +5587,7 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: "#/components/parameters/KudosSort"
         - in: query
           name: page
           schema:
@@ -5609,6 +5610,10 @@ paths:
                         type: array
                         items:
                           $ref: "#/components/schemas/Kudos"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
     post:
@@ -5701,57 +5706,11 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
-  /kudos/{kudosId}/hide/:
-    post:
-      summary: Hide a kudos from my profile (the thumb still counts)
-      description: Refused while an admin views the site as the member (403 `VIEWING_AS`).
-      tags: [Users]
-      parameters:
-        - in: path
-          name: kudosId
-          required: true
-          schema:
-            type: integer
-      responses:
-        "200":
-          description: The kudos
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Kudos"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-
-  /kudos/{kudosId}/show/:
-    post:
-      summary: Show a kudos I hid on my profile again
-      description: Refused while an admin views the site as the member (403 `VIEWING_AS`).
-      tags: [Users]
-      parameters:
-        - in: path
-          name: kudosId
-          required: true
-          schema:
-            type: integer
-      responses:
-        "200":
-          description: The kudos
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Kudos"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-
   /kudos/{kudosId}/report/:
     post:
       summary: Report a kudos I received to the admins
       description: >-
-        Posted to the admins' Discord channel; the kudos is hidden at once. Refused while an
+        Posted to the admins' Discord channel; its message is hidden from me at once. Refused while an
         admin views the site as the member (403 `VIEWING_AS`).
       tags: [Users]
       parameters:
@@ -5797,6 +5756,38 @@ paths:
           description: Dismissed
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /users/me/kudos/sent/:
+    get:
+      summary: The kudos I left, to rewrite or withdraw them
+      description: Their `reported` is always false.
+      tags: [Users]
+      parameters:
+        - $ref: "#/components/parameters/KudosSort"
+        - in: query
+          name: page
+          schema:
+            type: integer
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Paginated kudos
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Kudos"
+        "400":
+          $ref: "#/components/responses/BadRequest"
 
   /users/me/kudos/unseen/:
     get:

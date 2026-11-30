@@ -9,9 +9,10 @@ from core.models.base import SerializableMixin
 class Kudos(db.Model, SerializableMixin):
     """A thumbs-up a member leaves another for a game they played together.
 
-    One per giver, receiver and game. The receiver sees it once as a toast
-    (``seen_at``), may hide it from their profile (``hidden_at``) or report it
-    to the moderators (``reported_at``, hidden at the same time).
+    One per giver, receiver and game. Private: only its receiver (and the
+    moderators) and its giver read it. The receiver sees it once as a toast
+    (``seen_at``) and may report it to the moderators (``reported_at``), which
+    hides its message from them (``hidden_at``).
 
     Attributes:
         id: Primary key.
@@ -21,7 +22,7 @@ class Kudos(db.Model, SerializableMixin):
         message: Optional plain text.
         created_at: When it was left.
         seen_at: When the receiver dismissed its toast.
-        hidden_at: When the receiver hid it from their profile.
+        hidden_at: When a report hid its message from the receiver.
         reported_at: When the receiver reported it.
     """
 

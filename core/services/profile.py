@@ -1,14 +1,13 @@
 """A member's profile: what the dashboard shows of them, for the other members to see.
 
 Interests (systems, ambiences, VTTs; the availability for the member only), the
-games they play and run, their badges, kudos, statistics and network. Members
+games they play and run, their badges, how many kudos, statistics and network. Members
 only: the API serves it behind a login.
 """
 
 from config.constants import (
     GAME_STATUS_CLOSED,
     GAME_STATUS_OPEN,
-    PROFILE_KUDOS_LATEST,
     SYSTEM_INTEREST_ROLE_GM,
     SYSTEM_INTEREST_ROLE_PLAYER,
 )
@@ -50,7 +49,7 @@ class ProfileService:
         Returns:
             Dict with ``user`` (the ``User``), ``former``, ``interests``,
             ``games`` (``player``/``gm`` lists of ``Game``), ``badges``,
-            ``kudos`` (``count``, ``with_message``, ``latest`` ``Kudos``),
+            ``kudos_count`` (their content is private),
             ``stats`` (the dashboard's, network included) and ``together``
             (None for oneself, else what the viewer shares with the member).
 
@@ -60,7 +59,6 @@ class ProfileService:
         """
         user = self.users.get_by_id_or_404(user_id)
         own = viewer_id == user_id
-        latest = self.kudos.board(user_id, viewer_id, 1, PROFILE_KUDOS_LATEST).items
         return {
             "user": user,
             "former": user.not_player_as_of is not None,
@@ -69,7 +67,7 @@ class ProfileService:
             "badges": sorted(
                 self.trophies.get_user_badges(user_id), key=lambda badge: badge["name"]
             ),
-            "kudos": {**self.kudos.summary(user_id), "latest": latest},
+            "kudos_count": self.kudos.count(user_id),
             "stats": self.stats.get_member_stats(user_id, period),
             "together": None if own else self._together(viewer_id, user_id),
         }

@@ -1,10 +1,27 @@
 """Kudos repository: the thumbs-up members leave each other."""
 
 from sqlalchemy import func
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import Query, joinedload
 
-from core.models import Kudos
+from core.models import Game, Kudos, User
 from core.repositories.base import BaseRepository, Pagination, paginate_query
+
+
+def _ordered(query: Query, sort: str, other_id) -> Query:
+    """Order a kudos list by date (newest first), game name or the other member's name.
+
+    By game or member, the kudos of one game or member follow each other (ties
+    broken by id, so two games of the same name stay apart), newest first; the
+    kudos of a deleted game come last.
+    """
+    newest = (Kudos.created_at.desc(), Kudos.id.desc())
+    if sort == "game":
+        query = query.outerjoin(Game, Game.id == Kudos.game_id)
+        return query.order_by(Game.name.asc().nulls_last(), Game.id, *newest)
+    if sort == "member":
+        query = query.join(User, User.id == other_id)
+        return query.order_by(func.lower(User.name), User.id, *newest)
+    return query.order_by(*newest)
 
 
 class KudosRepository(BaseRepository[Kudos]):
@@ -13,7 +30,9 @@ class KudosRepository(BaseRepository[Kudos]):
     model_class = Kudos
 
     def _with_people(self):
-        return self.session.query(Kudos).options(joinedload(Kudos.giver), joinedload(Kudos.game))
+        return self.session.query(Kudos).options(
+            joinedload(Kudos.giver), joinedload(Kudos.receiver), joinedload(Kudos.game)
+        )
 
     def find(self, giver_id: str, receiver_id: str, game_id: int) -> Kudos | None:
         """The kudos a giver left a member for a game, if any.
@@ -32,41 +51,50 @@ class KudosRepository(BaseRepository[Kudos]):
             .first()
         )
 
-    def received(self, receiver_id: str, page: int, per_page: int, *, hidden: bool) -> Pagination:
-        """A member's kudos, newest first.
+    def received(self, receiver_id: str, sort: str, page: int, per_page: int) -> Pagination:
+        """A member's kudos, in the order asked.
 
         Args:
             receiver_id: The member.
+            sort: ``date`` (newest first), ``game`` or ``member`` (the giver), by name.
             page: Page number (1-based).
             per_page: Items per page.
-            hidden: Whether the ones they hid are included.
 
         Returns:
-            Pagination of kudos, the giver and game loaded.
+            Pagination of kudos, the giver, receiver and game loaded.
         """
         query = self._with_people().filter(Kudos.receiver_id == receiver_id)
-        if not hidden:
-            query = query.filter(Kudos.hidden_at.is_(None))
-        return paginate_query(query.order_by(Kudos.created_at.desc()), page, per_page)
+        return paginate_query(_ordered(query, sort, Kudos.giver_id), page, per_page)
 
-    def count_received(self, receiver_id: str) -> tuple[int, int]:
-        """How many kudos a member has, and how many carry a message they did not hide.
+    def sent(self, giver_id: str, sort: str, page: int, per_page: int) -> Pagination:
+        """The kudos a member left, in the order asked.
+
+        Args:
+            giver_id: The member.
+            sort: ``date`` (newest first), ``game`` or ``member`` (the receiver), by name.
+            page: Page number (1-based).
+            per_page: Items per page.
+
+        Returns:
+            Pagination of kudos, the giver, receiver and game loaded.
+        """
+        query = self._with_people().filter(Kudos.giver_id == giver_id)
+        return paginate_query(_ordered(query, sort, Kudos.receiver_id), page, per_page)
+
+    def count_received(self, receiver_id: str) -> int:
+        """How many kudos a member has.
 
         Args:
             receiver_id: The member.
 
         Returns:
-            ``(total, with_message)``.
+            The count.
         """
-        with_message = func.count(Kudos.id).filter(
-            Kudos.message.isnot(None), Kudos.message != "", Kudos.hidden_at.is_(None)
-        )
-        total, shown = (
-            self.session.query(func.count(Kudos.id), with_message)
+        return (
+            self.session.query(func.count(Kudos.id))
             .filter(Kudos.receiver_id == receiver_id)
-            .one()
+            .scalar()
         )
-        return total, shown
 
     def given(self, giver_id: str, receiver_id: str) -> list[Kudos]:
         """The kudos one member left another.

@@ -1,4 +1,5 @@
-"""The profile and kudos endpoints: /users/<id>/profile/, /users/<id>/kudos/, /kudos/<id>/."""
+"""The profile and kudos endpoints: /users/<id>/profile/, /users/<id>/kudos/,
+/users/me/kudos/sent/, /kudos/<id>/."""
 
 from datetime import datetime, timedelta
 from unittest.mock import patch
@@ -58,7 +59,7 @@ class TestProfile:
             "name": shared_game.name,
             "slug": shared_game.slug,
         } in data["together"]["shared_games"]
-        assert data["kudos"] == {"count": 0, "with_message": 0, "latest": []}
+        assert data["kudos"] == {"count": 0}
         assert TEST_REGULAR_USER_ID in [link["id"] for link in data["stats"]["network"]["links"]]
 
     def test_own_profile_has_the_availability(
@@ -119,19 +120,53 @@ class TestKudos:
         )
         assert missing.status_code == 400
 
-    def test_the_board_hides_what_the_receiver_hid(
-        self, api_client, shared_game, auth_headers_user, auth_headers_gm, mock_discord_lookups
+    def test_received_kudos_are_private_and_the_profile_shows_their_count(
+        self,
+        api_client,
+        shared_game,
+        auth_headers_user,
+        auth_headers_gm,
+        auth_headers_admin,
+        mock_discord_lookups,
     ):
         kudos = self._give(api_client, auth_headers_user, shared_game).get_json()
-        board = f"/api/v1/users/{TEST_GM_USER_ID}/kudos/"
+        received = f"/api/v1/users/{TEST_GM_USER_ID}/kudos/"
 
-        hidden = api_client.post(f"/api/v1/kudos/{kudos['id']}/hide/", headers=auth_headers_gm)
+        mine = api_client.get(f"{received}?sort=game", headers=auth_headers_gm).get_json()
+        assert [k["id"] for k in mine["items"]] == [kudos["id"]]
+        assert mine["items"][0]["receiver"]["id"] == TEST_GM_USER_ID
+        not_theirs = api_client.get(received, headers=auth_headers_user)
+        assert (not_theirs.status_code, not_theirs.get_json()["code"]) == (403, "KUDOS_PRIVATE")
+        moderator = api_client.get(received, headers=auth_headers_admin)
+        assert moderator.get_json()["total"] == 1
+        unknown = api_client.get(f"{received}?sort=nope", headers=auth_headers_gm)
+        assert (unknown.status_code, unknown.get_json()["code"]) == (400, "INVALID_SORT")
+        profile = api_client.get(
+            f"/api/v1/users/{TEST_GM_USER_ID}/profile/", headers=auth_headers_user
+        ).get_json()
+        assert profile["kudos"] == {"count": 1}
 
-        assert hidden.get_json()["hidden"] is True
-        assert api_client.get(board, headers=auth_headers_user).get_json()["total"] == 0
-        assert api_client.get(board, headers=auth_headers_gm).get_json()["total"] == 1
-        not_mine = api_client.post(f"/api/v1/kudos/{kudos['id']}/show/", headers=auth_headers_user)
-        assert not_mine.status_code == 404
+    @patch("qm.api.profiles.kudos_service.discord")
+    def test_the_giver_lists_what_they_sent_never_whether_it_was_reported(
+        self,
+        discord,
+        api_client,
+        shared_game,
+        auth_headers_user,
+        auth_headers_gm,
+        mock_discord_lookups,
+    ):
+        kudos = self._give(api_client, auth_headers_user, shared_game).get_json()
+        api_client.post(f"/api/v1/kudos/{kudos['id']}/report/", json={}, headers=auth_headers_gm)
+
+        sent = api_client.get(
+            "/api/v1/users/me/kudos/sent/?sort=member", headers=auth_headers_user
+        ).get_json()
+
+        assert [(k["id"], k["reported"]) for k in sent["items"]] == [(kudos["id"], False)]
+        assert sent["items"][0]["receiver"]["id"] == TEST_GM_USER_ID
+        empty = api_client.get("/api/v1/users/me/kudos/sent/", headers=auth_headers_gm)
+        assert empty.get_json()["total"] == 0
 
     def test_the_giver_rewrites_and_withdraws_it(
         self, api_client, shared_game, auth_headers_user, auth_headers_gm, mock_discord_lookups
@@ -179,8 +214,6 @@ class TestKudos:
             ("post", f"/api/v1/users/{TEST_REGULAR_USER_ID}/kudos/", as_gm, {"game_id": 1}),
             ("patch", url, as_user, {"message": "Réécrit"}),
             ("delete", url, as_user, None),
-            ("post", f"{url}hide/", as_gm, None),
-            ("post", f"{url}show/", as_gm, None),
             ("post", f"{url}report/", as_gm, {}),
         ]
 
@@ -189,9 +222,7 @@ class TestKudos:
                 path, json=body, headers={"Authorization": f"Bearer {token}"}
             )
             assert (response.status_code, response.get_json()["code"]) == (403, "VIEWING_AS")
-        board = api_client.get(
-            f"/api/v1/users/{TEST_GM_USER_ID}/kudos/", headers=auth_headers_user
-        )
-        assert [(k["message"], k["hidden"]) for k in board.get_json()["items"]] == [
+        sent = api_client.get("/api/v1/users/me/kudos/sent/", headers=auth_headers_user)
+        assert [(k["message"], k["reported"]) for k in sent.get_json()["items"]] == [
             ("Merci !", False)
         ]

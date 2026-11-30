@@ -88,9 +88,12 @@ function edit(kudos: Schemas["Kudos"]): void {
   dialogOpen.value = true;
 }
 
+/** Bumped after each kudos write: the kudos list on show is read again. */
+const revision = ref(0);
 async function changed(message: string): Promise<void> {
   failure.value = "";
   status.value = "";
+  revision.value += 1;
   await page.refresh();
   status.value = message;
 }
@@ -188,9 +191,10 @@ async function withdraw(kudos: Schemas["Kudos"]): Promise<void> {
             v-else-if="section === 'remerciements'"
             :member-id="profile.user.id"
             :name="profile.user.name"
-            :summary="profile.kudos"
+            :count="profile.kudos.count"
             :own="own"
             :can-moderate="profile.can_moderate"
+            :revision="revision"
             @changed="changed"
           />
           <ProfileBadges v-else-if="section === 'badges'" :badges="profile.badges" :own="own" />

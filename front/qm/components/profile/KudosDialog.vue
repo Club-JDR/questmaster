@@ -91,7 +91,8 @@ async function submit(): Promise<void> {
         ></textarea>
         <span class="flex justify-between gap-3 mt-1 text-xs text-base-content/70">
           <span id="kudos-message-help">
-            Visible des membres sur le profil de {{ name }}, qui peut le masquer. Texte simple.
+            Lu seulement par {{ name }} (et les modérateurs). Texte simple.
+            <template v-if="editing">Le message d'origine reste conservé pour la modération.</template>
           </span>
           <span id="kudos-message-count" class="shrink-0">{{ count }}</span>
         </span>

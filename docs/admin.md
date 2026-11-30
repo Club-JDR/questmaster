@@ -111,7 +111,7 @@ individual capabilities (RBAC grants) cannot start one, no matter what they're g
 - **While it lasts**, each refresh (every 15 minutes at most) checks the *admin* is still an
   admin and a player; otherwise the view-as session is revoked (`NOT_AN_ADMIN`).
   Kudos are the one thing an admin cannot write as the member (leave, rewrite, withdraw,
-  hide, show, report: 403 `VIEWING_AS`), since they would read as the member's own words;
+  report: 403 `VIEWING_AS`), since they would read as the member's own words;
   dismissing their toasts is accepted but not recorded.
 - **Logging out** while impersonating ends the whole session (`POST /api/v1/auth/logout/`),
   rather than restoring the admin.
@@ -131,6 +131,15 @@ impersonation shows a "via *{admin}*" badge next to the acting user.
 Implemented in `UserService.validate_impersonation_target` (validation only — target exists,
 no self-impersonation) and `ApiAuthService.start_impersonation`/`stop_impersonation` (the
 session swap); the front's side is `ViewAsButton.vue` and `ViewAsBanner.vue`.
+
+## Kudos Moderation
+
+Kudos are private: a member's profile shows the others how many they received, never the
+messages. Holders of `moderation.manage` read any member's received kudos on their profile
+(**Remerciements** section) and may delete one. A member's report posts the message to the
+admins' Discord channel. When a giver rewrites or withdraws a kudos, the message it had is
+kept in the **Journaux applicatifs**: search the logger `core.services.kudos` for
+"Kudos {id} rewritten" or "removed".
 
 ## Channel Categories
 

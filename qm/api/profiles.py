@@ -1,7 +1,8 @@
 """Member profiles and their kudos (members only).
 
 A profile is what the dashboard shows of a member, for the others to see;
-kudos are the thumbs-up, maybe with a message, table-mates leave each other.
+kudos are the thumbs-up, maybe with a message, table-mates leave each other:
+private, the other members only see how many a member has.
 """
 
 from functools import wraps
@@ -10,7 +11,7 @@ from flask import Blueprint, g, jsonify, request
 
 from core.exceptions import UnauthorizedError
 from core.models import Kudos
-from core.services.kudos import KudosService
+from core.services.kudos import KudosListing, KudosService
 from core.services.profile import ProfileService
 from qm.api.auth import api_login_required, load_current_user
 from qm.api.games import game_card
@@ -35,25 +36,32 @@ def _game_ref(game) -> dict | None:
     return {"id": game.id, "name": game.name, "slug": game.slug} if game else None
 
 
-def kudos_json(kudos: Kudos) -> dict:
+def kudos_json(kudos: Kudos, *, to_giver: bool = False) -> dict:
     """Serialize one kudos (the ``Kudos`` schema).
 
     Args:
-        kudos: The kudos, its giver and game loaded.
+        kudos: The kudos, its giver, receiver and game loaded.
+        to_giver: Whether its giver reads it: whether the receiver reported it is
+            theirs and the moderators' to know, ``reported`` stays false.
 
     Returns:
-        Its id, giver (public user), game, message, date and visibility flags.
+        Its id, giver and receiver (public users), game, message, date and report flag.
     """
     return {
         "id": kudos.id,
         "giver": kudos.giver.to_public_dict(),
-        "receiver_id": kudos.receiver_id,
+        "receiver": kudos.receiver.to_public_dict(),
         "game": _game_ref(kudos.game),
         "message": kudos.message,
         "created_at": kudos.created_at.isoformat(),
-        "hidden": kudos.hidden_at is not None,
-        "reported": kudos.reported_at is not None,
+        "reported": kudos.reported_at is not None and not to_giver,
     }
+
+
+def _listing() -> KudosListing:
+    """The order (``?sort=``) and page of a kudos list."""
+    page, per_page = parse_pagination_args()
+    return KudosListing(sort=request.args.get("sort") or "date", page=page, per_page=per_page)
 
 
 def _viewing_as() -> bool:
@@ -110,18 +118,14 @@ def get_profile(user_id):
                 for role, games in profile["games"].items()
             },
             "badges": profile["badges"],
-            "kudos": {
-                "count": profile["kudos"]["count"],
-                "with_message": profile["kudos"]["with_message"],
-                "latest": [kudos_json(k) for k in profile["kudos"]["latest"]],
-            },
+            "kudos": {"count": profile["kudos_count"]},
             "stats": profile["stats"],
             "together": (
                 {
                     "games": together["games"],
                     "sessions": together["sessions"],
                     "shared_games": [_game_ref(game) for game in together["shared_games"]],
-                    "given": [kudos_json(k) for k in together["given"]],
+                    "given": [kudos_json(k, to_giver=True) for k in together["given"]],
                 }
                 if together
                 else None
@@ -134,9 +138,10 @@ def get_profile(user_id):
 @profiles_bp.route("/users/<user_id>/kudos/", methods=["GET"])
 @api_login_required
 def list_kudos(user_id):
-    """List a member's kudos, newest first (the ones they hid: for themselves only).
+    """List the kudos a member received: the member themselves, or a moderator.
 
     Query parameters:
+        sort: ``date`` (newest first, default), ``game`` or ``member`` (the giver).
         page: Page number (default: 1).
         per_page: Items per page (default: 20, max: 100).
 
@@ -148,10 +153,38 @@ def list_kudos(user_id):
 
     Raises:
         NotFoundError: If the member does not exist.
+        UnauthorizedError: If the caller is someone else (``KUDOS_PRIVATE``).
+        ValidationError: If the order is unknown (``INVALID_SORT``).
     """
-    page, per_page = parse_pagination_args()
-    result = kudos_service.board(user_id, g.current_user["sub"], page, per_page)
-    return paginated_response([kudos_json(k) for k in result.items], result.total, page, per_page)
+    caller = load_current_user()
+    listing = _listing()
+    result = kudos_service.received(
+        user_id, caller.id, listing, caller.has_permission(MODERATION_PERMISSION)
+    )
+    items = [kudos_json(k) for k in result.items]
+    return paginated_response(items, result.total, listing.page, listing.per_page)
+
+
+@profiles_bp.route("/users/me/kudos/sent/", methods=["GET"])
+@api_login_required
+def list_sent_kudos():
+    """List the kudos the caller left, to rewrite or withdraw them.
+
+    Query parameters:
+        sort: ``date`` (newest first, default), ``game`` or ``member`` (the receiver).
+        page: Page number (default: 1).
+        per_page: Items per page (default: 20, max: 100).
+
+    Returns:
+        Paginated list of ``Kudos`` (``reported`` always false).
+
+    Raises:
+        ValidationError: If the order is unknown (``INVALID_SORT``).
+    """
+    listing = _listing()
+    result = kudos_service.sent(g.current_user["sub"], listing)
+    items = [kudos_json(k, to_giver=True) for k in result.items]
+    return paginated_response(items, result.total, listing.page, listing.per_page)
 
 
 @profiles_bp.route("/users/<user_id>/kudos/", methods=["POST"])
@@ -177,7 +210,7 @@ def give_kudos(user_id):
     """
     data = load_json_body(kudos_schema)
     kudos = kudos_service.give(g.current_user["sub"], user_id, data["game_id"], data["message"])
-    return jsonify(kudos_json(kudos)), 201
+    return jsonify(kudos_json(kudos, to_giver=True)), 201
 
 
 @profiles_bp.route("/kudos/<int:kudos_id>/", methods=["PATCH"])
@@ -201,7 +234,7 @@ def update_kudos(kudos_id):
     """
     data = load_json_body(kudos_update_schema)
     kudos = kudos_service.update(kudos_id, g.current_user["sub"], data["message"])
-    return jsonify(kudos_json(kudos))
+    return jsonify(kudos_json(kudos, to_giver=True))
 
 
 @profiles_bp.route("/kudos/<int:kudos_id>/", methods=["DELETE"])
@@ -227,49 +260,11 @@ def delete_kudos(kudos_id):
     return "", 204
 
 
-@profiles_bp.route("/kudos/<int:kudos_id>/hide/", methods=["POST"])
-@api_login_required
-@_not_while_viewing_as
-def hide_kudos(kudos_id):
-    """Hide a kudos from one's profile (its receiver only; the thumb still counts).
-
-    Args:
-        kudos_id: The kudos.
-
-    Returns:
-        JSON ``Kudos``.
-
-    Raises:
-        UnauthorizedError: While viewing the site as the member (``VIEWING_AS``).
-        NotFoundError: If it does not exist or is not the caller's.
-    """
-    return jsonify(kudos_json(kudos_service.set_hidden(kudos_id, g.current_user["sub"], True)))
-
-
-@profiles_bp.route("/kudos/<int:kudos_id>/show/", methods=["POST"])
-@api_login_required
-@_not_while_viewing_as
-def show_kudos(kudos_id):
-    """Show a hidden kudos on one's profile again (its receiver only).
-
-    Args:
-        kudos_id: The kudos.
-
-    Returns:
-        JSON ``Kudos``.
-
-    Raises:
-        UnauthorizedError: While viewing the site as the member (``VIEWING_AS``).
-        NotFoundError: If it does not exist or is not the caller's.
-    """
-    return jsonify(kudos_json(kudos_service.set_hidden(kudos_id, g.current_user["sub"], False)))
-
-
 @profiles_bp.route("/kudos/<int:kudos_id>/report/", methods=["POST"])
 @api_login_required
 @_not_while_viewing_as
 def report_kudos(kudos_id):
-    """Report a kudos to the admins (its receiver only); it is hidden at once.
+    """Report a kudos to the admins (its receiver only); its message is hidden from them.
 
     Body: ``{"reason"?: ...}``.
 

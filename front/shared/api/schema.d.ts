@@ -2100,12 +2100,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * A member's kudos, newest first
-         * @description The ones they hid are listed to themselves only.
+         * The kudos a member received
+         * @description Private: the member themselves, or a moderator (`moderation.manage`); anyone else gets 403 `KUDOS_PRIVATE`.
          */
         get: {
             parameters: {
                 query?: {
+                    /** @description `date` (newest first), `game` (by name) or `member` (the other member, by name); else 400 `INVALID_SORT` */
+                    sort?: components["parameters"]["KudosSort"];
                     page?: number;
                     per_page?: number;
                 };
@@ -2128,6 +2130,8 @@ export interface paths {
                         };
                     };
                 };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
             };
         };
@@ -2254,92 +2258,6 @@ export interface paths {
         };
         trace?: never;
     };
-    "/kudos/{kudosId}/hide/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Hide a kudos from my profile (the thumb still counts)
-         * @description Refused while an admin views the site as the member (403 `VIEWING_AS`).
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    kudosId: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The kudos */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Kudos"];
-                    };
-                };
-                403: components["responses"]["Forbidden"];
-                404: components["responses"]["NotFound"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/kudos/{kudosId}/show/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Show a kudos I hid on my profile again
-         * @description Refused while an admin views the site as the member (403 `VIEWING_AS`).
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    kudosId: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The kudos */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Kudos"];
-                    };
-                };
-                403: components["responses"]["Forbidden"];
-                404: components["responses"]["NotFound"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/kudos/{kudosId}/report/": {
         parameters: {
             query?: never;
@@ -2351,7 +2269,7 @@ export interface paths {
         put?: never;
         /**
          * Report a kudos I received to the admins
-         * @description Posted to the admins' Discord channel; the kudos is hidden at once. Refused while an admin views the site as the member (403 `VIEWING_AS`).
+         * @description Posted to the admins' Discord channel; its message is hidden from me at once. Refused while an admin views the site as the member (403 `VIEWING_AS`).
          */
         post: {
             parameters: {
@@ -2423,6 +2341,53 @@ export interface paths {
                 404: components["responses"]["NotFound"];
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me/kudos/sent/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The kudos I left, to rewrite or withdraw them
+         * @description Their `reported` is always false.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description `date` (newest first), `game` (by name) or `member` (the other member, by name); else 400 `INVALID_SORT` */
+                    sort?: components["parameters"]["KudosSort"];
+                    page?: number;
+                    per_page?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Paginated kudos */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaginatedResponse"] & {
+                            items?: components["schemas"]["Kudos"][];
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10212,7 +10177,7 @@ export interface components {
             slug: string;
         };
         /**
-         * @description A thumbs-up a table-mate left a member for a game played together, maybe with a plain-text message. `hidden`/`reported`: the receiver hid or reported it.
+         * @description A thumbs-up a table-mate left a member for a game played together, maybe with a plain-text message. Private: read by its receiver (and a moderator) and its giver. `reported`: the receiver reported it (always false to the giver).
          * @example {
          *       "id": 7,
          *       "giver": {
@@ -10220,7 +10185,11 @@ export interface components {
          *         "name": "Alice",
          *         "avatar": "/static/img/avatar.webp"
          *       },
-         *       "receiver_id": "234567890123456789",
+         *       "receiver": {
+         *         "id": "234567890123456789",
+         *         "name": "Jadow",
+         *         "avatar": "/static/img/avatar.webp"
+         *       },
          *       "game": {
          *         "id": 42,
          *         "name": "La Nuit des Masques",
@@ -10228,20 +10197,18 @@ export interface components {
          *       },
          *       "message": "Merci pour cette soirée !",
          *       "created_at": "2026-11-26T21:30:00+00:00",
-         *       "hidden": false,
          *       "reported": false
          *     }
          */
         Kudos: {
             id: number;
             giver: components["schemas"]["PublicUser"];
-            receiver_id: string;
+            receiver: components["schemas"]["PublicUser"];
             /** @description Null once the game is deleted */
             game: components["schemas"]["GameRef"] | null;
             message: string | null;
             /** Format: date-time */
             created_at: string;
-            hidden: boolean;
             reported: boolean;
         };
         /**
@@ -10340,9 +10307,7 @@ export interface components {
          *         }
          *       ],
          *       "kudos": {
-         *         "count": 0,
-         *         "with_message": 0,
-         *         "latest": []
+         *         "count": 0
          *       },
          *       "stats": {
          *         "period": {
@@ -10438,12 +10403,9 @@ export interface components {
                 gm: components["schemas"]["GameCard"][];
             };
             badges: components["schemas"]["UserBadge"][];
+            /** @description Kudos are private; everyone sees how many a member has */
             kudos: {
                 count: number;
-                /** @description Kudos with a message the member did not hide */
-                with_message: number;
-                /** @description The 5 latest (hidden ones for the member only) */
-                latest: components["schemas"]["Kudos"][];
             };
             stats: components["schemas"]["DashboardStats"];
             together: {
@@ -10455,7 +10417,7 @@ export interface components {
                 /** @description The kudos the viewer already left the member */
                 given: components["schemas"]["Kudos"][];
             } | null;
-            /** @description The viewer may delete any kudos (`moderation.manage`) */
+            /** @description The viewer may read and delete any member's kudos (`moderation.manage`) */
             can_moderate: boolean;
         };
         /**
@@ -11136,6 +11098,8 @@ export interface components {
         TaskId: number;
         /** @description Game id (the raw editor addresses games by id, their slug being editable) */
         GameId: number;
+        /** @description `date` (newest first), `game` (by name) or `member` (the other member, by name); else 400 `INVALID_SORT` */
+        KudosSort: "date" | "game" | "member";
         Page: number;
         PerPage: number;
         Search: string;

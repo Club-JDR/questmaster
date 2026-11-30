@@ -1,9 +1,11 @@
 /**
  * Kudos ("Remerciements"): the player thanks the GM of a game they played
  * together (`lifeGames.thanked`, one session past), from the game page to the
- * GM's profile; the GM gets it as a toast on their next page, dismisses it, and
- * hides the message from their profile. Its own project, after the others: the
- * GM's toast would cover what their scenarios click. The seed deletes the kudos.
+ * GM's profile. Kudos are private: the player sees the GM's count only; the GM
+ * gets a toast on their next page, dismisses it, and reads the kudos on their
+ * own profile, by game; the player rewrites theirs from the sent ones. Its own
+ * project, after the others: the GM's toast would cover what their scenarios
+ * click. The seed deletes the kudos.
  */
 import { expect, expectAccessible, inBrowserOf, seed, test, type Page } from "./fixtures";
 
@@ -16,11 +18,12 @@ async function status(page: Page, text: string): Promise<void> {
 }
 
 const MESSAGE = "Merci pour cette campagne, la scène du phare était incroyable !";
+const REWRITTEN = "Merci pour cette campagne, et pour le phare !";
 
 test.describe("a player thanking their GM", () => {
   test.use({ loggedIn: true });
 
-  test("leaves a thumbs-up the GM sees once, then hides", async ({ page, browser }) => {
+  test("leaves a private thumbs-up the GM reads, then rewrites it", async ({ page, browser }) => {
     const { gm, player, lifeGames } = seed();
     const game = lifeGames.thanked;
 
@@ -42,9 +45,11 @@ test.describe("a player thanking their GM", () => {
 
     await status(page, `Pouce envoyé à ${gm.name}. Merci !`);
     await expect(page.getByText(`Pouce laissé pour ${game.name}`)).toBeVisible();
+    // Private: the count only, never the message.
     await page.getByRole("navigation", { name: "Sections du profil" }).getByRole("link", { name: /Remerciements/ }).click();
     const board = page.getByRole("region", { name: "Remerciements" });
-    await expect(board.getByRole("listitem").filter({ hasText: player.name })).toContainText(MESSAGE);
+    await expect(board).toContainText(`seul·e ${gm.name} peut les lire`);
+    await expect(board).not.toContainText(MESSAGE);
 
     await inBrowserOf(browser, "gm", async (gmPage) => {
       // The toast, on whatever page comes next, until dismissed.
@@ -59,16 +64,28 @@ test.describe("a player thanking their GM", () => {
       await loaded(gmPage);
       await expect(gmPage.getByRole("region", { name: "Remerciements reçus" })).toHaveCount(0);
 
-      // Hidden from the GM's profile: still listed to them, the message gone for others.
+      // On their own profile, the received kudos, by game.
       await gmPage.goto("/profil/?onglet=remerciements");
       await loaded(gmPage);
-      await gmPage.getByRole("button", { name: `Masquer le message de ${player.name}` }).click();
-      await status(gmPage, "Message masqué de votre profil.");
-      await expect(gmPage.getByRole("button", { name: `Afficher le message de ${player.name}` })).toBeVisible();
+      const received = gmPage.getByRole("region", { name: "Remerciements" });
+      await expect(received.getByRole("listitem").filter({ hasText: player.name })).toContainText(MESSAGE);
+      await received.getByLabel("Trier").selectOption({ label: "Par annonce" });
+      await expect(received.getByRole("heading", { level: 3, name: game.name })).toBeVisible();
+      await expectAccessible(gmPage);
     });
 
-    await page.reload();
+    // The player rewrites it from the kudos they sent.
+    await page.goto("/profil/?onglet=remerciements&liste=envoyes");
     await loaded(page);
-    await expect(board.getByRole("listitem").filter({ hasText: player.name })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Envoyés" })).toHaveAttribute("aria-current", "page");
+    await page.getByRole("button", { name: `Modifier le pouce laissé à ${gm.name} pour ${game.name}` }).click();
+    const rewrite = page.getByRole("dialog", { name: "Modifier mon pouce" });
+    await expect(rewrite).toContainText("Le message d'origine reste conservé pour la modération.");
+    await rewrite.getByLabel(/Message/).fill(REWRITTEN);
+    await rewrite.getByRole("button", { name: "Enregistrer" }).click();
+    await status(page, "Pouce modifié.");
+    const sent = page.getByRole("region", { name: "Remerciements" });
+    await expect(sent.getByRole("listitem").filter({ hasText: gm.name })).toContainText(REWRITTEN);
+    await expectAccessible(page);
   });
 });

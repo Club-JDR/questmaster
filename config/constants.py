@@ -319,7 +319,7 @@ QUICK_SEARCH_OTHERS = 3
 # Member profiles and their kudos (a table-mate's thumbs-up, maybe with a message).
 KUDOS_MESSAGE_MAX_LENGTH = 280
 KUDOS_REPORT_MAX_LENGTH = 1000
-PROFILE_KUDOS_LATEST = 5  # Kudos shown on a profile before "see them all".
+KUDOS_SORTS = ("date", "game", "member")  # Orders of the received and sent lists.
 PROFILE_NETWORK_LINKS = 12  # People drawn on the profile's network graph.
 KUDOS_UNSEEN_LIMIT = 20  # Unseen kudos the toasts load at once.
 

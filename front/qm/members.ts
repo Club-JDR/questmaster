@@ -48,6 +48,20 @@ export function sectionQuery(query: LocationQuery, section: ProfileSection): Loc
   return section === "parties" ? rest : { ...rest, onglet: section };
 }
 
+/** The orders of a kudos list (the API's `sort`), worded for the select. */
+export const KUDOS_SORTS = [
+  { id: "date", label: "Les plus récents" },
+  { id: "game", label: "Par annonce" },
+  { id: "member", label: "Par membre" },
+] as const;
+export type KudosSort = (typeof KUDOS_SORTS)[number]["id"];
+
+/** The kudos lists of one's own profile (`?liste=`): received first. */
+export type KudosTab = "recus" | "envoyes";
+export function kudosTabFrom(query: LocationQuery): KudosTab {
+  return query.liste === "envoyes" ? "envoyes" : "recus";
+}
+
 /** The most characters of a kudos' message (the API checks it too). */
 export const KUDOS_MESSAGE_MAX = 280;
 

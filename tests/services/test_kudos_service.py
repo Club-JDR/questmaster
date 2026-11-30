@@ -1,5 +1,6 @@
 """Tests for KudosService: thumbs-up between members who played together."""
 
+import logging
 from datetime import datetime, timedelta
 from unittest.mock import MagicMock, patch
 
@@ -11,7 +12,7 @@ from core.exceptions import (
     UnauthorizedError,
     ValidationError,
 )
-from core.services.kudos import KudosService
+from core.services.kudos import KudosListing, KudosService
 from tests.factories import GameFactory, GameSessionFactory, UserFactory
 
 PAST = datetime(2025, 9, 1, 20, 0)
@@ -96,7 +97,7 @@ class TestGive:
         ):
             service.give(alice.id, gm.id, game.id, "encore")
 
-        assert service.summary(gm.id)["count"] == 1
+        assert service.count(gm.id) == 1
         assert service.give(bob.id, gm.id, game.id, None).id
 
     def test_refuses_a_message_too_long(self, service, table):
@@ -124,20 +125,20 @@ class TestChanges:
             service.withdraw(first.id, bob.id)
         service.withdraw(first.id, alice.id)
         service.withdraw(second.id, bob.id, can_moderate=True)
-        assert service.summary(bob.id)["count"] == 0
+        assert service.count(bob.id) == 0
 
-    def test_the_receiver_hides_it_from_others_but_not_from_themselves(self, service, table):
-        gm, alice, bob, game = table
-        kudos = service.give(alice.id, bob.id, game.id, "Top")
+    def test_a_rewritten_or_withdrawn_message_is_kept_in_the_log(self, service, table, caplog):
+        _, alice, bob, game = table
+        kudos = service.give(alice.id, bob.id, game.id, "Premier jet")
+        caplog.set_level(logging.INFO, logger="core.services.kudos")
 
-        service.set_hidden(kudos.id, bob.id, True)
+        service.update(kudos.id, alice.id, "Premier jet")
+        assert "rewritten" not in caplog.text
+        service.update(kudos.id, alice.id, "Version polie")
+        service.withdraw(kudos.id, alice.id)
 
-        assert service.board(bob.id, gm.id, 1, 10).items == []
-        assert [k.id for k in service.board(bob.id, bob.id, 1, 10).items] == [kudos.id]
-        assert service.summary(bob.id) == {"count": 1, "with_message": 0}
-        with pytest.raises(NotFoundError):
-            service.set_hidden(kudos.id, alice.id, False)
-        assert service.set_hidden(kudos.id, bob.id, False).hidden_at is None
+        assert f"Kudos {kudos.id} rewritten by its giver; it read: 'Premier jet'" in caplog.text
+        assert f"Kudos {kudos.id} removed by its giver; it read: 'Version polie'" in caplog.text
 
     def test_a_report_goes_to_the_admins_and_hides_it(self, service, table):
         _, alice, bob, game = table
@@ -161,6 +162,63 @@ class TestChanges:
 
         description = service.discord.send_embed.call_args.args[0]["description"]
         assert "> Première ligne\n> Deuxième ligne\n" in description
+
+
+class TestLists:
+    @pytest.fixture
+    def thanked(self, service, db_session, table):
+        """Bob thanked by Alice and the GM for two games; Alice thanked by Bob."""
+        gm, alice, bob, zombies = table
+        zombies.name = "Zombies"
+        aliens = _played(db_session, gm, alice, bob)
+        aliens.name = "Aliens"
+        kudos = {
+            "gm_zombies": service.give(gm.id, bob.id, zombies.id, None),
+            "alice_aliens": service.give(alice.id, bob.id, aliens.id, "Bravo"),
+            "alice_zombies": service.give(alice.id, bob.id, zombies.id, None),
+            "to_alice": service.give(bob.id, alice.id, zombies.id, None),
+        }
+        return gm, alice, bob, kudos
+
+    @staticmethod
+    def _ids(pagination):
+        return [k.id for k in pagination.items]
+
+    def test_received_kudos_are_private_save_to_moderators(self, service, thanked):
+        gm, alice, bob, kudos = thanked
+        everything = KudosListing()
+
+        assert len(service.received(bob.id, bob.id, everything, False).items) == 3
+        assert len(service.received(bob.id, gm.id, everything, True).items) == 3
+        with pytest.raises(UnauthorizedError) as error:
+            service.received(bob.id, alice.id, everything, False)
+        assert error.value.code == "KUDOS_PRIVATE"
+        assert service.count(bob.id) == 3
+
+    def test_received_by_date_game_or_giver(self, service, thanked):
+        _, _, bob, kudos = thanked
+
+        def order(sort):
+            return self._ids(service.received(bob.id, bob.id, KudosListing(sort=sort), False))
+
+        newest = [kudos["alice_zombies"].id, kudos["alice_aliens"].id, kudos["gm_zombies"].id]
+        assert order("date") == newest
+        by_game = [kudos["alice_aliens"].id, kudos["alice_zombies"].id, kudos["gm_zombies"].id]
+        assert order("game") == by_game
+        by_giver = [kudos["alice_zombies"].id, kudos["alice_aliens"].id, kudos["gm_zombies"].id]
+        assert order("member") == by_giver
+        with pytest.raises(ValidationError) as error:
+            order("popularity")
+        assert error.value.code == "INVALID_SORT"
+
+    def test_sent_by_receiver_with_pages(self, service, thanked):
+        _, alice, bob, kudos = thanked
+        assert self._ids(service.sent(alice.id, KudosListing(sort="member", per_page=1))) == [
+            kudos["alice_zombies"].id
+        ]
+        second = service.sent(alice.id, KudosListing(sort="member", page=2, per_page=1))
+        assert (self._ids(second), second.total) == ([kudos["alice_aliens"].id], 2)
+        assert self._ids(service.sent(bob.id, KudosListing(sort="game"))) == [kudos["to_alice"].id]
 
 
 class TestToasts:
