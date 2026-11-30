@@ -239,6 +239,17 @@ CATEGORY_NAME_TEMPLATES = {
 DISCORD_MESSAGE_MAX_LENGTH = 2000
 # A report goes in an embed (4096) that also says who, where and which game.
 ALERT_MESSAGE_MAX_LENGTH = 3500
+# What a report from the game page is about (its template), as the admins read it.
+ALERT_REASONS = {
+    "gm_issue": "Problème avec le MJ",
+    "absence": "Absence sans prévenir",
+    "lateness": "Retards répétés",
+    "behaviour": "Comportement inapproprié",
+    "safety": "Limite franchie, malaise",
+    "cancelled": "Session annulée ou non tenue",
+    "listing": "Annonce trompeuse ou incomplète",
+    "other": "Autre",
+}
 
 # Discord message components (buttons)
 DISCORD_COMPONENT_ACTION_ROW = 1  # Component type: action row (button container).

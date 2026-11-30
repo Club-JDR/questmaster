@@ -473,6 +473,52 @@ describe("GamePage", () => {
     expect(wrapper.text()).toContain("trop long de 12 caractères");
   });
 
+  it("reports the GM from a template, after a preview of what the admins get", async () => {
+    login({ id: PLAYER.id });
+    apiSend.mockResolvedValue(undefined);
+    const { wrapper } = await mountAt();
+
+    await wrapper.get("#alert-btn").trigger("click");
+    await button(wrapper, "Problème avec le MJ").trigger("click");
+    const textarea = wrapper.get("dialog textarea");
+    expect((textarea.element as HTMLTextAreaElement).value).toContain("Ce qui s'est passé");
+    const target = wrapper.get("dialog select");
+    expect((target.element as HTMLSelectElement).value).toBe(GM.id);
+    await textarea.setValue("Le MJ n'est pas venu.");
+    await textarea.element.closest("form")?.dispatchEvent(new Event("submit"));
+    await flushPromises();
+
+    const preview = wrapper.get("dialog section");
+    expect(preview.get("h3").text()).toBe("Signalement : Problème avec le MJ");
+    expect(preview.text()).toContain("Vous (Joueur·euse)");
+    expect(preview.text()).toContain("Notsag (MJ)");
+    expect(preview.text()).toContain("Le MJ n'est pas venu.");
+    expect(apiSend).not.toHaveBeenCalled();
+
+    await button(wrapper, "Envoyer le signalement").trigger("click");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith(
+      "post",
+      "/games/{slug}/alert/",
+      { slug: "la-nuit" },
+      { message: "Le MJ n'est pas venu.", reason: "gm_issue", target_id: GM.id, session_id: 11 },
+    );
+  });
+
+  it("offers the GM the players, not the templates about a GM", async () => {
+    login({ id: GM.id, is_gm: true });
+    const { wrapper } = await mountAt();
+
+    await wrapper.get("#alert-btn").trigger("click");
+    const labels = wrapper.findAll("dialog fieldset button").map((each) => each.text());
+    expect(labels).toContain("Joueur·euse absent·e");
+    expect(labels).not.toContain("Problème avec le MJ");
+    await button(wrapper, "Joueur·euse absent·e").trigger("click");
+    const options = wrapper.findAll("dialog select option").map((each) => each.text());
+    expect(options).toContain("Jadow (Joueur·euse)");
+    expect(options.join()).not.toContain("Notsag");
+  });
+
   it("deletes a draft and goes to the dashboard with a message", async () => {
     login({ id: GM.id, is_gm: true });
     current = gamePage({ status: "draft", discord_sync: null });

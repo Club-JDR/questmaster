@@ -174,8 +174,13 @@ test.describe("a game's life", () => {
 
     await page.getByRole("button", { name: "Signaler" }).click();
     const report = page.getByRole("dialog", { name: "Signalement" });
-    await report.getByLabel("Décrivez les faits :").fill("Un litige E2E.");
-    await report.getByRole("button", { name: "Signaler" }).click();
+    await report.getByRole("button", { name: "Joueur·euse absent·e" }).click();
+    // The only player is picked for the GM, the template starts the message.
+    await expect(report.getByLabel("Personne concernée")).toHaveValue(player.id);
+    await report.getByLabel("Décrivez les faits").fill("Un litige E2E.");
+    await report.getByRole("button", { name: "Prévisualiser" }).click();
+    await expect(report.getByRole("heading", { name: "Signalement : Joueur·euse absent·e" })).toBeFocused();
+    await report.getByRole("button", { name: "Envoyer le signalement" }).click();
     await status(page, "Signalement effectué.");
 
     // Both are sent at once, without the outbox.
@@ -186,6 +191,9 @@ test.describe("a game's life", () => {
     const alerts = state.messages.filter((message) => message.channel_id === discordChannels.admin);
     expect(JSON.stringify(alerts)).toContain("Un litige E2E.");
     expect(JSON.stringify(alerts)).toContain(channel.id);
+    const alert = alerts.at(-1)?.embeds?.[0];
+    expect(alert?.title).toBe("Signalement : Absence sans prévenir");
+    expect(alert?.fields?.find((field) => field.name === "Personne concernée")?.value).toContain(player.id);
   });
 
   test("the daily check gives a lost role back, and leaves the rest alone", async () => {
@@ -388,8 +396,9 @@ test.describe("when Discord refuses", () => {
     await openGame(page, slug);
     await page.getByRole("button", { name: "Signaler" }).click();
     const report = page.getByRole("dialog", { name: "Signalement" });
-    await report.getByLabel("Décrivez les faits :").fill("Jamais reçu.");
-    await report.getByRole("button", { name: "Signaler" }).click();
+    await report.getByLabel("Décrivez les faits").fill("Jamais reçu.");
+    await report.getByRole("button", { name: "Prévisualiser" }).click();
+    await report.getByRole("button", { name: "Envoyer le signalement" }).click();
     await expect(report.getByRole("alert")).toBeVisible();
     expect(JSON.stringify((await discordState()).messages)).not.toContain("Jamais reçu.");
   });

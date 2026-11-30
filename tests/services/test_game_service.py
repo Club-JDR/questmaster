@@ -28,7 +28,7 @@ from core.exceptions import (
 )
 from core.models import Game, GameEvent
 from core.models.trophy import UserTrophy
-from core.services.game import GameService
+from core.services.game import AlertDetails, GameService
 from core.utils.timezone import now_utc
 from tests.factories import (
     GameFactory,
@@ -1700,6 +1700,88 @@ class TestGameServiceDirectPermissions:
         assert exc_info.value.code == "MESSAGE_TOO_LONG"
         assert exc_info.value.details["overflow"] > 0
         mock_discord.send_message.assert_not_called()
+
+
+class TestSendAlert:
+    """Tests for GameService.send_alert (the game page's "Signaler")."""
+
+    @pytest.fixture
+    def table(self, db_session, sample_game, regular_user):
+        sample_game.players.append(regular_user)
+        db_session.commit()
+        return sample_game
+
+    def test_without_details_the_embed_has_no_context(self, table, mock_discord, game_service):
+        game_service.send_alert(table.slug, " Souci ", table.gm_id)
+
+        kwargs = mock_discord.send_game_embed.call_args.kwargs
+        assert kwargs["alert_message"] == "Souci"
+        assert kwargs["alert_context"] is None
+
+    def test_player_reports_the_gm_about_a_session(
+        self, db_session, table, regular_user, mock_discord, game_service
+    ):
+        session = GameSessionFactory(db_session, game_id=table.id)
+        details = AlertDetails(reason="gm_issue", target_id=table.gm_id, session_id=session.id)
+
+        game_service.send_alert(table.slug, "Absent", regular_user.id, details)
+
+        context = mock_discord.send_game_embed.call_args.kwargs["alert_context"]
+        assert context["reason"] == "Problème avec le MJ"
+        assert context["role"] == "Joueur·euse"
+        assert (context["target_id"], context["target_role"]) == (table.gm_id, "MJ")
+        assert context["session_start"] == session.start
+        assert [e.action for e in table.events] == ["alert"]
+        assert table.events[0].user_id is None
+
+    def test_gm_reports_a_player(self, table, regular_user, mock_discord, game_service):
+        details = AlertDetails(reason="absence", target_id=regular_user.id)
+
+        game_service.send_alert(table.slug, "Pas venu·e", table.gm_id, details)
+
+        context = mock_discord.send_game_embed.call_args.kwargs["alert_context"]
+        assert (context["role"], context["target_role"]) == ("MJ", "Joueur·euse")
+        assert "session_start" not in context
+
+    def test_someone_outside_the_game_is_refused(
+        self, db_session, table, mock_discord, game_service
+    ):
+        stranger = UserFactory(db_session)
+        details = AlertDetails(target_id=stranger.id)
+
+        with pytest.raises(ValidationError) as exc_info:
+            game_service.send_alert(table.slug, "x", table.gm_id, details)
+
+        assert exc_info.value.field == "target_id"
+        mock_discord.send_game_embed.assert_not_called()
+
+    def test_reporting_oneself_is_refused(self, table, mock_discord, game_service):
+        with pytest.raises(ValidationError) as exc_info:
+            game_service.send_alert(
+                table.slug, "x", table.gm_id, AlertDetails(target_id=table.gm_id)
+            )
+
+        assert exc_info.value.field == "target_id"
+
+    def test_another_games_session_is_refused(
+        self, db_session, table, default_system, mock_discord, game_service
+    ):
+        other_game = GameFactory(db_session, gm_id=table.gm_id, system_id=default_system.id)
+        other = GameSessionFactory(db_session, game_id=other_game.id)
+
+        with pytest.raises(ValidationError) as exc_info:
+            game_service.send_alert(
+                table.slug, "x", table.gm_id, AlertDetails(session_id=other.id)
+            )
+
+        assert exc_info.value.field == "session_id"
+        mock_discord.send_game_embed.assert_not_called()
+
+    def test_unknown_reason_is_refused(self, table, mock_discord, game_service):
+        with pytest.raises(ValidationError) as exc_info:
+            game_service.send_alert(table.slug, "x", table.gm_id, AlertDetails(reason="nope"))
+
+        assert exc_info.value.field == "reason"
 
 
 class TestGetOpenPreview:

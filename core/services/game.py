@@ -1,6 +1,7 @@
 """Game service for business logic."""
 
 import logging
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Optional
 from urllib.parse import urlparse
@@ -10,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from config.constants import (
     ALERT_MESSAGE_MAX_LENGTH,
+    ALERT_REASONS,
     BADGE_CAMPAIGN_GM_ID,
     BADGE_CAMPAIGN_ID,
     BADGE_OS_GM_ID,
@@ -50,7 +52,7 @@ from core.services.trophy import TrophyService
 from core.services.user import UserService
 from core.utils.logger import log_game_event
 from core.utils.scheduling import intervals_overlap
-from core.utils.timezone import now_utc, parse_wall_clock_datetime
+from core.utils.timezone import now_utc, parse_wall_clock_datetime, to_local
 
 if TYPE_CHECKING:
     from core.services.discord_outbox import SetupRetry
@@ -63,6 +65,29 @@ _TROPHY_MAP_BY_GAME_TYPE = {
     "oneshot": (BADGE_OS_GM_ID, BADGE_OS_ID),
     "campaign": (BADGE_CAMPAIGN_GM_ID, BADGE_CAMPAIGN_ID),
 }
+
+
+@dataclass(frozen=True)
+class AlertDetails:
+    """What a report from the game page is about, beyond its message (all optional).
+
+    Attributes:
+        reason: Key of ``ALERT_REASONS`` (the template the reporter started from).
+        target_id: The person concerned: the game's GM or one of its players.
+        session_id: The session concerned, one of the game's.
+    """
+
+    reason: str | None = None
+    target_id: str | None = None
+    session_id: int | None = None
+
+
+def _role_in_game(game: Game, user_id: str) -> str:
+    if user_id == game.gm_id:
+        return "MJ"
+    if any(player.id == user_id for player in game.players):
+        return "Joueur·euse"
+    return "Admin"
 
 
 class GameService:
@@ -1774,25 +1799,32 @@ class GameService:
 
         return game
 
-    def send_alert(self, slug: str, message: str, user_id: str) -> Game:
+    def send_alert(
+        self, slug: str, message: str, user_id: str, details: AlertDetails | None = None
+    ) -> Game:
         """Report a problem on a game to the admins (the "Signaler" button).
 
         Posts the alert embed to the admins (a person-composed message, sent
         inline) and records an anonymous ``alert`` event on the game: its GM only
-        learns that a report was made. Who may report (the game's GM, an admin or
-        a registered player) is checked by the caller.
+        learns that a report was made, not about whom. Who may report (the game's
+        GM, an admin or a registered player) is checked by the caller.
 
         Args:
             slug: Game slug.
             message: What happened, written by the reporter.
             user_id: ID of the reporter.
+            details: The reason, person and session concerned, if given; the
+                embed then also says the reporter's role in the game.
 
         Returns:
             The Game instance.
 
         Raises:
             NotFoundError: If the game doesn't exist.
-            ValidationError: If the message is empty or too long.
+            ValidationError: If the message is empty or too long, the reason
+                unknown (``field: reason``), the person concerned neither the GM
+                nor a player, or the reporter (``field: target_id``), or the
+                session not the game's (``field: session_id``).
             RateLimitedError: If the reporter reported too often.
             DiscordAPIError: If the Discord request fails.
         """
@@ -1807,12 +1839,54 @@ class GameService:
                 code="MESSAGE_TOO_LONG",
                 details={"limit": ALERT_MESSAGE_MAX_LENGTH},
             )
+        context = self._alert_context(game, user_id, details) if details else None
         self.rate_limits.hit(ALERT_LIMIT, user_id)
         self.discord.send_game_embed(
-            game, embed_type="alert", alert_message=cleaned, player=user_id
+            game,
+            embed_type="alert",
+            alert_message=cleaned,
+            player=user_id,
+            alert_context=context,
         )
         log_game_event("alert", game.id, "Un signalement a été fait.", commit=True)
         return game
+
+    @staticmethod
+    def _alert_context(game: Game, user_id: str, details: AlertDetails) -> dict:
+        """Check a report's details against the game and word them for the embed.
+
+        Args:
+            game: The game reported on.
+            user_id: ID of the reporter.
+            details: What the reporter said the report is about.
+
+        Returns:
+            The ``alert_context`` of the alert embed.
+
+        Raises:
+            ValidationError: Unknown reason, person or session (see ``send_alert``).
+        """
+        if details.reason is not None and details.reason not in ALERT_REASONS:
+            raise ValidationError("Unknown alert reason.", field="reason")
+        context: dict = {
+            "reason": ALERT_REASONS.get(details.reason or ""),
+            "role": _role_in_game(game, user_id),
+        }
+        if details.target_id is not None:
+            people = {game.gm_id} | {player.id for player in game.players}
+            if details.target_id not in people or details.target_id == user_id:
+                raise ValidationError(
+                    "The person concerned must be the game's GM or one of its players.",
+                    field="target_id",
+                )
+            context["target_id"] = details.target_id
+            context["target_role"] = _role_in_game(game, details.target_id)
+        if details.session_id is not None:
+            session = next((s for s in game.sessions if s.id == details.session_id), None)
+            if session is None:
+                raise ValidationError("The session is not one of the game's.", field="session_id")
+            context["session_start"] = to_local(session.start)
+        return context
 
     def carry_over_players(self, slug: str, source_slug: str, user_ids: list[str]) -> Game:
         """Register some of a campaign's players on the one-shot branched off it.

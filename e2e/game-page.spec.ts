@@ -127,7 +127,8 @@ test.describe("registered player", () => {
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Signalement" });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole("textbox", { name: "Décrivez les faits :" })).toBeFocused();
+    // The templates come first: the focus is on the first one.
+    await expect(dialog.getByRole("button", { name: "Problème avec le MJ" })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await expect(report).toBeFocused();

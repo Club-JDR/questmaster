@@ -28,6 +28,7 @@ import { useSession } from "@shared/composables/useSession";
 
 import AutoRefreshSwitch from "../components/AutoRefreshSwitch.vue";
 import StaleToast from "../components/StaleToast.vue";
+import AlertDialog from "../components/game/AlertDialog.vue";
 import ArchiveDialog from "../components/game/ArchiveDialog.vue";
 import BranchRosterDialog from "../components/game/BranchRosterDialog.vue";
 import EditBar from "../components/game/EditBar.vue";
@@ -438,12 +439,18 @@ function follow(on: boolean): void {
 }
 
 const alertOpen = ref(false);
-async function sendAlert(message: string): Promise<void> {
+const reporterRole = computed(() => (isGm.value ? "gm" : isPlayer.value ? "player" : "admin"));
+async function sendAlert(body: Schemas["GameAlert"]): Promise<void> {
   const ok = await act(
-    () => apiSend("post", "/games/{slug}/alert/", params.value, { message }),
+    () => apiSend("post", "/games/{slug}/alert/", params.value, body),
     "Signalement effectué.",
     "Une erreur est survenue lors du signalement.",
-    { errorIn: dialogError, overrides: { VALIDATION_ERROR: "Décrivez les faits avant d'envoyer." } },
+    {
+      errorIn: dialogError,
+      overrides: {
+        VALIDATION_ERROR: "Le signalement est incomplet : vérifiez la personne, la session et le message.",
+      },
+    },
   );
   if (ok) alertOpen.value = false;
 }
@@ -900,19 +907,13 @@ async function carryOver(ids: string[]): Promise<void> {
         </div>
       </div>
 
-      <MessageDialog
+      <AlertDialog
+        v-if="me"
         v-model:open="alertOpen"
-        title="Signalement"
-        icon="ph-bell"
-        icon-class="text-warning-accent"
-        label="Décrivez les faits :"
-        placeholder="Décrivez la situation..."
-        :hint="
-          'Transmis directement aux admins.' +
-          (isGm ? '' : ' Le·a MJ saura uniquement qu\'un signalement a été fait.')
-        "
-        submit-label="Signaler"
-        submit-class="btn-warning"
+        :table="{ gm: game.gm, players: game.players, sessions: game.sessions }"
+        :game-name="game.name"
+        :me-id="me.id"
+        :role="reporterRole"
         :max-length="ALERT_MAX_LENGTH"
         :busy="busy"
         :error="dialogError"

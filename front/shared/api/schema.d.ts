@@ -1315,7 +1315,7 @@ export interface paths {
         put?: never;
         /**
          * Report a problem to the admins (GM, admins and players of the game)
-         * @description Posted to the admins on Discord; the game's activity records that a report was made, not by whom. An empty message is `VALIDATION_ERROR`.
+         * @description Posted to the admins on Discord, with the reporter's role in the game and what the report is about; the game's activity records that a report was made, not by whom nor about whom. An empty message, an unknown reason, a person neither the GM nor a player (or the reporter, `field: target_id`) or a session not the game's (`field: session_id`) is `VALIDATION_ERROR`.
          */
         post: {
             parameters: {
@@ -1328,7 +1328,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["GameMessage"];
+                    "application/json": components["schemas"]["GameAlert"];
                 };
             };
             responses: {
@@ -7594,6 +7594,24 @@ export interface components {
          */
         GameMessage: {
             message: string;
+        };
+        /**
+         * @description A report to the admins, with what it is about (its template, person and session)
+         * @example {
+         *       "message": "Absent·e sans prévenir, deuxième fois de suite.",
+         *       "reason": "absence",
+         *       "target_id": "123456789012345678",
+         *       "session_id": 42
+         *     }
+         */
+        GameAlert: {
+            message: string;
+            /** @enum {string|null} */
+            reason?: "gm_issue" | "absence" | "lateness" | "behaviour" | "safety" | "cancelled" | "listing" | "other" | null;
+            /** @description The person concerned, the game's GM or one of its players */
+            target_id?: string | null;
+            /** @description The session concerned, one of the game's */
+            session_id?: number | null;
         };
         /**
          * @description Body of `POST /games/{slug}/players/carry-over/`

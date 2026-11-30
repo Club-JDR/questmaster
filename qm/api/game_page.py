@@ -11,7 +11,7 @@ representation the write endpoints answer with.
 from flask import Blueprint, g, jsonify
 
 from core.models import Game, User
-from core.services.game import GameService
+from core.services.game import AlertDetails, GameService
 from core.services.setting import SettingsService
 from core.services.system import SystemService
 from core.web.markdown import render_markdown
@@ -24,7 +24,7 @@ from qm.api.access import (
 )
 from qm.api.auth import api_login_optional, api_login_required, load_current_user
 from qm.api.games import game_detail, without_discord_ids
-from qm.api.schemas import carry_over_schema, game_message_schema, load_json_body
+from qm.api.schemas import alert_schema, carry_over_schema, game_message_schema, load_json_body
 
 game_page_bp = Blueprint("api_game_page", __name__)
 
@@ -121,7 +121,9 @@ def get_game_page(slug):
 def send_alert(slug):
     """Report a problem on a game to the admins (GM, admins and players).
 
-    Body: ``{"message": "..."}``. The GM only sees that a report was made.
+    Body: ``{"message": "...", "reason": ..., "target_id": ..., "session_id": ...}``,
+    all but the message optional: the template it started from, the person and the
+    session concerned. The GM only sees that a report was made.
 
     Args:
         slug: Game slug.
@@ -131,13 +133,15 @@ def send_alert(slug):
 
     Raises:
         UnauthorizedError: If the caller does not take part in the game.
-        ValidationError: Empty message.
+        ValidationError: Empty message, unknown reason, or a person or session
+            not the game's (``field: target_id`` / ``session_id``).
         DiscordAPIError: The report could not be posted (502).
     """
     user = load_current_user()
     ensure_game_participant(game_service.get_by_slug(slug), user)
-    body = load_json_body(game_message_schema)
-    game_service.send_alert(slug, body["message"], user.id)
+    body = load_json_body(alert_schema)
+    details = AlertDetails(body.get("reason"), body.get("target_id"), body.get("session_id"))
+    game_service.send_alert(slug, body["message"], user.id, details)
     return "", 204
 
 

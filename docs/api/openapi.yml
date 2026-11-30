@@ -846,6 +846,29 @@ components:
           maxLength: 3500
       example: {message: "La session de ce soir est décalée à 21 h."}
 
+    GameAlert:
+      type: object
+      description: A report to the admins, with what it is about (its template, person and session)
+      required: [message]
+      properties:
+        message:
+          type: string
+          maxLength: 3500
+        reason:
+          type: [string, "null"]
+          enum: [gm_issue, absence, lateness, behaviour, safety, cancelled, listing, other, null]
+        target_id:
+          type: [string, "null"]
+          description: The person concerned, the game's GM or one of its players
+        session_id:
+          type: [integer, "null"]
+          description: The session concerned, one of the game's
+      example:
+        message: "Absent·e sans prévenir, deuxième fois de suite."
+        reason: absence
+        target_id: "123456789012345678"
+        session_id: 42
+
     CarryOver:
       type: object
       description: Body of `POST /games/{slug}/players/carry-over/`
@@ -5144,8 +5167,11 @@ paths:
     post:
       summary: Report a problem to the admins (GM, admins and players of the game)
       description: >-
-        Posted to the admins on Discord; the game's activity records that a report
-        was made, not by whom. An empty message is `VALIDATION_ERROR`.
+        Posted to the admins on Discord, with the reporter's role in the game and
+        what the report is about; the game's activity records that a report was
+        made, not by whom nor about whom. An empty message, an unknown reason, a
+        person neither the GM nor a player (or the reporter, `field: target_id`)
+        or a session not the game's (`field: session_id`) is `VALIDATION_ERROR`.
       tags: [Games]
       parameters:
         - $ref: "#/components/parameters/Slug"
@@ -5154,7 +5180,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/GameMessage"
+              $ref: "#/components/schemas/GameAlert"
       responses:
         "204":
           description: Reported

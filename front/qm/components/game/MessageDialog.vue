@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * A message to send from the game page: the report to the admins, or the GM's
+ * A message to send from the game page: the GM's
  * notification to the players (with a character counter up to Discord's limit).
  */
 import { computed, ref, useId, watch } from "vue";

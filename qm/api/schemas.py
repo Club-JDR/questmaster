@@ -8,6 +8,7 @@ from marshmallow import ValidationError as MarshmallowValidationError
 
 from config.constants import (
     ALERT_MESSAGE_MAX_LENGTH,
+    ALERT_REASONS,
     AMBIENCES,
     CACHE_TARGET_LABELS,
     CONTENT_STATUS_DRAFT,
@@ -130,6 +131,17 @@ class GameMessageSchema(Schema):
         unknown = EXCLUDE
 
     message = fields.String(required=True, validate=validate.Length(max=ALERT_MESSAGE_MAX_LENGTH))
+
+
+class AlertSchema(GameMessageSchema):
+    """Body of ``POST /games/<slug>/alert/``: the message and, optionally, what it is about.
+
+    Whether the person and session belong to the game is the service's.
+    """
+
+    reason = fields.String(allow_none=True, validate=validate.OneOf(list(ALERT_REASONS)))
+    target_id = fields.String(allow_none=True)
+    session_id = fields.Integer(allow_none=True)
 
 
 class CarryOverSchema(Schema):
@@ -745,6 +757,7 @@ session_schema = SessionSchema()
 publish_schema = PublishSchema()
 archive_schema = ArchiveSchema()
 game_message_schema = GameMessageSchema()
+alert_schema = AlertSchema()
 carry_over_schema = CarryOverSchema()
 preferences_schema = PreferencesSchema()
 saved_search_schema = SavedSearchSchema()

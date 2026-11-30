@@ -649,6 +649,7 @@ class DiscordService:
         old_start: str | datetime | None = None,
         old_end: str | datetime | None = None,
         alert_message: Optional[str] = None,
+        alert_context: Optional[dict] = None,
     ) -> str:
         """Send or update a Discord embed for a game event.
 
@@ -665,6 +666,8 @@ class DiscordService:
             old_start: Previous session start (for edit-session).
             old_end: Previous session end (for edit-session).
             alert_message: Alert text (for alert embed).
+            alert_context: What a game-page report is about (for alert embed,
+                see ``core.utils.game_embeds.alert_context_fields``).
 
         Returns:
             Discord message ID string.
@@ -707,6 +710,7 @@ class DiscordService:
             old_start=old_start,
             old_end=old_end,
             alert_message=alert_message,
+            alert_context=alert_context,
         )
 
         # The announcement embed carries a link button to the game page (replacing
