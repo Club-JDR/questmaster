@@ -281,8 +281,72 @@ class TestAdmin:
         cells = line.split(";")
         # A member-typed formula stays text; the pending payment counts for nothing yet.
         assert cells[:3] == ["'=HYPERLINK(1)", "Ada", "ada@example.org"]
-        assert cells[6:] == ["Paiement en attente", "", "0,00", "0,00"]
+        assert cells[6:] == ["Paiement en attente", "", "", "0,00", "0,00"]
 
     def test_export_needs_the_permission(self, api_client, auth_headers_user):
         response = api_client.get("/api/v1/memberships/export/", headers=auth_headers_user)
         assert response.status_code == 403
+
+    def test_add_by_hand_then_correct(self, api_client, tier, player_api, admin_api):
+        user, _headers = player_api
+        client, headers = admin_api
+
+        created = client.post(
+            "/api/v1/memberships/",
+            json={
+                "season": SEASON,
+                "user_id": user.id,
+                "first_name": "Ada",
+                "last_name": "Lovelace",
+                "email": "ada@example.org",
+                "amount_cents": 1500,
+                "method": "cash",
+            },
+            headers=headers,
+        )
+        assert created.status_code == 201
+        membership = created.get_json()
+        assert (membership["status"], membership["payment_method"]) == ("active", "cash")
+
+        updated = client.patch(
+            f"/api/v1/memberships/{membership['id']}/",
+            json={"email": "ada@new.org", "status": "cancelled"},
+            headers=headers,
+        ).get_json()
+        assert (updated["email"], updated["status"]) == ("ada@new.org", "cancelled")
+
+        refused = client.patch(
+            f"/api/v1/memberships/{membership['id']}/", json={"status": "pending"}, headers=headers
+        )
+        assert refused.status_code == 400
+
+    def test_add_needs_a_tier(self, api_client, admin_api):
+        client, headers = admin_api
+
+        response = client.post(
+            "/api/v1/memberships/",
+            json={
+                "season": SEASON,
+                "first_name": "Ada",
+                "last_name": "Lovelace",
+                "email": "ada@example.org",
+                "amount_cents": 1500,
+                "method": "cheque",
+            },
+            headers=headers,
+        )
+
+        assert response.status_code == 400
+        assert response.get_json()["details"]["field"] == "season"
+
+    def test_add_and_edit_need_the_permission(self, api_client, auth_headers_user):
+        assert (
+            api_client.post("/api/v1/memberships/", json={}, headers=auth_headers_user).status_code
+            == 403
+        )
+        assert (
+            api_client.patch(
+                "/api/v1/memberships/1/", json={}, headers=auth_headers_user
+            ).status_code
+            == 403
+        )

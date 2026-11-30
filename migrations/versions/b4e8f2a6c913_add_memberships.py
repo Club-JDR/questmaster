@@ -61,6 +61,7 @@ def upgrade():
             nullable=False,
         ),
         sa.Column("provider", sa.String(16), nullable=False),
+        sa.Column("method", sa.String(16), nullable=True),
         sa.Column("checkout_intent_id", sa.BigInteger(), nullable=True, unique=True),
         sa.Column("order_id", sa.BigInteger(), nullable=True, unique=True),
         sa.Column("amount_cents", sa.Integer(), nullable=False),

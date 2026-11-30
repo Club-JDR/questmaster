@@ -1,7 +1,8 @@
 """Membership repositories: tiers, memberships and payments (queries only, no commits)."""
 
-from datetime import datetime
+from datetime import date, datetime
 
+from sqlalchemy import or_
 from sqlalchemy.orm import selectinload
 
 from config.constants import MEMBERSHIP_STATUS_ACTIVE, PAYMENT_STATE_PENDING
@@ -34,6 +35,52 @@ class MembershipTierRepository(BaseRepository[MembershipTier]):
             .filter(MembershipTier.season == season, MembershipTier.is_active.is_(True))
             .order_by(MembershipTier.id)
             .first()
+        )
+
+    def find_first_of_season(self, season: int) -> MembershipTier | None:
+        """Return a season's first tier, open or closed, if any.
+
+        Args:
+            season: Calendar year.
+
+        Returns:
+            The tier, or None.
+        """
+        return (
+            self.session.query(MembershipTier)
+            .filter(MembershipTier.season == season)
+            .order_by(MembershipTier.id)
+            .first()
+        )
+
+    def find_with_role(self, season: int) -> MembershipTier | None:
+        """Return a season's tier whose Discord role exists, if any.
+
+        Args:
+            season: Calendar year.
+
+        Returns:
+            The tier, or None.
+        """
+        return (
+            self.session.query(MembershipTier)
+            .filter(MembershipTier.season == season, MembershipTier.discord_role_id.isnot(None))
+            .order_by(MembershipTier.id)
+            .first()
+        )
+
+    def has_season(self, season: int) -> bool:
+        """Tell whether a season has a tier at all.
+
+        Args:
+            season: Calendar year.
+
+        Returns:
+            True when at least one tier covers that season.
+        """
+        return (
+            self.session.query(MembershipTier.id).filter(MembershipTier.season == season).first()
+            is not None
         )
 
     def find_by_season_label(self, season: int, label: str) -> MembershipTier | None:
@@ -151,20 +198,63 @@ class MembershipRepository(BaseRepository[Membership]):
             .one_or_none()
         )
 
-    def find_latest_pending_payment(self, membership_id: int) -> Payment | None:
-        """Return a membership's most recent payment still waiting, if any.
+    def find_latest_payment(self, membership_id: int, state: str) -> Payment | None:
+        """Return a membership's most recent payment in a state, if any.
 
         Args:
             membership_id: Membership id.
+            state: A ``PAYMENT_STATE_*`` value.
 
         Returns:
             The payment, or None.
         """
         return (
             self.session.query(Payment)
-            .filter(Payment.membership_id == membership_id, Payment.state == PAYMENT_STATE_PENDING)
+            .filter(Payment.membership_id == membership_id, Payment.state == state)
             .order_by(Payment.id.desc())
             .first()
+        )
+
+    def list_active_ended_before(self, day: date) -> list[Membership]:
+        """Return the active memberships whose season ended before a day.
+
+        Args:
+            day: First day a membership must still run on to be left out.
+
+        Returns:
+            The memberships, oldest first.
+        """
+        return (
+            self.session.query(Membership)
+            .options(selectinload(Membership.tier))
+            .filter(Membership.status == MEMBERSHIP_STATUS_ACTIVE, Membership.expires_on < day)
+            .order_by(Membership.id)
+            .all()
+        )
+
+    def list_identified_until(self, season: int) -> list[Membership]:
+        """Return the memberships up to a season that still hold their member's identity.
+
+        Args:
+            season: Last season included.
+
+        Returns:
+            The memberships, with their payments, oldest first.
+        """
+        return (
+            self.session.query(Membership)
+            .options(selectinload(Membership.payments))
+            .filter(
+                Membership.season <= season,
+                or_(
+                    Membership.user_id.isnot(None),
+                    Membership.email != "",
+                    Membership.last_name != "",
+                    Membership.first_name != "",
+                ),
+            )
+            .order_by(Membership.id)
+            .all()
         )
 
     def find_pending_intents(self, provider: str, since: datetime) -> list[int]:

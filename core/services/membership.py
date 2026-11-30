@@ -4,7 +4,8 @@ A season is a calendar year. A member joins from QuestMaster, logged in with
 Discord: the checkout intent carries their membership id in its ``metadata``, and
 nothing HelloAsso sends is trusted as such. The webhook, the return page and the
 hourly sync all re-read the intent through the API (``confirm_checkout``), which
-is idempotent on the checkout intent id.
+is idempotent on the checkout intent id. A season's members keep their role a
+grace month after it ends; their identity is erased three years after it ends.
 """
 
 from __future__ import annotations
@@ -23,12 +24,18 @@ from config.constants import (
     BADGE_CAMPAIGN_ID,
     BADGE_OS_GM_ID,
     BADGE_OS_ID,
+    MEMBERSHIP_ADMIN_STATUSES,
     MEMBERSHIP_DEFAULT_TIER_LABEL,
     MEMBERSHIP_DONATION_MAX_CENTS,
+    MEMBERSHIP_GRACE_DAYS,
+    MEMBERSHIP_IDENTITY_RETENTION_YEARS,
     MEMBERSHIP_STATUS_ACTIVE,
+    MEMBERSHIP_STATUS_EXPIRED,
     MEMBERSHIP_STATUS_PENDING,
     MEMBERSHIP_STATUS_REFUNDED,
+    PAYMENT_MANUAL_METHODS,
     PAYMENT_PROVIDER_HELLOASSO,
+    PAYMENT_PROVIDER_MANUAL,
     PAYMENT_STATE_PAID,
     PAYMENT_STATE_PENDING,
     PAYMENT_STATE_REFUNDED,
@@ -43,6 +50,7 @@ from core.exceptions import (
 from core.extensions import cache, db
 from core.models import Membership, MembershipTier, Payment
 from core.repositories.membership import MembershipRepository, MembershipTierRepository
+from core.repositories.user import UserRepository
 from core.services.discord_outbox import DiscordOutboxService
 from core.services.setting import SettingsService
 from core.services.showcase import KEY_FIGURES_CACHE_KEY
@@ -84,6 +92,42 @@ class MemberIdentity:
 
 
 @dataclass(frozen=True)
+class ManualMembership:
+    """A membership an admin records by hand, paid outside HelloAsso.
+
+    Attributes:
+        season: Calendar year (a season with a tier, open or closed).
+        identity: The member's identity.
+        amount_cents: What was paid, the donation included (0 for a free membership).
+        method: One of ``PAYMENT_MANUAL_METHODS``.
+        donation_cents: The part of it given as a donation.
+        user_id: The member's Discord id, to grant the season's role; None without one.
+    """
+
+    season: int
+    identity: MemberIdentity
+    amount_cents: int
+    method: str
+    donation_cents: int = 0
+    user_id: str | None = None
+
+
+def payment_method(membership: Membership) -> str | None:
+    """How a membership was paid: its last paid payment's method, or ``helloasso``.
+
+    Args:
+        membership: The membership, its payments loaded.
+
+    Returns:
+        ``helloasso``, a ``PAYMENT_MANUAL_METHODS`` value, or None while unpaid.
+    """
+    paid = [p for p in membership.payments if p.state == PAYMENT_STATE_PAID]
+    if not paid:
+        return None
+    return paid[-1].method or paid[-1].provider
+
+
+@dataclass(frozen=True)
 class MembershipExportRow:
     """A membership as the CSV export lists it.
 
@@ -96,6 +140,7 @@ class MembershipExportRow:
         season: Calendar year.
         status: One of ``MEMBERSHIP_STATUSES``.
         activated_at: When the payment was confirmed, or None.
+        method: How it was paid (``payment_method``), or None.
         paid_cents: Total of the paid payments, donations included.
         donation_cents: The donations' part of it.
     """
@@ -108,6 +153,7 @@ class MembershipExportRow:
     season: int
     status: str
     activated_at: datetime | None
+    method: str | None
     paid_cents: int
     donation_cents: int
 
@@ -124,6 +170,7 @@ class MembershipExportRow:
             season=membership.season,
             status=membership.status,
             activated_at=membership.activated_at,
+            method=payment_method(membership),
             paid_cents=sum(p.amount_cents for p in paid),
             donation_cents=sum(p.donation_cents for p in paid),
         )
@@ -182,6 +229,20 @@ def _clean_identity(identity: MemberIdentity) -> MemberIdentity:
     if len(cleaned.email) > _EMAIL_MAX or not _EMAIL.fullmatch(cleaned.email):
         raise ValidationError("A valid email address is required.", field="email")
     return cleaned
+
+
+def _check_manual_payment(entry: ManualMembership) -> None:
+    """Check a manual entry's method, amount and donation.
+
+    Raises:
+        ValidationError: If the method is unknown or an amount out of bounds.
+    """
+    if entry.method not in PAYMENT_MANUAL_METHODS:
+        raise ValidationError("Unknown payment method.", field="method")
+    if not 0 <= int(entry.amount_cents) <= MEMBERSHIP_DONATION_MAX_CENTS:
+        raise ValidationError("Amount out of bounds.", field="amount_cents")
+    if not 0 <= int(entry.donation_cents) <= int(entry.amount_cents):
+        raise ValidationError("The donation is part of the amount paid.", field="donation_cents")
 
 
 def _clean_choices(choices: CheckoutChoices) -> CheckoutChoices:
@@ -482,7 +543,8 @@ class MembershipService:
     def confirm_checkout(self, checkout_intent_id: int) -> Membership | None:
         """Re-read a checkout intent from HelloAsso and apply what it says (commits).
 
-        Idempotent: a payment already settled is left as it is.
+        Idempotent: a payment is only ever activated once. A paid one is re-read
+        for a refund; a refunded one is left as it is.
 
         Args:
             checkout_intent_id: HelloAsso's checkout intent id.
@@ -498,18 +560,18 @@ class MembershipService:
             db.session.rollback()
             logger.info(f"Checkout {checkout_intent_id} is not a known membership payment")
             return None
-        was_pending = payment.state == PAYMENT_STATE_PENDING
-        if was_pending:
+        previous_state = payment.state
+        if previous_state != PAYMENT_STATE_REFUNDED:
             intent = self.helloasso.get_checkout_intent(checkout_intent_id)
             self._apply_intent(payment, intent)
         membership = payment.membership
         db.session.commit()
-        if was_pending and payment.state != PAYMENT_STATE_PENDING:
+        if payment.state != previous_state:
             cache.delete(KEY_FIGURES_CACHE_KEY)  # the site's member count
         return membership
 
     def _apply_intent(self, payment: Payment, intent: dict) -> None:
-        """Settle a pending payment from the intent HelloAsso returned (no commit)."""
+        """Settle a payment from the intent HelloAsso returned (no commit)."""
         metadata = intent.get("metadata") or {}
         if str(metadata.get("membership_id")) != str(payment.membership_id):
             logger.warning(f"Checkout {payment.checkout_intent_id}: metadata does not match")
@@ -521,10 +583,10 @@ class MembershipService:
         payment.order_id = order.get("id")
         payment.raw_payload = intent
         if states & _PAID_STATES:
-            self._activate(payment, order)
+            if payment.state == PAYMENT_STATE_PENDING:
+                self._activate(payment, order)
         elif states and states <= _REFUNDED_STATES:
-            payment.state = PAYMENT_STATE_REFUNDED
-            payment.membership.status = MEMBERSHIP_STATUS_REFUNDED
+            self._refund(payment)
 
     def _activate(self, payment: Payment, order: dict) -> None:
         """Mark a payment paid, its membership active, and grant the role (no commit)."""
@@ -534,18 +596,27 @@ class MembershipService:
         membership.last_name = payer.get("lastName") or membership.last_name
         membership.email = payer.get("email") or membership.email
         payment.state = PAYMENT_STATE_PAID
-        membership.status = MEMBERSHIP_STATUS_ACTIVE
-        membership.activated_at = now_utc()
-        membership.expires_on = date(membership.season, 12, 31)
-        self.outbox.enqueue("grant_membership_role", {"membership_id": membership.id})
+        membership.activated_at = now_utc()  # this payment's date, even after a refund
+        self._set_status(membership, MEMBERSHIP_STATUS_ACTIVE)
         self.outbox.enqueue("welcome_member", {"membership_id": membership.id})
         logger.info(f"Membership {membership.id} activated (order {payment.order_id})")
+
+    def _refund(self, payment: Payment) -> None:
+        """Mark a payment and its membership refunded, and take the role back (no commit)."""
+        membership = payment.membership
+        was_active = membership.status == MEMBERSHIP_STATUS_ACTIVE
+        payment.state = PAYMENT_STATE_REFUNDED
+        membership.status = MEMBERSHIP_STATUS_REFUNDED
+        if was_active:
+            self.outbox.enqueue("revoke_membership_role", {"membership_id": membership.id})
+        logger.info(f"Membership {membership.id} refunded (order {payment.order_id})")
 
     def handle_notification(self, payload: dict) -> Membership | None:
         """Handle a HelloAsso webhook call: find the checkout it is about, re-read it.
 
         The payload only says *which* checkout to look at: ``data.checkoutIntentId``,
-        or else the membership id of its ``metadata``.
+        or else the membership id of its ``metadata`` (its checkout still waiting,
+        else its paid one, which a refund notification is about).
 
         Args:
             payload: The webhook's JSON body.
@@ -560,7 +631,7 @@ class MembershipService:
         intent_id = data.get("checkoutIntentId")
         if intent_id is None:
             metadata = payload.get("metadata") or data.get("metadata") or {}
-            intent_id = self._pending_intent_of(metadata.get("membership_id"))
+            intent_id = self._intent_of(metadata.get("membership_id"))
         try:
             intent_id = int(intent_id)
         except TypeError, ValueError:
@@ -568,12 +639,15 @@ class MembershipService:
             return None
         return self.confirm_checkout(intent_id)
 
-    def _pending_intent_of(self, membership_id) -> int | None:
-        """Return the checkout intent a membership is waiting on, if any."""
+    def _intent_of(self, membership_id) -> int | None:
+        """Return the checkout a membership waits on, else its paid one, if any."""
         try:
-            payment = self.repo.find_latest_pending_payment(int(membership_id))
+            membership_id = int(membership_id)
         except TypeError, ValueError:
             return None
+        payment = self.repo.find_latest_payment(
+            membership_id, PAYMENT_STATE_PENDING
+        ) or self.repo.find_latest_payment(membership_id, PAYMENT_STATE_PAID)
         return payment.checkout_intent_id if payment else None
 
     def confirm_own_checkout(self, user_id: str, checkout_intent_id: int) -> Membership | None:
@@ -618,6 +692,45 @@ class MembershipService:
             )
         return confirmed
 
+    # -- Season end -------------------------------------------------------------
+
+    def expire_ended(self) -> int:
+        """Expire the memberships past their season's grace month; take their role back.
+
+        Returns:
+            How many memberships expired.
+        """
+        today = to_local(now_utc()).date()
+        ended = self.repo.list_active_ended_before(today - timedelta(days=MEMBERSHIP_GRACE_DAYS))
+        for membership in ended:
+            membership.status = MEMBERSHIP_STATUS_EXPIRED
+            self.outbox.enqueue("revoke_membership_role", {"membership_id": membership.id})
+        db.session.commit()
+        if ended:
+            logger.info(f"{len(ended)} membership(s) expired")
+        return len(ended)
+
+    def erase_old_identities(self) -> int:
+        """Erase the members' identity of the seasons ended over the retention period.
+
+        Names, email, Discord id and HelloAsso's copy of the order go; the season,
+        status, dates and amounts stay for the accounts.
+
+        Returns:
+            How many memberships were erased.
+        """
+        last_season = current_season() - MEMBERSHIP_IDENTITY_RETENTION_YEARS - 1
+        memberships = self.repo.list_identified_until(last_season)
+        for membership in memberships:
+            membership.first_name = membership.last_name = membership.email = ""
+            membership.user_id = None
+            for payment in membership.payments:
+                payment.raw_payload = None
+        db.session.commit()
+        if memberships:
+            logger.info(f"Identity erased from {len(memberships)} membership(s)")
+        return len(memberships)
+
     # -- Tiers ------------------------------------------------------------------
 
     def list_tiers(self) -> list[MembershipTier]:
@@ -628,6 +741,8 @@ class MembershipService:
         self, season: int, price_cents: int, label: str | None = None
     ) -> MembershipTier:
         """Open a season's tier and have the bot create its « Adhérent·es » role.
+
+        A season's first tier is also announced in the members' channel.
 
         Args:
             season: Calendar year.
@@ -649,10 +764,13 @@ class MembershipService:
             raise ValidationError("Label is required (at most 128).", field="label")
         if self.tier_repo.find_by_season_label(season, label):
             raise ValidationError("This season already has this tier.", field="label")
+        first_of_season = not self.tier_repo.has_season(int(season))
         tier = self.tier_repo.add(
             MembershipTier(season=int(season), label=label, price_cents=int(price_cents))
         )
         self.outbox.enqueue("create_membership_role", {"tier_id": tier.id})
+        if first_of_season:
+            self.outbox.enqueue("announce_membership_season", {"tier_id": tier.id})
         db.session.commit()
         logger.info(f"Membership tier {tier.id} created for season {season}")
         return tier
@@ -736,6 +854,125 @@ class MembershipService:
             f"{sanitize_log_value(exported_by)}: {len(memberships)} row(s)"
         )
         return [MembershipExportRow.of(membership) for membership in memberships]
+
+    def add_member(self, entry: ManualMembership, added_by: str) -> Membership:
+        """Record a membership paid outside HelloAsso: active at once (commits).
+
+        With a Discord account, the season's role and the welcome follow.
+
+        Args:
+            entry: Season, identity, payment and the member's Discord id if any.
+            added_by: Discord id of the admin (logged).
+
+        Returns:
+            The new membership.
+
+        Raises:
+            ValidationError: If the season has no tier, a value is invalid, the account
+                is unknown or already has a membership that season.
+        """
+        identity = _clean_identity(entry.identity)
+        tier = self.tier_repo.find_first_of_season(int(entry.season))
+        if tier is None:
+            raise ValidationError("This season has no tier.", field="season")
+        _check_manual_payment(entry)
+        if entry.user_id is not None:
+            self._check_new_member(entry.user_id, tier.season)
+        membership = Membership(user_id=entry.user_id, tier=tier, season=tier.season)
+        for name in ("first_name", "last_name", "email"):
+            setattr(membership, name, getattr(identity, name))
+        membership.payments.append(
+            Payment(
+                provider=PAYMENT_PROVIDER_MANUAL,
+                method=entry.method,
+                amount_cents=int(entry.amount_cents),
+                donation_cents=int(entry.donation_cents),
+                state=PAYMENT_STATE_PAID,
+            )
+        )
+        db.session.add(membership)
+        db.session.flush()
+        self._set_status(membership, MEMBERSHIP_STATUS_ACTIVE)
+        if membership.user_id:
+            self.outbox.enqueue("welcome_member", {"membership_id": membership.id})
+        db.session.commit()
+        cache.delete(KEY_FIGURES_CACHE_KEY)
+        logger.info(
+            f"Membership {membership.id} ({entry.method}) added by user "
+            f"{sanitize_log_value(added_by)}"
+        )
+        return membership
+
+    def _check_new_member(self, user_id: str, season: int) -> None:
+        """Refuse an unknown account, or one with a membership that season."""
+        if UserRepository().get_by_id(user_id) is None:
+            raise ValidationError("Unknown member.", field="user_id")
+        if self.repo.find_for_user(user_id, season) is not None:
+            raise ValidationError(
+                "This member already has a membership this season.", field="user_id"
+            )
+
+    def update_member(self, membership_id: int, data: dict, updated_by: str) -> Membership:
+        """Correct a membership's identity or change its status (commits).
+
+        Becoming active grants the season's role; leaving it takes the role back.
+
+        Args:
+            membership_id: Membership id.
+            data: Any of ``first_name``, ``last_name``, ``email``, ``status``.
+            updated_by: Discord id of the admin (logged).
+
+        Returns:
+            The membership.
+
+        Raises:
+            NotFoundError: If the membership does not exist.
+            ValidationError: If a value is invalid (``pending`` is HelloAsso's only).
+        """
+        membership = self.repo.get_by_id(membership_id)
+        if membership is None:
+            raise NotFoundError(
+                "Membership not found.", resource_type="membership", resource_id=membership_id
+            )
+        identity = _clean_identity(
+            MemberIdentity(
+                **{
+                    name: data.get(name, getattr(membership, name))
+                    for name in ("first_name", "last_name", "email")
+                }
+            )
+        )
+        status = data.get("status", membership.status)
+        if status != membership.status and status not in MEMBERSHIP_ADMIN_STATUSES:
+            raise ValidationError("Unknown status.", field="status")
+        for name in ("first_name", "last_name", "email"):
+            setattr(membership, name, getattr(identity, name))
+        changed = self._set_status(membership, status)
+        db.session.commit()
+        if changed:
+            cache.delete(KEY_FIGURES_CACHE_KEY)
+        logger.info(
+            f"Membership {membership.id} updated by user {sanitize_log_value(updated_by)}"
+            + (f": now {status}" if changed else "")
+        )
+        return membership
+
+    def _set_status(self, membership: Membership, status: str) -> bool:
+        """Move a membership to a status, the role following (no commit).
+
+        Returns:
+            Whether the status changed.
+        """
+        if status == membership.status:
+            return False
+        if status == MEMBERSHIP_STATUS_ACTIVE:
+            membership.activated_at = membership.activated_at or now_utc()
+            membership.expires_on = date(membership.season, 12, 31)
+            self.outbox.enqueue("grant_membership_role", {"membership_id": membership.id})
+        elif membership.status == MEMBERSHIP_STATUS_ACTIVE:
+            self.outbox.enqueue("revoke_membership_role", {"membership_id": membership.id})
+        membership.status = status
+        return True
 
     def current_offer(self) -> MembershipTier | None:
         """Return the tier the site advertises: the earliest open season, this year or next.

@@ -246,7 +246,8 @@ Behaviour and guarantees (implemented in `DiscordMessageService`, which wraps
 Members join the club for a **season** (a calendar year) on QuestMaster's `/adherer/`, logged
 in with Discord, and pay on HelloAsso. While a season is open, the public site's « Adhérer »
 links go there and its home page shows the season and its price (`membership` of
-`/public/layout/`); its key figures count the season's members.
+`/public/layout/`); while none is, the site shows neither. Its key figures count the
+season's members.
 
 ### Who may join
 
@@ -288,16 +289,42 @@ membership is **active** until 31 December, and the outbox:
 - posts a welcome in the members' channel (setting `MEMBERS_CHANNEL_ID`), mentioning only the
   new member. Without the setting, no welcome.
 
+A refund made in HelloAsso's back office reaches QuestMaster through the webhook: the checkout
+is re-read, the membership becomes **refunded** and the role is taken back.
+
+### Season end
+
+- **Opening a season:** its first tier is announced once in the members' channel, with the
+  joining link, mentioning the previous season's role (« your membership ends on 31
+  December »). A tier closed before the post goes out is not announced.
+- **Grace month:** a season's members keep their role through January. From 1 February, a
+  daily job marks the memberships **expired** and takes the role back (the role itself stays
+  on the server).
+- **Identity retention:** three years after a season ends (1 January of the fourth year),
+  the same job erases its members' names, email, Discord id and HelloAsso's copy of the
+  order. The season, status, dates and amounts stay, for the accounts.
+
 ### The admin page
 
 - **Formules par saison:** each season's tier, open or closed. The **eye** previews the joining
   steps as a member sees them (nothing is paid). With `membership.manage`, the **pencil** edits
   its text and rules link, **copy** prefills next season with the same name, price, text and
   link, and the **padlock** closes or reopens it. **Ouvrir la saison** creates a tier.
-- **Adhérent·es:** a season's memberships, filtered by status.
+- **Adhérent·es:** a season's memberships, filtered by status, with how each was paid.
+  With `membership.manage`:
+  - the **pencil** corrects a member's name, first name or email, or changes the status:
+    becoming *Active* grants the season's role, leaving it takes the role back. *Paiement en
+    attente* only comes from a checkout;
+  - **Ajouter un·e adhérent·e** records a membership paid outside HelloAsso (cash, cheque,
+    transfer; amount, donation included, 0 for a free one), active at once, for any season with a
+    tier, open or closed. With a Discord account, the role and the welcome follow; without one,
+    the member is only on the list. One membership per account and season.
+
+  Both are logged with their admin.
 - **Exporter en CSV:** the season shown, with its status filter: `;`-separated UTF-8 that Excel
-  opens as is (name, first name, email, Discord, status, date, amount paid, donation). A value
-  typed by a member never runs as a spreadsheet formula. Each export is logged with its admin.
+  opens as is (name, first name, email, Discord, status, date, payment method, amount paid,
+  donation). A value typed by a member never runs as a spreadsheet formula. Each export is
+  logged with its admin.
 
 ## Discord Tasks
 

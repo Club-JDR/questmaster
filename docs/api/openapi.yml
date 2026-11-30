@@ -4176,22 +4176,55 @@ components:
       allOf:
         - $ref: "#/components/schemas/OwnMembership"
         - type: object
-          required: [user, tier, created_at]
+          required: [user, tier, payment_method, created_at]
           properties:
             user:
-              description: Null for a manual entry or a deleted account
+              description: Null for a manual entry without an account, or a deleted account
               oneOf:
                 - $ref: "#/components/schemas/PublicUser"
                 - type: "null"
             tier:
               $ref: "#/components/schemas/MembershipTier"
+            payment_method:
+              type: [string, "null"]
+              enum: [helloasso, cash, cheque, transfer, null]
+              description: How the last paid payment was made; null while unpaid
             created_at: {type: string, format: date-time}
       example: {id: 12, season: 2027, status: active, first_name: Ada, last_name: Lovelace,
                 email: ada@example.org, activated_at: "2027-01-04T18:12:00+00:00",
                 expires_on: "2027-12-31", created_at: "2027-01-04T18:10:00+00:00",
+                payment_method: helloasso,
                 user: {id: "200000000000000001", name: Ada, avatar: /static/img/avatar.webp},
                 tier: {id: 1, season: 2027, label: Adhésion, price_cents: 1500, is_active: true,
                        has_discord_role: true}}
+
+    ManualMembershipWrite:
+      type: object
+      description: A membership paid outside HelloAsso, active at once
+      required: [season, first_name, last_name, email, amount_cents, method]
+      properties:
+        season: {type: integer, minimum: 2000, maximum: 2100, description: A season with a tier (open or closed)}
+        user_id:
+          type: [string, "null"]
+          description: The member's Discord id, to grant the season's role and welcome them
+        first_name: {type: string, minLength: 1, maxLength: 128}
+        last_name: {type: string, minLength: 1, maxLength: 128}
+        email: {type: string, format: email, maxLength: 254}
+        amount_cents: {type: integer, minimum: 0, description: What was paid, the donation included}
+        donation_cents: {type: integer, minimum: 0, default: 0, description: The donation's part of the amount}
+        method: {type: string, enum: [cash, cheque, transfer]}
+      example: {season: 2027, user_id: "200000000000000001", first_name: Ada,
+                last_name: Lovelace, email: ada@example.org, amount_cents: 1500, method: cheque}
+
+    MembershipUpdate:
+      type: object
+      description: Any field. Leaving `active` takes the season's role back; becoming `active` grants it
+      properties:
+        first_name: {type: string, minLength: 1, maxLength: 128}
+        last_name: {type: string, minLength: 1, maxLength: 128}
+        email: {type: string, format: email, maxLength: 254}
+        status: {type: string, enum: [active, expired, cancelled, refunded]}
+      example: {email: ada@example.org}
 
     MembershipOverview:
       type: object
@@ -8606,6 +8639,55 @@ paths:
                           $ref: "#/components/schemas/AdminMembership"
         "403":
           $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Record a membership paid outside HelloAsso, active at once (`membership.manage`)
+      tags: [Memberships]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ManualMembershipWrite"
+      responses:
+        "201":
+          description: The new membership
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMembership"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /memberships/{membershipId}/:
+    patch:
+      summary: Correct a membership's identity or change its status (`membership.manage`)
+      tags: [Memberships]
+      parameters:
+        - in: path
+          name: membershipId
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MembershipUpdate"
+      responses:
+        "200":
+          description: The updated membership
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMembership"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /membership-tiers/:
     get:

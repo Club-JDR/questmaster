@@ -6994,11 +6994,82 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        /** Record a membership paid outside HelloAsso, active at once (`membership.manage`) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ManualMembershipWrite"];
+                };
+            };
+            responses: {
+                /** @description The new membership */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminMembership"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/memberships/{membershipId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Correct a membership's identity or change its status (`membership.manage`) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    membershipId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MembershipUpdate"];
+                };
+            };
+            responses: {
+                /** @description The updated membership */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminMembership"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
         trace?: never;
     };
     "/membership-tiers/": {
@@ -10911,6 +10982,7 @@ export interface components {
          *       "activated_at": "2027-01-04T18:12:00+00:00",
          *       "expires_on": "2027-12-31",
          *       "created_at": "2027-01-04T18:10:00+00:00",
+         *       "payment_method": "helloasso",
          *       "user": {
          *         "id": "200000000000000001",
          *         "name": "Ada",
@@ -10927,11 +10999,61 @@ export interface components {
          *     }
          */
         AdminMembership: components["schemas"]["OwnMembership"] & {
-            /** @description Null for a manual entry or a deleted account */
+            /** @description Null for a manual entry without an account, or a deleted account */
             user: components["schemas"]["PublicUser"] | null;
             tier: components["schemas"]["MembershipTier"];
+            /**
+             * @description How the last paid payment was made; null while unpaid
+             * @enum {string|null}
+             */
+            payment_method: "helloasso" | "cash" | "cheque" | "transfer" | null;
             /** Format: date-time */
             created_at: string;
+        };
+        /**
+         * @description A membership paid outside HelloAsso, active at once
+         * @example {
+         *       "season": 2027,
+         *       "user_id": "200000000000000001",
+         *       "first_name": "Ada",
+         *       "last_name": "Lovelace",
+         *       "email": "ada@example.org",
+         *       "amount_cents": 1500,
+         *       "method": "cheque"
+         *     }
+         */
+        ManualMembershipWrite: {
+            /** @description A season with a tier (open or closed) */
+            season: number;
+            /** @description The member's Discord id, to grant the season's role and welcome them */
+            user_id?: string | null;
+            first_name: string;
+            last_name: string;
+            /** Format: email */
+            email: string;
+            /** @description What was paid */
+            amount_cents: number;
+            /**
+             * @description The donation's part of the amount
+             * @default 0
+             */
+            donation_cents: number;
+            /** @enum {string} */
+            method: "cash" | "cheque" | "transfer";
+        };
+        /**
+         * @description Any field. Leaving `active` takes the season's role back; becoming `active` grants it
+         * @example {
+         *       "email": "ada@example.org"
+         *     }
+         */
+        MembershipUpdate: {
+            first_name?: string;
+            last_name?: string;
+            /** Format: email */
+            email?: string;
+            /** @enum {string} */
+            status?: "active" | "expired" | "cancelled" | "refunded";
         };
         /**
          * @example {

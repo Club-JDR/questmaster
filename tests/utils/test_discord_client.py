@@ -201,6 +201,20 @@ class TestRolesAndMessages:
 
         assert len(req.call_args.kwargs["json"]["name"]) == DISCORD_NAME_MAX
 
+    def test_create_role_makes_game_names_ascii(self, client):
+        """A game role's name is sent ASCII, spaces as underscores."""
+        with patch.object(Discord, "_request", return_value={"id": "role"}) as req:
+            client.create_role("PJ_Étoile noire", PLAYER_ROLE_PERMISSION, 0)
+
+        assert req.call_args.kwargs["json"]["name"] == "PJ_Etoile_noire"
+
+    def test_create_role_keeps_an_exact_name(self, client):
+        """The members' season role keeps its accents and spaces."""
+        with patch.object(Discord, "_request", return_value={"id": "role"}) as req:
+            client.create_role("Adhérent·es 2027", "0", 0, exact_name=True)
+
+        assert req.call_args.kwargs["json"]["name"] == "Adhérent·es 2027"
+
     def test_list_roles(self, client):
         """list_roles fetches the guild roles list."""
         with patch.object(Discord, "_request", return_value=[{"id": "1"}]) as req:

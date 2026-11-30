@@ -129,7 +129,12 @@ function clear(): void {
 const input = ref<HTMLInputElement | null>(null);
 
 onBeforeUnmount(() => clearTimeout(timer));
-defineExpose({ resolve, clear, focus: () => input.value?.focus() });
+/** Whether nothing was typed nor picked (an optional field left empty). */
+function isEmpty(): boolean {
+  return !picked.value && !term.value.trim();
+}
+
+defineExpose({ resolve, clear, isEmpty, focus: () => input.value?.focus() });
 </script>
 
 <template>

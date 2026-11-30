@@ -1,6 +1,6 @@
 """Tests for MembershipService (eligibility, HelloAsso checkout and its confirmation)."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from unittest.mock import Mock, patch
 
 import pytest
@@ -12,23 +12,33 @@ from config.constants import (
     INFRACTION_SEVERITY_WARNING,
     MEMBERSHIP_DONATION_MAX_CENTS,
     MEMBERSHIP_STATUS_ACTIVE,
+    MEMBERSHIP_STATUS_EXPIRED,
     MEMBERSHIP_STATUS_PENDING,
     MEMBERSHIP_STATUS_REFUNDED,
+    PAYMENT_METHOD_CHEQUE,
     PAYMENT_STATE_PAID,
     PAYMENT_STATE_PENDING,
+    PAYMENT_STATE_REFUNDED,
 )
 from core.client.helloasso import HelloAssoClient
-from core.exceptions import MembershipError, PaymentProviderError, ValidationError
+from core.exceptions import (
+    MembershipError,
+    NotFoundError,
+    PaymentProviderError,
+    ValidationError,
+)
 from core.extensions import cache
-from core.models import DiscordTask, Membership, MembershipTier
+from core.models import DiscordTask, Membership, MembershipTier, Payment
 from core.services.discord_outbox import DiscordOutboxService
 from core.services.membership import (
     REASON_NO_BADGE,
     REASON_RECENT_INFRACTION,
     TIER_DESCRIPTION_MAX,
     CheckoutChoices,
+    ManualMembership,
     MemberIdentity,
     MembershipService,
+    payment_method,
 )
 from core.services.setting import SettingsService
 from core.services.showcase import KEY_FIGURES_CACHE_KEY
@@ -457,7 +467,7 @@ class TestConfirmation:
 
         service.confirm_checkout(9001)
 
-        assert helloasso.get_checkout_intent.call_count == 1
+        assert pending.status == MEMBERSHIP_STATUS_ACTIVE
         assert len(_grant_tasks(db_session)) == 1
 
     def test_unpaid_intent_stays_pending(self, db_session, service, pending):
@@ -476,6 +486,38 @@ class TestConfirmation:
         helloasso.get_checkout_intent.return_value = _paid_intent(pending.id, "Refunded")
 
         assert service.confirm_checkout(9001).status == MEMBERSHIP_STATUS_REFUNDED
+
+    def test_refund_after_payment_takes_the_role_back(
+        self, db_session, service, helloasso, mock_discord, pending, player
+    ):
+        helloasso.get_checkout_intent.return_value = _paid_intent(pending.id)
+        service.confirm_checkout(9001)
+        cache.set(KEY_FIGURES_CACHE_KEY, {"members": 1})
+        helloasso.get_checkout_intent.return_value = _paid_intent(pending.id, "Refunded")
+
+        membership = service.confirm_checkout(9001)
+        service.outbox.drain()
+
+        assert membership.status == MEMBERSHIP_STATUS_REFUNDED
+        assert membership.payments[0].state == PAYMENT_STATE_REFUNDED
+        mock_discord.remove_role_from_user.assert_called_once_with(player.id, "77")
+        assert cache.get(KEY_FIGURES_CACHE_KEY) is None
+
+    def test_refunded_payment_is_not_re_read(self, db_session, service, helloasso, pending):
+        helloasso.get_checkout_intent.return_value = _paid_intent(pending.id, "Refunded")
+        service.confirm_checkout(9001)
+
+        service.confirm_checkout(9001)
+
+        assert helloasso.get_checkout_intent.call_count == 1
+
+    def test_refund_notification_by_metadata(self, db_session, service, helloasso, pending):
+        helloasso.get_checkout_intent.return_value = _paid_intent(pending.id)
+        service.confirm_checkout(9001)
+        helloasso.get_checkout_intent.return_value = _paid_intent(pending.id, "Refunded")
+        payload = {"eventType": "Payment", "data": {}, "metadata": {"membership_id": pending.id}}
+
+        assert service.handle_notification(payload).status == MEMBERSHIP_STATUS_REFUNDED
 
     def test_unknown_intent(self, db_session, service, helloasso):
         assert service.confirm_checkout(424242) is None
@@ -524,7 +566,7 @@ class TestTiers:
 
         assert tier.label == "Adhésion"
         mock_discord.create_role.assert_called_once_with(
-            name=f"Adhérent·es {SEASON}", permissions="0"
+            name=f"Adhérent·es {SEASON}", permissions="0", exact_name=True
         )
         assert db_session.get(MembershipTier, tier.id).discord_role_id == "88"
 
@@ -576,3 +618,271 @@ class TestTiers:
         with pytest.raises(ValidationError) as exc:
             service.update_tier(tier.id, {"rules_url": url})
         assert exc.value.details["field"] == "rules_url"
+
+
+def _membership(db_session, tier, user, **values) -> Membership:
+    membership = Membership(
+        user_id=user.id,
+        tier_id=tier.id,
+        season=tier.season,
+        first_name="Ada",
+        last_name="Lovelace",
+        email="ada@example.org",
+        **values,
+    )
+    db_session.add(membership)
+    db_session.flush()
+    return membership
+
+
+def _on(day: date):
+    """Make the service's clock read noon of a day."""
+    noon = datetime(day.year, day.month, day.day, 12, tzinfo=timezone.utc)
+    return patch("core.services.membership.now_utc", return_value=noon)
+
+
+class TestSeasonEnd:
+    @pytest.fixture
+    def active(self, db_session, tier, player):
+        return _membership(
+            db_session,
+            tier,
+            player,
+            status=MEMBERSHIP_STATUS_ACTIVE,
+            expires_on=date(SEASON, 12, 31),
+        )
+
+    def test_role_kept_through_january(self, db_session, service, mock_discord, active):
+        with _on(date(SEASON + 1, 1, 31)):
+            service.expire_ended()
+
+        assert active.status == MEMBERSHIP_STATUS_ACTIVE
+
+    def test_expires_in_february_and_loses_the_role(
+        self, db_session, service, mock_discord, active, player
+    ):
+        with _on(date(SEASON + 1, 2, 1)):
+            assert service.expire_ended() >= 1
+        service.outbox.drain()
+
+        assert active.status == MEMBERSHIP_STATUS_EXPIRED
+        mock_discord.remove_role_from_user.assert_any_call(player.id, "77")
+
+    def test_member_gone_from_the_server(self, db_session, service, mock_discord, active):
+        from core.exceptions import DiscordAPIError
+
+        mock_discord.remove_role_from_user.side_effect = DiscordAPIError("Unknown Member", 404)
+        with _on(date(SEASON + 1, 2, 1)):
+            service.expire_ended()
+        service.outbox.drain()
+
+        task = (
+            db_session.query(DiscordTask)
+            .filter_by(task_type="revoke_membership_role")
+            .filter(DiscordTask.payload["membership_id"].as_integer() == active.id)
+            .one()
+        )
+        assert task.status == "done"
+
+
+class TestIdentityErasure:
+    def test_erased_three_years_after_the_season(self, db_session, service, player):
+        old_tier = MembershipTier(season=SEASON - 4, label="Adhésion", price_cents=1500)
+        kept_tier = MembershipTier(season=SEASON - 3, label="Adhésion", price_cents=1500)
+        db_session.add_all([old_tier, kept_tier])
+        db_session.flush()
+        old = _membership(db_session, old_tier, player, status=MEMBERSHIP_STATUS_EXPIRED)
+        old.payments.append(
+            Payment(
+                provider="helloasso",
+                amount_cents=1500,
+                state=PAYMENT_STATE_PAID,
+                raw_payload={"order": {"payer": {"email": "ada@example.org"}}},
+            )
+        )
+        kept = _membership(db_session, kept_tier, player, status=MEMBERSHIP_STATUS_EXPIRED)
+
+        assert service.erase_old_identities() >= 1
+
+        assert (old.first_name, old.last_name, old.email, old.user_id) == ("", "", "", None)
+        assert old.payments[0].raw_payload is None
+        assert (old.payments[0].amount_cents, old.season) == (1500, SEASON - 4)
+        assert (kept.email, kept.user_id) == ("ada@example.org", player.id)
+
+    def test_done_once(self, db_session, service, player):
+        old_tier = MembershipTier(season=SEASON - 5, label="Adhésion", price_cents=1500)
+        db_session.add(old_tier)
+        db_session.flush()
+        _membership(db_session, old_tier, player, status=MEMBERSHIP_STATUS_EXPIRED)
+        service.erase_old_identities()
+
+        assert service.erase_old_identities() == 0
+
+
+class TestSeasonAnnouncement:
+    @pytest.fixture
+    def channel(self, test_app, monkeypatch):
+        monkeypatch.setitem(test_app.config, "MEMBERS_CHANNEL_ID", "555")
+
+    def _announcements(self, db_session) -> list[DiscordTask]:
+        return (
+            db_session.query(DiscordTask)
+            .filter_by(task_type="announce_membership_season", status="pending")
+            .all()
+        )
+
+    def test_first_tier_reminds_last_seasons_members(
+        self, db_session, service, mock_discord, channel
+    ):
+        db_session.add(
+            MembershipTier(season=SEASON, label="Adhésion", price_cents=1500, discord_role_id="77")
+        )
+        db_session.flush()
+        mock_discord.create_role.return_value = {"id": "88"}
+
+        service.create_tier(SEASON + 1, 1500)
+        service.outbox.drain()
+
+        content, channel_id = mock_discord.send_message.call_args.args
+        assert channel_id == "555"
+        assert content.startswith(f"<@&77>, votre adhésion {SEASON} se termine")
+        assert f"Les adhésions {SEASON + 1} sont ouvertes" in content
+        assert "/adherer/" in content
+        assert mock_discord.send_message.call_args.kwargs["allowed_mentions"] == {
+            "parse": [],
+            "roles": ["77"],
+        }
+
+    def test_without_a_previous_season(self, db_session, service, mock_discord, channel):
+        mock_discord.create_role.return_value = {"id": "88"}
+
+        service.create_tier(SEASON + 1, 1500)
+        service.outbox.drain()
+
+        content, _channel = mock_discord.send_message.call_args.args
+        assert content.startswith(f"Les adhésions {SEASON + 1} sont ouvertes")
+        assert mock_discord.send_message.call_args.kwargs["allowed_mentions"]["roles"] == []
+
+    def test_only_the_seasons_first_tier(self, db_session, service, tier):
+        service.create_tier(SEASON, 3000, "Soutien")
+
+        assert not any(
+            db_session.get(MembershipTier, task.payload["tier_id"]).season == SEASON
+            for task in self._announcements(db_session)
+        )
+
+    def test_closed_before_the_post(self, db_session, service, mock_discord, channel):
+        tier = service.create_tier(SEASON + 1, 1500)
+        service.update_tier(tier.id, {"is_active": False})
+        service.outbox.drain()
+
+        mock_discord.send_message.assert_not_called()
+
+
+def _manual(**values) -> ManualMembership:
+    return ManualMembership(
+        **{
+            "season": SEASON,
+            "identity": IDENTITY,
+            "amount_cents": 2000,
+            "method": PAYMENT_METHOD_CHEQUE,
+            "donation_cents": 500,
+            **values,
+        }
+    )
+
+
+class TestManualEntries:
+    def test_adds_an_active_member_with_the_role(
+        self, db_session, service, mock_discord, tier, player
+    ):
+        membership = service.add_member(_manual(user_id=player.id), "1")
+        service.outbox.drain()
+
+        assert membership.status == MEMBERSHIP_STATUS_ACTIVE
+        assert (membership.first_name, membership.expires_on) == ("Ada", date(SEASON, 12, 31))
+        (payment,) = membership.payments
+        assert (payment.provider, payment.method, payment.state) == (
+            "manual",
+            PAYMENT_METHOD_CHEQUE,
+            PAYMENT_STATE_PAID,
+        )
+        assert payment_method(membership) == PAYMENT_METHOD_CHEQUE
+        mock_discord.add_role_to_user.assert_called_once_with(player.id, "77")
+
+    def test_without_a_discord_account(self, db_session, service, mock_discord, tier):
+        membership = service.add_member(_manual(), "1")
+        service.outbox.drain()
+
+        assert membership.user_id is None
+        mock_discord.add_role_to_user.assert_not_called()
+
+    def test_a_closed_season_is_fine(self, db_session, service, tier):
+        tier.is_active = False
+
+        assert service.add_member(_manual(), "1").tier_id == tier.id
+
+    @pytest.mark.parametrize(
+        ("values", "field"),
+        [
+            ({"season": SEASON + 1}, "season"),
+            ({"method": "bitcoin"}, "method"),
+            ({"amount_cents": -1}, "amount_cents"),
+            ({"donation_cents": 3000}, "donation_cents"),
+            ({"user_id": "404"}, "user_id"),
+        ],
+    )
+    def test_refusals(self, db_session, service, tier, values, field):
+        with pytest.raises(ValidationError) as exc:
+            service.add_member(_manual(**values), "1")
+        assert exc.value.details["field"] == field
+
+    def test_one_membership_per_season(self, db_session, service, tier, player):
+        service.add_member(_manual(user_id=player.id), "1")
+
+        with pytest.raises(ValidationError) as exc:
+            service.add_member(_manual(user_id=player.id), "1")
+        assert exc.value.details["field"] == "user_id"
+
+
+class TestAdminUpdate:
+    @pytest.fixture
+    def active(self, db_session, service, tier, player):
+        membership = service.add_member(_manual(user_id=player.id), "1")
+        service.outbox.drain()
+        return membership
+
+    def test_corrects_the_email(self, db_session, service, active):
+        updated = service.update_member(active.id, {"email": " ada@new.org "}, "1")
+
+        assert (updated.email, updated.first_name) == ("ada@new.org", "Ada")
+
+    def test_invalid_email(self, db_session, service, active):
+        with pytest.raises(ValidationError) as exc:
+            service.update_member(active.id, {"email": "nope"}, "1")
+        assert exc.value.details["field"] == "email"
+
+    def test_cancelling_takes_the_role_back(
+        self, db_session, service, mock_discord, active, player
+    ):
+        service.update_member(active.id, {"status": "cancelled"}, "1")
+        service.outbox.drain()
+
+        mock_discord.remove_role_from_user.assert_called_once_with(player.id, "77")
+
+    def test_reactivating_gives_it_again(self, db_session, service, mock_discord, active, player):
+        service.update_member(active.id, {"status": "cancelled"}, "1")
+        service.update_member(active.id, {"status": "active"}, "1")
+        service.outbox.drain()
+
+        assert active.status == MEMBERSHIP_STATUS_ACTIVE
+        assert mock_discord.add_role_to_user.call_count == 2
+
+    def test_pending_is_not_an_admin_status(self, db_session, service, active):
+        with pytest.raises(ValidationError) as exc:
+            service.update_member(active.id, {"status": "pending"}, "1")
+        assert exc.value.details["field"] == "status"
+
+    def test_unknown_membership(self, db_session, service):
+        with pytest.raises(NotFoundError):
+            service.update_member(424242, {"email": "a@b.cd"}, "1")

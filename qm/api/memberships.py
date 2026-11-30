@@ -14,16 +14,24 @@ from core.exceptions import UnauthorizedError
 from core.models import Membership, MembershipTier
 from core.services.membership import (
     CheckoutChoices,
+    ManualMembership,
     MemberIdentity,
     MembershipExportRow,
     MembershipService,
     current_season,
+    payment_method,
 )
 from core.utils.timezone import to_local
 from core.web.markdown import render_markdown
 from qm.api.auth import api_login_required, api_permission_required
 from qm.api.pagination import paginated_response, parse_pagination_args
-from qm.api.schemas import load_json_body, membership_checkout_schema, membership_tier_schema
+from qm.api.schemas import (
+    load_json_body,
+    manual_membership_schema,
+    membership_checkout_schema,
+    membership_tier_schema,
+    membership_update_schema,
+)
 
 memberships_bp = Blueprint("api_memberships", __name__)
 
@@ -72,6 +80,7 @@ def _admin_membership_dict(membership: Membership) -> dict:
         **_own_membership_dict(membership),
         "user": membership.user.to_public_dict() if membership.user else None,
         "tier": _tier_dict(membership.tier),
+        "payment_method": payment_method(membership),
         "created_at": membership.created_at.isoformat(),
     }
 
@@ -229,6 +238,43 @@ def list_memberships():
     )
 
 
+@memberships_bp.route("/memberships/", methods=["POST"])
+@api_permission_required(_MANAGE)
+def add_membership():
+    """Record a membership paid outside HelloAsso (cash, cheque, transfer): active at once.
+
+    Returns:
+        JSON ``AdminMembership`` (201).
+    """
+    body = load_json_body(manual_membership_schema)
+    entry = ManualMembership(
+        season=body["season"],
+        identity=MemberIdentity(body["first_name"], body["last_name"], body["email"]),
+        amount_cents=body["amount_cents"],
+        method=body["method"],
+        donation_cents=body["donation_cents"],
+        user_id=body["user_id"] or None,
+    )
+    membership = membership_service.add_member(entry, g.current_user["sub"])
+    return jsonify(_admin_membership_dict(membership)), 201
+
+
+@memberships_bp.route("/memberships/<int:membership_id>/", methods=["PATCH"])
+@api_permission_required(_MANAGE)
+def update_membership(membership_id: int):
+    """Correct a membership's identity or change its status (the role follows).
+
+    Args:
+        membership_id: Membership id.
+
+    Returns:
+        JSON ``AdminMembership``.
+    """
+    body = load_json_body(membership_update_schema, partial=True)
+    membership = membership_service.update_member(membership_id, body, g.current_user["sub"])
+    return jsonify(_admin_membership_dict(membership))
+
+
 #: The export's status column, in the bureau's words.
 _EXPORT_STATUS = {
     "pending": "Paiement en attente",
@@ -236,6 +282,13 @@ _EXPORT_STATUS = {
     "expired": "Expirée",
     "cancelled": "Annulée",
     "refunded": "Remboursée",
+}
+#: The export's payment column.
+_EXPORT_METHOD = {
+    "helloasso": "HelloAsso",
+    "cash": "Espèces",
+    "cheque": "Chèque",
+    "transfer": "Virement",
 }
 _EXPORT_HEADER = (
     "Nom",
@@ -246,6 +299,7 @@ _EXPORT_HEADER = (
     "Saison",
     "Statut",
     "Adhésion le",
+    "Paiement",
     "Montant payé (€)",
     "Dont don (€)",
 )
@@ -277,6 +331,7 @@ def _export_line(row: MembershipExportRow) -> list[str]:
         str(row.season),
         _EXPORT_STATUS.get(row.status, row.status),
         activated,
+        _EXPORT_METHOD.get(row.method or "", ""),
         _euros(row.paid_cents),
         _euros(row.donation_cents),
     ]

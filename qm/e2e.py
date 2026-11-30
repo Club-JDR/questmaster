@@ -45,7 +45,10 @@ from core.models import (
     Infraction,
     Kudos,
     Media,
+    Membership,
+    MembershipTier,
     Page,
+    Payment,
     PermissionGrant,
     Post,
     Redirect,
@@ -608,6 +611,13 @@ def _delete_admin_rows() -> None:
         media_service.delete(media.id)
 
 
+def _delete_memberships() -> None:
+    """Forget the membership scenario's seasons: joining starts closed (e2e/membership.spec.ts)."""
+    db.session.query(Payment).delete(synchronize_session=False)
+    db.session.query(Membership).delete(synchronize_session=False)
+    db.session.query(MembershipTier).delete(synchronize_session=False)
+
+
 def _prime_discord_caches() -> None:
     """Make the fixture users players with a name, without asking Discord."""
     settings = SettingsService()
@@ -716,6 +726,7 @@ def e2e_seed(sessions: int) -> None:
     life_games = _reset_life_games(system)
     _reset_hints()
     _delete_admin_rows()
+    _delete_memberships()
     _ensure_site_content()
     _reset_category()
     _reset_discord_categories()

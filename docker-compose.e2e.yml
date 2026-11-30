@@ -10,6 +10,7 @@
 # QM_E2E=1 registers `flask e2e-seed` (qm/e2e.py): fixture users, badges and an
 # API session, with no real Discord login. Discord itself is `discord`, a fake
 # (e2e/fake_discord/): the ids and the token below belong to it, whatever .env says.
+# HelloAsso is `helloasso`, a fake too (e2e/fake_helloasso/), its payment page on :8103.
 name: questmaster-e2e
 
 services:
@@ -27,6 +28,23 @@ services:
     # Read by the scenarios (e2e/discord.ts).
     ports:
       - "127.0.0.1:8101:8200"
+  helloasso:
+    # The back image, for its Python only.
+    image: ghcr.io/club-jdr/questmaster:${TAG:-latest}
+    entrypoint: [ "python", "/fake/server.py" ]
+    volumes:
+      - ./e2e/fake_helloasso:/fake:ro
+    environment:
+      # Where the browser is sent to pay (the back calls helloasso:8300).
+      - PUBLIC_URL=http://localhost:8103
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8300/__fake__/state" ]
+      interval: 2s
+      timeout: 3s
+      retries: 10
+    # The payment page, and the scenarios' control (e2e/helloasso.ts).
+    ports:
+      - "127.0.0.1:8103:8300"
   # Live updates (e2e/live-updates.spec.ts): the stack's own Redis.
   events:
     build:
@@ -76,6 +94,13 @@ services:
       - POSTS_CHANNEL_ID=100000000000000035
       - ADMIN_CHANNEL_ID=100000000000000036
       - DISCORD_ERROR_WEBHOOK_URL=
+      - HELLOASSO_CLIENT_ID=e2e
+      - HELLOASSO_CLIENT_SECRET=e2e
+      - HELLOASSO_ORGANIZATION_SLUG=club-jdr-e2e
+      - HELLOASSO_API_BASE=http://helloasso:8300
+      # Not .env's tunnel; no welcome (the fake server has no members' channel).
+      - HELLOASSO_RETURN_BASE_URL=http://localhost:8100
+      - MEMBERS_CHANNEL_ID=
       # Plain HTTP on localhost: no Secure cookies (named qm_refresh, unprefixed).
       - QM_SESSION_COOKIE_SECURE=0
       - QUESTMASTER_BASE_URL=http://localhost:8100
@@ -85,4 +110,6 @@ services:
       - GUNICORN_MAX_REQUESTS=0
     depends_on:
       discord:
+        condition: service_healthy
+      helloasso:
         condition: service_healthy

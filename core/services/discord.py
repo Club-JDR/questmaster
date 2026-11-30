@@ -110,13 +110,15 @@ class DiscordService:
         name: str,
         permissions: str = PLAYER_ROLE_PERMISSION,
         color: int = 0,
+        exact_name: bool = False,
     ) -> dict:
         """Create a Discord role.
 
         Args:
-            name: Role name (will be sanitized).
+            name: Role name (made ASCII, spaces to ``_``, unless ``exact_name``).
             permissions: Permission bitfield string.
             color: Role color as integer.
+            exact_name: Keep the name as given (the members' season role).
 
         Returns:
             Created role data including 'id'.
@@ -124,7 +126,7 @@ class DiscordService:
         Raises:
             DiscordAPIError: If the API request fails.
         """
-        return self.bot.create_role(name, permissions, color)
+        return self.bot.create_role(name, permissions, color, exact_name)
 
     def get_role(self, role_id: str) -> dict:
         """Get a role by ID.

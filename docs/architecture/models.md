@@ -35,7 +35,7 @@ Models define:
 | `Infraction` | A moderation entry against a user (note, reminder or warning, by integer severity) |
 | `MembershipTier` | What joining costs for a season: label, price, text (Markdown), internal-rules link, open or closed, the season's Discord role |
 | `Membership` | A member's membership of a season: status (pending, active, expired, cancelled, refunded), payer identity, when the rules were accepted, activation and end |
-| `Payment` | One HelloAsso checkout of a membership: checkout intent and order ids, amount, donation, state |
+| `Payment` | One payment of a membership: a HelloAsso checkout (checkout intent and order ids) or a manual entry (cash, cheque, transfer), amount, donation, state |
 | `Page` | An editable page of the public site, optionally a sub-page of another (one level), listed in the site menu or not |
 | `Post` | A news article ("actualité") of the public site, with an excerpt and a cover image |
 | `Media` | A file of the admin media library: a re-encoded WebP image (with resized variants) or a PDF |

@@ -2,7 +2,8 @@
 /**
  * The memberships (`/admin/memberships/`, `membership.view`): each season's tier
  * (opened, priced, described and closed with `membership.manage`; the bot creates
- * its « Adhérent·es <season> » role), then a season's members by last name.
+ * its « Adhérent·es <season> » role), then a season's members by last name, which
+ * `membership.manage` corrects or adds by hand (paid outside HelloAsso).
  */
 import { computed, nextTick, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -19,8 +20,9 @@ import { canOpen } from "../../admin/sections";
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminPager from "../../components/admin/AdminPager.vue";
+import MembershipMemberDialog from "../../components/admin/MembershipMemberDialog.vue";
 import JoinSteps from "../../components/membership/JoinSteps.vue";
-import { STATUS_LABELS, formatPrice, parsePrice, type OwnMembership } from "../../membership";
+import { PAYMENT_METHOD_LABELS, STATUS_LABELS, formatPrice, parsePrice, type OwnMembership } from "../../membership";
 
 type Status = OwnMembership["status"];
 
@@ -197,6 +199,20 @@ async function preview(tier: Schemas["MembershipTier"]): Promise<void> {
       outcome.value = { ok: false, message: adminError(failure, {}, "L'aperçu n'a pas pu être chargé.") };
     },
   );
+}
+
+/** The membership being corrected, or null to add one (dialog open either way). */
+const member = ref<Schemas["AdminMembership"] | null>(null);
+const memberOpen = ref(false);
+const tierSeasons = computed(() => [...new Set((tiers.data.value ?? []).map((tier) => tier.season))]);
+function openMember(membership: Schemas["AdminMembership"] | null): void {
+  member.value = membership;
+  memberOpen.value = true;
+}
+
+async function memberSaved(message: string): Promise<void> {
+  outcome.value = { ok: true, message };
+  await memberships.load();
 }
 
 function shortDate(iso: string | null): string {
@@ -380,7 +396,10 @@ function shortDate(iso: string | null): string {
           <option v-for="(label, key) in STATUS_LABELS" :key="key" :value="key">{{ label }}</option>
         </select>
       </div>
-      <button type="button" class="btn btn-outline gap-1 self-end ml-auto" :disabled="busy" @click="exportCsv">
+      <button v-if="manager" type="button" class="btn btn-outline gap-1 self-end ml-auto" :disabled="!tierSeasons.length" @click="openMember(null)">
+        <i class="ph ph-user-plus" aria-hidden="true"></i> Ajouter un·e adhérent·e
+      </button>
+      <button type="button" class="btn btn-outline gap-1 self-end" :class="{ 'ml-auto': !manager }" :disabled="busy" @click="exportCsv">
         <i class="ph ph-download-simple" aria-hidden="true"></i> Exporter en CSV
       </button>
     </div>
@@ -396,6 +415,8 @@ function shortDate(iso: string | null): string {
               <th scope="col">Discord</th>
               <th scope="col">Statut</th>
               <th scope="col">Payée le</th>
+              <th scope="col">Paiement</th>
+              <th v-if="manager" scope="col" class="text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -406,9 +427,21 @@ function shortDate(iso: string | null): string {
               <td>{{ membership.user?.name ?? "—" }}</td>
               <td>{{ STATUS_LABELS[membership.status] }}</td>
               <td>{{ shortDate(membership.activated_at) }}</td>
+              <td>{{ membership.payment_method ? PAYMENT_METHOD_LABELS[membership.payment_method] : "—" }}</td>
+              <td v-if="manager" class="text-right">
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-xs"
+                  :aria-label="`Modifier l'adhésion de ${membership.first_name} ${membership.last_name}`"
+                  :title="`Modifier l'adhésion de ${membership.first_name} ${membership.last_name}`"
+                  @click="openMember(membership)"
+                >
+                  <i class="ph ph-pencil-simple" aria-hidden="true"></i>
+                </button>
+              </td>
             </tr>
             <tr v-if="!memberships.data.value.items.length">
-              <td colspan="6" class="text-center text-base-content/70 py-6">Aucune adhésion.</td>
+              <td :colspan="manager ? 8 : 7" class="text-center text-base-content/70 py-6">Aucune adhésion.</td>
             </tr>
           </tbody>
         </table>
@@ -421,4 +454,13 @@ function shortDate(iso: string | null): string {
       />
     </template>
   </section>
+
+  <MembershipMemberDialog
+    v-if="manager"
+    v-model:open="memberOpen"
+    :membership="member"
+    :seasons="tierSeasons"
+    :season="season"
+    @saved="memberSaved"
+  />
 </template>

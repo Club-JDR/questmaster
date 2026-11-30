@@ -132,6 +132,22 @@ export function parsePrice(typed: string): number | null {
   return cents > 0 ? cents : null;
 }
 
+/** An amount typed in euros, zero allowed (a manual entry may be free). */
+export function parseAmount(typed: string): number | null {
+  const normalized = typed.trim().replace(/\s|€/g, "").replace(",", ".");
+  if (normalized === "") return 0;
+  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null;
+  return Math.round(Number(normalized) * 100);
+}
+
+/** How a membership was paid, as the admin list says it. */
+export const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  helloasso: "HelloAsso",
+  cash: "Espèces",
+  cheque: "Chèque",
+  transfer: "Virement",
+};
+
 /** The steps of joining, in order (the page's progress list). */
 export const JOIN_STEPS = ["L'adhésion", "Conditions", "Coordonnées", "Don", "Récapitulatif"] as const;
 

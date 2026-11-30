@@ -25,6 +25,8 @@ from typing import TYPE_CHECKING
 from config.constants import (
     EMBED_COLOR_RED,
     MEMBERSHIP_ROLE_NAME_TEMPLATE,
+    MEMBERSHIP_SEASON_END_REMINDER,
+    MEMBERSHIP_SEASON_OPEN_TEMPLATE,
     MEMBERSHIP_STATUS_ACTIVE,
     MEMBERSHIP_WELCOME_TEMPLATE,
     PLAYER_ROLE_PERMISSION,
@@ -235,9 +237,9 @@ def _create_membership_role(discord: DiscordService, payload: dict) -> None:
     if tier.discord_role_id:
         return
     name = MEMBERSHIP_ROLE_NAME_TEMPLATE.format(season=tier.season)
-    tier.discord_role_id = discord.create_role(name=name, permissions=_MEMBERSHIP_ROLE_PERMISSION)[
-        "id"
-    ]
+    tier.discord_role_id = discord.create_role(
+        name=name, permissions=_MEMBERSHIP_ROLE_PERMISSION, exact_name=True
+    )["id"]
     logger.info(f"Role {tier.discord_role_id} created for membership tier {tier.id}")
 
 
@@ -284,6 +286,51 @@ def _welcome_member(discord: DiscordService, payload: dict) -> None:
         allowed_mentions={"parse": [], "users": [membership.user_id]},
     )
     logger.info(f"Membership {membership.id} welcomed in channel {channel_id}")
+
+
+def _revoke_membership_role(discord: DiscordService, payload: dict) -> None:
+    """Take a season's members role back from a membership no longer active."""
+    membership = db.session.get(Membership, payload["membership_id"])
+    if membership is None or membership.status == MEMBERSHIP_STATUS_ACTIVE:
+        logger.info(f"Membership {payload['membership_id']} is active or gone; role kept")
+        return
+    role_id = membership.tier.discord_role_id
+    if membership.user_id is None or not role_id:
+        return
+    _ignore_missing(discord.remove_role_from_user, membership.user_id, role_id)
+    logger.info(f"Members role {role_id} removed from user {membership.user_id}")
+
+
+def _announce_membership_season(discord: DiscordService, payload: dict) -> None:
+    """Announce a season's joining in the members' channel, reminding last season's members."""
+    from core.repositories.membership import MembershipTierRepository
+    from core.services.setting import SettingsService
+
+    tier = db.session.get(MembershipTier, payload["tier_id"])
+    if tier is None or not tier.is_active:
+        logger.info(f"Membership tier {payload['tier_id']} is closed or gone; no announcement")
+        return
+    channel_id = SettingsService().get("MEMBERS_CHANNEL_ID")
+    if not channel_id:
+        logger.warning("No members channel configured; season announcement skipped")
+        return
+    previous = MembershipTierRepository().find_with_role(tier.season - 1)
+    reminder, roles = "", []
+    if previous is not None:
+        reminder = MEMBERSHIP_SEASON_END_REMINDER.format(
+            role=f"<@&{previous.discord_role_id}>", season=previous.season
+        )
+        roles = [previous.discord_role_id]
+    discord.send_message(
+        MEMBERSHIP_SEASON_OPEN_TEMPLATE.format(
+            reminder=reminder,
+            season=tier.season,
+            url=f"{Settings.QUESTMASTER_BASE_URL}/adherer/",
+        ),
+        channel_id,
+        allowed_mentions={"parse": [], "roles": roles},
+    )
+    logger.info(f"Membership season {tier.season} announced in channel {channel_id}")
 
 
 def _create_game_role(discord: DiscordService, game: Game) -> None:
@@ -424,6 +471,8 @@ TASK_REGISTRY: dict[str, Callable[..., None]] = {
     "create_membership_role": _create_membership_role,
     "grant_membership_role": _grant_membership_role,
     "welcome_member": _welcome_member,
+    "revoke_membership_role": _revoke_membership_role,
+    "announce_membership_season": _announce_membership_season,
     SETUP_GAME_RESOURCES_TASK: _setup_game_resources,
     FAILED_TASKS_ALERT_TASK: _alert_failed_tasks,
 }

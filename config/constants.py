@@ -56,12 +56,28 @@ MEMBERSHIP_STATUSES = (
     MEMBERSHIP_STATUS_CANCELLED,
     MEMBERSHIP_STATUS_REFUNDED,
 )
+# What an admin may set (``pending`` only comes from a checkout).
+MEMBERSHIP_ADMIN_STATUSES = (
+    MEMBERSHIP_STATUS_ACTIVE,
+    MEMBERSHIP_STATUS_EXPIRED,
+    MEMBERSHIP_STATUS_CANCELLED,
+    MEMBERSHIP_STATUS_REFUNDED,
+)
 MEMBERSHIP_DEFAULT_TIER_LABEL = "Adhésion"
 MEMBERSHIP_ROLE_NAME_TEMPLATE = "Adhérent·es {season}"
 # Posted in the members' channel once a membership is paid ({user}: the mention).
 MEMBERSHIP_WELCOME_TEMPLATE = (
     "Bienvenue à {user}, qui rejoint les adhérent·es {season} du club ! 🎉"
 )
+# Posted in the members' channel when a season's first tier opens ({reminder}: the
+# previous season's members, mentioned, or nothing).
+MEMBERSHIP_SEASON_OPEN_TEMPLATE = "{reminder}Les adhésions {season} sont ouvertes : {url} 🎲"
+MEMBERSHIP_SEASON_END_REMINDER = "{role}, votre adhésion {season} se termine le 31 décembre. "
+# Members keep their season's role this long after 31 December, time to join again.
+MEMBERSHIP_GRACE_DAYS = 31
+# Members' identity (names, email, Discord id) is erased this many years after their
+# season ended; amounts and dates stay for the accounts.
+MEMBERSHIP_IDENTITY_RETENTION_YEARS = 3
 # Joining is refused after an infraction at least this severe within the window.
 MEMBERSHIP_BLOCKING_SEVERITY_DEFAULT = INFRACTION_SEVERITY_WARNING
 MEMBERSHIP_INFRACTION_WINDOW_MONTHS_DEFAULT = 6
@@ -73,6 +89,11 @@ PAYMENT_PROVIDER_MANUAL = "manual"
 PAYMENT_STATE_PENDING = "pending"
 PAYMENT_STATE_PAID = "paid"
 PAYMENT_STATE_REFUNDED = "refunded"
+# How a manual entry was paid (``Payment.method``; HelloAsso's payments have none).
+PAYMENT_METHOD_CASH = "cash"
+PAYMENT_METHOD_CHEQUE = "cheque"
+PAYMENT_METHOD_TRANSFER = "transfer"
+PAYMENT_MANUAL_METHODS = (PAYMENT_METHOD_CASH, PAYMENT_METHOD_CHEQUE, PAYMENT_METHOD_TRANSFER)
 
 # Public site content (pages, posts, media, redirects)
 CONTENT_STATUS_DRAFT = "draft"

@@ -410,6 +410,27 @@ def sync_membership_payments(app):
             app.logger.warning(f"[Scheduler] Membership payment sync failed: {e}")
 
 
+def end_memberships(app):
+    """Daily: expire the memberships past their grace month, erase the old identities.
+
+    Args:
+        app: Flask application instance for context.
+    """
+    from core.services.membership import MembershipService
+
+    with app.app_context():
+        service = MembershipService()
+        try:
+            expired = service.expire_ended()
+            erased = service.erase_old_identities()
+            if expired or erased:
+                app.logger.info(
+                    f"[Scheduler] {expired} membership(s) expired, {erased} identity(ies) erased"
+                )
+        except Exception as e:
+            app.logger.warning(f"[Scheduler] Membership season end failed: {e}")
+
+
 def _add_frequent_jobs(scheduler: BackgroundScheduler, app) -> None:
     """Schedule the short jobs, each on its own interval.
 
@@ -462,6 +483,7 @@ def _add_long_jobs(scheduler: BackgroundScheduler, app) -> None:
         (reconcile_game_access, 24),
         (prune_api_refresh_tokens, 24),
         (purge_inactive_members, 24),
+        (end_memberships, 24),
     )
     for func, hours in jobs:
         scheduler.add_job(

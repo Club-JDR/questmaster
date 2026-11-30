@@ -557,19 +557,24 @@ class Discord:
             endpoint=f"/channels/{channel_id}", method="PATCH", json={"name": name}
         )
 
-    def create_role(self, role_name: str, permissions: str, color: int) -> dict:
+    def create_role(
+        self, role_name: str, permissions: str, color: int, exact_name: bool = False
+    ) -> dict:
         """Create a new guild role.
 
         Args:
             role_name: Display name for the role.
             permissions: Permission bitfield string.
             color: Role color as integer.
+            exact_name: Keep the name as given (accents, spaces) instead of the
+                game roles' ASCII ``PJ_slug`` form.
 
         Returns:
             Dict with the created role data.
         """
+        name = role_name if exact_name else "_".join(unidecode(role_name).split())
         payload = {
-            "name": self._truncate_name("_".join(unidecode(role_name).split())),
+            "name": self._truncate_name(name),
             "permissions": permissions,
             "color": color,
             "mentionable": True,

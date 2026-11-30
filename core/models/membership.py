@@ -118,6 +118,7 @@ class Payment(db.Model, SerializableMixin):
         id: Primary key.
         membership_id: The membership paid for.
         provider: ``helloasso`` or ``manual``.
+        method: How a manual entry was paid (``PAYMENT_MANUAL_METHODS``), else None.
         checkout_intent_id: HelloAsso's checkout intent id.
         order_id: HelloAsso's order id, once paid.
         amount_cents: Amount in euro cents, the donation included.
@@ -138,6 +139,7 @@ class Payment(db.Model, SerializableMixin):
         db.Integer, db.ForeignKey("membership.id", ondelete="CASCADE"), nullable=False, index=True
     )
     provider = db.Column(db.String(16), nullable=False)
+    method = db.Column(db.String(16), nullable=True)
     checkout_intent_id = db.Column(db.BigInteger(), nullable=True, unique=True)
     order_id = db.Column(db.BigInteger(), nullable=True, unique=True)
     amount_cents = db.Column(db.Integer, nullable=False)

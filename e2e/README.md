@@ -57,6 +57,18 @@ server (`discordState()`), runs the outbox (`drain()`: the stack has no schedule
 It is its own Playwright project, one test at a time, after the others (draining runs every due task, theirs
 included). Alone: `npx playwright test -c e2e --project discord --no-deps`.
 
+## HelloAsso
+
+HelloAsso is a fake too (`fake_helloasso/server.py`, standard library only, port 8103 on the
+host): the back calls it as HelloAsso's API (`HELLOASSO_API_BASE=http://helloasso:8300`), and the
+browser pays on its page, which returns to `/adherer/merci/` as HelloAsso does. `helloasso.ts`
+reads the checkout intents (`intents()`) and refunds one, then notifies the app's webhook
+(`refund()`). The seed deletes every season, membership and payment: joining starts closed.
+
+`membership.spec.ts` runs serially (the season is shared): the closed page, an admin opening the
+season, a player joining with a donation, the role, a refund taking it back, then the admin's
+correction and manual entry, with axe on each step.
+
 ## Projects
 
 `chromium` runs every scenario but the Discord ones. The journeys tagged `@smoke`

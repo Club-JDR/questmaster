@@ -20,7 +20,9 @@ from config.constants import (
     GAME_XP,
     INFRACTION_SEVERITY_LABELS,
     INFRACTION_SEVERITY_REMINDER,
+    MEMBERSHIP_ADMIN_STATUSES,
     PARTY_SIZE_MAX,
+    PAYMENT_MANUAL_METHODS,
     PLAYER_PREFERENCE_IDS_MAX,
     REDIRECT_STATUS_CODES,
     RESTRICTIONS,
@@ -717,6 +719,38 @@ class MembershipCheckoutSchema(Schema):
     donation_cents = fields.Integer(load_default=0)
 
 
+class ManualMembershipSchema(Schema):
+    """Body of ``POST /memberships/``: a membership paid outside HelloAsso."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    season = fields.Integer(required=True, validate=validate.Range(min=2000, max=2100))
+    user_id = fields.String(load_default=None, allow_none=True)
+    first_name = TrimmedString(required=True, validate=validate.Length(min=1, max=128))
+    last_name = TrimmedString(required=True, validate=validate.Length(min=1, max=128))
+    email = TrimmedString(required=True, validate=[validate.Email(), validate.Length(max=254)])
+    amount_cents = fields.Integer(required=True, validate=validate.Range(min=0))
+    donation_cents = fields.Integer(load_default=0, validate=validate.Range(min=0))
+    method = fields.String(required=True, validate=validate.OneOf(PAYMENT_MANUAL_METHODS))
+
+
+class MembershipUpdateSchema(Schema):
+    """Body of ``PATCH /memberships/<id>/``: identity corrections, a new status."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    first_name = TrimmedString(validate=validate.Length(min=1, max=128))
+    last_name = TrimmedString(validate=validate.Length(min=1, max=128))
+    email = TrimmedString(validate=[validate.Email(), validate.Length(max=254)])
+    status = fields.String(validate=validate.OneOf(MEMBERSHIP_ADMIN_STATUSES))
+
+
 class MembershipTierSchema(Schema):
     """A season's tier (``POST /membership-tiers/`` full body, ``PATCH`` partial)."""
 
@@ -769,6 +803,8 @@ kudos_update_schema = KudosUpdateSchema()
 kudos_report_schema = KudosReportSchema()
 membership_checkout_schema = MembershipCheckoutSchema()
 membership_tier_schema = MembershipTierSchema()
+manual_membership_schema = ManualMembershipSchema()
+membership_update_schema = MembershipUpdateSchema()
 
 
 def load_json_body(schema: Schema, *, partial: bool = False, optional: bool = False) -> dict:

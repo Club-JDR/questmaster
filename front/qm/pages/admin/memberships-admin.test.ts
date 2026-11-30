@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reactive } from "vue";
 import type { RouteRecordRaw } from "vue-router";
 
+import { ApiError } from "@shared/api/client";
+
 import MembershipsAdminPage from "./MembershipsAdminPage.vue";
 import { mountAdmin } from "./testing";
 
@@ -50,6 +52,7 @@ const MEMBERSHIP = {
   created_at: "2027-01-04T18:10:00+00:00",
   user: { id: "123456789012345678", name: "Ada", avatar: "/a.webp" },
   tier: TIER,
+  payment_method: "helloasso",
 };
 
 describe("the memberships admin", () => {
@@ -189,11 +192,73 @@ describe("the memberships admin", () => {
     expect(apiSend).not.toHaveBeenCalled();
   });
 
-    it("shows no tier actions to a viewer", async () => {
+  it("records a membership paid by cheque, with no Discord account", async () => {
+    apiSend.mockResolvedValue(MEMBERSHIP);
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/memberships/?saison=2027");
+
+    await wrapper.findAll("button").find((button) => button.text().includes("Ajouter un·e adhérent·e"))!.trigger("click");
+    await flushPromises();
+    await wrapper.get("#member_first_name").setValue("Ada");
+    await wrapper.get("#member_last_name").setValue("Lovelace");
+    await wrapper.get("#member_email").setValue("ada@example.org");
+    await wrapper.get("#member_amount").setValue("20");
+    await wrapper.get("#member_donation").setValue("5");
+    await wrapper.get("#member_first_name").element.closest("form")!.dispatchEvent(new Event("submit"));
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenCalledWith("post", "/memberships/", {}, {
+      season: 2027,
+      user_id: null,
+      first_name: "Ada",
+      last_name: "Lovelace",
+      email: "ada@example.org",
+      amount_cents: 2000,
+      donation_cents: 500,
+      method: "cheque",
+    });
+    expect(wrapper.text()).toContain("Adhésion 2027 de Ada Lovelace enregistrée.");
+  });
+
+  it("says why a manual entry was refused", async () => {
+    apiSend.mockRejectedValueOnce(new ApiError(400, "VALIDATION_ERROR", "x", { field: "user_id" }));
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/memberships/?saison=2027");
+
+    await wrapper.findAll("button").find((button) => button.text().includes("Ajouter un·e adhérent·e"))!.trigger("click");
+    await flushPromises();
+    await wrapper.get("#member_amount").setValue("15");
+    await wrapper.get("#member_first_name").element.closest("form")!.dispatchEvent(new Event("submit"));
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("a déjà une adhésion cette saison");
+  });
+
+  it("corrects a member's email and cancels the membership", async () => {
+    apiSend.mockResolvedValue(MEMBERSHIP);
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/memberships/?saison=2027");
+
+    expect(wrapper.text()).toContain("HelloAsso");
+    await wrapper.get(`[aria-label="Modifier l'adhésion de Ada Lovelace"]`).trigger("click");
+    await flushPromises();
+    await wrapper.get("#member_email").setValue("ada@new.org");
+    await wrapper.get("#member_status").setValue("cancelled");
+    await wrapper.get("#member_email").element.closest("form")!.dispatchEvent(new Event("submit"));
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenCalledWith("patch", "/memberships/{membershipId}/", { membershipId: 3 }, {
+      first_name: "Ada",
+      last_name: "Lovelace",
+      email: "ada@new.org",
+      status: "cancelled",
+    });
+  });
+
+  it("shows no tier actions to a viewer", async () => {
     session.user = { id: "1", is_admin: false, permissions: ["membership.view"] };
     const { wrapper } = await mountAdmin(ROUTES, "/admin/memberships/");
 
     expect(wrapper.find("#tier_price").exists()).toBe(false);
     expect(wrapper.findAll("button").some((button) => (button.attributes("aria-label") ?? "").startsWith("Fermer"))).toBe(false);
+    expect(wrapper.text()).not.toContain("Ajouter un·e adhérent·e");
+    expect(wrapper.find(`[aria-label^="Modifier l'adhésion"]`).exists()).toBe(false);
   });
 });
