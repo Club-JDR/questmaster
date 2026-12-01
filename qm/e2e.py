@@ -32,6 +32,7 @@ from config.constants import (
     DISCORD_CHANNEL_TYPE_CATEGORY,
     DISCORD_CHANNEL_TYPE_TEXT,
     E2E_DISCORD_URL,
+    EVENT_ACTION_CREATE,
 )
 from core.extensions import cache, db
 from core.models import (
@@ -61,6 +62,7 @@ from core.models import (
     Vtt,
 )
 from core.models.trophy import UserTrophy
+from core.permissions import MODERATION_MANAGE, SITE_EDIT
 from core.services.api_auth import ApiAuthService
 from core.services.content import ContentService
 from core.services.discord_outbox import GM_SETUP_RETRY_COOLDOWN
@@ -113,7 +115,7 @@ FORM_GAME_PREFIX = "E2E Annonce "
 # A GM blocked from posting, with two delegated capabilities only: the narrow-rights
 # scenarios (e2e/rights.spec.ts). Its grants are made again on each seed.
 VOLUNTEER = {"id": "100000000000000007", "name": "E2E Bénévole", "username": "e2e-benevole"}
-VOLUNTEER_GRANTS = ("moderation.manage", "site.edit")
+VOLUNTEER_GRANTS = (MODERATION_MANAGE, SITE_EDIT)
 VOLUNTEER_SESSIONS = 12
 # The games the roster and lifecycle scenarios change (e2e/game-life.spec.ts), reset on each
 # seed: key -> (slug, name, type, days ahead). Days apart, and from the Discord scenarios'
@@ -262,7 +264,10 @@ def _ensure_audit_event(game: Game) -> None:
     if exists is None:
         db.session.add(
             GameEvent(
-                action="create", game_id=game.id, description=AUDIT_DESCRIPTION, user_id=GM["id"]
+                action=EVENT_ACTION_CREATE,
+                game_id=game.id,
+                description=AUDIT_DESCRIPTION,
+                user_id=GM["id"],
             )
         )
 

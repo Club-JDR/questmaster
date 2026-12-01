@@ -7,6 +7,7 @@ from flask import Blueprint, request
 from config.constants import EVENT_ACTIONS
 from core.exceptions import ValidationError
 from core.models import GameEvent
+from core.permissions import APP_LOG_VIEW, GAME_EVENT_VIEW
 from core.repositories.list_filters import GameEventFilters
 from core.services.app_log import AppLogService
 from core.services.game_event import GameEventService
@@ -33,7 +34,7 @@ def _game_event_dict(event: GameEvent) -> dict:
 
 
 @audit_bp.route("/app-logs/", methods=["GET"])
-@api_permission_required("app_log.view")
+@api_permission_required(APP_LOG_VIEW)
 def list_app_logs():
     """List the application log records, newest first, paginated.
 
@@ -69,7 +70,7 @@ def list_app_logs():
 
 
 @audit_bp.route("/game-events/", methods=["GET"])
-@api_permission_required("game_event.view")
+@api_permission_required(GAME_EVENT_VIEW)
 def list_game_events():
     """List the game event audit trail across all games, newest first, paginated.
 

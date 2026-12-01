@@ -8,6 +8,7 @@ postable-channel list kept by ``SettingsService``.
 from flask import Blueprint, g, jsonify
 
 from core.models import DiscordMessage
+from core.permissions import DISCORD_SEND
 from core.repositories.discord_message import MESSAGE_PARTS
 from core.repositories.list_filters import DiscordMessageFilters
 from core.services.discord_message import DiscordMessageService
@@ -21,8 +22,6 @@ discord_messages_bp = Blueprint("api_discord_messages", __name__, url_prefix="/d
 
 discord_message_service = DiscordMessageService()
 settings_service = SettingsService()
-
-_PERMISSION = "discord.send"
 
 
 def _message_dict(message: DiscordMessage) -> dict:
@@ -51,7 +50,7 @@ def _message_fields(body: dict) -> dict:
 
 
 @discord_messages_bp.route("/messages/", methods=["GET"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(DISCORD_SEND)
 def list_messages():
     """List the messages sent from the admin, newest first, paginated.
 
@@ -84,7 +83,7 @@ def list_messages():
 
 
 @discord_messages_bp.route("/messages/", methods=["POST"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(DISCORD_SEND)
 def send_message():
     """Send a message to a configured channel, then record it.
 
@@ -102,7 +101,7 @@ def send_message():
 
 
 @discord_messages_bp.route("/messages/<int:message_id>/", methods=["GET"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(DISCORD_SEND)
 def get_message(message_id):
     """Get one recorded message.
 
@@ -119,7 +118,7 @@ def get_message(message_id):
 
 
 @discord_messages_bp.route("/messages/<int:message_id>/", methods=["PUT"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(DISCORD_SEND)
 def edit_message(message_id):
     """Replace a sent message (another channel re-sends it there and deletes the old one).
 
@@ -140,7 +139,7 @@ def edit_message(message_id):
 
 
 @discord_messages_bp.route("/messages/<int:message_id>/", methods=["DELETE"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(DISCORD_SEND)
 def delete_message(message_id):
     """Delete a message on Discord (best effort) and its record.
 
@@ -158,7 +157,7 @@ def delete_message(message_id):
 
 
 @discord_messages_bp.route("/channels/", methods=["GET"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(DISCORD_SEND)
 def list_channels():
     """List the channels messages may be sent to.
 
@@ -169,7 +168,7 @@ def list_channels():
 
 
 @discord_messages_bp.route("/channels/", methods=["POST"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(DISCORD_SEND)
 def add_channel():
     """Add a channel messages may be sent to.
 
@@ -187,7 +186,7 @@ def add_channel():
 
 
 @discord_messages_bp.route("/channels/<channel_id>/", methods=["DELETE"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(DISCORD_SEND)
 def remove_channel(channel_id):
     """Remove a channel from the list (messages already sent there are kept).
 

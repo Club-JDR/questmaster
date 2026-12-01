@@ -9,6 +9,7 @@ after the fact is on the game (``qm.api.lifecycle``).
 from flask import Blueprint, jsonify
 
 from core.models.trophy import UserTrophy
+from core.permissions import TROPHY_MANAGE
 from core.services.trophy import TrophyService
 from core.services.user import UserService
 from qm.api.auth import api_permission_required
@@ -19,15 +20,13 @@ trophies_bp = Blueprint("api_trophies", __name__)
 trophy_service = TrophyService()
 user_service = UserService()
 
-_PERMISSION = "trophy.manage"
-
 
 def _user_trophy_dict(user_trophy: UserTrophy) -> dict:
     return {"trophy": user_trophy.trophy.to_dict(), "quantity": user_trophy.quantity}
 
 
 @trophies_bp.route("/trophies/", methods=["GET"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(TROPHY_MANAGE)
 def list_trophies():
     """List every badge definition, by name.
 
@@ -38,7 +37,7 @@ def list_trophies():
 
 
 @trophies_bp.route("/trophies/", methods=["POST"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(TROPHY_MANAGE)
 def create_trophy():
     """Create a badge definition.
 
@@ -53,7 +52,7 @@ def create_trophy():
 
 
 @trophies_bp.route("/trophies/<int:trophy_id>/", methods=["GET"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(TROPHY_MANAGE)
 def get_trophy(trophy_id):
     """Get a badge definition (the admin edit form's starting values).
 
@@ -70,7 +69,7 @@ def get_trophy(trophy_id):
 
 
 @trophies_bp.route("/trophies/<int:trophy_id>/", methods=["PATCH"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(TROPHY_MANAGE)
 def update_trophy(trophy_id):
     """Update some fields of a badge definition.
 
@@ -88,7 +87,7 @@ def update_trophy(trophy_id):
 
 
 @trophies_bp.route("/trophies/<int:trophy_id>/", methods=["DELETE"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(TROPHY_MANAGE)
 def delete_trophy(trophy_id):
     """Delete a badge definition nobody holds.
 
@@ -106,7 +105,7 @@ def delete_trophy(trophy_id):
 
 
 @trophies_bp.route("/users/<user_id>/trophies/", methods=["GET"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(TROPHY_MANAGE)
 def list_user_trophies(user_id):
     """List the badges a user holds, with their definitions.
 
@@ -124,7 +123,7 @@ def list_user_trophies(user_id):
 
 
 @trophies_bp.route("/users/<user_id>/trophies/<int:trophy_id>/", methods=["PUT"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(TROPHY_MANAGE)
 def set_user_trophy(user_id, trophy_id):
     """Set how many of a badge a user holds, awarding it if needed.
 
@@ -147,7 +146,7 @@ def set_user_trophy(user_id, trophy_id):
 
 
 @trophies_bp.route("/users/<user_id>/trophies/<int:trophy_id>/", methods=["DELETE"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(TROPHY_MANAGE)
 def delete_user_trophy(user_id, trophy_id):
     """Take a badge away from a user (whatever its quantity).
 

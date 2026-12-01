@@ -11,6 +11,7 @@ from flask import Blueprint, g, jsonify, request
 
 from config.constants import DISCORD_CATEGORY_CHANNEL_LIMIT
 from core.models.discord_task import DISCORD_TASK_STATUSES, DiscordTask
+from core.permissions import CHANNEL_MANAGE, DISCORD_TASK_MANAGE
 from core.repositories.list_filters import DiscordTaskFilters
 from core.services.channel import ChannelService
 from core.services.discord import DiscordService
@@ -33,9 +34,6 @@ discord_service = DiscordService()
 settings_service = SettingsService()
 outbox_service = DiscordOutboxService()
 
-_CHANNELS = "channel.manage"
-_TASKS = "discord_task.manage"
-
 
 # ---------------------------------------------------------------------------
 # Categories
@@ -51,7 +49,7 @@ def _category_settings() -> dict:
 
 
 @discord_admin_bp.route("/categories/", methods=["GET"])
-@api_permission_required(_CHANNELS)
+@api_permission_required(CHANNEL_MANAGE)
 def list_categories():
     """List the game categories with their fill level.
 
@@ -62,7 +60,7 @@ def list_categories():
 
 
 @discord_admin_bp.route("/categories/", methods=["POST"])
-@api_permission_required(_CHANNELS)
+@api_permission_required(CHANNEL_MANAGE)
 def create_category():
     """Create a Discord category for a game type (named from its template) and track it.
 
@@ -79,7 +77,7 @@ def create_category():
 
 
 @discord_admin_bp.route("/categories/reconcile/", methods=["POST"])
-@api_permission_required(_CHANNELS)
+@api_permission_required(CHANNEL_MANAGE)
 def reconcile_categories():
     """Re-count every category's channels on Discord and correct the stored sizes.
 
@@ -93,7 +91,7 @@ def reconcile_categories():
 
 
 @discord_admin_bp.route("/categories/<channel_id>/", methods=["GET"])
-@api_permission_required(_CHANNELS)
+@api_permission_required(CHANNEL_MANAGE)
 def get_category(channel_id):
     """Get a category (the admin edit form's starting values).
 
@@ -110,7 +108,7 @@ def get_category(channel_id):
 
 
 @discord_admin_bp.route("/categories/<channel_id>/", methods=["PATCH"])
-@api_permission_required(_CHANNELS)
+@api_permission_required(CHANNEL_MANAGE)
 def update_category(channel_id):
     """Correct a category's game type or fill level.
 
@@ -128,7 +126,7 @@ def update_category(channel_id):
 
 
 @discord_admin_bp.route("/categories/<channel_id>/", methods=["DELETE"])
-@api_permission_required(_CHANNELS)
+@api_permission_required(CHANNEL_MANAGE)
 def delete_category(channel_id):
     """Stop tracking a category (the Discord category itself is left alone).
 
@@ -143,7 +141,7 @@ def delete_category(channel_id):
 
 
 @discord_admin_bp.route("/category-settings/", methods=["GET"])
-@api_permission_required(_CHANNELS)
+@api_permission_required(CHANNEL_MANAGE)
 def get_category_settings():
     """Get the auto-provisioning threshold and the category name templates.
 
@@ -154,7 +152,7 @@ def get_category_settings():
 
 
 @discord_admin_bp.route("/category-settings/", methods=["PATCH"])
-@api_permission_required(_CHANNELS)
+@api_permission_required(CHANNEL_MANAGE)
 def update_category_settings():
     """Update the auto-provisioning threshold and/or name templates (``{n}`` required).
 
@@ -194,7 +192,7 @@ def _task_dict(task: DiscordTask) -> dict:
 
 
 @discord_admin_bp.route("/tasks/", methods=["GET"])
-@api_permission_required(_TASKS)
+@api_permission_required(DISCORD_TASK_MANAGE)
 def list_tasks():
     """List the outbox tasks, newest first, paginated.
 
@@ -227,7 +225,7 @@ def list_tasks():
 
 
 @discord_admin_bp.route("/tasks/counts/", methods=["GET"])
-@api_permission_required(_TASKS)
+@api_permission_required(DISCORD_TASK_MANAGE)
 def count_tasks():
     """Count the outbox tasks per status.
 
@@ -239,7 +237,7 @@ def count_tasks():
 
 
 @discord_admin_bp.route("/tasks/<int:task_id>/retry/", methods=["POST"])
-@api_permission_required(_TASKS)
+@api_permission_required(DISCORD_TASK_MANAGE)
 def retry_task(task_id):
     """Requeue a task to run within seconds, attempts reset.
 
@@ -257,7 +255,7 @@ def retry_task(task_id):
 
 
 @discord_admin_bp.route("/tasks/<int:task_id>/cancel/", methods=["POST"])
-@api_permission_required(_TASKS)
+@api_permission_required(DISCORD_TASK_MANAGE)
 def cancel_task(task_id):
     """Give up on a pending or failed task.
 

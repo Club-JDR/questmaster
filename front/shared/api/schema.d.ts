@@ -5292,7 +5292,7 @@ export interface paths {
                     per_page?: components["parameters"]["PerPage"];
                     search?: components["parameters"]["Search"];
                     /** @description Any of these actions */
-                    action?: ("create" | "edit" | "delete" | "create-session" | "edit-session" | "delete-session" | "register" | "unregister" | "alert")[];
+                    action?: ("create" | "edit" | "delete" | "archive" | "create-session" | "edit-session" | "delete-session" | "register" | "unregister" | "alert")[];
                     /** @description Text the acting user's name contains */
                     user?: string;
                     /** @description Text the game's name or slug contains */
@@ -6778,7 +6778,7 @@ export interface paths {
         put?: never;
         /**
          * Open a HelloAsso checkout for the caller
-         * @description Refused with 409 `MEMBERSHIP_CLOSED`, `ALREADY_MEMBER` or `MEMBERSHIP_NOT_ELIGIBLE` (`details.reasons`), and with 403 in an admin's view-as session. 400 `PAYER_REFUSED` (`details.field`) when HelloAsso refuses a name or the email it takes for a placeholder ("Test"...). 502 `PAYMENT_PROVIDER_ERROR` when HelloAsso cannot be reached or refuses anything else. 429 past 10 checkouts or return-page confirmations in 10 minutes.
+         * @description Refused with 409 `MEMBERSHIP_CLOSED`, `ALREADY_MEMBER` or `MEMBERSHIP_NOT_ELIGIBLE` (`details.reasons`), and with 403 `VIEWING_AS` in an admin's view-as session. 400 `PAYER_REFUSED` (`details.field`) when HelloAsso refuses a name or the email it takes for a placeholder ("Test"...). 502 `PAYMENT_PROVIDER_ERROR` when HelloAsso cannot be reached or refuses anything else. 429 past 10 checkouts or return-page confirmations in 10 minutes.
          */
         post: {
             parameters: {
@@ -8026,7 +8026,7 @@ export interface components {
             /** Format: date-time */
             timestamp: string;
             /** @enum {string} */
-            action: "create" | "edit" | "delete" | "create-session" | "edit-session" | "delete-session" | "register" | "unregister" | "alert";
+            action: "create" | "edit" | "delete" | "archive" | "create-session" | "edit-session" | "delete-session" | "register" | "unregister" | "alert";
             game_id: number;
             description: string | null;
             user_id: string | null;

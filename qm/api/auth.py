@@ -259,6 +259,40 @@ def load_current_user():
     return user
 
 
+def viewing_as() -> bool:
+    """Whether an admin is viewing the site as the member of the token (``act`` claim).
+
+    Returns:
+        True in a view-as session.
+    """
+    return bool(g.current_user.get("act"))
+
+
+def not_while_viewing_as(view):
+    """Refuse a write in an admin's view-as session: it would read as the member's own.
+
+    Placed under ``api_login_required``. The refusal is a 403 coded ``VIEWING_AS``.
+
+    Args:
+        view: The endpoint.
+
+    Returns:
+        The wrapped endpoint.
+    """
+
+    @functools.wraps(view)
+    def wrapper(*args, **kwargs):
+        if viewing_as():
+            raise UnauthorizedError(
+                "Not available while viewing the site as a member.",
+                code="VIEWING_AS",
+                action=view.__name__,
+            )
+        return view(*args, **kwargs)
+
+    return wrapper
+
+
 def api_permission_required(key: str):
     """Require a JWT whose user holds an RBAC capability (admins hold every one).
 

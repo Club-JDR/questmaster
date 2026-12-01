@@ -10,8 +10,8 @@ import io
 from flask import Blueprint, Response, g, jsonify, request
 
 from config.constants import MEMBERSHIP_DONATION_MAX_CENTS, MEMBERSHIP_STATUSES
-from core.exceptions import UnauthorizedError
 from core.models import Membership, MembershipTier
+from core.permissions import MEMBERSHIP_MANAGE, MEMBERSHIP_VIEW
 from core.services.membership import (
     CheckoutChoices,
     ManualMembership,
@@ -23,7 +23,7 @@ from core.services.membership import (
 )
 from core.utils.timezone import to_local
 from core.web.markdown import render_markdown
-from qm.api.auth import api_login_required, api_permission_required
+from qm.api.auth import api_login_required, api_permission_required, not_while_viewing_as
 from qm.api.pagination import paginated_response, parse_pagination_args
 from qm.api.schemas import (
     load_json_body,
@@ -36,9 +36,6 @@ from qm.api.schemas import (
 memberships_bp = Blueprint("api_memberships", __name__)
 
 membership_service = MembershipService()
-
-_VIEW = "membership.view"
-_MANAGE = "membership.manage"
 
 
 def _tier_dict(tier: MembershipTier | None) -> dict | None:
@@ -85,14 +82,6 @@ def _admin_membership_dict(membership: Membership) -> dict:
     }
 
 
-def _ensure_not_viewing_as() -> None:
-    """Refuse a payment in an admin's view-as session: it would be the member's."""
-    if g.current_user.get("act"):
-        raise UnauthorizedError(
-            "Not available while viewing as a member.", action="membership_checkout"
-        )
-
-
 @memberships_bp.route("/memberships/me/", methods=["GET"])
 @api_login_required
 def get_own_membership():
@@ -118,6 +107,7 @@ def get_own_membership():
 
 @memberships_bp.route("/memberships/me/checkout/", methods=["POST"])
 @api_login_required
+@not_while_viewing_as
 def start_checkout():
     """Open a HelloAsso checkout for the caller.
 
@@ -127,7 +117,6 @@ def start_checkout():
     Returns:
         JSON ``{"redirect_url": str}``: HelloAsso's payment page.
     """
-    _ensure_not_viewing_as()
     body = load_json_body(membership_checkout_schema)
     choices = CheckoutChoices(
         accepts_rules=body.pop("accepts_rules", False),
@@ -171,7 +160,7 @@ def helloasso_webhook():
 
 
 @memberships_bp.route("/membership-tiers/", methods=["GET"])
-@api_permission_required(_VIEW)
+@api_permission_required(MEMBERSHIP_VIEW)
 def list_tiers():
     """List every season's tiers, newest first.
 
@@ -182,7 +171,7 @@ def list_tiers():
 
 
 @memberships_bp.route("/membership-tiers/", methods=["POST"])
-@api_permission_required(_MANAGE)
+@api_permission_required(MEMBERSHIP_MANAGE)
 def create_tier():
     """Open a season's tier; the bot then creates its « Adhérent·es <season> » role.
 
@@ -198,7 +187,7 @@ def create_tier():
 
 
 @memberships_bp.route("/membership-tiers/<int:tier_id>/", methods=["PATCH"])
-@api_permission_required(_MANAGE)
+@api_permission_required(MEMBERSHIP_MANAGE)
 def update_tier(tier_id: int):
     """Change a tier's price, label, text or rules link, or open / close it.
 
@@ -214,7 +203,7 @@ def update_tier(tier_id: int):
 
 
 @memberships_bp.route("/memberships/", methods=["GET"])
-@api_permission_required(_VIEW)
+@api_permission_required(MEMBERSHIP_VIEW)
 def list_memberships():
     """List a season's memberships by last name, paginated.
 
@@ -242,7 +231,7 @@ def list_memberships():
 
 
 @memberships_bp.route("/memberships/", methods=["POST"])
-@api_permission_required(_MANAGE)
+@api_permission_required(MEMBERSHIP_MANAGE)
 def add_membership():
     """Record a membership paid outside HelloAsso (cash, cheque, transfer): active at once.
 
@@ -263,7 +252,7 @@ def add_membership():
 
 
 @memberships_bp.route("/memberships/<int:membership_id>/", methods=["PATCH"])
-@api_permission_required(_MANAGE)
+@api_permission_required(MEMBERSHIP_MANAGE)
 def update_membership(membership_id: int):
     """Correct a membership's identity or change its status (the role follows).
 
@@ -341,7 +330,7 @@ def _export_line(row: MembershipExportRow) -> list[str]:
 
 
 @memberships_bp.route("/memberships/export/", methods=["GET"])
-@api_permission_required(_VIEW)
+@api_permission_required(MEMBERSHIP_VIEW)
 def export_memberships():
     """Export a season's memberships as CSV (``;``-separated, UTF-8 with BOM, for Excel).
 

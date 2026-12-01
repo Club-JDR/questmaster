@@ -25,29 +25,48 @@ class Permission:
     section: str
 
 
+# The keys, referenced by the decorators and `has_permission` calls: never a
+# literal elsewhere, so a renamed key fails at import rather than silently.
+USERS_VIEW = "users.view"
+USERS_MANAGE = "users.manage"
+VTT_MANAGE = "vtt.manage"
+SYSTEM_MANAGE = "system.manage"
+TROPHY_MANAGE = "trophy.manage"
+CHANNEL_MANAGE = "channel.manage"
+SPECIAL_EVENT_MANAGE = "special_event.manage"
+MODERATION_MANAGE = "moderation.manage"
+GRATITUDE_MANAGE = "gratitude.manage"
+GAME_EVENT_VIEW = "game_event.view"
+APP_LOG_VIEW = "app_log.view"
+DISCORD_SEND = "discord.send"
+DISCORD_TASK_MANAGE = "discord_task.manage"
+SITE_EDIT = "site.edit"
+SITE_PUBLISH = "site.publish"
+MEDIA_UPLOAD = "media.upload"
+MEMBERSHIP_VIEW = "membership.view"
+MEMBERSHIP_MANAGE = "membership.manage"
+
 PERMISSIONS: list[Permission] = [
-    Permission("users.view", "Consulter les utilisateurs", "admin.list_users"),
-    Permission("users.manage", "Modifier les utilisateurs", "admin.list_users"),
-    Permission("vtt.manage", "Gérer les VTTs", "admin.list_vtts"),
-    Permission("system.manage", "Gérer les systèmes", "admin.list_systems"),
-    Permission("trophy.manage", "Gérer les badges", "admin.list_trophies"),
-    Permission("channel.manage", "Gérer les catégories de salons", "admin.list_channels"),
-    Permission("special_event.manage", "Gérer les événements", "admin.list_special_events"),
-    Permission("moderation.manage", "Gérer la modération", "admin.list_infractions"),
+    Permission(USERS_VIEW, "Consulter les utilisateurs", "admin.list_users"),
+    Permission(USERS_MANAGE, "Modifier les utilisateurs", "admin.list_users"),
+    Permission(VTT_MANAGE, "Gérer les VTTs", "admin.list_vtts"),
+    Permission(SYSTEM_MANAGE, "Gérer les systèmes", "admin.list_systems"),
+    Permission(TROPHY_MANAGE, "Gérer les badges", "admin.list_trophies"),
+    Permission(CHANNEL_MANAGE, "Gérer les catégories de salons", "admin.list_channels"),
+    Permission(SPECIAL_EVENT_MANAGE, "Gérer les événements", "admin.list_special_events"),
+    Permission(MODERATION_MANAGE, "Gérer la modération", "admin.list_infractions"),
     Permission(
-        "gratitude.manage", "Gérer les lettres de gratitude", "admin.list_gratitude_campaigns"
+        GRATITUDE_MANAGE, "Gérer les lettres de gratitude", "admin.list_gratitude_campaigns"
     ),
-    Permission("game_event.view", "Consulter l'audit des annonces", "admin.list_game_events"),
-    Permission("app_log.view", "Consulter les journaux applicatifs", "admin.list_app_logs"),
-    Permission("discord.send", "Envoyer des messages Discord", "admin.list_discord_messages"),
-    Permission("discord_task.manage", "Gérer les tâches Discord", "admin.list_discord_tasks"),
-    Permission("site.edit", "Rédiger le contenu du site (brouillons)", "admin.list_pages"),
-    Permission("site.publish", "Publier le contenu du site", "admin.list_pages"),
-    Permission("media.upload", "Gérer la médiathèque", "admin.list_media"),
-    Permission("membership.view", "Consulter les adhésions", "admin.list_memberships"),
-    Permission(
-        "membership.manage", "Gérer les adhésions et les formules", "admin.list_memberships"
-    ),
+    Permission(GAME_EVENT_VIEW, "Consulter l'audit des annonces", "admin.list_game_events"),
+    Permission(APP_LOG_VIEW, "Consulter les journaux applicatifs", "admin.list_app_logs"),
+    Permission(DISCORD_SEND, "Envoyer des messages Discord", "admin.list_discord_messages"),
+    Permission(DISCORD_TASK_MANAGE, "Gérer les tâches Discord", "admin.list_discord_tasks"),
+    Permission(SITE_EDIT, "Rédiger le contenu du site (brouillons)", "admin.list_pages"),
+    Permission(SITE_PUBLISH, "Publier le contenu du site", "admin.list_pages"),
+    Permission(MEDIA_UPLOAD, "Gérer la médiathèque", "admin.list_media"),
+    Permission(MEMBERSHIP_VIEW, "Consulter les adhésions", "admin.list_memberships"),
+    Permission(MEMBERSHIP_MANAGE, "Gérer les adhésions et les formules", "admin.list_memberships"),
 ]
 
 PERMISSION_KEYS: frozenset[str] = frozenset(p.key for p in PERMISSIONS)

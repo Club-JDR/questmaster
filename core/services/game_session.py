@@ -8,6 +8,9 @@ from typing import TYPE_CHECKING
 
 from config.constants import (
     CALENDAR_RANGE_MAX_DAYS,
+    EVENT_ACTION_CREATE_SESSION,
+    EVENT_ACTION_DELETE_SESSION,
+    EVENT_ACTION_EDIT_SESSION,
     HUMAN_TIMEFORMAT,
     MAX_SESSION_DURATION_HOURS,
     SESSION_REMINDER_HORIZON_HOURS,
@@ -101,7 +104,7 @@ class GameSessionService:
             )
         if actor_id is not None:
             log_game_event(
-                "create-session",
+                EVENT_ACTION_CREATE_SESSION,
                 game.id,
                 f"Une session a été créée du {_human(start)} au {_human(end)}.",
                 user_id=actor_id,
@@ -135,7 +138,7 @@ class GameSessionService:
             )
         if actor_id is not None:
             log_game_event(
-                "delete-session",
+                EVENT_ACTION_DELETE_SESSION,
                 game_id,
                 f"Une session a été supprimée du {_human(start)} au {_human(end)}.",
                 user_id=actor_id,
@@ -199,7 +202,7 @@ class GameSessionService:
             )
         if actor_id is not None:
             log_game_event(
-                "edit-session",
+                EVENT_ACTION_EDIT_SESSION,
                 game.id,
                 f"Une session a été éditée : {_human(old_start)} → {_human(old_end)}, "
                 f"remplacée par {_human(new_start)} → {_human(new_end)}.",

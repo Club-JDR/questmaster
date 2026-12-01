@@ -627,6 +627,7 @@ components:
             - create
             - edit
             - delete
+            - archive
             - create-session
             - edit-session
             - delete-session
@@ -7876,7 +7877,7 @@ paths:
           description: Any of these actions
           schema:
             type: array
-            items: {type: string, enum: [create, edit, delete, create-session, edit-session, delete-session, register, unregister, alert]}
+            items: {type: string, enum: [create, edit, delete, archive, create-session, edit-session, delete-session, register, unregister, alert]}
           style: form
           explode: true
         - in: query
@@ -8796,7 +8797,7 @@ paths:
       summary: Open a HelloAsso checkout for the caller
       description: >-
         Refused with 409 `MEMBERSHIP_CLOSED`, `ALREADY_MEMBER` or `MEMBERSHIP_NOT_ELIGIBLE`
-        (`details.reasons`), and with 403 in an admin's view-as session. 400
+        (`details.reasons`), and with 403 `VIEWING_AS` in an admin's view-as session. 400
         `PAYER_REFUSED` (`details.field`) when HelloAsso refuses a name or the email it
         takes for a placeholder ("Test"...). 502 `PAYMENT_PROVIDER_ERROR` when HelloAsso
         cannot be reached or refuses anything else. 429 past 10 checkouts or return-page

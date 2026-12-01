@@ -29,6 +29,7 @@ from config.settings import Settings
 from core.exceptions import NotFoundError, UnauthorizedError, ValidationError
 from core.extensions import cache, db
 from core.models import Page, Post, Redirect
+from core.permissions import SITE_PUBLISH
 from core.repositories.base import Pagination
 from core.repositories.list_filters import ContentFilters
 from core.repositories.page import PageRepository
@@ -450,7 +451,7 @@ class ContentService:
                 "Changing published content needs the publish right.",
                 action="edit_published_content",
                 code="PUBLISH_REQUIRED",
-                details={"permission": "site.publish"},
+                details={"permission": SITE_PUBLISH},
             )
 
     def _make_slug(self, raw: str | None, title: str) -> str:

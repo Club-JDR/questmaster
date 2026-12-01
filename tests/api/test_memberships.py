@@ -159,6 +159,7 @@ class TestCheckout:
         )
 
         assert response.status_code == 403
+        assert response.get_json()["code"] == "VIEWING_AS"
         helloasso.create_checkout_intent.assert_not_called()
 
     def test_confirm_on_return(self, api_client, helloasso, tier, player_api):

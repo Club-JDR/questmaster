@@ -17,6 +17,12 @@ from config.constants import (
     BADGE_OS_GM_ID,
     BADGE_OS_ID,
     DISCORD_MESSAGE_MAX_LENGTH,
+    EVENT_ACTION_ALERT,
+    EVENT_ACTION_ARCHIVE,
+    EVENT_ACTION_CREATE,
+    EVENT_ACTION_EDIT,
+    EVENT_ACTION_REGISTER,
+    EVENT_ACTION_UNREGISTER,
     MAX_SLUG_LENGTH,
 )
 from core.exceptions import (
@@ -518,7 +524,7 @@ class GameService:
             logger.info(f"Game object created: {game.name} with slug {game.slug}")
 
             log_game_event(
-                "create",
+                EVENT_ACTION_CREATE,
                 game.id,
                 f"Annonce créée avec le statut {game.status}.",
                 user_id=game.gm_id,
@@ -574,7 +580,7 @@ class GameService:
             description = "Le contenu de l'annonce a été édité."
             if game.name != old_name:
                 description += f" Nouveau nom : {game.name} (avant : {old_name})."
-            log_game_event("edit", game.id, description, user_id=user_id)
+            log_game_event(EVENT_ACTION_EDIT, game.id, description, user_id=user_id)
             db.session.commit()
             if game.name != old_name or session_moved:
                 self.session_service.invalidate_stats(game)
@@ -839,7 +845,7 @@ class GameService:
             if setup or not silent:
                 self.outbox.enqueue_game_setup(game, setup=setup, announce=not silent)
             log_game_event(
-                "edit",
+                EVENT_ACTION_EDIT,
                 game.id,
                 (
                     "L'annonce a été publiée et ouverte."
@@ -917,7 +923,10 @@ class GameService:
             self.outbox.requeue_failed_setup(game.id)
             self.rate_limits.hit(SETUP_RETRY_LIMIT, user_id)
             log_game_event(
-                "edit", game.id, "La création du salon Discord a été relancée.", user_id=user_id
+                EVENT_ACTION_EDIT,
+                game.id,
+                "La création du salon Discord a été relancée.",
+                user_id=user_id,
             )
             db.session.commit()
         except Exception:
@@ -970,7 +979,7 @@ class GameService:
         self._enqueue_announcement_refresh(game)
 
         log_game_event(
-            "edit", game.id, "L'annonce a été fermée aux inscriptions.", user_id=user_id
+            EVENT_ACTION_EDIT, game.id, "L'annonce a été fermée aux inscriptions.", user_id=user_id
         )
         db.session.commit()
         logger.info(f"Game status for {game.id} has been updated to closed")
@@ -1001,7 +1010,10 @@ class GameService:
         self._enqueue_announcement_refresh(game)
 
         log_game_event(
-            "edit", game.id, "L'annonce a été ouverte aux inscriptions.", user_id=user_id
+            EVENT_ACTION_EDIT,
+            game.id,
+            "L'annonce a été ouverte aux inscriptions.",
+            user_id=user_id,
         )
         db.session.commit()
         logger.info(f"Game status for {game.id} has been updated to open")
@@ -1083,21 +1095,20 @@ class GameService:
         # happened.
         game.trophies_awarded = False
         self._enqueue_discord_cleanup(game)
-        log_game_event("edit", game.id, "L'annonce a été archivée.", user_id=user_id)
+        log_game_event(EVENT_ACTION_ARCHIVE, game.id, "L'annonce a été archivée.", user_id=user_id)
         db.session.commit()
         logger.info(f"Game status for {game.id} has been updated to archived")
 
         # Award trophies
-        msg = "Annonce archivée."
         if award_trophies:
             if self._award_game_trophies(game):
                 game.trophies_awarded = True
-                msg += " Badges distribués."
+                msg = "Badges distribués."
             else:
-                msg += " Échec de la distribution de certains badges."
+                msg = "Échec de la distribution de certains badges."
         else:
-            msg += " Badges non-distribués."
-        log_game_event("delete", game.id, msg, user_id=user_id)
+            msg = "Badges non-distribués."
+        log_game_event(EVENT_ACTION_EDIT, game.id, msg, user_id=user_id)
         db.session.commit()
 
         # Awarded badges + a now-archived game change everyone's stats.
@@ -1147,7 +1158,9 @@ class GameService:
             )
 
         game.trophies_awarded = True
-        log_game_event("edit", game.id, "Badges distribués manuellement.", user_id=user_id)
+        log_game_event(
+            EVENT_ACTION_EDIT, game.id, "Badges distribués manuellement.", user_id=user_id
+        )
         db.session.commit()
         logger.info(f"Trophies manually awarded for game {game.id}")
 
@@ -1243,7 +1256,7 @@ class GameService:
 
         self._revoke_game_trophies(game)
         game.trophies_awarded = False
-        log_game_event("edit", game.id, "Badges retirés manuellement.", user_id=user_id)
+        log_game_event(EVENT_ACTION_EDIT, game.id, "Badges retirés manuellement.", user_id=user_id)
         db.session.commit()
         logger.info(f"Trophies manually revoked for game {game.id}")
 
@@ -1307,7 +1320,7 @@ class GameService:
         game.status = "closed"
         self._enqueue_announcement_refresh(game)
         log_game_event(
-            "edit",
+            EVENT_ACTION_EDIT,
             game.id,
             "Annonce fermée automatiquement après avoir atteint le nombre "
             f"max de joueur·euses ({game.party_size}).",
@@ -1335,7 +1348,7 @@ class GameService:
 
         game.status = "open"
         log_game_event(
-            "edit",
+            EVENT_ACTION_EDIT,
             game.id,
             "Annonce rouverte automatiquement après désinscription.",
         )
@@ -1444,7 +1457,7 @@ class GameService:
             if added_by_gm
             else "Le·a joueur·euse s'est inscrit·e sur l'annonce."
         )
-        log_game_event("register", game.id, msg, user_id=user.id)
+        log_game_event(EVENT_ACTION_REGISTER, game.id, msg, user_id=user.id)
 
     def delete(self, slug: str) -> None:
         """Delete a draft permanently, with the players the GM already added.
@@ -1617,7 +1630,7 @@ class GameService:
                 self._enqueue_announcement_refresh(game)
             self.outbox.enqueue_revoke_access(game, user.id)
         log_game_event(
-            "unregister",
+            EVENT_ACTION_UNREGISTER,
             game.id,
             "Le·a joueur·euse a été désinscrit·e de l'annonce.",
             user_id=user.id,
@@ -1790,7 +1803,7 @@ class GameService:
         )
         logger.info(f"Notification posted in channel {game.channel} for game {game.id}")
         log_game_event(
-            "edit",
+            EVENT_ACTION_EDIT,
             game.id,
             "Le MJ a notifié les joueur·euses dans le salon.",
             user_id=user_id,
@@ -1848,7 +1861,7 @@ class GameService:
             player=user_id,
             alert_context=context,
         )
-        log_game_event("alert", game.id, "Un signalement a été fait.", commit=True)
+        log_game_event(EVENT_ACTION_ALERT, game.id, "Un signalement a été fait.", commit=True)
         return game
 
     @staticmethod

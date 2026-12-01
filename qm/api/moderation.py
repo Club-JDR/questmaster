@@ -9,6 +9,7 @@ from flask import Blueprint, g, jsonify, request
 
 from config.constants import DEFAULT_AVATAR, FORMER_MEMBER_NAME, INFRACTION_SEVERITY_LABELS
 from core.models import Infraction
+from core.permissions import MODERATION_MANAGE
 from core.services.moderation import ModerationService
 from core.services.user import UserService
 from core.utils.timezone import to_utc
@@ -20,8 +21,6 @@ moderation_bp = Blueprint("api_moderation", __name__)
 
 moderation_service = ModerationService()
 user_service = UserService()
-
-_PERMISSION = "moderation.manage"
 
 
 def _warned_user(infraction: Infraction) -> dict:
@@ -64,7 +63,7 @@ def _service_data(body: dict) -> dict:
 
 
 @moderation_bp.route("/infractions/", methods=["GET"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(MODERATION_MANAGE)
 def list_infractions():
     """List infractions, newest first, paginated.
 
@@ -92,7 +91,7 @@ def list_infractions():
 
 
 @moderation_bp.route("/users/<user_id>/infractions/", methods=["GET"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(MODERATION_MANAGE)
 def list_user_infractions(user_id):
     """List every infraction issued against a user, newest first (a deleted one included).
 
@@ -112,7 +111,7 @@ def list_user_infractions(user_id):
 
 
 @moderation_bp.route("/users/<user_id>/infractions/", methods=["POST"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(MODERATION_MANAGE)
 def create_infraction(user_id):
     """Record an infraction against a user, issued by the caller.
 
@@ -132,7 +131,7 @@ def create_infraction(user_id):
 
 
 @moderation_bp.route("/infractions/<int:infraction_id>/", methods=["GET"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(MODERATION_MANAGE)
 def get_infraction(infraction_id):
     """Get one infraction.
 
@@ -149,7 +148,7 @@ def get_infraction(infraction_id):
 
 
 @moderation_bp.route("/infractions/<int:infraction_id>/", methods=["PATCH"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(MODERATION_MANAGE)
 def update_infraction(infraction_id):
     """Update some fields of an infraction (the warned user and moderator stay).
 
@@ -168,7 +167,7 @@ def update_infraction(infraction_id):
 
 
 @moderation_bp.route("/infractions/<int:infraction_id>/", methods=["DELETE"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(MODERATION_MANAGE)
 def delete_infraction(infraction_id):
     """Delete an infraction.
 

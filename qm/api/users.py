@@ -6,6 +6,7 @@ profile and games), and editing a member by ``users.manage``.
 
 from flask import Blueprint, g, jsonify, request
 
+from core.permissions import USERS_MANAGE, USERS_VIEW
 from core.services.game import GameService
 from core.services.gratitude import GratitudeService
 from core.services.kudos import KudosService
@@ -94,7 +95,7 @@ def get_user(user_id):
     """
     user = user_service.get_by_id(user_id)
     caller = load_current_user()
-    if caller.id == user.id or caller.has_permission("users.view"):
+    if caller.id == user.id or caller.has_permission(USERS_VIEW):
         return jsonify(user.to_dict())
     return jsonify(user.to_public_dict())
 
@@ -294,7 +295,7 @@ def get_my_game_form_defaults():
 
 
 @users_bp.route("/users/", methods=["GET"])
-@api_permission_required("users.view")
+@api_permission_required(USERS_VIEW)
 def list_users():
     """List the members, paginated (``users.view``).
 
@@ -315,7 +316,7 @@ def list_users():
 
 
 @users_bp.route("/users/<user_id>/", methods=["PATCH"])
-@api_permission_required("users.manage")
+@api_permission_required(USERS_MANAGE)
 def update_user(user_id):
     """Edit a member's display name, posting right or "no longer a player" date (``users.manage``).
 
@@ -334,7 +335,7 @@ def update_user(user_id):
 
 
 @users_bp.route("/users/<user_id>/games/", methods=["GET"])
-@api_permission_required("users.view")
+@api_permission_required(USERS_VIEW)
 def get_user_games(user_id):
     """List a member's games: run as GM, played, followed as a spectator.
 

@@ -5,16 +5,14 @@ kudos are the thumbs-up, maybe with a message, table-mates leave each other:
 private, the other members only see how many a member has.
 """
 
-from functools import wraps
-
 from flask import Blueprint, g, jsonify, request
 
-from core.exceptions import UnauthorizedError
 from core.models import Kudos
+from core.permissions import MODERATION_MANAGE
 from core.services.kudos import KudosListing, KudosService
 from core.services.profile import ProfileService
 from core.web.markdown import render_message_markdown
-from qm.api.auth import api_login_required, load_current_user
+from qm.api.auth import api_login_required, load_current_user, not_while_viewing_as, viewing_as
 from qm.api.games import game_card
 from qm.api.pagination import paginated_response, parse_pagination_args
 from qm.api.schemas import (
@@ -29,8 +27,6 @@ profiles_bp = Blueprint("api_profiles", __name__)
 # Service instances
 profile_service = ProfileService()
 kudos_service = KudosService()
-
-MODERATION_PERMISSION = "moderation.manage"
 
 
 def _game_ref(game) -> dict | None:
@@ -93,27 +89,6 @@ def _listing() -> KudosListing:
     return KudosListing(sort=request.args.get("sort") or "date", page=page, per_page=per_page)
 
 
-def _viewing_as() -> bool:
-    """Whether an admin is viewing the site as this member (nothing is marked seen then)."""
-    return bool(g.current_user.get("act"))
-
-
-def not_while_viewing_as(view):
-    """Refuse a kudos write in an admin's view-as session: it would read as the member's own."""
-
-    @wraps(view)
-    def wrapper(*args, **kwargs):
-        if _viewing_as():
-            raise UnauthorizedError(
-                "Kudos cannot be written while viewing the site as a member.",
-                code="VIEWING_AS",
-                action="kudos",
-            )
-        return view(*args, **kwargs)
-
-    return wrapper
-
-
 @profiles_bp.route("/users/<user_id>/profile/", methods=["GET"])
 @api_login_required
 def get_profile(user_id):
@@ -159,7 +134,7 @@ def get_profile(user_id):
                 if together
                 else None
             ),
-            "can_moderate": viewer.has_permission(MODERATION_PERMISSION),
+            "can_moderate": viewer.has_permission(MODERATION_MANAGE),
         }
     )
 
@@ -188,7 +163,7 @@ def list_kudos(user_id):
     caller = load_current_user()
     listing = _listing()
     result = kudos_service.received(
-        user_id, caller.id, listing, caller.has_permission(MODERATION_PERMISSION)
+        user_id, caller.id, listing, caller.has_permission(MODERATION_MANAGE)
     )
     items = [kudos_json(k) for k in result.items]
     return paginated_response(items, result.total, listing.page, listing.per_page)
@@ -284,7 +259,7 @@ def delete_kudos(kudos_id):
     """
     caller = load_current_user()
     kudos_service.withdraw(
-        kudos_id, caller.id, can_moderate=caller.has_permission(MODERATION_PERMISSION)
+        kudos_id, caller.id, can_moderate=caller.has_permission(MODERATION_MANAGE)
     )
     return "", 204
 
@@ -344,7 +319,7 @@ def mark_kudos_seen(kudos_id):
     Raises:
         NotFoundError: If it does not exist or is not the caller's.
     """
-    if not _viewing_as():
+    if not viewing_as():
         kudos_service.mark_seen(kudos_id, g.current_user["sub"])
     return "", 204
 
@@ -357,6 +332,6 @@ def mark_all_kudos_seen():
     Returns:
         JSON ``{"dismissed": int}``.
     """
-    if _viewing_as():
+    if viewing_as():
         return jsonify({"dismissed": 0})
     return jsonify({"dismissed": kudos_service.mark_all_seen(g.current_user["sub"])})

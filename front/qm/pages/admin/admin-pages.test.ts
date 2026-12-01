@@ -7,6 +7,7 @@ import { ApiError } from "@shared/api/client";
 
 import AdminShell from "../../components/admin/AdminShell.vue";
 import { takePendingFlashes } from "../../flash";
+import { EVENT_ACTIONS } from "../../gameDetails";
 import AppLogsAdminPage from "./AppLogsAdminPage.vue";
 import CategoriesAdminPage from "./CategoriesAdminPage.vue";
 import CategoryFormPage from "./CategoryFormPage.vue";
@@ -815,7 +816,7 @@ describe("the audit trail's filters", () => {
   it("excludes an action by sending the others", async () => {
     await mountAt("/admin/game-events/?q=-action:alerte");
     const query = apiGet.mock.calls[0]![2] as { action: string[] };
-    expect(query.action).toHaveLength(8);
+    expect(query.action).toHaveLength(Object.keys(EVENT_ACTIONS).length - 1);
     expect(query.action).not.toContain("alert");
   });
 });

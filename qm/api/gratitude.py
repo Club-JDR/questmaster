@@ -10,6 +10,7 @@ report, toast and removal by a moderator are the kudos' endpoints.
 from flask import Blueprint, g, jsonify, request
 
 from core.models import GratitudeCampaign, Kudos
+from core.permissions import GRATITUDE_MANAGE, MODERATION_MANAGE
 from core.services.gratitude import (
     GratitudeService,
     LetterDraft,
@@ -17,9 +18,14 @@ from core.services.gratitude import (
     letter_status,
 )
 from core.utils.timezone import now_utc
-from qm.api.auth import api_login_required, api_permission_required, load_current_user
+from qm.api.auth import (
+    api_login_required,
+    api_permission_required,
+    load_current_user,
+    not_while_viewing_as,
+)
 from qm.api.pagination import paginated_response, parse_pagination_args
-from qm.api.profiles import MODERATION_PERMISSION, message_html, not_while_viewing_as
+from qm.api.profiles import message_html
 from qm.api.schemas import (
     gratitude_campaign_schema,
     letter_schema,
@@ -31,7 +37,6 @@ gratitude_bp = Blueprint("api_gratitude", __name__)
 
 gratitude_service = GratitudeService()
 
-MANAGE_PERMISSION = "gratitude.manage"
 
 #: Who reads a letter: its writer, its receiver (an anonymous writer hidden) or a moderator.
 GIVER, RECEIVER, MODERATOR = "giver", "receiver", "moderator"
@@ -110,7 +115,7 @@ def letter_json(letter: Kudos, reader: str) -> dict:
 
 
 def _can_manage(user) -> bool:
-    return user.has_permission(MANAGE_PERMISSION)
+    return user.has_permission(GRATITUDE_MANAGE)
 
 
 # ------------------------------------------------------------------ campaigns
@@ -138,7 +143,7 @@ def list_campaigns():
 
 
 @gratitude_bp.route("/gratitude/campaigns/", methods=["POST"])
-@api_permission_required(MANAGE_PERMISSION)
+@api_permission_required(GRATITUDE_MANAGE)
 def create_campaign():
     """Create a campaign (``gratitude.manage``).
 
@@ -186,7 +191,7 @@ def get_campaign(campaign_id):
 
 
 @gratitude_bp.route("/gratitude/campaigns/<int:campaign_id>/", methods=["PATCH"])
-@api_permission_required(MANAGE_PERMISSION)
+@api_permission_required(GRATITUDE_MANAGE)
 def update_campaign(campaign_id):
     """Change a campaign (``gratitude.manage``).
 
@@ -207,7 +212,7 @@ def update_campaign(campaign_id):
 
 
 @gratitude_bp.route("/gratitude/campaigns/<int:campaign_id>/", methods=["DELETE"])
-@api_permission_required(MANAGE_PERMISSION)
+@api_permission_required(GRATITUDE_MANAGE)
 def delete_campaign(campaign_id):
     """Delete a campaign without letters (``gratitude.manage``).
 
@@ -226,7 +231,7 @@ def delete_campaign(campaign_id):
 
 
 @gratitude_bp.route("/gratitude/campaigns/<int:campaign_id>/deliver/", methods=["POST"])
-@api_permission_required(MANAGE_PERMISSION)
+@api_permission_required(GRATITUDE_MANAGE)
 def deliver_campaign(campaign_id):
     """Deliver a campaign's letters now, writing closed (``gratitude.manage``).
 
@@ -245,7 +250,7 @@ def deliver_campaign(campaign_id):
 
 
 @gratitude_bp.route("/gratitude/campaigns/<int:campaign_id>/approve-pending/", methods=["POST"])
-@api_permission_required(MANAGE_PERMISSION)
+@api_permission_required(GRATITUDE_MANAGE)
 def approve_pending_letters(campaign_id):
     """Approve every letter of a campaign still waiting (``gratitude.manage``).
 
@@ -265,7 +270,7 @@ def approve_pending_letters(campaign_id):
 
 
 @gratitude_bp.route("/gratitude/campaigns/<int:campaign_id>/letters/", methods=["GET"])
-@api_permission_required(MANAGE_PERMISSION)
+@api_permission_required(GRATITUDE_MANAGE)
 def list_campaign_letters(campaign_id):
     """A campaign's letters, the oldest first, their writers named (``gratitude.manage``).
 
@@ -375,7 +380,7 @@ def _moderate(letter_id: int, *, approve: bool):
 
 
 @gratitude_bp.route("/gratitude/letters/<int:letter_id>/approve/", methods=["POST"])
-@api_permission_required(MANAGE_PERMISSION)
+@api_permission_required(GRATITUDE_MANAGE)
 def approve_letter(letter_id):
     """Approve a letter of a moderated campaign (``gratitude.manage``).
 
@@ -393,7 +398,7 @@ def approve_letter(letter_id):
 
 
 @gratitude_bp.route("/gratitude/letters/<int:letter_id>/reject/", methods=["POST"])
-@api_permission_required(MANAGE_PERMISSION)
+@api_permission_required(GRATITUDE_MANAGE)
 def reject_letter(letter_id):
     """Reject a letter of a moderated campaign: it is not delivered (``gratitude.manage``).
 
@@ -428,7 +433,7 @@ def list_received_letters(user_id):
     """
     caller = load_current_user()
     letters = gratitude_service.received(
-        user_id, caller.id, caller.has_permission(MODERATION_PERMISSION)
+        user_id, caller.id, caller.has_permission(MODERATION_MANAGE)
     )
     reader = RECEIVER if caller.id == user_id else MODERATOR
     return jsonify([letter_json(letter, reader) for letter in letters])

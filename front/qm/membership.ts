@@ -31,7 +31,7 @@ const CHECKOUT_ERRORS: Record<string, string> = {
   MEMBERSHIP_CLOSED: "Les adhésions ne sont pas ouvertes en ce moment.",
   ALREADY_MEMBER: "Vous êtes déjà adhérent·e cette saison.",
   PAYMENT_PROVIDER_ERROR: "HelloAsso ne répond pas pour le moment. Réessayez dans quelques minutes.",
-  UNAUTHORIZED: "Le paiement n'est pas possible en consultant le compte d'un membre.",
+  VIEWING_AS: "Le paiement n'est pas possible en consultant le compte d'un membre.",
   PLAYER_ROLE_LOST: "Votre compte n'a plus le rôle Joueur sur le serveur Discord.",
   RATE_LIMITED: "Trop de tentatives de paiement d'un coup : réessayez dans quelques minutes.",
 };

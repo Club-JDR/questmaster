@@ -90,6 +90,7 @@ export const EVENT_ACTIONS: Record<string, { label: string; icon: string; classe
   create: { label: "Création", icon: "ph-plus-circle", classes: "text-success-accent" },
   edit: { label: "Édition", icon: "ph-pencil-simple", classes: "text-info-accent" },
   delete: { label: "Suppression", icon: "ph-trash", classes: "text-error-accent" },
+  archive: { label: "Archivage", icon: "ph-archive", classes: "text-base-content/70" },
   "create-session": {
     label: "Session ajoutée",
     icon: "ph-calendar-plus",

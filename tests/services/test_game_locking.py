@@ -92,4 +92,5 @@ def test_a_failed_trophy_still_lets_the_archive_record_its_event(db_session, gam
 
     with patch.object(service.trophy_service, "award", side_effect=failing_award):
         service.archive(game.slug, award_trophies=True)
-    assert "Échec" in _event(db_session, game, "delete").description
+    assert "Échec" in _event(db_session, game, "edit").description
+    assert _event(db_session, game, "archive") is not None

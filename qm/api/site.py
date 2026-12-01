@@ -20,6 +20,7 @@ from config.constants import (
     CONTENT_STATUSES,
 )
 from core.models import Page, Post, Redirect
+from core.permissions import SITE_EDIT, SITE_PUBLISH
 from core.repositories.list_filters import ContentFilters
 from core.services.content import ContentService, SeoDraft, post_path
 from core.utils.preview import make_preview_token
@@ -32,12 +33,9 @@ site_bp = Blueprint("api_site", __name__, url_prefix="/site")
 
 content_service = ContentService()
 
-_EDIT = "site.edit"
-_PUBLISH = "site.publish"
-
 
 def _can_publish() -> bool:
-    return g.api_user.has_permission(_PUBLISH)
+    return g.api_user.has_permission(SITE_PUBLISH)
 
 
 def _content_filters(*, pages: bool) -> ContentFilters:
@@ -109,7 +107,7 @@ def _redirect_dict(item: Redirect) -> dict:
 
 
 @site_bp.route("/pages/", methods=["GET"])
-@api_permission_required(_EDIT)
+@api_permission_required(SITE_EDIT)
 def list_pages():
     """List the site's pages, paginated.
 
@@ -136,7 +134,7 @@ def list_pages():
 
 
 @site_bp.route("/pages/", methods=["POST"])
-@api_permission_required(_EDIT)
+@api_permission_required(SITE_EDIT)
 def create_page():
     """Create a page (a draft without ``site.publish``).
 
@@ -153,7 +151,7 @@ def create_page():
 
 
 @site_bp.route("/pages/<int:page_id>/", methods=["GET"])
-@api_permission_required(_EDIT)
+@api_permission_required(SITE_EDIT)
 def get_page(page_id):
     """Get a page, whatever its status, with its preview URL.
 
@@ -170,7 +168,7 @@ def get_page(page_id):
 
 
 @site_bp.route("/pages/<int:page_id>/", methods=["PUT"])
-@api_permission_required(_EDIT)
+@api_permission_required(SITE_EDIT)
 def update_page(page_id):
     """Replace a page; moving a published page redirects its old URL.
 
@@ -191,7 +189,7 @@ def update_page(page_id):
 
 
 @site_bp.route("/pages/<int:page_id>/", methods=["DELETE"])
-@api_permission_required(_PUBLISH)
+@api_permission_required(SITE_PUBLISH)
 def delete_page(page_id):
     """Delete a page without sub-pages (``site.publish``).
 
@@ -210,7 +208,7 @@ def delete_page(page_id):
 
 
 @site_bp.route("/pages/parent-choices/", methods=["GET"])
-@api_permission_required(_EDIT)
+@api_permission_required(SITE_EDIT)
 def list_parent_choices():
     """List the pages a page may be filed under (top-level pages).
 
@@ -242,7 +240,7 @@ def _content_ref(content: Page | Post) -> dict:
 
 
 @site_bp.route("/seo-check/", methods=["GET"])
-@api_permission_required(_EDIT)
+@api_permission_required(SITE_EDIT)
 def seo_check():
     """Find the other contents sharing what the editor types (asked while typing).
 
@@ -283,7 +281,7 @@ def seo_check():
 
 
 @site_bp.route("/posts/", methods=["GET"])
-@api_permission_required(_EDIT)
+@api_permission_required(SITE_EDIT)
 def list_posts():
     """List the news articles (every status), paginated.
 
@@ -310,7 +308,7 @@ def list_posts():
 
 
 @site_bp.route("/posts/", methods=["POST"])
-@api_permission_required(_EDIT)
+@api_permission_required(SITE_EDIT)
 def create_post():
     """Create a news article (a published one without a date is dated now).
 
@@ -326,7 +324,7 @@ def create_post():
 
 
 @site_bp.route("/posts/<int:post_id>/", methods=["GET"])
-@api_permission_required(_EDIT)
+@api_permission_required(SITE_EDIT)
 def get_post(post_id):
     """Get a news article, whatever its status, with its preview URL.
 
@@ -343,7 +341,7 @@ def get_post(post_id):
 
 
 @site_bp.route("/posts/<int:post_id>/", methods=["PUT"])
-@api_permission_required(_EDIT)
+@api_permission_required(SITE_EDIT)
 def update_post(post_id):
     """Replace a news article; renaming a published one redirects its old URL.
 
@@ -364,7 +362,7 @@ def update_post(post_id):
 
 
 @site_bp.route("/posts/<int:post_id>/", methods=["DELETE"])
-@api_permission_required(_PUBLISH)
+@api_permission_required(SITE_PUBLISH)
 def delete_post(post_id):
     """Delete a news article (``site.publish``).
 
@@ -387,7 +385,7 @@ def delete_post(post_id):
 
 
 @site_bp.route("/redirects/", methods=["GET"])
-@api_permission_required(_EDIT)
+@api_permission_required(SITE_EDIT)
 def list_redirects():
     """List the redirections of old public URLs, paginated.
 
@@ -408,7 +406,7 @@ def list_redirects():
 
 
 @site_bp.route("/redirects/", methods=["POST"])
-@api_permission_required(_PUBLISH)
+@api_permission_required(SITE_PUBLISH)
 def create_redirect():
     """Redirect an old public path to a path or URL.
 
@@ -427,7 +425,7 @@ def create_redirect():
 
 
 @site_bp.route("/redirects/<int:redirect_id>/", methods=["DELETE"])
-@api_permission_required(_PUBLISH)
+@api_permission_required(SITE_PUBLISH)
 def delete_redirect(redirect_id):
     """Delete a redirection.
 

@@ -12,6 +12,7 @@ from flask import Blueprint, current_app, g, jsonify, request
 from config.constants import MEDIA_KIND_IMAGE
 from core.exceptions import ValidationError
 from core.models import Media
+from core.permissions import MEDIA_UPLOAD, SITE_EDIT, SYSTEM_MANAGE, VTT_MANAGE
 from core.services.media import MediaService
 from core.utils.media import media_srcset, media_url
 from qm.api.auth import api_any_permission_required, api_permission_required
@@ -22,9 +23,8 @@ media_bp = Blueprint("api_media", __name__, url_prefix="/media")
 
 media_service = MediaService()
 
-_PERMISSION = "media.upload"
 # The sections whose forms pick an image of the library (``GET /media/images/``).
-_PICKER_PERMISSIONS = ("media.upload", "system.manage", "vtt.manage", "site.edit")
+_PICKER_PERMISSIONS = (MEDIA_UPLOAD, SYSTEM_MANAGE, VTT_MANAGE, SITE_EDIT)
 
 
 def _media_dict(media: Media) -> dict:
@@ -44,7 +44,7 @@ def _media_dict(media: Media) -> dict:
 
 
 @media_bp.route("/", methods=["GET"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(MEDIA_UPLOAD)
 def list_media():
     """List the media library, most recent first, paginated.
 
@@ -94,7 +94,7 @@ def list_image_choices():
 
 
 @media_bp.route("/", methods=["POST"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(MEDIA_UPLOAD)
 def upload_media():
     """Upload a file (``multipart/form-data``: ``file``, ``alt_text``, ``is_decorative``).
 
@@ -118,7 +118,7 @@ def upload_media():
 
 
 @media_bp.route("/<int:media_id>/", methods=["GET"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(MEDIA_UPLOAD)
 def get_media(media_id):
     """Get a media and how many contents use it.
 
@@ -143,7 +143,7 @@ def get_media(media_id):
 
 
 @media_bp.route("/<int:media_id>/", methods=["PATCH"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(MEDIA_UPLOAD)
 def update_media(media_id):
     """Change a media's text alternative.
 
@@ -162,7 +162,7 @@ def update_media(media_id):
 
 
 @media_bp.route("/<int:media_id>/", methods=["DELETE"])
-@api_permission_required(_PERMISSION)
+@api_permission_required(MEDIA_UPLOAD)
 def delete_media(media_id):
     """Delete a media and its files, unless something still uses it.
 

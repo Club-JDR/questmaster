@@ -15,6 +15,7 @@ server-rendered system page calls.
 from flask import Blueprint, g, jsonify, request
 
 from core.exceptions import UnauthorizedError
+from core.permissions import SPECIAL_EVENT_MANAGE, SYSTEM_MANAGE, VTT_MANAGE
 from core.services.game import GameService
 from core.services.special_event import SpecialEventService
 from core.services.system import SystemService
@@ -173,7 +174,7 @@ def toggle_system_interest(id):
 
 
 @reference_data_bp.route("/systems/", methods=["POST"])
-@api_permission_required("system.manage")
+@api_permission_required(SYSTEM_MANAGE)
 def create_system():
     """Create a system (``system.manage``).
 
@@ -189,7 +190,7 @@ def create_system():
 
 
 @reference_data_bp.route("/systems/<int:id>/", methods=["PATCH"])
-@api_permission_required("system.manage")
+@api_permission_required(SYSTEM_MANAGE)
 def update_system(id):
     """Update some fields of a system (``system.manage``).
 
@@ -207,7 +208,7 @@ def update_system(id):
 
 
 @reference_data_bp.route("/systems/<int:id>/", methods=["DELETE"])
-@api_permission_required("system.manage")
+@api_permission_required(SYSTEM_MANAGE)
 def delete_system(id):
     """Delete a system (``system.manage``).
 
@@ -256,7 +257,7 @@ def get_vtt(id):
 
 
 @reference_data_bp.route("/vtts/", methods=["POST"])
-@api_permission_required("vtt.manage")
+@api_permission_required(VTT_MANAGE)
 def create_vtt():
     """Create a VTT (``vtt.manage``).
 
@@ -272,7 +273,7 @@ def create_vtt():
 
 
 @reference_data_bp.route("/vtts/<int:id>/", methods=["PATCH"])
-@api_permission_required("vtt.manage")
+@api_permission_required(VTT_MANAGE)
 def update_vtt(id):
     """Update some fields of a VTT (``vtt.manage``).
 
@@ -290,7 +291,7 @@ def update_vtt(id):
 
 
 @reference_data_bp.route("/vtts/<int:id>/", methods=["DELETE"])
-@api_permission_required("vtt.manage")
+@api_permission_required(VTT_MANAGE)
 def delete_vtt(id):
     """Delete a VTT (``vtt.manage``).
 
@@ -353,7 +354,7 @@ def get_special_event(id):
 
 
 @reference_data_bp.route("/special-events/<int:id>/games/", methods=["GET"])
-@api_permission_required("special_event.manage")
+@api_permission_required(SPECIAL_EVENT_MANAGE)
 def list_special_event_games(id):
     """List every game of a special event, drafts included (``special_event.manage``).
 
@@ -379,7 +380,7 @@ def list_special_event_games(id):
 
 
 @reference_data_bp.route("/special-events/", methods=["POST"])
-@api_permission_required("special_event.manage")
+@api_permission_required(SPECIAL_EVENT_MANAGE)
 def create_special_event():
     """Create a special event (``special_event.manage``).
 
@@ -395,7 +396,7 @@ def create_special_event():
 
 
 @reference_data_bp.route("/special-events/<int:id>/", methods=["PATCH"])
-@api_permission_required("special_event.manage")
+@api_permission_required(SPECIAL_EVENT_MANAGE)
 def update_special_event(id):
     """Update some fields of a special event (``special_event.manage``).
 
@@ -413,7 +414,7 @@ def update_special_event(id):
 
 
 @reference_data_bp.route("/special-events/<int:id>/", methods=["DELETE"])
-@api_permission_required("special_event.manage")
+@api_permission_required(SPECIAL_EVENT_MANAGE)
 def delete_special_event(id):
     """Delete a special event (``special_event.manage``).
 
