@@ -267,7 +267,11 @@ export function nextSessionDefaults(
   game: Pick<GamePage, "date" | "session_length" | "frequency" | "sessions">,
   now: Date = new Date(),
 ): { start: string; end: string } {
-  const latest = game.sessions.map((s) => s.start).sort().at(-1);
+  // ISO 8601 strings: code-unit order is chronological order (localeCompare would not be).
+  const latest = game.sessions
+    .map((s) => s.start)
+    .sort((a, b) => (a < b ? -1 : Number(a > b)))
+    .at(-1);
   let start: Date;
   if (latest && game.frequency && game.frequency !== "other") {
     start = parseWallClock(toParisInput(latest));

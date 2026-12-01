@@ -40,7 +40,7 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
       <DiscordCommand
         name="info"
         summary="Affiche un résumé de la partie du salon."
-        role="player"
+        audience="player"
         :examples="['/info']"
       >
         Nom, lien de l'annonce, rôle (ou liste des joueur·euses), prochaine session et statut de la
@@ -51,7 +51,7 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
         name="signaler"
         args="message [motif] [personne] [session]"
         summary="Signale un problème aux admins."
-        role="player"
+        audience="player"
         scope="anywhere"
         :examples="[
           '/signaler message: Le lien FoundryVTT ne fonctionne plus',
@@ -69,7 +69,7 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
         name="badges"
         args="[membre]"
         summary="Affiche les badges d'un membre (les vôtres par défaut)."
-        role="player"
+        audience="player"
         scope="anywhere"
         :examples="['/badges', '/badges membre: @Loulou']"
       >
@@ -79,7 +79,7 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
       <DiscordCommand
         name="mon-agenda"
         summary="Affiche vos prochaines sessions."
-        role="player"
+        audience="player"
         scope="anywhere"
         :examples="['/mon-agenda']"
       >
@@ -98,7 +98,7 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
         name="notifier"
         args="message"
         summary="Notifie les joueur·euses de la partie."
-        role="gm"
+        audience="gm"
         :examples="['/notifier message: Pensez à préparer vos fiches pour samedi !']"
       >
         Publie votre message dans le salon en mentionnant les joueur·euses de la partie.
@@ -108,7 +108,7 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
         name="ajouter-session"
         args="debut [duree] [fin]"
         summary="Ajoute une session de jeu."
-        role="gm"
+        audience="gm"
         :examples="[
           '/ajouter-session debut: 31/12/2026 20:30',
           '/ajouter-session debut: 31/12/2026 20:30 duree: 2h30',
@@ -124,7 +124,7 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
         name="editer-session"
         args="debut nouveau_debut [duree] [nouvelle_fin]"
         summary="Déplace une session existante."
-        role="gm"
+        audience="gm"
         :examples="[
           '/editer-session debut: 31/12/2026 20:30 nouveau_debut: 02/01/2027 20:30',
           '/editer-session debut: 31/12/2026 20:30 nouveau_debut: 02/01/2027 20:30 duree: 4h',
@@ -138,7 +138,7 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
         name="supprimer-session"
         args="debut"
         summary="Supprime une session."
-        role="gm"
+        audience="gm"
         :examples="['/supprimer-session debut: 31/12/2026 20:30']"
       >
         La session qui commence à cette date est supprimée et l'annulation est annoncée dans le
@@ -149,7 +149,7 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
         name="inscrire"
         args="membre"
         summary="Inscrit un·e joueur·euse à la partie."
-        role="gm"
+        audience="gm"
         :examples="['/inscrire membre: @Riri']"
       >
         Équivalent de la page de gestion des joueur·euses : le membre est ajouté à la partie et
@@ -160,7 +160,7 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
         name="desinscrire"
         args="membre"
         summary="Désinscrit un·e joueur·euse de la partie."
-        role="gm"
+        audience="gm"
         :examples="['/desinscrire membre: @Fifi']"
       >
         Le membre est retiré de la liste des joueur·euses et perd l'accès au salon.
@@ -169,7 +169,7 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
       <DiscordCommand
         name="ouvrir"
         summary="Rouvre les inscriptions de l'annonce."
-        role="gm"
+        audience="gm"
         :examples="['/ouvrir']"
       >
         Repasse une annonce fermée au statut « ouverte » et met à jour son embed d'annonce.
@@ -178,7 +178,7 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
       <DiscordCommand
         name="fermer"
         summary="Ferme les inscriptions de l'annonce."
-        role="gm"
+        audience="gm"
         :examples="['/fermer']"
       >
         Passe une annonce ouverte au statut « fermée » et met à jour son embed d'annonce.
@@ -187,7 +187,7 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
       <DiscordCommand
         name="publier"
         summary="Publie l'annonce de la partie si elle ne l'est pas encore."
-        role="gm"
+        audience="gm"
         :examples="['/publier']"
       >
         Utile après une publication silencieuse : publie l'embed d'annonce de la partie du salon, une
@@ -204,7 +204,7 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
         name="avertir"
         args="membre raison [gravite] [article] [lien]"
         summary="Enregistre une infraction pour un membre."
-        role="admin"
+        audience="admin"
         scope="anywhere"
         :examples="[
           '/avertir membre: @Loulou raison: Spam dans #général',
@@ -222,7 +222,7 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
         name="infractions"
         args="membre"
         summary="Liste les infractions d'un membre."
-        role="admin"
+        audience="admin"
         scope="anywhere"
         :examples="['/infractions membre: @Loulou']"
       >
