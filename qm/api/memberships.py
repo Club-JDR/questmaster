@@ -160,10 +160,13 @@ def helloasso_webhook():
 
     Returns:
         ``{"ok": true}`` (200), also for a call about nothing of ours; 502 when
-        HelloAsso cannot be read back, so it calls again.
+        HelloAsso cannot be read back, so it calls again; 429 when the address
+        calls too often.
     """
     payload = request.get_json(silent=True)
-    membership_service.handle_notification(payload if isinstance(payload, dict) else {})
+    membership_service.handle_notification(
+        payload if isinstance(payload, dict) else {}, request.remote_addr
+    )
     return jsonify({"ok": True})
 
 

@@ -46,6 +46,11 @@ NOTIFY_LIMIT = RateLimit("notify", 10, timedelta(minutes=10))
 KUDOS_LIMIT = RateLimit("kudos", 20, timedelta(minutes=10))
 #: Failed Discord setups tried again, per member, whatever the game.
 SETUP_RETRY_LIMIT = RateLimit("setup-retry", 5, timedelta(hours=1))
+#: Checkouts opened or confirmed from the return page, per member (each one calls HelloAsso).
+PAYMENT_LIMIT = RateLimit("payment", 10, timedelta(minutes=10))
+#: HelloAsso notifications, per client address: the webhook is public and each call
+#: reads HelloAsso back, where HelloAsso itself sends a few a day.
+PAYMENT_WEBHOOK_LIMIT = RateLimit("payment-webhook", 60, timedelta(minutes=1))
 
 
 class RateLimitService:

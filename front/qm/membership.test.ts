@@ -33,6 +33,9 @@ describe("checkoutError", () => {
     expect(checkoutError(new ApiError(409, "ALREADY_MEMBER", "Already a member this season."))).toBe(
       "Vous êtes déjà adhérent·e cette saison.",
     );
+    expect(checkoutError(new ApiError(429, "RATE_LIMITED", "Too many requests.", { retry_after: 42 }))).toBe(
+      "Trop de tentatives de paiement d'un coup : réessayez dans quelques minutes.",
+    );
     expect(checkoutError(new ApiError(500, "INTERNAL_ERROR", "boom"))).toBe("Le paiement n'a pas pu démarrer. Réessayez.");
     expect(checkoutError(new TypeError("network"))).toBe("Le paiement n'a pas pu démarrer. Réessayez.");
   });

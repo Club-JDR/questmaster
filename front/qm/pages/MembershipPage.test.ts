@@ -223,4 +223,12 @@ describe("MembershipReturnPage", () => {
     expect(apiSend).not.toHaveBeenCalled();
     expect(wrapper.text()).toContain("Ce paiement est introuvable.");
   });
+
+  it("asks to wait when confirmed too often, not blaming HelloAsso", async () => {
+    apiSend.mockRejectedValue(new ApiError(429, "RATE_LIMITED", "Too many requests.", { retry_after: 42 }));
+    const wrapper = await mountAt("/adherer/merci/?checkoutIntentId=42&code=succeeded", MembershipReturnPage);
+
+    expect(wrapper.get("[role=alert]").text()).toContain("Trop de vérifications d'un coup");
+    expect(wrapper.text()).not.toContain("HelloAsso ne répond pas");
+  });
 });

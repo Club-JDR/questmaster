@@ -7,6 +7,7 @@ import pytest
 
 from config.constants import BADGE_CAMPAIGN_ID, INFRACTION_SEVERITY_WARNING
 from core.client.helloasso import HelloAssoClient
+from core.exceptions import RateLimitedError
 from core.models import MembershipTier
 from qm.api import memberships
 from tests.api.conftest import make_jwt_token
@@ -204,6 +205,22 @@ class TestWebhook:
         response = api_client.post("/api/v1/webhooks/helloasso/", data="nope")
 
         assert response.status_code == 200
+        helloasso.get_checkout_intent.assert_not_called()
+
+    def test_counted_per_client_address(self, api_client, helloasso):
+        with patch(
+            "core.services.membership.RateLimitService.hit_from_address",
+            side_effect=RateLimitedError("Too many requests.", retry_after=30),
+        ) as hit:
+            response = api_client.post(
+                "/api/v1/webhooks/helloasso/",
+                json={"data": {"checkoutIntentId": 7001}},
+                environ_base={"REMOTE_ADDR": "203.0.113.7"},
+            )
+
+        assert response.status_code == 429
+        assert response.headers["Retry-After"] == "30"
+        assert hit.call_args.args[1] == "203.0.113.7"
         helloasso.get_checkout_intent.assert_not_called()
 
 

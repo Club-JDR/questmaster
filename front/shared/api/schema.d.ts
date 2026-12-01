@@ -6778,7 +6778,7 @@ export interface paths {
         put?: never;
         /**
          * Open a HelloAsso checkout for the caller
-         * @description Refused with 409 `MEMBERSHIP_CLOSED`, `ALREADY_MEMBER` or `MEMBERSHIP_NOT_ELIGIBLE` (`details.reasons`), and with 403 in an admin's view-as session. 400 `PAYER_REFUSED` (`details.field`) when HelloAsso refuses a name or the email it takes for a placeholder ("Test"...). 502 `PAYMENT_PROVIDER_ERROR` when HelloAsso cannot be reached or refuses anything else.
+         * @description Refused with 409 `MEMBERSHIP_CLOSED`, `ALREADY_MEMBER` or `MEMBERSHIP_NOT_ELIGIBLE` (`details.reasons`), and with 403 in an admin's view-as session. 400 `PAYER_REFUSED` (`details.field`) when HelloAsso refuses a name or the email it takes for a placeholder ("Test"...). 502 `PAYMENT_PROVIDER_ERROR` when HelloAsso cannot be reached or refuses anything else. 429 past 10 checkouts or return-page confirmations in 10 minutes.
          */
         post: {
             parameters: {
@@ -6812,6 +6812,7 @@ export interface paths {
                 400: components["responses"]["BadRequest"];
                 403: components["responses"]["Forbidden"];
                 409: components["responses"]["Conflict"];
+                429: components["responses"]["RateLimited"];
             };
         };
         delete?: never;
@@ -6853,6 +6854,7 @@ export interface paths {
                 };
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
+                429: components["responses"]["RateLimited"];
             };
         };
         delete?: never;
@@ -6902,6 +6904,7 @@ export interface paths {
                         };
                     };
                 };
+                429: components["responses"]["RateLimited"];
             };
         };
         delete?: never;

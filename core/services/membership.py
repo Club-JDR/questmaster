@@ -52,6 +52,7 @@ from core.models import Membership, MembershipTier, Payment
 from core.repositories.membership import MembershipRepository, MembershipTierRepository
 from core.repositories.user import UserRepository
 from core.services.discord_outbox import DiscordOutboxService
+from core.services.rate_limit import PAYMENT_LIMIT, PAYMENT_WEBHOOK_LIMIT, RateLimitService
 from core.services.setting import SettingsService
 from core.services.showcase import KEY_FIGURES_CACHE_KEY
 from core.utils.logger import sanitize_log_value
@@ -325,6 +326,7 @@ class MembershipService:
         self.tier_repo = tier_repository or MembershipTierRepository()
         self._helloasso = helloasso
         self.outbox = outbox or DiscordOutboxService()
+        self.rate_limits = RateLimitService()
 
     @property
     def helloasso(self) -> HelloAssoClient | None:
@@ -457,10 +459,12 @@ class MembershipService:
             MembershipError: If joining is closed, the member already joined or may
                 not join (``details["reasons"]``).
             PaymentProviderError: If HelloAsso refuses or cannot be reached.
+            RateLimitedError: If the member opened too many checkouts lately.
         """
         identity = _clean_identity(identity)
         choices = _clean_choices(choices or CheckoutChoices())
         tier = self._tier_to_join(user_id)
+        self.rate_limits.hit(PAYMENT_LIMIT, user_id)
         membership = self._membership_to_pay(user_id, tier, identity)
         membership.rules_accepted_at = now_utc()
         intent = self._create_intent(membership, choices.donation_cents)
@@ -612,7 +616,7 @@ class MembershipService:
             self.outbox.enqueue("revoke_membership_role", {"membership_id": membership.id})
         logger.info(f"Membership {membership.id} refunded (order {payment.order_id})")
 
-    def handle_notification(self, payload: dict) -> Membership | None:
+    def handle_notification(self, payload: dict, client_address: str | None) -> Membership | None:
         """Handle a HelloAsso webhook call: find the checkout it is about, re-read it.
 
         The payload only says *which* checkout to look at: ``data.checkoutIntentId``,
@@ -621,13 +625,17 @@ class MembershipService:
 
         Args:
             payload: The webhook's JSON body.
+            client_address: The caller's address: the webhook is public, so its
+                calls are counted per address.
 
         Returns:
             The membership concerned, or None when the call is not about one.
 
         Raises:
             PaymentProviderError: If HelloAsso cannot be reached (it will call again).
+            RateLimitedError: If this address called too often lately.
         """
+        self.rate_limits.hit_from_address(PAYMENT_WEBHOOK_LIMIT, client_address)
         data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
         intent_id = data.get("checkoutIntentId")
         if intent_id is None:
@@ -663,7 +671,9 @@ class MembershipService:
 
         Raises:
             PaymentProviderError: If HelloAsso cannot be reached.
+            RateLimitedError: If the member confirmed too many checkouts lately.
         """
+        self.rate_limits.hit(PAYMENT_LIMIT, user_id)  # before the payment's row lock
         payment = self.repo.find_payment_by_intent(checkout_intent_id)
         if payment is None or payment.membership.user_id != user_id:
             db.session.rollback()

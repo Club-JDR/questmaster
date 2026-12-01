@@ -8799,7 +8799,8 @@ paths:
         (`details.reasons`), and with 403 in an admin's view-as session. 400
         `PAYER_REFUSED` (`details.field`) when HelloAsso refuses a name or the email it
         takes for a placeholder ("Test"...). 502 `PAYMENT_PROVIDER_ERROR` when HelloAsso
-        cannot be reached or refuses anything else.
+        cannot be reached or refuses anything else. 429 past 10 checkouts or return-page
+        confirmations in 10 minutes.
       tags: [Memberships]
       requestBody:
         required: true
@@ -8824,6 +8825,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "409":
           $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /memberships/me/checkout/{intentId}/confirm/:
     post:
@@ -8846,6 +8849,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /webhooks/helloasso/:
     post:
@@ -8868,6 +8873,8 @@ paths:
                 properties:
                   ok: {type: boolean}
               example: {ok: true}
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /memberships/export/:
     get:

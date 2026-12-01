@@ -14,7 +14,7 @@ import { STATUS_TEXT, parseCheckoutReturn, type OwnMembership } from "../members
 const route = useRoute();
 const checkout = computed(() => parseCheckoutReturn(route.query));
 const membership = ref<OwnMembership | null>(null);
-const state = ref<"loading" | "ready" | "unknown" | "failed">("loading");
+const state = ref<"loading" | "ready" | "unknown" | "limited" | "failed">("loading");
 
 async function confirm(): Promise<void> {
   const { intentId } = checkout.value;
@@ -28,7 +28,9 @@ async function confirm(): Promise<void> {
     state.value = "ready";
   } catch (error) {
     logUnexpected("Checkout confirmation failed", error);
-    state.value = error instanceof ApiError && error.status === 404 ? "unknown" : "failed";
+    if (error instanceof ApiError && error.status === 404) state.value = "unknown";
+    else if (error instanceof ApiError && error.code === "RATE_LIMITED") state.value = "limited";
+    else state.value = "failed";
   }
 }
 onMounted(confirm);
@@ -50,6 +52,10 @@ onMounted(confirm);
           </p>
         </template>
         <p v-else-if="state === 'unknown'">Ce paiement est introuvable.</p>
+        <p v-else-if="state === 'limited'" role="alert">
+          Trop de vérifications d'un coup : réessayez dans quelques minutes. Votre paiement sera de toute façon
+          vérifié automatiquement.
+        </p>
         <template v-else>
           <p role="alert">HelloAsso ne répond pas pour le moment : votre paiement sera vérifié automatiquement.</p>
           <button type="button" class="btn btn-sm w-fit" @click="confirm">Réessayer</button>

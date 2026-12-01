@@ -25,6 +25,7 @@ from core.exceptions import (
     MembershipError,
     NotFoundError,
     PaymentProviderError,
+    RateLimitedError,
     ValidationError,
 )
 from core.extensions import cache
@@ -40,6 +41,7 @@ from core.services.membership import (
     MembershipService,
     payment_method,
 )
+from core.services.rate_limit import PAYMENT_LIMIT, PAYMENT_WEBHOOK_LIMIT, RateLimitService
 from core.services.setting import SettingsService
 from core.services.showcase import KEY_FIGURES_CACHE_KEY
 from core.utils.timezone import now_utc
@@ -48,6 +50,7 @@ from tests.factories import InfractionFactory, UserFactory, UserTrophyFactory
 SEASON = 2099  # never a real season of the dev database
 IDENTITY = MemberIdentity(first_name=" Ada ", last_name="Lovelace", email="ada@example.org")
 ACCEPTED = CheckoutChoices(accepts_rules=True)
+ADDRESS = "203.0.113.7"  # the webhook caller (TEST-NET-3)
 
 
 @pytest.fixture(autouse=True)
@@ -517,7 +520,7 @@ class TestConfirmation:
         helloasso.get_checkout_intent.return_value = _paid_intent(pending.id, "Refunded")
         payload = {"eventType": "Payment", "data": {}, "metadata": {"membership_id": pending.id}}
 
-        assert service.handle_notification(payload).status == MEMBERSHIP_STATUS_REFUNDED
+        assert service.handle_notification(payload, ADDRESS).status == MEMBERSHIP_STATUS_REFUNDED
 
     def test_unknown_intent(self, db_session, service, helloasso):
         assert service.confirm_checkout(424242) is None
@@ -531,17 +534,17 @@ class TestConfirmation:
             "metadata": {"membership_id": str(pending.id)},
         }
 
-        assert service.handle_notification(forged).status == MEMBERSHIP_STATUS_PENDING
+        assert service.handle_notification(forged, ADDRESS).status == MEMBERSHIP_STATUS_PENDING
         helloasso.get_checkout_intent.assert_called_once_with(9001)
 
     def test_notification_by_metadata(self, db_session, service, helloasso, pending):
         helloasso.get_checkout_intent.return_value = _paid_intent(pending.id)
         payload = {"eventType": "Order", "data": {}, "metadata": {"membership_id": pending.id}}
 
-        assert service.handle_notification(payload).status == MEMBERSHIP_STATUS_ACTIVE
+        assert service.handle_notification(payload, ADDRESS).status == MEMBERSHIP_STATUS_ACTIVE
 
     def test_notification_about_nothing(self, db_session, service, helloasso):
-        assert service.handle_notification({"eventType": "Form", "data": {}}) is None
+        assert service.handle_notification({"eventType": "Form", "data": {}}, ADDRESS) is None
         helloasso.get_checkout_intent.assert_not_called()
 
     def test_return_page_only_for_the_payer(self, db_session, service, pending):
@@ -555,6 +558,59 @@ class TestConfirmation:
 
         assert service.sync_pending() == 1
         assert pending.status == MEMBERSHIP_STATUS_ACTIVE
+
+
+class TestRateLimits:
+    """Each of these calls HelloAsso: a member or an address may not loop on them."""
+
+    @pytest.fixture
+    def limits(self, test_app, monkeypatch):
+        monkeypatch.setitem(test_app.config, "RATE_LIMITS_ENABLED", True)
+        limits = RateLimitService()
+        limits.reset()
+        yield limits
+        limits.reset()
+
+    def test_checkout_past_the_limit_never_reaches_helloasso(
+        self, db_session, service, helloasso, tier, player, limits
+    ):
+        for _ in range(PAYMENT_LIMIT.count):
+            limits.hit(PAYMENT_LIMIT, player.id)
+
+        with pytest.raises(RateLimitedError):
+            service.start_checkout(player.id, IDENTITY, ACCEPTED)
+        helloasso.create_checkout_intent.assert_not_called()
+
+    def test_a_refused_checkout_does_not_count(
+        self, db_session, service, helloasso, tier, player, limits
+    ):
+        for _ in range(PAYMENT_LIMIT.count + 1):
+            with pytest.raises(ValidationError):
+                service.start_checkout(player.id, IDENTITY, CheckoutChoices())
+
+        service.start_checkout(player.id, IDENTITY, ACCEPTED)
+
+    def test_return_page_shares_the_checkout_limit(
+        self, db_session, service, helloasso, tier, player, limits
+    ):
+        service.start_checkout(player.id, IDENTITY, ACCEPTED)
+        for _ in range(PAYMENT_LIMIT.count - 1):
+            service.confirm_own_checkout(player.id, 9001)
+        helloasso.get_checkout_intent.reset_mock()
+
+        with pytest.raises(RateLimitedError):
+            service.confirm_own_checkout(player.id, 9001)
+        helloasso.get_checkout_intent.assert_not_called()
+
+    def test_webhook_is_limited_per_address(self, db_session, service, helloasso, limits):
+        for _ in range(PAYMENT_WEBHOOK_LIMIT.count):
+            limits.hit_from_address(PAYMENT_WEBHOOK_LIMIT, ADDRESS)
+        payload = {"data": {"checkoutIntentId": 9001}}
+
+        with pytest.raises(RateLimitedError):
+            service.handle_notification(payload, ADDRESS)
+        assert service.handle_notification(payload, "198.51.100.1") is None
+        helloasso.get_checkout_intent.assert_not_called()  # 9001 is no payment of ours
 
 
 class TestTiers:
