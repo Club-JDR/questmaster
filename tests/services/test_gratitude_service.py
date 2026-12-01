@@ -2,7 +2,7 @@
 
 import logging
 from datetime import timedelta
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -172,6 +172,21 @@ class TestWrite:
         with pytest.raises(DuplicateLetterError):
             _write(service, campaign, alice, bob)
 
+    def test_a_second_letter_racing_the_first_is_a_duplicate_not_a_crash(self, service, people):
+        """Both pass the duplicate check; the unique constraint refuses the second."""
+        alice, bob, chloe = people
+        campaign = _campaign(service)
+        _write(service, campaign, alice, bob)
+
+        with (
+            patch.object(service.letters, "find", return_value=None),
+            pytest.raises(DuplicateLetterError),
+        ):
+            _write(service, campaign, alice, bob, "Encore merci")
+
+        assert [l.message for l in service.written(campaign.id, alice.id)] == ["Merci pour tout !"]
+        assert _write(service, campaign, alice, chloe).id
+
     def test_one_letter_for_a_valentine_and_signed_when_asked(self, service, people):
         alice, bob, chloe = people
         valentine = _campaign(service, "Saint-Valentin", max_letters=1, allow_anonymous=False)
@@ -304,6 +319,36 @@ class TestModerationAndDelivery:
         service.deliver(campaign.id, "admin")
         with pytest.raises(ValidationError):
             service.deliver(campaign.id, "admin")
+
+    def test_approves_every_pending_letter_and_only_those(self, service, people, caplog):
+        alice, bob, chloe = people
+        campaign = _campaign(service)
+        other = _campaign(service, "Saint-Valentin")
+        first = _write(service, campaign, alice, bob)
+        second = _write(service, campaign, bob, chloe)
+        rejected = _write(service, campaign, chloe, alice)
+        elsewhere = _write(service, other, alice, bob)
+        service.moderate(rejected.id, "admin", approve=False)
+
+        with caplog.at_level(logging.INFO):
+            assert service.approve_pending(campaign.id, "42") == 2
+
+        assert service.counts(campaign.id) == {
+            LETTER_PENDING: 0,
+            LETTER_APPROVED: 2,
+            LETTER_REJECTED: 1,
+        }
+        assert first.approved_at is not None
+        assert second.approved_at is not None
+        assert rejected.approved_at is None
+        assert service.counts(other.id)[LETTER_PENDING] == 1
+        assert elsewhere.approved_at is None
+        assert "approved by 42" in caplog.text
+        assert service.approve_pending(campaign.id, "42") == 0
+
+    def test_approving_all_needs_an_existing_campaign(self, service):
+        with pytest.raises(NotFoundError):
+            service.approve_pending(424242, "42")
 
     def test_a_campaign_without_moderation_counts_its_letters_approved(self, service, people):
         alice, bob, _ = people

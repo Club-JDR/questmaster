@@ -5,21 +5,29 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from config.constants import DEFAULT_AVATAR
+from core.exceptions import ValidationError
 from qm.scheduler import (
     MISSING_PROFILE_REFRESH_BATCH,
     MISSING_PROFILE_REFRESH_SECONDS,
     OUTBOX_DRAIN_FREQUENCY_SECONDS,
     REDIRECT_HITS_FLUSH_MINUTES,
     check_inactive_users,
+    deliver_gratitude_letters,
     drain_discord_outbox,
+    end_memberships,
     flush_redirect_hits,
     monitor_category_capacity,
     monitor_role_count,
+    prune_api_refresh_tokens,
+    prune_app_logs,
     prune_discord_tasks,
+    purge_inactive_members,
+    reconcile_game_access,
     refresh_missing_profiles,
     refresh_user_profiles,
     send_session_reminders,
     start_scheduler,
+    sync_membership_payments,
 )
 
 USER_ID = "11111111111111111"
@@ -403,3 +411,126 @@ class TestSchedulerEntrypoint:
             scheduler_entrypoint.main()
 
         scheduler.shutdown.assert_called_once_with(wait=True)
+
+
+# The daily and frequent jobs that only call a service: (job, service class, method, result, logged).
+SERVICE_JOBS = [
+    (
+        reconcile_game_access,
+        "core.services.discord_reconcile.DiscordReconcileService",
+        "reconcile_game_access",
+        MagicMock(checked=4, granted=1, extra=0, skipped=0, errors=0),
+        "Reconciled 4 game(s): 1 grant(s)",
+    ),
+    (prune_app_logs, "core.services.app_log.AppLogService", "prune", 12, "Pruned 12 application"),
+    (
+        prune_api_refresh_tokens,
+        "core.services.api_auth.ApiAuthService",
+        "prune",
+        3,
+        "Pruned 3 stale API refresh",
+    ),
+    (
+        purge_inactive_members,
+        "core.services.member_purge.MemberPurgeService",
+        "purge",
+        2,
+        "Deleted 2 inactive member(s)",
+    ),
+    (
+        sync_membership_payments,
+        "core.services.membership.MembershipService",
+        "sync_pending",
+        1,
+        "Confirmed 1 membership payment(s)",
+    ),
+    (
+        deliver_gratitude_letters,
+        "core.services.gratitude.GratitudeService",
+        "deliver_due",
+        1,
+        "Delivered 1 gratitude campaign(s)",
+    ),
+]
+
+
+class TestServiceJobs:
+    @pytest.mark.parametrize(("job", "service", "method", "result", "logged"), SERVICE_JOBS)
+    def test_runs_the_service_and_logs_the_outcome(
+        self, test_app, job, service, method, result, logged
+    ):
+        with patch(service) as service_cls, patch.object(test_app, "logger") as logger:
+            getattr(service_cls.return_value, method).return_value = result
+            job(test_app)
+
+        getattr(service_cls.return_value, method).assert_called_once()
+        assert logged in logger.info.call_args.args[0]
+        logger.warning.assert_not_called()
+
+    @pytest.mark.parametrize(("job", "service", "method", "result", "logged"), SERVICE_JOBS)
+    def test_a_failure_is_logged_not_raised(self, test_app, job, service, method, result, logged):
+        with patch(service) as service_cls, patch.object(test_app, "logger") as logger:
+            getattr(service_cls.return_value, method).side_effect = RuntimeError("db down")
+            job(test_app)
+
+        assert "db down" in logger.warning.call_args.args[0]
+        logger.info.assert_not_called()
+
+    @pytest.mark.parametrize(
+        ("job", "service", "method"),
+        [
+            (
+                sync_membership_payments,
+                "core.services.membership.MembershipService",
+                "sync_pending",
+            ),
+            (deliver_gratitude_letters, "core.services.gratitude.GratitudeService", "deliver_due"),
+        ],
+    )
+    def test_nothing_done_logs_nothing(self, test_app, job, service, method):
+        with patch(service) as service_cls, patch.object(test_app, "logger") as logger:
+            getattr(service_cls.return_value, method).return_value = 0
+            job(test_app)
+
+        logger.info.assert_not_called()
+
+    def test_a_refused_purge_alerts(self, test_app):
+        with (
+            patch("core.services.member_purge.MemberPurgeService") as service_cls,
+            patch.object(test_app, "logger") as logger,
+        ):
+            service_cls.return_value.purge.side_effect = ValidationError("Too many members.")
+            purge_inactive_members(test_app)
+
+        assert "flask purge-inactive-members" in logger.critical.call_args.args[0]
+
+
+class TestEndMemberships:
+    @patch("core.services.membership.MembershipService")
+    def test_expires_then_erases_and_logs_both(self, service_cls, test_app):
+        service_cls.return_value.expire_ended.return_value = 2
+        service_cls.return_value.erase_old_identities.return_value = 1
+
+        with patch.object(test_app, "logger") as logger:
+            end_memberships(test_app)
+
+        assert "2 membership(s) expired, 1 identity(ies) erased" in logger.info.call_args.args[0]
+
+    @patch("core.services.membership.MembershipService")
+    def test_nothing_ended_logs_nothing(self, service_cls, test_app):
+        service_cls.return_value.expire_ended.return_value = 0
+        service_cls.return_value.erase_old_identities.return_value = 0
+
+        with patch.object(test_app, "logger") as logger:
+            end_memberships(test_app)
+
+        logger.info.assert_not_called()
+
+    @patch("core.services.membership.MembershipService")
+    def test_a_failure_is_logged_not_raised(self, service_cls, test_app):
+        service_cls.return_value.expire_ended.side_effect = RuntimeError("db down")
+
+        with patch.object(test_app, "logger") as logger:
+            end_memberships(test_app)
+
+        assert "db down" in logger.warning.call_args.args[0]

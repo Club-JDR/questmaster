@@ -184,3 +184,29 @@ class TestLetters:
         )
         response = _write(api_client, {"Authorization": f"Bearer {token}"}, campaign)
         assert (response.status_code, response.get_json()["code"]) == (403, "VIEWING_AS")
+
+    def test_every_pending_letter_approved_at_once(
+        self,
+        api_client,
+        campaign,
+        auth_headers_user,
+        auth_headers_gm,
+        auth_headers_admin,
+        regular_user,
+        gm_user,
+    ):
+        _write(api_client, auth_headers_user, campaign)
+        _write(api_client, auth_headers_gm, campaign, receiver=TEST_REGULAR_USER_ID)
+        url = f"{CAMPAIGNS}{campaign['id']}/approve-pending/"
+
+        refused = api_client.post(url, headers=auth_headers_user)
+        assert (refused.status_code, refused.get_json()["code"]) == (403, "PERMISSION_REQUIRED")
+        approved = api_client.post(url, headers=auth_headers_admin)
+        assert (approved.status_code, approved.get_json()) == (200, {"approved": 2})
+
+        shown = api_client.get(f"{CAMPAIGNS}{campaign['id']}/", headers=auth_headers_admin)
+        assert shown.get_json()["counts"] == {"pending": 0, "approved": 2, "rejected": 0}
+        missing = api_client.post(
+            f"{CAMPAIGNS}424242/approve-pending/", headers=auth_headers_admin
+        )
+        assert missing.status_code == 404

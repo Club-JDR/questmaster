@@ -151,4 +151,110 @@ describe("GratitudePage", () => {
     expect(wrapper.text()).toContain("Distribuée.");
     wrapper.unmount();
   });
+
+  it("states each campaign's rules, and links its managers to its letters", async () => {
+    session.user.permissions = ["gratitude.manage"];
+    answer = campaign({ max_letters: 3, remaining: 2, allow_anonymous: false, moderated: false });
+    const wrapper = await mountAt("/lettres/3/");
+
+    expect(wrapper.text()).toContain("Jusqu'à 3 lettres, une par membre.");
+    expect(wrapper.text()).toContain("Les lettres sont signées.");
+    expect(wrapper.text()).not.toContain("Les admins relisent");
+    expect(wrapper.text()).toContain("Encore 2 lettres possibles.");
+    expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false);
+    expect(wrapper.get('a[href="/admin/gratitude/3/letters"]').text()).toContain("Gérer les lettres");
+    session.user.permissions = [];
+    wrapper.unmount();
+  });
+
+  it("allows as many letters as one wants when there is no limit", async () => {
+    answer = campaign({ max_letters: null, remaining: null });
+    const wrapper = await mountAt("/lettres/3/");
+
+    expect(wrapper.text()).toContain("Autant de lettres que vous voulez, une par membre.");
+    expect(wrapper.text()).not.toContain("possible");
+    expect(wrapper.find('a[href="/admin/gratitude/3/letters"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("asks for a few words before sending an empty letter", async () => {
+    const wrapper = await mountAt("/lettres/3/");
+
+    await wrapper.get("#letter-receiver").setValue(RECEIVER);
+    await wrapper.get("textarea").setValue("   ");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(apiSend).not.toHaveBeenCalled();
+    expect(wrapper.get('[role="alert"]').text()).toBe("Écrivez quelques mots.");
+    wrapper.unmount();
+  });
+
+  it("rewrites one's letter, signed this time", async () => {
+    answer = campaign({ my_letters: [letter], remaining: 0 });
+    apiSend.mockResolvedValue(letter);
+    const wrapper = await mountAt("/lettres/3/");
+    apiGet.mockClear();
+
+    await wrapper.get('[aria-label="Modifier la lettre pour Camille"]').trigger("click");
+    await flushPromises();
+    const dialog = wrapper.findAll("dialog").find((each) => each.text().includes("Lettre pour Camille"))!;
+    expect((dialog.get("textarea").element as HTMLTextAreaElement).value).toBe("Merci pour tout");
+    expect(dialog.text()).toContain("Modifiée, elle repasse en validation.");
+    await dialog.get("textarea").setValue(" Merci pour tout, vraiment ");
+    await dialog.get('input[type="checkbox"]').setValue(false);
+    await dialog.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenCalledWith("patch", "/gratitude/letters/{letterId}/", { letterId: 12 }, {
+      message: "Merci pour tout, vraiment",
+      anonymous: false,
+    });
+    expect(apiGet).toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it("keeps the editor open and says why a rewrite was refused", async () => {
+    answer = campaign({ my_letters: [letter], remaining: 0 });
+    apiSend.mockRejectedValue(new ApiError(400, "CAMPAIGN_NOT_OPEN", "closed"));
+    const wrapper = await mountAt("/lettres/3/");
+
+    await wrapper.get('[aria-label="Modifier la lettre pour Camille"]').trigger("click");
+    await flushPromises();
+    const dialog = wrapper.findAll("dialog").find((each) => each.text().includes("Lettre pour Camille"))!;
+    await dialog.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(dialog.get('[role="alert"]').text()).toBe("L'écriture des lettres est close pour cette campagne.");
+    wrapper.unmount();
+  });
+
+  it("withdraws one's letter after confirmation", async () => {
+    answer = campaign({ my_letters: [letter], remaining: 0 });
+    apiSend.mockResolvedValue(undefined);
+    const wrapper = await mountAt("/lettres/3/");
+
+    await wrapper.get('[aria-label="Retirer la lettre pour Camille"]').trigger("click");
+    const dialog = wrapper.findAll("dialog").find((each) => each.text().includes("Retirer cette lettre ?"))!;
+    expect(dialog.text()).toContain("La lettre pour Camille sera retirée");
+    await dialog.findAll("button").find((each) => each.text() === "Retirer")!.trigger("click");
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenCalledWith("delete", "/gratitude/letters/{letterId}/", { letterId: 12 });
+    wrapper.unmount();
+  });
+
+  it("says why a letter could not be withdrawn", async () => {
+    answer = campaign({ my_letters: [letter], remaining: 0 });
+    apiSend.mockRejectedValue(new ApiError(404, "NOT_FOUND", "gone"));
+    const wrapper = await mountAt("/lettres/3/");
+
+    await wrapper.get('[aria-label="Retirer la lettre pour Camille"]').trigger("click");
+    const dialog = wrapper.findAll("dialog").find((each) => each.text().includes("Retirer cette lettre ?"))!;
+    await dialog.findAll("button").find((each) => each.text() === "Retirer")!.trigger("click");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Cette lettre ou ce membre n'existe plus.");
+    wrapper.unmount();
+  });
 });
