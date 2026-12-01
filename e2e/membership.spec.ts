@@ -47,6 +47,7 @@ test.describe("admin", () => {
 });
 
 test("joins with a donation, pays on HelloAsso and gets the role; a refund takes it back", async ({ page }) => {
+  test.slow(); // five accessibility checks and two drains, which run the other scenarios' tasks too
   const { player } = seed();
   const next = page.getByRole("button", { name: "Continuer" });
   const heading = page.getByRole("heading", { level: 2 });

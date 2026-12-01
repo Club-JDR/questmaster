@@ -58,7 +58,8 @@ export interface Seed {
     | "toSchedule"
     | "flaky"
     | "live"
-    | "thanked",
+    | "thanked"
+    | "agenda",
     { slug: string; name: string }
   >;
 }

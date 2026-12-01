@@ -136,9 +136,11 @@ LIFE_GAMES = {
     "live": ("e2e-en-direct", "E2E En direct", "oneshot", 160),
     # e2e/profile.spec.ts: played by the player and the GM, one thanks the other.
     "thanked": ("e2e-partie-remerciee", "E2E Partie remerciée", "campaign", -14),
+    # e2e/game-life.spec.ts: a session to add to an agenda, ahead whatever the hour of the run.
+    "agenda": ("e2e-agenda", "E2E Agenda", "oneshot", 170),
 }
-#: Games with one session already played when seeded.
-PLAYED_LIFE_GAMES = ("toArchive", "thanked")
+#: Games seeded with one session, on their date: played (past days) or ahead (``agenda``).
+LIFE_GAMES_WITH_SESSION = ("toArchive", "thanked", "agenda")
 # The public site's content (e2e/site/): a page in the menu with a sub-page, and a news
 # article, published, back as seeded on each run.
 SITE_PAGE = {"slug": "e2e-le-club", "title": "E2E Site Le club", "label": "E2E Le club"}
@@ -400,7 +402,7 @@ def _reset_life_game(system: System, key: str) -> Game:
     """One of the roster and lifecycle scenarios' games, back as seeded.
 
     Open (a draft for ``hiddenDraft``), no session (one past for ``toArchive`` and
-    ``thanked``), no
+    ``thanked``, one ahead for ``agenda``), no
     spectator; the campaigns have the player (but ``toSchedule`` and ``flaky``), the one-shots
     nobody. ``sameEvening`` is open to spectators.
     """
@@ -427,7 +429,7 @@ def _reset_life_game(system: System, key: str) -> Game:
     db.session.query(GameViewer).filter_by(game_id=game.id).delete(synchronize_session=False)
     for session in list(game.sessions):
         db.session.delete(session)
-    if key in PLAYED_LIFE_GAMES:
+    if key in LIFE_GAMES_WITH_SESSION:
         end = game.date + timedelta(hours=float(game.session_length))
         db.session.add(GameSession(game_id=game.id, start=game.date, end=end))
     return game

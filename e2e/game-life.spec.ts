@@ -314,7 +314,8 @@ test.describe("an admin, on a GM's game", () => {
 });
 
 test("a visitor adds a session to their agenda", async ({ page }) => {
-  const { game } = seed();
+  // Its own game, its one session ahead: the event game's session is past by the afternoon.
+  const game = seed().lifeGames.agenda;
   await openGame(page, game.slug);
   await page.getByLabel("Ajouter la session 1 à mon agenda").click();
 

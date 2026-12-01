@@ -294,6 +294,8 @@ def test_seed_resets_the_lifecycle_games(test_app, db_session):
     assert (archived.status, archived.trophies_awarded) == ("open", False)
     assert [player.id for player in archived.players] == [PLAYER["id"]]
     assert len(archived.sessions) == 1 and archived.sessions[0].end < now_utc()
+    agenda = db_session.query(Game).filter_by(slug=slugs["agenda"]).one()
+    assert len(agenda.sessions) == 1 and agenda.sessions[0].start > now_utc()
     assert (full.status, full.players, full.party_size) == ("open", [], 1)
     assert db_session.query(GameViewer).filter_by(game_id=followed.id).count() == 0
     assert followed.date == db_session.query(Game).filter_by(slug=OPEN_GAME_SLUG).one().date
