@@ -1,4 +1,4 @@
-import { flushPromises } from "@vue/test-utils";
+import { flushPromises, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reactive } from "vue";
 import type { RouteRecordRaw } from "vue-router";
@@ -260,5 +260,135 @@ describe("the memberships admin", () => {
     expect(wrapper.findAll("button").some((button) => (button.attributes("aria-label") ?? "").startsWith("Fermer"))).toBe(false);
     expect(wrapper.text()).not.toContain("Ajouter un·e adhérent·e");
     expect(wrapper.find(`[aria-label^="Modifier l'adhésion"]`).exists()).toBe(false);
+  });
+});
+
+describe("the memberships admin, its filters and failures", () => {
+  const MANAGER = { id: "1", is_admin: false, permissions: ["membership.view", "membership.manage"] };
+  const CLOSED = { ...TIER, id: 2, season: 2026, is_active: false, has_discord_role: true };
+
+  /** The API answering with these tiers and memberships. */
+  function serve(tiers: object[] = [TIER, CLOSED], items: object[] = [MEMBERSHIP]) {
+    apiGet.mockImplementation((path: string) =>
+      Promise.resolve(
+        path === "/membership-tiers/"
+          ? tiers
+          : path === "/memberships/me/"
+            ? Promise.reject(new ApiError(503, "SERVICE_UNAVAILABLE", "x"))
+            : { items, total: items.length, page: 1, per_page: 25, pages: 1, season: 2027 },
+      ),
+    );
+  }
+  const status = (wrapper: VueWrapper) => wrapper.get("[aria-live=polite]").text();
+  const byLabel = (wrapper: VueWrapper, start: string) =>
+    wrapper.findAll("button").find((button) => (button.attributes("aria-label") ?? "").startsWith(start))!;
+
+  beforeEach(() => {
+    session.user = MANAGER;
+    serve();
+    apiSend.mockResolvedValue(TIER);
+  });
+  afterEach(() => vi.resetAllMocks());
+
+  it("filters the members by season and status through the URL", async () => {
+    const { wrapper, router } = await mountAdmin(ROUTES, "/admin/memberships/?saison=2027");
+
+    await wrapper.get("#filter_status").setValue("pending");
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({ saison: "2027", statut: "pending" });
+    expect(apiGet).toHaveBeenLastCalledWith("/memberships/", {}, { season: 2027, page: 1, per_page: 25, status: "pending" });
+
+    await wrapper.get("#filter_season").setValue("2026");
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({ saison: "2026", statut: "pending" });
+
+    await wrapper.get("#filter_status").setValue("");
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({ saison: "2026" });
+  });
+
+  it("reopens a closed season", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/memberships/");
+
+    expect(wrapper.text()).toContain("Fermée");
+    await byLabel(wrapper, "Ouvrir les adhésions 2026").trigger("click");
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenCalledWith("patch", "/membership-tiers/{tierId}/", { tierId: 2 }, { is_active: true });
+    expect(status(wrapper)).toContain("Adhésions 2026 ouvertes.");
+  });
+
+  it("says in French why a tier was refused, by its field", async () => {
+    apiSend.mockRejectedValueOnce(new ApiError(400, "VALIDATION_ERROR", "x", { field: "label" }));
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/memberships/");
+
+    await wrapper.get("#tier_price").setValue("15");
+    await wrapper.get("#tier_price").element.closest("form")!.dispatchEvent(new Event("submit"));
+    await flushPromises();
+
+    expect(status(wrapper)).toContain("Cette saison a déjà cette formule, ou son nom est vide.");
+  });
+
+  it("says when closing a season or saving its text failed", async () => {
+    apiSend.mockRejectedValue(new Error("offline"));
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/memberships/");
+
+    await byLabel(wrapper, "Fermer les adhésions 2027").trigger("click");
+    await flushPromises();
+    expect(status(wrapper)).toContain("La formule n'a pas pu être modifiée.");
+
+    await byLabel(wrapper, "Modifier le texte").trigger("click");
+    await flushPromises();
+    await (wrapper.get("#tier_description").element as HTMLTextAreaElement).form!.dispatchEvent(new Event("submit"));
+    await flushPromises();
+    expect(status(wrapper)).toContain("Le texte n'a pas pu être enregistré.");
+    expect(wrapper.find("#tier_description").exists()).toBe(true);
+  });
+
+  it("closes the text editor without saving", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/memberships/");
+
+    await byLabel(wrapper, "Modifier le texte").trigger("click");
+    await flushPromises();
+    await wrapper.findAll("button").find((button) => button.text() === "Annuler")!.trigger("click");
+
+    expect(wrapper.find("#tier_description").exists()).toBe(false);
+    expect(apiSend).not.toHaveBeenCalled();
+  });
+
+  it("duplicates into the first season the name does not have yet, or not at all", async () => {
+    serve([TIER, { ...TIER, id: 4, season: 2028 }]);
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/memberships/");
+
+    await byLabel(wrapper, "Dupliquer").trigger("click");
+    await flushPromises();
+    expect((wrapper.get("#tier_season").element as HTMLInputElement).value).toBe("2029");
+    expect(wrapper.text()).toContain("Copie des adhésions 2027 : nom « Adhésion », lien du règlement");
+
+    await wrapper.findAll("button").find((button) => button.text() === "Ne pas copier")!.trigger("click");
+    expect(wrapper.text()).not.toContain("Copie des adhésions");
+    expect((wrapper.get("#tier_price").element as HTMLInputElement).value).toBe("");
+  });
+
+  it("says when the export or the preview could not be loaded", async () => {
+    apiDownload.mockRejectedValue(new Error("offline"));
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/memberships/?saison=2027");
+
+    await wrapper.findAll("button").find((button) => button.text().includes("Exporter en CSV"))!.trigger("click");
+    await flushPromises();
+    expect(status(wrapper)).toContain("L'export n'a pas pu être téléchargé.");
+
+    await byLabel(wrapper, "Aperçu").trigger("click");
+    await flushPromises();
+    expect(status(wrapper)).toContain("L'aperçu n'a pas pu être chargé.");
+  });
+
+  it("shows a dash for what a member does not have, and says when nothing is there", async () => {
+    serve([], [{ ...MEMBERSHIP, user: null, activated_at: null, payment_method: null }]);
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/memberships/?saison=2027");
+
+    expect(wrapper.text()).toContain("Aucune formule.");
+    const cells = wrapper.findAll("tbody tr").at(-1)!.findAll("td").map((cell) => cell.text());
+    expect(cells.slice(0, 7)).toEqual(["Lovelace", "Ada", "ada@example.org", "—", expect.any(String), "—", "—"]);
   });
 });
