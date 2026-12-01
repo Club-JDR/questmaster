@@ -153,7 +153,9 @@ lists them with their writers (named even when anonymous), to approve or reject,
 or one by one; between the end of writing and the delivery, admins have the time. The
 scheduler delivers at the set time (**Distribuer maintenant** does it sooner) and posts it in
 the members' channel. A letter approved later reaches its receiver at once; rejected later,
-it is taken back. Reports and removal are the kudos' ones. Rewritten or withdrawn letters
+it is taken back. Like kudos, holders of `moderation.manage` read the letters a member
+received on their profile, their writers named even when anonymous (the member never sees
+them). Reports and removal are the kudos' ones. Rewritten or withdrawn letters
 are logged under `core.services.gratitude`.
 
 ## Channel Categories
