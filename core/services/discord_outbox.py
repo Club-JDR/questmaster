@@ -40,6 +40,7 @@ from core.models.discord_task import FAILED_TASKS_ALERT_TASK, SETUP_GAME_RESOURC
 from core.repositories.base import Pagination
 from core.repositories.discord_task import DiscordTaskRepository
 from core.repositories.list_filters import DiscordTaskFilters
+from core.utils.game_embeds import EmbedDetails
 from core.utils.timezone import now_utc
 
 if TYPE_CHECKING:
@@ -163,7 +164,10 @@ def _send_game_embed(discord: DiscordService, payload: dict) -> None:
         logger.warning(f"Game {game.id} has no channel; '{embed_type}' embed skipped")
         return
     kwargs = {key: payload[key] for key in _EMBED_KWARGS if payload.get(key) is not None}
-    discord.send_game_embed(game, embed_type=embed_type, **kwargs)
+    if kwargs:
+        discord.send_game_embed(game, embed_type=embed_type, details=EmbedDetails(**kwargs))
+    else:
+        discord.send_game_embed(game, embed_type=embed_type)
     logger.info(f"'{embed_type}' embed sent for game {game.id}")
 
 

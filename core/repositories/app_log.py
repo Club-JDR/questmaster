@@ -6,6 +6,7 @@ from sqlalchemy import or_
 
 from core.models import AppLog
 from core.repositories.base import BaseRepository, Pagination, paginate_query
+from core.repositories.list_filters import AppLogFilters
 
 
 class AppLogRepository(BaseRepository[AppLog]):
@@ -18,46 +19,33 @@ class AppLogRepository(BaseRepository[AppLog]):
         return self.session.query(AppLog).order_by(AppLog.timestamp.desc())
 
     def paginate_filtered(
-        self,
-        page: int = 1,
-        per_page: int = 25,
-        *,
-        level_no: int | None = None,
-        start: datetime | None = None,
-        end: datetime | None = None,
-        logger: str | None = None,
-        search: str | None = None,
+        self, page: int = 1, per_page: int = 25, filters: AppLogFilters = AppLogFilters()
     ) -> Pagination:
         """Return a paginated, filtered page of log records (newest first).
 
         Args:
             page: Page number (1-based).
             per_page: Items per page.
-            level_no: Minimum numeric level; keeps records at this level and above.
-            start: Keep records emitted at or after this UTC timestamp.
-            end: Keep records emitted at or before this UTC timestamp.
-            logger: Optional logger-name substring (case-insensitive).
-            search: Optional term matched (case-insensitively) against
-                message, logger name and trace ID.
+            filters: What to keep (see :class:`AppLogFilters`).
 
         Returns:
             Pagination result for the requested page.
         """
         query = self.base_query()
-        if level_no is not None:
-            query = query.filter(AppLog.level_no >= level_no)
-        if start is not None:
-            query = query.filter(AppLog.timestamp >= start)
-        if end is not None:
-            query = query.filter(AppLog.timestamp <= end)
-        if logger:
-            query = query.filter(AppLog.logger.icontains(logger, autoescape=True))
-        if search:
+        if filters.level_no is not None:
+            query = query.filter(AppLog.level_no >= filters.level_no)
+        if filters.start is not None:
+            query = query.filter(AppLog.timestamp >= filters.start)
+        if filters.end is not None:
+            query = query.filter(AppLog.timestamp <= filters.end)
+        if filters.logger:
+            query = query.filter(AppLog.logger.icontains(filters.logger, autoescape=True))
+        if filters.search:
             query = query.filter(
                 or_(
-                    AppLog.message.icontains(search, autoescape=True),
-                    AppLog.logger.icontains(search, autoescape=True),
-                    AppLog.trace_id.icontains(search, autoescape=True),
+                    AppLog.message.icontains(filters.search, autoescape=True),
+                    AppLog.logger.icontains(filters.search, autoescape=True),
+                    AppLog.trace_id.icontains(filters.search, autoescape=True),
                 )
             )
         return paginate_query(query, page, per_page)

@@ -8,7 +8,7 @@ from config.constants import HUMAN_TIMEFORMAT
 from core.exceptions import SessionConflictError, ValidationError
 from core.models import GameSession
 from core.repositories.discord_task import DiscordTaskRepository
-from core.services.game_session import GameSessionService
+from core.services.game_session import GameSessionService, SessionChange
 from core.utils.timezone import format_local
 
 
@@ -290,8 +290,13 @@ class TestSessionNotifications:
         now = datetime.now(timezone.utc)
         start, end = now + timedelta(days=5), now + timedelta(days=5, hours=3)
 
-        session = service.create(sample_game, start, end, notify=True)
-        service.update(session, start + timedelta(hours=1), end + timedelta(hours=1), notify=True)
+        session = service.create(sample_game, start, end, SessionChange(notify=True))
+        service.update(
+            session,
+            start + timedelta(hours=1),
+            end + timedelta(hours=1),
+            SessionChange(notify=True),
+        )
         service.delete(session, notify=True)
 
         tasks = DiscordTaskRepository().list_for_game(sample_game.id)
@@ -309,7 +314,7 @@ class TestSessionNotifications:
         service = GameSessionService()
         now = datetime.now(timezone.utc)
         with pytest.raises(ValidationError):
-            service.create(sample_game, now + timedelta(days=5), now, notify=True)
+            service.create(sample_game, now + timedelta(days=5), now, SessionChange(notify=True))
 
         assert DiscordTaskRepository().list_for_game(sample_game.id) == []
 
@@ -318,7 +323,10 @@ class TestSessionNotifications:
         now = datetime.now(timezone.utc)
         with pytest.raises(ValidationError) as exc:
             GameSessionService().create(
-                sample_game, now + timedelta(days=5), now + timedelta(days=5, hours=3), notify=True
+                sample_game,
+                now + timedelta(days=5),
+                now + timedelta(days=5, hours=3),
+                SessionChange(notify=True),
             )
         assert exc.value.code == "GAME_DRAFT"
         assert sample_game.sessions == []
@@ -343,9 +351,12 @@ class TestSessionEventLog:
         now = datetime.now(timezone.utc)
         start, end = now + timedelta(days=5), now + timedelta(days=5, hours=3)
 
-        session = service.create(sample_game, start, end, actor_id=regular_user.id)
+        session = service.create(sample_game, start, end, SessionChange(actor_id=regular_user.id))
         service.update(
-            session, start + timedelta(hours=1), end + timedelta(hours=1), actor_id=regular_user.id
+            session,
+            start + timedelta(hours=1),
+            end + timedelta(hours=1),
+            SessionChange(actor_id=regular_user.id),
         )
         service.delete(session, actor_id=regular_user.id)
 

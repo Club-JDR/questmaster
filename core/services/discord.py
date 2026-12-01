@@ -6,7 +6,7 @@ It replaces the global singleton pattern previously used in core/bot.py.
 
 from __future__ import annotations
 
-from datetime import datetime
+from dataclasses import asdict
 from typing import TYPE_CHECKING, Optional
 
 from config.constants import (
@@ -15,6 +15,7 @@ from config.constants import (
 )
 from core.client.discord import Discord
 from core.extensions import cache
+from core.utils.game_embeds import EmbedDetails
 
 if TYPE_CHECKING:
     from core.models import Game
@@ -642,16 +643,7 @@ class DiscordService:
     # -------------------------------------------------------------------------
 
     def send_game_embed(
-        self,
-        game: Game,
-        embed_type: str = "annonce",
-        start: str | datetime | None = None,
-        end: str | datetime | None = None,
-        player: Optional[str] = None,
-        old_start: str | datetime | None = None,
-        old_end: str | datetime | None = None,
-        alert_message: Optional[str] = None,
-        alert_context: Optional[dict] = None,
+        self, game: Game, embed_type: str = "annonce", details: EmbedDetails | None = None
     ) -> str:
         """Send or update a Discord embed for a game event.
 
@@ -662,14 +654,8 @@ class DiscordService:
             game: Game model instance.
             embed_type: Type of embed ('annonce', 'annonce_details', 'add-session',
                 'edit-session', 'del-session', 'register', 'alert', 'session-reminder').
-            start: Session start datetime (for session embeds).
-            end: Session end datetime (for session embeds).
-            player: Player user ID (for register/alert embeds).
-            old_start: Previous session start (for edit-session).
-            old_end: Previous session end (for edit-session).
-            alert_message: Alert text (for alert embed).
-            alert_context: What a game-page report is about (for alert embed,
-                see ``core.utils.game_embeds.alert_context_fields``).
+            details: Session times, the member or the report the embed tells
+                (``core.utils.game_embeds.EmbedDetails``); none for the announcement.
 
         Returns:
             Discord message ID string.
@@ -704,16 +690,7 @@ class DiscordService:
         if embed_type not in embed_builders:
             raise ValueError(f"Unknown embed type: {embed_type}")
 
-        embed, target = embed_builders[embed_type](
-            game,
-            start=start,
-            end=end,
-            player=player,
-            old_start=old_start,
-            old_end=old_end,
-            alert_message=alert_message,
-            alert_context=alert_context,
-        )
+        embed, target = embed_builders[embed_type](game, **asdict(details or EmbedDetails()))
 
         # The announcement embed carries a link button to the game page (replacing
         # the old inline "Pour s'inscrire" URL field); other embeds have no buttons.

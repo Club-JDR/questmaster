@@ -42,6 +42,26 @@ class GameEventFilters:
 
 
 @dataclass(frozen=True)
+class AppLogFilters:
+    """The application logs' filters.
+
+    Attributes:
+        level_no: Minimum numeric level; keeps records at this level and above.
+        start: Keep records emitted at or after this UTC instant.
+        end: Keep records emitted at or before this UTC instant.
+        logger: Logger-name substring (case-insensitive).
+        search: Matched (case-insensitively) against the message, the logger name
+            and the trace id.
+    """
+
+    level_no: int | None = None
+    start: datetime | None = None
+    end: datetime | None = None
+    logger: str | None = None
+    search: str | None = None
+
+
+@dataclass(frozen=True)
 class DiscordTaskFilters:
     """The Discord outbox's filters.
 

@@ -701,26 +701,12 @@ def e2e_run_job(name: str) -> None:
     getattr(scheduler, name)(current_app._get_current_object())
 
 
-@click.command("e2e-seed")
-@click.option(
-    "--sessions",
-    default=1,
-    show_default=True,
-    type=click.IntRange(1, 200),
-    help="Player sessions to open (refresh tokens are single-use: one per test).",
-)
-@with_appcontext
-def e2e_seed(sessions: int) -> None:
-    """Seed the E2E data set and print browser sessions for the fixture users.
+def _reset_data() -> tuple[SpecialEvent, System, DiscordTask, dict, list]:
+    """Put every fixture back as the suites expect it, and commit.
 
-    Printed as one ``E2E_SESSION=<json>`` line (cookie name/path, one refresh
-    token per session, ``GM_SESSIONS`` more for the GM and ``ADMIN_SESSIONS``
-    for the admin, ``VOLUNTEER_SESSIONS`` for the volunteer, fixture users, event id,
-    the failed outbox task's id, the category, the grantee, the member, the
-    lifecycle games), read by ``e2e/global-setup.ts``.
-
-    Args:
-        sessions: Number of independent player sessions to open.
+    Returns:
+        The event, the system, the failed outbox task, the lifecycle games and the
+        Discord games, which the output names.
     """
     _prime_discord_caches()  # first: loading a user looks its profile up
     _ensure_user(PLAYER)
@@ -749,9 +735,13 @@ def e2e_seed(sessions: int) -> None:
         UserSystemInterest.user_id.in_([PLAYER["id"], GM["id"]])
     ).delete(synchronize_session=False)
     db.session.commit()
+    return event, system, outbox_task, life_games, discord_games
+
+
+def _clear_caches() -> None:
+    """Forget what the previous run left in Redis and the fake Discord."""
     _reset_fake_discord()
     RateLimitService().reset()
-
     ContentService.clear_cache()
     TrophyService.clear_leaderboard_cache()
     SpecialEventService().clear_leaderboard_cache()
@@ -759,17 +749,55 @@ def e2e_seed(sessions: int) -> None:
     for user_id in (PLAYER["id"], GM["id"]):
         StatsService().invalidate(user_id)  # the profiles' figures follow the reset games
 
+
+def _open_sessions(players: int) -> dict[str, list[str]]:
+    """Open the fixture users' browser sessions.
+
+    Args:
+        players: Number of player sessions.
+
+    Returns:
+        Refresh tokens by output key: ``tokens`` (the player), ``gmTokens``,
+        ``adminTokens``, ``volunteerTokens``.
+    """
     auth_service = ApiAuthService()
-    player = db.session.get(User, PLAYER["id"])
-    tokens = [auth_service.open_session_for(player).token for _ in range(sessions)]
-    gm = db.session.get(User, GM["id"])
-    gm_tokens = [auth_service.open_session_for(gm).token for _ in range(GM_SESSIONS)]
-    admin = db.session.get(User, ADMIN["id"])
-    admin_tokens = [auth_service.open_session_for(admin).token for _ in range(ADMIN_SESSIONS)]
-    volunteer = db.session.get(User, VOLUNTEER["id"])
-    volunteer_tokens = [
-        auth_service.open_session_for(volunteer).token for _ in range(VOLUNTEER_SESSIONS)
-    ]
+    counts = {
+        "tokens": (PLAYER, players),
+        "gmTokens": (GM, GM_SESSIONS),
+        "adminTokens": (ADMIN, ADMIN_SESSIONS),
+        "volunteerTokens": (VOLUNTEER, VOLUNTEER_SESSIONS),
+    }
+    tokens = {}
+    for key, (fixture, count) in counts.items():
+        user = db.session.get(User, fixture["id"])
+        tokens[key] = [auth_service.open_session_for(user).token for _ in range(count)]
+    return tokens
+
+
+@click.command("e2e-seed")
+@click.option(
+    "--sessions",
+    default=1,
+    show_default=True,
+    type=click.IntRange(1, 200),
+    help="Player sessions to open (refresh tokens are single-use: one per test).",
+)
+@with_appcontext
+def e2e_seed(sessions: int) -> None:
+    """Seed the E2E data set and print browser sessions for the fixture users.
+
+    Printed as one ``E2E_SESSION=<json>`` line (cookie name/path, one refresh
+    token per session, ``GM_SESSIONS`` more for the GM and ``ADMIN_SESSIONS``
+    for the admin, ``VOLUNTEER_SESSIONS`` for the volunteer, fixture users, event id,
+    the failed outbox task's id, the category, the grantee, the member, the
+    lifecycle games), read by ``e2e/global-setup.ts``.
+
+    Args:
+        sessions: Number of independent player sessions to open.
+    """
+    event, system, outbox_task, life_games, discord_games = _reset_data()
+    _clear_caches()
+    tokens = _open_sessions(sessions)
     click.echo(
         OUTPUT_PREFIX
         + json.dumps(
@@ -779,10 +807,7 @@ def e2e_seed(sessions: int) -> None:
                     "path": API_REFRESH_COOKIE_PATH,
                     "secure": current_app.config["API_REFRESH_COOKIE_SECURE"],
                 },
-                "tokens": tokens,
-                "gmTokens": gm_tokens,
-                "adminTokens": admin_tokens,
-                "volunteerTokens": volunteer_tokens,
+                **tokens,
                 "player": PLAYER,
                 "gm": GM,
                 "admin": ADMIN,

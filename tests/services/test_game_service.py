@@ -29,6 +29,7 @@ from core.exceptions import (
 from core.models import Game, GameEvent
 from core.models.trophy import UserTrophy
 from core.services.game import AlertDetails, GameService
+from core.utils.game_embeds import EmbedDetails
 from core.utils.timezone import now_utc
 from tests.factories import (
     GameFactory,
@@ -1197,7 +1198,7 @@ class TestGameService:
 
         mock_discord.add_role_to_user.assert_called_once_with(regular_user.id, "role_123")
         mock_discord.send_game_embed.assert_called_once_with(
-            game, embed_type="register", player=regular_user.id
+            game, embed_type="register", details=EmbedDetails(player=regular_user.id)
         )
 
     def test_register_player_duplicate(self, db_session, sample_game, regular_user, game_service):
@@ -1714,9 +1715,9 @@ class TestSendAlert:
     def test_without_details_the_embed_has_no_context(self, table, mock_discord, game_service):
         game_service.send_alert(table.slug, " Souci ", table.gm_id)
 
-        kwargs = mock_discord.send_game_embed.call_args.kwargs
-        assert kwargs["alert_message"] == "Souci"
-        assert kwargs["alert_context"] is None
+        details = mock_discord.send_game_embed.call_args.kwargs["details"]
+        assert details.alert_message == "Souci"
+        assert details.alert_context is None
 
     def test_player_reports_the_gm_about_a_session(
         self, db_session, table, regular_user, mock_discord, game_service
@@ -1726,7 +1727,7 @@ class TestSendAlert:
 
         game_service.send_alert(table.slug, "Absent", regular_user.id, details)
 
-        context = mock_discord.send_game_embed.call_args.kwargs["alert_context"]
+        context = mock_discord.send_game_embed.call_args.kwargs["details"].alert_context
         assert context["reason"] == "Problème avec le MJ"
         assert context["role"] == "Joueur·euse"
         assert (context["target_id"], context["target_role"]) == (table.gm_id, "MJ")
@@ -1739,7 +1740,7 @@ class TestSendAlert:
 
         game_service.send_alert(table.slug, "Pas venu·e", table.gm_id, details)
 
-        context = mock_discord.send_game_embed.call_args.kwargs["alert_context"]
+        context = mock_discord.send_game_embed.call_args.kwargs["details"].alert_context
         assert (context["role"], context["target_role"]) == ("MJ", "Joueur·euse")
         assert "session_start" not in context
 

@@ -208,9 +208,9 @@ class TestAlert:
 
         assert response.status_code == 204
         mock_discord.send_game_embed.assert_called_once()
-        kwargs = mock_discord.send_game_embed.call_args.kwargs
-        assert kwargs["alert_message"] == "Souci"
-        assert kwargs["player"] == TEST_REGULAR_USER_ID
+        details = mock_discord.send_game_embed.call_args.kwargs["details"]
+        assert details.alert_message == "Souci"
+        assert details.player == TEST_REGULAR_USER_ID
         assert [e.action for e in with_player.events] == ["alert"]
         assert with_player.events[0].user_id is None
 

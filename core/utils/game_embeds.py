@@ -10,6 +10,9 @@ Usage:
     discord.send_game_embed(game, embed_type="annonce")
 """
 
+from dataclasses import dataclass
+from datetime import datetime
+
 from config.constants import (
     EMBED_COLOR_BLUE,
     EMBED_COLOR_DEFAULT,
@@ -22,6 +25,31 @@ from config.constants import (
 from config.settings import Settings
 from core.models import Game
 from core.utils.timezone import format_local
+
+
+@dataclass(frozen=True)
+class EmbedDetails:
+    """What a game embed tells beyond the game itself; each embed type reads its own.
+
+    Attributes:
+        start: Session start (session embeds).
+        end: Session end (session embeds).
+        player: The member concerned (register and alert embeds).
+        old_start: Previous session start (edit-session).
+        old_end: Previous session end (edit-session).
+        alert_message: The report's text (alert).
+        alert_context: What a game-page report is about (alert, see
+            ``alert_context_fields``).
+    """
+
+    start: str | datetime | None = None
+    end: str | datetime | None = None
+    player: str | None = None
+    old_start: str | datetime | None = None
+    old_end: str | datetime | None = None
+    alert_message: str | None = None
+    alert_context: dict | None = None
+
 
 # -----------------------------------------------------------------------------
 # Internal helper functions

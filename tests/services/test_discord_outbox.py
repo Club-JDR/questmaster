@@ -23,6 +23,7 @@ from core.services.discord_outbox import (
     MAX_ATTEMPTS,
     DiscordOutboxService,
 )
+from core.utils.game_embeds import EmbedDetails
 from core.utils.timezone import now_utc
 from tests.factories import GameFactory
 
@@ -93,7 +94,7 @@ class TestDrain:
         assert outbox.drain() >= 1
 
         mock_discord.send_game_embed.assert_called_once_with(
-            open_game, embed_type="add-session", start="lun.", end="mar."
+            open_game, embed_type="add-session", details=EmbedDetails(start="lun.", end="mar.")
         )
         db_session.refresh(task)
         assert (task.status, task.attempts) == ("done", 1)

@@ -37,7 +37,7 @@ from core.exceptions import (
 from core.models import Game, Infraction, User
 from core.services.discord import DiscordService
 from core.services.game import AlertDetails, GameService
-from core.services.game_session import GameSessionService
+from core.services.game_session import GameSessionService, SessionChange
 from core.services.moderation import ModerationService
 from core.services.rate_limit import ALERT_LIMIT, RateLimitService
 from core.services.user import UserService
@@ -381,7 +381,7 @@ class DiscordCommandService:
             return exc.message
 
         try:
-            self.sessions.create(game, start, end, notify=True, actor_id=user.id)
+            self.sessions.create(game, start, end, SessionChange(notify=True, actor_id=user.id))
         except ValidationError:
             return MSG_INVALID_SESSION_DATES
         except SessionConflictError:
@@ -417,7 +417,9 @@ class DiscordCommandService:
             return exc.message
 
         try:
-            self.sessions.update(session, new_start, new_end, notify=True, actor_id=user.id)
+            self.sessions.update(
+                session, new_start, new_end, SessionChange(notify=True, actor_id=user.id)
+            )
         except ValidationError:
             return MSG_INVALID_SESSION_DATES
         except SessionConflictError:

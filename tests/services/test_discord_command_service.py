@@ -57,6 +57,7 @@ from core.services.discord_outbox import DiscordOutboxService
 from core.services.game import GameService
 from core.services.game_session import GameSessionService
 from core.services.user import UserService
+from core.utils.game_embeds import EmbedDetails
 from core.utils.timezone import to_utc
 from tests.factories import GameFactory, GameSessionFactory, UserFactory
 
@@ -177,9 +178,11 @@ class TestSignaler:
         mock_discord.send_game_embed.assert_called_once_with(
             channel_game,
             embed_type="alert",
-            alert_message="Au secours",
-            player=channel_game.gm_id,
-            alert_context={"reason": None, "role": "MJ"},
+            details=EmbedDetails(
+                player=channel_game.gm_id,
+                alert_message="Au secours",
+                alert_context={"reason": None, "role": "MJ"},
+            ),
         )
         events = (
             db_session.query(GameEvent).filter_by(game_id=channel_game.id, action="alert").all()
@@ -261,7 +264,7 @@ class TestSignaler:
             == MSG_ALERT_SENT
         )
 
-        context = mock_discord.send_game_embed.call_args.kwargs["alert_context"]
+        context = mock_discord.send_game_embed.call_args.kwargs["details"].alert_context
         assert context["reason"] == "Absence sans prévenir"
         assert (context["target_id"], context["target_role"]) == (regular_user.id, "Joueur·euse")
         assert context["session_start"] == session.start

@@ -10,7 +10,7 @@ from datetime import timedelta
 from flask import Blueprint, jsonify
 
 from core.services.game import GameService
-from core.services.game_session import GameSessionService
+from core.services.game_session import GameSessionService, SessionChange
 from core.utils.scheduling import resolve_session_end
 from core.utils.timezone import to_utc
 from qm.api.access import ensure_game_editor
@@ -61,7 +61,9 @@ def create_session(slug):
         body.get("duration"),
         timedelta(hours=float(game.session_length)),
     )
-    session = session_service.create(game, start, end, notify=True, actor_id=user.id)
+    session = session_service.create(
+        game, start, end, SessionChange(notify=True, actor_id=user.id)
+    )
     return jsonify(session.to_dict()), 201
 
 
@@ -96,7 +98,9 @@ def update_session(slug, session_id):
         body.get("duration"),
         session.end - start,
     )
-    session = session_service.update(session, start, end, notify=True, actor_id=user.id)
+    session = session_service.update(
+        session, start, end, SessionChange(notify=True, actor_id=user.id)
+    )
     return jsonify(session.to_dict())
 
 

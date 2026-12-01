@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from core.models import AppLog
+from core.repositories.list_filters import AppLogFilters
 from core.services import AppLogService
 from tests.factories import AppLogFactory
 
@@ -19,7 +20,7 @@ def test_list_paginated_newest_first(db_session):
     AppLogFactory(db_session, message=f"older {token}", timestamp=now - timedelta(minutes=5))
     AppLogFactory(db_session, message=f"newer {token}", timestamp=now)
 
-    result = AppLogService().list_paginated(search=token)
+    result = AppLogService().list_paginated(filters=AppLogFilters(search=token))
 
     assert _messages(result) == [f"newer {token}", f"older {token}"]
 
@@ -30,7 +31,9 @@ def test_list_paginated_filters_by_minimum_level(db_session):
     AppLogFactory(db_session, message=f"info {token}", level="INFO", level_no=logging.INFO)
     AppLogFactory(db_session, message=f"error {token}", level="ERROR", level_no=logging.ERROR)
 
-    result = AppLogService().list_paginated(level_no=logging.WARNING, search=token)
+    result = AppLogService().list_paginated(
+        filters=AppLogFilters(level_no=logging.WARNING, search=token)
+    )
 
     assert _messages(result) == [f"error {token}"]
 
@@ -43,7 +46,9 @@ def test_list_paginated_filters_by_date_range(db_session):
     AppLogFactory(db_session, message=f"too new {token}", timestamp=now)
 
     result = AppLogService().list_paginated(
-        start=now - timedelta(days=7), end=now - timedelta(days=3), search=token
+        filters=AppLogFilters(
+            start=now - timedelta(days=7), end=now - timedelta(days=3), search=token
+        )
     )
 
     assert _messages(result) == [f"in range {token}"]
@@ -54,7 +59,7 @@ def test_list_paginated_filters_by_logger(db_session):
     AppLogFactory(db_session, message=f"from services {token}", logger="core.services.game")
     AppLogFactory(db_session, message=f"from views {token}", logger="qm.api.games")
 
-    result = AppLogService().list_paginated(logger="services", search=token)
+    result = AppLogService().list_paginated(filters=AppLogFilters(logger="services", search=token))
 
     assert _messages(result) == [f"from services {token}"]
 
@@ -65,7 +70,7 @@ def test_list_paginated_search_matches_logger_and_trace_id(db_session):
     AppLogFactory(db_session, message="by trace", trace_id=token)
     AppLogFactory(db_session, message="unrelated row", logger="qm.other")
 
-    result = AppLogService().list_paginated(search=token)
+    result = AppLogService().list_paginated(filters=AppLogFilters(search=token))
 
     assert sorted(_messages(result)) == ["by logger", "by trace"]
 

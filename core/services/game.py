@@ -46,7 +46,7 @@ from core.models import Game, GameViewer, User
 from core.repositories.base import Pagination
 from core.repositories.game import GameRepository
 from core.repositories.game_viewer import GameViewerRepository
-from core.services.game_session import GameSessionService
+from core.services.game_session import GameSessionService, SessionChange
 from core.services.player_preferences import PlayerPreferenceService
 from core.services.rate_limit import (
     ALERT_LIMIT,
@@ -56,6 +56,7 @@ from core.services.rate_limit import (
 )
 from core.services.trophy import TrophyService
 from core.services.user import UserService
+from core.utils.game_embeds import EmbedDetails
 from core.utils.logger import log_game_event
 from core.utils.scheduling import intervals_overlap
 from core.utils.timezone import now_utc, parse_wall_clock_datetime, to_local
@@ -731,9 +732,7 @@ class GameService:
             first,
             game.date,
             game.date + (first.end - first.start),
-            notify=True,
-            actor_id=user_id,
-            commit=False,
+            SessionChange(notify=True, actor_id=user_id, commit=False),
         )
         return True
 
@@ -837,7 +836,7 @@ class GameService:
                     game,
                     game.date,
                     game.date + timedelta(hours=float(game.session_length)),
-                    commit=False,
+                    SessionChange(commit=False),
                 )
             # Resources exist after an earlier (silent) publish; in direct-permission
             # mode game.role stays None by design, so the channel is the marker.
@@ -1857,9 +1856,7 @@ class GameService:
         self.discord.send_game_embed(
             game,
             embed_type="alert",
-            alert_message=cleaned,
-            player=user_id,
-            alert_context=context,
+            details=EmbedDetails(player=user_id, alert_message=cleaned, alert_context=context),
         )
         log_game_event(EVENT_ACTION_ALERT, game.id, "Un signalement a été fait.", commit=True)
         return game

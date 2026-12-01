@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from core.extensions import db
 from core.repositories.app_log import AppLogRepository
 from core.repositories.base import Pagination
+from core.repositories.list_filters import AppLogFilters
 
 DEFAULT_RETENTION_DAYS = 30
 
@@ -20,39 +21,19 @@ class AppLogService:
         self.repo = repository or AppLogRepository()
 
     def list_paginated(
-        self,
-        page: int = 1,
-        per_page: int = 25,
-        *,
-        level_no: int | None = None,
-        start: datetime | None = None,
-        end: datetime | None = None,
-        logger: str | None = None,
-        search: str | None = None,
+        self, page: int = 1, per_page: int = 25, filters: AppLogFilters = AppLogFilters()
     ) -> Pagination:
         """Get a paginated, filtered page of application log records.
 
         Args:
             page: Page number (1-based).
             per_page: Items per page.
-            level_no: Minimum numeric level; keeps records at this level and above.
-            start: Keep records emitted at or after this UTC timestamp.
-            end: Keep records emitted at or before this UTC timestamp.
-            logger: Optional logger-name substring (case-insensitive).
-            search: Optional term matched against message, logger and trace ID.
+            filters: What to keep (see :class:`AppLogFilters`).
 
         Returns:
             Pagination result of AppLog instances (newest first).
         """
-        return self.repo.paginate_filtered(
-            page=page,
-            per_page=per_page,
-            level_no=level_no,
-            start=start,
-            end=end,
-            logger=logger,
-            search=search,
-        )
+        return self.repo.paginate_filtered(page, per_page, filters)
 
     def prune(self, retention_days: int = DEFAULT_RETENTION_DAYS) -> int:
         """Delete log records older than the retention window and commit.

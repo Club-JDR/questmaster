@@ -8,7 +8,7 @@ from config.constants import EVENT_ACTIONS
 from core.exceptions import ValidationError
 from core.models import GameEvent
 from core.permissions import APP_LOG_VIEW, GAME_EVENT_VIEW
-from core.repositories.list_filters import GameEventFilters
+from core.repositories.list_filters import AppLogFilters, GameEventFilters
 from core.services.app_log import AppLogService
 from core.services.game_event import GameEventService
 from qm.api.auth import api_permission_required
@@ -55,15 +55,14 @@ def list_app_logs():
     level = (request.args.get("level") or "").strip().upper()
     if level and level not in LOG_LEVELS:
         raise ValidationError("Unknown log level.", field="level")
-    pagination = app_log_service.list_paginated(
-        page=page,
-        per_page=per_page,
+    filters = AppLogFilters(
         level_no=logging.getLevelNamesMapping()[level] if level else None,
         start=utc_arg("start"),
         end=utc_arg("end"),
         logger=(request.args.get("logger") or "").strip() or None,
         search=search_arg(),
     )
+    pagination = app_log_service.list_paginated(page, per_page, filters)
     return paginated_response(
         [record.to_dict() for record in pagination.items], pagination.total, page, per_page
     )

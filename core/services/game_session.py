@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
@@ -29,6 +30,23 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+@dataclass(frozen=True)
+class SessionChange:
+    """How a session is created or rescheduled.
+
+    Attributes:
+        notify: Announce the change in the game channel (the session embed).
+        actor_id: Member making the change, recorded in the event log (None: no event).
+        commit: Commit (default). False only flushes, for a caller owning the
+            transaction (``GameService.publish`` and ``update``): it then commits,
+            logs and invalidates the stats itself.
+    """
+
+    notify: bool = False
+    actor_id: str | None = None
+    commit: bool = True
+
+
 class GameSessionService:
     """Service layer for GameSession operations.
 
@@ -53,10 +71,7 @@ class GameSessionService:
         game: Game,
         start: datetime,
         end: datetime,
-        *,
-        notify: bool = False,
-        actor_id: str | None = None,
-        commit: bool = True,
+        change: SessionChange = SessionChange(),
     ) -> GameSession:
         """Create a new game session.
 
@@ -64,13 +79,8 @@ class GameSessionService:
             game: Game instance to add the session to.
             start: Session start datetime.
             end: Session end datetime.
-            notify: Announce the session in the game channel (``add-session``
-                embed). Refused for a draft: it has no channel yet, its first
-                session is created when it is published.
-            actor_id: User adding the session, recorded in the event log.
-            commit: Commit (default). False only flushes, for a caller owning
-                the transaction (``GameService.publish``): it then commits,
-                logs and invalidates the stats itself.
+            change: Whether to announce it, who made it, whether to commit
+                (see :class:`SessionChange`).
 
         Returns:
             Created GameSession instance.
@@ -80,7 +90,7 @@ class GameSessionService:
                 ``GAME_DRAFT``) a draft gets an announced session.
             SessionConflictError: If the session overlaps with an existing one.
         """
-        if notify and game.status == "draft":
+        if change.notify and game.status == "draft":
             raise ValidationError(
                 "Cannot add a session to a draft; publish the game first.",
                 field="status",
@@ -98,18 +108,18 @@ class GameSessionService:
         )
         self.repo.add(session)
         game.sessions.append(session)
-        if notify:
+        if change.notify:
             self.outbox.enqueue_game_embed(
                 game, "add-session", start=_human(start), end=_human(end)
             )
-        if actor_id is not None:
+        if change.actor_id is not None:
             log_game_event(
                 EVENT_ACTION_CREATE_SESSION,
                 game.id,
                 f"Une session a été créée du {_human(start)} au {_human(end)}.",
-                user_id=actor_id,
+                user_id=change.actor_id,
             )
-        if not commit:
+        if not change.commit:
             db.session.flush()
             return session
         db.session.commit()
@@ -152,10 +162,7 @@ class GameSessionService:
         session: GameSession,
         new_start: datetime,
         new_end: datetime,
-        *,
-        notify: bool = False,
-        actor_id: str | None = None,
-        commit: bool = True,
+        change: SessionChange = SessionChange(),
     ) -> GameSession:
         """Update a session's start/end times.
 
@@ -166,11 +173,8 @@ class GameSessionService:
             session: Existing GameSession instance.
             new_start: New start datetime.
             new_end: New end datetime.
-            notify: Announce the new times in the game channel (``edit-session`` embed).
-            actor_id: User rescheduling the session, recorded in the event log.
-            commit: Commit (default). False only flushes (the event included), for a
-                caller owning the transaction (``GameService.update``): it then
-                commits and invalidates the stats itself.
+            change: Whether to announce it, who made it, whether to commit
+                (see :class:`SessionChange`).
 
         Returns:
             Updated GameSession instance.
@@ -191,7 +195,7 @@ class GameSessionService:
         session.start = new_start
         session.end = new_end
         session.reminder_sent = self._within_reminder_horizon(new_start)
-        if notify:
+        if change.notify:
             self.outbox.enqueue_game_embed(
                 game,
                 "edit-session",
@@ -200,20 +204,20 @@ class GameSessionService:
                 old_start=_human(old_start),
                 old_end=_human(old_end),
             )
-        if actor_id is not None:
+        if change.actor_id is not None:
             log_game_event(
                 EVENT_ACTION_EDIT_SESSION,
                 game.id,
                 f"Une session a été éditée : {_human(old_start)} → {_human(old_end)}, "
                 f"remplacée par {_human(new_start)} → {_human(new_end)}.",
-                user_id=actor_id,
+                user_id=change.actor_id,
             )
-        if commit:
+        if change.commit:
             db.session.commit()
         else:
             db.session.flush()
         logger.info(f"Session {session.id} updated to {new_start} - {new_end}")
-        if commit:
+        if change.commit:
             self.invalidate_stats(game)
         return session
 
