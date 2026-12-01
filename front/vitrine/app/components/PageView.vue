@@ -59,7 +59,7 @@ const image = computed(() => props.page.seo.image);
         class="card panneau"
         :aria-label="`Pages de la rubrique ${page.title}`"
       >
-        <SubpageCards :pages="page.subpages" />
+        <SubpageCards :pages="page.subpages" :level="2" />
       </section>
       <div v-else class="card panneau">
         <p class="vide">Cette rubrique sera bientôt complétée.</p>

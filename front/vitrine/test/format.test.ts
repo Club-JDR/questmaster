@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dateFr, isoDay, jourCourt, moisCourt, numeroJour } from "../app/utils/format";
+import { dateFr, isoDay, jourCourt, jourLong, moisCourt, numeroJour } from "../app/utils/format";
 
 describe("site date formats (Europe/Paris)", () => {
   it("formats a long date", () => {
@@ -20,6 +20,12 @@ describe("site date formats (Europe/Paris)", () => {
     expect(jourCourt("2026-12-04T20:00:00Z")).toBe("Ven. 21 h");
     // Summer time (UTC+2).
     expect(jourCourt("2026-07-05T18:05:00Z")).toBe("Dim. 20 h 05");
+  });
+
+  it("spells out an agenda tile's date for screen readers", () => {
+    expect(jourLong("2026-12-05T19:30:00Z")).toBe("samedi 5 décembre à 20 h 30");
+    expect(jourLong("2026-07-05T18:00:00Z")).toBe("dimanche 5 juillet à 20 h");
+    expect(jourLong(null)).toBe("");
   });
 
   it("gives the tile's day and month", () => {

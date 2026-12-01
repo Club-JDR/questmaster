@@ -36,6 +36,7 @@ const MOIS_ABREGES = [
 ] as const;
 // Capitalised for the agenda tiles ("Sam. 20 h 30"), Sunday first like getUTCDay().
 const JOURS_COURTS = ["Dim.", "Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam."] as const;
+const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"] as const;
 
 const parts = new Intl.DateTimeFormat("en-GB", {
   timeZone: CLUB_TIME_ZONE,
@@ -103,9 +104,25 @@ export function isoDay(iso: string | null | undefined): string {
  */
 export function jourCourt(iso: string | null | undefined): string {
   if (!iso) return "";
-  const { weekday, hour, minute } = paris(iso);
-  const heure = minute === 0 ? `${hour} h` : `${hour} h ${String(minute).padStart(2, "0")}`;
-  return `${JOURS_COURTS[weekday]} ${heure}`;
+  const date = paris(iso);
+  return `${JOURS_COURTS[date.weekday]} ${heure(date)}`;
+}
+
+/**
+ * The full day and time, "samedi 5 décembre à 20 h 30": what a screen reader
+ * says for an agenda tile, whose day and month hexagon is decorative.
+ *
+ * @param iso - An ISO 8601 instant, or null.
+ * @returns The day and time in Paris, or "" for null.
+ */
+export function jourLong(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const date = paris(iso);
+  return `${JOURS[date.weekday]} ${date.day} ${MOIS[date.month - 1]} à ${heure(date)}`;
+}
+
+function heure({ hour, minute }: ParisDate): string {
+  return minute === 0 ? `${hour} h` : `${hour} h ${String(minute).padStart(2, "0")}`;
 }
 
 /**

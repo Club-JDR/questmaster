@@ -457,11 +457,13 @@ html {
   font-size: inherit;
 }
 
-.rubrique-corps b {
+/* Two classes: above `.panneau h2` (the cards that replace a page's body are h2). */
+.rubrique .rubrique-titre {
+  color: inherit;
   font: 400 30px/1 var(--cj-font-titre);
 }
 
-.rubrique:hover b {
+.rubrique:hover .rubrique-titre {
   color: var(--cj-or);
 }
 
@@ -533,7 +535,7 @@ html {
 }
 
 .partie-titre:hover,
-.actu:hover b {
+.actu:hover .actu-titre {
   color: var(--cj-or);
 }
 
@@ -618,8 +620,10 @@ html {
   border-top: 1px solid var(--trait);
 }
 
+/* The title comes first in the link (screen readers), the date shows above it. */
 .actu {
-  display: block;
+  display: flex;
+  flex-direction: column;
   padding: 14px 0;
   border-bottom: 1px solid var(--trait);
   color: var(--cj-ivoire);
@@ -631,18 +635,18 @@ html {
 }
 
 .actu time {
-  display: block;
+  order: -1;
   color: var(--cj-or);
   font-size: 14px;
 }
 
-.actu b {
-  display: block;
+/* Two classes: above `.panneau h2` (a list's tiles are h2). */
+.actu .actu-titre {
+  color: inherit;
   font: 400 26px/1.05 var(--cj-font-titre);
 }
 
-.actu span {
-  display: block;
+.actu .actu-extrait {
   margin-top: 4px;
   color: var(--doux);
   font-size: 15px;

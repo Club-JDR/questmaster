@@ -1,8 +1,11 @@
 <script setup lang="ts">
-/** Preview cards of sub-pages: sharing image, title and summary. */
+/**
+ * Preview cards of sub-pages: sharing image, title and summary. The title is
+ * a heading, so screen readers find the cards by heading navigation.
+ */
 import type { Site } from "~/composables/usePublicApi";
 
-defineProps<{ pages: Site["PublicSubpage"][] }>();
+withDefaults(defineProps<{ pages: Site["PublicSubpage"][]; level?: 2 | 3 }>(), { level: 3 });
 </script>
 
 <template>
@@ -19,11 +22,11 @@ defineProps<{ pages: Site["PublicSubpage"][] }>();
           :width="sub.image.width ?? undefined"
           :height="sub.image.height ?? undefined"
         />
-        <span class="card-body rubrique-corps">
-          <b>{{ sub.title }}</b>
+        <div class="card-body rubrique-corps">
+          <component :is="`h${level}`" class="rubrique-titre">{{ sub.title }}</component>
           <span v-if="sub.summary">{{ sub.summary }}</span>
           <span class="rubrique-lien" aria-hidden="true">Découvrir →</span>
-        </span>
+        </div>
       </NuxtLink>
     </li>
   </ul>

@@ -163,7 +163,7 @@ function openGames(count: number): string {
             </svg>
             <h3>One-shots et campagnes</h3>
             <p>
-              Une histoire à vivre le temps d’une soirée (un *one-shot*) ou une grande aventure à partager sur plusieurs mois (une *campagne*) : à vous de choisir ! Enquête horrifique, épopée fantastique, science-fiction… Il y a mille univers à explorer et autant d’histoires à raconter ensemble.
+              Une histoire à vivre le temps d’une soirée (un <em>one-shot</em>) ou une grande aventure à partager sur plusieurs mois (une <em>campagne</em>) : à vous de choisir ! Enquête horrifique, épopée fantastique, science-fiction… Il y a mille univers à explorer et autant d’histoires à raconter ensemble.
             </p>
           </div>
         </div>
@@ -219,8 +219,12 @@ function openGames(count: number): string {
             <span class="partie-corps">
               <a class="partie-titre" :href="`${qm}/annonces/${game.slug}/`">{{ game.name }}</a>
               <small
-                >{{ game.system }} · <time :datetime="game.date">{{ jourCourt(game.date) }}</time> ·
-                avec {{ game.gm }}</small
+                >{{ game.system }} ·
+                <time :datetime="game.date"
+                  ><span aria-hidden="true">{{ jourCourt(game.date) }}</span
+                  ><span class="sr-only">{{ jourLong(game.date) }}</span></time
+                >
+                · avec {{ game.gm }}</small
               >
               <span class="partie-infos">
                 <span class="badge badge-outline badge-primary badge-sm format">{{

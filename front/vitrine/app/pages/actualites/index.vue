@@ -39,7 +39,7 @@ watch(
     // Undefined while the next page loads (a new fetch key).
     if (shown === undefined || shown === shownPage) return;
     shownPage = shown;
-    nextTick(() => {
+    void nextTick(() => {
       list.value?.focus({ preventScroll: true });
       list.value?.scrollIntoView({ block: "start" });
       const region = document.getElementById("annonce-route");
@@ -68,7 +68,7 @@ watch(
   <div class="conteneur">
     <section ref="list" class="card panneau" aria-label="Liste des actualités" tabindex="-1">
       <template v-if="data?.items.length">
-        <PostTiles :posts="data.items" />
+        <PostTiles :posts="data.items" :level="2" />
         <nav v-if="pages > 1" class="pager" aria-label="Pages des actualités">
           <NuxtLink
             v-if="page > 1"
