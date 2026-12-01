@@ -1,6 +1,6 @@
 """Page repository for editable pages of the public site."""
 
-from sqlalchemy.orm import aliased, selectinload
+from sqlalchemy.orm import aliased, load_only, selectinload
 
 from config.constants import CONTENT_STATUS_PUBLISHED
 from core.extensions import db
@@ -145,6 +145,22 @@ class PageRepository(BaseRepository[Page]):
             All pages.
         """
         return self.session.query(Page).options(selectinload(Page.parent)).all()
+
+    def list_seo_fields(self) -> list[Page]:
+        """List every page with only what the SEO checks compare, bodies left out.
+
+        Returns:
+            All pages: id, slug, parent (its slug, for the path), titles and keyphrase.
+        """
+        fields = (Page.id, Page.slug, Page.parent_id, Page.title, Page.seo_title)
+        return (
+            self.session.query(Page)
+            .options(
+                load_only(*fields, Page.focus_keyphrase),
+                selectinload(Page.parent).load_only(Page.id, Page.slug),
+            )
+            .all()
+        )
 
     def list_menu(self) -> list[Page]:
         """List published top-level pages shown in the site navigation.

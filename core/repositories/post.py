@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import load_only, selectinload
 
 from config.constants import CONTENT_STATUS_PUBLISHED
 from core.models import Post, User
@@ -22,6 +22,20 @@ class PostRepository(BaseRepository[Post]):
             self.session.query(Post)
             .options(selectinload(Post.author))
             .order_by(Post.published_at.desc().nulls_last(), Post.id.desc())
+        )
+
+    def list_seo_fields(self) -> list[Post]:
+        """List every post with only what the SEO checks compare, bodies left out.
+
+        Returns:
+            All posts: id, slug, titles and keyphrase.
+        """
+        return (
+            self.session.query(Post)
+            .options(
+                load_only(Post.id, Post.slug, Post.title, Post.seo_title, Post.focus_keyphrase)
+            )
+            .all()
         )
 
     def paginate_filtered(

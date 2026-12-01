@@ -577,12 +577,12 @@ class ContentService:
         """Every page and post but the edited one."""
         pages = [
             page
-            for page in self.pages.list_with_parents()
+            for page in self.pages.list_seo_fields()
             if not (draft.kind == CONTENT_KIND_PAGE and page.id == draft.content_id)
         ]
         posts = [
             post
-            for post in self.posts.get_all()
+            for post in self.posts.list_seo_fields()
             if not (draft.kind == CONTENT_KIND_POST and post.id == draft.content_id)
         ]
         return [*pages, *posts]

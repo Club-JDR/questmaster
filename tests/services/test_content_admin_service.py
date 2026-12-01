@@ -5,6 +5,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import inspect as sa_inspect
 
 from config.constants import (
     CONTENT_STATUS_DRAFT,
@@ -533,6 +534,23 @@ def test_seo_duplicates_leave_out_the_edited_content(service, db_session):
     )
 
     assert found == SeoDuplicates()
+
+
+def test_seo_duplicates_leave_the_bodies_unloaded(service, db_session):
+    """Asked while typing: the Markdown bodies are never read for the comparison."""
+    marker = uuid4().hex[:8]
+    parent = PageFactory(db_session)
+    page = PageFactory(db_session, parent_id=parent.id, seo_title=f"Corps {marker}")
+    post = PostFactory(db_session, seo_title=f"Corps {marker}")
+    db_session.commit()
+    db_session.expire_all()
+
+    found = service.find_seo_duplicates(SeoDraft(kind="post", title=f"Corps {marker}"))
+
+    assert found.seo_title == [page, post]
+    assert {"body_md"} <= sa_inspect(page).unloaded
+    assert {"body_md"} <= sa_inspect(post).unloaded
+    assert page.path == f"/{parent.slug}/{page.slug}/"
 
 
 def test_seo_duplicates_need_a_known_kind(service):
