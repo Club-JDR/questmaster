@@ -110,8 +110,9 @@ individual capabilities (RBAC grants) cannot start one, no matter what they're g
   admin role) revokes the view-as session and opens a new session of the admin's own.
 - **While it lasts**, each refresh (every 15 minutes at most) checks the *admin* is still an
   admin and a player; otherwise the view-as session is revoked (`NOT_AN_ADMIN`).
-  Kudos are the one thing an admin cannot write as the member (leave, rewrite, withdraw,
-  report: 403 `VIEWING_AS`), since they would read as the member's own words;
+  An admin cannot write as the member what would read as the member's own words or act:
+  kudos (leave, rewrite, withdraw, report), gratitude letters, and a membership checkout
+  (403 `VIEWING_AS`);
   dismissing their toasts is accepted but not recorded.
 - **Logging out** while impersonating ends the whole session (`POST /api/v1/auth/logout/`),
   rather than restoring the admin.
@@ -431,8 +432,9 @@ The **Permissions** section (`/admin/permissions/`) delegates slices of the admi
 non-admin users without making them full administrators.
 
 - **Capabilities are a fixed catalog defined in code** (`core/permissions.py`) — stable
-  keys such as `vtt.manage`, `trophy.manage` or `discord.send` that
-  the route decorators reference at compile time. Each capability unlocks one admin
+  keys such as `vtt.manage`, `trophy.manage` or `discord.send`, each a constant
+  (`VTT_MANAGE`…) that the route decorators and `has_permission` calls reference: a key is
+  never written as a literal elsewhere (`tests/test_permission_keys.py`). Each capability unlocks one admin
   sub-section. The Permissions section itself is admins only: whoever could grant could
   grant themselves every capability.
 - **Grants — who holds what — live in the database** ([`PermissionGrant`](architecture/models.md#core.models.PermissionGrant)).

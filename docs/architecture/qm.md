@@ -51,7 +51,7 @@ Shared helpers:
 
 | Module | What |
 | --- | --- |
-| `auth.py` | `api_login_required`, `api_login_optional` (public pages), `api_admin_required`, `api_permission_required("key")`, `api_any_permission_required(...)`; the caller ends up in `g.current_user` / `g.api_user`, with live roles. A write also needs the Discord player role at the time |
+| `auth.py` | `api_login_required`, `api_login_optional` (public pages), `api_admin_required`, `api_permission_required(KEY)`, `api_any_permission_required(...)` (keys are the `core.permissions` constants), `not_while_viewing_as` (a write refused with 403 `VIEWING_AS` in an admin's view-as session); the caller ends up in `g.current_user` / `g.api_user`, with live roles. A write also needs the Discord player role at the time |
 | `access.py` | Checks on an already loaded game and user (`ensure_game_editor`…) |
 | `schemas.py` | Marshmallow schemas of the request bodies, `load_json_body` |
 | `pagination.py` | `?page=&per_page=` parsing and the paginated envelope |
@@ -101,6 +101,7 @@ own, so a slow job never delays it. Each job calls a service.
 | `reconcile_game_access` | 24 h | Re-grants the channel access Discord lost track of (`DiscordReconcileService`) |
 | `prune_app_logs`, `prune_discord_tasks`, `prune_api_refresh_tokens` | 24 h | Retention of logs, finished tasks, expired refresh tokens |
 | `sync_membership_payments` | 1 h | Re-reads the HelloAsso checkouts still unconfirmed (a lost webhook) |
+| `deliver_gratitude_letters` | 5 min | Delivers the gratitude campaigns whose delivery time has come (`GratitudeService.deliver_due`) |
 | `end_memberships` | 24 h | Expires the memberships past their season's grace month (role taken back), erases the identity of the seasons ended three years ago (`MembershipService`) |
 | `purge_inactive_members` | 24 h | Deletes the data of members inactive for three years (`MemberPurgeService`) |
 

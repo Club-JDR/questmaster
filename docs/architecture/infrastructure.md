@@ -7,7 +7,7 @@ in `core/web/` ([Utils](utils.md#web-helpers-coreweb)).
 | Module | What |
 | --- | --- |
 | `core.extensions` | The shared extension instances, `db` (Flask-SQLAlchemy), `migrate` (Alembic through Flask-Migrate) and `cache` (Flask-Caching on Redis), and the `flask seed-trophies` / `flask setup-test-db` commands |
-| `core.permissions` | The fixed catalog of grantable admin capabilities (`PERMISSIONS`, `PERMISSION_KEYS`). Keys live in code, so the API's `api_permission_required("key")` decorators reference constants; who holds what lives in the database (`PermissionGrant`, `PermissionService`). Managing grants is no capability: it stays with the admins |
+| `core.permissions` | The fixed catalog of grantable admin capabilities (`PERMISSIONS`, `PERMISSION_KEYS`). Keys live in code as constants (`USERS_VIEW`, `SITE_PUBLISH`…), which the API's `api_permission_required(KEY)` decorators and `has_permission` calls reference; who holds what lives in the database (`PermissionGrant`, `PermissionService`). Managing grants is no capability: it stays with the admins |
 | `core.logging_config` | `configure_logging()`: stdout (human or JSON, `QM_LOG_FORMAT`), the `app_log` table from `QM_DB_LOG_LEVEL` up, an optional Discord webhook for `CRITICAL`; secrets redacted and request context added on every handler. The database and webhook handlers write from a background thread, never the request's |
 | `core.bot` | The process-wide Discord client (`set_bot` at app start, `get_bot` in `DiscordService`) |
 
