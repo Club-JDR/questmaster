@@ -28,5 +28,5 @@ def upgrade():
 
 def downgrade():
     with op.batch_alter_table("user", schema=None) as batch_op:
-        batch_op.drop_column("name")
         batch_op.drop_index(batch_op.f("ix_user_name"))
+        batch_op.drop_column("name")

@@ -19,3 +19,9 @@ def upgrade():
     with op.batch_alter_table("game_event", schema=None) as batch_op:
         batch_op.drop_constraint(batch_op.f("game_event_game_id_fkey"), type_="foreignkey")
         batch_op.create_foreign_key(None, "game", ["game_id"], ["id"], ondelete="CASCADE")
+
+
+def downgrade():
+    with op.batch_alter_table("game_event", schema=None) as batch_op:
+        batch_op.drop_constraint("game_event_game_id_fkey", type_="foreignkey")
+        batch_op.create_foreign_key("game_event_game_id_fkey", "game", ["game_id"], ["id"])

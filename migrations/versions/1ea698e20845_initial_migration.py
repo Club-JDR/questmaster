@@ -196,3 +196,14 @@ def downgrade():
     op.drop_table("system")
     op.drop_table("channel")
     # ### end Alembic commands ###
+    # Dropping the tables leaves their enum types behind.
+    for name in (
+        "game_type_enum",
+        "restriction_enum",
+        "game_xp_enum",
+        "game_frequency_enum",
+        "game_char_enum",
+        "game_ambience_enum",
+        "game_status_enum",
+    ):
+        sa.Enum(name=name).drop(op.get_bind(), checkfirst=True)
