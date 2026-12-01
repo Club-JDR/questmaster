@@ -525,14 +525,17 @@ def start_scheduler(app):
     """
     # A single worker serialises every job, so no two jobs ever run in parallel;
     # coalesce + max_instances=1 also stop a job from stacking up on itself if a
-    # run is delayed. The Discord outbox gets its own single worker, so a slow
-    # job on the default one never delays a drain.
+    # run is delayed. No misfire limit: a job waiting for the worker (behind a
+    # slow profile refresh due at the same time) runs late, never skipped; the
+    # default 1 s grace dropped every run of a job sharing another's cadence.
+    # The Discord outbox gets its own single worker, so a slow job on the
+    # default one never delays a drain.
     scheduler = BackgroundScheduler(
         executors={
             "default": ThreadPoolExecutor(max_workers=1),
             "outbox": ThreadPoolExecutor(max_workers=1),
         },
-        job_defaults={"coalesce": True, "max_instances": 1},
+        job_defaults={"coalesce": True, "max_instances": 1, "misfire_grace_time": None},
     )
 
     _add_frequent_jobs(scheduler, app)

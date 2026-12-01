@@ -355,11 +355,14 @@ class TestStartScheduler:
 
         scheduler_kwargs = mock_scheduler_cls.call_args.kwargs
         assert set(scheduler_kwargs["executors"]) == {"default", "outbox"}
+        # A job queued behind another on the single worker runs late, never skipped.
+        assert scheduler_kwargs["job_defaults"]["misfire_grace_time"] is None
         jobs = {
             call.kwargs["id"]: call.kwargs
             for call in mock_scheduler_cls.return_value.add_job.call_args_list
         }
         assert jobs["drain_discord_outbox"]["executor"] == "outbox"
+        assert jobs["deliver_gratitude_letters"]["minutes"] == 5
         assert jobs["drain_discord_outbox"]["seconds"] == OUTBOX_DRAIN_FREQUENCY_SECONDS
         assert "prune_discord_tasks" in jobs
         assert jobs["purge_inactive_members"]["hours"] == 24
