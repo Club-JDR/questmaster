@@ -857,10 +857,18 @@ class TestAdminUpdate:
 
         assert (updated.email, updated.first_name) == ("ada@new.org", "Ada")
 
-    def test_invalid_email(self, db_session, service, active):
+    @pytest.mark.parametrize(
+        "email", ["nope", "ada@org", "ada@.org", "ada@new.", "ada@new..org", "a b@new.org"]
+    )
+    def test_invalid_email(self, db_session, service, active, email):
         with pytest.raises(ValidationError) as exc:
-            service.update_member(active.id, {"email": "nope"}, "1")
+            service.update_member(active.id, {"email": email}, "1")
         assert exc.value.details["field"] == "email"
+
+    def test_email_with_subdomains(self, db_session, service, active):
+        updated = service.update_member(active.id, {"email": "ada.king@mail.new.org"}, "1")
+
+        assert updated.email == "ada.king@mail.new.org"
 
     def test_cancelling_takes_the_role_back(
         self, db_session, service, mock_discord, active, player

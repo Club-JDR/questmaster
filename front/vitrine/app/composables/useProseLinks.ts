@@ -38,6 +38,6 @@ export function useProseLinks(): (event: MouseEvent) => void {
     const target = inSiteTarget(event, window.location.origin, route.path);
     if (target === null) return;
     event.preventDefault();
-    navigateTo(target);
+    void navigateTo(target);
   };
 }

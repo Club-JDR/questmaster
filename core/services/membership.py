@@ -69,7 +69,8 @@ _PAID_STATES = frozenset({"Authorized"})
 _REFUNDED_STATES = frozenset({"Refunded", "Refunding"})
 #: How far back the sync job re-reads checkouts left unconfirmed.
 SYNC_WINDOW = timedelta(days=7)
-_EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+#: Dot-separated domain labels: each character matches one way only, so no backtracking.
+_EMAIL = re.compile(r"[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+")
 _NAME_MAX = 128
 TIER_DESCRIPTION_MAX = 5000
 TIER_RULES_URL_MAX = 500

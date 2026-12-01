@@ -21,7 +21,7 @@ const route = useRoute();
 const router = useRouter();
 
 function parseEventId(value: unknown): number | null {
-  const id = Number(typeof value === "string" ? value : NaN);
+  const id = Number(typeof value === "string" ? value : Number.NaN);
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 

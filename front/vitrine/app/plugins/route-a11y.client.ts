@@ -13,7 +13,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     if (route.path === shownPath) return;
     shownPath = route.path;
     if (route.hash) return;
-    nextTick(() => {
+    void nextTick(() => {
       const heading = document.querySelector<HTMLElement>("main h1");
       if (heading) {
         heading.tabIndex = -1;

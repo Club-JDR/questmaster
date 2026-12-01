@@ -14,7 +14,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 
   nuxtApp.hook("page:finish", () => {
     const { hash } = router.currentRoute.value;
-    if (hash) nextTick(() => show(hash));
+    if (hash) void nextTick(() => show(hash));
   });
   window.addEventListener("hashchange", () => show(window.location.hash));
   document.addEventListener("click", (event) => {

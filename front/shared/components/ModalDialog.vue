@@ -74,7 +74,7 @@ function onClose(): void {
       <slot></slot>
     </div>
     <form method="dialog" class="modal-backdrop">
-      <button tabindex="-1" aria-label="Fermer"></button>
+      <button type="submit" tabindex="-1" aria-label="Fermer"></button>
     </form>
   </dialog>
 </template>
