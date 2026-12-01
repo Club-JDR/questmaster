@@ -349,11 +349,32 @@ QUICK_SEARCH_GAMES = 5
 QUICK_SEARCH_OTHERS = 3
 
 # Member profiles and their kudos (a table-mate's thumbs-up, maybe with a message).
-KUDOS_MESSAGE_MAX_LENGTH = 280
+KUDOS_MESSAGE_MAX_LENGTH = 1000
 KUDOS_REPORT_MAX_LENGTH = 1000
 KUDOS_SORTS = ("date", "game", "member")  # Orders of the received and sent lists.
 PROFILE_NETWORK_LINKS = 12  # People drawn on the profile's network graph.
 KUDOS_UNSEEN_LIMIT = 20  # Unseen kudos the toasts load at once.
+
+# Gratitude letters: kind words members write each other during a campaign (Christmas,
+# Valentine's Day…), delivered all at once when it ends, maybe anonymously.
+GRATITUDE_MESSAGE_MAX_LENGTH = 2000
+GRATITUDE_INTRO_MAX_LENGTH = 2000
+# What a campaign is going through: not open yet, open for writing, closed (the
+# admins check the letters), delivered.
+GRATITUDE_UPCOMING = "upcoming"
+GRATITUDE_OPEN = "open"
+GRATITUDE_CLOSED = "closed"
+GRATITUDE_DELIVERED = "delivered"
+# A letter's moderation: waiting for the admins, approved, rejected.
+LETTER_PENDING = "pending"
+LETTER_APPROVED = "approved"
+LETTER_REJECTED = "rejected"
+LETTER_STATUSES = (LETTER_PENDING, LETTER_APPROVED, LETTER_REJECTED)
+# Posted in the members' channel when a campaign's letters are delivered.
+GRATITUDE_DELIVERED_TEMPLATE = (
+    "{emoji}**{name}** : les lettres sont distribuées ! {letters} pour {members}. "
+    "Lisez les vôtres sur votre profil : {url} 💌"
+)
 
 # Pagination
 GAMES_PER_PAGE = 12  # Default card-grid page size; admin-overridable at runtime.

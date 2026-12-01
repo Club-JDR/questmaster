@@ -4,9 +4,11 @@ from markupsafe import Markup
 
 from core.web.markdown import (
     content_summary,
+    is_message_image,
     render_content_markdown,
     render_content_with_toc,
     render_markdown,
+    render_message_markdown,
 )
 
 
@@ -230,3 +232,32 @@ def test_content_summary_keeps_a_short_text_whole():
     # Up to five characters of leeway, like Jinja's truncate.
     assert content_summary("a" * 44, 40) == "a" * 44
     assert content_summary(None, 160) == ""
+
+
+class TestRenderMessageMarkdown:
+    def test_keeps_giphy_and_tenor_gifs_lazy_and_without_referrer(self):
+        html = str(
+            render_message_markdown(
+                "**Merci** ![danse](https://media2.giphy.com/media/x/giphy.gif)"
+            )
+        )
+
+        assert "<strong>Merci</strong>" in html
+        assert 'src="https://media2.giphy.com/media/x/giphy.gif"' in html
+        assert 'loading="lazy"' in html and 'referrerpolicy="no-referrer"' in html
+        assert is_message_image("https://media.tenor.com/abc/tenor.gif")
+
+    def test_drops_images_from_elsewhere_or_over_http(self):
+        for url in (
+            "https://evil.example/a.gif",
+            "http://i.giphy.com/a.gif",
+            "https://giphy.com.evil.example/a.gif",
+        ):
+            assert "<img" not in str(render_message_markdown(f"![x]({url})")), url
+
+    def test_raw_html_stays_escaped(self):
+        html = str(
+            render_message_markdown('<img src="https://i.giphy.com/a.gif" onerror="alert(1)">')
+        )
+
+        assert "<img" not in html and "&lt;img" in html

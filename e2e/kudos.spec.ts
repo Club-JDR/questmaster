@@ -17,6 +17,13 @@ async function status(page: Page, text: string): Promise<void> {
   await expect(page.getByRole("status").filter({ hasText: text })).toBeVisible();
 }
 
+/** Type into the message's Markdown editor (CodeMirror), replacing its text. */
+async function typeMarkdown(page: Page, dialog: ReturnType<Page["getByRole"]>, text: string): Promise<void> {
+  await dialog.locator(".CodeMirror").click();
+  await page.keyboard.press("Control+A");
+  await page.keyboard.type(text);
+}
+
 const MESSAGE = "Merci pour cette campagne, la scène du phare était incroyable !";
 const REWRITTEN = "Merci pour cette campagne, et pour le phare !";
 
@@ -39,7 +46,7 @@ test.describe("a player thanking their GM", () => {
     await page.getByRole("button", { name: "Laisser un pouce" }).click();
     const dialog = page.getByRole("dialog", { name: `Laisser un pouce à ${gm.name}` });
     await dialog.getByLabel("Pour quelle partie ?").selectOption({ label: game.name });
-    await dialog.getByLabel(/Message/).fill(MESSAGE);
+    await typeMarkdown(page, dialog, MESSAGE);
     await expectAccessible(page);
     await dialog.getByRole("button", { name: "Envoyer le pouce" }).click();
 
@@ -81,7 +88,7 @@ test.describe("a player thanking their GM", () => {
     await page.getByRole("button", { name: `Modifier le pouce laissé à ${gm.name} pour ${game.name}` }).click();
     const rewrite = page.getByRole("dialog", { name: "Modifier mon pouce" });
     await expect(rewrite).toContainText("Le message d'origine reste conservé pour la modération.");
-    await rewrite.getByLabel(/Message/).fill(REWRITTEN);
+    await typeMarkdown(page, rewrite, REWRITTEN);
     await rewrite.getByRole("button", { name: "Enregistrer" }).click();
     await status(page, "Pouce modifié.");
     const sent = page.getByRole("region", { name: "Remerciements" });

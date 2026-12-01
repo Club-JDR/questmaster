@@ -8,6 +8,9 @@ withdrawn message is kept in the application log, for moderation. The receiver
 sees each kudos once as a toast and may report it: the report goes to the
 admins' Discord channel (a person-composed message, sent inline) and hides its
 message from them.
+
+The gratitude letters share the table and, once delivered, the toasts, the
+report and the removal (``core.services.gratitude`` writes and moderates them).
 """
 
 import logging
@@ -36,6 +39,7 @@ from core.repositories.game import GameRepository
 from core.repositories.kudos import KudosRepository
 from core.repositories.user import UserRepository
 from core.services.discord import DiscordService
+from core.services.gratitude import is_delivered
 from core.services.rate_limit import ALERT_LIMIT, KUDOS_LIMIT, RateLimitService
 from core.services.setting import SettingsService
 from core.utils.timezone import now_utc
@@ -376,13 +380,14 @@ class KudosService:
 
     def _own(self, kudos_id: int, giver_id: str) -> Kudos:
         kudos = self._get(kudos_id)
-        if kudos.giver_id != giver_id:
+        # A letter is rewritten through its campaign's rules (GratitudeService).
+        if kudos.giver_id != giver_id or kudos.is_letter:
             raise _not_found(kudos_id)
         return kudos
 
     def _received(self, kudos_id: int, receiver_id: str) -> Kudos:
         kudos = self._get(kudos_id)
-        if kudos.receiver_id != receiver_id:
+        if kudos.receiver_id != receiver_id or not is_delivered(kudos):
             raise _not_found(kudos_id)
         return kudos
 
@@ -392,6 +397,8 @@ class KudosService:
 
     @staticmethod
     def _report_embed(kudos: Kudos, reason: str) -> dict:
+        if kudos.is_letter:
+            return _letter_report_embed(kudos, reason)
         game = (
             f"{Settings.QUESTMASTER_BASE_URL}/annonces/{kudos.game.slug}"
             if kudos.game
@@ -411,3 +418,22 @@ class KudosService:
             "color": EMBED_COLOR_RED,
             "description": "\n".join(lines),
         }
+
+
+def _letter_report_embed(letter: Kudos, reason: str) -> dict:
+    """The admins' embed for a reported gratitude letter (its writer named, even anonymous)."""
+    anonymous = " (envoyée anonymement)" if letter.anonymous else ""
+    lines = [
+        f"**Signalement de <@{letter.receiver_id}>** sur une lettre de "
+        f"<@{letter.giver_id}>{anonymous} :",
+        _quote(letter.message or ""),
+        f"**Campagne :** {letter.campaign.name}",
+        f"**Profil :** {Settings.QUESTMASTER_BASE_URL}/membres/{letter.receiver_id}/?onglet=remerciements",
+    ]
+    if reason:
+        lines.insert(2, f"**Motif :** {reason}")
+    return {
+        "title": "Signalement d'une lettre de gratitude",
+        "color": EMBED_COLOR_RED,
+        "description": "\n".join(lines),
+    }

@@ -13,6 +13,7 @@ from core.exceptions import UnauthorizedError
 from core.models import Kudos
 from core.services.kudos import KudosListing, KudosService
 from core.services.profile import ProfileService
+from core.web.markdown import render_message_markdown
 from qm.api.auth import api_login_required, load_current_user
 from qm.api.games import game_card
 from qm.api.pagination import paginated_response, parse_pagination_args
@@ -36,23 +37,51 @@ def _game_ref(game) -> dict | None:
     return {"id": game.id, "name": game.name, "slug": game.slug} if game else None
 
 
-def kudos_json(kudos: Kudos, *, to_giver: bool = False) -> dict:
-    """Serialize one kudos (the ``Kudos`` schema).
+def message_html(message: str | None) -> str | None:
+    """A kudos or letter's Markdown, rendered (sanitized; Giphy and Tenor GIFs only).
 
     Args:
-        kudos: The kudos, its giver, receiver and game loaded.
+        message: The Markdown source, or None.
+
+    Returns:
+        The HTML, or None without a message.
+    """
+    return str(render_message_markdown(message)) if message else None
+
+
+def _campaign_ref(campaign) -> dict | None:
+    if campaign is None:
+        return None
+    return {
+        "id": campaign.id,
+        "name": campaign.name,
+        "emoji": campaign.emoji,
+        "color": campaign.color,
+    }
+
+
+def kudos_json(kudos: Kudos, *, to_giver: bool = False) -> dict:
+    """Serialize one kudos, or a delivered gratitude letter (the ``Kudos`` schema).
+
+    Args:
+        kudos: The kudos, its giver, receiver, game and campaign loaded.
         to_giver: Whether its giver reads it: whether the receiver reported it is
             theirs and the moderators' to know, ``reported`` stays false.
 
     Returns:
-        Its id, giver and receiver (public users), game, message, date and report flag.
+        Its id, giver (null for an anonymous letter, but to its giver) and receiver
+        (public users), game, campaign, message, anonymity, date and report flag.
     """
+    hidden = kudos.anonymous and not to_giver
     return {
         "id": kudos.id,
-        "giver": kudos.giver.to_public_dict(),
+        "giver": None if hidden else kudos.giver.to_public_dict(),
         "receiver": kudos.receiver.to_public_dict(),
         "game": _game_ref(kudos.game),
+        "campaign": _campaign_ref(kudos.campaign),
+        "anonymous": kudos.anonymous,
         "message": kudos.message,
+        "message_html": message_html(kudos.message),
         "created_at": kudos.created_at.isoformat(),
         "reported": kudos.reported_at is not None and not to_giver,
     }
@@ -69,7 +98,7 @@ def _viewing_as() -> bool:
     return bool(g.current_user.get("act"))
 
 
-def _not_while_viewing_as(view):
+def not_while_viewing_as(view):
     """Refuse a kudos write in an admin's view-as session: it would read as the member's own."""
 
     @wraps(view)
@@ -189,7 +218,7 @@ def list_sent_kudos():
 
 @profiles_bp.route("/users/<user_id>/kudos/", methods=["POST"])
 @api_login_required
-@_not_while_viewing_as
+@not_while_viewing_as
 def give_kudos(user_id):
     """Leave a member a kudos for a game played together.
 
@@ -215,7 +244,7 @@ def give_kudos(user_id):
 
 @profiles_bp.route("/kudos/<int:kudos_id>/", methods=["PATCH"])
 @api_login_required
-@_not_while_viewing_as
+@not_while_viewing_as
 def update_kudos(kudos_id):
     """Rewrite the message of a kudos one left.
 
@@ -239,7 +268,7 @@ def update_kudos(kudos_id):
 
 @profiles_bp.route("/kudos/<int:kudos_id>/", methods=["DELETE"])
 @api_login_required
-@_not_while_viewing_as
+@not_while_viewing_as
 def delete_kudos(kudos_id):
     """Withdraw a kudos one left, or remove one as a moderator (``moderation.manage``).
 
@@ -262,7 +291,7 @@ def delete_kudos(kudos_id):
 
 @profiles_bp.route("/kudos/<int:kudos_id>/report/", methods=["POST"])
 @api_login_required
-@_not_while_viewing_as
+@not_while_viewing_as
 def report_kudos(kudos_id):
     """Report a kudos to the admins (its receiver only); its message is hidden from them.
 

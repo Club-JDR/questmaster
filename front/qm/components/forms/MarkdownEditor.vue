@@ -17,8 +17,10 @@ const props = withDefaults(
     required?: boolean;
     /** Show the "required" error (set by the parent when submitting empty). */
     invalid?: boolean;
+    /** Offer an image button, for a GIF's link (kudos, letters: Giphy and Tenor only, server-side). */
+    gifs?: boolean;
   }>(),
-  { placeholder: "", minHeight: "150px", required: false, invalid: false },
+  { placeholder: "", minHeight: "150px", required: false, invalid: false, gifs: false },
 );
 const model = defineModel<string>({ required: true });
 
@@ -31,6 +33,20 @@ function togglePreviewWithProse(instance: EasyMDE): void {
   EasyMDE.togglePreview(instance);
   const preview = instance.codemirror.getWrapperElement().querySelector(".editor-preview-full");
   preview?.classList.add("prose", "prose-sm", "max-w-none", "p-4");
+}
+
+const GIF_BUTTON = {
+  name: "image",
+  action: EasyMDE.drawImage,
+  className: "ph ph-gif",
+  title: "GIF (lien d'une image Giphy ou Tenor)",
+};
+
+/** The toolbar with the GIF button after the link's. */
+function withGif(toolbar: NonNullable<EasyMDE.Options["toolbar"]>): EasyMDE.Options["toolbar"] {
+  if (toolbar === false || toolbar === true) return toolbar;
+  const link = toolbar.findIndex((item) => typeof item === "object" && item.name === "link");
+  return [...toolbar.slice(0, link + 1), GIF_BUTTON, ...toolbar.slice(link + 1)];
 }
 
 // Phosphor icons (the app's set) instead of EasyMDE's Font Awesome. Preview and
@@ -99,7 +115,7 @@ onMounted(() => {
     spellChecker: false,
     status: false,
     autoDownloadFontAwesome: false,
-    toolbar: TOOLBAR,
+    toolbar: props.gifs ? withGif(TOOLBAR) : TOOLBAR,
     minHeight: props.minHeight,
     placeholder: props.placeholder,
   });

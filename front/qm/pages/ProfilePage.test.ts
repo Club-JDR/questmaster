@@ -1,6 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { reactive } from "vue";
+import { defineComponent, h, reactive } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 
 import type { Schemas } from "@shared/api/client";
@@ -19,6 +19,21 @@ vi.mock("@shared/api/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@shared/api/client")>()),
   apiGet: (...args: unknown[]) => apiGet(...args),
   apiSend: (...args: unknown[]) => apiSend(...args),
+}));
+vi.mock("../components/forms/MarkdownEditor.vue", () => ({
+  __esModule: true,
+  default: defineComponent({
+    props: { modelValue: { type: String, required: true }, labelId: String },
+    emits: ["update:modelValue"],
+    setup(props, { emit }) {
+      return () =>
+        h("textarea", {
+          "aria-labelledby": props.labelId,
+          value: props.modelValue,
+          onInput: (event: Event) => emit("update:modelValue", (event.target as HTMLTextAreaElement).value),
+        });
+    },
+  }),
 }));
 vi.mock("@shared/composables/useSession", () => ({
   loginUrl: (next: string) => `/login/?next=${next}`,
@@ -81,10 +96,25 @@ const kudos = (id: number, giver: string, receiver: string, game = GAME): Schema
   giver: person(giver, giver === "1" ? "Lou" : "Yanis"),
   receiver: person(receiver, receiver === "1" ? "Lou" : "Camille"),
   game,
+  campaign: null,
+  anonymous: false,
   message: `Merci n°${id} !`,
+  message_html: `<p>Merci n°${id} !</p>`,
   created_at: "2026-11-26T21:30:00+00:00",
   reported: false,
 });
+const LETTER: Schemas["Letter"] = {
+  id: 50,
+  campaign: { id: 3, name: "Lettres de gratitude 2027", emoji: "🎄", color: 0xbe2f30, closes_at: "2027-12-20T23:00:00+00:00" },
+  giver: null,
+  receiver: person("1", "Lou"),
+  message: "Merci pour cette année !",
+  message_html: "<p>Merci pour cette année !</p>",
+  anonymous: true,
+  status: "approved",
+  created_at: "2027-12-05T21:30:00+00:00",
+  reported: false,
+};
 const page = (items: Schemas["Kudos"][]) => ({ items, total: items.length, page: 1, per_page: 20, pages: 1 });
 
 let answer: Profile = profile();
@@ -132,6 +162,7 @@ describe("ProfilePage", () => {
     const { wrapper } = await mountAt("/membres/3/");
 
     await wrapper.get("button.btn-primary").trigger("click");
+    await flushPromises();
     await wrapper.get("textarea").setValue("  Super partie  ");
     await wrapper.get("form").trigger("submit");
     await flushPromises();
@@ -194,6 +225,7 @@ describe("ProfilePage", () => {
       if (path === "/users/{userId}/profile/") return answer;
       if (path === "/users/{userId}/kudos/") return page([kudos(8, "2", "1", OTHER_GAME), kudos(7, "2", "1")]);
       if (path === "/users/me/kudos/sent/") return page([kudos(9, "1", "3")]);
+      if (path === "/users/{userId}/gratitude/") return [LETTER];
       throw new Error(`unexpected ${path}`);
     });
     apiSend.mockResolvedValue({});
@@ -206,12 +238,16 @@ describe("ProfilePage", () => {
     await flushPromises();
     expect(apiGet).toHaveBeenCalledWith("/users/{userId}/kudos/", { userId: "1" }, { sort: "game", page: 1, per_page: 20 });
     expect(wrapper.findAll("#remerciements h3").map((h) => h.text())).toEqual(["Aliens", "La Nuit des Langoliers"]);
+    expect(wrapper.get("#lettres h3").text()).toContain("Lettres de gratitude 2027 · 1 lettre");
+    expect(wrapper.get("#lettres").text()).toContain("Une personne anonyme");
+    expect(wrapper.get("#lettres").text()).toContain("Merci pour cette année !");
 
     await router.push("/profil/?onglet=remerciements&liste=envoyes");
     await flushPromises();
     expect(apiGet).toHaveBeenCalledWith("/users/me/kudos/sent/", {}, { sort: "game", page: 1, per_page: 20 });
     expect(wrapper.get('a[aria-current="page"].tab').text()).toBe("Envoyés");
     await wrapper.get('button[aria-label="Modifier le pouce laissé à Camille pour La Nuit des Langoliers"]').trigger("click");
+    await flushPromises();
     const rewrite = wrapper.findAll("#remerciements form").find((form) => form.text().includes("Enregistrer"))!;
     await rewrite.get("textarea").setValue("Merci encore");
     await rewrite.trigger("submit");

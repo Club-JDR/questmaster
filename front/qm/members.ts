@@ -63,7 +63,7 @@ export function kudosTabFrom(query: LocationQuery): KudosTab {
 }
 
 /** The most characters of a kudos' message (the API checks it too). */
-export const KUDOS_MESSAGE_MAX = 280;
+export const KUDOS_MESSAGE_MAX = 1000;
 
 /** A kudos write's failure, in French. */
 export function kudosError(error: unknown, fallback: string): string {

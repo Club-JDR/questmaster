@@ -12,6 +12,7 @@ const ProfilePage = () => import("./pages/ProfilePage.vue");
 const SystemFormPage = () => import("./pages/admin/SystemFormPage.vue");
 const VttFormPage = () => import("./pages/admin/VttFormPage.vue");
 const SpecialEventFormPage = () => import("./pages/admin/SpecialEventFormPage.vue");
+const GratitudeCampaignFormPage = () => import("./pages/admin/GratitudeCampaignFormPage.vue");
 const TrophyFormPage = () => import("./pages/admin/TrophyFormPage.vue");
 const CategoryFormPage = () => import("./pages/admin/CategoryFormPage.vue");
 const DiscordMessageFormPage = () => import("./pages/admin/DiscordMessageFormPage.vue");
@@ -84,6 +85,13 @@ export const routes: RouteRecordRaw[] = [
     name: "my-profile",
     component: ProfilePage,
     meta: { title: "Mon profil", requiresAuth: true },
+  },
+  {
+    path: "/lettres/:id(\\d+)/",
+    name: "gratitude",
+    component: () => import("./pages/GratitudePage.vue"),
+    // Replaced by the campaign's name once loaded.
+    meta: { title: "Lettres de gratitude", requiresAuth: true },
   },
   {
     path: "/membres/:id(\\d+)/",
@@ -193,6 +201,30 @@ export const routes: RouteRecordRaw[] = [
     name: "admin-edit-vtt",
     component: VttFormPage,
     meta: { title: "VTT – Admin", requiresAuth: true, admin: { permission: "vtt.manage" } },
+  },
+  {
+    path: "/admin/gratitude/",
+    name: "admin-gratitude",
+    component: () => import("./pages/admin/GratitudeCampaignsAdminPage.vue"),
+    meta: { title: "Lettres de gratitude – Admin", requiresAuth: true, admin: { permission: "gratitude.manage" } },
+  },
+  {
+    path: "/admin/gratitude/new",
+    name: "admin-new-gratitude",
+    component: GratitudeCampaignFormPage,
+    meta: { title: "Nouvelle campagne de lettres – Admin", requiresAuth: true, admin: { permission: "gratitude.manage" } },
+  },
+  {
+    path: "/admin/gratitude/:id(\\d+)/edit",
+    name: "admin-edit-gratitude",
+    component: GratitudeCampaignFormPage,
+    meta: { title: "Campagne de lettres – Admin", requiresAuth: true, admin: { permission: "gratitude.manage" } },
+  },
+  {
+    path: "/admin/gratitude/:id(\\d+)/letters",
+    name: "admin-gratitude-letters",
+    component: () => import("./pages/admin/GratitudeLettersAdminPage.vue"),
+    meta: { title: "Lettres de la campagne – Admin", requiresAuth: true, admin: { permission: "gratitude.manage" } },
   },
   {
     path: "/admin/special-events/",

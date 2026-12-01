@@ -48,6 +48,12 @@
           "permission": "moderation.manage"
         },
         {
+          "label": "Lettres de gratitude",
+          "icon": "ph-envelope-simple",
+          "href": "/admin/gratitude/",
+          "permission": "gratitude.manage"
+        },
+        {
           "label": "Badges",
           "icon": "ph-trophy",
           "href": "/admin/trophies/",

@@ -33,6 +33,7 @@ Entry points at the repository root: `wsgi_qm.py` (gunicorn, the `back` containe
 | `sessions.py` | `/games/<slug>/sessions/` | Session writes |
 | `dashboard.py` | `/dashboard/open-games/`, `/users/me/dashboard/` | The landing page |
 | `users.py` | `/users/` | Profiles, search, my games, preferences, game-form defaults, guided-tour hints |
+| `gratitude.py` | `/gratitude/campaigns/`, `/gratitude/letters/`, `/users/<id>/gratitude/` | Gratitude campaigns (`gratitude.manage`: create, change, moderate, deliver) and their letters: a campaign's page with one's letters, write, rewrite, withdraw, the letters delivered to a member |
 | `profiles.py` | `/users/<id>/profile/`, `/users/<id>/kudos/`, `/users/me/kudos/sent/`, `/kudos/` | A member's profile (members only), and the kudos (private, the count public): received and sent lists sorted by date, game or member; leave, rewrite, withdraw, report, toasts |
 | `search.py` | `/search/`, `/users/me/saved-searches/` | The header's quick search (public; members and drafts with a token), the games list's saved searches |
 | `stats.py`, `leaderboards.py` | `/stats/`, `/calendar/events/`, `/leaderboards/` | Read-only figures, calendar, badge leaderboards |

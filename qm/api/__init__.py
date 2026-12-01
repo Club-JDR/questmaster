@@ -16,6 +16,7 @@ from qm.api.discord_admin import discord_admin_bp
 from qm.api.discord_messages import discord_messages_bp
 from qm.api.game_page import game_page_bp
 from qm.api.games import games_bp
+from qm.api.gratitude import gratitude_bp
 from qm.api.health import health_bp
 from qm.api.leaderboards import leaderboards_bp
 from qm.api.lifecycle import lifecycle_bp
@@ -46,6 +47,7 @@ SUB_BLUEPRINTS = (
     sessions_bp,
     users_bp,
     profiles_bp,
+    gratitude_bp,
     stats_bp,
     leaderboards_bp,
     reference_data_bp,

@@ -17,6 +17,7 @@ import { useSession } from "@shared/composables/useSession";
 
 import StaleToast from "../components/StaleToast.vue";
 import MyStatsPanel from "../components/dashboard/MyStatsPanel.vue";
+import GratitudeLetters from "../components/profile/GratitudeLetters.vue";
 import KudosBoard from "../components/profile/KudosBoard.vue";
 import KudosDialog from "../components/profile/KudosDialog.vue";
 import ProfileBadges from "../components/profile/ProfileBadges.vue";
@@ -187,16 +188,26 @@ async function withdraw(kudos: Schemas["Kudos"]): Promise<void> {
             :own="own"
           />
           <ProfileInterests v-else-if="section === 'envies'" :interests="profile.interests" :own="own" />
-          <KudosBoard
-            v-else-if="section === 'remerciements'"
-            :member-id="profile.user.id"
-            :name="profile.user.name"
-            :count="profile.kudos.count"
-            :own="own"
-            :can-moderate="profile.can_moderate"
-            :revision="revision"
-            @changed="changed"
-          />
+          <template v-else-if="section === 'remerciements'">
+            <KudosBoard
+              :member-id="profile.user.id"
+              :name="profile.user.name"
+              :count="profile.kudos.count"
+              :own="own"
+              :can-moderate="profile.can_moderate"
+              :revision="revision"
+              @changed="changed"
+            />
+            <GratitudeLetters
+              v-if="own || profile.can_moderate"
+              :member-id="profile.user.id"
+              :name="profile.user.name"
+              :own="own"
+              :can-moderate="profile.can_moderate"
+              :revision="revision"
+              @changed="changed"
+            />
+          </template>
           <ProfileBadges v-else-if="section === 'badges'" :badges="profile.badges" :own="own" />
           <div v-else-if="section === 'statistiques'" class="card bg-base-100">
             <div class="card-body p-4 sm:p-6">

@@ -2138,7 +2138,7 @@ export interface paths {
         put?: never;
         /**
          * Leave a member a kudos
-         * @description For a game both played (a session already started): else 403 `NOT_TABLEMATE`; once per game (409 `KUDOS_ALREADY_GIVEN`); never to oneself (400 `SELF_KUDOS`); a message of 280 characters at most (400 `MESSAGE_TOO_LONG`). Refused while an admin views the site as the member (403 `VIEWING_AS`).
+         * @description For a game both played (a session already started): else 403 `NOT_TABLEMATE`; once per game (409 `KUDOS_ALREADY_GIVEN`); never to oneself (400 `SELF_KUDOS`); a message of 1000 characters at most (400 `MESSAGE_TOO_LONG`). Refused while an admin views the site as the member (403 `VIEWING_AS`).
          */
         post: {
             parameters: {
@@ -7180,6 +7180,553 @@ export interface paths {
         };
         trace?: never;
     };
+    "/gratitude/campaigns/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The gratitude campaigns, the latest to open first
+         * @description Members get the open and past ones; `gratitude.manage` also the upcoming ones, with `counts`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The campaigns */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GratitudeCampaign"][];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /**
+         * Create a gratitude campaign (`gratitude.manage`)
+         * @description A name already used is 400 `NAME_TAKEN`; dates out of order 400 `INVALID_PERIOD`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["GratitudeCampaignWrite"];
+                };
+            };
+            responses: {
+                /** @description The campaign */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GratitudeCampaign"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gratitude/campaigns/{campaignId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaignId: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * A gratitude campaign's page, with my letters in it
+         * @description An upcoming campaign is 404 but to `gratitude.manage`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    campaignId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The campaign */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GratitudeCampaignPage"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Delete a gratitude campaign without letters (`gratitude.manage`) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    campaignId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InUse"];
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Change a gratitude campaign (`gratitude.manage`)
+         * @description Once delivered, `moderated` stays (400 `CAMPAIGN_DELIVERED`).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    campaignId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["GratitudeCampaignWrite"];
+                };
+            };
+            responses: {
+                /** @description The campaign */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GratitudeCampaign"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        trace?: never;
+    };
+    "/gratitude/campaigns/{campaignId}/deliver/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deliver a campaign's letters now (`gratitude.manage`)
+         * @description Once writing closed, and once (else 400 `CAMPAIGN_NOT_CLOSED`); the scheduler does it at `delivers_at`. The members' Discord channel hears of it.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    campaignId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The campaign, delivered */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GratitudeCampaign"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gratitude/campaigns/{campaignId}/approve-pending/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve every letter of a campaign still waiting (`gratitude.manage`) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    campaignId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description How many were approved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "approved": 4
+                         *     }
+                         */
+                        "application/json": {
+                            approved: number;
+                        };
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gratitude/campaigns/{campaignId}/letters/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaignId: number;
+            };
+            cookie?: never;
+        };
+        /** A campaign's letters, their writers named (`gratitude.manage`) */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "pending" | "approved" | "rejected";
+                    page?: number;
+                    per_page?: number;
+                };
+                header?: never;
+                path: {
+                    campaignId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Paginated letters, the oldest first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaginatedResponse"] & {
+                            items?: components["schemas"]["Letter"][];
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        /**
+         * Write a member a letter
+         * @description While the campaign is open (else 400 `CAMPAIGN_NOT_OPEN`); to another current member (400 `INVALID_RECEIVER`), once (409 `LETTER_ALREADY_WRITTEN`), within the campaign's limit (400 `LETTER_LIMIT_REACHED`); anonymous only if allowed (400 `ANONYMOUS_NOT_ALLOWED`); a text of 2000 characters at most (400 `MESSAGE_REQUIRED`, `MESSAGE_TOO_LONG`). Refused while an admin views the site as the member (403 `VIEWING_AS`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    campaignId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LetterInput"];
+                };
+            };
+            responses: {
+                /** @description The letter */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Letter"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+                429: components["responses"]["RateLimited"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gratitude/letters/{letterId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                letterId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Withdraw a letter I wrote
+         * @description Refused while an admin views the site as the member (403 `VIEWING_AS`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    letterId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Withdrawn */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Rewrite a letter I wrote (moderated again)
+         * @description While the campaign is open (else 400 `CAMPAIGN_NOT_OPEN`). Refused while an admin views the site as the member (403 `VIEWING_AS`).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    letterId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LetterUpdate"];
+                };
+            };
+            responses: {
+                /** @description The letter */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Letter"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                429: components["responses"]["RateLimited"];
+            };
+        };
+        trace?: never;
+    };
+    "/gratitude/letters/{letterId}/approve/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a letter of a moderated campaign (`gratitude.manage`)
+         * @description Approved after the delivery, it reaches its receiver at once. 400 `NOT_MODERATED` in a campaign without moderation.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    letterId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The letter */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Letter"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gratitude/letters/{letterId}/reject/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a letter of a moderated campaign, never delivered (`gratitude.manage`) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    letterId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The letter */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Letter"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{userId}/gratitude/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The gratitude letters delivered to a member
+         * @description Private: the member themselves (an anonymous writer hidden), or a moderator (`moderation.manage`, writers named); anyone else gets 403 `KUDOS_PRIVATE`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The letters, the latest campaign first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Letter"][];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -10187,12 +10734,15 @@ export interface components {
          *         "id": "234567890123456789",
          *         "name": "Notsag"
          *       },
-         *       "unseen_kudos": 2
+         *       "unseen_kudos": 2,
+         *       "gratitude_campaigns": []
          *     }
          */
         CurrentUser: components["schemas"]["User"] & {
-            /** @description Kudos whose toast the member has not dismissed yet */
+            /** @description Kudos and delivered letters whose toast the member has not dismissed yet */
             unseen_kudos: number;
+            /** @description The gratitude campaigns open for writing (the bands under the header) */
+            gratitude_campaigns: components["schemas"]["GratitudeCampaignRef"][];
             impersonator: {
                 id: string;
                 name: string;
@@ -10266,7 +10816,7 @@ export interface components {
             slug: string;
         };
         /**
-         * @description A thumbs-up a table-mate left a member for a game played together, maybe with a plain-text message. Private: read by its receiver (and a moderator) and its giver. `reported`: the receiver reported it (always false to the giver).
+         * @description A thumbs-up a table-mate left a member for a game played together, maybe with a plain-text message. Private: read by its receiver (and a moderator) and its giver. `reported`: the receiver reported it (always false to the giver). The toasts also carry the delivered gratitude letters: `campaign` set, no game, and `giver` null when anonymous.
          * @example {
          *       "id": 7,
          *       "giver": {
@@ -10284,18 +10834,28 @@ export interface components {
          *         "name": "La Nuit des Masques",
          *         "slug": "la-nuit-des-masques-notsag"
          *       },
+         *       "campaign": null,
+         *       "anonymous": false,
          *       "message": "Merci pour cette soirée !",
+         *       "message_html": "<p>Merci pour cette soirée !</p>",
          *       "created_at": "2026-11-26T21:30:00+00:00",
          *       "reported": false
          *     }
          */
         Kudos: {
             id: number;
-            giver: components["schemas"]["PublicUser"];
+            /** @description Null for an anonymous letter, but to its writer */
+            giver: components["schemas"]["PublicUser"] | null;
             receiver: components["schemas"]["PublicUser"];
             /** @description Null once the game is deleted */
             game: components["schemas"]["GameRef"] | null;
+            /** @description A gratitude letter's campaign (null for a kudos) */
+            campaign: components["schemas"]["KudosCampaign"] | null;
+            anonymous: boolean;
+            /** @description Markdown source */
             message: string | null;
+            /** @description The message rendered, sanitized (images only from Giphy and Tenor) */
+            message_html: string | null;
             /** Format: date-time */
             created_at: string;
             reported: boolean;
@@ -10338,6 +10898,198 @@ export interface components {
             /** @description At most 20, newest first */
             items: components["schemas"]["Kudos"][];
             total: number;
+        };
+        /**
+         * @description What a letter or a band shows of its gratitude campaign
+         * @example {
+         *       "id": 3,
+         *       "name": "Lettres de gratitude 2027",
+         *       "emoji": "🎄",
+         *       "color": 12464176,
+         *       "closes_at": "2027-12-20T23:00:00+00:00"
+         *     }
+         */
+        GratitudeCampaignRef: {
+            id: number;
+            name: string;
+            emoji: string | null;
+            /** @description RGB integer (as a special event's) */
+            color: number | null;
+            /** Format: date-time */
+            closes_at: string;
+        };
+        /**
+         * @description A campaign of gratitude letters. `status`: `upcoming` (only `gratitude.manage` sees it), `open` (for writing), `closed` (the admins check the letters) or `delivered`. `max_letters`: most letters a member may write (null: no limit; one per receiver either way). `counts`: the letters per moderation status, for `gratitude.manage` only.
+         * @example {
+         *       "id": 3,
+         *       "name": "Lettres de gratitude 2027",
+         *       "emoji": "🎄",
+         *       "color": 12464176,
+         *       "intro": "Un mot gentil pour les personnes qui ont fait votre année de jeu.",
+         *       "opens_at": "2027-12-01T00:00:00+00:00",
+         *       "closes_at": "2027-12-20T23:00:00+00:00",
+         *       "delivers_at": "2027-12-24T18:00:00+00:00",
+         *       "delivered_at": null,
+         *       "moderated": true,
+         *       "allow_anonymous": true,
+         *       "max_letters": null,
+         *       "status": "open",
+         *       "counts": null
+         *     }
+         */
+        GratitudeCampaign: components["schemas"]["GratitudeCampaignRef"] & {
+            intro: string | null;
+            /** Format: date-time */
+            opens_at: string;
+            /** Format: date-time */
+            delivers_at: string;
+            /** Format: date-time */
+            delivered_at: string | null;
+            moderated: boolean;
+            allow_anonymous: boolean;
+            max_letters: number | null;
+            /** @enum {string} */
+            status: "upcoming" | "open" | "closed" | "delivered";
+            counts: {
+                pending: number;
+                approved: number;
+                rejected: number;
+            } | null;
+        };
+        /**
+         * @description A campaign, the caller's letters in it and how many more they may write (null without a limit)
+         * @example {
+         *       "id": 3,
+         *       "name": "Lettres de gratitude 2027",
+         *       "emoji": "🎄",
+         *       "color": 12464176,
+         *       "intro": null,
+         *       "opens_at": "2027-12-01T00:00:00+00:00",
+         *       "closes_at": "2027-12-20T23:00:00+00:00",
+         *       "delivers_at": "2027-12-24T18:00:00+00:00",
+         *       "delivered_at": null,
+         *       "moderated": true,
+         *       "allow_anonymous": true,
+         *       "max_letters": null,
+         *       "status": "open",
+         *       "counts": null,
+         *       "my_letters": [],
+         *       "remaining": null
+         *     }
+         */
+        GratitudeCampaignPage: components["schemas"]["GratitudeCampaign"] & {
+            my_letters: components["schemas"]["Letter"][];
+            remaining: number | null;
+        };
+        /**
+         * @description `POST` full body, `PATCH` partial. Offset-less dates are Europe/Paris wall clock; writing closes after it opens, letters are delivered once it closed (400 `INVALID_PERIOD`).
+         * @example {
+         *       "name": "Saint-Valentin 2028",
+         *       "emoji": "💌",
+         *       "color": 14969275,
+         *       "opens_at": "2028-02-01T00:00:00",
+         *       "closes_at": "2028-02-13T23:59:00",
+         *       "delivers_at": "2028-02-14T08:00:00",
+         *       "moderated": true,
+         *       "allow_anonymous": true,
+         *       "max_letters": 1
+         *     }
+         */
+        GratitudeCampaignWrite: {
+            name: string;
+            emoji?: string | null;
+            color?: number | null;
+            intro?: string | null;
+            /** Format: date-time */
+            opens_at: string;
+            /** Format: date-time */
+            closes_at: string;
+            /** Format: date-time */
+            delivers_at: string;
+            /** @default true */
+            moderated: boolean;
+            /** @default true */
+            allow_anonymous: boolean;
+            max_letters?: number | null;
+        };
+        /**
+         * @description A gratitude letter. `giver` is null to its receiver when anonymous (named to the moderators). `status`: its moderation (`approved` in a campaign without moderation). `reported`: its receiver reported it (always false to its writer).
+         * @example {
+         *       "id": 12,
+         *       "campaign": {
+         *         "id": 3,
+         *         "name": "Lettres de gratitude 2027",
+         *         "emoji": "🎄",
+         *         "color": 12464176,
+         *         "closes_at": "2027-12-20T23:00:00+00:00"
+         *       },
+         *       "giver": null,
+         *       "receiver": {
+         *         "id": "234567890123456789",
+         *         "name": "Jadow",
+         *         "avatar": "/static/img/avatar.webp"
+         *       },
+         *       "message": "Merci pour toutes ces soirées !",
+         *       "message_html": "<p>Merci pour toutes ces soirées !</p>",
+         *       "anonymous": true,
+         *       "status": "approved",
+         *       "created_at": "2027-12-05T21:30:00+00:00",
+         *       "reported": false
+         *     }
+         */
+        Letter: {
+            id: number;
+            campaign: components["schemas"]["GratitudeCampaignRef"];
+            giver: components["schemas"]["PublicUser"] | null;
+            receiver: components["schemas"]["PublicUser"];
+            /** @description Markdown source */
+            message: string;
+            /** @description The message rendered, sanitized (images only from Giphy and Tenor) */
+            message_html: string;
+            anonymous: boolean;
+            /** @enum {string} */
+            status: "pending" | "approved" | "rejected";
+            /** Format: date-time */
+            created_at: string;
+            reported: boolean;
+        };
+        /**
+         * @example {
+         *       "receiver_id": "234567890123456789",
+         *       "message": "Merci pour toutes ces soirées !",
+         *       "anonymous": true
+         *     }
+         */
+        LetterInput: {
+            receiver_id: string;
+            message: string | null;
+            /** @default false */
+            anonymous: boolean;
+        };
+        /**
+         * @example {
+         *       "message": "Merci encore !",
+         *       "anonymous": false
+         *     }
+         */
+        LetterUpdate: {
+            message: string | null;
+            /** @default false */
+            anonymous: boolean;
+        };
+        /**
+         * @example {
+         *       "id": 3,
+         *       "name": "Lettres de gratitude 2027",
+         *       "emoji": "🎄",
+         *       "color": 12464176
+         *     }
+         */
+        KudosCampaign: {
+            id: number;
+            name: string;
+            emoji: string | null;
+            color: number | null;
         };
         /**
          * @example {

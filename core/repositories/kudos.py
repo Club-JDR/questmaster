@@ -1,10 +1,18 @@
-"""Kudos repository: the thumbs-up members leave each other."""
+"""Kudos repository: the thumbs-up members leave each other.
+
+The gratitude letters share the table (``campaign_id`` set): the kudos lists and
+counts leave them out, the toasts take the ones delivered (see
+``core.repositories.gratitude``).
+"""
 
 from sqlalchemy import func
 from sqlalchemy.orm import Query, joinedload
 
 from core.models import Game, Kudos, User
 from core.repositories.base import BaseRepository, Pagination, paginate_query
+from core.repositories.gratitude import delivered_to_receiver
+
+KUDOS_ONLY = Kudos.campaign_id.is_(None)
 
 
 def _ordered(query: Query, sort: str, other_id) -> Query:
@@ -63,7 +71,7 @@ class KudosRepository(BaseRepository[Kudos]):
         Returns:
             Pagination of kudos, the giver, receiver and game loaded.
         """
-        query = self._with_people().filter(Kudos.receiver_id == receiver_id)
+        query = self._with_people().filter(Kudos.receiver_id == receiver_id, KUDOS_ONLY)
         return paginate_query(_ordered(query, sort, Kudos.giver_id), page, per_page)
 
     def sent(self, giver_id: str, sort: str, page: int, per_page: int) -> Pagination:
@@ -78,7 +86,7 @@ class KudosRepository(BaseRepository[Kudos]):
         Returns:
             Pagination of kudos, the giver, receiver and game loaded.
         """
-        query = self._with_people().filter(Kudos.giver_id == giver_id)
+        query = self._with_people().filter(Kudos.giver_id == giver_id, KUDOS_ONLY)
         return paginate_query(_ordered(query, sort, Kudos.receiver_id), page, per_page)
 
     def count_received(self, receiver_id: str) -> int:
@@ -92,7 +100,7 @@ class KudosRepository(BaseRepository[Kudos]):
         """
         return (
             self.session.query(func.count(Kudos.id))
-            .filter(Kudos.receiver_id == receiver_id)
+            .filter(Kudos.receiver_id == receiver_id, KUDOS_ONLY)
             .scalar()
         )
 
@@ -109,23 +117,29 @@ class KudosRepository(BaseRepository[Kudos]):
         return (
             self.session.query(Kudos)
             .filter_by(giver_id=giver_id, receiver_id=receiver_id)
+            .filter(KUDOS_ONLY)
             .order_by(Kudos.created_at.desc())
             .all()
         )
 
     def unseen(self, receiver_id: str, limit: int) -> list[Kudos]:
-        """A member's kudos whose toast they have not dismissed, newest first.
+        """A member's kudos and delivered letters whose toast they have not dismissed, newest first.
 
         Args:
             receiver_id: The member.
             limit: Most kudos returned.
 
         Returns:
-            Those kudos, the giver and game loaded.
+            Those kudos, the giver, game and campaign loaded.
         """
         return (
             self._with_people()
-            .filter(Kudos.receiver_id == receiver_id, Kudos.seen_at.is_(None))
+            .options(joinedload(Kudos.campaign))
+            .filter(
+                Kudos.receiver_id == receiver_id,
+                Kudos.seen_at.is_(None),
+                delivered_to_receiver(),
+            )
             .order_by(Kudos.created_at.desc())
             .limit(limit)
             .all()
@@ -142,7 +156,11 @@ class KudosRepository(BaseRepository[Kudos]):
         """
         return (
             self.session.query(func.count(Kudos.id))
-            .filter(Kudos.receiver_id == receiver_id, Kudos.seen_at.is_(None))
+            .filter(
+                Kudos.receiver_id == receiver_id,
+                Kudos.seen_at.is_(None),
+                delivered_to_receiver(),
+            )
             .scalar()
         )
 
@@ -158,6 +176,10 @@ class KudosRepository(BaseRepository[Kudos]):
         """
         return (
             self.session.query(Kudos)
-            .filter(Kudos.receiver_id == receiver_id, Kudos.seen_at.is_(None))
+            .filter(
+                Kudos.receiver_id == receiver_id,
+                Kudos.seen_at.is_(None),
+                delivered_to_receiver(),
+            )
             .update({Kudos.seen_at: when}, synchronize_session=False)
         )

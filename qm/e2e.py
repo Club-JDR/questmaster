@@ -42,6 +42,7 @@ from core.models import (
     GameEvent,
     GameSession,
     GameViewer,
+    GratitudeCampaign,
     Infraction,
     Kudos,
     Media,
@@ -441,6 +442,10 @@ def _reset_life_games(system: System) -> dict[str, dict]:
     db.session.query(UserTrophy).filter_by(
         user_id=PLAYER["id"], trophy_id=BADGE_CAMPAIGN_ID
     ).delete(synchronize_session=False)
+    # The gratitude scenario's campaigns (their letters go with them).
+    db.session.query(GratitudeCampaign).filter(GratitudeCampaign.name.like("E2E %")).delete(
+        synchronize_session=False
+    )
     # The kudos the profile scenario leaves (and any left between the fixture users).
     fixture_ids = [PLAYER["id"], GM["id"]]
     db.session.query(Kudos).filter(

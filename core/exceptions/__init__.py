@@ -8,6 +8,7 @@ from core.exceptions.base import (
 )
 from core.exceptions.business import (
     DuplicateKudosError,
+    DuplicateLetterError,
     DuplicateRegistrationError,
     GameClosedError,
     GameError,
@@ -43,6 +44,7 @@ __all__ = [
     "GamePostingBlockedError",
     "GameNotBranchableError",
     "DuplicateKudosError",
+    "DuplicateLetterError",
     "MembershipError",
     "PaymentProviderError",
     "DuplicateRegistrationError",

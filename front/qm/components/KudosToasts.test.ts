@@ -16,8 +16,11 @@ const kudos = (id: number, message: string | null) => ({
   id,
   giver: { id: String(id), name: `Membre ${id}`, avatar: "/a.webp" },
   receiver: { id: "1", name: "Lou", avatar: "/a.webp" },
-  game: { id: 42, name: "La Nuit", slug: "la-nuit" },
+  game: { id: 42, name: "La Nuit", slug: "la-nuit" } as { id: number; name: string; slug: string } | null,
+  campaign: null as { id: number; name: string; emoji: string | null; color: number | null } | null,
+  anonymous: false,
   message,
+  message_html: message ? `<p>${message}</p>` : null,
   created_at: "2026-11-26T21:30:00+00:00",
   reported: false,
 });

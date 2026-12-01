@@ -3397,11 +3397,16 @@ components:
       allOf:
         - $ref: "#/components/schemas/User"
         - type: object
-          required: [impersonator, unseen_kudos]
+          required: [impersonator, unseen_kudos, gratitude_campaigns]
           properties:
             unseen_kudos:
               type: integer
-              description: Kudos whose toast the member has not dismissed yet
+              description: Kudos and delivered letters whose toast the member has not dismissed yet
+            gratitude_campaigns:
+              type: array
+              description: The gratitude campaigns open for writing (the bands under the header)
+              items:
+                $ref: "#/components/schemas/GratitudeCampaignRef"
             impersonator:
               type: [object, "null"]
               required: [id, name]
@@ -3423,6 +3428,7 @@ components:
         permissions: []
         impersonator: {id: "234567890123456789", name: Notsag}
         unseen_kudos: 2
+        gratitude_campaigns: []
 
     TokenResponse:
       type: object
@@ -3504,13 +3510,19 @@ components:
       description: >-
         A thumbs-up a table-mate left a member for a game played together, maybe with a
         plain-text message. Private: read by its receiver (and a moderator) and its giver.
-        `reported`: the receiver reported it (always false to the giver).
-      required: [id, giver, receiver, game, message, created_at, reported]
+        `reported`: the receiver reported it (always false to the giver). The toasts also
+        carry the delivered gratitude letters: `campaign` set, no game, and `giver` null when
+        anonymous.
+      required:
+        [id, giver, receiver, game, campaign, anonymous, message, message_html, created_at, reported]
       properties:
         id:
           type: integer
         giver:
-          $ref: "#/components/schemas/PublicUser"
+          description: Null for an anonymous letter, but to its writer
+          oneOf:
+            - $ref: "#/components/schemas/PublicUser"
+            - type: "null"
         receiver:
           $ref: "#/components/schemas/PublicUser"
         game:
@@ -3518,8 +3530,19 @@ components:
           oneOf:
             - $ref: "#/components/schemas/GameRef"
             - type: "null"
+        campaign:
+          description: A gratitude letter's campaign (null for a kudos)
+          oneOf:
+            - $ref: "#/components/schemas/KudosCampaign"
+            - type: "null"
+        anonymous:
+          type: boolean
         message:
           type: [string, "null"]
+          description: Markdown source
+        message_html:
+          type: [string, "null"]
+          description: The message rendered, sanitized (images only from Giphy and Tenor)
         created_at:
           type: string
           format: date-time
@@ -3530,7 +3553,10 @@ components:
         giver: {id: "123456789012345678", name: Alice, avatar: /static/img/avatar.webp}
         receiver: {id: "234567890123456789", name: Jadow, avatar: /static/img/avatar.webp}
         game: {id: 42, name: La Nuit des Masques, slug: la-nuit-des-masques-notsag}
+        campaign: null
+        anonymous: false
         message: Merci pour cette soirée !
+        message_html: "<p>Merci pour cette soirée !</p>"
         created_at: "2026-11-26T21:30:00+00:00"
         reported: false
 
@@ -3543,7 +3569,7 @@ components:
           description: A game both played (a session already started)
         message:
           type: [string, "null"]
-          maxLength: 280
+          maxLength: 1000
       example: {game_id: 42, message: Merci pour cette soirée !}
 
     KudosUpdate:
@@ -3552,7 +3578,7 @@ components:
       properties:
         message:
           type: [string, "null"]
-          maxLength: 280
+          maxLength: 1000
           description: Null or empty for a thumb alone
       example: {message: Merci encore !}
 
@@ -3576,6 +3602,273 @@ components:
         total:
           type: integer
       example: {items: [], total: 0}
+
+    GratitudeCampaignRef:
+      type: object
+      description: What a letter or a band shows of its gratitude campaign
+      required: [id, name, emoji, color, closes_at]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        emoji:
+          type: [string, "null"]
+        color:
+          type: [integer, "null"]
+          description: RGB integer (as a special event's)
+        closes_at:
+          type: string
+          format: date-time
+      example:
+        id: 3
+        name: Lettres de gratitude 2027
+        emoji: 🎄
+        color: 12464176
+        closes_at: "2027-12-20T23:00:00+00:00"
+
+    GratitudeCampaign:
+      description: >-
+        A campaign of gratitude letters. `status`: `upcoming` (only `gratitude.manage` sees it),
+        `open` (for writing), `closed` (the admins check the letters) or `delivered`.
+        `max_letters`: most letters a member may write (null: no limit; one per receiver
+        either way). `counts`: the letters per moderation status, for `gratitude.manage` only.
+      allOf:
+        - $ref: "#/components/schemas/GratitudeCampaignRef"
+        - type: object
+          required:
+            - intro
+            - opens_at
+            - delivers_at
+            - delivered_at
+            - moderated
+            - allow_anonymous
+            - max_letters
+            - status
+            - counts
+          properties:
+            intro:
+              type: [string, "null"]
+            opens_at:
+              type: string
+              format: date-time
+            delivers_at:
+              type: string
+              format: date-time
+            delivered_at:
+              type: [string, "null"]
+              format: date-time
+            moderated:
+              type: boolean
+            allow_anonymous:
+              type: boolean
+            max_letters:
+              type: [integer, "null"]
+            status:
+              type: string
+              enum: [upcoming, open, closed, delivered]
+            counts:
+              type: [object, "null"]
+              required: [pending, approved, rejected]
+              properties:
+                pending:
+                  type: integer
+                approved:
+                  type: integer
+                rejected:
+                  type: integer
+      example:
+        id: 3
+        name: Lettres de gratitude 2027
+        emoji: 🎄
+        color: 12464176
+        intro: Un mot gentil pour les personnes qui ont fait votre année de jeu.
+        opens_at: "2027-12-01T00:00:00+00:00"
+        closes_at: "2027-12-20T23:00:00+00:00"
+        delivers_at: "2027-12-24T18:00:00+00:00"
+        delivered_at: null
+        moderated: true
+        allow_anonymous: true
+        max_letters: null
+        status: open
+        counts: null
+
+    GratitudeCampaignPage:
+      description: >-
+        A campaign, the caller's letters in it and how many more they may write (null without
+        a limit)
+      allOf:
+        - $ref: "#/components/schemas/GratitudeCampaign"
+        - type: object
+          required: [my_letters, remaining]
+          properties:
+            my_letters:
+              type: array
+              items:
+                $ref: "#/components/schemas/Letter"
+            remaining:
+              type: [integer, "null"]
+      example:
+        id: 3
+        name: Lettres de gratitude 2027
+        emoji: 🎄
+        color: 12464176
+        intro: null
+        opens_at: "2027-12-01T00:00:00+00:00"
+        closes_at: "2027-12-20T23:00:00+00:00"
+        delivers_at: "2027-12-24T18:00:00+00:00"
+        delivered_at: null
+        moderated: true
+        allow_anonymous: true
+        max_letters: null
+        status: open
+        counts: null
+        my_letters: []
+        remaining: null
+
+    GratitudeCampaignWrite:
+      type: object
+      description: >-
+        `POST` full body, `PATCH` partial. Offset-less dates are Europe/Paris wall clock;
+        writing closes after it opens, letters are delivered once it closed (400 `INVALID_PERIOD`).
+      required: [name, opens_at, closes_at, delivers_at]
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        emoji:
+          type: [string, "null"]
+          maxLength: 32
+        color:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 16777215
+        intro:
+          type: [string, "null"]
+          maxLength: 2000
+        opens_at:
+          type: string
+          format: date-time
+        closes_at:
+          type: string
+          format: date-time
+        delivers_at:
+          type: string
+          format: date-time
+        moderated:
+          type: boolean
+          default: true
+        allow_anonymous:
+          type: boolean
+          default: true
+        max_letters:
+          type: [integer, "null"]
+          minimum: 1
+      example:
+        name: Saint-Valentin 2028
+        emoji: 💌
+        color: 14969275
+        opens_at: "2028-02-01T00:00:00"
+        closes_at: "2028-02-13T23:59:00"
+        delivers_at: "2028-02-14T08:00:00"
+        moderated: true
+        allow_anonymous: true
+        max_letters: 1
+
+    Letter:
+      type: object
+      description: >-
+        A gratitude letter. `giver` is null to its receiver when anonymous (named to the
+        moderators). `status`: its moderation (`approved` in a campaign without moderation).
+        `reported`: its receiver reported it (always false to its writer).
+      required:
+        [id, campaign, giver, receiver, message, message_html, anonymous, status, created_at, reported]
+      properties:
+        id:
+          type: integer
+        campaign:
+          $ref: "#/components/schemas/GratitudeCampaignRef"
+        giver:
+          oneOf:
+            - $ref: "#/components/schemas/PublicUser"
+            - type: "null"
+        receiver:
+          $ref: "#/components/schemas/PublicUser"
+        message:
+          type: string
+          description: Markdown source
+        message_html:
+          type: string
+          description: The message rendered, sanitized (images only from Giphy and Tenor)
+        anonymous:
+          type: boolean
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+        created_at:
+          type: string
+          format: date-time
+        reported:
+          type: boolean
+      example:
+        id: 12
+        campaign:
+          id: 3
+          name: Lettres de gratitude 2027
+          emoji: 🎄
+          color: 12464176
+          closes_at: "2027-12-20T23:00:00+00:00"
+        giver: null
+        receiver: {id: "234567890123456789", name: Jadow, avatar: /static/img/avatar.webp}
+        message: Merci pour toutes ces soirées !
+        message_html: "<p>Merci pour toutes ces soirées !</p>"
+        anonymous: true
+        status: approved
+        created_at: "2027-12-05T21:30:00+00:00"
+        reported: false
+
+    LetterInput:
+      type: object
+      required: [receiver_id, message]
+      properties:
+        receiver_id:
+          type: string
+        message:
+          type: [string, "null"]
+          maxLength: 2000
+        anonymous:
+          type: boolean
+          default: false
+      example:
+        receiver_id: "234567890123456789"
+        message: Merci pour toutes ces soirées !
+        anonymous: true
+
+    LetterUpdate:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: [string, "null"]
+          maxLength: 2000
+        anonymous:
+          type: boolean
+          default: false
+      example: {message: Merci encore !, anonymous: false}
+
+    KudosCampaign:
+      type: object
+      required: [id, name, emoji, color]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        emoji:
+          type: [string, "null"]
+        color:
+          type: [integer, "null"]
+      example: {id: 3, name: Lettres de gratitude 2027, emoji: 🎄, color: 12464176}
 
     ProfileSystem:
       type: object
@@ -5680,7 +5973,7 @@ paths:
       description: >-
         For a game both played (a session already started): else 403 `NOT_TABLEMATE`; once
         per game (409 `KUDOS_ALREADY_GIVEN`); never to oneself (400 `SELF_KUDOS`); a message
-        of 280 characters at most (400 `MESSAGE_TOO_LONG`). Refused while an admin views the
+        of 1000 characters at most (400 `MESSAGE_TOO_LONG`). Refused while an admin views the
         site as the member (403 `VIEWING_AS`).
       tags: [Users]
       parameters:
@@ -8749,6 +9042,359 @@ paths:
                 $ref: "#/components/schemas/MembershipTier"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /gratitude/campaigns/:
+    get:
+      summary: The gratitude campaigns, the latest to open first
+      description: >-
+        Members get the open and past ones; `gratitude.manage` also the upcoming ones, with
+        `counts`.
+      tags: [Gratitude]
+      responses:
+        "200":
+          description: The campaigns
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GratitudeCampaign"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Create a gratitude campaign (`gratitude.manage`)
+      description: A name already used is 400 `NAME_TAKEN`; dates out of order 400 `INVALID_PERIOD`.
+      tags: [Gratitude]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GratitudeCampaignWrite"
+      responses:
+        "201":
+          description: The campaign
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GratitudeCampaign"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /gratitude/campaigns/{campaignId}/:
+    parameters:
+      - in: path
+        name: campaignId
+        required: true
+        schema:
+          type: integer
+    get:
+      summary: A gratitude campaign's page, with my letters in it
+      description: An upcoming campaign is 404 but to `gratitude.manage`.
+      tags: [Gratitude]
+      responses:
+        "200":
+          description: The campaign
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GratitudeCampaignPage"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      summary: Change a gratitude campaign (`gratitude.manage`)
+      description: Once delivered, `moderated` stays (400 `CAMPAIGN_DELIVERED`).
+      tags: [Gratitude]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GratitudeCampaignWrite"
+      responses:
+        "200":
+          description: The campaign
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GratitudeCampaign"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      summary: Delete a gratitude campaign without letters (`gratitude.manage`)
+      tags: [Gratitude]
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/InUse"
+
+  /gratitude/campaigns/{campaignId}/deliver/:
+    post:
+      summary: Deliver a campaign's letters now (`gratitude.manage`)
+      description: >-
+        Once writing closed, and once (else 400 `CAMPAIGN_NOT_CLOSED`); the scheduler does it at
+        `delivers_at`. The members' Discord channel hears of it.
+      tags: [Gratitude]
+      parameters:
+        - in: path
+          name: campaignId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The campaign, delivered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GratitudeCampaign"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /gratitude/campaigns/{campaignId}/approve-pending/:
+    post:
+      summary: Approve every letter of a campaign still waiting (`gratitude.manage`)
+      tags: [Gratitude]
+      parameters:
+        - in: path
+          name: campaignId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: How many were approved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [approved]
+                properties:
+                  approved:
+                    type: integer
+              example: {approved: 4}
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /gratitude/campaigns/{campaignId}/letters/:
+    parameters:
+      - in: path
+        name: campaignId
+        required: true
+        schema:
+          type: integer
+    get:
+      summary: A campaign's letters, their writers named (`gratitude.manage`)
+      tags: [Gratitude]
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [pending, approved, rejected]
+        - in: query
+          name: page
+          schema:
+            type: integer
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Paginated letters, the oldest first
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Letter"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      summary: Write a member a letter
+      description: >-
+        While the campaign is open (else 400 `CAMPAIGN_NOT_OPEN`); to another current member
+        (400 `INVALID_RECEIVER`), once (409 `LETTER_ALREADY_WRITTEN`), within the campaign's
+        limit (400 `LETTER_LIMIT_REACHED`); anonymous only if allowed (400
+        `ANONYMOUS_NOT_ALLOWED`); a text of 2000 characters at most (400 `MESSAGE_REQUIRED`,
+        `MESSAGE_TOO_LONG`). Refused while an admin views the site as the member (403 `VIEWING_AS`).
+      tags: [Gratitude]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LetterInput"
+      responses:
+        "201":
+          description: The letter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Letter"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /gratitude/letters/{letterId}/:
+    parameters:
+      - in: path
+        name: letterId
+        required: true
+        schema:
+          type: integer
+    patch:
+      summary: Rewrite a letter I wrote (moderated again)
+      description: >-
+        While the campaign is open (else 400 `CAMPAIGN_NOT_OPEN`). Refused while an admin views the
+        site as the member (403 `VIEWING_AS`).
+      tags: [Gratitude]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LetterUpdate"
+      responses:
+        "200":
+          description: The letter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Letter"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+    delete:
+      summary: Withdraw a letter I wrote
+      description: Refused while an admin views the site as the member (403 `VIEWING_AS`).
+      tags: [Gratitude]
+      responses:
+        "204":
+          description: Withdrawn
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /gratitude/letters/{letterId}/approve/:
+    post:
+      summary: Approve a letter of a moderated campaign (`gratitude.manage`)
+      description: >-
+        Approved after the delivery, it reaches its receiver at once. 400 `NOT_MODERATED` in a
+        campaign without moderation.
+      tags: [Gratitude]
+      parameters:
+        - in: path
+          name: letterId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The letter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Letter"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /gratitude/letters/{letterId}/reject/:
+    post:
+      summary: Reject a letter of a moderated campaign, never delivered (`gratitude.manage`)
+      tags: [Gratitude]
+      parameters:
+        - in: path
+          name: letterId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The letter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Letter"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /users/{userId}/gratitude/:
+    get:
+      summary: The gratitude letters delivered to a member
+      description: >-
+        Private: the member themselves (an anonymous writer hidden), or a moderator
+        (`moderation.manage`, writers named); anyone else gets 403 `KUDOS_PRIVATE`.
+      tags: [Gratitude]
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The letters, the latest campaign first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Letter"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":

@@ -431,6 +431,23 @@ def end_memberships(app):
             app.logger.warning(f"[Scheduler] Membership season end failed: {e}")
 
 
+def deliver_gratitude_letters(app):
+    """Every few minutes: deliver the gratitude campaigns whose delivery time has come.
+
+    Args:
+        app: Flask application instance for context.
+    """
+    from core.services.gratitude import GratitudeService
+
+    with app.app_context():
+        try:
+            delivered = GratitudeService().deliver_due()
+            if delivered:
+                app.logger.info(f"[Scheduler] Delivered {delivered} gratitude campaign(s)")
+        except Exception as e:
+            app.logger.warning(f"[Scheduler] Gratitude delivery failed: {e}")
+
+
 def _add_frequent_jobs(scheduler: BackgroundScheduler, app) -> None:
     """Schedule the short jobs, each on its own interval.
 
@@ -448,6 +465,7 @@ def _add_frequent_jobs(scheduler: BackgroundScheduler, app) -> None:
         (send_session_reminders, {"minutes": SESSION_REMINDER_CHECK_FREQUENCY}),
         (flush_redirect_hits, {"minutes": REDIRECT_HITS_FLUSH_MINUTES}),
         (sync_membership_payments, {"hours": 1}),
+        (deliver_gratitude_letters, {"minutes": 5}),
     )
     for func, options in jobs:
         # Passing the function and ``args`` (instead of a ``lambda``) keeps the job's

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * The kudos a member has not seen yet, as toasts under the header, on the right
+ * The kudos and gratitude letters a member has not seen yet (a letter once its
+ * campaign is delivered; its writer unnamed when anonymous), as toasts under the header, on the right
  * (loaded only when `/users/me/` counts some): three at most, newest on top,
  * then "+N autres". Each stays until dismissed (no timeout, WCAG 2.2.1); the
  * focus is never moved. Not shown while an admin views the site as the member.
@@ -29,12 +30,24 @@ onMounted(async () => {
 const shown = computed(() => waiting.value.slice(0, MAX_SHOWN));
 const extra = computed(() => total.value - shown.value.length);
 
-function title(kudos: Schemas["Kudos"]): string {
-  return kudos.message ? `Message de ${kudos.giver.name}` : `${kudos.giver.name} vous a laissé un pouce`;
+type Kudos = Schemas["Kudos"];
+
+/** Who wrote it, or "Quelqu'un" for an anonymous letter. */
+const writer = (kudos: Kudos) => kudos.giver?.name ?? "Quelqu'un";
+
+function title(kudos: Kudos): string {
+  if (kudos.campaign) {
+    return kudos.giver ? `Lettre de ${kudos.giver.name}` : "Une lettre anonyme";
+  }
+  return kudos.message ? `Message de ${writer(kudos)}` : `${writer(kudos)} vous a laissé un pouce`;
 }
 
+/** Where "voir" leads: the letters or the kudos of one's profile. */
+const listLink = (letters: boolean) => `/profil/?onglet=remerciements${letters ? "#lettres" : ""}`;
+const anyLetter = computed(() => waiting.value.some((kudos) => kudos.campaign));
+
 /** Dismissed at once on screen; recorded in the background (best effort). */
-function dismiss(kudos: Schemas["Kudos"]): void {
+function dismiss(kudos: Kudos): void {
   waiting.value = waiting.value.filter((k) => k.id !== kudos.id);
   total.value -= 1;
   apiSend("post", "/kudos/{kudosId}/seen/", { kudosId: kudos.id }).catch((error: unknown) =>
@@ -62,30 +75,49 @@ function dismissAll(): void {
       <li v-for="kudos in shown" :key="kudos.id" class="card bg-base-100 shadow-lg border border-base-300">
         <div class="card-body p-3 gap-1.5">
           <div class="flex items-start gap-2.5">
-            <div class="avatar shrink-0">
+            <div v-if="kudos.giver" class="avatar shrink-0">
               <div class="w-9 rounded-full"><img :src="kudos.giver.avatar" alt="" /></div>
+            </div>
+            <div v-else class="avatar avatar-placeholder shrink-0" aria-hidden="true">
+              <div class="w-9 rounded-full bg-base-300"><i class="ph ph-envelope-simple text-lg"></i></div>
             </div>
             <div class="flex-1 min-w-0">
               <p class="text-sm font-bold">
-                <i class="ph ph-thumbs-up text-primary" aria-hidden="true"></i> {{ title(kudos) }}
+                <i
+                  class="ph text-primary"
+                  :class="kudos.campaign ? 'ph-envelope-simple' : 'ph-thumbs-up'"
+                  aria-hidden="true"
+                ></i>
+                {{ title(kudos) }}
               </p>
-              <p v-if="kudos.game" class="text-xs text-base-content/70 truncate">pour {{ kudos.game.name }}</p>
+              <p v-if="kudos.campaign" class="text-xs text-base-content/70 truncate">
+                {{ kudos.campaign.name }}
+              </p>
+              <p v-else-if="kudos.game" class="text-xs text-base-content/70 truncate">pour {{ kudos.game.name }}</p>
             </div>
             <button
               type="button"
               class="btn btn-ghost btn-sm btn-square"
-              :aria-label="`Fermer le message de ${kudos.giver.name}`"
+              :aria-label="`Fermer le message de ${writer(kudos)}`"
               @click="dismiss(kudos)"
             >
               <i class="ph ph-x" aria-hidden="true"></i>
             </button>
           </div>
-          <p v-if="kudos.message" class="text-sm line-clamp-2 break-words">« {{ kudos.message }} »</p>
+          <!-- A preview: a GIF shown small. -->
+          <!-- eslint-disable vue/no-v-html -- sanitized by the API -->
+          <div
+            v-if="kudos.message_html"
+            class="prose prose-sm max-w-none line-clamp-3 break-words [&_img]:max-h-24 [&_img]:my-1"
+            v-html="kudos.message_html"
+          ></div>
+          <!-- eslint-enable vue/no-v-html -->
+          <RouterLink v-if="kudos.campaign" :to="listLink(true)" class="link text-sm">Lire la lettre</RouterLink>
         </div>
       </li>
     </ul>
     <div class="flex flex-wrap justify-end gap-2">
-      <RouterLink v-if="extra > 0" to="/profil/?onglet=remerciements" class="btn btn-sm shadow">
+      <RouterLink v-if="extra > 0" :to="listLink(anyLetter)" class="btn btn-sm shadow">
         +{{ extra }} autre{{ extra > 1 ? "s" : "" }} : voir les remerciements
       </RouterLink>
       <button v-if="total > 1" type="button" class="btn btn-sm shadow" @click="dismissAll">Tout fermer</button>

@@ -356,6 +356,65 @@ class SpecialEventSchema(Schema):
     active = fields.Boolean(load_default=False)
 
 
+class GratitudeCampaignSchema(Schema):
+    """A gratitude campaign (``POST /gratitude/campaigns/`` full body, ``PATCH`` partial).
+
+    Offset-less dates are Europe/Paris wall clock; their order is the service's check.
+    """
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    name = TrimmedString(required=True, validate=validate.Length(min=1, max=255))
+    emoji = TrimmedString(allow_none=True, load_default=None, validate=validate.Length(max=32))
+    color = fields.Integer(
+        allow_none=True, load_default=None, validate=validate.Range(min=0, max=0xFFFFFF)
+    )
+    intro = fields.String(allow_none=True, load_default=None)
+    opens_at = fields.DateTime(required=True)
+    closes_at = fields.DateTime(required=True)
+    delivers_at = fields.DateTime(required=True)
+    moderated = fields.Boolean(load_default=True)
+    allow_anonymous = fields.Boolean(load_default=True)
+    max_letters = fields.Integer(
+        allow_none=True, load_default=None, strict=True, validate=validate.Range(min=1)
+    )
+
+    @post_load
+    def _utc_dates(self, data, **kwargs):
+        for key in ("opens_at", "closes_at", "delivers_at"):
+            if data.get(key) is not None:
+                data[key] = to_utc(data[key])
+        return data
+
+
+class LetterSchema(Schema):
+    """Body of ``POST /gratitude/campaigns/<id>/letters/`` (the text is the service's check)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    receiver_id = fields.String(required=True, validate=validate.Length(min=1, max=32))
+    message = fields.String(required=True, allow_none=True)
+    anonymous = fields.Boolean(load_default=False)
+
+
+class LetterUpdateSchema(Schema):
+    """Body of ``PATCH /gratitude/letters/<id>/``: the new text, and whether anonymous."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    message = fields.String(required=True, allow_none=True)
+    anonymous = fields.Boolean(load_default=False)
+
+
 class TrophySchema(Schema):
     """A badge definition (``POST /trophies/`` full body, ``PATCH`` partial)."""
 
@@ -801,6 +860,9 @@ player_preferences_schema = PlayerPreferencesSchema()
 kudos_schema = KudosSchema()
 kudos_update_schema = KudosUpdateSchema()
 kudos_report_schema = KudosReportSchema()
+gratitude_campaign_schema = GratitudeCampaignSchema()
+letter_schema = LetterSchema()
+letter_update_schema = LetterUpdateSchema()
 membership_checkout_schema = MembershipCheckoutSchema()
 membership_tier_schema = MembershipTierSchema()
 manual_membership_schema = ManualMembershipSchema()

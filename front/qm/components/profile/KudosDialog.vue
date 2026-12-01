@@ -3,13 +3,16 @@
  * Leave a member a thumbs-up for a game played together, with an optional
  * message; or rewrite the message of one already left (its game stays).
  */
-import { computed, ref, watch } from "vue";
+import { computed, defineAsyncComponent, ref, watch } from "vue";
 
 import { apiSend, type Schemas } from "@shared/api/client";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 import { useAction } from "@shared/composables/useAction";
 
 import { KUDOS_MESSAGE_MAX, kudosError } from "../../members";
+
+// EasyMDE stays out of the profile's chunk: loaded when the dialog opens.
+const MarkdownEditor = defineAsyncComponent(() => import("../forms/MarkdownEditor.vue"));
 
 const props = defineProps<{
   memberId: string;
@@ -77,26 +80,32 @@ async function submit(): Promise<void> {
       <p v-else class="text-sm">
         Pour <strong>{{ editing.game?.name ?? "une partie supprimée" }}</strong>
       </p>
-      <label class="form-control w-full">
-        <span class="label-text font-bold mb-1">
+      <div class="form-control w-full">
+        <span id="kudos-message-label" class="label-text font-bold mb-1">
           Message <span class="font-normal text-base-content/70">(facultatif)</span>
         </span>
-        <textarea
+        <MarkdownEditor
+          v-if="open"
           v-model="message"
-          class="textarea textarea-bordered w-full"
-          rows="4"
-          :maxlength="KUDOS_MESSAGE_MAX"
+          label-id="kudos-message-label"
+          min-height="120px"
           placeholder="Une scène, un moment, un merci…"
-          aria-describedby="kudos-message-help kudos-message-count"
-        ></textarea>
+          gifs
+        />
         <span class="flex justify-between gap-3 mt-1 text-xs text-base-content/70">
           <span id="kudos-message-help">
-            Lu seulement par {{ name }} (et les modérateurs). Texte simple.
+            Lu seulement par {{ name }} (et les modérateurs). Mise en forme et GIF Giphy ou Tenor (bouton GIF : collez
+            le lien de l'image).
             <template v-if="editing">Le message d'origine reste conservé pour la modération.</template>
           </span>
-          <span id="kudos-message-count" class="shrink-0">{{ count }}</span>
+          <span
+            id="kudos-message-count"
+            class="shrink-0"
+            :class="{ 'text-error-accent': message.length > KUDOS_MESSAGE_MAX }"
+            >{{ count }}</span
+          >
         </span>
-      </label>
+      </div>
       <p v-if="failure" role="alert" class="text-sm text-error-accent">{{ failure }}</p>
       <div class="modal-action">
         <button type="button" class="btn" @click="open = false">Annuler</button>

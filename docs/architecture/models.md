@@ -20,7 +20,8 @@ Models define:
 | `User` | A Discord-authenticated user; also keeps their saved searches of the games list and their player preferences (JSONB, read through their services) |
 | `Trophy` | An achievement definition |
 | `UserTrophy` | A trophy awarded to a user |
-| `Kudos` | A table-mate's thumbs-up to a member for a game they played together, maybe with a message, private to its receiver and giver: one per giver, receiver and game; seen, hidden (by a report) and reported dates |
+| `Kudos` | A table-mate's thumbs-up to a member for a game they played together, maybe with a message, private to its receiver and giver: one per giver, receiver and game; seen, hidden (by a report) and reported dates. With a `campaign_id`, a gratitude letter instead: no game, maybe anonymous, approved or rejected dates, one per giver, receiver and campaign |
+| `GratitudeCampaign` | A campaign of gratitude letters: name, emoji, colour, introduction, writing period, delivery time (and when it happened), moderated, anonymous letters allowed, letters per member |
 | `System` | A tabletop RPG system (e.g. D&D 5e, Pathfinder); optionally carries a `description` (Markdown) and/or `reference_url` for its public page |
 | `UserSystemInterest` | A user's declared interest (player or GM) in a system — passive matchmaking, not a registration |
 | `Channel` | A Discord channel category managed by the app |

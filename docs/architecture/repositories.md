@@ -43,6 +43,7 @@ Imported by their path (`from core.repositories.kudos import ...`), not from `co
 
 | Module | Class | Description |
 | --- | --- | --- |
+| `gratitude` | `GratitudeCampaignRepository`, `GratitudeLetterRepository` | Campaigns (listed, open now, due for delivery, by name); letters (a member's in a campaign, delivered to a member, a campaign's by moderation status, counts) and `delivered_to_receiver`, the condition the kudos toasts share |
 | `kudos` | `KudosRepository` | Kudos received and sent (by date, game or the other member's name), given to one member, unseen, counts |
 | `membership` | `MembershipTierRepository`, `MembershipRepository` | A season's open tier; a member's membership, a season's list (paginated, or whole for the export), payments by checkout intent, pending checkouts to sync, the memberships past their season or still holding an old identity, and the eligibility checks (game badge, recent infraction) |
 | `member_purge` | `MemberPurgeRepository` | The inactivity purge's queries: last activity, and every row referring to a member (written on tables, never on loaded users) |

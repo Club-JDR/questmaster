@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING
 
 from config.constants import (
     EMBED_COLOR_RED,
+    GRATITUDE_DELIVERED_TEMPLATE,
     MEMBERSHIP_ROLE_NAME_TEMPLATE,
     MEMBERSHIP_SEASON_END_REMINDER,
     MEMBERSHIP_SEASON_OPEN_TEMPLATE,
@@ -34,7 +35,7 @@ from config.constants import (
 from config.settings import Settings
 from core.exceptions import DiscordAPIError, NotFoundError, ValidationError
 from core.extensions import db
-from core.models import DiscordTask, Game, Membership, MembershipTier
+from core.models import DiscordTask, Game, GratitudeCampaign, Membership, MembershipTier
 from core.models.discord_task import FAILED_TASKS_ALERT_TASK, SETUP_GAME_RESOURCES_TASK
 from core.repositories.base import Pagination
 from core.repositories.discord_task import DiscordTaskRepository
@@ -458,6 +459,45 @@ def _alert_failed_tasks(discord: DiscordService, payload: dict) -> None:
     logger.info(f"Admins alerted about {count} failed Discord task(s)")
 
 
+#: Announces a gratitude campaign's delivery in the members' channel.
+GRATITUDE_DELIVERY_TASK = "announce_gratitude_delivery"
+
+
+def _plural(count: int, word: str) -> str:
+    return f"{count} {word}{'s' if count > 1 else ''}"
+
+
+def _announce_gratitude_delivery(discord: DiscordService, payload: dict) -> None:
+    """Tell the members' channel that a campaign's letters are delivered (no mention)."""
+    from core.repositories.gratitude import GratitudeLetterRepository
+    from core.services.setting import SettingsService
+
+    campaign = db.session.get(GratitudeCampaign, payload["campaign_id"])
+    if campaign is None or campaign.delivered_at is None:
+        logger.info(f"Gratitude campaign {payload['campaign_id']} not delivered; no announcement")
+        return
+    channel_id = SettingsService().get("MEMBERS_CHANNEL_ID")
+    if not channel_id:
+        logger.warning("No members channel configured; gratitude delivery announcement skipped")
+        return
+    letters, members = GratitudeLetterRepository().delivery_counts(campaign.id)
+    if not letters:
+        logger.info(f"Gratitude campaign {campaign.id} delivered no letter; no announcement")
+        return
+    discord.send_message(
+        GRATITUDE_DELIVERED_TEMPLATE.format(
+            emoji=f"{campaign.emoji} " if campaign.emoji else "",
+            name=campaign.name,
+            letters=_plural(letters, "lettre"),
+            members=_plural(members, "membre"),
+            url=f"{Settings.QUESTMASTER_BASE_URL}/profil/?onglet=remerciements",
+        ),
+        channel_id,
+        allowed_mentions={"parse": []},
+    )
+    logger.info(f"Gratitude campaign {campaign.id} delivery announced in channel {channel_id}")
+
+
 #: Executors: ``(discord, payload)``, plus a ``checkpoint`` for the resumable ones.
 TASK_REGISTRY: dict[str, Callable[..., None]] = {
     "grant_game_access": _grant_game_access,
@@ -473,6 +513,7 @@ TASK_REGISTRY: dict[str, Callable[..., None]] = {
     "welcome_member": _welcome_member,
     "revoke_membership_role": _revoke_membership_role,
     "announce_membership_season": _announce_membership_season,
+    GRATITUDE_DELIVERY_TASK: _announce_gratitude_delivery,
     SETUP_GAME_RESOURCES_TASK: _setup_game_resources,
     FAILED_TASKS_ALERT_TASK: _alert_failed_tasks,
 }

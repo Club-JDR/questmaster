@@ -1,7 +1,9 @@
 """Markdown rendering to sanitized HTML, shared by every app.
 
-Two profiles: ``render_markdown`` for member-authored text (game description
-and complement, system pages: strict, no raw HTML, no images), and
+Three profiles: ``render_markdown`` for member-authored text (game description
+and complement, system pages: strict, no raw HTML, no images),
+``render_message_markdown`` for kudos and gratitude letters (the same, plus
+Giphy and Tenor GIFs), and
 ``render_content_markdown`` / ``render_content_with_toc`` for the public
 site's editorial content (admin-authored: sanitized HTML, images, tables).
 
@@ -74,6 +76,62 @@ def render_markdown(text: str | None) -> Markup:
         link_rel=_LINK_REL,
     )
     return Markup(clean)
+
+
+# Kudos and gratitude letters: the member profile, plus images, but only GIFs
+# from Giphy and Tenor over https (nothing stored here, nothing from an unknown
+# host). They load lazily and without a referrer, so these hosts never learn
+# which page of the club shows them.
+_MESSAGE_IMAGE_HOST = re.compile(
+    r"^(media\d*\.giphy\.com|i\.giphy\.com|media\d*\.tenor\.com|c\.tenor\.com)$"
+)
+_MESSAGE_TAGS = _ALLOWED_TAGS | {"img"}
+_MESSAGE_ATTRIBUTES = {**_ALLOWED_ATTRIBUTES, "img": {"src", "alt"}}
+_IMAGE_WITHOUT_SOURCE = re.compile(r"<img(?![^>]*\ssrc=)[^>]*>")
+
+
+def is_message_image(url: str) -> bool:
+    """Whether an image may be shown in a kudos or a letter (a Giphy or Tenor GIF).
+
+    Args:
+        url: The image's address.
+
+    Returns:
+        True for an https address on an allowed host.
+    """
+    match = re.match(r"^https://([^/:?#]+)/", url or "")
+    return bool(match and _MESSAGE_IMAGE_HOST.match(match.group(1).lower()))
+
+
+def _message_attribute(tag: str, attribute: str, value: str) -> str | None:
+    """Drop an image's source from an unknown host (the image is then removed)."""
+    if tag == "img" and attribute == "src" and not is_message_image(value):
+        return None
+    return value
+
+
+def render_message_markdown(text: str | None) -> Markup:
+    """Render a kudos or letter's Markdown: ``render_markdown`` plus Giphy and Tenor GIFs.
+
+    Args:
+        text: Markdown source text, or None/empty.
+
+    Returns:
+        Sanitized HTML, safe to embed unescaped; an image from any other host is
+        removed.
+    """
+    if not text:
+        return Markup("")
+    clean = nh3.clean(
+        _md.render(text),
+        tags=_MESSAGE_TAGS,
+        attributes=_MESSAGE_ATTRIBUTES,
+        attribute_filter=_message_attribute,
+        url_schemes=_ALLOWED_URL_SCHEMES,
+        link_rel=_LINK_REL,
+        set_tag_attribute_values={"img": {"loading": "lazy", "referrerpolicy": "no-referrer"}},
+    )
+    return Markup(_IMAGE_WITHOUT_SOURCE.sub("", clean))
 
 
 # Public site content (pages, news) is written by trusted editors in the

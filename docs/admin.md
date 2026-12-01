@@ -141,6 +141,20 @@ admins' Discord channel. When a giver rewrites or withdraws a kudos, the message
 kept in the **Journaux applicatifs**: search the logger `core.services.kudos` for
 "Kudos {id} rewritten" or "removed".
 
+## Gratitude Letters
+
+**Lettres de gratitude** (`gratitude.manage`) sets campaigns up: name (the heading the
+letters are shown under), colour of the band, writing period, delivery time, and rules
+(moderated, anonymous letters allowed, letters per member: 1 for a Valentine's Day; the
+form offers both models). While a campaign is open, a band under the header leads members
+to its page. In a moderated campaign, only approved letters are delivered: the letters page
+lists them with their writers (named even when anonymous), to approve or reject, all at once
+or one by one; between the end of writing and the delivery, admins have the time. The
+scheduler delivers at the set time (**Distribuer maintenant** does it sooner) and posts it in
+the members' channel. A letter approved later reaches its receiver at once; rejected later,
+it is taken back. Reports and removal are the kudos' ones. Rewritten or withdrawn letters
+are logged under `core.services.gratitude`.
+
 ## Channel Categories
 
 The **Catégories (salons)** section (`/admin/channels/`) manages the Discord **categories**

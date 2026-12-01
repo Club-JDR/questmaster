@@ -68,6 +68,7 @@ const TASK_TYPE_LABELS: Record<string, string> = {
   welcome_member: "Bienvenue à un·e adhérent·e",
   revoke_membership_role: "Retrait du rôle d'adhérent·e",
   announce_membership_season: "Annonce de la saison d'adhésion",
+  announce_gratitude_delivery: "Annonce des lettres de gratitude",
 };
 const EMBED_TYPE_LABELS: Record<string, string> = {
   annonce: "mise à jour de l'annonce",

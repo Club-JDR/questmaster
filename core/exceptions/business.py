@@ -195,6 +195,16 @@ class DuplicateKudosError(QuestMasterError):
         super().__init__(message, **kwargs)
 
 
+class DuplicateLetterError(QuestMasterError):
+    """The writer already wrote this member a letter in this campaign."""
+
+    http_status = 409
+
+    def __init__(self, message: str, **kwargs):
+        kwargs.setdefault("code", "LETTER_ALREADY_WRITTEN")
+        super().__init__(message, **kwargs)
+
+
 class MembershipError(QuestMasterError):
     """Joining cannot go ahead (closed season, already a member, not eligible).
 

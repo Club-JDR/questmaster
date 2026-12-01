@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from config.constants import KUDOS_MESSAGE_MAX_LENGTH
 from core.exceptions import (
     DuplicateKudosError,
     NotFoundError,
@@ -103,7 +104,7 @@ class TestGive:
     def test_refuses_a_message_too_long(self, service, table):
         gm, alice, _, game = table
         with pytest.raises(ValidationError) as error:
-            service.give(alice.id, gm.id, game.id, "x" * 281)
+            service.give(alice.id, gm.id, game.id, "x" * (KUDOS_MESSAGE_MAX_LENGTH + 1))
         assert error.value.code == "MESSAGE_TOO_LONG"
 
 

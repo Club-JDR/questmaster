@@ -15,7 +15,8 @@ import { useAction } from "@shared/composables/useAction";
 import { type KudosSort, kudosError, memberPath } from "../../members";
 import KudosDialog from "./KudosDialog.vue";
 
-type Kudos = Schemas["Kudos"];
+/** These lists hold kudos only (the letters are listed apart): their giver is always known. */
+type Kudos = Schemas["Kudos"] & { giver: Schemas["PublicUser"] };
 
 const props = defineProps<{
   mode: "received" | "sent";
@@ -52,7 +53,8 @@ async function loadPage(page: number): Promise<void> {
       props.mode === "sent"
         ? await apiGet("/users/me/kudos/sent/", {}, query)
         : await apiGet("/users/{userId}/kudos/", { userId: props.memberId }, query);
-    items.value = page === 1 ? result.items : [...items.value, ...result.items];
+    const loaded = result.items as Kudos[];
+    items.value = page === 1 ? loaded : [...items.value, ...loaded];
     total.value = result.total;
   } catch {
     loadFailed.value = true;
@@ -206,7 +208,13 @@ const empty = computed(() => {
             <p v-if="kudos.reported && own" class="text-sm text-base-content/70">
               Message signalé aux admins : il ne vous est plus affiché.
             </p>
-            <p v-else-if="kudos.message" class="whitespace-pre-line break-words">{{ kudos.message }}</p>
+            <!-- eslint-disable vue/no-v-html -- sanitized by the API -->
+            <div
+              v-else-if="kudos.message_html"
+              class="prose prose-sm max-w-none break-words"
+              v-html="kudos.message_html"
+            ></div>
+            <!-- eslint-enable vue/no-v-html -->
             <p v-else class="text-sm text-base-content/70">Un pouce, sans message.</p>
           </div>
           <div class="flex flex-wrap gap-1 shrink-0 justify-end">
