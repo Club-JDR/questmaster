@@ -1,6 +1,7 @@
 """Tests for `config.settings`."""
 
 import os
+from pathlib import Path
 
 import pytest
 
@@ -84,6 +85,24 @@ class TestCheckRequiredEnvVars:
 
         for name in REQUIRED_ENV_VARS:
             assert name in str(exc_info.value)
+
+
+class TestDeployEnvSpec:
+    """`deploy/env.spec`, which `deploy/deploy.sh` checks the production .env against."""
+
+    # Set by docker-compose.yml itself, never by the production .env.
+    SET_BY_COMPOSE = {"POSTGRES_HOST", "REDIS_HOST", "MEDIA_ROOT", "TAG"}
+
+    @staticmethod
+    def required_in_spec() -> set[str]:
+        spec = Path(__file__).resolve().parents[1] / "deploy" / "env.spec"
+        rules = (line.split()[0] for line in spec.read_text().splitlines() if line.strip())
+        return {rule for rule in rules if rule[0] not in "#?!"}
+
+    def test_requires_what_the_app_requires(self):
+        missing = set(REQUIRED_ENV_VARS) - self.SET_BY_COMPOSE - self.required_in_spec()
+
+        assert not missing, f"add to deploy/env.spec: {sorted(missing)}"
 
 
 class TestEngineOptions:

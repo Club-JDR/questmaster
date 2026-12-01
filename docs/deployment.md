@@ -1,10 +1,34 @@
 # Deployment
 
-`TAG=<version> docker compose up -d` starts the production stack from the released images,
-`docker-compose.yml` alone (without the local `COMPOSE_FILE` of
-[Getting Started](getting-started.md#local-development-recommended)). One container per role,
-all on one version tag. A release's one-off steps (data transfer, cut-over) belong in its
-runbook, not here.
+The production stack runs the released images from `docker-compose.yml` alone (without the local
+`COMPOSE_FILE` of [Getting Started](getting-started.md#local-development-recommended)): one
+container per role, all on the version tag that `.env` names (`TAG=v2.0.1`). Without `TAG`,
+Compose takes `latest`, which moves with every merge into `main`. `deploy/deploy.sh` goes from one
+tag to the next ([Deploying a release](#deploying-a-release)). A release's one-off steps (data
+transfer, cut-over) belong in its runbook, not here.
+
+## Deploying a release
+
+The stack's folder on the host is a git clone of the repository, with no local change to its
+tracked files: the compose file, the reference vhosts and this script come from the tag deployed.
+
+```sh
+deploy/deploy.sh --prepare v2.0.1    # any time before: checks .env, pulls the images, stops nothing
+deploy/deploy.sh v2.0.1              # the deploy, about a minute of maintenance page
+deploy/deploy.sh --rollback ~/deploys/20270115-210000-v2.0.1   # the folder the deploy printed
+```
+
+A deploy fetches the tags, checks `.env` against the tag's `deploy/env.spec` and pulls the images,
+then stops the application containers, saves the database, `.env`, the commit and the running
+version under `~/deploys/` (`QM_DEPLOY_DIR`; the last 3 are kept), checks the tag out, writes
+`TAG` in `.env`, starts `back` alone (the migrations) and then the rest, and checks that
+`/api/v1/health/` answers the new version. A failure says what it leaves and how to undo it.
+`--rollback` restores that database (what was written since is lost), commit and `.env`.
+
+`deploy/env.spec` lists what `.env` must hold (a deploy stops without it), should hold (a
+warning) and must not hold; a variable the app cannot start without goes there in the same
+change (`tests/test_config.py` checks it against `REQUIRED_ENV_VARS`). `--prepare --env FILE`
+checks a `.env` being written for the next version before it replaces the current one.
 
 ## Topology
 
