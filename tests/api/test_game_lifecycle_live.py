@@ -189,14 +189,14 @@ Quelques années plus tard, Jackson Elias, un reporter spécialisé dans les cul
     _assert_discord_cleaned(slug, discord_session)
 
     # The badges and the leaderboard are Vue front pages now (e2e/, Playwright): check the badges archiving awarded, by API.
-    response = api_client.get(f"/api/v1/users/{regular_user.id}/badges/", headers=user)
+    response = api_client.get(f"/api/v1/users/{regular_user.id}/profile/", headers=user)
     assert response.status_code == 200
-    assert "Badge Campagne" in {badge["name"] for badge in response.get_json()}
+    assert "Badge Campagne" in {badge["name"] for badge in response.get_json()["badges"]}
 
     # Someone else's badges
-    response = api_client.get(f"/api/v1/users/{admin_user.id}/badges/", headers=user)
+    response = api_client.get(f"/api/v1/users/{admin_user.id}/profile/", headers=user)
     assert response.status_code == 200
-    assert "Badge Campagne GM" in {badge["name"] for badge in response.get_json()}
+    assert "Badge Campagne GM" in {badge["name"] for badge in response.get_json()["badges"]}
 
 
 def test_e2e_scenario_2(
