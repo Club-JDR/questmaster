@@ -121,6 +121,16 @@ export const STATUS_LABELS: Record<OwnMembership["status"], string> = {
 };
 
 /**
+ * A price as the admin types it back (the inverse of `parsePrice`).
+ *
+ * @param cents - Amount in cents.
+ * @returns E.g. « 15,00 ».
+ */
+export function priceInput(cents: number): string {
+  return (cents / 100).toFixed(2).replace(".", ",");
+}
+
+/**
  * Read a price typed in euros (« 15 », « 15,50 »).
  *
  * @param typed - What the admin typed.

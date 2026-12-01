@@ -28,6 +28,55 @@ export function formatCardDate(iso: string): string {
   return `${parts.weekday} ${parts.day}/${parts.month} · ${parts.hour}h${parts.minute}`;
 }
 
+/** French dates in the club's time zone, by how much of the date they show. */
+const dateFormats = {
+  dayMonth: new Intl.DateTimeFormat("fr-FR", { timeZone: CLUB_TIME_ZONE, day: "numeric", month: "long" }),
+  long: new Intl.DateTimeFormat("fr-FR", {
+    timeZone: CLUB_TIME_ZONE,
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }),
+  short: new Intl.DateTimeFormat("fr-FR", {
+    timeZone: CLUB_TIME_ZONE,
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }),
+  numeric: new Intl.DateTimeFormat("fr-FR", {
+    timeZone: CLUB_TIME_ZONE,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }),
+  monthYear: new Intl.DateTimeFormat("fr-FR", { timeZone: CLUB_TIME_ZONE, month: "long", year: "numeric" }),
+  dayAndTime: new Intl.DateTimeFormat("fr-FR", {
+    timeZone: CLUB_TIME_ZONE,
+    day: "numeric",
+    month: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+  }),
+};
+
+/** An instant, or a calendar date (`YYYY-MM-DD`, read at noon so no time zone moves its day). */
+function toDate(value: string): Date {
+  return new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00Z` : value);
+}
+
+/**
+ * A date as French words, in the club's time zone.
+ *
+ * @param value - An ISO 8601 instant or calendar date.
+ * @param style - `dayMonth` « 24 décembre », `long` « 24 décembre 2027 », `short`
+ *   « 24 déc. 2027 », `numeric` « 24/12/2027 », `monthYear` « décembre 2027 »,
+ *   `dayAndTime` « 24 décembre à 18:00 ».
+ * @returns The formatted date.
+ */
+export function formatDate(value: string, style: keyof typeof dateFormats = "long"): string {
+  return dateFormats[style].format(toDate(value));
+}
+
 /**
  * A Discord colour as CSS.
  *

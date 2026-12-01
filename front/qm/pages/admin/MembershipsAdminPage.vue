@@ -14,6 +14,7 @@ import ModalDialog from "@shared/components/ModalDialog.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
+import { formatDate } from "@shared/format";
 
 import { ADMIN_PAGE_SIZE, adminError, useListQuery, type ActionStatus } from "../../admin/lists";
 import { canOpen } from "../../admin/sections";
@@ -22,7 +23,14 @@ import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminPager from "../../components/admin/AdminPager.vue";
 import MembershipMemberDialog from "../../components/admin/MembershipMemberDialog.vue";
 import JoinSteps from "../../components/membership/JoinSteps.vue";
-import { PAYMENT_METHOD_LABELS, STATUS_LABELS, formatPrice, parsePrice, type OwnMembership } from "../../membership";
+import {
+  PAYMENT_METHOD_LABELS,
+  STATUS_LABELS,
+  formatPrice,
+  parsePrice,
+  priceInput,
+  type OwnMembership,
+} from "../../membership";
 
 type Status = OwnMembership["status"];
 
@@ -86,7 +94,7 @@ async function duplicate(tier: Schemas["MembershipTier"]): Promise<void> {
   while (taken.has(next)) next += 1;
   newTier.value = {
     season: next,
-    price: (tier.price_cents / 100).toFixed(2).replace(".", ","),
+    price: priceInput(tier.price_cents),
     label: tier.label,
     description: tier.description,
     rules_url: tier.rules_url,
@@ -216,7 +224,7 @@ async function memberSaved(message: string): Promise<void> {
 }
 
 function shortDate(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleDateString("fr-FR") : "—";
+  return iso ? formatDate(iso, "numeric") : "—";
 }
 </script>
 

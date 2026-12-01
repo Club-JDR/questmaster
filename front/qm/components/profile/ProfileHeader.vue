@@ -7,6 +7,7 @@
 import { computed } from "vue";
 
 import type { Schemas } from "@shared/api/client";
+import { formatDate } from "@shared/format";
 
 type Profile = Schemas["MemberProfile"];
 
@@ -17,13 +18,7 @@ const emit = defineEmits<{
   withdraw: [kudos: Schemas["Kudos"]];
 }>();
 
-const MONTH_YEAR = new Intl.DateTimeFormat("fr-FR", {
-  month: "long",
-  year: "numeric",
-  timeZone: "Europe/Paris",
-});
-
-const since = computed(() => (props.profile.since ? MONTH_YEAR.format(new Date(props.profile.since)) : null));
+const since = computed(() => (props.profile.since ? formatDate(props.profile.since, "monthYear") : null));
 const currentGames = computed(() => props.profile.games.player.length + props.profile.games.gm.length);
 const tiles = computed(() => [
   { icon: "ph-dice-five", value: currentGames.value, label: "Annonces en cours" },

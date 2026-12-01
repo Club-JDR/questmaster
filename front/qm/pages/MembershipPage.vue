@@ -11,6 +11,7 @@ import { apiGet } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import SkeletonForm from "@shared/components/SkeletonForm.vue";
 import { useResource } from "@shared/composables/useResource";
+import { formatDate } from "@shared/format";
 
 import JoinSteps from "../components/membership/JoinSteps.vue";
 import { REASON_TEXT, STATUS_TEXT } from "../membership";
@@ -21,7 +22,7 @@ const overview = useResource(() => apiGet("/memberships/me/", {}));
 const active = computed(() => overview.data.value?.membership?.status === "active");
 const expiresOn = computed(() => {
   const iso = overview.data.value?.membership?.expires_on;
-  return iso ? new Date(`${iso}T12:00:00`).toLocaleDateString("fr-FR", { dateStyle: "long" }) : null;
+  return iso ? formatDate(iso, "long") : null;
 });
 const failedReturn = computed(() => route.query.erreur === "1");
 </script>

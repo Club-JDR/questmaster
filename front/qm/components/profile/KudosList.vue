@@ -11,6 +11,7 @@ import { RouterLink } from "vue-router";
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 import { useAction } from "@shared/composables/useAction";
+import { formatDate } from "@shared/format";
 
 import { type KudosSort, kudosError, memberPath } from "../../members";
 import KudosDialog from "./KudosDialog.vue";
@@ -31,13 +32,7 @@ const props = defineProps<{
 const emit = defineEmits<{ changed: [message: string] }>();
 
 const PAGE_SIZE = 20;
-const DAY = new Intl.DateTimeFormat("fr-FR", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "Europe/Paris",
-});
-const day = (iso: string) => DAY.format(new Date(iso));
+const day = (iso: string) => formatDate(iso, "short");
 
 const items = ref<Kudos[]>([]);
 const total = ref(0);

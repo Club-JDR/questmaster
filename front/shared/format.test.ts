@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { formatCardDate, formatLogTime, fromParisInput, hexColor, textColorOn, toParisInput } from "./format";
+import {
+  formatCardDate,
+  formatDate,
+  formatLogTime,
+  fromParisInput,
+  hexColor,
+  textColorOn,
+  toParisInput,
+} from "./format";
 
 describe("formatCardDate", () => {
   it("shows the club's wall-clock time with a French day name", () => {
@@ -41,5 +49,23 @@ describe("Paris wall-clock times", () => {
 
   it("shows a log time to the second", () => {
     expect(formatLogTime("2026-12-05T20:30:07+00:00")).toBe("2026-12-05 21:30:07");
+  });
+});
+
+describe("formatDate", () => {
+  // 23:30 UTC on 31 December is already 1 January in Paris.
+  const newYear = "2026-12-31T23:30:00+00:00";
+
+  it("words an instant in the club's time zone, whatever the browser's", () => {
+    expect(formatDate(newYear)).toBe("1 janvier 2027");
+    expect(formatDate(newYear, "dayMonth")).toBe("1 janvier");
+    expect(formatDate(newYear, "short")).toBe("1 janv. 2027");
+    expect(formatDate(newYear, "numeric")).toBe("01/01/2027");
+    expect(formatDate(newYear, "monthYear")).toBe("janvier 2027");
+    expect(formatDate(newYear, "dayAndTime")).toBe("1 janvier à 00:30");
+  });
+
+  it("keeps a calendar date's own day", () => {
+    expect(formatDate("2027-01-31")).toBe("31 janvier 2027");
   });
 });

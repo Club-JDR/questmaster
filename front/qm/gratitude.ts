@@ -6,6 +6,7 @@
  */
 
 import type { Schemas } from "@shared/api/client";
+import { formatDate } from "@shared/format";
 
 import { actionError } from "./gameDetails";
 
@@ -17,24 +18,10 @@ export type LetterStatus = Letter["status"];
 export const LETTER_MAX = 2000;
 export const INTRO_MAX = 2000;
 
-const DAY = new Intl.DateTimeFormat("fr-FR", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "Europe/Paris",
-});
-const DAY_TIME = new Intl.DateTimeFormat("fr-FR", {
-  day: "numeric",
-  month: "long",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "Europe/Paris",
-});
-
 /** "24 décembre 2027". */
-export const longDay = (iso: string) => DAY.format(new Date(iso));
+export const longDay = (iso: string) => formatDate(iso, "long");
 /** "24 décembre à 18:00". */
-export const dayAndTime = (iso: string) => DAY_TIME.format(new Date(iso));
+export const dayAndTime = (iso: string) => formatDate(iso, "dayAndTime");
 
 export const CAMPAIGN_STATUS_LABELS: Record<CampaignStatus, string> = {
   upcoming: "À venir",

@@ -9,12 +9,12 @@ import { computed } from "vue";
 import { RouterLink } from "vue-router";
 
 import { useSession } from "@shared/composables/useSession";
+import { formatDate } from "@shared/format";
 
 import { eventColors } from "../eventColors";
 import { useSpecialEvents } from "../searchChoices";
 
-const DAY = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Europe/Paris" });
-const day = (iso: string) => DAY.format(new Date(iso));
+const day = (iso: string) => formatDate(iso, "dayMonth");
 
 const { active } = useSpecialEvents();
 const { session } = useSession();
