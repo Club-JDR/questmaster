@@ -759,7 +759,7 @@ html {
   align-items: center;
   justify-content: center;
   gap: 24px 40px;
-  padding: 14vh 16px;
+  padding-block: 14vh;
 }
 
 .sceau {
@@ -771,9 +771,9 @@ html {
 .encart {
   display: flex;
   flex-direction: column;
+  flex: 1 1 min(100%, 420px);
   gap: 14px;
-  width: 100%;
-  max-width: 480px;
+  min-width: 0;
   padding: clamp(22px, 4vw, 34px);
   border-radius: 10px;
   background: color-mix(in oklab, var(--cj-nuit) 90%, transparent);
@@ -787,6 +787,7 @@ html {
 }
 
 .encart p {
+  max-width: 70ch;
   color: var(--doux);
 }
 

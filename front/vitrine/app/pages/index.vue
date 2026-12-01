@@ -36,8 +36,8 @@ function openGames(count: number): string {
           <p class="badge badge-primary etiquette">Association de jeu de rôle</p>
           <h1 id="heros-titre">Des histoires à vivre, <em>ensemble.</em></h1>
           <p class="heros-intro">
-            Le Club JDR rassemble des rôlistes de tous horizons autour de parties en one-shot et
-            en campagne, de la fantasy médiévale à la science-fiction.
+            Le Club JDR rassemble des rôlistes francophones de tous horizons qui jouent en ligne, sur Discord : one-shots et campagnes, de la fantasy
+            médiévale à la science-fiction, débutants ou confirmés.
           </p>
           <div class="actions">
             <a class="btn btn-orange" href="#parties">Voir les prochaines parties</a>
@@ -107,8 +107,7 @@ function openGames(count: number): string {
       <div class="card panneau panneau-large">
         <h2 id="club-titre">Le club en bref</h2>
         <p>
-          Une association de passionné·es qui fait vivre le jeu de rôle toute l'année : des tables
-          pour découvrir, d'autres pour s'investir sur la durée.
+          Toute l’année, des passionné·es se retrouvent en ligne autour du jeu de rôle pour partager de belles aventures, que ce soit le temps d’une découverte ou d’une grande histoire à vivre ensemble.
         </p>
         <div class="piliers">
           <div class="pilier">
@@ -121,13 +120,13 @@ function openGames(count: number): string {
               stroke-linecap="round"
               stroke-linejoin="round"
             >
-              <path d="M12 2l9 5v10l-9 5-9-5V7z" />
-              <path d="M12 2v20M3 7l9 5 9-5" />
+              <path d="M4 5h16v11H9l-5 4z" />
             </svg>
-            <h3>One-shots et campagnes</h3>
+            <h3>Une communauté sur Discord</h3>
             <p>
-              Une soirée ou plusieurs mois : choisissez votre format, de l'enquête horrifique à
-              l'épopée fantastique.
+              Tout se passe sur notre serveur Discord : on y lance les parties, on y discute de
+              nos dernières aventures, on s'y donne des conseils et on y prépare les prochaines
+              séances. Passez dire bonjour, l'ambiance est détendue !
             </p>
           </div>
           <div class="pilier">
@@ -144,8 +143,9 @@ function openGames(count: number): string {
             </svg>
             <h3>Débutant·es bienvenu·es</h3>
             <p>
-              Jamais joué ? Des tables d'initiation et des MJ prêt·es à vous accompagner pour
-              votre première aventure.
+              Jamais joué ? Aucun souci : des tables de découverte vous attendent, avec des
+              meneur·euses de jeu qui vous expliquent les règles au fil de la partie. Pas besoin
+              de matériel ni de connaissances, juste l'envie de jouer. En plus tout est gratuit !
             </p>
           </div>
           <div class="pilier">
@@ -158,12 +158,12 @@ function openGames(count: number): string {
               stroke-linecap="round"
               stroke-linejoin="round"
             >
-              <path d="M4 5h16v11H9l-5 4z" />
+              <path d="M12 2l9 5v10l-9 5-9-5V7z" />
+              <path d="M12 2v20M3 7l9 5 9-5" />
             </svg>
-            <h3>Une communauté sur Discord</h3>
+            <h3>One-shots et campagnes</h3>
             <p>
-              Annonces, discussions entre joueur·euses et organisation des séances : tout se passe
-              sur notre serveur.
+              Une histoire à vivre le temps d’une soirée (un *one-shot*) ou une grande aventure à partager sur plusieurs mois (une *campagne*) : à vous de choisir ! Enquête horrifique, épopée fantastique, science-fiction… Il y a mille univers à explorer et autant d’histoires à raconter ensemble.
             </p>
           </div>
         </div>
@@ -240,7 +240,10 @@ function openGames(count: number): string {
         <p v-else class="vide">
           Aucune partie ouverte pour le moment : les prochaines annonces arrivent sur QuestMaster.
         </p>
-        <p class="note">Inscription sur QuestMaster avec votre compte Discord.</p>
+        <p class="note">
+          Pour vous inscrire, rejoignez le serveur Discord, puis connectez-vous à QuestMaster avec
+          le même compte Discord.
+        </p>
       </section>
 
       <section id="actualites" class="card panneau" aria-labelledby="actus-titre">
@@ -253,22 +256,30 @@ function openGames(count: number): string {
       </section>
     </div>
 
-    <section v-if="membership" id="adherer" class="adhesion" aria-labelledby="adherer-titre">
+    <section v-if="membership" id="adherer" class="conteneur adhesion" aria-labelledby="adherer-titre">
       <img class="sceau" src="/img/sceau-480.webp" alt="" width="220" height="220" />
       <div class="encart">
         <h2 id="adherer-titre">Adhérez au Club JDR</h2>
         <p>
-          L'adhésion fait vivre l'association : elle donne une voix à l'assemblée générale et
-          soutient les parties et les événements du club.
+          Adhérer, c’est aussi faire vivre l’association et contribuer à cette belle aventure collective ! Votre adhésion vous donne le droit de vote à l’assemblée générale et nous aide à faire tourner le club au quotidien, à prendre soin de nos outils en ligne et à organiser des événements pour nous retrouver autour de notre passion commune.
         </p>
         <p>
-          Les adhésions {{ membership.season }} sont ouvertes : <strong>{{ price(membership.price_cents) }}</strong>,
-          jusqu'au 31 décembre {{ membership.season }}. Elles se font en ligne sur QuestMaster, avec
-          votre compte Discord, et sont ouvertes aux membres qui ont déjà joué sur notre serveur.
+          Les adhésions {{ membership.season }} sont ouvertes :
+          <strong>{{ price(membership.price_cents) }}</strong>, valable jusqu'au 31 décembre
+          {{ membership.season }}. L'adhésion se fait en ligne sur QuestMaster, avec votre compte
+          Discord, et s'adresse aux membres qui ont déjà joué sur notre serveur.
+        </p>
+        <p>
+          Nous travaillons en partenariat avec
+          <a class="link" href="https://www.helloasso.com/associations/club-jdr">HelloAsso</a>,
+          la plateforme de paiement des associations, qui gère le paiement des cotisations et le
+          versement des dons.
         </p>
         <div class="actions">
           <a class="btn btn-orange" :href="membership.join_url">Adhérer pour {{ membership.season }}</a>
-          <a v-if="layout.discord_url" class="link" :href="layout.discord_url">Une question ? Discord</a>
+          <a v-if="layout.discord_url" class="link" :href="layout.discord_url"
+            >Une question ? Écrivez-nous sur Discord</a
+          >
         </div>
       </div>
     </section>
