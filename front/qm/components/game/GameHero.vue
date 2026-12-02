@@ -161,13 +161,13 @@ const gmLines = computed(() => systemStatsLines(props.game.system_stats.gm));
 
           <div class="w-px h-4 bg-white/20 hidden sm:block" aria-hidden="true"></div>
 
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <i class="ph ph-calendar-dots text-white/70 shrink-0" aria-hidden="true"></i>
             <span class="font-semibold text-white"
               >{{ formatCardDate(game.date) }} · {{ game.length }}×{{ game.session_length }}h</span
             >
-            <span v-if="frequency" class="text-white/80 italic hidden sm:inline"
-              >· {{ frequency }}</span
+            <span v-if="frequency" class="text-white/80 italic"
+              ><span class="hidden sm:inline" aria-hidden="true">· </span>{{ frequency }}</span
             >
           </div>
 
