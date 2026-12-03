@@ -139,10 +139,13 @@ test.describe("anonymous visitor", () => {
     await expect(card(page, game.slug)).toBeVisible();
   });
 
-  test("follows a system's link to its games, in the app", async ({ page }) => {
+  test("shows a system's open games on its page and links to the search", async ({ page }) => {
     const { system, openGame } = seed();
     await page.goto(`/systemes/${system.id}/`);
-    await page.getByRole("link", { name: "Voir les annonces pour ce système" }).click();
+    await expect(card(page, openGame.slug)).toBeVisible();
+    // "Voir les N annonces ouvertes" past the few shown, as with the seeded games.
+    const search = /^(Voir les \d+ annonces ouvertes|Rechercher les annonces de ce système)$/;
+    await page.getByRole("link", { name: search }).click();
 
     await expect(page).toHaveURL(`/annonces/?system=${system.id}`);
     const heading = page.getByRole("heading", { level: 1, name: "Annonces" });

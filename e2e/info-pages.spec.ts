@@ -21,7 +21,7 @@ test.describe("anonymous visitor", () => {
     await expect(page.getByRole("heading", { level: 1, name: system.name })).toBeVisible();
     await expect(page).toHaveTitle(`QuestMaster - ${system.name}`);
     // The GM of the seeded game ran it; anonymous visitors are invited to log in.
-    await expect(page.getByText(gm.name)).toBeVisible();
+    await expect(page.getByRole("region", { name: "MJ qui l'ont fait tourner" })).toContainText(gm.name);
     await expect(page.getByRole("link", { name: "Connectez-vous" })).toHaveAttribute(
       "href",
       `/api/v1/auth/discord/login/?next=${encodeURIComponent(`/systemes/${system.id}/`)}`,

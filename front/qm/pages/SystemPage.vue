@@ -2,7 +2,8 @@
 /**
  * A system's public page (`/systemes/<id>/`): its description, then who ran it
  * and who wants to play or run it (purely informational matchmaking: no
- * contact feature). Members declare their own interest from here.
+ * contact feature). Members declare their own interest from here. Its open
+ * games come first, a few of them, with a link to the full search.
  */
 import { computed, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
@@ -12,9 +13,10 @@ import { pageTitle } from "@shared/a11y";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useAction } from "@shared/composables/useAction";
 import { loginUrl, useSession } from "@shared/composables/useSession";
-import { useResource } from "@shared/composables/useResource";
+import { isLoadError, useResource } from "@shared/composables/useResource";
 
 import StaleToast from "../components/StaleToast.vue";
+import GameCardGrid from "../components/games/GameCardGrid.vue";
 import { memberPath } from "../members";
 
 type Role = "player" | "gm";
@@ -33,7 +35,23 @@ const page = useResource(
   },
   { immediate: false, key: () => `system ${systemId.value}` },
 );
-watch(systemId, () => void page.load(), { immediate: true });
+/** How many open games the page shows: one row on wide screens, the rest is in the search. */
+const OPEN_GAMES_SHOWN = 4;
+
+// Apart from the page: the system still shows if its games fail to load.
+const openGames = useResource(
+  () =>
+    apiGet("/games/", {}, { status: ["open"], system_id: systemId.value, per_page: OPEN_GAMES_SHOWN }),
+  { immediate: false, key: () => `system games ${systemId.value}` },
+);
+watch(
+  systemId,
+  () => {
+    void page.load();
+    void openGames.load();
+  },
+  { immediate: true },
+);
 watch(
   page.data,
   (data) => {
@@ -88,10 +106,14 @@ async function toggleInterest(role: Role): Promise<void> {
 }
 
 const searchUrl = computed(() => `/annonces/?system=${systemId.value}`);
+const searchLabel = computed(() => {
+  const total = openGames.data.value?.total ?? 0;
+  return total > OPEN_GAMES_SHOWN ? `Voir les ${total} annonces ouvertes` : "Rechercher les annonces de ce système";
+});
 </script>
 
 <template>
-  <div class="max-w-4xl mx-auto space-y-4">
+  <div class="max-w-6xl mx-auto space-y-4">
     <!-- While loading, the skeleton draws the name where it will be: the heading stays for screen readers.
          An error has its own. -->
     <h1 v-if="page.state.value === 'loading'" class="sr-only">Système</h1>
@@ -131,9 +153,6 @@ const searchUrl = computed(() => `/annonces/?system=${systemId.value}`);
             </div>
             <div class="min-w-0">
               <h1 class="text-2xl font-black">{{ page.data.value.system.name }}</h1>
-              <RouterLink :to="searchUrl" class="link link-primary text-sm">
-                Voir les annonces pour ce système
-              </RouterLink>
             </div>
           </div>
 
@@ -167,6 +186,29 @@ const searchUrl = computed(() => `/annonces/?system=${systemId.value}`);
           </p>
         </div>
       </div>
+
+      <section class="card bg-base-100" aria-labelledby="open-games-heading">
+        <div class="card-body p-4 sm:p-6">
+          <h2 id="open-games-heading" class="card-title text-xl font-black">
+            <i class="ph ph-megaphone" aria-hidden="true"></i> Annonces ouvertes
+          </h2>
+          <LoadStatus
+            v-if="isLoadError(openGames.state.value)"
+            state="failed"
+            failed="Impossible de charger les annonces de ce système."
+            :retry="openGames.load"
+          />
+          <p v-else-if="openGames.data.value?.items.length === 0" class="text-base-content/70 py-4">
+            Aucune annonce ouverte pour ce système en ce moment.
+          </p>
+          <GameCardGrid v-else :games="openGames.data.value?.items ?? null" :skeletons="OPEN_GAMES_SHOWN" />
+          <p class="text-right mt-2">
+            <RouterLink :to="searchUrl" class="link link-primary text-sm">
+              {{ searchLabel }} <i class="ph ph-arrow-right" aria-hidden="true"></i>
+            </RouterLink>
+          </p>
+        </div>
+      </section>
 
       <section
         v-if="session.status === 'authenticated'"
@@ -243,6 +285,6 @@ const searchUrl = computed(() => `/annonces/?system=${systemId.value}`);
         </section>
       </div>
     </template>
-    <StaleToast :stale="page.stale.value" />
+    <StaleToast :stale="page.stale.value || openGames.stale.value" />
   </div>
 </template>
