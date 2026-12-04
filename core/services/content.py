@@ -3,7 +3,7 @@
 The QuestMaster admin writes content through this service; the public site
 (Nuxt, ``front/vitrine/``) reads it through the anonymous ``/api/v1/public/``.
 Navigation, sitemap and redirections are cached in Redis and invalidated on
-every write.
+every write, which also has the site drop its cached pages.
 """
 
 import logging
@@ -37,6 +37,7 @@ from core.repositories.post import PostRepository
 from core.repositories.redirect import RedirectRepository
 from core.services.media import MediaService
 from core.services.redirect_hits import RedirectHitService
+from core.services.showcase import ShowcaseService
 from core.utils.logger import sanitize_log_value
 from core.utils.timezone import now_utc
 
@@ -181,9 +182,10 @@ class ContentService:
         cache.delete_many(*CONTENT_CACHE_KEYS)
 
     def _commit(self) -> None:
-        """Commit the transaction and invalidate the public site's cache."""
+        """Commit the transaction and invalidate the public site's cache and pages."""
         db.session.commit()
         self.clear_cache()
+        ShowcaseService.purge_site_pages()
 
     # ------------------------------------------------------------------
     # Public read side (/api/v1/public/)

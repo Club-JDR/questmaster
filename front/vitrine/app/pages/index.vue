@@ -10,8 +10,7 @@ useSiteSeo({});
 
 const qm = computed(() => layout.value.questmaster_url);
 const membership = computed(() => layout.value.membership);
-const price = (cents: number) =>
-  new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(cents / 100);
+const followLink = useProseLinks();
 
 /** Above this, the figures alone: one mark per seat would not fit. */
 const GAUGE_MAX_SEATS = 12;
@@ -264,21 +263,9 @@ function openGames(count: number): string {
       <img class="sceau" src="/img/sceau-480.webp" alt="" width="220" height="220" />
       <div class="encart">
         <h2 id="adherer-titre">Adhérez au Club JDR</h2>
-        <p>
-          Adhérer, c’est aussi faire vivre l’association et contribuer à cette belle aventure collective ! Votre adhésion vous donne le droit de vote à l’assemblée générale et nous aide à faire tourner le club au quotidien, à prendre soin de nos outils en ligne et à organiser des événements pour nous retrouver autour de notre passion commune.
-        </p>
-        <p>
-          Les adhésions {{ membership.season }} sont ouvertes :
-          <strong>{{ price(membership.price_cents) }}</strong>, valable jusqu'au 31 décembre
-          {{ membership.season }}. L'adhésion se fait en ligne sur QuestMaster, avec votre compte
-          Discord, et s'adresse aux membres qui ont déjà joué sur notre serveur.
-        </p>
-        <p>
-          Nous travaillons en partenariat avec
-          <a class="link" href="https://www.helloasso.com/associations/club-jdr">HelloAsso</a>,
-          la plateforme de paiement des associations, qui gère le paiement des cotisations et le
-          versement des dons.
-        </p>
+        <!-- The tier's text, written in QuestMaster's membership admin. -->
+        <!-- eslint-disable-next-line vue/no-v-html -- sanitized by the API -->
+        <div class="encart-texte" @click="followLink" v-html="membership.text_html" />
         <div class="actions">
           <a class="btn btn-orange" :href="membership.join_url">Adhérer pour {{ membership.season }}</a>
           <a v-if="layout.discord_url" class="link" :href="layout.discord_url"

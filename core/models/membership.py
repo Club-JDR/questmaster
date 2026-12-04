@@ -23,6 +23,8 @@ class MembershipTier(db.Model, SerializableMixin):
         price_cents: Price in euro cents.
         description: What membership gives (Markdown), shown before paying.
         rules_url: The internal rules the member accepts (their Discord post), if any.
+        site_text: The public site's home page « Adhérez » text (Markdown, with
+            ``{saison}`` and ``{prix}``), or None for the default one.
         is_active: Whether members may join with it now.
         discord_role_id: The season's « Adhérent·es <season> » role, created by the bot.
         created_at: When it was created.
@@ -39,6 +41,7 @@ class MembershipTier(db.Model, SerializableMixin):
     price_cents = db.Column(db.Integer, nullable=False)
     description = db.Column(db.Text(), nullable=True)
     rules_url = db.Column(db.String(500), nullable=True)
+    site_text = db.Column(db.Text(), nullable=True)
     is_active = db.Column(db.Boolean, nullable=False, default=True, server_default="true")
     discord_role_id = db.Column(db.String(), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), default=_utcnow, nullable=False)

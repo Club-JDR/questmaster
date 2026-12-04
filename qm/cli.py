@@ -260,7 +260,7 @@ def sync_discord_commands():
 # method (see each service's `clear_cache`/`invalidate_all`) — kept here as a
 # single shared dispatch table so both `flask clear-cache` and the admin
 # settings page's cache panel stay thin callers instead of duplicating it.
-CACHE_TARGETS = ("systems", "vtts", "club-stats", "badges", "stats", "discord")
+CACHE_TARGETS = ("systems", "vtts", "club-stats", "badges", "stats", "discord", "site")
 
 
 def _cache_target_handlers() -> dict[str, Callable[[], None]]:
@@ -274,7 +274,9 @@ def _cache_target_handlers() -> dict[str, Callable[[], None]]:
         Dict mapping each name in ``CACHE_TARGETS`` to a zero-argument
         callable that clears that surface.
     """
+    from core.services.content import ContentService
     from core.services.discord import DiscordService
+    from core.services.showcase import ShowcaseService
     from core.services.special_event import SpecialEventService
     from core.services.stats import StatsService
     from core.services.system import SystemService
@@ -285,6 +287,10 @@ def _cache_target_handlers() -> dict[str, Callable[[], None]]:
         TrophyService.clear_leaderboard_cache()
         SpecialEventService().clear_leaderboard_cache()
 
+    def clear_site_cache() -> None:
+        ContentService.clear_cache()
+        ShowcaseService.clear_cache()
+
     return {
         "systems": SystemService.clear_cache,
         "vtts": VttService.clear_cache,
@@ -292,6 +298,7 @@ def _cache_target_handlers() -> dict[str, Callable[[], None]]:
         "badges": clear_leaderboard_cache,
         "stats": StatsService.invalidate_all,
         "discord": DiscordService.clear_cache,
+        "site": clear_site_cache,
     }
 
 

@@ -43,6 +43,15 @@ class TestClearCacheTarget:
         global_lb.assert_called_once_with()
         events.assert_called_once_with()
 
+    def test_site_clears_content_and_showcase_caches(self):
+        with (
+            patch("core.services.content.ContentService.clear_cache") as content,
+            patch("core.services.showcase.ShowcaseService.clear_cache") as showcase,
+        ):
+            clear_cache_target("site")
+        content.assert_called_once_with()
+        showcase.assert_called_once_with()
+
     def test_unknown_target_raises_validation_error(self):
         with pytest.raises(ValidationError) as exc_info:
             clear_cache_target("bogus")

@@ -8,6 +8,7 @@ import pytest
 
 from core.models import MembershipTier
 from core.services.content import ContentService
+from core.services.showcase import ShowcaseService
 from core.utils.preview import make_preview_token
 from tests.factories import (
     GameFactory,
@@ -85,12 +86,41 @@ class TestLayout:
             data = api_client.get(f"{BASE}/layout/").get_json()
 
         base = test_app.config["QUESTMASTER_BASE_URL"].rstrip("/")
-        assert data["membership"] == {
+        membership = data["membership"]
+        assert membership.pop("text_html").startswith("<p>Adhérer, c’est aussi")
+        assert membership == {
             "season": 2099,
             "label": "Adhésion",
             "price_cents": 1500,
             "join_url": f"{base}/adherer/",
         }
+
+    def test_layout_fills_the_tiers_site_text(self, api_client):
+        tier = MembershipTier(
+            season=2099,
+            label="Adhésion",
+            price_cents=1550,
+            site_text="Saison {saison} : **{prix}**.\n\n<script>x</script>",
+        )
+        with patch("qm.api.public_site.membership_service.current_offer", return_value=tier):
+            data = api_client.get(f"{BASE}/layout/").get_json()
+
+        html = data["membership"]["text_html"]
+        assert "<p>Saison 2099 : <strong>15,50&nbsp;€</strong>.</p>" in html
+        assert "<script>" not in html
+
+
+class TestCacheVersion:
+    def test_changes_when_the_site_is_purged(self, api_client):
+        first = api_client.get(f"{BASE}/cache-version/")
+        assert first.status_code == 200
+        assert first.headers["Cache-Control"] == "no-store"
+        version = first.get_json()["version"]
+        assert api_client.get(f"{BASE}/cache-version/").get_json()["version"] == version
+
+        ShowcaseService.purge_site_pages()
+
+        assert api_client.get(f"{BASE}/cache-version/").get_json()["version"] != version
 
 
 class TestHome:

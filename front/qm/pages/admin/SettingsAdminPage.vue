@@ -365,7 +365,8 @@ async function clearCache(target: string, label: string): Promise<void> {
       <p class="text-sm text-base-content/70">
         Vide les données mises en cache par l'application. Utile après une correction manuelle en base qui aurait
         contourné l'invalidation automatique d'un service, ou pendant du débogage. Chaque bouton ne cible que la donnée
-        indiquée&nbsp;; « Tout vider » vide entièrement le cache.
+        indiquée&nbsp;; « Tout vider » vide entièrement le cache. « Site vitrine » et « Tout vider » font aussi
+        recharger ses pages au site, en quelques secondes.
       </p>
       <div class="flex flex-wrap gap-2">
         <button

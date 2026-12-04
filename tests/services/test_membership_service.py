@@ -662,6 +662,30 @@ class TestTiers:
         with pytest.raises(ValidationError):
             service.update_tier(tier.id, {"description": "x" * (TIER_DESCRIPTION_MAX + 1)})
 
+    def test_tier_site_text(self, db_session, service, tier):
+        assert service.update_tier(tier.id, {"site_text": " {saison} "}).site_text == "{saison}"
+        assert service.update_tier(tier.id, {"site_text": ""}).site_text is None
+        with pytest.raises(ValidationError) as exc:
+            service.update_tier(tier.id, {"site_text": "x" * (TIER_DESCRIPTION_MAX + 1)})
+        assert exc.value.details["field"] == "site_text"
+
+    def test_site_text_fills_season_and_price(self, db_session, service, tier):
+        tier.price_cents = 1550
+        tier.site_text = "{saison}, {prix}, {autre}"
+        assert service.site_text(tier) == f"{tier.season}, 15,50\N{NO-BREAK SPACE}€, {{autre}}"
+
+    def test_site_text_default(self, db_session, service, tier):
+        tier.site_text = None
+        text = service.site_text(tier)
+        assert f"Les adhésions {tier.season} sont ouvertes" in text
+        assert "{" not in text
+
+    def test_tier_changes_purge_the_site_pages(self, db_session, service, tier):
+        with patch("core.services.membership.ShowcaseService.purge_site_pages") as purge:
+            service.update_tier(tier.id, {"is_active": False})
+            service.create_tier(SEASON + 1, 1500)
+        assert purge.call_count == 2
+
     def test_tier_rules_url(self, db_session, service, tier):
         link = "https://discord.com/channels/1/2/3"
         assert service.update_tier(tier.id, {"rules_url": f" {link} "}).rules_url == link

@@ -37,6 +37,7 @@ const TIER = {
   description: null,
   description_html: null,
   rules_url: "https://discord.com/channels/1/2/3",
+  site_text: "Les adhésions {saison} sont ouvertes : **{prix}**.",
   is_active: true,
   has_discord_role: false,
 };
@@ -109,19 +110,22 @@ describe("the memberships admin", () => {
     expect(apiSend).toHaveBeenCalledWith("patch", "/membership-tiers/{tierId}/", { tierId: 1 }, { is_active: false });
   });
 
-  it("edits a tier's text and rules link", async () => {
+  it("edits a tier's texts and rules link", async () => {
     const { wrapper } = await mountAdmin(ROUTES, "/admin/memberships/");
 
-    await wrapper.findAll("button").find((button) => (button.attributes("aria-label") ?? "").startsWith("Modifier le texte"))!.trigger("click");
+    await wrapper.findAll("button").find((button) => (button.attributes("aria-label") ?? "").startsWith("Modifier les textes"))!.trigger("click");
     await flushPromises();
     expect((wrapper.get("#tier_rules_url").element as HTMLInputElement).value).toBe("https://discord.com/channels/1/2/3");
+    expect((wrapper.get("#tier_site_text").element as HTMLTextAreaElement).value).toBe(TIER.site_text);
     await wrapper.get("#tier_description").setValue("- Vote à l'AG");
+    await wrapper.get("#tier_site_text").setValue("Adhérez pour {saison} : {prix}.");
     await wrapper.get("#tier_rules_url").setValue(" https://discord.com/channels/1/2/4 ");
     await (wrapper.get("#tier_description").element as HTMLTextAreaElement).form!.dispatchEvent(new Event("submit"));
     await flushPromises();
 
     expect(apiSend).toHaveBeenCalledWith("patch", "/membership-tiers/{tierId}/", { tierId: 1 }, {
       description: "- Vote à l'AG",
+      site_text: "Adhérez pour {saison} : {prix}.",
       rules_url: "https://discord.com/channels/1/2/4",
     });
     expect(wrapper.find("#tier_description").exists()).toBe(false);
@@ -140,6 +144,7 @@ describe("the memberships admin", () => {
       season: 2028,
       price_cents: 1500,
       label: "Adhésion",
+      site_text: TIER.site_text,
       rules_url: "https://discord.com/channels/1/2/3",
     }));
   });
@@ -337,7 +342,7 @@ describe("the memberships admin, its filters and failures", () => {
     await flushPromises();
     expect(status(wrapper)).toContain("La formule n'a pas pu être modifiée.");
 
-    await byLabel(wrapper, "Modifier le texte").trigger("click");
+    await byLabel(wrapper, "Modifier les textes").trigger("click");
     await flushPromises();
     await (wrapper.get("#tier_description").element as HTMLTextAreaElement).form!.dispatchEvent(new Event("submit"));
     await flushPromises();
@@ -348,7 +353,7 @@ describe("the memberships admin, its filters and failures", () => {
   it("closes the text editor without saving", async () => {
     const { wrapper } = await mountAdmin(ROUTES, "/admin/memberships/");
 
-    await byLabel(wrapper, "Modifier le texte").trigger("click");
+    await byLabel(wrapper, "Modifier les textes").trigger("click");
     await flushPromises();
     await wrapper.findAll("button").find((button) => button.text() === "Annuler")!.trigger("click");
 
@@ -363,7 +368,7 @@ describe("the memberships admin, its filters and failures", () => {
     await byLabel(wrapper, "Dupliquer").trigger("click");
     await flushPromises();
     expect((wrapper.get("#tier_season").element as HTMLInputElement).value).toBe("2029");
-    expect(wrapper.text()).toContain("Copie des adhésions 2027 : nom « Adhésion », lien du règlement");
+    expect(wrapper.text()).toContain("Copie des adhésions 2027 : nom « Adhésion », texte du site, lien du règlement");
 
     await wrapper.findAll("button").find((button) => button.text() === "Ne pas copier")!.trigger("click");
     expect(wrapper.text()).not.toContain("Copie des adhésions");

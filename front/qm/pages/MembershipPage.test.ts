@@ -27,6 +27,7 @@ const TIER = {
   description: "- Voter à l'AG",
   description_html: "<ul><li>Voter à l'AG</li></ul>",
   rules_url: "https://discord.com/channels/1/2/3",
+  site_text: "Les adhésions {saison} sont ouvertes.",
   is_active: true,
   has_discord_role: true,
 };

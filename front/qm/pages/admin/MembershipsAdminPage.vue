@@ -40,6 +40,7 @@ const TIER_ERRORS: Record<string, string> = {
   price_cents: "Le prix doit être positif.",
   label: "Cette saison a déjà cette formule, ou son nom est vide.",
   description: "Le texte est trop long (5 000 caractères au plus).",
+  site_text: "Le texte du site est trop long (5 000 caractères au plus).",
   rules_url: "Le lien du règlement doit être une adresse https complète.",
 };
 
@@ -80,6 +81,7 @@ const newTier = ref<{
   price: string;
   label?: string;
   description?: string | null;
+  site_text?: string;
   rules_url?: string | null;
   from?: number;
 }>({
@@ -97,6 +99,7 @@ async function duplicate(tier: Schemas["MembershipTier"]): Promise<void> {
     price: priceInput(tier.price_cents),
     label: tier.label,
     description: tier.description,
+    site_text: tier.site_text,
     rules_url: tier.rules_url,
     from: tier.season,
   };
@@ -116,12 +119,13 @@ async function createTier(): Promise<void> {
   }
   await run(
     async () => {
-      const { season: newSeason, label, description, rules_url } = newTier.value;
+      const { season: newSeason, label, description, site_text, rules_url } = newTier.value;
       await apiSend("post", "/membership-tiers/", {}, {
         season: newSeason,
         price_cents,
         ...(label ? { label } : {}),
         ...(description ? { description } : {}),
+        ...(site_text ? { site_text } : {}),
         ...(rules_url ? { rules_url } : {}),
       });
       outcome.value = { ok: true, message: `Adhésions ${newSeason} ouvertes. Le rôle Discord est en cours de création.` };
@@ -147,10 +151,16 @@ async function toggle(tier: Schemas["MembershipTier"]): Promise<void> {
   );
 }
 
-/** The tier whose "what it gives" text and rules link are being edited. */
-const editing = ref<{ id: number; season: number; text: string; rulesUrl: string } | null>(null);
+/** The tier whose texts ("what it gives", the public site's) and rules link are being edited. */
+const editing = ref<{ id: number; season: number; text: string; siteText: string; rulesUrl: string } | null>(null);
 async function edit(tier: Schemas["MembershipTier"]): Promise<void> {
-  editing.value = { id: tier.id, season: tier.season, text: tier.description ?? "", rulesUrl: tier.rules_url ?? "" };
+  editing.value = {
+    id: tier.id,
+    season: tier.season,
+    text: tier.description ?? "",
+    siteText: tier.site_text,
+    rulesUrl: tier.rules_url ?? "",
+  };
   await nextTick();
   document.getElementById("tier_description")?.focus();
 }
@@ -162,9 +172,10 @@ async function saveDescription(): Promise<void> {
     async () => {
       await apiSend("patch", "/membership-tiers/{tierId}/", { tierId: target.id }, {
         description: target.text,
+        site_text: target.siteText,
         rules_url: target.rulesUrl.trim(),
       });
-      outcome.value = { ok: true, message: `Texte et lien des adhésions ${target.season} enregistrés.` };
+      outcome.value = { ok: true, message: `Textes et lien des adhésions ${target.season} enregistrés.` };
       editing.value = null;
       await tiers.load();
     },
@@ -274,8 +285,8 @@ function shortDate(iso: string | null): string {
                 <button
                   type="button"
                   class="btn btn-ghost btn-xs"
-                  :aria-label="`Modifier le texte et le lien des adhésions ${tier.season}`"
-                  :title="`Modifier le texte et le lien des adhésions ${tier.season}`"
+                  :aria-label="`Modifier les textes et le lien des adhésions ${tier.season}`"
+                  :title="`Modifier les textes et le lien des adhésions ${tier.season}`"
                   :disabled="busy"
                   @click="edit(tier)"
                 >
@@ -324,6 +335,19 @@ function shortDate(iso: string | null): string {
           Markdown (listes, gras, liens) : la première étape de la page « Adhérer » le montre, avant le prix et
           la date de fin. Par exemple le vote à l'assemblée générale, les offres des partenaires.
         </p>
+        <label for="tier_site_text" :class="LABEL">Texte du site vitrine (bloc « Adhérez au Club JDR » de l'accueil)</label>
+        <textarea
+          id="tier_site_text"
+          v-model="editing.siteText"
+          rows="8"
+          maxlength="5000"
+          class="textarea textarea-bordered w-full font-mono text-sm"
+          aria-describedby="tier_site_text_help"
+        ></textarea>
+        <p id="tier_site_text_help" class="text-xs text-base-content/70">
+          Markdown, affiché sous le titre tant que la saison est ouverte. <code>{saison}</code> et <code>{prix}</code>
+          y sont remplacés par l'année et le prix. Vide : le texte par défaut revient.
+        </p>
         <label for="tier_rules_url" :class="LABEL">Lien du règlement intérieur (post Discord)</label>
         <input
           id="tier_rules_url"
@@ -356,7 +380,7 @@ function shortDate(iso: string | null): string {
           <i class="ph ph-plus" aria-hidden="true"></i> Ouvrir la saison
         </button>
         <p v-if="newTier.from" class="basis-full text-sm text-base-content/70">
-          Copie des adhésions {{ newTier.from }} : nom « {{ newTier.label }} »{{ newTier.description ? ", texte" : "" }}{{ newTier.rules_url ? ", lien du règlement" : "" }},
+          Copie des adhésions {{ newTier.from }} : nom « {{ newTier.label }} »{{ newTier.description ? ", texte" : "" }}{{ newTier.site_text ? ", texte du site" : "" }}{{ newTier.rules_url ? ", lien du règlement" : "" }},
           à modifier ensuite avec le crayon.
           <button type="button" class="link" @click="resetNewTier">Ne pas copier</button>
         </p>

@@ -6413,6 +6413,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/cache-version/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the version of the site's cached pages
+         * @description The public site checks it every few seconds and empties its page cache when it changes: a content edit, a membership tier change or the admin cache panel changes it. Never cached.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The current version */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicCacheVersion"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/home/": {
         parameters: {
             query?: never;
@@ -11360,6 +11399,7 @@ export interface components {
          *         "season": 2027,
          *         "label": "Adhésion",
          *         "price_cents": 1500,
+         *         "text_html": "<p>Les adhésions 2027 sont ouvertes : <strong>15,00 €</strong>.</p>",
          *         "join_url": "https://questmaster.club-jdr.fr/adherer/"
          *       }
          *     }
@@ -11375,9 +11415,20 @@ export interface components {
                 label: string;
                 /** @description Price in euro cents */
                 price_cents: number;
+                /** @description The home page's « Adhérez » text (the tier's `site_text`, season and price filled in), rendered and sanitized */
+                text_html: string;
                 /** @description QuestMaster's joining page */
                 join_url: string;
             };
+        };
+        /**
+         * @example {
+         *       "version": "3f9a1c0e7b2d4a68"
+         *     }
+         */
+        PublicCacheVersion: {
+            /** @description An opaque token; only its changes matter */
+            version: string;
         };
         /**
          * @description An open game advertised on the home page
@@ -11658,6 +11709,7 @@ export interface components {
          *       "description": "- Voter à l'assemblée générale",
          *       "description_html": "<ul> <li>Voter à l'assemblée générale</li> </ul>",
          *       "rules_url": "https://discord.com/channels/1/2/3",
+         *       "site_text": "Les adhésions {saison} sont ouvertes : **{prix}**.",
          *       "is_active": true,
          *       "has_discord_role": true
          *     }
@@ -11674,6 +11726,8 @@ export interface components {
             description_html: string | null;
             /** @description The internal rules members accept before paying (their Discord post) */
             rules_url: string | null;
+            /** @description The public site's home page « Adhérez » text (Markdown, `{saison}` and `{prix}` replaced on display): the tier's own, or the default one */
+            site_text: string;
             /** @description Whether members may join with it now */
             is_active: boolean;
             /** @description Whether the bot already created its « Adhérent·es <season> » role */
@@ -11693,6 +11747,8 @@ export interface components {
             label?: string;
             /** @description What membership gives (Markdown); empty clears it */
             description?: string | null;
+            /** @description The public site's « Adhérez » text (Markdown, with `{saison}` and `{prix}`); empty goes back to the default one */
+            site_text?: string | null;
             /** @description The internal rules' link (absolute https, their Discord post); empty clears it */
             rules_url?: string | null;
             is_active?: boolean;

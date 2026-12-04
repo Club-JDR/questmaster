@@ -1,6 +1,7 @@
 """Showcase service: QuestMaster data highlighted on the public site."""
 
 import logging
+import secrets
 
 from config.constants import GAME_STATUS_OPEN
 from core.exceptions import DiscordAPIError
@@ -28,6 +29,9 @@ ROLE_COUNTS_DEGRADED_CACHE_TIMEOUT = 60
 # The events running, with their open games: short, an event is switched on by hand.
 RUNNING_EVENTS_CACHE_KEY = "vitrine:running_events:v1"
 RUNNING_EVENTS_CACHE_TIMEOUT = 300  # 5 minutes
+# The version of the site's cached pages: the site reads it every few seconds and
+# empties its page cache when it changes. Never expires; a flushed cache makes a new one.
+SITE_PAGES_VERSION_KEY = "vitrine:pages_version"
 
 
 class ShowcaseService:
@@ -51,6 +55,33 @@ class ShowcaseService:
         self.discord = discord_service or DiscordService()
         self.settings = settings_service or SettingsService()
         self.events = event_repository or SpecialEventRepository()
+
+    @staticmethod
+    def get_pages_version() -> str:
+        """Return the version of the public site's cached pages.
+
+        The site reads it every few seconds (``/api/v1/public/cache-version/``) and
+        empties its page cache when it changes. A flushed cache starts a new version.
+
+        Returns:
+            An opaque token.
+        """
+        version = cache.get(SITE_PAGES_VERSION_KEY)
+        if version is None:
+            version = secrets.token_hex(8)
+            cache.set(SITE_PAGES_VERSION_KEY, version, timeout=0)
+        return version
+
+    @staticmethod
+    def purge_site_pages() -> None:
+        """Have the public site drop its cached pages, within a few seconds."""
+        cache.set(SITE_PAGES_VERSION_KEY, secrets.token_hex(8), timeout=0)
+
+    @classmethod
+    def clear_cache(cls) -> None:
+        """Drop the home page's cached data (figures, Discord counts, events) and the site's pages."""
+        cache.delete_many(KEY_FIGURES_CACHE_KEY, ROLE_COUNTS_CACHE_KEY, RUNNING_EVENTS_CACHE_KEY)
+        cls.purge_site_pages()
 
     def list_upcoming_games(self, limit: int = 4) -> list[Game]:
         """Return the open games to advertise, soonest first.

@@ -795,6 +795,15 @@ html {
   color: var(--doux);
 }
 
+/* Rendered Markdown (the tier's text): its paragraphs take the call-out's gap. */
+.encart-texte {
+  display: contents;
+}
+
+.encart-texte a {
+  text-decoration: underline;
+}
+
 /* ── Inner pages: title window + article ─────────────────────────────────── */
 
 .fen-titre {

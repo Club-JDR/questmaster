@@ -457,6 +457,7 @@ CACHE_TARGET_LABELS = {
     "badges": "Badges",
     "stats": "Statistiques personnelles",
     "discord": "Discord",
+    "site": "Site vitrine",
 }
 
 # API browser sessions (refresh token in an HttpOnly cookie, see core/services/api_auth.py)

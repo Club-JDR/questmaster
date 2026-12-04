@@ -4131,18 +4131,31 @@ components:
           oneOf:
             - type: "null"
             - type: object
-              required: [season, label, price_cents, join_url]
+              required: [season, label, price_cents, text_html, join_url]
               properties:
                 season: {type: integer}
                 label: {type: string}
                 price_cents: {type: integer, description: Price in euro cents}
+                text_html:
+                  type: string
+                  description: >-
+                    The home page's « Adhérez » text (the tier's `site_text`, season and
+                    price filled in), rendered and sanitized
                 join_url: {type: string, description: QuestMaster's joining page}
       example:
         menu: [{path: /faq/, label: FAQ, children: []}]
         discord_url: https://discord.gg/PQtFvW9JGE
         questmaster_url: https://questmaster.club-jdr.fr
         membership: {season: 2027, label: Adhésion, price_cents: 1500,
+                     text_html: "<p>Les adhésions 2027 sont ouvertes : <strong>15,00 €</strong>.</p>",
                      join_url: "https://questmaster.club-jdr.fr/adherer/"}
+
+    PublicCacheVersion:
+      type: object
+      required: [version]
+      properties:
+        version: {type: string, description: An opaque token; only its changes matter}
+      example: {version: 3f9a1c0e7b2d4a68}
 
     PublicGame:
       type: object
@@ -4401,7 +4414,7 @@ components:
       type: object
       description: What joining costs for a season (a calendar year)
       required: [id, season, label, price_cents, description, description_html, rules_url,
-                 is_active, has_discord_role]
+                 site_text, is_active, has_discord_role]
       properties:
         id: {type: integer}
         season: {type: integer}
@@ -4416,6 +4429,11 @@ components:
         rules_url:
           type: [string, "null"]
           description: The internal rules members accept before paying (their Discord post)
+        site_text:
+          type: string
+          description: >-
+            The public site's home page « Adhérez » text (Markdown, `{saison}` and `{prix}`
+            replaced on display): the tier's own, or the default one
         is_active: {type: boolean, description: Whether members may join with it now}
         has_discord_role:
           type: boolean
@@ -4426,6 +4444,7 @@ components:
 <li>Voter à l'assemblée générale</li>
 </ul>",
                 rules_url: "https://discord.com/channels/1/2/3",
+                site_text: "Les adhésions {saison} sont ouvertes : **{prix}**.",
                 is_active: true, has_discord_role: true}
 
     MembershipTierWrite:
@@ -4439,6 +4458,12 @@ components:
           type: [string, "null"]
           maxLength: 5000
           description: What membership gives (Markdown); empty clears it
+        site_text:
+          type: [string, "null"]
+          maxLength: 5000
+          description: >-
+            The public site's « Adhérez » text (Markdown, with `{saison}` and `{prix}`);
+            empty goes back to the default one
         rules_url:
           type: [string, "null"]
           maxLength: 500
@@ -8628,6 +8653,22 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PublicLayout"
+  /public/cache-version/:
+    get:
+      summary: Get the version of the site's cached pages
+      description: >-
+        The public site checks it every few seconds and empties its page cache when it
+        changes: a content edit, a membership tier change or the admin cache panel
+        changes it. Never cached.
+      security: []
+      tags: [Public site]
+      responses:
+        "200":
+          description: The current version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicCacheVersion"
   /public/home/:
     get:
       summary: Get the home page's figures, upcoming games and latest news

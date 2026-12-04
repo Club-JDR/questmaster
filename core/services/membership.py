@@ -54,7 +54,7 @@ from core.repositories.user import UserRepository
 from core.services.discord_outbox import DiscordOutboxService
 from core.services.rate_limit import PAYMENT_LIMIT, PAYMENT_WEBHOOK_LIMIT, RateLimitService
 from core.services.setting import SettingsService
-from core.services.showcase import KEY_FIGURES_CACHE_KEY
+from core.services.showcase import KEY_FIGURES_CACHE_KEY, ShowcaseService
 from core.utils.logger import sanitize_log_value
 from core.utils.timezone import now_utc, to_local
 
@@ -74,6 +74,20 @@ SYNC_WINDOW = timedelta(days=7)
 _EMAIL = re.compile(r"[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+")
 _NAME_MAX = 128
 TIER_DESCRIPTION_MAX = 5000
+#: The public site's home page « Adhérez » text until a tier has its own:
+#: Markdown, ``{saison}`` and ``{prix}`` replaced on display (``site_text``).
+TIER_SITE_TEXT_DEFAULT = (
+    "Adhérer, c’est aussi faire vivre l’association et contribuer à cette belle aventure "
+    "collective ! Votre adhésion vous donne le droit de vote à l’assemblée générale et nous "
+    "aide à faire tourner le club au quotidien, à prendre soin de nos outils en ligne et à "
+    "organiser des événements pour nous retrouver autour de notre passion commune.\n\n"
+    "Les adhésions {saison} sont ouvertes : **{prix}**, valable jusqu'au 31 décembre {saison}. "
+    "L'adhésion se fait en ligne sur QuestMaster, avec votre compte Discord, et s'adresse aux "
+    "membres qui ont déjà joué sur notre serveur.\n\n"
+    "Nous travaillons en partenariat avec "
+    "[HelloAsso](https://www.helloasso.com/associations/club-jdr), la plateforme de paiement "
+    "des associations, qui gère le paiement des cotisations et le versement des dons."
+)
 TIER_RULES_URL_MAX = 500
 _EMAIL_MAX = 254
 
@@ -289,6 +303,32 @@ def _refused_payer_field(exc: PaymentProviderError) -> str | None:
             if word in message:
                 return field_name
     return None
+
+
+def _clean_tier_text(value: str | None, field_name: str) -> str | None:
+    """Trim a tier's Markdown text, None when empty.
+
+    Args:
+        value: The text sent, or None.
+        field_name: ``description`` or ``site_text``, named in the error.
+
+    Returns:
+        The trimmed text, or None.
+
+    Raises:
+        ValidationError: If it is longer than ``TIER_DESCRIPTION_MAX``.
+    """
+    text = (value or "").strip()
+    if len(text) > TIER_DESCRIPTION_MAX:
+        raise ValidationError(
+            f"Text is at most {TIER_DESCRIPTION_MAX} characters.", field=field_name
+        )
+    return text or None
+
+
+def _format_price(cents: int) -> str:
+    """Format a price in euros the French way (``15,50 €``)."""
+    return f"{cents // 100},{cents % 100:02d}\N{NO-BREAK SPACE}€"
 
 
 def _clean_rules_url(value: str | None) -> str | None:
@@ -783,6 +823,7 @@ class MembershipService:
         if first_of_season:
             self.outbox.enqueue("announce_membership_season", {"tier_id": tier.id})
         db.session.commit()
+        ShowcaseService.purge_site_pages()
         logger.info(f"Membership tier {tier.id} created for season {season}")
         return tier
 
@@ -791,8 +832,9 @@ class MembershipService:
 
         Args:
             tier_id: Tier id.
-            data: Any of ``price_cents``, ``label``, ``description`` (Markdown, empty
-                clears it), ``rules_url`` (absolute https, empty clears it), ``is_active``.
+            data: Any of ``price_cents``, ``label``, ``description`` and ``site_text``
+                (Markdown, empty clears it), ``rules_url`` (absolute https, empty clears
+                it), ``is_active``.
 
         Returns:
             The updated tier.
@@ -815,20 +857,32 @@ class MembershipService:
             if not label or len(label) > 128:
                 raise ValidationError("Label is required (at most 128).", field="label")
             tier.label = label
-        if "description" in data:
-            description = (data["description"] or "").strip()
-            if len(description) > TIER_DESCRIPTION_MAX:
-                raise ValidationError(
-                    f"Description is at most {TIER_DESCRIPTION_MAX} characters.",
-                    field="description",
-                )
-            tier.description = description or None
+        for text_field in ("description", "site_text"):
+            if text_field in data:
+                setattr(tier, text_field, _clean_tier_text(data[text_field], text_field))
         if "rules_url" in data:
             tier.rules_url = _clean_rules_url(data["rules_url"])
         if "is_active" in data:
             tier.is_active = bool(data["is_active"])
         db.session.commit()
+        ShowcaseService.purge_site_pages()
         return tier
+
+    @staticmethod
+    def site_text(tier: MembershipTier) -> str:
+        """Return the tier's public site « Adhérez » text, its season and price filled in.
+
+        Args:
+            tier: The tier the site advertises.
+
+        Returns:
+            Markdown: the tier's own text, or the default one, with ``{saison}`` and
+            ``{prix}`` replaced.
+        """
+        text = tier.site_text or TIER_SITE_TEXT_DEFAULT
+        return text.replace("{saison}", str(tier.season)).replace(
+            "{prix}", _format_price(tier.price_cents)
+        )
 
     # -- Admin ------------------------------------------------------------------
 

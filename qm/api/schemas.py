@@ -822,6 +822,7 @@ class MembershipTierSchema(Schema):
     price_cents = fields.Integer(required=True, validate=validate.Range(min=1))
     label = TrimmedString(validate=validate.Length(min=1, max=128))
     description = fields.String(allow_none=True)
+    site_text = fields.String(allow_none=True)
     rules_url = fields.String(allow_none=True)
     is_active = fields.Boolean()
 

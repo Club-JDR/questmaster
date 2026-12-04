@@ -174,7 +174,8 @@ def get_layout():
         JSON with ``menu`` (pages listed in the navigation, each with its
         ``children``), ``discord_url`` (invite link, or None when invalid),
         ``questmaster_url`` and ``membership``: the season open to joining
-        (``season``, ``label``, ``price_cents``, ``join_url``), or None.
+        (``season``, ``label``, ``price_cents``, ``text_html``: the home page's
+        « Adhérez » text, ``join_url``), or None.
     """
     questmaster_url = current_app.config["QUESTMASTER_BASE_URL"].rstrip("/")
     tier = membership_service.current_offer()
@@ -183,6 +184,7 @@ def get_layout():
             "season": tier.season,
             "label": tier.label,
             "price_cents": tier.price_cents,
+            "text_html": str(render_content_markdown(membership_service.site_text(tier))),
             "join_url": f"{questmaster_url}/adherer/",
         }
         if tier
@@ -196,6 +198,21 @@ def get_layout():
             "membership": membership,
         }
     )
+
+
+@public_site_bp.route("/cache-version/", methods=["GET"])
+def get_cache_version():
+    """Get the version of the site's cached pages, which the site checks every few seconds.
+
+    A content edit, a membership tier change or the admin cache panel changes it:
+    the site then empties its page cache.
+
+    Returns:
+        JSON with ``version``, an opaque token.
+    """
+    response = jsonify({"version": showcase_service.get_pages_version()})
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @public_site_bp.route("/home/", methods=["GET"])

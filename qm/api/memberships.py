@@ -13,6 +13,7 @@ from config.constants import MEMBERSHIP_DONATION_MAX_CENTS, MEMBERSHIP_STATUSES
 from core.models import Membership, MembershipTier
 from core.permissions import MEMBERSHIP_MANAGE, MEMBERSHIP_VIEW
 from core.services.membership import (
+    TIER_SITE_TEXT_DEFAULT,
     CheckoutChoices,
     ManualMembership,
     MemberIdentity,
@@ -50,6 +51,7 @@ def _tier_dict(tier: MembershipTier | None) -> dict | None:
         "description": tier.description,
         "description_html": str(render_markdown(tier.description)) if tier.description else None,
         "rules_url": tier.rules_url,
+        "site_text": tier.site_text or TIER_SITE_TEXT_DEFAULT,
         "is_active": tier.is_active,
         "has_discord_role": bool(tier.discord_role_id),
     }

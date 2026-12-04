@@ -78,8 +78,9 @@ export default defineNuxtConfig({
     // Referer. No script-src: Nuxt inlines its own bootstrap script in each page.
     //
     // Pages are cached a minute, then served stale while one render refreshes them:
-    // an edit shows within the minute, and the pages already seen stay up while the
-    // API is down (deploy, migration). Never cached by Nitro: errors (4xx/5xx),
+    // the pages already seen stay up while the API is down (deploy, migration). A
+    // content edit, a membership tier change or the admin cache panel drops them all
+    // within seconds (server/plugins/page-cache-version.ts). Never cached by Nitro: errors (4xx/5xx),
     // answers setting a cookie or `no-store` (the redirections).
     "/**": {
       swr: 60,
