@@ -11,6 +11,7 @@ from uuid import uuid4
 import pytest
 
 from core.models import User
+from core.models.user import ProfileLookup, restore_profile_lookups, set_profile_lookup
 from core.services.stats import StatsService
 from tests.constants import TEST_ADMIN_USER_ID
 from tests.factories import (
@@ -27,7 +28,20 @@ _FIRST_DAY = datetime(2041, 3, 1, 20, 0)
 
 
 def _add_games(db_session, tag: str, count: int, *, gm_id: str | None = None) -> None:
-    """Add ``count`` games named after ``tag``, each with its own relations."""
+    """Add ``count`` games named after ``tag``, each with its own relations.
+
+    Profile lookups are off meanwhile: loading the caller outside a request would
+    otherwise call Discord whenever an earlier test cleared its profile from Redis.
+    """
+    lookups = set_profile_lookup(ProfileLookup.OFF)
+    try:
+        _add_games_with_lookups_off(db_session, tag, count, gm_id=gm_id)
+    finally:
+        restore_profile_lookups(lookups)
+
+
+def _add_games_with_lookups_off(db_session, tag: str, count: int, *, gm_id: str | None) -> None:
+    """Add the games of ``_add_games``."""
     for _ in range(count):
         game = GameFactory(
             db_session,
