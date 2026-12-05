@@ -627,6 +627,7 @@ test.describe("the scheduler", () => {
   test.use({ asGm: true });
 
   test("reminds the channel of a session a day ahead, once", async ({ page }) => {
+    test.slow(); // seven `flask` commands, each starting the app in the back container
     const { slug } = seed().discordGames.direct;
     const channel = channelOf(await discordState(), slug);
     await openGame(page, slug);
@@ -641,14 +642,16 @@ test.describe("the scheduler", () => {
     await status(page, "Session ajoutée.");
     let state = await runJob("send_session_reminders");
     expect(titles(state, channel.id).at(-1)).toBe("Nouvelle session prévue");
+    // Counted from here: a retry finds the first attempt's reminder in the channel.
+    const reminders = (current: DiscordState) =>
+      titles(current, channel.id).filter((title) => title === "Rappel de session").length;
+    const before = reminders(state);
 
     sessionSoon(slug);
     state = await runJob("send_session_reminders");
     expect(titles(state, channel.id).at(-1)).toBe("Rappel de session");
-    const reminders = (current: DiscordState) =>
-      titles(current, channel.id).filter((title) => title === "Rappel de session");
-    expect(reminders(state)).toHaveLength(1);
-    expect(reminders(await runJob("send_session_reminders"))).toHaveLength(1); // not twice
+    expect(reminders(state)).toBe(before + 1);
+    expect(reminders(await runJob("send_session_reminders"))).toBe(before + 1); // not twice
   });
 });
 
