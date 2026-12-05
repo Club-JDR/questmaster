@@ -25,6 +25,7 @@ from sqlalchemy import event
 
 from core.client.discord import Discord
 from core.extensions import _setup_test_database, db
+from core.logging_config import stop_queue_listener
 from core.models import Channel, System, User, Vtt
 from qm import create_app
 from tests.constants import (
@@ -94,6 +95,9 @@ def test_app(request):
         # developer's test DB is not wiped; idempotent seeding
         # (_seed_test_data) makes re-runs safe.
         if request.config.getoption("--drop-db") or os.environ.get("CI"):
+            # Flush the queued log records first: written after the drop, each
+            # one fails on the missing app_log table and prints a stack trace.
+            stop_queue_listener()
             db.drop_all()
 
 

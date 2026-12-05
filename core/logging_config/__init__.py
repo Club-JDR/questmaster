@@ -39,6 +39,7 @@ from core.logging_config.handlers import (
 
 __all__ = [
     "configure_logging",
+    "stop_queue_listener",
     "ContextFilter",
     "SecretRedactionFilter",
     "CustomJsonFormatter",
@@ -52,19 +53,24 @@ __all__ = [
 _queue_listener: AppContextQueueListener | None = None
 
 
-def _stop_queue_listener() -> None:
-    """Stop the current queue listener, if any (no-op otherwise).
+def stop_queue_listener() -> None:
+    """Flush and stop the current queue listener, if any (no-op otherwise).
 
-    Registered once with ``atexit`` at import time (not per
-    ``configure_logging()`` call) so process shutdown flushes whatever
-    listener is active without piling up redundant exit hooks across repeat
-    calls (tests, the dev reloader).
+    Every record already queued is written before this returns. Registered
+    once with ``atexit`` at import time (not per ``configure_logging()``
+    call) so process shutdown flushes whatever listener is active without
+    piling up redundant exit hooks across repeat calls (tests, the dev
+    reloader). The test fixtures call it before dropping the tables, so no
+    queued record is written into a dropped ``app_log``.
     """
+    global _queue_listener
+
     if _queue_listener is not None:
         _queue_listener.stop()
+        _queue_listener = None
 
 
-atexit.register(_stop_queue_listener)
+atexit.register(stop_queue_listener)
 
 #: Noisy third-party loggers silenced below WARNING by default. Keeping
 #: ``sqlalchemy`` quiet is also what stops the database handler from logging
@@ -136,9 +142,7 @@ def configure_logging(app=None) -> None:
     root_logger.setLevel(_coerce_level(os.environ.get("QM_LOG_LEVEL", "INFO")))
     while root_logger.handlers:
         root_logger.removeHandler(root_logger.handlers[0])
-    if _queue_listener is not None:
-        _queue_listener.stop()
-        _queue_listener = None
+    stop_queue_listener()
 
     stream_handler = SafeStreamHandler()
     if os.environ.get("QM_LOG_FORMAT", "human").strip().lower() == "json":
