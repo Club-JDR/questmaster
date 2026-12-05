@@ -1,0 +1,1554 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://club-jdr.github.io/questmaster/deployment/">
+      
+      
+        <link rel="prev" href="../api/reference/">
+      
+      
+        <link rel="next" href="../admin/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Deployment - QuestMaster</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="light-blue">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#deployment" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="QuestMaster" class="md-header__button md-logo" aria-label="QuestMaster" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            QuestMaster
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Deployment
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="light-blue"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="blue" data-md-color-accent="light-blue"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Club-JDR/questmaster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Club-JDR/questmaster
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="QuestMaster" class="md-nav__button md-logo" aria-label="QuestMaster" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    QuestMaster
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Club-JDR/questmaster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Club-JDR/questmaster
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/fronts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fronts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/qm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QuestMaster app (qm/)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/repositories/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Repositories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/services/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Services
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/exceptions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Exceptions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/utils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/infrastructure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Core infrastructure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#deploying-a-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deploying a release
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#topology" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Topology
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#host-proxy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Host proxy
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#variables-per-container" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Variables per container
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#memberships-helloasso" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memberships (HelloAsso)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#logs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Logs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#backups" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Backups
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Backups">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#install" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Install
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#restore" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Restore
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-from-1x" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading from 1.x
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../admin/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Admin Panel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../discord-bot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Discord Bot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#deploying-a-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deploying a release
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#topology" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Topology
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#host-proxy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Host proxy
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#variables-per-container" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Variables per container
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#memberships-helloasso" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memberships (HelloAsso)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#logs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Logs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#backups" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Backups
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Backups">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#install" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Install
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#restore" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Restore
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-from-1x" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading from 1.x
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="deployment">Deployment<a class="headerlink" href="#deployment" title="Permanent link">&para;</a></h1>
+<p>The production stack runs the released images from <code>docker-compose.yml</code> alone (without the local
+<code>COMPOSE_FILE</code> of <a href="../getting-started/#local-development-recommended">Getting Started</a>): one
+container per role, all on the version tag that <code>.env</code> names (<code>TAG=v2.0.1</code>). Without <code>TAG</code>,
+Compose takes <code>latest</code>, which moves with every merge into <code>main</code>. <code>deploy/deploy.sh</code> goes from one
+tag to the next (<a href="#deploying-a-release">Deploying a release</a>). A release's one-off steps (data
+transfer, cut-over) belong in its runbook, not here.</p>
+<h2 id="deploying-a-release">Deploying a release<a class="headerlink" href="#deploying-a-release" title="Permanent link">&para;</a></h2>
+<p>The stack's folder on the host is a git clone of the repository, with no local change to its
+tracked files: the compose file, the reference vhosts and this script come from the tag deployed.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>deploy/deploy.sh<span class="w"> </span>--prepare<span class="w"> </span>v2.0.1<span class="w">    </span><span class="c1"># any time before: checks .env, pulls the images, stops nothing</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>deploy/deploy.sh<span class="w"> </span>v2.0.1<span class="w">              </span><span class="c1"># the deploy, about a minute of maintenance page</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>deploy/deploy.sh<span class="w"> </span>--rollback<span class="w"> </span>~/deploys/20270115-210000-v2.0.1<span class="w">   </span><span class="c1"># the folder the deploy printed</span>
+</code></pre></div>
+<p>A deploy fetches the tags, checks <code>.env</code> against the tag's <code>deploy/env.spec</code> and pulls the images,
+then stops the application containers, saves the database, <code>.env</code>, the commit and the running
+version under <code>~/deploys/</code> (<code>QM_DEPLOY_DIR</code>; the last 3 are kept), checks the tag out, writes
+<code>TAG</code> in <code>.env</code>, starts <code>back</code> alone (the migrations) and then the rest, and checks that
+<code>/api/v1/health/</code> answers the new version. A failure says what it leaves and how to undo it.
+<code>--rollback</code> restores that database (what was written since is lost), commit and <code>.env</code>.</p>
+<p><code>deploy/env.spec</code> lists what <code>.env</code> must hold (a deploy stops without it), should hold (a
+warning) and must not hold; a variable the app cannot start without goes there in the same
+change (<code>tests/test_config.py</code> checks it against <code>REQUIRED_ENV_VARS</code>). <code>--prepare --env FILE</code>
+checks a <code>.env</code> being written for the next version before it replaces the current one.</p>
+<h2 id="topology">Topology<a class="headerlink" href="#topology" title="Permanent link">&para;</a></h2>
+<pre class="mermaid"><code>flowchart LR
+    internet([Internet]) -- "443" --&gt; proxy["host nginx&lt;br/&gt;TLS (Certbot)"]
+    proxy -- "questmaster.club-jdr.fr&lt;br/&gt;127.0.0.1:8000" --&gt; front
+    proxy -- "club-jdr.fr&lt;br/&gt;127.0.0.1:8080" --&gt; site
+
+    subgraph compose ["docker compose (one network)"]
+        front["front :8080"] -- "/api/, /discord/" --&gt; back["back :8000"]
+        front -- "/api/v1/events/" --&gt; events["events :8000"]
+        site["site :3000"] -- "NUXT_API_BASE" --&gt; back
+        scheduler
+        back --&gt; db[("db")]
+        back --&gt; redis[("redis")]
+        scheduler --&gt; db
+        scheduler --&gt; redis
+        events --&gt; redis
+        back -- "rw" --&gt; media[["media_data"]]
+        site -- "ro" --&gt; media
+    end</code></pre>
+<table>
+<thead>
+<tr>
+<th>Container</th>
+<th>Image</th>
+<th>Role</th>
+<th>Health check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>front</code></td>
+<td><code>ghcr.io/club-jdr/questmaster-front</code></td>
+<td>QuestMaster's pages (nginx, port 8080, static)</td>
+<td><code>/healthz</code></td>
+</tr>
+<tr>
+<td><code>back</code></td>
+<td><code>ghcr.io/club-jdr/questmaster</code></td>
+<td>The API (gunicorn, port 8000); runs the migrations at start</td>
+<td><code>/api/v1/health/</code></td>
+</tr>
+<tr>
+<td><code>scheduler</code></td>
+<td>same as <code>back</code>, entrypoint <code>python scheduler_entrypoint.py</code></td>
+<td>Background jobs, Discord outbox; 2 minutes to stop (a task killed half-way runs again)</td>
+<td>none in Docker (no web server); its heartbeat: <code>/api/v1/health/scheduler/</code></td>
+</tr>
+<tr>
+<td><code>events</code></td>
+<td>same as <code>back</code>, entrypoint <code>uvicorn asgi_events:app</code></td>
+<td>Live game updates (server-sent events from Redis, port 8000, one worker, 64 MB)</td>
+<td><code>/api/v1/events/health/</code></td>
+</tr>
+<tr>
+<td><code>site</code></td>
+<td><code>ghcr.io/club-jdr/club-jdr-site</code></td>
+<td>The public site (Node, port 3000), serves <code>/media/</code> from the volume</td>
+<td><code>/healthz</code></td>
+</tr>
+<tr>
+<td><code>db</code></td>
+<td><code>postgres:18-alpine</code></td>
+<td>PostgreSQL, volume <code>db_data</code></td>
+<td><code>pg_isready</code> + <code>SELECT 1</code></td>
+</tr>
+<tr>
+<td><code>redis</code></td>
+<td><code>redis:8.12-alpine</code></td>
+<td>Cache, profiles, rate limits, live-update channel</td>
+<td><code>redis-cli ping</code></td>
+</tr>
+</tbody>
+</table>
+<p>The scheduler writes a heartbeat in Redis at each outbox drain (every 5 s).
+<code>/api/v1/health/scheduler/</code> answers 503 once it is 2 minutes old: point an external uptime check
+at it. <code>/api/v1/health/</code> reports it too (<code>scheduler</code>) but stays 200, because <code>front</code> waits for that
+check and must not wait for the scheduler.</p>
+<p>Only <code>front</code> and <code>site</code> are published, on the loopback: reached directly, they would bypass
+TLS and accept any <code>X-Forwarded-For</code> (the rate limits read it), and Docker's published ports go
+around the host firewall. <code>db</code> and <code>redis</code> stay inside the network: use <code>docker compose exec</code>.</p>
+<h2 id="host-proxy">Host proxy<a class="headerlink" href="#host-proxy" title="Permanent link">&para;</a></h2>
+<p>The host's nginx terminates TLS and keeps one origin per site. Reference vhosts:
+<code>deploy/nginx/questmaster.club-jdr.fr.conf</code> and <code>deploy/nginx/club-jdr.fr.conf</code> (the server's own
+<code>ssl_*</code> and Certbot lines stay as they are).</p>
+<ul>
+<li><code>questmaster.club-jdr.fr</code>: everything to <code>front</code>, which passes <code>/api/</code> and <code>/discord/</code> to <code>back</code>
+  (<code>API_UPSTREAM</code>) and <code>/api/v1/events/</code> to <code>events</code> (<code>EVENTS_UPSTREAM</code>). The proxy may send
+  <code>/api/</code> and <code>/discord/</code> to <code>back</code> itself (then <code>QM_PROXY_HOPS=1</code>), never <code>/api/v1/events/</code>.</li>
+<li><code>/api/v1/events/</code> is a long-lived stream: its own location, unbuffered, no gzip, a one-hour read
+  timeout, and HTTP/2 on the vhost (browsers open 6 HTTP/1.1 connections per host, and each open
+  tab streams on one). <code>front</code> limits the streams per client address.</li>
+<li>The proxy passes <code>Host</code> and <code>X-Forwarded-Host</code>, sets <code>X-Forwarded-Proto</code> and <code>X-Forwarded-For</code>
+  (the client's address), and accepts bodies of at least 10 MB (media uploads; the reference vhost
+  allows 20 MB).</li>
+<li><code>club-jdr.fr</code>: everything to <code>site</code>, gzip on (Node does not compress); <code>www.</code> redirects to the
+  bare domain. <code>site</code> serves <code>/media/</code> itself: nginx cannot read the Docker volume.</li>
+<li>Both send HSTS (<code>Strict-Transport-Security</code>), a day for now: raise it to a year
+  (<code>max-age=31536000</code>) once both have run HTTPS-only for a few weeks. Never <code>includeSubDomains</code>
+  on <code>club-jdr.fr</code>: it would bind the club's other subdomains.</li>
+<li>Maintenance pages: while <code>front</code> or <code>site</code> does not answer (502, 504) or during a deploy
+  (<code>set $maintenance 1;</code> in the vhost, the deployer's address let through), the proxy serves
+  <code>deploy/nginx/maintenance/maintenance.html</code> for QuestMaster and <code>site-maintenance.html</code> for
+  <code>club-jdr.fr</code>: self-contained pages (no script, fonts inline). Copy them to the host once, and
+  after each change (they are generated from the design tokens by <code>npm run tokens</code>):</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>sudo<span class="w"> </span>install<span class="w"> </span>-D<span class="w"> </span>-m<span class="w"> </span><span class="m">644</span><span class="w"> </span>deploy/nginx/maintenance/maintenance.html<span class="w"> </span>/var/www/questmaster-maintenance/maintenance.html
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>sudo<span class="w"> </span>install<span class="w"> </span>-D<span class="w"> </span>-m<span class="w"> </span><span class="m">644</span><span class="w"> </span>deploy/nginx/maintenance/site-maintenance.html<span class="w"> </span>/var/www/club-jdr-maintenance/maintenance.html
+</code></pre></div>
+<h2 id="variables-per-container">Variables per container<a class="headerlink" href="#variables-per-container" title="Permanent link">&para;</a></h2>
+<p><code>back</code> and <code>scheduler</code> read the <code>.env</code> file (the variables of
+<a href="../getting-started/#environment-variables">Getting Started</a>); the compose file sets what depends
+on the stack itself:</p>
+<table>
+<thead>
+<tr>
+<th>Container</th>
+<th>Set by the compose file</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>back</code></td>
+<td><code>POSTGRES_HOST=db</code>, <code>REDIS_HOST=redis</code>, <code>MEDIA_ROOT=/srv/media</code>, <code>QM_PROXY_HOPS</code> (default 2: the proxy, then <code>front</code>), <code>TAG</code></td>
+<td>Plus <code>.env</code>: secrets, Discord, <code>POSTGRES_*</code>, <code>QUESTMASTER_BASE_URL</code>, <code>SITE_BASE_URL</code>, <code>MEDIA_BASE_URL</code>, <code>HELLOASSO_*</code> and <code>MEMBERS_CHANNEL_ID</code> (see <a href="#memberships-helloasso">Memberships</a>), logging</td>
+</tr>
+<tr>
+<td><code>scheduler</code></td>
+<td><code>QM_RUN_SCHEDULER=1</code>, <code>POSTGRES_HOST=db</code>, <code>REDIS_HOST=redis</code>, <code>TAG</code></td>
+<td>Plus <code>.env</code>. Exactly one process runs the jobs</td>
+</tr>
+<tr>
+<td><code>events</code></td>
+<td><code>REDIS_HOST=redis</code></td>
+<td>Also reads <code>REDIS_PORT</code>, <code>QM_LOG_LEVEL</code>; no <code>.env</code>, no database</td>
+</tr>
+<tr>
+<td><code>front</code></td>
+<td><code>API_UPSTREAM=http://back:8000</code>, <code>EVENTS_UPSTREAM=http://events:8000</code>, <code>QM_VERSION=$TAG</code>, <code>SITE_BASE_URL</code>, <code>PAGESPEED_API_KEY</code></td>
+<td>Served to the browser as <code>/config.json</code>; needs the network's DNS to find <code>back</code>. <code>PAGESPEED_API_KEY</code> (optional, <code>.env</code>): a Google browser key restricted to QuestMaster's origin and the PageSpeed Insights API, for the admin's page audits; without it Google's keyless quota applies</td>
+</tr>
+<tr>
+<td><code>site</code></td>
+<td><code>NUXT_API_BASE=http://back:8000/api/v1</code>, <code>NUXT_PUBLIC_SITE_URL=$SITE_BASE_URL</code>, <code>NUXT_MEDIA_ROOT=/srv/media</code>, <code>NUXT_PUBLIC_GA_ID=$GA_MEASUREMENT_ID</code></td>
+<td>Never reaches the database or Redis. Without <code>GA_MEASUREMENT_ID</code> (<code>.env</code>): no cookie banner, no Google Analytics</td>
+</tr>
+<tr>
+<td><code>db</code></td>
+<td>—</td>
+<td><code>POSTGRES_USER</code>, <code>POSTGRES_PASSWORD</code>, <code>POSTGRES_DB</code> from <code>.env</code></td>
+</tr>
+</tbody>
+</table>
+<p>Never in production: <code>COMPOSE_FILE</code> with <code>docker-compose.dev.yml</code>, <code>QM_SESSION_COOKIE_SECURE=0</code>,
+<code>QM_E2E</code>.</p>
+<h2 id="memberships-helloasso">Memberships (HelloAsso)<a class="headerlink" href="#memberships-helloasso" title="Permanent link">&para;</a></h2>
+<p>Joining (<code>/adherer/</code>) stays closed until <code>.env</code> holds the production credentials:</p>
+<ul>
+<li><code>HELLOASSO_CLIENT_ID</code>, <code>HELLOASSO_CLIENT_SECRET</code>, <code>HELLOASSO_ORGANIZATION_SLUG</code> (HelloAsso back
+  office → API), and <code>HELLOASSO_API_BASE=https://api.helloasso.com</code>;</li>
+<li><code>MEMBERS_CHANNEL_ID</code>, the channel where new members are welcomed (or its override on the
+  settings page).</li>
+</ul>
+<p>In the HelloAsso back office, set the notification URL to
+<code>https://questmaster.club-jdr.fr/api/v1/webhooks/helloasso/</code>. HelloAsso signs it only for its
+partners, so the webhook checks nothing in the call: it re-reads the checkout through the API,
+and an hourly job catches a lost notification. Then open the season's tier on the
+<strong>Adhésions</strong> admin page, with its text and rules link.</p>
+<h2 id="logs">Logs<a class="headerlink" href="#logs" title="Permanent link">&para;</a></h2>
+<p>The privacy page promises technical logs (address, date, page, browser) kept a year at most.</p>
+<ul>
+<li>Containers: every service uses the <code>x-logging</code> anchor of <code>docker-compose.yml</code>, at most 5 files
+  of 10 MB each, and a container's log goes with it when a deploy recreates it.</li>
+<li>Host nginx (the access logs with the visitors' addresses): rotated by the host's <code>logrotate</code>
+  (<code>/etc/logrotate.d/nginx</code>; Debian's default keeps 14 days). Its <code>rotate</code> count times its period
+  must stay under a year.</li>
+<li>The application's own log (<code>app_log</code>, admin actions): <code>QM_LOG_RETENTION_DAYS</code>, 30 days by default.</li>
+</ul>
+<h2 id="backups">Backups<a class="headerlink" href="#backups" title="Permanent link">&para;</a></h2>
+<p>The database (<code>db_data</code>) and the media library (<code>media_data</code>) are the stack's only state. Once
+WordPress is gone, the volume is the only copy of the site's images. Redis holds nothing
+that must survive (cache, rate limits, the scheduler's heartbeat).</p>
+<p><code>deploy/backup/qm-backup.sh</code> runs on the host from cron, as root, and sends everything to a
+<a href="https://restic.net/">restic</a> repository off the host (S3):</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>When</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>backup</code></td>
+<td>hourly</td>
+<td><code>pg_dump -Fc -Z0</code> from <code>db</code> into <code>/var/backups/questmaster/qm.dump</code> (written aside, kept only if it holds more than 15 tables of data), then one restic snapshot of the dump, the media volume, <code>docker-compose.yml</code> and <code>.env</code></td>
+</tr>
+<tr>
+<td><code>prune</code></td>
+<td>weekly</td>
+<td><code>restic forget --prune</code> on this tag only: the last 24 hourly, 30 daily and 6 monthly snapshots, then <code>restic check</code></td>
+</tr>
+<tr>
+<td><code>verify</code></td>
+<td>monthly, and once at install</td>
+<td>Restores the latest dump into a scratch database <code>qm_restore_check</code>, compares a few tables' row counts with the live ones, checks that the media snapshot holds what predates the dump, reads 5% of the repository's data, drops the scratch database</td>
+</tr>
+</tbody>
+</table>
+<p>At most an hour of data is lost. Restic encrypts and deduplicates: each run uploads the new
+images and the dump's changed tables only (the dump is left uncompressed for that; use a
+repository of format 2, <code>restic init</code> since 0.14, which compresses). Hourly snapshots older than
+a day stay until Sunday's prune, then only each day's last one is kept. <code>pg_dump</code> takes a
+consistent snapshot with the stack running, and media files are only ever added or deleted, so
+nothing stops during a backup. One run at a time (<code>flock</code>: a run waits up to 50 minutes for the
+other). A failed step stops the run, keeps the previous dump, and pings
+<code>&lt;QM_BACKUP_PING_URL&gt;/fail</code>.</p>
+<h3 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>sudo<span class="w"> </span>install<span class="w"> </span>-m<span class="w"> </span><span class="m">755</span><span class="w"> </span>deploy/backup/qm-backup.sh<span class="w"> </span>/usr/local/sbin/qm-backup
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>sudo<span class="w"> </span>install<span class="w"> </span>-m<span class="w"> </span><span class="m">600</span><span class="w"> </span>-D<span class="w"> </span>deploy/backup/backup.env.example<span class="w"> </span>/etc/questmaster/backup.env
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>sudo<span class="w"> </span>install<span class="w"> </span>-m<span class="w"> </span><span class="m">644</span><span class="w"> </span>deploy/backup/qm-backup.cron<span class="w"> </span>/etc/cron.d/qm-backup<span class="w">   </span><span class="c1"># no dot in the name</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>sudo<span class="w"> </span>editor<span class="w"> </span>/etc/questmaster/backup.env<span class="w">                                  </span><span class="c1"># paths, repository, keys, ping URL</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>sudo<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">'umask 077; editor /etc/questmaster/restic-password'</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>sudo<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">'set -a; . /etc/questmaster/backup.env; restic init'</span><span class="w">          </span><span class="c1"># a new repository only</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>sudo<span class="w"> </span>qm-backup<span class="w"> </span>backup<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sudo<span class="w"> </span>qm-backup<span class="w"> </span>verify
+</code></pre></div>
+<ul>
+<li><strong>The restic password and the S3 keys also live outside the host</strong> (the club's password
+  manager): without the password the snapshots cannot be read. Losing the host must not lose them.</li>
+<li><strong>The hourly job's keys should not be able to delete.</strong> A compromised host could otherwise erase its
+  own backups. Give <code>backup</code> and <code>verify</code> an S3 key that can write but not delete (or turn on the
+  bucket's object lock), and run <code>prune</code> with a key of its own, from the cron line or by hand.</li>
+<li><strong>Sharing an existing restic repository</strong> works (the snapshots carry the <code>questmaster</code> tag), as
+  long as the other jobs' <code>forget</code> is limited to their own tag, host or paths: a bare
+  <code>restic forget --keep-daily 7</code> would apply its policy to QuestMaster's snapshots too.</li>
+<li><code>.env</code> holds the stack's secrets (Discord token, signing keys); it goes into the encrypted
+  snapshot so that a restore is complete. <code>QM_BACKUP_INCLUDE_ENV=0</code> leaves it out; then keep a
+  copy in the password manager.</li>
+<li><code>QM_BACKUP_PING_URL</code>: a <a href="https://healthchecks.io/">healthchecks.io</a> check (period one hour,
+  grace 30 minutes). It alerts both on failure and when a run never happens, which
+  silence alone does not show. The log is <code>/var/log/qm-backup.log</code>.</li>
+</ul>
+<h3 id="restore">Restore<a class="headerlink" href="#restore" title="Permanent link">&para;</a></h3>
+<p>In the stack's folder, the maintenance page on (Host proxy), with the snapshot's id from
+<code>restic snapshots --tag questmaster</code> (or <code>latest</code>):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nb">set</span><span class="w"> </span>-a<span class="p">;</span><span class="w"> </span>.<span class="w"> </span>/etc/questmaster/backup.env<span class="p">;</span><span class="w"> </span><span class="nb">set</span><span class="w"> </span>+a
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>restic<span class="w"> </span>restore<span class="w"> </span>&lt;id&gt;<span class="w"> </span>--target<span class="w"> </span>/tmp/qm-restore
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="c1"># the database: stop what writes, recreate it empty, load the dump</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>docker<span class="w"> </span>compose<span class="w"> </span>stop<span class="w"> </span>back<span class="w"> </span>scheduler<span class="w"> </span>events
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-T<span class="w"> </span>db<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">'dropdb -U "$POSTGRES_USER" "$POSTGRES_DB" &amp;&amp; createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-T<span class="w"> </span>db<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --exit-on-error'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">  </span>&lt;<span class="w"> </span>/tmp/qm-restore/var/backups/questmaster/qm.dump
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="c1"># the media: &lt;media&gt; is the volume's folder, as `restic snapshots` lists it (…/&lt;project&gt;_media_data/_data)</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>sudo<span class="w"> </span>rsync<span class="w"> </span>-a<span class="w"> </span>--delete<span class="w"> </span>/tmp/qm-restore/&lt;media&gt;/<span class="w"> </span>&lt;media&gt;/
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d
+</code></pre></div>
+<p>On a new host, restore <code>docker-compose.yml</code> and <code>.env</code> first (they are in the same snapshot),
+<code>docker compose up -d db</code> so the volumes exist, then follow the steps above; the media go to the
+new volume's folder (<code>docker volume inspect &lt;project&gt;_media_data -f '{{.Mountpoint}}'</code>). <code>back</code> runs the
+migrations at start, so a dump from an older version is brought up to date. The <code>redis</code> data needs
+no restore. To restore a single image, use <code>restic restore &lt;id&gt; --include &lt;its path&gt;</code>.</p>
+<h2 id="upgrading-from-1x">Upgrading from 1.x<a class="headerlink" href="#upgrading-from-1x" title="Permanent link">&para;</a></h2>
+<ul>
+<li>register <code>https://questmaster.club-jdr.fr/api/v1/auth/discord/callback/</code> in the Discord
+  application's OAuth2 redirects (the former <code>/callback/</code> can go after the release);</li>
+<li><code>db</code> and <code>redis</code> are no longer published on the host (use <code>docker compose exec</code>); pgAdmin and the
+  tests are out of the production file: <code>docker compose up -d --remove-orphans</code>;</li>
+<li>drop <code>DISCORD_REDIRECT_URI</code> from the environment;</li>
+<li>rename the <code>app</code> service to <code>back</code> (or set <code>API_UPSTREAM</code> on <code>front</code> and <code>NUXT_API_BASE</code> on <code>site</code>);</li>
+<li>add the <code>front</code> container and point the proxy at it; <code>back</code> answers 404 to every page;</li>
+<li>members log in again once: the Flask session is gone.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.tracking", "navigation.sections", "navigation.expand", "toc.follow", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

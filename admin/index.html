@@ -1,0 +1,2359 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://club-jdr.github.io/questmaster/admin/">
+      
+      
+        <link rel="prev" href="../deployment/">
+      
+      
+        <link rel="next" href="../discord-bot/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Admin Panel - QuestMaster</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="light-blue">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#admin-panel" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="QuestMaster" class="md-header__button md-logo" aria-label="QuestMaster" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            QuestMaster
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Admin Panel
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="light-blue"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="blue" data-md-color-accent="light-blue"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Club-JDR/questmaster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Club-JDR/questmaster
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="QuestMaster" class="md-nav__button md-logo" aria-label="QuestMaster" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    QuestMaster
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Club-JDR/questmaster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Club-JDR/questmaster
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/fronts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fronts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/qm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QuestMaster app (qm/)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/repositories/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Repositories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/services/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Services
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/exceptions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Exceptions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/utils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/infrastructure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Core infrastructure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Admin Panel
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Admin Panel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#access" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Access
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sections
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#trophies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trophies
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#game-participants-players-spectators" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Game participants (players &amp; spectators)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#view-as-user-impersonation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        View-as (User Impersonation)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="View-as (User Impersonation)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#audit-trail" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Audit trail
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#kudos-moderation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Kudos Moderation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#gratitude-letters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gratitude Letters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#channel-categories" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Channel Categories
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Channel Categories">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#category-settings-auto-provisioning" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Category settings &amp; auto-provisioning
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#discord-messages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Discord Messages
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Discord Messages">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#postable-channels" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Postable channels
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#messages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Messages
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#link-buttons" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Link buttons
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#memberships" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memberships
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Memberships">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#who-may-join" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who may join
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-joining-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The joining steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#after-the-payment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        After the payment
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#season-end" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Season end
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-admin-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The admin page
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#discord-tasks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Discord Tasks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#public-site-content" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Public site content
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#permissions-rbac" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Permissions (RBAC)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Settings
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Settings">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#configuration-overrides-db-env" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuration overrides (DB → env)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#operational-settings-fully-db-managed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Operational settings (fully DB-managed)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cache-maintenance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cache maintenance
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#live-updates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Live updates
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#inactive-members" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inactive members
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../discord-bot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Discord Bot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#access" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Access
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sections
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#trophies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trophies
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#game-participants-players-spectators" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Game participants (players &amp; spectators)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#view-as-user-impersonation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        View-as (User Impersonation)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="View-as (User Impersonation)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#audit-trail" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Audit trail
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#kudos-moderation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Kudos Moderation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#gratitude-letters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gratitude Letters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#channel-categories" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Channel Categories
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Channel Categories">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#category-settings-auto-provisioning" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Category settings &amp; auto-provisioning
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#discord-messages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Discord Messages
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Discord Messages">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#postable-channels" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Postable channels
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#messages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Messages
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#link-buttons" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Link buttons
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#memberships" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memberships
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Memberships">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#who-may-join" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who may join
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-joining-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The joining steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#after-the-payment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        After the payment
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#season-end" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Season end
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-admin-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The admin page
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#discord-tasks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Discord Tasks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#public-site-content" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Public site content
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#permissions-rbac" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Permissions (RBAC)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Settings
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Settings">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#configuration-overrides-db-env" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuration overrides (DB → env)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#operational-settings-fully-db-managed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Operational settings (fully DB-managed)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cache-maintenance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cache maintenance
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#live-updates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Live updates
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#inactive-members" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inactive members
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="admin-panel">Admin Panel<a class="headerlink" href="#admin-panel" title="Permanent link">&para;</a></h1>
+<p>QuestMaster ships an administration panel at <strong><code>/admin/</code></strong>, a part of the Vue front
+(<code>front/qm/pages/admin/</code>, inside the admin shell <code>AdminShell.vue</code>) on the admin API. Every
+page delegates to the same <a href="../architecture/services/">service layer</a> as the rest of the app —
+no business logic lives in the admin pages. (It replaced a Jinja admin, itself the
+replacement of Flask-Admin.)</p>
+<h2 id="access">Access<a class="headerlink" href="#access" title="Permanent link">&para;</a></h2>
+<p>The panel is open to <strong>administrators</strong> and to <strong>delegated users</strong> who hold at least one
+granted capability (see <a href="#permissions-rbac">Permissions</a>). The admin role is derived from
+Discord (the <code>DISCORD_ADMIN_ROLE_ID</code> role).</p>
+<ul>
+<li><strong>Admins</strong> are superusers: they implicitly hold the full capability catalog and see
+  every sub-section.</li>
+<li><strong>Delegated users</strong> see — and can reach — only the sub-sections their granted
+  capabilities unlock.</li>
+</ul>
+<p>The admin shell renders a page only for an admin or a holder of its section's capability
+(<code>meta.admin</code> on the route; the dashboard is open to anyone the admin menu shows to), and
+every API call is gated again by <code>api_permission_required</code> (<code>api_admin_required</code> for
+admin-only sections), reading roles and grants live. The header's <strong>Admin</strong> menu and the
+shell's sidebar list the sections the user may open.</p>
+<h2 id="sections">Sections<a class="headerlink" href="#sections" title="Permanent link">&para;</a></h2>
+<p>Sections are grouped by domain in the header's menu, the sidebar and on the dashboard
+(<code>front/qm/admin/sections.json</code>; <code>tests/test_admin_sections.py</code> checks each is a front
+page gated by a known capability). A section is a path, highlighted on its own pages and below them. The capability column is what
+unlocks a section for a delegated user (— = admins only).</p>
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Section</th>
+<th>Route</th>
+<th>Capability</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>—</td>
+<td>Dashboard</td>
+<td><code>/admin/</code></td>
+<td>any</td>
+<td>Landing page with links to every section the session may use</td>
+</tr>
+<tr>
+<td>Parties</td>
+<td>Annonces</td>
+<td><code>/admin/games/</code></td>
+<td>—</td>
+<td>List games (searched by the API); full-field edit (incl. participant roster, see below); an archived game's badges awarded or taken back; delete</td>
+</tr>
+<tr>
+<td>Parties</td>
+<td>Événements</td>
+<td><code>/admin/special-events/</code></td>
+<td><code>special_event.manage</code></td>
+<td>CRUD for special (themed) events; view an event's games, drafts included</td>
+</tr>
+<tr>
+<td>Parties</td>
+<td>Systèmes</td>
+<td><code>/admin/systems/</code></td>
+<td><code>system.manage</code></td>
+<td>CRUD for RPG systems (icon picked from the media library)</td>
+</tr>
+<tr>
+<td>Parties</td>
+<td>VTTs</td>
+<td><code>/admin/vtts/</code></td>
+<td><code>vtt.manage</code></td>
+<td>CRUD for virtual tabletops (icon picked from the media library)</td>
+</tr>
+<tr>
+<td>Communauté</td>
+<td>Utilisateurs</td>
+<td><code>/admin/users/</code></td>
+<td><code>users.view</code></td>
+<td>List users (searched by the API); edit display name, activity status and posting right (<code>users.manage</code>); every user action (games, badges, moderation, <a href="#view-as-user-impersonation">view-as</a>) from the edit page</td>
+</tr>
+<tr>
+<td>Communauté</td>
+<td>Modération</td>
+<td><code>/admin/infractions/</code></td>
+<td><code>moderation.manage</code></td>
+<td>Moderation log (notes, reminders, warnings), searched and filterable by severity; per-user history and new entries ( dates in Paris time)</td>
+</tr>
+<tr>
+<td>Communauté</td>
+<td>Badges</td>
+<td><code>/admin/trophies/</code></td>
+<td><code>trophy.manage</code></td>
+<td>CRUD for trophy <strong>definitions</strong>; a user's badges at <code>/admin/users/&lt;id&gt;/trophies</code></td>
+</tr>
+<tr>
+<td>Communauté</td>
+<td>Adhésions</td>
+<td><code>/admin/memberships/</code></td>
+<td><code>membership.view</code></td>
+<td>Each season's tier (preview; text, rules link, duplicate, open/close with <code>membership.manage</code>), a season's members by status, CSV export (see <a href="#memberships">Memberships</a>)</td>
+</tr>
+<tr>
+<td>Discord</td>
+<td>Catégories (salons)</td>
+<td><code>/admin/channels/</code></td>
+<td><code>channel.manage</code></td>
+<td>Manage Discord channel categories — create, auto-provision, reconcile sizes (see below)</td>
+</tr>
+<tr>
+<td>Discord</td>
+<td>Messages Discord</td>
+<td><code>/admin/discord/</code></td>
+<td><code>discord.send</code></td>
+<td>Manage postable channels; compose, send, edit and delete Discord messages (see below)</td>
+</tr>
+<tr>
+<td>Discord</td>
+<td>Tâches Discord</td>
+<td><code>/admin/discord/tasks/</code></td>
+<td><code>discord_task.manage</code></td>
+<td>The Discord outbox queue: pending, failed, done and cancelled tasks (<code>?status=</code>); retry or cancel one (see below)</td>
+</tr>
+<tr>
+<td>Site</td>
+<td>Pages</td>
+<td><code>/admin/site/pages/</code></td>
+<td><code>site.edit</code></td>
+<td>Public site pages (one level of sub-pages), with redirections at <code>/admin/site/redirects/</code> (see <a href="#public-site-content">Public site content</a>)</td>
+</tr>
+<tr>
+<td>Site</td>
+<td>Actualités</td>
+<td><code>/admin/site/posts/</code></td>
+<td><code>site.edit</code></td>
+<td>Public site news articles</td>
+</tr>
+<tr>
+<td>Site</td>
+<td>Médiathèque</td>
+<td><code>/admin/media/</code></td>
+<td><code>media.upload</code></td>
+<td>Upload, describe and delete images and PDFs used by the site, systems and VTTs ( <code>POST /api/v1/media/</code>, multipart)</td>
+</tr>
+<tr>
+<td>Site</td>
+<td>Charte graphique</td>
+<td><code>/admin/charte/</code></td>
+<td><code>site.edit</code></td>
+<td>Read-only Club JDR design system reference: palette, fonts, live light/dark theme samples, measured contrast pairs, frosted surfaces, logos (reads <code>/brand/tokens.json</code>)</td>
+</tr>
+<tr>
+<td>Système</td>
+<td>Permissions</td>
+<td><code>/admin/permissions/</code></td>
+<td>—</td>
+<td>Grant/revoke granular admin capabilities to Discord roles or users (RBAC, see below)</td>
+</tr>
+<tr>
+<td>Système</td>
+<td>Paramètres</td>
+<td><code>/admin/settings/</code></td>
+<td>—</td>
+<td>Runtime configuration overrides and operational settings (see below)</td>
+</tr>
+<tr>
+<td>Système</td>
+<td>Audit des annonces</td>
+<td><code>/admin/game-events/</code></td>
+<td><code>game_event.view</code></td>
+<td>Read-only game audit trail (most recent events, Paris time), searched by action, description, game slug or user; each row links to the game</td>
+</tr>
+<tr>
+<td>Système</td>
+<td>Journaux applicatifs</td>
+<td><code>/admin/app-logs/</code></td>
+<td><code>app_log.view</code></td>
+<td>Read-only application logs, filterable by date range (typed and shown in Paris time), minimum level, logger and free-text search; the filters live in the URL and survive paging; a multi-line record (a traceback) opens in a dialog</td>
+</tr>
+</tbody>
+</table>
+<p>List views support a search box (<code>?q=</code>) and pagination where relevant.</p>
+<h2 id="trophies">Trophies<a class="headerlink" href="#trophies" title="Permanent link">&para;</a></h2>
+<p>Trophy management is split in two:</p>
+<ul>
+<li><strong>Badges</strong> (<code>/admin/trophies/</code>) manage trophy <em>definitions</em> (name, icon, and whether the
+  trophy is <code>unique</code>).</li>
+<li>A user's awarded trophies are managed from <strong><code>/admin/users/&lt;id&gt;/trophies</code></strong> (linked from
+  the user's row and edit page): award a badge the user does not hold yet (with a quantity),
+  set the quantity of a cumulative one, or take one away. All three go through
+  <code>PUT</code>/<code>DELETE /users/&lt;id&gt;/trophies/&lt;trophy_id&gt;/</code> (<code>TrophyService.set_user_trophy</code>,
+  <code>delete_user_trophy</code>). A badge marked <code>unique=True</code> has no quantity field (it stays at 1).</li>
+<li>A badge someone still holds cannot be deleted (409 <code>RESOURCE_IN_USE</code>): take it away from
+  them first.</li>
+</ul>
+<h2 id="game-participants-players-spectators">Game participants (players &amp; spectators)<a class="headerlink" href="#game-participants-players-spectators" title="Permanent link">&para;</a></h2>
+<p>The full-field game editor (<code>/admin/games/&lt;id&gt;/edit</code>, <code>PATCH /api/v1/admin/games/&lt;id&gt;/</code>, every
+column written as is, no Discord sync) also manages a game's participants, right below the
+party-size/toggle fields; these apply at once, apart from the form:</p>
+<ul>
+<li><strong>Ouverte aux spectateur·ices</strong> toggle — same flag as the public game form
+  (<code>Game.open_to_viewers</code>); admins can flip it without going through the GM.</li>
+<li><strong>Joueur·euses</strong> — the registered roster, with a per-row remove button and an "Ajouter"
+  field taking a member's name or Discord ID (<code>GameService.add_player</code>/<code>remove_player</code> with
+  <code>allow_archived=True</code>: the trusted add of the game page's players card; on an archived game, a
+  record-only correction).</li>
+<li><strong>Spectateur·ices</strong> — everyone following the game as a viewer (a personal-agenda signal,
+  not a registration — see the public game page), with a per-row remove button
+  (<code>GameService.unfollow</code>).</li>
+</ul>
+<p>A user's own <strong><code>/admin/users/&lt;id&gt;/games</code></strong> page (Vue front, <code>GET /api/v1/users/&lt;id&gt;/games/</code>)
+lists their games split by role — MJ, joueur·euse, and spectateur·ice — each in its own table.</p>
+<h2 id="view-as-user-impersonation">View-as (User Impersonation)<a class="headerlink" href="#view-as-user-impersonation" title="Permanent link">&para;</a></h2>
+<p>Superuser admins can browse — and act on the site exactly as — another user, without
+knowing their credentials, to reproduce a bug, verify permission-gated UI, or perform an
+action on a user's behalf at their request. This is <strong>admin-only</strong>: delegated users holding
+individual capabilities (RBAC grants) cannot start one, no matter what they're granted.</p>
+<ul>
+<li><strong>Start</strong> — "Incarner" (the eye icon of a row in <code>/admin/users/</code>, or the button of a user's
+  edit page), after a confirmation. <code>POST /api/v1/auth/view-as/&lt;user_id&gt;/</code> takes the admin's
+  access token <em>and</em> refresh cookie: the admin's browser session is revoked and replaced by
+  a session <strong>as the target</strong> (its refresh-token family records the admin as
+  <code>impersonator_id</code>). Its access tokens carry the target's identity, roles and permissions
+  — <strong>including no admin role</strong> if the target isn't one: the point is to see exactly what
+  they see, so no privilege is retained — plus an <code>act</code> claim naming the admin. The page
+  reloads from the dashboard. Impersonating yourself, or nesting a second impersonation on
+  top of an active one, is refused.</li>
+<li><strong>Stop</strong> — a banner is shown on every page while impersonating ("Vous incarnez
+  <em>{name}</em> — … Revenir à mon compte"). Its button (<code>POST /api/v1/auth/view-as/stop/</code>,
+  authenticated by the view-as session's refresh cookie alone, since the target holds no
+  admin role) revokes the view-as session and opens a new session of the admin's own.</li>
+<li><strong>While it lasts</strong>, each refresh (every 15 minutes at most) checks the <em>admin</em> is still an
+  admin and a player; otherwise the view-as session is revoked (<code>NOT_AN_ADMIN</code>).
+  An admin cannot write as the member what would read as the member's own words or act:
+  kudos (leave, rewrite, withdraw, report), gratitude letters, and a membership checkout
+  (403 <code>VIEWING_AS</code>);
+  dismissing their toasts is accepted but not recorded.</li>
+<li><strong>Logging out</strong> while impersonating ends the whole session (<code>POST /api/v1/auth/logout/</code>),
+  rather than restoring the admin.</li>
+</ul>
+<h3 id="audit-trail">Audit trail<a class="headerlink" href="#audit-trail" title="Permanent link">&para;</a></h3>
+<p>Every action performed while impersonating is logged under the <em>impersonated</em> user's
+identity (<code>user_id</code>/<code>username</code>, as usual) <strong>plus</strong> the real admin's identity, carried
+separately as <code>impersonator_id</code>/<code>impersonator_username</code> (read from the access token's <code>act</code>
+claim) — on the <a href="../architecture/models/#core.models.AppLog"><code>AppLog</code></a>
+row, the structured JSON log line, and the request-context log filter
+(<code>core.logging_config.filters.ContextFilter</code>). The start and stop of an impersonation
+session are themselves logged as explicit entries, not just inferred from the session flag.
+The <strong>Journaux applicatifs</strong> page (<code>/admin/app-logs/</code>) surfaces this: a row logged during
+impersonation shows a "via <em>{admin}</em>" badge next to the acting user.</p>
+<p>Implemented in <code>UserService.validate_impersonation_target</code> (validation only — target exists,
+no self-impersonation) and <code>ApiAuthService.start_impersonation</code>/<code>stop_impersonation</code> (the
+session swap); the front's side is <code>ViewAsButton.vue</code> and <code>ViewAsBanner.vue</code>.</p>
+<h2 id="kudos-moderation">Kudos Moderation<a class="headerlink" href="#kudos-moderation" title="Permanent link">&para;</a></h2>
+<p>Kudos are private: a member's profile shows the others how many they received, never the
+messages. Holders of <code>moderation.manage</code> read any member's received kudos on their profile
+(<strong>Remerciements</strong> section) and may delete one. A member's report posts the message to the
+admins' Discord channel. When a giver rewrites or withdraws a kudos, the message it had is
+kept in the <strong>Journaux applicatifs</strong>: search the logger <code>core.services.kudos</code> for
+"Kudos {id} rewritten" or "removed".</p>
+<h2 id="gratitude-letters">Gratitude Letters<a class="headerlink" href="#gratitude-letters" title="Permanent link">&para;</a></h2>
+<p><strong>Lettres de gratitude</strong> (<code>gratitude.manage</code>) sets campaigns up: name (the heading the
+letters are shown under), colour of the band, writing period, delivery time, and rules
+(moderated, anonymous letters allowed, letters per member: 1 for a Valentine's Day; the
+form offers both models). While a campaign is open, a band under the header leads members
+to its page. In a moderated campaign, only approved letters are delivered: the letters page
+lists them with their writers (named even when anonymous), to approve or reject, all at once
+or one by one; between the end of writing and the delivery, admins have the time. The
+scheduler delivers at the set time (<strong>Distribuer maintenant</strong> does it sooner) and posts it in
+the members' channel. A letter approved later reaches its receiver at once; rejected later,
+it is taken back. Like kudos, holders of <code>moderation.manage</code> read the letters a member
+received on their profile, their writers named even when anonymous (the member never sees
+them). Reports and removal are the kudos' ones. Rewritten or withdrawn letters
+are logged under <code>core.services.gratitude</code>.</p>
+<h2 id="channel-categories">Channel Categories<a class="headerlink" href="#channel-categories" title="Permanent link">&para;</a></h2>
+<p>The <strong>Catégories (salons)</strong> section (<code>/admin/channels/</code>) manages the Discord <strong>categories</strong>
+that game channels are grouped under. Each <a href="../architecture/models/#core.models.Channel"><code>Channel</code></a>
+row tracks a category's Discord ID, its game <code>type</code> (one-shot or campaign), and its current
+<code>size</code> (number of game channels inside it). Discord caps a category at <strong>50 channels</strong>, so
+the app spreads games across several categories per type.</p>
+<ul>
+<li><strong>Create</strong> (<code>/admin/channels/new</code>) — provisions a <strong>real Discord category</strong> (not just a
+  registered ID). It is named from the per-type template with the next sequence number
+  (e.g. <code>🎲 CAMPAGNES 2 📖</code>), created on Discord, then stored locally with <code>size = 0</code>.</li>
+<li><strong>Recompter les salons</strong> (<code>POST /api/v1/discord/categories/reconcile/</code>) — re-counts each category's
+  text channels on Discord and corrects any drifted <code>size</code>. Categories at or above the
+  auto-create threshold are flagged <strong>« Presque pleine »</strong> in the list.</li>
+<li><strong>Edit / Delete</strong> (<code>/admin/channels/&lt;id&gt;/edit</code>) — correct a tracked category's type or size, or
+  stop tracking it (the category stays on Discord).</li>
+</ul>
+<h3 id="category-settings-auto-provisioning">Category settings &amp; auto-provisioning<a class="headerlink" href="#category-settings-auto-provisioning" title="Permanent link">&para;</a></h3>
+<p>The bottom of the page has a <strong>Paramètres des catégories</strong> form
+(<code>PATCH /api/v1/discord/category-settings/</code>) with two DB-managed settings owned by
+<a href="../architecture/services/#core.services.SettingsService"><code>SettingsService</code></a>:</p>
+<ul>
+<li><strong>Seuil d'auto-création</strong> — the per-category fill level (1…50) at which the type is
+  considered full.</li>
+<li><strong>Modèles de nom</strong> — one name template per game type; each must contain the <code>{n}</code>
+  sequence placeholder.</li>
+</ul>
+<p>A daily scheduler job (<code>monitor_category_capacity</code>) reconciles sizes and then, for each game
+type, <strong>auto-provisions a fresh category</strong> when every existing category of that type is at
+or above the threshold (it also bootstraps a first category for a type that has none yet).
+The category creation/auto-provision logic lives in
+<a href="../architecture/services/#core.services.ChannelService"><code>ChannelService</code></a>.</p>
+<h2 id="discord-messages">Discord Messages<a class="headerlink" href="#discord-messages" title="Permanent link">&para;</a></h2>
+<p>The <strong>Messages Discord</strong> section lets admins send, edit and delete Discord messages to a
+configured channel, without leaving the app. A message combines, in any mix, plain
+<strong>content</strong>, one or more <strong>embeds</strong> and a row of link <strong>buttons</strong>. It also manages the list
+of channels that can be posted into.</p>
+<p>The list page (<code>/admin/discord/</code>) has two actions in its header — <strong>Ajouter un salon</strong> and
+<strong>Composer un message</strong> — and shows the <strong>postable channels</strong> first, then the <strong>sent
+messages grouped by channel</strong>.</p>
+<h3 id="postable-channels">Postable channels<a class="headerlink" href="#postable-channels" title="Permanent link">&para;</a></h3>
+<p>The channels you can post into are an <strong>admin-managed list</strong> (no code change needed to add
+one), stored as a single JSON value under the <code>discord_post_channels</code> setting key and owned
+by <a href="../architecture/services/#core.services.SettingsService"><code>SettingsService</code></a>
+(<code>get_post_channels</code>, <code>add_post_channel</code>, <code>remove_post_channel</code>, <code>is_post_channel</code>).</p>
+<ul>
+<li><strong>Add</strong> (<code>/admin/discord/channels/new</code>) — a form page (like Systems/VTTs) taking a human
+  label and a Discord channel ID.</li>
+<li><strong>Remove</strong> (<code>DELETE /api/v1/discord/channels/&lt;channel_id&gt;/</code>) — from the channels list.</li>
+</ul>
+<h3 id="messages">Messages<a class="headerlink" href="#messages" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>List</strong> (<code>/admin/discord/</code>) — every message sent through the panel is recorded as a
+  <a href="../architecture/models/#core.models.DiscordMessage"><code>DiscordMessage</code></a> so it can be
+  found, edited or deleted later, without anyone needing to remember Discord message IDs.
+  The list is searchable and paginated, and messages are <strong>grouped by channel</strong>.</li>
+<li><strong>Compose</strong> (<code>/admin/discord/compose</code>) — a two-pane editor (form + <strong>live preview</strong>):
+  pick a target channel, optionally type <strong>content</strong>, add up to <strong>10 embeds</strong> (title,
+  description, color, footer, image URL) and up to <strong>5 link buttons</strong> (label + URL). A
+  message must have at least content or one embed.</li>
+<li><strong>Edit</strong> (<code>/admin/discord/&lt;id&gt;/edit</code>) — change the message and push the update to
+  Discord. The <strong>channel can be changed</strong>: because Discord cannot move a message, doing so
+  re-sends it to the new channel and deletes the original.</li>
+<li><strong>Delete</strong> (<code>DELETE /api/v1/discord/messages/&lt;id&gt;/</code>) — removes the message from Discord and
+  deletes the stored record.</li>
+</ul>
+<p>There is <strong>no message "type"</strong>: a message is simply the combination of content, embeds and
+buttons it carries. Embeds and
+buttons are stored as JSON lists on the <code>DiscordMessage</code> row.</p>
+<h3 id="link-buttons">Link buttons<a class="headerlink" href="#link-buttons" title="Permanent link">&para;</a></h3>
+<p>Buttons are <strong>link buttons</strong> (Discord button style 5): a label plus an http(s) URL that
+opens when clicked. They need no interaction handling, so they work over the REST API
+without a gateway connection. Button helpers live in
+<a href="../architecture/utils/"><code>core/utils/discord_components.py</code></a> (<code>clean_link_buttons</code>
+validates the rows; <code>build_link_button_rows</code> builds the Discord <code>components</code> payload).</p>
+<p>Game announcement embeds also carry a link button: the former inline "Pour s'inscrire" URL
+field is now an <strong>S'inscrire</strong> button to the game page. It is omitted while the game is
+<strong>closed</strong> (complet) and restored when the game reopens, kept in sync whenever the
+announcement embed is refreshed.</p>
+<p>Behaviour and guarantees (implemented in <code>DiscordMessageService</code>, which wraps
+<a href="../architecture/services/#core.services.DiscordService"><code>DiscordService</code></a>):</p>
+<ul>
+<li><strong>Discord first, then database.</strong> A <code>DiscordMessage</code> row is only persisted <em>after</em>
+  Discord confirms the send/edit. If the Discord API call fails, the error is flashed, the
+  form is re-rendered with the entered values preserved, and <strong>nothing is stored</strong>.</li>
+<li><strong>Deletion is best-effort on Discord.</strong> The record is removed even if the message was
+  already deleted on Discord, keeping the admin list consistent.</li>
+<li><strong>Channels are validated.</strong> The target must be one of the configured postable channels;
+  a free-typed or unknown channel ID is rejected.</li>
+</ul>
+<h2 id="memberships">Memberships<a class="headerlink" href="#memberships" title="Permanent link">&para;</a></h2>
+<p>Members join the club for a <strong>season</strong> (a calendar year) on QuestMaster's <code>/adherer/</code>, logged
+in with Discord, and pay on HelloAsso. While a season is open, the public site's « Adhérer »
+links go there and its home page shows the season and its price (<code>membership</code> of
+<code>/public/layout/</code>); while none is, the site shows neither. Its key figures count the
+season's members.</p>
+<h3 id="who-may-join">Who may join<a class="headerlink" href="#who-may-join" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Played on the server:</strong> any game badge (one-shot or campaign, as a player or a GM).
+  Without one, the page says joining is for members who already played and suggests a first
+  game.</li>
+<li><strong>No recent infraction</strong> at least as severe as the setting (see
+  <a href="#operational-settings-fully-db-managed">Operational settings</a>).</li>
+<li><strong>Not in a view-as session:</strong> an admin viewing as a member cannot pay for them.</li>
+</ul>
+<p>The checkout request checks all of this again on the server.</p>
+<h3 id="the-joining-steps">The joining steps<a class="headerlink" href="#the-joining-steps" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>L'adhésion:</strong> the tier's text (Markdown), the season, its end (31 December), the price and
+   the Discord role.</li>
+<li><strong>Conditions:</strong> the eligibility shown as met, and a required box accepting the <strong>internal
+   rules</strong>, linked to the tier's rules link (their Discord post). When it was ticked is
+   recorded (<code>rules_accepted_at</code>).</li>
+<li><strong>Coordonnées:</strong> first name, last name, email (on the HelloAsso receipt and the members'
+   register, never shown on QuestMaster).</li>
+<li><strong>Don:</strong> optional, 5, 10 or 20 € or another amount (at most 1 000 €), added to the same
+   HelloAsso payment.</li>
+<li><strong>Récapitulatif</strong>, then HelloAsso's payment page. HelloAsso also offers a contribution to
+   its own running costs, which does not go to the club.</li>
+</ol>
+<p>A name HelloAsso refuses (a placeholder such as "Test") sends the member back to that field.
+From December, a tier of the next season opens joining for that season: the page offers the
+earliest open season the member has not joined.</p>
+<h3 id="after-the-payment">After the payment<a class="headerlink" href="#after-the-payment" title="Permanent link">&para;</a></h3>
+<p>The webhook, the return page (<code>/adherer/merci/</code>) and an hourly job (for a lost webhook) all
+re-read the checkout from HelloAsso; nothing it sends is trusted as is. Once paid, the
+membership is <strong>active</strong> until 31 December, and the outbox:</p>
+<ul>
+<li>grants the season's role « Adhérent·es <season> », which the bot created when the tier was
+  opened (task <strong>Création du rôle des adhérent·es</strong>);</li>
+<li>posts a welcome in the members' channel (setting <code>MEMBERS_CHANNEL_ID</code>), mentioning only the
+  new member. Without the setting, no welcome.</li>
+</ul>
+<p>A refund made in HelloAsso's back office reaches QuestMaster through the webhook: the checkout
+is re-read, the membership becomes <strong>refunded</strong> and the role is taken back.</p>
+<h3 id="season-end">Season end<a class="headerlink" href="#season-end" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Opening a season:</strong> its first tier is announced once in the members' channel, with the
+  joining link, mentioning the previous season's role (« your membership ends on 31
+  December »). A tier closed before the post goes out is not announced.</li>
+<li><strong>Grace month:</strong> a season's members keep their role through January. From 1 February, a
+  daily job marks the memberships <strong>expired</strong> and takes the role back (the role itself stays
+  on the server).</li>
+<li><strong>Identity retention:</strong> three years after a season ends (1 January of the fourth year),
+  the same job erases its members' names, email, Discord id and HelloAsso's copy of the
+  order. The season, status, dates and amounts stay, for the accounts.</li>
+</ul>
+<h3 id="the-admin-page">The admin page<a class="headerlink" href="#the-admin-page" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Formules par saison:</strong> each season's tier, open or closed. The <strong>eye</strong> previews the joining
+  steps as a member sees them (nothing is paid). With <code>membership.manage</code>, the <strong>pencil</strong> edits
+  its text and rules link, <strong>copy</strong> prefills next season with the same name, price, text and
+  link, and the <strong>padlock</strong> closes or reopens it. <strong>Ouvrir la saison</strong> creates a tier.</li>
+<li><strong>Adhérent·es:</strong> a season's memberships, filtered by status, with how each was paid.
+  With <code>membership.manage</code>:</li>
+<li>the <strong>pencil</strong> corrects a member's name, first name or email, or changes the status:
+    becoming <em>Active</em> grants the season's role, leaving it takes the role back. <em>Paiement en
+    attente</em> only comes from a checkout;</li>
+<li><strong>Ajouter un·e adhérent·e</strong> records a membership paid outside HelloAsso (cash, cheque,
+    transfer; amount, donation included, 0 for a free one), active at once, for any season with a
+    tier, open or closed. With a Discord account, the role and the welcome follow; without one,
+    the member is only on the list. One membership per account and season.</li>
+</ul>
+<p>Both are logged with their admin.
+- <strong>Exporter en CSV:</strong> the season shown, with its status filter: <code>;</code>-separated UTF-8 that Excel
+  opens as is (name, first name, email, Discord, status, date, payment method, amount paid,
+  donation). A value typed by a member never runs as a spreadsheet formula. Each export is
+  logged with its admin.</p>
+<h2 id="discord-tasks">Discord Tasks<a class="headerlink" href="#discord-tasks" title="Permanent link">&para;</a></h2>
+<p>The Discord actions QuestMaster triggers on its own (channel access on registration and
+unregistration, announcement refreshes, session embeds and reminders, channel/role/
+announcement deletion on archive) go through a <strong>transactional outbox</strong>: each one is stored
+as a <code>discord_task</code> row in the same database transaction as the change that causes it, then
+executed in the background by the scheduler (every 5 seconds). A change that is rolled back
+leaves no task, and a committed one is always eventually pushed to Discord.</p>
+<ul>
+<li><strong>Order.</strong> Tasks run oldest first. A game's tasks run strictly in order: while one is
+  waiting for a retry, the game's later tasks wait too (an unregistration never overtakes
+  the registration it follows). Tasks of different games are independent.</li>
+<li><strong>Retries.</strong> A failure is retried after 1 min, 5 min, 15 min, 1 h, then every 6 h, up to 8
+  attempts. A request Discord rejects for good (any 4xx other than 408/429, e.g. <em>Missing
+  Permissions</em>) is not retried.</li>
+<li><strong>Dead letters.</strong> A task out of attempts (or rejected) is <strong>Échec</strong> and logged as an error.
+  It no longer holds back its game's later tasks, except a failed <strong>Publication</strong>: the access
+  grants and channel messages of that game wait for it, since they need its channel. Fix the
+  cause, then <strong>Réessayer</strong> (back in the queue, attempts reset; a publication resumes from the
+  last step it completed) or <strong>Abandonner</strong> it.</li>
+<li><strong>Alert.</strong> A dead letter also posts a message to the admin channel (setting
+  <code>ADMIN_CHANNEL_ID</code>): how many tasks are in <strong>Échec</strong>, the latest one and its error, and a link
+  to this page filtered on them. It goes through the queue itself (task <strong>Alerte aux admins</strong>),
+  so it is retried like the others; one alert waits at a time and counts every failure since it
+  was queued, and nothing is sent if they were all dealt with before it ran. A failed alert
+  raises no alert.</li>
+<li><strong>Retry by the GM.</strong> The GM (or an admin) can also press <strong>Réessayer</strong> on the page of a game
+  whose publication failed, unless the GM is blocked from posting or the game is archived. It
+  resumes from the last completed step, with limits: one attempt each time (a new failure is
+  <strong>Échec</strong> at once), 15 minutes after the last failure, 2 retries per publication, 5 per hour
+  per member. Admins are held to them on the game page too, not on this one: <strong>Réessayer</strong> here
+  gives the GM their 2 retries back. Each retry is in the game's activity. A publication that
+  Discord rejects needs its cause fixed first, whoever retries.</li>
+<li><strong>Retention.</strong> Done and cancelled tasks are deleted after 7 days by a daily job; failed
+  ones stay until handled.</li>
+<li><strong>Publishing.</strong> Publishing a game opens it at once and queues one <strong>Publication</strong> task
+  (role, channel, pinned details, then the announcement unless silent). The game page shows
+  "Salon Discord en cours de création…" until it is done, then the channel link appears on
+  its own. While it is queued or failed, publishing the game again is refused.</li>
+<li><strong>Not in the outbox.</strong> The messages a person writes (alerts, player notifications, admin
+  messages) are sent right away so the author gets a real sent/failed answer.</li>
+</ul>
+<p>Without a running scheduler (<code>QM_RUN_SCHEDULER=1</code>) the queue is not drained;
+<code>flask drain-discord-outbox</code> runs it once by hand.</p>
+<p><strong>Daily access check.</strong> A daily job (<code>reconcile_game_access</code>, by hand:
+<code>flask reconcile-game-access</code>) compares the players of every open/closed game with Discord:
+the role holders in role mode, the channel's member overwrites in direct mode. A player
+missing access gets an <em>Accès au salon</em> task queued (a role removed by hand, an abandoned
+task...). A member overwrite for someone who is neither player nor GM is only logged as a
+warning, never removed (an admin may have added them on purpose). Games that still have a
+pending or failed task are skipped: the outbox is still handling them.</p>
+<h2 id="public-site-content">Public site content<a class="headerlink" href="#public-site-content" title="Permanent link">&para;</a></h2>
+<p>The <strong>Site</strong> group edits the public site (<a href="https://club-jdr.fr">club-jdr.fr</a>, the Nuxt app in
+<code>front/vitrine/</code>). Content is written here and read by the site through the anonymous
+<code>/api/v1/public/</code>; logic
+lives in <a href="../architecture/services/#core.services.ContentService"><code>ContentService</code></a> and
+<a href="../architecture/services/#core.services.MediaService"><code>MediaService</code></a>.</p>
+<ul>
+<li><strong>Drafting vs publishing.</strong> <code>site.edit</code> creates and edits drafts; changing the status of a
+  content (publish, unpublish) and deleting pages/posts also needs <code>site.publish</code>. Without
+  it, a submitted status change is ignored with a warning.</li>
+<li><strong>Pages</strong> live at <code>/&lt;slug&gt;/</code>, sub-pages at <code>/&lt;parent&gt;/&lt;slug&gt;/</code> (one level only; a page
+  with sub-pages cannot be deleted). They can be listed in the site menu, with a position
+  and a short label. <strong>News articles</strong> live at <code>/actualites/&lt;slug&gt;/</code>, with an excerpt, a
+  cover image and a publication date (future dates are scheduled).</li>
+<li><strong>SEO.</strong> Each content has an SEO title, meta description, focus keyphrase, sharing image
+  and <code>noindex</code> flag; the form computes a live SEO score in the browser
+  (<code>front/qm/admin/seoAnalyzer.js</code>, shown by <code>SiteContentFormPage.vue</code>).</li>
+<li><strong>Previews.</strong> The form links to a signed, expiring preview URL on the site
+  (<code>/apercu/&lt;token&gt;/</code>, <code>core/utils/preview.py</code>, <code>SITE_PREVIEW_SECRET</code>), which renders drafts
+  without a site login.</li>
+<li><strong>Redirections.</strong> Changing a published content's slug or parent records a 301 from its
+  old path automatically; manual 301/302 redirections are managed at
+  <code>/admin/site/redirects/</code>. The site applies them on its 404 handler.</li>
+<li><strong>Cache.</strong> The site caches its menu, sitemap and redirections in the shared Redis; every
+  admin write clears them, so changes show up immediately.</li>
+<li><strong>Media library.</strong> Uploads are checked on their content (images re-encoded to WebP with
+  resized variants, PDFs by signature; no SVG), stored under <code>MEDIA_ROOT</code> and served by the
+  site at <code>MEDIA_BASE_URL</code>. A media referenced by a page, post, system or VTT cannot be
+  deleted. Only this route accepts bodies above <code>MAX_CONTENT_LENGTH</code>
+  (<code>MEDIA_MAX_UPLOAD_BYTES</code>).</li>
+</ul>
+<h2 id="permissions-rbac">Permissions (RBAC)<a class="headerlink" href="#permissions-rbac" title="Permanent link">&para;</a></h2>
+<p>The <strong>Permissions</strong> section (<code>/admin/permissions/</code>) delegates slices of the admin panel to
+non-admin users without making them full administrators.</p>
+<ul>
+<li><strong>Capabilities are a fixed catalog defined in code</strong> (<code>core/permissions.py</code>) — stable
+  keys such as <code>vtt.manage</code>, <code>trophy.manage</code> or <code>discord.send</code>, each a constant
+  (<code>VTT_MANAGE</code>…) that the route decorators and <code>has_permission</code> calls reference: a key is
+  never written as a literal elsewhere (<code>tests/test_permission_keys.py</code>). Each capability unlocks one admin
+  sub-section. The Permissions section itself is admins only: whoever could grant could
+  grant themselves every capability.</li>
+<li><strong>Grants — who holds what — live in the database</strong> (<a href="../architecture/models/#core.models.PermissionGrant"><code>PermissionGrant</code></a>).
+  A grant ties one capability to a <strong>subject</strong>: either a Discord <strong>role</strong> (every member of
+  that role inherits it) or an individual <strong>user</strong>.</li>
+</ul>
+<p>The page lists every catalog capability with its current grants; admins can <strong>grant</strong> a
+capability to a role or user and <strong>revoke</strong> any grant. Granting an existing (capability,
+subject) pair is idempotent (<code>POST /api/v1/permissions/grants/</code>, <code>DELETE
+/api/v1/permissions/grants/&lt;id&gt;/</code>).</p>
+<p>Enforcement lives in
+<a href="../architecture/services/#core.services.PermissionService"><code>PermissionService</code></a>:</p>
+<ul>
+<li><strong>Admins implicitly hold the whole catalog.</strong> For everyone else the effective set is the
+  union of grants matching the user's Discord role IDs and their own user ID.</li>
+<li>A user's resolved permission set is <strong>cached for 5 minutes</strong> (mirroring Discord role
+  resolution). A <em>user</em>-subject grant change invalidates that user immediately; a <em>role</em>-
+  subject change propagates with the cache TTL.</li>
+<li>The session's permissions filter the navbar/sidebar, and each route is fenced by a
+  <code>require_permission(&lt;key&gt;)</code> decorator — the panel guard alone never authorises an action.</li>
+</ul>
+<h2 id="settings">Settings<a class="headerlink" href="#settings" title="Permanent link">&para;</a></h2>
+<p>The <strong>Paramètres</strong> section (<code>/admin/settings/</code>) manages runtime configuration overrides and
+fully DB-managed operational settings, through <code>GET</code>/<code>PATCH /api/v1/settings/</code> (each form
+sends only its own part: <code>operational</code> or <code>overrides</code>).</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Changing these settings can break the application — the form is fenced in a red box.
+The currently effective value is shown under each field; leave a field empty to fall
+back to the environment value.</p>
+</div>
+<h3 id="configuration-overrides-db-env">Configuration overrides (DB → env)<a class="headerlink" href="#configuration-overrides-db-env" title="Permanent link">&para;</a></h3>
+<p>A subset of operational Discord identifiers (guild, role and channel IDs) and the public
+site's Discord invite (<code>DISCORD_INVITE</code>, a code or a link) can be overridden
+at runtime and stored in the <code>app_setting</code> table, taking precedence over the
+environment-backed <code>app.config</code>. Secrets (bot token, client secret, JWT key, database URI)
+are <strong>never</strong> overridable and always come from the environment. Resolution and the
+overridable allowlist live in
+<a href="../architecture/services/#core.services.SettingsService"><code>SettingsService</code></a>.</p>
+<h3 id="operational-settings-fully-db-managed">Operational settings (fully DB-managed)<a class="headerlink" href="#operational-settings-fully-db-managed" title="Permanent link">&para;</a></h3>
+<p>These keys live only in the database (no environment fallback) and fall back to a code
+default when unset:</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>What it controls</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Direct-permissions mode</td>
+<td>When enabled, new games grant players access via per-channel permission overwrites instead of a dedicated Discord role</td>
+</tr>
+<tr>
+<td>Role auto-threshold</td>
+<td>Guild role count at which the scheduler turns direct-permissions mode on automatically</td>
+</tr>
+<tr>
+<td>Dashboard agenda / open limits</td>
+<td>Number of agenda and open-game items shown on the personalised landing dashboard</td>
+</tr>
+<tr>
+<td>Cards per page</td>
+<td>Number of game cards shown per page on the public card grid</td>
+</tr>
+<tr>
+<td>Profiles per refresh</td>
+<td>Number of active members whose Discord profile the scheduler refreshes per run</td>
+</tr>
+<tr>
+<td>Membership: blocking severity, period</td>
+<td>Joining is refused to a member who received an infraction at least this severe (default: warning) within this many months (default 6)</td>
+</tr>
+</tbody>
+</table>
+<p>The Discord <strong>category</strong> auto-provisioning settings (auto-create threshold and per-type name
+templates) are also DB-managed by <code>SettingsService</code>, but their admin form lives on the
+<a href="#channel-categories">Channel Categories</a> page rather than here.</p>
+<h3 id="cache-maintenance">Cache maintenance<a class="headerlink" href="#cache-maintenance" title="Permanent link">&para;</a></h3>
+<p>A <strong>Cache</strong> panel lets an admin clear cached <code>Flask-Caching</code> data without shelling into
+Redis: one button per named target (<code>systems</code>, <code>vtts</code>, <code>club-stats</code>, <code>badges</code>, <code>stats</code>,
+<code>discord</code>) plus a <strong>Tout vider</strong> button that flushes the whole backend. Useful after a manual
+DB fix that bypassed a service's own invalidation, or during debugging. Backed by the same
+dispatch table as <code>flask clear-cache</code> (<code>POST /api/v1/settings/cache/clear/</code>) — see <a href="../architecture/cli/#clear-cache-targets">CLI Commands</a>
+for what each target clears.</p>
+<h2 id="live-updates">Live updates<a class="headerlink" href="#live-updates" title="Permanent link">&para;</a></h2>
+<p>A published game's page, the full game list and the dashboard's open games follow
+registrations, roster, session and status changes as they happen, the Discord channel's
+creation included ("Actualisation automatique : en direct" on their switch). Each commit that
+touches a published game publishes a signal on Redis; the <code>events</code> container passes it on
+to the open pages as server-sent events, and each page reloads its data through the API.</p>
+<p>Nothing to configure. When <code>events</code> or Redis is down the pages go back to polling (every
+10 seconds on the lists, while the Discord channel is created on a game page, and on going
+back to the tab) and show no error; they try the stream again every half-minute or so.
+<code>/api/v1/events/health/</code> tells whether Redis is followed and how many streams are open.
+A visitor who stops the automatic refresh (WCAG 2.2.2) gets no live update either.</p>
+<h2 id="inactive-members">Inactive members<a class="headerlink" href="#inactive-members" title="Permanent link">&para;</a></h2>
+<p>A daily job deletes the data of the members inactive for <strong>three years</strong>, as the privacy page says. Activity is
+the latest of their logins and slash commands, the games and sessions they run or play (future ones included), what
+they follow, the events recorded about them and their infractions. A member never seen since 2.0 counts from the day
+they left the Discord server, or else from the job's first run. Nobody with an open or closed game is deleted.</p>
+<p>Deleted: profile, sign-ups, badges, interests, follows, preferences, permissions, drafts. Their <strong>infractions stay</strong>, under their
+Discord id (a member coming back finds them again), and their archived games stay, run by "Ancien membre", at an address without their username.</p>
+<p>At most 20 members are deleted a day. If more than 50 are due, none is and a critical log says so: check the list with
+<code>flask purge-inactive-members</code>, then <code>--apply --force</code>.</p>
+<p><strong>On request</strong>: <code>flask delete-member &lt;Discord id&gt;</code> checks that a member can be deleted (no open or closed game), and
+deletes them with <code>--apply</code>. They must also leave the Discord server, or their next login creates a new account.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.tracking", "navigation.sections", "navigation.expand", "toc.follow", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

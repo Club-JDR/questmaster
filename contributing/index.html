@@ -1,0 +1,1584 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://club-jdr.github.io/questmaster/contributing/">
+      
+      
+        <link rel="prev" href="../discord-bot/">
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Contributing - QuestMaster</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="light-blue">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#contributing" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="QuestMaster" class="md-header__button md-logo" aria-label="QuestMaster" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            QuestMaster
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Contributing
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="light-blue"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="blue" data-md-color-accent="light-blue"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Club-JDR/questmaster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Club-JDR/questmaster
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="QuestMaster" class="md-nav__button md-logo" aria-label="QuestMaster" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    QuestMaster
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Club-JDR/questmaster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Club-JDR/questmaster
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/fronts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fronts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/qm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QuestMaster app (qm/)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/repositories/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Repositories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/services/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Services
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/exceptions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Exceptions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/utils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/infrastructure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Core infrastructure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../admin/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Admin Panel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../discord-bot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Discord Bot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#contributing-to-questmaster" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Contributing to QuestMaster
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Contributing to QuestMaster">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#getting-started" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Getting started
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#commit-messages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Commit messages
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#code-style" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Code style
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Code style">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#frontend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Frontend
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Frontend">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#club-jdr-design-system" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Club JDR design system
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#vue-front-front" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Vue front (front/)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#architecture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Architecture
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tests
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Tests">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#browser-end-to-end-tests-playwright" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Browser end-to-end tests (Playwright)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#live-discord-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Live Discord tests
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#test-database-lifecycle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Test database lifecycle
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ci-pipeline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CI Pipeline
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reporting-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reporting issues
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#contributing-to-questmaster" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Contributing to QuestMaster
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Contributing to QuestMaster">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#getting-started" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Getting started
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#commit-messages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Commit messages
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#code-style" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Code style
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Code style">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#frontend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Frontend
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Frontend">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#club-jdr-design-system" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Club JDR design system
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#vue-front-front" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Vue front (front/)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#architecture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Architecture
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tests
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Tests">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#browser-end-to-end-tests-playwright" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Browser end-to-end tests (Playwright)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#live-discord-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Live Discord tests
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#test-database-lifecycle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Test database lifecycle
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ci-pipeline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CI Pipeline
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reporting-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reporting issues
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="contributing">Contributing<a class="headerlink" href="#contributing" title="Permanent link">&para;</a></h1>
+<h2 id="contributing-to-questmaster">Contributing to QuestMaster<a class="headerlink" href="#contributing-to-questmaster" title="Permanent link">&para;</a></h2>
+<p>Thanks for your interest in contributing! Here's how to get started.</p>
+<h3 id="getting-started">Getting started<a class="headerlink" href="#getting-started" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Fork the repo and create a branch from <code>main</code>.</li>
+<li>Set up your local environment — see the <a href="../getting-started/">Getting Started Guide</a> for instructions.</li>
+<li>Make your changes, following the guidelines below.</li>
+<li>Open a pull request against <code>main</code>.</li>
+</ol>
+<h3 id="commit-messages">Commit messages<a class="headerlink" href="#commit-messages" title="Permanent link">&para;</a></h3>
+<p>All commits must follow the <a href="https://www.conventionalcommits.org/">Conventional Commits</a> format. Examples:</p>
+<ul>
+<li><code>feat: add trophy leaderboard</code></li>
+<li><code>fix: prevent duplicate session registrations</code></li>
+<li><code>refactor: extract game validation into service layer</code></li>
+<li><code>docs: update local setup instructions</code></li>
+<li><code>test: add unit tests for UserService</code></li>
+</ul>
+<h3 id="code-style">Code style<a class="headerlink" href="#code-style" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Format with <a href="https://docs.astral.sh/ruff/">Ruff</a>: <code>uv run ruff format core/ qm/ config/ tests/</code></li>
+<li>Lint and sort imports with <a href="https://docs.astral.sh/ruff/">Ruff</a>: <code>uv run ruff check core/ qm/ config/ tests/</code></li>
+<li>Lint docstrings (google-style) with <a href="https://github.com/jsh9/pydoclint">pydoclint</a>: <code>uv run pydoclint core/ qm/</code></li>
+</ul>
+<p>These are the paths CI and pre-commit check (<code>migrations/</code> and <code>docs/</code> are left out). <code>pre-commit run --all-files</code> runs all three at once.</p>
+<p>A <a href="https://pre-commit.com/">pre-commit</a> configuration is provided. Install the hooks to run these checks automatically before each commit:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>uv<span class="w"> </span>tool<span class="w"> </span>install<span class="w"> </span>pre-commit
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>pre-commit<span class="w"> </span>install
+</code></pre></div>
+<h4 id="frontend">Frontend<a class="headerlink" href="#frontend" title="Permanent link">&para;</a></h4>
+<p>Both fronts use <a href="https://daisyui.com/">DaisyUI v5</a> + <a href="https://tailwindcss.com/">Tailwind v4</a>. Stylesheets, tokens and shared images live in <code>assets/</code>. QuestMaster's Vue front is built by <a href="https://vitejs.dev/">Vite</a> (<code>vite.config.js</code>) into <code>front/qm/dist/</code> (gitignored); the public site (<code>front/vitrine/</code>, Nuxt, stylesheet in <code>assets/vitrine/</code>) by <code>npm run build:site</code> (see <code>front/vitrine/README.md</code>).</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>npm<span class="w"> </span>install
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>npm<span class="w"> </span>run<span class="w"> </span>dev<span class="w">           </span><span class="c1"># QuestMaster's front, hot reload on port 8000 (API: `uv run flask run --debug`)</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>npm<span class="w"> </span>run<span class="w"> </span>build<span class="w">         </span><span class="c1"># production build (runs tokens:check first)</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>npm<span class="w"> </span>run<span class="w"> </span>dev:site<span class="w">      </span><span class="c1"># the public site (Nuxt dev server, port 8080)</span>
+</code></pre></div>
+<p>The Docker build does it for the <code>front</code> image.</p>
+<h5 id="club-jdr-design-system">Club JDR design system<a class="headerlink" href="#club-jdr-design-system" title="Permanent link">&para;</a></h5>
+<p>Colours, fonts and contrast rules shared by every club app (QuestMaster, the public site, future apps) live in a single file: <code>assets/brand/tokens.json</code>.</p>
+<ul>
+<li><strong><code>brand</code></strong>: the club palette (Nuit, Violet, Or, Orange, Ivoire…); <strong><code>semantic</code></strong>: fixed, theme-independent colours (one-shot, campagne, 16+, 18+, info); <strong><code>font</code></strong>: Bebas Neue and Atkinson Hyperlegible.</li>
+<li><strong><code>themes</code></strong>: the DaisyUI roles (<code>primary</code>, <code>base-100</code>…) of QuestMaster's toggled <code>light</code>/<code>dark</code> themes and of the fixed <code>nuit</code> theme (the public site, and the club header in every app). A value can reference another token, e.g. <code>"{brand.violet}"</code>.</li>
+<li><strong><code>contrast</code></strong>: the colour pairs that must stay readable, and the ones to avoid.</li>
+</ul>
+<p>After editing it, run <code>npm run tokens</code> and commit the regenerated files:</p>
+<table>
+<thead>
+<tr>
+<th>Generated file</th>
+<th>Used by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>assets/brand/generated/tokens.css</code></td>
+<td><code>:root { --cj-* }</code> custom properties, imported by both stylesheets</td>
+</tr>
+<tr>
+<td><code>assets/brand/generated/daisyui-themes.css</code></td>
+<td>The <code>light</code>, <code>dark</code> and <code>nuit</code> DaisyUI themes, imported by both stylesheets</td>
+</tr>
+<tr>
+<td><code>assets/public/brand/tokens.json</code></td>
+<td>Resolved tokens + measured contrasts, served at <code>/brand/tokens.json</code> and shown on the admin <strong>Charte graphique</strong> page (<code>/admin/charte/</code>)</td>
+</tr>
+</tbody>
+</table>
+<p><code>npm run build</code> first runs <code>npm run tokens:check</code>, which fails when a generated file is stale or when a contrast pair drops below its WCAG minimum (theme pairs such as <code>primary-content</code> on <code>primary</code> or <code>*-accent</code> on <code>base-100</code> are checked automatically).</p>
+<p>In CSS, never hardcode a brand colour: use <code>var(--cj-…)</code> for fixed colours, or the DaisyUI roles (<code>--color-primary</code>…) when the colour should follow the theme.</p>
+<p><strong>Glass surfaces (QuestMaster, light and dark themes).</strong> Pages sit on a backdrop (a banner-colour haze and faint dice, <code>AppBackdrop.vue</code>), and page surfaces are liquid glass over it: every <code>bg-base-100</code> card, <code>collapse</code> and bordered <code>rounded-box</code> panel shows base-100 at 50% with little blur (3px), strong saturation, a gradient rim that catches the light, a top-left sheen (light only) and a deep drop shadow. Navigation surfaces (the admin sidebar, the game search panel) add <code>glass-nav</code>: a clearer tint (<code>glass</code>, 35% light, 40% dark) that holds only <code>base-content</code>, <code>/70</code> and <code>primary</code>, never <code>*-accent</code>. Buttons get a lit top edge and outline buttons a glass fill; the game hero's info bar is dark glass (<code>hero-glass</code>). Inside the glass, <code>base-200</code> (header/footer bands, hover rows, dividers) becomes a veil that darkens it, and zebra stripes a lighter one: Nuit at 5% / 4% in light, Ombre at 22% / 14% in dark (where base-200 is darker than the card). These values and the haze live in <code>themes.light.frost</code> and <code>themes.dark.frost</code> of <code>tokens.json</code> (generated as <code>--cj-&lt;theme&gt;-frost-*</code> / <code>--cj-&lt;theme&gt;-backdrop-haze</code>, mapped to <code>--frost-*</code> per theme in <code>assets/css/main.css</code>), next to <code>worst-backdrop</code>: the colour a card can sit on that is closest to the text (darkest in light, lightest in dark), after the glass filters. The build checks <code>base-content</code>, its <code>/70</code> floor, <code>primary</code> and every <code>*-accent</code> on the glass, the veil and the zebra, and the three navigation texts on the <code>glass-nav</code> tint, over that colour; the results are on the charte page (<em>Surfaces givrées</em>). Recompute <code>worst-backdrop</code> whenever the haze gradient, its opacity, the dice inks or the glass filters change. <code>prefers-reduced-transparency</code> turns every glass surface opaque. The fixed <code>nuit</code> theme (public site, club header) is not frosted. When building UI:</p>
+<ul>
+<li>Surfaces laid <em>over</em> content (menus, typeahead lists, popovers, modals, inputs) stay opaque: don't give them the frosted classes.</li>
+<li>Secondary text never goes below <code>text-base-content/70</code>.</li>
+<li>A band flush with a card's edge has no radius of its own; the card (<code>overflow-hidden</code>) clips it. Exception: a card whose tooltips must overlap its edges (the game page's player roster) drops <code>overflow-hidden</code>, and its flush bands take <code>rounded-t-box</code> / <code>rounded-b-box</code> instead.</li>
+<li>Decorative icon discs (free seat, empty state, stat) use the <code>stat-icon</code> utility, not a faded grey icon.</li>
+<li>To bring a surface forward, set <code>z-index</code> only, never <code>position</code> (a <code>sticky</code> card would lose its stickiness).</li>
+<li>The glass draws its own rim and shadow: don't add <code>shadow-*</code> or <code>border border-base-300</code> to a glass surface.</li>
+<li>Tables sit in a <code>card bg-base-100 overflow-x-auto</code>, <code>table-zebra</code> by default; admin lists use <code>table-sm</code> when rows are dense (several dates, ids or actions per row). <code>table-xs</code> is for tables nested in another panel (the charte, a help popover).</li>
+</ul>
+<p><strong>Search bars.</strong> Every list searches through <code>front/shared/components/SmartSearch.vue</code>: one field for free text and <code>clé:valeur</code> filters (<code>-clé:</code> to exclude, <code>clé:a,b</code> for either, dates as <code>AAAA-MM-JJ</code>, <code>aujourdhui</code>, <code>-7j</code>), coloured as typed, with suggestions (WAI-ARIA combobox), a correction for a mistyped key or value, the active filters as removable chips and quick queries instead of rows of filter buttons. The language lives in <code>front/shared/search/</code> (pure, tested). A page declares its fields as a <code>SearchSchema</code> (keys in French, aliases, values with labels, what may be excluded or combined) and converts the parsed clauses to and from the query string it already had, so links and the API don't change (examples: <code>games.ts</code>, <code>ModerationAdminPage.vue</code>, <code>AppLogsAdminPage.vue</code>). Numbers take <code>3</code>, <code>&gt;3</code>, <code>&lt;=3</code> (<code>tentatives:&gt;3</code>, <code>seo:&lt;50</code>). An admin list passes its fields to <code>AdminSearchBar.vue</code>, which keeps the whole query in <code>?q=</code>; <code>front/qm/admin/search.ts</code> reads it back: <code>matchesFilters</code> for a list loaded whole, <code>pickedOf</code>/<code>flagParam</code>/<code>boundsParams</code>/<code>periodParams</code> for the API's parameters (<code>yesNoField</code> for an <code>oui</code>/<code>non</code> filter). Without fields, everything is text.</p>
+<p>With <code>quick-toggles</code> (the game list), each quick query is one clause added to the search, or taken out when it is there, its button pressed meanwhile (<code>toggleQuick</code>, <code>quickApplied</code> in <code>query.ts</code>): values of one key join (<code>moi:joueur</code> + <code>moi:mj</code> = <code>moi:joueur,mj</code>), a <code>-clé:</code> quick query reads as "all but" (<code>-statut:brouillon</code>), different keys combine. An enum choice is written back the shorter way (<code>enumClause</code>): <code>statut:ouverte</code>, or <code>-statut:brouillon</code> for all but one; nothing when every value is kept, unless the field says every value still filters (<code>everyValueFilters</code>: <code>moi:</code>, <code>événement:</code>). The game list's field shows every filter that applies, the default <code>statut:ouverte</code> of a bare <code>/annonces/</code> included. The header's quick search (<code>PowerBar.vue</code>) reads the same fields and starts a new search.</p>
+<p>Both apps use the same stack (Tailwind v4 + DaisyUI v5) and share, besides the tokens:</p>
+<ul>
+<li><code>assets/brand/fonts.css</code>: the self-hosted brand fonts;</li>
+<li><code>assets/brand/components.css</code>: the club header styles, the <code>btn-orange</code> call-to-action and the <code>nav:</code> breakpoint (1100px, where the header switches to its hamburger menu);</li>
+<li><code>front/shared/components/ClubHeader.vue</code>: the club header. Each app fills its slots (desktop menu, hamburger menu, actions) and picks its placement (sticky bar for QuestMaster, overlay on the hero for the site).</li>
+</ul>
+<h4 id="vue-front-front">Vue front (<code>front/</code>)<a class="headerlink" href="#vue-front-front" title="Permanent link">&para;</a></h4>
+<p>QuestMaster's pages are a <a href="https://vuejs.org/">Vue 3</a> + TypeScript front that only talks to the REST API (<code>/api/v1/</code>), served by the <code>front</code> container (nginx, <code>docker/front/</code>): the static build for every page path, <code>/api/</code> and <code>/discord/</code> passed to <code>back</code> (one origin, no CORS), <code>/api/v1/events/</code> (live game updates, server-sent events) to <code>events</code>, <code>/config.json</code> for the deployment's values (version, public site URL).</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>front/
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>  shared/          # shared by every front app
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>    api/client.ts  #   typed fetch wrapper: access token in memory, renewed by POST /auth/refresh/
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>    api/schema.d.ts#   GENERATED from docs/api/openapi.yml (npm run front:types), committed
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    components/    #   ClubHeader.vue, LoadStatus.vue, ModalDialog.vue...
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>    composables/   #   useSession (current user, login URL, logout)
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>    a11y.ts        #   per-route &lt;title&gt;, focus on the new page's h1, live announcement
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>  qm/              # QuestMaster: index.html, App.vue (the page shell), routes.ts, pages/
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>npm<span class="w"> </span>run<span class="w"> </span>dev<span class="w">             </span><span class="c1"># Vite dev server on port 8000; API calls go to QM_API_URL (default http://127.0.0.1:5000)</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>npm<span class="w"> </span>run<span class="w"> </span>build:front<span class="w">     </span><span class="c1"># types vs the spec (--check), vue-tsc, then Vite → front/qm/dist/ (gitignored)</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>npm<span class="w"> </span>run<span class="w"> </span>test:front<span class="w">      </span><span class="c1"># Vitest (unit + component tests, *.test.ts next to the code)</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>npm<span class="w"> </span>run<span class="w"> </span>front:types<span class="w">     </span><span class="c1"># regenerate front/shared/api/schema.d.ts after editing docs/api/openapi.yml</span>
+</code></pre></div>
+<p>Running everything locally: see <a href="https://club-jdr.github.io/questmaster/getting-started/#local-development-recommended">Getting started</a>.</p>
+<p>Adding a page:</p>
+<ol>
+<li>Every call the page makes exists in the API, with tests and <code>docs/api/openapi.yml</code> paths (precise response schemas, <code>required</code> fields: the TypeScript types come from them).
+   A public page's endpoints are <code>api_login_optional</code> (documented <code>security: [{}, {bearerAuth: []}]</code>), and expose users through <code>User.to_public_dict()</code> only.</li>
+<li>Add the route to <code>front/qm/routes.ts</code> (with <code>meta.title</code>); links between pages are <code>RouterLink</code>s. A path never changes without a redirect: game URLs live in Discord embeds. A path must not end in an extension (nginx answers 404 to those), nor start with <code>/api/</code>, <code>/discord/</code>, <code>/assets/</code>, <code>/brand/</code> or <code>/static/</code>.</li>
+<li>Add Vitest tests and a Playwright scenario with an axe check in both themes (<code>e2e/</code>).</li>
+</ol>
+<p>Login: <code>loginUrl(route.fullPath)</code> navigates to <code>/api/v1/auth/discord/login/?next=…</code>, which comes back with the refresh cookie set, or with <code>?auth_error=&lt;code&gt;</code> (shown and dropped by <code>front/qm/authError.ts</code>). Logout: <code>POST /api/v1/auth/logout/</code>. There is no Flask session.</p>
+<h3 id="architecture">Architecture<a class="headerlink" href="#architecture" title="Permanent link">&para;</a></h3>
+<p>The codebase follows a layered architecture. When adding or modifying code, respect these boundaries:</p>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Location</th>
+<th>Responsibility</th>
+<th>Rules</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Models</strong></td>
+<td><code>core/models/</code></td>
+<td>SQLAlchemy models, relationships, constraints</td>
+<td>No business logic, no Flask imports</td>
+</tr>
+<tr>
+<td><strong>Repositories</strong></td>
+<td><code>core/repositories/</code></td>
+<td>Data access (queries, CRUD)</td>
+<td>No validation, no business rules, no Flask context</td>
+</tr>
+<tr>
+<td><strong>Services</strong></td>
+<td><code>core/services/</code></td>
+<td>Business logic, validation, transactions</td>
+<td>No direct Flask request/session access</td>
+</tr>
+<tr>
+<td><strong>API</strong></td>
+<td><code>qm/api/</code></td>
+<td>HTTP handling (parse input, call services, return response)</td>
+<td>No business logic</td>
+</tr>
+</tbody>
+</table>
+<p><code>core/</code> never imports from <code>qm/</code>. The public site (<code>front/vitrine/</code>) has no Python: it reads the API.</p>
+<p>New logic should go in the <strong>service layer</strong>. API endpoints should stay thin.</p>
+<h3 id="tests">Tests<a class="headerlink" href="#tests" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Use <code>pytest</code></li>
+<li>Add or update tests when changing service logic</li>
+<li>Mock external services (Discord, VTT APIs)</li>
+<li>Run the test suite before pushing:</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>uv<span class="w"> </span>run<span class="w"> </span>pytest<span class="w"> </span>tests/<span class="w"> </span>-m<span class="w"> </span><span class="s2">"not integration"</span>
+</code></pre></div>
+<ul>
+<li>Front: <code>npm run test:front</code> (Vitest, see "Vue front" above)</li>
+</ul>
+<h4 id="browser-end-to-end-tests-playwright">Browser end-to-end tests (Playwright)<a class="headerlink" href="#browser-end-to-end-tests-playwright" title="Permanent link">&para;</a></h4>
+<p><code>e2e/</code> drives a real browser against the complete stack (Flask, PostgreSQL, Redis, built front) started with <code>docker-compose.e2e.yml</code>, an isolated project (<code>questmaster-e2e</code>: own containers and a fresh database, <code>front</code> on port 8100). It needs no Discord account: Discord is a fake (<code>e2e/fake_discord/</code>), and <code>flask e2e-seed</code> (only registered with <code>QM_E2E=1</code>, see <code>qm/e2e.py</code>) creates fixture users with primed role/profile caches and opens their API sessions. See <a href="https://github.com/Club-JDR/questmaster/blob/main/e2e/README.md">e2e/README.md</a>.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>docker-compose.yml<span class="w"> </span>-f<span class="w"> </span>docker-compose.e2e.yml<span class="w"> </span>up<span class="w"> </span>-d<span class="w"> </span>--build<span class="w"> </span>--wait<span class="w"> </span>front
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>npx<span class="w"> </span>playwright<span class="w"> </span>install<span class="w"> </span>chromium<span class="w">   </span><span class="c1"># once</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>npm<span class="w"> </span>run<span class="w"> </span>test:e2e
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>docker-compose.yml<span class="w"> </span>-f<span class="w"> </span>docker-compose.e2e.yml<span class="w"> </span>down<span class="w"> </span>-v
+</code></pre></div>
+<h4 id="live-discord-tests">Live Discord tests<a class="headerlink" href="#live-discord-tests" title="Permanent link">&para;</a></h4>
+<p>The <code>integration</code> tests call the real Discord test server (credentials in <code>.env</code>). What they create there
+is named with the run's tag (<code>tests/discord_live.py</code>: start a name with <code>PREFIX</code> or <code>SLUG_PREFIX</code>) and deleted at the end
+of the session, pass or fail; the next session sweeps what an interrupted run left. Messages may stay.</p>
+<h4 id="test-database-lifecycle">Test database lifecycle<a class="headerlink" href="#test-database-lifecycle" title="Permanent link">&para;</a></h4>
+<p>Tests run against a real (PostgreSQL) database. Reference data is seeded
+idempotently, so the suite can run safely against a database that already
+contains data — re-runs won't fail on duplicate keys.</p>
+<p>By default, tables are <strong>not</strong> dropped on teardown, so your local test
+database is left intact between runs. Pass <code>--drop-db</code> to wipe all tables
+after the run (used by CI for a guaranteed clean slate):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>uv<span class="w"> </span>run<span class="w"> </span>pytest<span class="w"> </span>tests/<span class="w"> </span>--drop-db
+</code></pre></div>
+<p>Setting the <code>CI</code> environment variable has the same effect as <code>--drop-db</code>.</p>
+<h3 id="ci-pipeline">CI Pipeline<a class="headerlink" href="#ci-pipeline" title="Permanent link">&para;</a></h3>
+<p>Every pull request is checked by the CI pipeline which runs:</p>
+<ul>
+<li><strong>Conventional commit check</strong> — all commits must follow the <a href="https://www.conventionalcommits.org/">conventional commits</a> format.</li>
+<li><strong>Linting</strong> — formatting, import ordering, and static analysis with <a href="https://docs.astral.sh/ruff/">Ruff</a> and docstring lint with <a href="https://github.com/jsh9/pydoclint">pydoclint</a>.</li>
+<li><strong>Frontend build</strong> — <code>npm ci &amp;&amp; npm run build</code> runs in a dedicated Docker stage; the result is the <code>front</code> image (nginx).</li>
+<li><strong>Front tests</strong> — Vitest with coverage (<code>npm run test:front -- --coverage</code>, LCOV in <code>test-results/front-coverage/</code>); the Docker build also checks the generated API types against <code>docs/api/openapi.yml</code> and type-checks the front (<code>vue-tsc</code>).</li>
+<li><strong>Tests and coverage</strong> — pytest (structural validation of <code>docs/api/openapi.yml</code> included) runs with coverage.</li>
+<li><strong>SonarCloud</strong> — once both test jobs pass, one <a href="https://sonarcloud.io/dashboard?id=Club-JDR_questmaster">SonarCloud</a> analysis covers the Python and the TypeScript/Vue code (<code>sonar-project.properties</code>) with both coverage reports.</li>
+<li><strong>Live Discord tests</strong> — the <code>integration</code> tests, on the real Discord test server. Non-blocking: nothing waits for them.</li>
+<li><strong>E2E tests</strong> — after the tests job, Playwright runs against the images it built (<code>docker-compose.e2e.yml</code>, no secrets needed). Releases and image pushes wait for it.</li>
+</ul>
+<p>On merge to <code>main</code>, <a href="https://github.com/googleapis/release-please">release-please</a> creates or updates a release PR. Merging that PR creates a GitHub release and a version tag automatically, the CI also pushes the Docker images (<code>questmaster</code>, <code>questmaster-front</code>, <code>club-jdr-site</code>) to GHCR.</p>
+<p>Dependencies are kept up to date by <a href="https://docs.renovatebot.com/">Renovate</a>, which opens PRs for new versions of Python packages, Docker base images, and GitHub Actions.</p>
+<h3 id="reporting-issues">Reporting issues<a class="headerlink" href="#reporting-issues" title="Permanent link">&para;</a></h3>
+<ul>
+<li><a href="https://github.com/Club-JDR/questmaster/issues/new?template=bug_report.md">Bug report</a></li>
+<li><a href="https://github.com/Club-JDR/questmaster/issues/new?template=feature_request.md">Feature request</a></li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.tracking", "navigation.sections", "navigation.expand", "toc.follow", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
