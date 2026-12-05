@@ -95,31 +95,41 @@ function refused(message: string, back: string | null = null): Refused {
   return { kind: "refused", message, back };
 }
 
-async function loadStart(): Promise<
-  Pick<Ready, "values" | "game" | "source"> | Refused | Moved
-> {
+type Start = Pick<Ready, "values" | "game" | "source">;
+
+/** The refusal an API error stands for when branching, or null for an unexpected one. */
+function branchRefusal(error: unknown): Refused | null {
+  if (!(error instanceof ApiError)) return null;
+  if (error.code === "GAME_NOT_BRANCHABLE") return refused(NOT_BRANCHABLE, gamePath(slug.value));
+  return error.status === 403 ? refused(NOT_THE_GM, gamePath(slug.value)) : null;
+}
+
+async function loadBranch(): Promise<Start | Refused> {
+  try {
+    const branch = await apiGet("/games/{slug}/branch-defaults/", { slug: slug.value });
+    return { values: valuesFromDefaults(branch.defaults), game: null, source: branch.source };
+  } catch (error) {
+    const refusal = branchRefusal(error);
+    if (refusal) return refusal;
+    throw error;
+  }
+}
+
+async function loadGame(): Promise<Start | Refused | Moved> {
+  const game = await apiGet("/games/{slug}/", { slug: slug.value });
+  const user = session.user;
+  const mayEdit = !!user && (game.gm_id === user.id || user.is_admin);
+  if (!mayEdit) return refused(NOT_THE_GM, gamePath(game.slug));
+  const live = game.status === "open" || game.status === "closed";
+  if (mode.value === "edit" && live) return { kind: "moved", to: `${gamePath(game.slug)}?edition=1` };
+  return { values: valuesFromGame(game), game, source: null };
+}
+
+async function loadStart(): Promise<Start | Refused | Moved> {
   if (mode.value === "new") {
     return { values: valuesFromDefaults(await apiGet("/users/me/game-form-defaults/")), game: null, source: null };
   }
-  if (mode.value === "branch") {
-    try {
-      const branch = await apiGet("/games/{slug}/branch-defaults/", { slug: slug.value });
-      return { values: valuesFromDefaults(branch.defaults), game: null, source: branch.source };
-    } catch (error) {
-      if (error instanceof ApiError && error.code === "GAME_NOT_BRANCHABLE") {
-        return refused(NOT_BRANCHABLE, gamePath(slug.value));
-      }
-      if (error instanceof ApiError && error.status === 403) return refused(NOT_THE_GM, gamePath(slug.value));
-      throw error;
-    }
-  }
-  const game = await apiGet("/games/{slug}/", { slug: slug.value });
-  const user = session.user;
-  if (!user || (game.gm_id !== user.id && !user.is_admin)) return refused(NOT_THE_GM, gamePath(game.slug));
-  if (mode.value === "edit" && (game.status === "open" || game.status === "closed")) {
-    return { kind: "moved", to: `${gamePath(game.slug)}?edition=1` };
-  }
-  return { values: valuesFromGame(game), game, source: null };
+  return mode.value === "branch" ? loadBranch() : loadGame();
 }
 
 async function loadForm(): Promise<Ready | Refused | Moved> {

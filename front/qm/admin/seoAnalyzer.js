@@ -147,145 +147,175 @@ function check(status, message) {
   return { status, message };
 }
 
+// Where the keyphrase is: title, description, slug, first paragraph, subheadings.
+function keyphrasePlacement(ctx) {
+  const { doc, keyphrase, title, description, slug } = ctx;
+  const results = [];
+  if (normalize(title).startsWith(normalize(keyphrase))) {
+    results.push(check(GOOD, "L'expression clé ouvre le titre SEO."));
+  } else if (containsPhrase(title, keyphrase)) {
+    results.push(check(OK, "L'expression clé est dans le titre SEO ; placez-la plutôt au début."));
+  } else {
+    results.push(check(BAD, "Ajoutez l'expression clé au titre SEO."));
+  }
+  results.push(
+    containsPhrase(description, keyphrase)
+      ? check(GOOD, "L'expression clé figure dans la méta-description.")
+      : check(BAD, "Ajoutez l'expression clé à la méta-description."),
+    containsPhrase(slug.replaceAll("-", " "), keyphrase)
+      ? check(GOOD, "L'expression clé figure dans le slug.")
+      : check(OK, "Le slug ne contient pas l'expression clé."),
+    containsPhrase(doc.paragraphs[0] || "", keyphrase)
+      ? check(GOOD, "L'expression clé apparaît dès le premier paragraphe.")
+      : check(BAD, "Utilisez l'expression clé dans le premier paragraphe."),
+  );
+  const inSubheading = doc.headings.some((h) => h.level >= 2 && containsPhrase(h.text, keyphrase));
+  results.push(
+    inSubheading
+      ? check(GOOD, "L'expression clé figure dans un sous-titre.")
+      : check(OK, "Reprenez l'expression clé (ou un synonyme) dans un sous-titre."),
+  );
+  return results;
+}
+
+function keyphraseDensity({ doc, keyphrase, wordCount }) {
+  if (wordCount === 0) return [];
+  const density = (countOccurrences(doc.text, keyphrase) * words(keyphrase).length * 100) / wordCount;
+  const rounded = density.toFixed(1).replace(".", ",");
+  if (density < 0.5) return [check(BAD, `Densité de l'expression clé faible (${rounded} %) : visez 0,5 à 3 %.`)];
+  if (density > 3) return [check(BAD, `Expression clé trop répétée (${rounded} %) : visez 0,5 à 3 %.`)];
+  return [check(GOOD, `Densité de l'expression clé correcte (${rounded} %).`)];
+}
+
+function keyphraseChecks(ctx) {
+  if (!ctx.keyphrase) {
+    return [check(BAD, "Définissez une expression clé principale pour analyser le contenu.")];
+  }
+  return [...keyphrasePlacement(ctx), ...keyphraseDensity(ctx)];
+}
+
+function titleLengthCheck(title) {
+  const length = title.length;
+  if (length < SEO_TITLE_MIN) {
+    return check(OK, `Titre SEO court (${length} caractères) : visez ${SEO_TITLE_MIN} à ${SEO_TITLE_MAX}.`);
+  }
+  if (length > SEO_TITLE_MAX) {
+    return check(BAD, `Titre SEO trop long (${length} caractères) : il sera coupé au-delà de ${SEO_TITLE_MAX}.`);
+  }
+  return check(GOOD, `Longueur du titre SEO correcte (${length} caractères).`);
+}
+
+function descriptionLengthCheck(description) {
+  const length = description.length;
+  if (!description) return check(BAD, "Rédigez une méta-description : sinon, les moteurs en choisissent une.");
+  if (length < META_MIN) {
+    return check(OK, `Méta-description courte (${length} caractères) : visez ${META_MIN} à ${META_MAX}.`);
+  }
+  if (length > META_MAX) return check(BAD, `Méta-description trop longue (${length} caractères) : elle sera coupée.`);
+  return check(GOOD, `Longueur de la méta-description correcte (${length} caractères).`);
+}
+
+function textLengthCheck(kind, wordCount) {
+  const minWords = kind === "post" ? 250 : 300;
+  if (wordCount >= minWords) return check(GOOD, `Texte suffisamment long (${wordCount} mots).`);
+  const level = wordCount >= minWords / 2 ? OK : BAD;
+  return check(level, `Texte court (${wordCount} mots) : visez au moins ${minWords} mots.`);
+}
+
+function structureChecks({ doc, wordCount }) {
+  const results = [];
+  if (doc.headings.some((h) => h.level === 1)) {
+    results.push(check(BAD, "N'utilisez pas de titre de niveau 1 (#) dans le texte : le titre de la page l'est déjà."));
+  }
+  const levels = [1, ...doc.headings.map((h) => h.level)];
+  if (levels.some((level, i) => i > 0 && level > levels[i - 1] + 1)) {
+    results.push(check(OK, "Un niveau de titre est sauté (ex. ## puis ####)."));
+  }
+  if (wordCount <= 300) return results;
+  const subheadings = doc.headings.filter((h) => h.level >= 2).length;
+  results.push(
+    subheadings < Math.floor(wordCount / 300)
+      ? check(OK, "Ajoutez des sous-titres (environ un tous les 300 mots).")
+      : check(GOOD, "Le texte est découpé en sous-titres."),
+  );
+  return results;
+}
+
+function linkAndImageChecks({ doc, siteUrl, hasShareImage }) {
+  const site = (siteUrl || "").replace(/\/$/, "");
+  const internal = doc.links.filter((l) => l.href.startsWith("/") || (site && l.href.startsWith(site)));
+  const external = doc.links.length - internal.length;
+  const missingAlt = doc.images.filter((i) => !i.alt).length;
+  return [
+    internal.length
+      ? check(GOOD, `${internal.length} lien(s) interne(s) vers le site.`)
+      : check(OK, "Ajoutez au moins un lien vers une autre page du site."),
+    ...(external ? [check(GOOD, `${external} lien(s) externe(s).`)] : []),
+    ...(missingAlt ? [check(BAD, `${missingAlt} image(s) sans texte alternatif.`)] : []),
+    hasShareImage
+      ? check(GOOD, "Une image de partage est définie.")
+      : check(OK, "Choisissez une image de partage pour les réseaux sociaux."),
+  ];
+}
+
+function slugChecks(slug) {
+  const slugWords = slug.split("-").filter(Boolean);
+  const results = [];
+  if (slugWords.length > 5) results.push(check(OK, `Slug long (${slugWords.length} mots) : 5 mots au plus.`));
+  if (slugWords.some((w) => STOP_WORDS.has(w))) results.push(check(OK, "Retirez les mots vides du slug (de, la, les…)."));
+  return results;
+}
+
+function readingEaseCheck(text) {
+  const score = kandelMoles(text);
+  if (score === null) return [];
+  const value = Math.round(score);
+  if (value >= 60) return [check(GOOD, `Lecture facile (Kandel-Moles : ${value}).`)];
+  if (value >= 40) {
+    return [check(OK, `Lecture assez difficile (Kandel-Moles : ${value}) : raccourcissez les phrases.`)];
+  }
+  return [check(BAD, `Lecture difficile (Kandel-Moles : ${value}) : phrases et mots plus courts.`)];
+}
+
+function readabilityChecks({ doc, wordCount }) {
+  if (wordCount < 50) return [];
+  const results = readingEaseCheck(doc.text);
+  const all = sentences(doc.text);
+  const long = all.filter((s) => words(s).length > 25).length;
+  if (all.length && long / all.length > 0.25) {
+    results.push(check(OK, `${Math.round((long * 100) / all.length)} % des phrases dépassent 25 mots (25 % au plus).`));
+  }
+  if (doc.paragraphs.some((p) => words(p).length > 150)) {
+    results.push(check(OK, "Un paragraphe dépasse 150 mots : découpez-le."));
+  }
+  return results;
+}
+
 // Analyse a content and return the score (0-100) with the detailed checks.
 // `input`: { kind, title, seoTitle, metaDescription, excerpt, slug, keyphrase,
 //            body, hasShareImage, siteUrl }
 export function analyze(input) {
   const doc = parseMarkdown(input.body);
-  const wordCount = words(doc.text).length;
-  const effectiveTitle = input.seoTitle || input.title || "";
-  const description = input.metaDescription || input.excerpt || "";
-  const keyphrase = (input.keyphrase || "").trim();
-  const results = [];
-
-  // Keyphrase
-  if (!keyphrase) {
-    results.push(check(BAD, "Définissez une expression clé principale pour analyser le contenu."));
-  } else {
-    const titleNorm = normalize(effectiveTitle);
-    if (titleNorm.startsWith(normalize(keyphrase))) {
-      results.push(check(GOOD, "L'expression clé ouvre le titre SEO."));
-    } else if (containsPhrase(effectiveTitle, keyphrase)) {
-      results.push(check(OK, "L'expression clé est dans le titre SEO ; placez-la plutôt au début."));
-    } else {
-      results.push(check(BAD, "Ajoutez l'expression clé au titre SEO."));
-    }
-    results.push(
-      containsPhrase(description, keyphrase)
-        ? check(GOOD, "L'expression clé figure dans la méta-description.")
-        : check(BAD, "Ajoutez l'expression clé à la méta-description."),
-    );
-    results.push(
-      containsPhrase((input.slug || "").replaceAll("-", " "), keyphrase)
-        ? check(GOOD, "L'expression clé figure dans le slug.")
-        : check(OK, "Le slug ne contient pas l'expression clé."),
-    );
-    results.push(
-      containsPhrase(doc.paragraphs[0] || "", keyphrase)
-        ? check(GOOD, "L'expression clé apparaît dès le premier paragraphe.")
-        : check(BAD, "Utilisez l'expression clé dans le premier paragraphe."),
-    );
-    const inSubheading = doc.headings.some((h) => h.level >= 2 && containsPhrase(h.text, keyphrase));
-    results.push(
-      inSubheading
-        ? check(GOOD, "L'expression clé figure dans un sous-titre.")
-        : check(OK, "Reprenez l'expression clé (ou un synonyme) dans un sous-titre."),
-    );
-    if (wordCount > 0) {
-      const density = (countOccurrences(doc.text, keyphrase) * words(keyphrase).length * 100) / wordCount;
-      const rounded = density.toFixed(1).replace(".", ",");
-      if (density < 0.5) results.push(check(BAD, `Densité de l'expression clé faible (${rounded} %) : visez 0,5 à 3 %.`));
-      else if (density > 3) results.push(check(BAD, `Expression clé trop répétée (${rounded} %) : visez 0,5 à 3 %.`));
-      else results.push(check(GOOD, `Densité de l'expression clé correcte (${rounded} %).`));
-    }
-  }
-
-  // Lengths
-  const titleLength = effectiveTitle.length;
-  if (titleLength < SEO_TITLE_MIN) {
-    results.push(check(OK, `Titre SEO court (${titleLength} caractères) : visez ${SEO_TITLE_MIN} à ${SEO_TITLE_MAX}.`));
-  } else if (titleLength > SEO_TITLE_MAX) {
-    results.push(check(BAD, `Titre SEO trop long (${titleLength} caractères) : il sera coupé au-delà de ${SEO_TITLE_MAX}.`));
-  } else {
-    results.push(check(GOOD, `Longueur du titre SEO correcte (${titleLength} caractères).`));
-  }
-  if (!description) {
-    results.push(check(BAD, "Rédigez une méta-description : sinon, les moteurs en choisissent une."));
-  } else if (description.length < META_MIN) {
-    results.push(check(OK, `Méta-description courte (${description.length} caractères) : visez ${META_MIN} à ${META_MAX}.`));
-  } else if (description.length > META_MAX) {
-    results.push(check(BAD, `Méta-description trop longue (${description.length} caractères) : elle sera coupée.`));
-  } else {
-    results.push(check(GOOD, `Longueur de la méta-description correcte (${description.length} caractères).`));
-  }
-  const minWords = input.kind === "post" ? 250 : 300;
-  if (wordCount >= minWords) {
-    results.push(check(GOOD, `Texte suffisamment long (${wordCount} mots).`));
-  } else {
-    const level = wordCount >= minWords / 2 ? OK : BAD;
-    results.push(check(level, `Texte court (${wordCount} mots) : visez au moins ${minWords} mots.`));
-  }
-
-  // Structure
-  if (doc.headings.some((h) => h.level === 1)) {
-    results.push(check(BAD, "N'utilisez pas de titre de niveau 1 (#) dans le texte : le titre de la page l'est déjà."));
-  }
-  let skipped = false;
-  let previous = 1;
-  for (const heading of doc.headings) {
-    if (heading.level > previous + 1) skipped = true;
-    previous = heading.level;
-  }
-  if (skipped) results.push(check(OK, "Un niveau de titre est sauté (ex. ## puis ####)."));
-  const subheadings = doc.headings.filter((h) => h.level >= 2).length;
-  if (wordCount > 300 && subheadings < Math.floor(wordCount / 300)) {
-    results.push(check(OK, "Ajoutez des sous-titres (environ un tous les 300 mots)."));
-  } else if (wordCount > 300) {
-    results.push(check(GOOD, "Le texte est découpé en sous-titres."));
-  }
-
-  // Links and images
-  const site = (input.siteUrl || "").replace(/\/$/, "");
-  const internal = doc.links.filter((l) => l.href.startsWith("/") || (site && l.href.startsWith(site)));
-  const external = doc.links.length - internal.length;
-  results.push(
-    internal.length
-      ? check(GOOD, `${internal.length} lien(s) interne(s) vers le site.`)
-      : check(OK, "Ajoutez au moins un lien vers une autre page du site."),
-  );
-  if (external) results.push(check(GOOD, `${external} lien(s) externe(s).`));
-  const missingAlt = doc.images.filter((i) => !i.alt).length;
-  if (missingAlt) results.push(check(BAD, `${missingAlt} image(s) sans texte alternatif.`));
-  results.push(
-    input.hasShareImage
-      ? check(GOOD, "Une image de partage est définie.")
-      : check(OK, "Choisissez une image de partage pour les réseaux sociaux."),
-  );
-
-  // Slug
-  const slugWords = (input.slug || "").split("-").filter(Boolean);
-  if (slugWords.length > 5) results.push(check(OK, `Slug long (${slugWords.length} mots) : 5 mots au plus.`));
-  if (slugWords.some((w) => STOP_WORDS.has(w))) results.push(check(OK, "Retirez les mots vides du slug (de, la, les…)."));
-
-  // Readability
-  if (wordCount >= 50) {
-    const score = kandelMoles(doc.text);
-    if (score !== null) {
-      const value = Math.round(score);
-      if (value >= 60) results.push(check(GOOD, `Lecture facile (Kandel-Moles : ${value}).`));
-      else if (value >= 40) results.push(check(OK, `Lecture assez difficile (Kandel-Moles : ${value}) : raccourcissez les phrases.`));
-      else results.push(check(BAD, `Lecture difficile (Kandel-Moles : ${value}) : phrases et mots plus courts.`));
-    }
-    const all = sentences(doc.text);
-    const long = all.filter((s) => words(s).length > 25).length;
-    if (all.length && long / all.length > 0.25) {
-      results.push(check(OK, `${Math.round((long * 100) / all.length)} % des phrases dépassent 25 mots (25 % au plus).`));
-    }
-    if (doc.paragraphs.some((p) => words(p).length > 150)) {
-      results.push(check(OK, "Un paragraphe dépasse 150 mots : découpez-le."));
-    }
-  }
-
+  const ctx = {
+    doc,
+    wordCount: words(doc.text).length,
+    title: input.seoTitle || input.title || "",
+    description: input.metaDescription || input.excerpt || "",
+    keyphrase: (input.keyphrase || "").trim(),
+    slug: input.slug || "",
+    siteUrl: input.siteUrl,
+    hasShareImage: input.hasShareImage,
+  };
+  const results = [
+    ...keyphraseChecks(ctx),
+    titleLengthCheck(ctx.title),
+    descriptionLengthCheck(ctx.description),
+    textLengthCheck(input.kind, ctx.wordCount),
+    ...structureChecks(ctx),
+    ...linkAndImageChecks(ctx),
+    ...slugChecks(ctx.slug),
+    ...readabilityChecks(ctx),
+  ];
   return { score: scoreOf(results), results };
 }
 

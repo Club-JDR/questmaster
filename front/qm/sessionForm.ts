@@ -77,6 +77,43 @@ function dayAfter(date: string): string {
   return day.toISOString().slice(0, 10);
 }
 
+type EndRead = { ok: true; endIso: string | null } | { ok: false; message: string };
+
+/** The end given as a time: a time not after the start's is the next day's. */
+function readEndTime(values: SessionValues, body: SessionBody): EndRead {
+  if (!values.end) return { ok: false, message: "Indiquez une heure de fin." };
+  const endDate = values.end <= values.start ? dayAfter(values.date) : values.date;
+  body.end = `${endDate}T${values.end}`;
+  return { ok: true, endIso: fromParisInput(body.end) };
+}
+
+/** The end given as a duration (typed, or the default one). */
+function readEndDuration(
+  values: SessionValues,
+  startIso: string,
+  defaultMinutes: number,
+  sendDefault: boolean,
+  body: SessionBody,
+): EndRead {
+  const typed = values.duration.trim();
+  const minutes = typed ? parseDuration(typed) : defaultMinutes;
+  if (minutes === null) return { ok: false, message: INVALID_DURATION };
+  if (typed) body.duration = typed;
+  else if (sendDefault) body.duration = formatDuration(minutes);
+  return { ok: true, endIso: new Date(Date.parse(startIso) + minutes * 60_000).toISOString() };
+}
+
+/** Why a session from `startIso` to `endIso` cannot be saved, or null when it can. */
+function rangeError(startIso: string, endIso: string, others: Pick<Session, "start" | "end">[]): string | null {
+  const minutes = sessionMinutes({ start: startIso, end: endIso });
+  if (minutes <= 0 || minutes > MAX_MINUTES) return INVALID_DATES;
+  const overlaps = others.some(
+    (other) =>
+      Date.parse(startIso) < Date.parse(other.end) && Date.parse(other.start) < Date.parse(endIso),
+  );
+  return overlaps ? CONFLICT : null;
+}
+
 /**
  * Read the form: what would be saved, or why it cannot be.
  *
@@ -99,32 +136,16 @@ export function previewSession(
   const startIso = fromParisInput(start);
   if (!startIso) return { ok: false, message: INVALID_DATES };
   const body: SessionBody = { start };
-  let endIso: string | null;
-
-  if (values.byEnd) {
-    if (!values.end) return { ok: false, message: "Indiquez une heure de fin." };
-    // A time not after the start's is the next day's.
-    const endDate = values.end <= values.start ? dayAfter(values.date) : values.date;
-    body.end = `${endDate}T${values.end}`;
-    endIso = fromParisInput(body.end);
-  } else {
-    const typed = values.duration.trim();
-    const minutes = typed ? parseDuration(typed) : defaultMinutes;
-    if (minutes === null) return { ok: false, message: INVALID_DURATION };
-    if (typed) body.duration = typed;
-    else if (sendDefault) body.duration = formatDuration(minutes);
-    endIso = new Date(Date.parse(startIso) + minutes * 60_000).toISOString();
-  }
+  const end = values.byEnd
+    ? readEndTime(values, body)
+    : readEndDuration(values, startIso, defaultMinutes, sendDefault, body);
+  if (!end.ok) return end;
+  const endIso = end.endIso;
   if (!endIso) return { ok: false, message: INVALID_DATES };
+  const refusal = rangeError(startIso, endIso, others);
+  if (refusal) return { ok: false, message: refusal };
 
   const minutes = sessionMinutes({ start: startIso, end: endIso });
-  if (minutes <= 0 || minutes > MAX_MINUTES) return { ok: false, message: INVALID_DATES };
-  const overlaps = others.some(
-    (other) =>
-      Date.parse(startIso) < Date.parse(other.end) && Date.parse(other.start) < Date.parse(endIso),
-  );
-  if (overlaps) return { ok: false, message: CONFLICT };
-
   const nextDay = toParisInput(endIso).slice(0, 10) > values.date ? " le lendemain" : "";
   return {
     ok: true,

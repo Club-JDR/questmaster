@@ -11,6 +11,7 @@ import {
   type ParsedQuery,
   type SearchField,
   type SearchSchema,
+  type SearchValue,
   type Token,
 } from "./query";
 
@@ -58,6 +59,19 @@ function keyOption(field: SearchField, start: number, end: number, negated = fal
   return { label: insert, description: field.description, start, end, insert, continues: true };
 }
 
+/** Whether a value's label or one of its aliases contains the folded `wanted`. */
+function valueMatches(value: SearchValue, wanted: string): boolean {
+  return [labelOf(value), ...(value.aliases ?? [])].some((name) => fold(name).includes(wanted));
+}
+
+type At = Pick<Suggestion, "start" | "end" | "continues">;
+
+function hintOptions(hints: [string, string][], wanted: string, prefix: string, at: At): Suggestion[] {
+  return hints
+    .filter(([word]) => !wanted || fold(word).startsWith(wanted))
+    .map(([word, description]) => ({ ...at, label: word, description, insert: `${prefix}${word} ` }));
+}
+
 function valueOptions(token: Token, field: SearchField): Suggestion[] {
   const typed = token.value ?? "";
   const comma = typed.lastIndexOf(",");
@@ -65,27 +79,12 @@ function valueOptions(token: Token, field: SearchField): Suggestion[] {
   const wanted = fold(typed.slice(comma + 1));
   const prefix = `${token.negated ? "-" : ""}${token.key}:${head}`;
   const at = { start: token.start, end: token.end, continues: false };
-  if (field.kind === "date") {
-    return [...DATE_HINTS, ...(field.times ? TIME_HINTS : [])].filter(([word]) => !wanted || fold(word).startsWith(wanted)).map(([word, description]) => ({
-      ...at,
-      label: word,
-      description,
-      insert: `${prefix}${word} `,
-    }));
-  }
-  if (field.kind === "number") {
-    return NUMBER_HINTS.filter(([word]) => !wanted || word.startsWith(wanted)).map(([word, description]) => ({
-      ...at,
-      label: word,
-      description,
-      insert: `${prefix}${word} `,
-    }));
-  }
-  if (!field.values) return [];
+  if (field.kind === "date") return hintOptions([...DATE_HINTS, ...(field.times ? TIME_HINTS : [])], wanted, prefix, at);
+  if (field.kind === "number") return hintOptions(NUMBER_HINTS, wanted, prefix, at);
   const chosen = new Set(head.split(",").filter(Boolean).map(fold));
   return (field.values ?? [])
     .filter((value) => !chosen.has(fold(labelOf(value))))
-    .filter((value) => !wanted || [labelOf(value), ...(value.aliases ?? [])].some((name) => fold(name).includes(wanted)))
+    .filter((value) => !wanted || valueMatches(value, wanted))
     .slice(0, MAX_VALUES)
     .map((value) => ({
       ...at,
@@ -96,6 +95,27 @@ function valueOptions(token: Token, field: SearchField): Suggestion[] {
     }));
 }
 
+/** The values of every field matching a word typed on its own, as `key:value`. */
+function matchingValues(token: Token, schema: SearchSchema, word: string, negated: boolean): Suggestion[] {
+  const fields = schema.fields.filter((field) => !negated || field.negatable !== false);
+  return fields.flatMap((field) =>
+    (field.values ?? [])
+      .filter((value) => valueMatches(value, word))
+      .map((value) => {
+        const insert = `${negated ? "-" : ""}${field.key}:${quote(labelOf(value))} `;
+        return {
+          label: insert.trim(),
+          description: field.description,
+          hint: value.hint,
+          start: token.start,
+          end: token.end,
+          insert,
+          continues: false,
+        };
+      }),
+  );
+}
+
 function wordOptions(token: Token, schema: SearchSchema): SuggestionGroup[] {
   const wanted = fold(token.value ?? "");
   const negated = wanted.startsWith("-");
@@ -104,25 +124,7 @@ function wordOptions(token: Token, schema: SearchSchema): SuggestionGroup[] {
     .filter((field) => [field.key, ...(field.aliases ?? [])].some((name) => fold(name).startsWith(word)))
     .filter((field) => !negated || (field.kind === "enum" && field.negatable !== false))
     .map((field) => keyOption(field, token.start, token.end, negated));
-  const values: Suggestion[] = [];
-  if (word.length >= 2) {
-    for (const field of schema.fields) {
-      if (negated && field.negatable === false) continue;
-      for (const value of field.values ?? []) {
-        if (![labelOf(value), ...(value.aliases ?? [])].some((name) => fold(name).includes(word))) continue;
-        const insert = `${negated ? "-" : ""}${field.key}:${quote(labelOf(value))} `;
-        values.push({
-          label: insert.trim(),
-          description: field.description,
-          hint: value.hint,
-          start: token.start,
-          end: token.end,
-          insert,
-          continues: false,
-        });
-      }
-    }
-  }
+  const values = word.length >= 2 ? matchingValues(token, schema, word, negated) : [];
   const groups: SuggestionGroup[] = [];
   if (keys.length) groups.push({ title: "Filtres", options: keys });
   if (values.length) groups.push({ title: "Valeurs", options: values.slice(0, MAX_VALUES) });

@@ -93,28 +93,39 @@ export function useAutoRefresh(
     if (mounted && allowed() && !document.hidden) timer = setTimeout(() => void tick(), delay);
   }
 
-  async function tick(): Promise<void> {
-    if (running) return;
-    if (!periodic() && !due && !failures) return schedule(period());
-    if (!ready()) return schedule(period());
-    if (held()) {
-      if (state.value === "on") state.value = "held";
-      return schedule(HELD_RETRY_MS);
-    }
-    running = true;
-    due = false;
-    const ok = await refresh().catch(() => false);
-    running = false;
+  function backoff(): number {
+    return period() * Math.min(2 ** failures, MAX_BACKOFF);
+  }
+
+  /** How long to put the refresh off, or null to run it now. */
+  function postpone(): number | null {
+    if (!periodic() && !due && !failures) return period();
+    if (!ready()) return period();
+    if (!held()) return null;
+    if (state.value === "on") state.value = "held";
+    return HELD_RETRY_MS;
+  }
+
+  function settle(ok: boolean): void {
     // Not ready any more: the page loads something else, which replaced this refresh.
     if (ready()) failures = ok ? 0 : failures + 1;
     // Switched off, a refresh may still run (back on the tab): the switch stays "off".
     if (allowed()) state.value = currentState();
-    if (again) {
-      again = false;
-      due = true;
-      return schedule(0);
-    }
-    schedule(period() * Math.min(2 ** failures, MAX_BACKOFF));
+  }
+
+  async function tick(): Promise<void> {
+    if (running) return;
+    const wait = postpone();
+    if (wait !== null) return schedule(wait);
+    running = true;
+    due = false;
+    const ok = await refresh().catch(() => false);
+    running = false;
+    settle(ok);
+    if (!again) return schedule(backoff());
+    again = false;
+    due = true;
+    schedule(0);
   }
 
   function poke(): void {
@@ -129,7 +140,7 @@ export function useAutoRefresh(
   }
 
   function reschedule(): void {
-    if (!running) schedule(period() * Math.min(2 ** failures, MAX_BACKOFF));
+    if (!running) schedule(backoff());
   }
 
   function onVisibility(): void {
