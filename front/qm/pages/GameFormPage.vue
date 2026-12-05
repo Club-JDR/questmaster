@@ -208,8 +208,8 @@ async function write(data: GameFormValues): Promise<string | null> {
         : await apiSend("post", "/games/", {}, body);
     markSaved();
     return game.slug;
-  } catch (failure) {
-    error.value = saveError(failure);
+  } catch (error_) {
+    error.value = saveError(error_);
     return null;
   }
 }
@@ -221,11 +221,11 @@ async function publish(gameSlug: string, action: GameFormAction, allowPastDate: 
       allow_past_date: allowPastDate,
     });
     return true;
-  } catch (failure) {
-    const message = saveError(failure);
+  } catch (error_) {
+    const message = saveError(error_);
     if (mode.value === "edit") {
       error.value = message;
-      if (failure instanceof ApiError && failure.code === "PAST_DATE") pastDateOpen.value = true;
+      if (error_ instanceof ApiError && error_.code === "PAST_DATE") pastDateOpen.value = true;
       if (gameSlug !== slug.value) await router.replace(`${gamePath(gameSlug)}editer/`);
     } else {
       // The draft exists now: fix it from its edit form.

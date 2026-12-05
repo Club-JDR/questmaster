@@ -8,7 +8,7 @@ import type { NuxtError } from "#app";
 import ErrorIllustration from "@shared/components/ErrorIllustration.vue";
 
 const props = defineProps<{ error: NuxtError }>();
-const notFound = computed(() => props.error.statusCode === 404);
+const notFound = computed(() => props.error.status === 404);
 
 useHead({
   titleTemplate: (title) => (title ? `${title} · ${SITE_NAME}` : SITE_NAME),

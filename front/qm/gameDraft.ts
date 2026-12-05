@@ -75,7 +75,7 @@ function drop(key: string): void {
 
 function draftKeys(): string[] {
   return Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).filter(
-    (key): key is string => key !== null && key.startsWith(PREFIX),
+    (key): key is string => key?.startsWith(PREFIX) === true,
   );
 }
 

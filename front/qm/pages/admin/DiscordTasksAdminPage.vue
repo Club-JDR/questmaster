@@ -98,7 +98,7 @@ const applied = computed(() => {
 const counts = useResource(() => apiGet("/discord/tasks/counts/"));
 
 // ── Search: `statut:` (each status with its count), `tentatives:`, `après:`, `avant:` ──
-const slug = (status: Status) => fold(STATUS_LABELS[status]).replace(/ /g, "-");
+const slug = (status: Status) => fold(STATUS_LABELS[status]).replaceAll(" ", "-");
 const ATTEMPTS: SearchField = {
   key: "tentatives",
   aliases: ["essais", "attempts", "retry"],
@@ -200,12 +200,9 @@ async function act(write: () => Promise<unknown>, done: string, refused: string)
       outcome.value = { ok: true, message: done };
     },
     (error) => {
-      const message =
-        error instanceof ApiError && error.code === "NOT_FOUND"
-          ? "Tâche introuvable."
-          : error instanceof ApiError && error.code === "VALIDATION_ERROR"
-            ? refused
-            : "L'action a échoué.";
+      const code = error instanceof ApiError ? error.code : "";
+      const messages: Record<string, string> = { NOT_FOUND: "Tâche introuvable.", VALIDATION_ERROR: refused };
+      const message = messages[code] ?? "L'action a échoué.";
       outcome.value = { ok: false, message };
     },
   );

@@ -33,12 +33,12 @@ watch(open, (value) => {
 });
 
 const atLimit = computed(() => !!props.maxLength && message.value.length >= props.maxLength);
-const counter = computed(() =>
-  props.maxLength
-    ? `${message.value.length} / ${props.maxLength} caractères` +
-      (atLimit.value ? ` — limite atteinte${props.limitNote ? `, ${props.limitNote}` : ""}` : "")
-    : "",
-);
+const counter = computed(() => {
+  if (!props.maxLength) return "";
+  const count = `${message.value.length} / ${props.maxLength} caractères`;
+  if (!atLimit.value) return count;
+  return props.limitNote ? `${count} — limite atteinte, ${props.limitNote}` : `${count} — limite atteinte`;
+});
 </script>
 
 <template>

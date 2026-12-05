@@ -54,7 +54,7 @@ function showEvent(): void {
 }
 
 const eventLabel = (event: Schemas["SpecialEvent"]) =>
-  `${event.emoji ? `${event.emoji} ` : ""}${event.name}${event.active ? "" : " (terminé)"}`;
+  [event.emoji, event.name, event.active ? "" : "(terminé)"].filter(Boolean).join(" ");
 const swatch = (color: number | null) =>
   color === null ? undefined : `#${color.toString(16).padStart(6, "0")}`;
 </script>

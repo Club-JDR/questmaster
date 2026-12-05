@@ -87,14 +87,14 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Mon profil", requiresAuth: true },
   },
   {
-    path: "/lettres/:id(\\d+)/",
+    path: String.raw`/lettres/:id(\d+)/`,
     name: "gratitude",
     component: () => import("./pages/GratitudePage.vue"),
     // Replaced by the campaign's name once loaded.
     meta: { title: "Lettres de gratitude", requiresAuth: true },
   },
   {
-    path: "/membres/:id(\\d+)/",
+    path: String.raw`/membres/:id(\d+)/`,
     name: "member",
     component: ProfilePage,
     // Replaced by the member's name once loaded.
@@ -141,7 +141,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Systèmes" },
   },
   {
-    path: "/systemes/:id(\\d+)/",
+    path: String.raw`/systemes/:id(\d+)/`,
     name: "system",
     component: () => import("./pages/SystemPage.vue"),
     // Replaced by the system's name once loaded.
@@ -179,7 +179,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Nouveau système – Admin", requiresAuth: true, admin: { permission: "system.manage" } },
   },
   {
-    path: "/admin/systems/:id(\\d+)/edit",
+    path: String.raw`/admin/systems/:id(\d+)/edit`,
     name: "admin-edit-system",
     component: SystemFormPage,
     meta: { title: "Système – Admin", requiresAuth: true, admin: { permission: "system.manage" } },
@@ -197,7 +197,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Nouveau VTT – Admin", requiresAuth: true, admin: { permission: "vtt.manage" } },
   },
   {
-    path: "/admin/vtts/:id(\\d+)/edit",
+    path: String.raw`/admin/vtts/:id(\d+)/edit`,
     name: "admin-edit-vtt",
     component: VttFormPage,
     meta: { title: "VTT – Admin", requiresAuth: true, admin: { permission: "vtt.manage" } },
@@ -215,13 +215,13 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Nouvelle campagne de lettres – Admin", requiresAuth: true, admin: { permission: "gratitude.manage" } },
   },
   {
-    path: "/admin/gratitude/:id(\\d+)/edit",
+    path: String.raw`/admin/gratitude/:id(\d+)/edit`,
     name: "admin-edit-gratitude",
     component: GratitudeCampaignFormPage,
     meta: { title: "Campagne de lettres – Admin", requiresAuth: true, admin: { permission: "gratitude.manage" } },
   },
   {
-    path: "/admin/gratitude/:id(\\d+)/letters",
+    path: String.raw`/admin/gratitude/:id(\d+)/letters`,
     name: "admin-gratitude-letters",
     component: () => import("./pages/admin/GratitudeLettersAdminPage.vue"),
     meta: { title: "Lettres de la campagne – Admin", requiresAuth: true, admin: { permission: "gratitude.manage" } },
@@ -243,13 +243,13 @@ export const routes: RouteRecordRaw[] = [
     },
   },
   {
-    path: "/admin/special-events/:id(\\d+)/edit",
+    path: String.raw`/admin/special-events/:id(\d+)/edit`,
     name: "admin-edit-special-event",
     component: SpecialEventFormPage,
     meta: { title: "Événement – Admin", requiresAuth: true, admin: { permission: "special_event.manage" } },
   },
   {
-    path: "/admin/special-events/:id(\\d+)/games",
+    path: String.raw`/admin/special-events/:id(\d+)/games`,
     name: "admin-special-event-games",
     component: () => import("./pages/admin/SpecialEventGamesPage.vue"),
     meta: {
@@ -271,13 +271,13 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Nouveau badge – Admin", requiresAuth: true, admin: { permission: "trophy.manage" } },
   },
   {
-    path: "/admin/trophies/:id(\\d+)/edit",
+    path: String.raw`/admin/trophies/:id(\d+)/edit`,
     name: "admin-edit-trophy",
     component: TrophyFormPage,
     meta: { title: "Badge – Admin", requiresAuth: true, admin: { permission: "trophy.manage" } },
   },
   {
-    path: "/admin/users/:id(\\d+)/trophies",
+    path: String.raw`/admin/users/:id(\d+)/trophies`,
     name: "admin-user-trophies",
     component: () => import("./pages/admin/UserTrophiesAdminPage.vue"),
     meta: { title: "Badges d'un membre – Admin", requiresAuth: true, admin: { permission: "trophy.manage" } },
@@ -313,7 +313,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Nouvelle catégorie – Admin", requiresAuth: true, admin: { permission: "channel.manage" } },
   },
   {
-    path: "/admin/channels/:id(\\d+)/edit",
+    path: String.raw`/admin/channels/:id(\d+)/edit`,
     name: "admin-edit-channel",
     component: CategoryFormPage,
     meta: { title: "Catégorie – Admin", requiresAuth: true, admin: { permission: "channel.manage" } },
@@ -337,13 +337,13 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Utilisateurs – Admin", requiresAuth: true, admin: { permission: "users.view" } },
   },
   {
-    path: "/admin/users/:id(\\d+)/edit",
+    path: String.raw`/admin/users/:id(\d+)/edit`,
     name: "admin-edit-user",
     component: () => import("./pages/admin/UserFormPage.vue"),
     meta: { title: "Utilisateur – Admin", requiresAuth: true, admin: { permission: "users.view" } },
   },
   {
-    path: "/admin/users/:id(\\d+)/games",
+    path: String.raw`/admin/users/:id(\d+)/games`,
     name: "admin-user-games",
     component: () => import("./pages/admin/UserGamesAdminPage.vue"),
     meta: { title: "Annonces d'un utilisateur – Admin", requiresAuth: true, admin: { permission: "users.view" } },
@@ -361,13 +361,13 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Modération – Admin", requiresAuth: true, admin: { permission: "moderation.manage" } },
   },
   {
-    path: "/admin/infractions/user/:id(\\d+)",
+    path: String.raw`/admin/infractions/user/:id(\d+)`,
     name: "admin-user-infractions",
     component: () => import("./pages/admin/UserInfractionsPage.vue"),
     meta: { title: "Infractions d'un utilisateur – Admin", requiresAuth: true, admin: { permission: "moderation.manage" } },
   },
   {
-    path: "/admin/infractions/:id(\\d+)/edit",
+    path: String.raw`/admin/infractions/:id(\d+)/edit`,
     name: "admin-edit-infraction",
     component: () => import("./pages/admin/InfractionFormPage.vue"),
     meta: { title: "Infraction – Admin", requiresAuth: true, admin: { permission: "moderation.manage" } },
@@ -385,7 +385,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Composer un message – Admin", requiresAuth: true, admin: { permission: "discord.send" } },
   },
   {
-    path: "/admin/discord/:id(\\d+)/edit",
+    path: String.raw`/admin/discord/:id(\d+)/edit`,
     name: "admin-edit-discord-message",
     component: DiscordMessageFormPage,
     meta: { title: "Message Discord – Admin", requiresAuth: true, admin: { permission: "discord.send" } },
@@ -403,7 +403,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Annonces – Admin", requiresAuth: true, admin: { permission: null } },
   },
   {
-    path: "/admin/games/:id(\\d+)/edit",
+    path: String.raw`/admin/games/:id(\d+)/edit`,
     name: "admin-edit-game",
     component: () => import("./pages/admin/AdminGameFormPage.vue"),
     meta: { title: "Annonce – Admin", requiresAuth: true, admin: { permission: null } },
@@ -421,7 +421,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Nouvelle page – Admin", requiresAuth: true, admin: { permission: "site.edit" } },
   },
   {
-    path: "/admin/site/pages/:id(\\d+)/edit",
+    path: String.raw`/admin/site/pages/:id(\d+)/edit`,
     name: "admin-edit-site-page",
     component: SiteContentFormPage,
     meta: { title: "Page du site – Admin", requiresAuth: true, admin: { permission: "site.edit" } },
@@ -439,7 +439,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Nouvelle actualité – Admin", requiresAuth: true, admin: { permission: "site.edit" } },
   },
   {
-    path: "/admin/site/posts/:id(\\d+)/edit",
+    path: String.raw`/admin/site/posts/:id(\d+)/edit`,
     name: "admin-edit-site-post",
     component: SiteContentFormPage,
     meta: { title: "Actualité – Admin", requiresAuth: true, admin: { permission: "site.edit" } },
@@ -457,7 +457,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Médiathèque – Admin", requiresAuth: true, admin: { permission: "media.upload" } },
   },
   {
-    path: "/admin/media/:id(\\d+)/edit",
+    path: String.raw`/admin/media/:id(\d+)/edit`,
     name: "admin-edit-media",
     component: () => import("./pages/admin/MediaFormPage.vue"),
     meta: { title: "Média – Admin", requiresAuth: true, admin: { permission: "media.upload" } },

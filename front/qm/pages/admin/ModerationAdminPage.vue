@@ -58,7 +58,7 @@ const SEARCH_SCHEMA: SearchSchema = {
       values: SEVERITIES.map((value) => ({
         value: String(value),
         label: fold(SEVERITY_LABELS[value]!).split(" ")[0]!,
-        aliases: [SEVERITY_LABELS[value]!.replace(/ /g, "-")],
+        aliases: [SEVERITY_LABELS[value]!.replaceAll(" ", "-")],
       })),
     },
   ],

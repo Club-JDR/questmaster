@@ -62,7 +62,7 @@ const ENTITIES = { "&nbsp;": " ", "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot
 
 // Value of an attribute in a raw HTML tag, or null when absent.
 function attribute(tag, name) {
-  const match = tag.match(new RegExp(`\\b${name}\\s*=\\s*("([^"]*)"|'([^']*)')`, "i"));
+  const match = tag.match(new RegExp(String.raw`\b${name}\s*=\s*("([^"]*)"|'([^']*)')`, "i"));
   return match ? (match[2] ?? match[3] ?? "") : null;
 }
 
@@ -88,7 +88,7 @@ export function htmlToMarkdown(source) {
 // Split Markdown (possibly mixed with HTML) into what the analysis needs:
 // headings, paragraphs, links, images and plain text (code blocks ignored).
 export function parseMarkdown(markdown) {
-  const withoutCode = (markdown || "").replace(/```[\s\S]*?```/g, "").replace(/\r\n/g, "\n");
+  const withoutCode = (markdown || "").replace(/```[\s\S]*?```/g, "").replaceAll("\r\n", "\n");
   const source = htmlToMarkdown(withoutCode);
   const headings = [];
   const paragraphs = [];
@@ -176,7 +176,7 @@ export function analyze(input) {
         : check(BAD, "Ajoutez l'expression clé à la méta-description."),
     );
     results.push(
-      containsPhrase((input.slug || "").replace(/-/g, " "), keyphrase)
+      containsPhrase((input.slug || "").replaceAll("-", " "), keyphrase)
         ? check(GOOD, "L'expression clé figure dans le slug.")
         : check(OK, "Le slug ne contient pas l'expression clé."),
     );
@@ -219,11 +219,12 @@ export function analyze(input) {
     results.push(check(GOOD, `Longueur de la méta-description correcte (${description.length} caractères).`));
   }
   const minWords = input.kind === "post" ? 250 : 300;
-  results.push(
-    wordCount >= minWords
-      ? check(GOOD, `Texte suffisamment long (${wordCount} mots).`)
-      : check(wordCount >= minWords / 2 ? OK : BAD, `Texte court (${wordCount} mots) : visez au moins ${minWords} mots.`),
-  );
+  if (wordCount >= minWords) {
+    results.push(check(GOOD, `Texte suffisamment long (${wordCount} mots).`));
+  } else {
+    const level = wordCount >= minWords / 2 ? OK : BAD;
+    results.push(check(level, `Texte court (${wordCount} mots) : visez au moins ${minWords} mots.`));
+  }
 
   // Structure
   if (doc.headings.some((h) => h.level === 1)) {

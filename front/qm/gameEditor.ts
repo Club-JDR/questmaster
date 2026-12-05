@@ -89,10 +89,10 @@ export function useGameEditor(slug: Readonly<Ref<string>>) {
       values.value = valuesFromGame(game);
       release();
       state.value = "open";
-    } catch (failure) {
+    } catch (error_) {
       if (current !== attempt) return;
       close();
-      throw failure;
+      throw error_;
     }
   }
 

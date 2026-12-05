@@ -17,12 +17,13 @@ const roles = computed(() => [
   { key: "gm" as Role, label: `En MJ (${props.games.gm.length})` },
 ]);
 const shown = computed(() => props.games[role.value]);
-const allLink = computed(() =>
-  props.own
-    ? { to: `/annonces/?mine=${role.value}`, label: role.value === "gm" ? "Toutes mes annonces en MJ" : "Toutes mes parties" }
-    : role.value === "gm"
-      ? { to: `/annonces/?gm=${encodeURIComponent(props.name)}`, label: `Toutes les annonces de ${props.name}` }
-      : null,
+const allLink = computed(() => {
+  if (props.own) {
+    return { to: `/annonces/?mine=${role.value}`, label: role.value === "gm" ? "Toutes mes annonces en MJ" : "Toutes mes parties" };
+  }
+  if (role.value !== "gm") return null;
+  return { to: `/annonces/?gm=${encodeURIComponent(props.name)}`, label: `Toutes les annonces de ${props.name}` };
+}
 );
 </script>
 

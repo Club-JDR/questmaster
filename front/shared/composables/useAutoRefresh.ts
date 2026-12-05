@@ -83,6 +83,11 @@ export function useAutoRefresh(
     return enabled.value || !periodic();
   }
 
+  function currentState(): AutoRefreshState {
+    if (failures) return "failing";
+    return enabled.value ? "on" : "off";
+  }
+
   function schedule(delay: number): void {
     clearTimeout(timer);
     if (mounted && allowed() && !document.hidden) timer = setTimeout(() => void tick(), delay);
@@ -103,7 +108,7 @@ export function useAutoRefresh(
     // Not ready any more: the page loads something else, which replaced this refresh.
     if (ready()) failures = ok ? 0 : failures + 1;
     // Switched off, a refresh may still run (back on the tab): the switch stays "off".
-    if (allowed()) state.value = failures ? "failing" : enabled.value ? "on" : "off";
+    if (allowed()) state.value = currentState();
     if (again) {
       again = false;
       due = true;

@@ -187,7 +187,7 @@ function buildUrl(
     else search.set(key, String(value));
   }
   const queryString = search.toString();
-  return `${API_ROOT}${filled}${queryString ? `?${queryString}` : ""}`;
+  return queryString ? `${API_ROOT}${filled}?${queryString}` : `${API_ROOT}${filled}`;
 }
 
 async function send(url: string, init: { method?: string; body?: unknown } = {}): Promise<Response> {
@@ -195,13 +195,13 @@ async function send(url: string, init: { method?: string; body?: unknown } = {})
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
   // A FormData body (an upload) sets its own multipart Content-Type.
   const form = init.body instanceof FormData;
-  if (init.body !== undefined && !form) headers["Content-Type"] = "application/json";
-  return fetch(url, {
-    method: init.method ?? "GET",
-    headers,
-    credentials: "omit",
-    body: init.body === undefined ? undefined : form ? (init.body as FormData) : JSON.stringify(init.body),
-  });
+  let body: BodyInit | undefined;
+  if (form) body = init.body as FormData;
+  else if (init.body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify(init.body);
+  }
+  return fetch(url, { method: init.method ?? "GET", headers, credentials: "omit", body });
 }
 
 /** Send with a fresh token; renew it once and retry if it died in flight or was revoked. */

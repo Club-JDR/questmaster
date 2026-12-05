@@ -106,7 +106,7 @@ const rosterStatus = ref<ActionStatus | null>(null);
 const { busy: rosterBusy, run: runRoster } = useAction();
 const playerPicker = ref<InstanceType<typeof UserTypeahead> | null>(null);
 
-async function roster(action: () => Promise<AdminGame | unknown>, done: string): Promise<void> {
+async function roster(action: () => Promise<unknown>, done: string): Promise<void> {
   await runRoster(
     async () => {
       rosterStatus.value = null;

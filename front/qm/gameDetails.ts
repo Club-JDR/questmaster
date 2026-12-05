@@ -305,7 +305,7 @@ function compactUtc(iso: string): string {
 }
 
 function icsEscape(text: string): string {
-  return text.replace(/([\\;,])/g, "\\$1").replace(/\n/g, "\\n");
+  return text.replace(/([\\;,])/g, String.raw`\$1`).replaceAll("\n", String.raw`\n`);
 }
 
 /**

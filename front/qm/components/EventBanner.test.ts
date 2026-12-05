@@ -56,6 +56,6 @@ describe("EventBanner", () => {
     await router.push("/annonces/");
     await flushPromises();
 
-    expect(apiGet.mock.calls.length).toBe(calls);
+    expect(apiGet.mock.calls).toHaveLength(calls);
   });
 });

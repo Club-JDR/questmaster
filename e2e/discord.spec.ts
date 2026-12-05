@@ -219,7 +219,9 @@ test.describe("a game's life", () => {
     await page.goto(`/annonces/${slug}/?edition=1`);
     await expect(page.locator(".CodeMirror").first()).toBeVisible();
     await page.getByLabel("Nom de l'annonce").fill(`${name} bis`);
-    await page.getByRole("radio", { name: "One Shot" }).check({ force: true });
+    // The radio is visually hidden inside its button-styled label: click what a user clicks.
+    await page.locator("label", { hasText: "One Shot" }).click();
+    await expect(page.getByRole("radio", { name: "One Shot" })).toBeChecked();
     await page.getByRole("button", { name: "Enregistrer" }).click();
     await status(page, "Annonce modifiée.");
 

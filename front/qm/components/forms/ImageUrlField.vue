@@ -62,7 +62,7 @@ function onBlur(): void {
 <template>
   <div class="space-y-2">
     <label :for="inputId" class="text-sm font-semibold text-base-content/70 mb-0.5 block">Image</label>
-    <img :src="preview" alt="Aperçu de l'image de l'annonce" class="w-full h-36 object-cover rounded-lg" />
+    <img :src="preview" alt="Aperçu de l'annonce" class="w-full h-36 object-cover rounded-lg" />
     <input
       :id="inputId"
       v-model="model"

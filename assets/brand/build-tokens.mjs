@@ -309,11 +309,13 @@ function tokensCss() {
   const pct = (x) => `${Math.round(x * 1000) / 10}%`;
   for (const [id, theme] of Object.entries(tokens.themes).filter(([, t]) => t.frost)) {
     const { haze, card, veil, zebra } = theme.frost;
-    lines.push(`  /* ${id} theme: page backdrop haze and frosted surfaces */`);
-    lines.push(`  --cj-${id}-backdrop-haze: ${haze};`);
-    lines.push(`  --cj-${id}-frost-card: ${pct(card)};`);
-    lines.push(`  --cj-${id}-frost-veil: ${pct(veil)};`);
-    lines.push(`  --cj-${id}-frost-zebra: ${pct(zebra)};`);
+    lines.push(
+      `  /* ${id} theme: page backdrop haze and frosted surfaces */`,
+      `  --cj-${id}-backdrop-haze: ${haze};`,
+      `  --cj-${id}-frost-card: ${pct(card)};`,
+      `  --cj-${id}-frost-veil: ${pct(veil)};`,
+      `  --cj-${id}-frost-zebra: ${pct(zebra)};`,
+    );
     if (theme.frost.glass) lines.push(`  --cj-${id}-frost-glass: ${pct(theme.frost.glass)};`);
     if (theme.frost["veil-base"]) {
       const base = resolve(theme.frost["veil-base"]);

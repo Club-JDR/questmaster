@@ -57,7 +57,7 @@ export function useJsonLd(data: MaybeRefOrGetter<Record<string, unknown> | null>
       const value = toValue(data);
       if (!value) return [];
       // "<" escaped: a title holding "</script>" cannot end the block early.
-      const json = JSON.stringify(value).replace(/</g, "\\u003c");
+      const json = JSON.stringify(value).replaceAll("<", String.raw`\u003c`);
       return [{ type: "application/ld+json", textContent: json }];
     },
   });

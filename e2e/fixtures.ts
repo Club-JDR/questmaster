@@ -134,15 +134,14 @@ export const test = base.extend<{
   asAdmin: [false, { option: true }],
   asVolunteer: [false, { option: true }],
   context: async ({ context, loggedIn, asGm, asAdmin, asVolunteer, baseURL }, use) => {
-    const profile: Profile | null = asVolunteer
-      ? "volunteer"
-      : asAdmin
-        ? "admin"
-        : asGm
-          ? "gm"
-          : loggedIn
-            ? "player"
-            : null;
+    // The first that applies, in this order.
+    const profiles: [boolean, Profile][] = [
+      [asVolunteer, "volunteer"],
+      [asAdmin, "admin"],
+      [asGm, "gm"],
+      [loggedIn, "player"],
+    ];
+    const profile = profiles.find(([wanted]) => wanted)?.[1] ?? null;
     if (profile) await logIn(context, profile, baseURL);
     await use(context);
   },

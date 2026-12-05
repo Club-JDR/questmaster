@@ -247,7 +247,7 @@ const {
   {
     topic: () => {
       const data = page.data.value;
-      return data && data.slug === slug.value && data.status !== "draft" ? { game: data.id } : null;
+      return data?.slug === slug.value && data.status !== "draft" ? { game: data.id } : null;
     },
     everyMs: POLL_MS,
     periodic: (isLive) => !isLive && game.value?.discord_sync === "pending",
@@ -439,7 +439,10 @@ function follow(on: boolean): void {
 }
 
 const alertOpen = ref(false);
-const reporterRole = computed(() => (isGm.value ? "gm" : isPlayer.value ? "player" : "admin"));
+const reporterRole = computed(() => {
+  if (isGm.value) return "gm";
+  return isPlayer.value ? "player" : "admin";
+});
 async function sendAlert(body: Schemas["GameAlert"]): Promise<void> {
   const ok = await act(
     () => apiSend("post", "/games/{slug}/alert/", params.value, body),
@@ -474,8 +477,9 @@ async function notify(message: string): Promise<void> {
 }
 function notifyError(error: unknown): string {
   if (error instanceof ApiError && error.code === "MESSAGE_TOO_LONG") {
+    const overflow = typeof error.details.overflow === "number" ? `${error.details.overflow} ` : "";
     return (
-      `Le message est trop long de ${String(error.details.overflow ?? "")} caractères une fois ` +
+      `Le message est trop long de ${overflow}caractères une fois ` +
       "les mentions des joueur·euses ajoutées. Raccourcissez-le et réessayez."
     );
   }

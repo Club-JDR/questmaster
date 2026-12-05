@@ -43,7 +43,7 @@ const CONFLICT = "Cette session chevauche une autre session de la partie.";
  * @returns The minutes, or null when it cannot be read.
  */
 export function parseDuration(raw: string): number | null {
-  const cleaned = raw.replace(/\s/g, "").toLowerCase().replace(/,/g, ".");
+  const cleaned = raw.replace(/\s/g, "").toLowerCase().replaceAll(",", ".");
   const hm = /^(\d{1,2})h(\d{1,2})?$/.exec(cleaned);
   if (hm) return Number(hm[1]) * 60 + Number(hm[2] ?? 0);
   return /^\d{1,2}(\.\d+)?$/.test(cleaned) ? Number(cleaned) * 60 : null;

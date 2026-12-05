@@ -200,7 +200,7 @@ function onKeydown(event: KeyboardEvent): void {
     move(event.key === "ArrowDown" ? 1 : -1);
   } else if (event.key === "Tab" && open.value && !event.shiftKey) {
     event.preventDefault();
-    accept(active.value >= 0 ? active.value : 0);
+    accept(Math.max(active.value, 0));
   } else if (event.key === "Enter") {
     event.preventDefault();
     if (open.value && active.value >= 0) accept(active.value);

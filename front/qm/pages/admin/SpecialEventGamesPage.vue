@@ -32,7 +32,8 @@ const page = useResource(async () => {
 
 const title = computed(() => {
   const event = page.data.value?.event;
-  return event ? `Annonces de ${event.emoji ? `${event.emoji} ` : ""}${event.name}` : "Annonces de l'événement";
+  if (!event) return "Annonces de l'événement";
+  return `Annonces de ${[event.emoji, event.name].filter(Boolean).join(" ")}`;
 });
 </script>
 

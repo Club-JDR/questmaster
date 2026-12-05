@@ -61,14 +61,17 @@ const isPost = computed(() => kind.value === "post");
 const list = computed(() => (isPost.value ? "/admin/site/posts/" : "/admin/site/pages/"));
 const contentId = computed(() => (route.params.id ? Number(route.params.id) : null));
 
+function loadContent(id: number | null) {
+  if (id === null) return null;
+  return isPost.value
+    ? apiGet("/site/posts/{postId}/", { postId: id })
+    : apiGet("/site/pages/{pageId}/", { pageId: id });
+}
+
 const page = useResource(async () => {
   const id = contentId.value;
   const [content, parents] = await Promise.all([
-    id === null
-      ? null
-      : isPost.value
-        ? apiGet("/site/posts/{postId}/", { postId: id })
-        : apiGet("/site/pages/{pageId}/", { pageId: id }),
+    loadContent(id),
     isPost.value ? [] : apiGet("/site/pages/parent-choices/", {}, id === null ? {} : { exclude: id }),
   ]);
   return { content: content as SitePage | SitePost | null, parents };
@@ -160,7 +163,7 @@ const CHECK_STYLE = {
 } as const;
 
 const serp = computed(() => ({
-  url: `${siteHost.value}${pathPrefix.value}${effectiveSlug.value ? `${effectiveSlug.value}/` : ""}`,
+  url: siteHost.value + pathPrefix.value + (effectiveSlug.value ? `${effectiveSlug.value}/` : ""),
   title: `${form.value.seoTitle.trim() || form.value.title.trim() || "Titre de la page"} · Club JDR`,
   description:
     form.value.metaDescription.trim() ||

@@ -47,12 +47,13 @@ export interface AdminGameForm {
   sessionLength: number;
   /** `datetime-local`, Paris wall clock (the API reads it so). */
   date: string;
-  frequency: Write["frequency"] | "";
+  /** "" while unset, like `characters`. */
+  frequency: NonNullable<Write["frequency"]>;
   partySize: number;
   partySelection: boolean;
   openToViewers: boolean;
   xp: NonNullable<Write["xp"]>;
-  characters: Write["characters"] | "";
+  characters: NonNullable<Write["characters"]>;
   restriction: Write["restriction"];
   restrictionTags: string;
   description: string;

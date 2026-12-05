@@ -82,9 +82,9 @@ function valueOptions(token: Token, field: SearchField): Suggestion[] {
     }));
   }
   if (!field.values) return [];
-  const chosen = head.split(",").filter(Boolean).map(fold);
+  const chosen = new Set(head.split(",").filter(Boolean).map(fold));
   return (field.values ?? [])
-    .filter((value) => !chosen.includes(fold(labelOf(value))))
+    .filter((value) => !chosen.has(fold(labelOf(value))))
     .filter((value) => !wanted || [labelOf(value), ...(value.aliases ?? [])].some((name) => fold(name).includes(wanted)))
     .slice(0, MAX_VALUES)
     .map((value) => ({

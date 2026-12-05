@@ -44,12 +44,10 @@ export async function mayLeave(): Promise<boolean> {
 
 // CodeMirror turns CRLF (older texts) into LF, a number input 3 into "3": no edit of the visitor's.
 function snapshot(values: unknown): string {
-  return JSON.stringify(values, (_key, value: unknown) =>
-    typeof value === "string"
-      ? value.replace(/\r\n?/g, "\n")
-      : typeof value === "number"
-        ? String(value)
-        : value,
+  return JSON.stringify(values, (_key, value: unknown) => {
+    if (typeof value === "string") return value.replace(/\r\n?/g, "\n");
+    return typeof value === "number" ? String(value) : value;
+  }
   );
 }
 

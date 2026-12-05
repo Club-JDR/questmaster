@@ -21,7 +21,7 @@ import AdminSearchBar from "../../components/admin/AdminSearchBar.vue";
 import { EVENT_ACTIONS } from "../../gameDetails";
 
 // ── Search: free text, `action:`, `utilisateur:`, `annonce:`, `après:`, `avant:` ──
-const actionLabel = (action: string) => fold(EVENT_ACTIONS[action]?.label ?? action).replace(/ /g, "-");
+const actionLabel = (action: string) => fold(EVENT_ACTIONS[action]?.label ?? action).replaceAll(" ", "-");
 const SCHEMA: SearchSchema = {
   text: "l'action, la description, l'annonce et l'utilisateur",
   fields: [

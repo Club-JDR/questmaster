@@ -124,7 +124,10 @@ export function mountClubGraph(container: HTMLElement, options: ClubGraphOptions
               opacity: 0.85,
               depth: "topNodes",
               // Their strongest ties' names where there is room (sigma's label grid), the hovered one always.
-              labelVisibility: (_attributes, state) => (state.isHovered ? "visible" : state.isNamed ? "auto" : "hidden"),
+              labelVisibility: (_attributes, state) => {
+                if (state.isHovered) return "visible";
+                return state.isNamed ? "auto" : "hidden";
+              },
             },
           },
           { whenState: "isFocus", then: { color: () => palette.focus, opacity: 1, labelVisibility: "visible" } },

@@ -52,16 +52,18 @@ const canManage = computed(
 );
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
+function lettersRule(maxLetters: number | null | undefined): string {
+  if (maxLetters === 1) return "Une seule lettre, pour la personne de votre choix.";
+  if (maxLetters) return `Jusqu'à ${plural(maxLetters, "lettre")}, une par membre.`;
+  return "Autant de lettres que vous voulez, une par membre.";
+}
+
 /** The campaign's rules, in a sentence each. */
 const rules = computed(() => {
   const data = campaign.value;
   if (!data) return [];
   const result = [
-    data.max_letters === 1
-      ? "Une seule lettre, pour la personne de votre choix."
-      : data.max_letters
-        ? `Jusqu'à ${plural(data.max_letters, "lettre")}, une par membre.`
-        : "Autant de lettres que vous voulez, une par membre.",
+    lettersRule(data.max_letters),
     data.allow_anonymous
       ? "Signée ou anonyme, à vous de choisir : une lettre anonyme cache votre nom à son destinataire, pas aux admins."
       : "Les lettres sont signées.",

@@ -94,7 +94,7 @@ export interface ParsedQuery {
   errors: Token[];
 }
 
-const TOKEN = /(-?)([\p{L}][\p{L}\d_]*):("[^"]*"?|\S*)|(-?)("[^"]*"?)|(\S+)/gu;
+const TOKEN = /(-?)(\p{L}[\p{L}\d_]*):("[^"]*"?|\S*)|(-?)("[^"]*"?)|(\S+)/gu;
 
 /** Lower case, no accents, no apostrophes: how keys and values compare. */
 export function fold(text: string): string {
@@ -174,7 +174,8 @@ export function parseDate(typed: string, today: Date = new Date()): string | nul
   const word = fold(typed);
   const shift = { aujourdhui: 0, hier: -1, demain: 1 }[word];
   const relative = /^([+-])(\d{1,3})j$/.exec(word);
-  const days = shift ?? (relative ? Number(relative[2]) * (relative[1] === "+" ? 1 : -1) : null);
+  const sign = relative?.[1] === "+" ? 1 : -1;
+  const days = shift ?? (relative ? Number(relative[2]) * sign : null);
   if (days !== null) {
     const date = new Date(today);
     date.setDate(date.getDate() + days);
@@ -224,7 +225,7 @@ function checkEnum(field: SearchField, parts: string[], prefix: string): Checked
  * @returns The time, or null when it reads as none.
  */
 export function parseTime(typed: string): string | null {
-  const match = /^(\d{1,2})(?:h|:)(\d{2})?$/.exec(fold(typed));
+  const match = /^(\d{1,2})[h:](\d{2})?$/.exec(fold(typed));
   if (!match || Number(match[1]) > 23 || Number(match[2] ?? 0) > 59) return null;
   return `${match[1]!.padStart(2, "0")}:${match[2] ?? "00"}`;
 }
@@ -537,6 +538,6 @@ export function formatQuery(parts: [SearchField, string[], boolean?][], text = "
       return `${negated ? "-" : ""}${field.key}:${labels.join(",")}`;
     });
   // Free text that would read as a filter (`Alien: la Colonie`) goes in quotes.
-  const words = text.trim().replace(/"/g, "");
+  const words = text.trim().replaceAll('"', "");
   return [...clauses, /:/.test(words) ? `"${words}"` : words].filter(Boolean).join(" ");
 }

@@ -72,7 +72,10 @@ export interface EdgeAttributes {
 }
 
 /** A link's thickness (px): thicker with the games shared. */
-export const linkSize = (games: number) => (games >= 5 ? 2.5 : games >= 2 ? 1.5 : 0.75);
+export function linkSize(games: number): number {
+  if (games >= 5) return 2.5;
+  return games >= 2 ? 1.5 : 0.75;
+}
 
 /** A member's key in the graph: their index in `members`. */
 export const nodeKey = (member: number) => String(member);

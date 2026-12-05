@@ -158,10 +158,10 @@ function onKeydown(event: KeyboardEvent): void {
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
     event.preventDefault();
     move(event.key === "ArrowDown" ? 1 : -1);
-  } else if (event.key === "Enter") {
-    event.preventDefault();
-    void choose(items.value[active.value]);
-  } else if (event.key === "Tab" && !event.shiftKey && items.value[active.value]?.action.kind === "complete") {
+  } else if (
+    event.key === "Enter" ||
+    (event.key === "Tab" && !event.shiftKey && items.value[active.value]?.action.kind === "complete")
+  ) {
     event.preventDefault();
     void choose(items.value[active.value]);
   }

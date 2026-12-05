@@ -283,8 +283,10 @@ async function confirm(): Promise<void> {
 </template>
 
 <style scoped>
-.player-avatar-wrapper:hover .avatar {
-  transform: scale(1.1);
-  transition: transform 0.15s ease;
+@media (prefers-reduced-motion: no-preference) {
+  .player-avatar-wrapper:hover .avatar {
+    transform: scale(1.1);
+    transition: transform 0.15s ease;
+  }
 }
 </style>

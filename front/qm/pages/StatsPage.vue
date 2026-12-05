@@ -90,7 +90,7 @@ function gameGroups(bySystem: GamesBySystem) {
 
 const gameLists = computed(() => {
   const data = stats.data.value;
-  if (!data || !data.oneshot_games || !data.campaign_games) return null;
+  if (!data?.oneshot_games || !data.campaign_games) return null;
   return [
     {
       title: "Liste des OS",

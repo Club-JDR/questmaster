@@ -37,8 +37,8 @@ async function confirm(): Promise<void> {
   error.value = null;
   try {
     await viewAs(props.userId);
-  } catch (failure) {
-    const code = failure instanceof ApiError ? failure.code : "";
+  } catch (error_) {
+    const code = error_ instanceof ApiError ? error_.code : "";
     error.value = REFUSALS[code] ?? "L'incarnation a échoué : reconnectez-vous puis réessayez.";
     busy.value = false;
   }
