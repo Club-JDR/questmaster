@@ -69,7 +69,7 @@ class PermissionGrantRepository(BaseRepository[PermissionGrant]):
             .one_or_none()
         )
 
-    def add(
+    def add_grant(
         self,
         key: str,
         subject_type: str,

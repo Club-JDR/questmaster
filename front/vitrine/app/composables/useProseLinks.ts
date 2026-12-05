@@ -32,12 +32,12 @@ export function inSiteTarget(event: MouseEvent, origin: string, currentPath: str
  *
  * @returns The handler, to bind with `@click`.
  */
-export function useProseLinks(): (event: MouseEvent) => void {
+export function useProseLinks(): (event: MouseEvent) => Promise<void> {
   const route = useRoute();
-  return (event: MouseEvent) => {
+  return async (event: MouseEvent) => {
     const target = inSiteTarget(event, window.location.origin, route.path);
     if (target === null) return;
     event.preventDefault();
-    void navigateTo(target);
+    await navigateTo(target);
   };
 }

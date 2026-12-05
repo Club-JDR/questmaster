@@ -128,7 +128,7 @@ ADMIN_ROLE_KEY = "DISCORD_ADMIN_ROLE_ID"
 _DISCORD_ID_KEYS: frozenset[str] = frozenset(
     key for key in OVERRIDABLE_KEYS if key.endswith("_ID")
 )
-_DISCORD_ID = re.compile(r"[0-9]{1,32}")
+_DISCORD_ID = re.compile(r"\d{1,32}", re.ASCII)
 
 # Key under which the per-request overrides map is memoised on ``flask.g``.
 _G_CACHE_KEY = "_app_setting_overrides"

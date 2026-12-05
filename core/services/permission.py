@@ -129,7 +129,7 @@ class PermissionService:
         if existing is not None:
             return existing  # already granted — idempotent
 
-        grant = self.repo.add(key, subject_type, subject_id, granted_by_id)
+        grant = self.repo.add_grant(key, subject_type, subject_id, granted_by_id)
         db.session.commit()
         self._invalidate(subject_type, subject_id)
         logger.info(

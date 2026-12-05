@@ -17,6 +17,7 @@
     "build": "npm run tokens:check && npm run build:front",
     "test:front": "vitest run",
     "test:e2e": "playwright test -c e2e/playwright.config.ts",
+    "test:e2e:browsers": "playwright install --with-deps chromium firefox webkit",
     "dev:site": "nuxt dev front/vitrine --dotenv ../../.env --port 8080",
     "site:prepare": "nuxt prepare front/vitrine",
     "site:typecheck": "nuxt typecheck front/vitrine",

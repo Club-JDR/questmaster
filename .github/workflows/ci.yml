@@ -408,7 +408,7 @@ jobs:
 
       # Chromium runs everything; Firefox and WebKit the @smoke journeys.
       - name: Install the browsers for Playwright
-        run: npx playwright install --with-deps chromium firefox webkit
+        run: npm run test:e2e:browsers
 
       - name: Run Playwright
         run: npm run test:e2e

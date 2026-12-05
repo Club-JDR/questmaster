@@ -49,6 +49,9 @@ from core.utils.timezone import now_utc
 
 logger = logging.getLogger(__name__)
 
+_NOT_A_PLAYER = "User is not a player on the Discord server."
+_INVALID_REFRESH = "Invalid refresh token."
+
 
 @dataclass(frozen=True)
 class IssuedRefreshToken:
@@ -187,7 +190,7 @@ class ApiAuthService:
         cls._ensure_roles_known(user)
         if not user.is_player:
             raise UnauthorizedError(
-                "User is not a player on the Discord server.",
+                _NOT_A_PLAYER,
                 user_id=user.id,
                 action="api_login",
                 code="NOT_A_PLAYER",
@@ -263,7 +266,7 @@ class ApiAuthService:
         if row is None or row.revoked_at is not None or row.expires_at <= now:
             db.session.rollback()
             raise UnauthorizedError(
-                "Invalid refresh token.", action="refresh", code="INVALID_REFRESH_TOKEN"
+                _INVALID_REFRESH, action="refresh", code="INVALID_REFRESH_TOKEN"
             )
 
         if row.used_at is not None and now - row.used_at > API_REFRESH_REUSE_GRACE:
@@ -282,7 +285,7 @@ class ApiAuthService:
         elif user.roles_known and not user.is_player:
             self._revoke_family(row, now, reason="no longer a player")
             raise UnauthorizedError(
-                "User is not a player on the Discord server.",
+                _NOT_A_PLAYER,
                 user_id=user.id,
                 action="refresh",
                 code="NOT_A_PLAYER",
@@ -332,9 +335,7 @@ class ApiAuthService:
             or row.expires_at <= now_utc()
         ):
             db.session.rollback()
-            raise UnauthorizedError(
-                "Invalid refresh token.", action=action, code="INVALID_REFRESH_TOKEN"
-            )
+            raise UnauthorizedError(_INVALID_REFRESH, action=action, code="INVALID_REFRESH_TOKEN")
         return row
 
     def start_impersonation(
@@ -361,7 +362,7 @@ class ApiAuthService:
         if row.user_id != admin_id:
             db.session.rollback()
             raise UnauthorizedError(
-                "Invalid refresh token.", action="impersonate", code="INVALID_REFRESH_TOKEN"
+                _INVALID_REFRESH, action="impersonate", code="INVALID_REFRESH_TOKEN"
             )
         if row.impersonator_id is not None:
             db.session.rollback()
@@ -426,7 +427,7 @@ class ApiAuthService:
         if not admin.is_player:
             db.session.commit()
             raise UnauthorizedError(
-                "User is not a player on the Discord server.",
+                _NOT_A_PLAYER,
                 user_id=admin.id,
                 action="stop_impersonation",
                 code="NOT_A_PLAYER",

@@ -59,8 +59,8 @@ usage() {
 # What a failure leaves behind, and how to get out of it.
 on_exit() {
   local code=$?
-  [ -z "$tmp_dir" ] || rm -rf "$tmp_dir"
-  [ "$code" -ne 0 ] || return 0
+  [[ -z "$tmp_dir" ]] || rm -rf "$tmp_dir"
+  [[ "$code" -ne 0 ]] || return 0
   case $stage in
     stopped)
       log "nothing changed yet, but these are stopped: TAG=$from docker compose up -d $stopped" ;;
@@ -68,13 +68,14 @@ on_exit() {
       log "half-deployed. Undo: deploy/deploy.sh --rollback $save" ;;
     rolling-back)
       log "the rollback stopped half-way: finish it by hand (docs/deployment.md, Restore) from $save" ;;
+    *) ;; # nothing under way: nothing to undo
   esac
 }
 trap on_exit EXIT
 
 confirm() {
   local answer=""
-  [ "$assume_yes" = 0 ] || return 0
+  [[ "$assume_yes" = 0 ]] || return 0
   printf '%s [y/N] ' "$1" >&2
   read -r answer || true
   case $answer in
@@ -84,18 +85,19 @@ confirm() {
 }
 
 abs_path() {
-  case $1 in
-    /*) printf '%s' "$1" ;;
-    *) printf '%s/%s' "$PWD" "$1" ;;
+  local path=$1
+  case $path in
+    /*) printf '%s' "$path" ;;
+    *) printf '%s/%s' "$PWD" "$path" ;;
   esac
 }
 
 # The value of KEY in an env file, as docker compose reads it: the last line wins, quotes and a
 # trailing comment are dropped. Fails when the key is absent.
 env_value() {
-  local line
-  line=$(grep -E "^[[:space:]]*(export[[:space:]]+)?$2[[:space:]]*=" "$1" | tail -n 1 || true)
-  [ -n "$line" ] || return 1
+  local file=$1 key=$2 line
+  line=$(grep -E "^[[:space:]]*(export[[:space:]]+)?$key[[:space:]]*=" "$file" | tail -n 1 || true)
+  [[ -n "$line" ]] || return 1
   line=${line#*=}
   line=${line#"${line%%[![:space:]]*}"}
   case $line in
@@ -111,27 +113,27 @@ env_value() {
 # Lists every problem, then stops if there is one.
 check_env() {
   local file=$1 spec=$2 errors=0 rule key value
-  [ -r "$file" ] || die "$file: not found or not readable"
+  [[ -r "$file" ]] || die "$file: not found or not readable"
   while read -r rule _; do
     case $rule in
       '' | '#'*) continue ;;
       '!'*=*)
         key=${rule#!} && key=${key%%=*}
-        if value=$(env_value "$file" "$key") && [ "$value" = "${rule#*=}" ]; then
+        if value=$(env_value "$file" "$key") && [[ "$value" = "${rule#*=}" ]]; then
           log "$file: $key=$value is not for production" && errors=$((errors + 1))
         fi ;;
       '!'*)
         key=${rule#!}
-        if value=$(env_value "$file" "$key") && [ -n "$value" ]; then
+        if value=$(env_value "$file" "$key") && [[ -n "$value" ]]; then
           log "$file: $key must go" && errors=$((errors + 1))
         fi ;;
       '?'*)
         key=${rule#?}
-        if ! value=$(env_value "$file" "$key") || [ -z "$value" ]; then
+        if ! value=$(env_value "$file" "$key") || [[ -z "$value" ]]; then
           log "$file: $key is not set (recommended)"
         fi ;;
       *)
-        if ! value=$(env_value "$file" "$rule") || [ -z "$value" ]; then
+        if ! value=$(env_value "$file" "$rule") || [[ -z "$value" ]]; then
           log "$file: $rule is missing" && errors=$((errors + 1))
         fi ;;
     esac
@@ -140,15 +142,16 @@ check_env() {
     value=$(env_value "$file" "$key") || continue
     case $value in
       *localhost* | *127.0.0.1*) log "$file: $key points at $value" && errors=$((errors + 1)) ;;
+      *) ;;
     esac
   done < <(grep -oE '^[[:space:]]*(export[[:space:]]+)?[A-Z0-9_]+_(URL|URI)[[:space:]]*=' "$file" |
     sed -E 's/^[[:space:]]*(export[[:space:]]+)?//; s/[[:space:]]*=$//' | sort -u)
   for key in FLASK_AUTH_SECRET JWT_SECRET_KEY SITE_PREVIEW_SECRET; do
-    if value=$(env_value "$file" "$key") && [ -n "$value" ] && [ "${#value}" -lt 32 ]; then
+    if value=$(env_value "$file" "$key") && [[ -n "$value" ]] && [[ "${#value}" -lt 32 ]]; then
       log "$file: $key is shorter than 32 characters" && errors=$((errors + 1))
     fi
   done
-  [ "$errors" -eq 0 ] || die "$file: $errors problem(s), nothing changed"
+  [[ "$errors" -eq 0 ]] || die "$file: $errors problem(s), nothing changed"
   log "$file: complete"
 }
 
@@ -161,18 +164,19 @@ check_clean_tree() {
 }
 
 fetch_tag() {
-  [[ $1 =~ $tag_pattern ]] || die "$1: expected a release tag, such as v2.0.1"
-  [ -n "${QM_DEPLOY_FETCHED:-}" ] || git fetch --quiet --tags origin
-  git rev-parse -q --verify "refs/tags/$1^{commit}" >/dev/null || die "$1: no such tag on origin"
+  local tag=$1
+  [[ $tag =~ $tag_pattern ]] || die "$tag: expected a release tag, such as v2.0.1"
+  [[ -n "${QM_DEPLOY_FETCHED:-}" ]] || git fetch --quiet --tags origin
+  git rev-parse -q --verify "refs/tags/$tag^{commit}" >/dev/null || die "$tag: no such tag on origin"
 }
 
 # Runs this command again from a temporary copy: checking a tag out rewrites this file, and bash
 # reads a script as it runs. The copy is the target tag's own deploy.sh when it has one.
 run_from_copy() {
-  local copy
+  local tag=$1 copy
   copy=$(mktemp "${TMPDIR:-/tmp}/qm-deploy.XXXXXX")
-  if [ -n "$1" ] && git cat-file -e "$1:deploy/deploy.sh" 2>/dev/null; then
-    git show "$1:deploy/deploy.sh" >"$copy"
+  if [[ -n "$tag" ]] && git cat-file -e "$tag:deploy/deploy.sh" 2>/dev/null; then
+    git show "$tag:deploy/deploy.sh" >"$copy"
   else
     cat "${BASH_SOURCE[0]}" >"$copy"
   fi
@@ -185,14 +189,17 @@ running_services() { compose ps --services --status running; }
 # Running services other than db and redis.
 app_services() { running_services | grep -vxE 'db|redis' || true; }
 
-is_running() { running_services | grep -x "$1" >/dev/null; }
+is_running() {
+  local service=$1
+  running_services | grep -x "$service" >/dev/null
+}
 
 # The version running now: QM_PREVIOUS_TAG, else TAG in .env, else the tag of the QuestMaster image
 # a container of this Compose project runs (1.x was started with TAG=… on the command line).
 running_tag() {
   local tag=${QM_PREVIOUS_TAG:-} project
-  [ -n "$tag" ] || tag=$(env_value .env TAG || true)
-  if [ -z "$tag" ]; then
+  [[ -n "$tag" ]] || tag=$(env_value .env TAG || true)
+  if [[ -z "$tag" ]]; then
     project=$(env_value .env COMPOSE_PROJECT_NAME || basename "$PWD")
     tag=$(docker ps --filter "label=com.docker.compose.project=$project" --format '{{.Image}}' |
       sed -n 's|^ghcr\.io/club-jdr/questmaster:\(v[0-9.]*\)$|\1|p' | sort -u)
@@ -202,41 +209,42 @@ running_tag() {
 }
 
 set_env_tag() {
-  if grep -qE '^[[:space:]]*TAG[[:space:]]*=' "$1"; then
-    sed -i -E "s/^[[:space:]]*TAG[[:space:]]*=.*/TAG=$2/" "$1"
+  local file=$1 tag=$2
+  if grep -qE '^[[:space:]]*TAG[[:space:]]*=' "$file"; then
+    sed -i -E "s/^[[:space:]]*TAG[[:space:]]*=.*/TAG=$tag/" "$file"
   else
-    [ -z "$(tail -c 1 "$1")" ] || printf '\n' >>"$1"
-    printf 'TAG=%s\n' "$2" >>"$1"
+    [[ -z "$(tail -c 1 "$file")" ]] || printf '\n' >>"$file"
+    printf 'TAG=%s\n' "$tag" >>"$file"
   fi
 }
 
 dump_database() {
-  local tables
+  local dump=$1 tables
   is_running db || die "db is not running"
-  compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' >"$1"
-  tables=$(compose exec -T db pg_restore -l <"$1" | grep -c 'TABLE DATA' || true)
-  [ "$tables" -gt 15 ] || die "the dump holds $tables tables of data (expected more than 15): $1"
-  log "database saved: $1 ($(du -h "$1" | cut -f1), $tables tables)"
+  compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' >"$dump"
+  tables=$(compose exec -T db pg_restore -l <"$dump" | grep -c 'TABLE DATA' || true)
+  [[ "$tables" -gt 15 ]] || die "the dump holds $tables tables of data (expected more than 15): $dump"
+  log "database saved: $dump ($(du -h "$dump" | cut -f1), $tables tables)"
 }
 
 check_health() {
-  local body=""
+  local tag=$1 body=""
   for _ in $(seq 1 30); do
     body=$(curl -fsS -m 5 "$health_url" 2>/dev/null) && break
     sleep 2
   done
-  [[ $body =~ \"version\"[[:space:]]*:[[:space:]]*\"v?${1#v}\" ]] ||
-    die "health check: expected $1, got ${body:-no answer} ($health_url)"
-  log "$health_url answers $1"
+  [[ $body =~ \"version\"[[:space:]]*:[[:space:]]*\"v?${tag#v}\" ]] ||
+    die "health check: expected $tag, got ${body:-no answer} ($health_url)"
+  log "$health_url answers $tag"
 }
 
 # Files the tag adds that already exist untracked here: the checkout would refuse them half-way.
 check_checkout() {
-  local file blocked=""
+  local tag=$1 file blocked=""
   while IFS= read -r file; do
-    [ ! -e "$file" ] || blocked="$blocked $file"
-  done < <(git diff --name-only --diff-filter=A HEAD "$1")
-  [ -z "$blocked" ] || die "untracked files in the way of $1:$blocked"
+    [[ ! -e "$file" ]] || blocked="$blocked $file"
+  done < <(git diff --name-only --diff-filter=A HEAD "$tag")
+  [[ -z "$blocked" ]] || die "untracked files in the way of $tag:$blocked"
 }
 
 # Checks an env file and pulls the tag's images. Stops nothing, changes nothing but the images.
@@ -246,17 +254,18 @@ prepare() {
   git show "$tag:deploy/env.spec" >"$tmp_dir/env.spec" 2>/dev/null || die "$tag has no deploy/env.spec"
   check_env "$file" "$tmp_dir/env.spec"
   value=$(env_value "$file" TAG || true)
-  if [ "$file" != .env ] && [ "$value" != "$tag" ]; then
+  if [[ "$file" != .env ]] && [[ "$value" != "$tag" ]]; then
     die "$file: TAG=${value:-(none)}, expected $tag"
   fi
   check_checkout "$tag"
   git show "$tag:docker-compose.yml" >"$tmp_dir/docker-compose.yml"
   images=$(TAG=$tag compose --project-directory "$repo_dir" -f "$tmp_dir/docker-compose.yml" \
     --env-file "$file" config | sed -n 's/^[[:space:]]*image:[[:space:]]*//p' | sort -u)
-  [ -n "$images" ] || die "no image in $tag's docker-compose.yml"
+  [[ -n "$images" ]] || die "no image in $tag's docker-compose.yml"
   for image in $images; do
     case $image in
       *:latest | *:dev) die "$image: $tag's compose file should name a version" ;;
+      *) ;;
     esac
     log "pulling $image"
     docker pull --quiet "$image" >/dev/null
@@ -267,7 +276,7 @@ prepare() {
 prune_saves() {
   local old
   old=$(find "$deploy_dir" -mindepth 1 -maxdepth 1 -type d -name '[0-9]*-v*' | sort | head -n "-$keep_saves")
-  [ -z "$old" ] || { log "removing older saves: $(echo "$old" | tr '\n' ' ')" && echo "$old" | xargs rm -rf; }
+  [[ -z "$old" ]] || { log "removing older saves: $(echo "$old" | tr '\n' ' ')" && echo "$old" | xargs rm -rf; }
 }
 
 do_deploy() {
@@ -282,7 +291,7 @@ do_deploy() {
   running_services >"$save/services"
   stopped=$(app_services | tr '\n' ' ')
   stage=stopped
-  if [ -n "$stopped" ]; then
+  if [[ -n "$stopped" ]]; then
     log "stopping $stopped"
     # shellcheck disable=SC2086
     compose stop $stopped
@@ -309,7 +318,7 @@ do_rollback() {
   local tag commit services current file
   save=${1%/}
   for file in db.dump .env commit tag services; do
-    [ -r "$save/$file" ] || die "$save/$file: missing"
+    [[ -r "$save/$file" ]] || die "$save/$file: missing"
   done
   tag=$(cat "$save/tag")
   commit=$(cat "$save/commit")
@@ -321,7 +330,7 @@ do_rollback() {
   stage=rolling-back
   current=$(app_services | tr '\n' ' ')
   # shellcheck disable=SC2086
-  [ -z "$current" ] || compose stop $current
+  [[ -z "$current" ]] || compose stop $current
   compose exec -T db sh -c 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
   compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --exit-on-error' \
     <"$save/db.dump"
@@ -340,41 +349,41 @@ do_rollback() {
 }
 
 parse_args() {
-  while [ $# -gt 0 ]; do
+  while [[ $# -gt 0 ]]; do
     case $1 in
       --prepare) mode=prepare ;;
       --rollback) mode=rollback ;;
       --yes | -y) assume_yes=1 ;;
       --env)
-        [ $# -ge 2 ] || usage
+        [[ $# -ge 2 ]] || usage
         env_file=$(abs_path "$2")
         shift ;;
       -h | --help) usage 0 ;;
       -*) usage ;;
       *)
-        [ -z "$target" ] || usage
+        [[ -z "$target" ]] || usage
         target=$1 ;;
     esac
     shift
   done
-  [ -n "$target" ] || usage
-  [ "$env_file" = .env ] || [ "$mode" = prepare ] || die "--env goes with --prepare only"
-  [ "$mode" != rollback ] || target=$(abs_path "$target")
-  [ "$mode" = deploy ] || args+=("--$mode")
-  [ "$assume_yes" = 0 ] || args+=(--yes)
-  [ "$env_file" = .env ] || args+=(--env "$env_file")
+  [[ -n "$target" ]] || usage
+  [[ "$env_file" = .env ]] || [[ "$mode" = prepare ]] || die "--env goes with --prepare only"
+  [[ "$mode" != rollback ]] || target=$(abs_path "$target")
+  [[ "$mode" = deploy ]] || args+=("--$mode")
+  [[ "$assume_yes" = 0 ]] || args+=(--yes)
+  [[ "$env_file" = .env ]] || args+=(--env "$env_file")
   args+=("$target")
 }
 
 main() {
   parse_args "$@"
   cd "$repo_dir"
-  [ -f docker-compose.yml ] || die "$repo_dir: no docker-compose.yml"
+  [[ -f docker-compose.yml ]] || die "$repo_dir: no docker-compose.yml"
   git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "$repo_dir is not a git clone"
-  [ "$mode" = prepare ] || check_clean_tree
-  [ "$mode" = rollback ] || fetch_tag "$target"
-  if [ -z "${QM_DEPLOY_COPY:-}" ]; then
-    if [ "$mode" = rollback ]; then run_from_copy ""; else run_from_copy "$target"; fi
+  [[ "$mode" = prepare ]] || check_clean_tree
+  [[ "$mode" = rollback ]] || fetch_tag "$target"
+  if [[ -z "${QM_DEPLOY_COPY:-}" ]]; then
+    if [[ "$mode" = rollback ]]; then run_from_copy ""; else run_from_copy "$target"; fi
   fi
   rm -f "$QM_DEPLOY_COPY" # bash keeps reading it from its open descriptor
 
@@ -388,6 +397,7 @@ main() {
       prepare "$target" .env
       do_deploy "$target" ;;
     rollback) do_rollback "$target" ;;
+    *) usage ;;
   esac
 }
 

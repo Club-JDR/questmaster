@@ -1494,7 +1494,7 @@ class GameService:
         """
         game.players = []
         self.viewer_repo.delete_for_game(game.id)
-        for session in list(game.sessions):
+        for session in game.sessions:
             db.session.delete(session)
         db.session.flush()
         self.repo.delete_by_id(game.id)

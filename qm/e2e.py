@@ -100,6 +100,8 @@ CATEGORY = {"id": "100000000000000010", "type": "oneshot", "size": 3}
 # The categories the Discord scenarios' game channels go to; their size is reset on each seed.
 DISCORD_CATEGORIES = {"oneshot": "100000000000000011", "campaign": "100000000000000012"}
 # The GM's drafts the Discord scenarios publish (e2e/discord.spec.ts), made again on each seed.
+# The game form's length for a campaign.
+CAMPAIGN_LENGTH = "3 sessions"
 DISCORD_GAME_PREFIX = "E2E Discord "
 DISCORD_GAMES = {"journey": "Parcours", "failure": "Panne", "direct": "Sans rôle"}
 DISCORD_GAMES_DAYS = 60
@@ -327,7 +329,7 @@ def _forget_games(prefix: str) -> None:
         game.players = []
         db.session.query(DiscordTask).filter_by(game_id=game.id).delete(synchronize_session=False)
         db.session.query(GameViewer).filter_by(game_id=game.id).delete(synchronize_session=False)
-        for session in list(game.sessions):
+        for session in game.sessions:
             db.session.delete(session)
         db.session.flush()
         db.session.query(Game).filter_by(id=game.id).delete(synchronize_session=False)
@@ -342,7 +344,7 @@ def _make_discord_games(system: System) -> dict[str, dict]:
             name=DISCORD_GAME_PREFIX + name,
             slug=f"e2e-discord-{key}",
             type="campaign",
-            length="3 sessions",
+            length=CAMPAIGN_LENGTH,
             gm_id=GM["id"],
             system_id=system.id,
             description="Partie de test (suite E2E, Discord).",
@@ -418,7 +420,7 @@ def _reset_life_game(system: System, key: str) -> Game:
         db.session.add(game)
     campaign = game_type == "campaign"
     game.name, game.type, game.date = name, game_type, _evening(days)
-    game.length = "3 sessions" if campaign else "1 session"  # the form's values
+    game.length = CAMPAIGN_LENGTH if campaign else "1 session"  # the form's values
     game.frequency = "weekly" if campaign else None
     game.characters = "with_gm" if campaign else "pregen"
     game.description = f"{name} : partie de test (suite E2E)."
@@ -432,7 +434,7 @@ def _reset_life_game(system: System, key: str) -> Game:
     game.players = [db.session.get(User, PLAYER["id"])] if with_player else []
     db.session.flush()
     db.session.query(GameViewer).filter_by(game_id=game.id).delete(synchronize_session=False)
-    for session in list(game.sessions):
+    for session in game.sessions:
         db.session.delete(session)
     if key in LIFE_GAMES_WITH_SESSION:
         end = game.date + timedelta(hours=float(game.session_length))
@@ -555,7 +557,7 @@ def _ensure_gm_game(system: System) -> Game:
             name=GM_GAME_NAME,
             slug=GM_GAME_SLUG,
             type="campaign",
-            length="3 sessions",
+            length=CAMPAIGN_LENGTH,
             gm_id=GM["id"],
             system_id=system.id,
             description="Campagne de test (suite E2E), gérée par **le meneur**.",
@@ -569,7 +571,7 @@ def _ensure_gm_game(system: System) -> Game:
         db.session.add(game)
     game.status = "open"
     game.players = []
-    for session in list(game.sessions):
+    for session in game.sessions:
         db.session.delete(session)
     game.date = _evening(14)
     return game

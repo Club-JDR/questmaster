@@ -10,8 +10,9 @@ import uuid
 import warnings
 from io import BytesIO
 from pathlib import Path
+from typing import Any
 
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps
 
 from config.constants import MEDIA_IMAGE_WIDTHS, MEDIA_KIND_DOCUMENT, MEDIA_KIND_IMAGE
 from config.settings import Settings
@@ -156,7 +157,7 @@ class MediaService:
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _clean_description(data: dict, kind: str) -> tuple[str | None, bool]:
+    def _clean_description(data: dict[str, Any], kind: str) -> tuple[str | None, bool]:
         """Validate the text alternative of a media.
 
         Args:
@@ -201,10 +202,9 @@ class MediaService:
                 image = Image.open(BytesIO(content))
                 image.load()
             except (
-                UnidentifiedImageError,
                 Image.DecompressionBombError,
                 Image.DecompressionBombWarning,
-                OSError,
+                OSError,  # also PIL's UnidentifiedImageError
                 SyntaxError,
                 ValueError,
             ) as e:

@@ -14,7 +14,7 @@
 set -euo pipefail
 
 config=${QM_BACKUP_CONFIG:-/etc/questmaster/backup.env}
-if [ -r "$config" ]; then
+if [[ -r "$config" ]]; then
   set -a
   # shellcheck source=/dev/null
   . "$config"
@@ -35,8 +35,9 @@ log() { printf '%s %s\n' "$(date '+%F %T')" "$*" >&2; }
 
 # A healthchecks.io-style ping: <url>/start, <url> on success, <url>/fail. Never fails the run.
 ping() {
-  [ -n "$ping_url" ] || return 0
-  curl -fsS -m 10 --retry 3 -o /dev/null "$ping_url$1" || log "ping $ping_url$1 failed"
+  local suffix=$1
+  [[ -n "$ping_url" ]] || return 0
+  curl -fsS -m 10 --retry 3 -o /dev/null "$ping_url$suffix" || log "ping $ping_url$suffix failed"
 }
 
 # The stack's own folder: compose reads docker-compose.yml and .env (project name included) there.
@@ -45,17 +46,20 @@ cd "$QM_COMPOSE_DIR"
 compose() { docker compose "$@"; }
 
 # Runs a command in the db container with its own POSTGRES_USER and POSTGRES_DB.
-in_db() { compose exec -T db sh -c "$1"; }
+in_db() {
+  local script=$1
+  compose exec -T db sh -c "$script"
+}
 
 # The media volume on the host: QM_MEDIA_DIR, or the mount behind back's /srv/media.
 media_dir() {
-  if [ -n "${QM_MEDIA_DIR:-}" ]; then
+  if [[ -n "${QM_MEDIA_DIR:-}" ]]; then
     printf '%s\n' "$QM_MEDIA_DIR"
     return
   fi
   local container
   container=$(compose ps -q back)
-  [ -n "$container" ] || { log "back is not running: set QM_MEDIA_DIR"; return 1; }
+  [[ -n "$container" ]] || { log "back is not running: set QM_MEDIA_DIR"; return 1; }
   docker inspect -f '{{range .Mounts}}{{if eq .Destination "/srv/media"}}{{.Source}}{{end}}{{end}}' \
     "$container"
 }
@@ -70,7 +74,7 @@ dump_database() {
   # uploads only what changed; it compresses itself (repository format 2).
   in_db 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -Z0' >"$tmp"
   tables=$(dump_tables <"$tmp")
-  if [ "$tables" -lt 15 ]; then
+  if [[ "$tables" -lt 15 ]]; then
     log "the dump holds $tables tables of data (expected more than 15): kept as $tmp"
     return 1
   fi
@@ -82,9 +86,9 @@ do_backup() {
   local media paths
   dump_database
   media=$(media_dir)
-  [ -d "$media" ] || { log "media folder not found: $media"; return 1; }
+  [[ -d "$media" ]] || { log "media folder not found: $media"; return 1; }
   paths=("$dump" "$media" "$QM_COMPOSE_DIR/docker-compose.yml")
-  if [ "$include_env" = 1 ]; then
+  if [[ "$include_env" = 1 ]]; then
     paths+=("$QM_COMPOSE_DIR/.env")
   fi
   restic backup --tag "$tag" --one-file-system "${paths[@]}"
@@ -106,13 +110,13 @@ compare_count() {
   live=$(in_db "psql -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -tAc 'select count(*) from \"$table\"'")
   restored=$(in_db "psql -U \"\$POSTGRES_USER\" -d qm_restore_check -tAc 'select count(*) from \"$table\"'")
   log "$table: $restored restored, $live live"
-  [ "$restored" -gt 0 ]
+  [[ "$restored" -gt 0 ]]
 }
 
 verify_tmp=""
 
 cleanup_verify() {
-  [ -n "$verify_tmp" ] || return 0
+  [[ -n "$verify_tmp" ]] || return 0
   rm -rf "$verify_tmp"
   in_db 'dropdb -U "$POSTGRES_USER" --if-exists qm_restore_check' || true
 }
@@ -137,7 +141,7 @@ do_verify() {
   live_files=$(find "$media" -mindepth 1 ! -newer "$dump" | wc -l)
   saved_files=$(restic ls --tag "$tag" latest "$media" --recursive | grep -cF "$media/" || true)
   log "media: $saved_files entries in the snapshot, $live_files live"
-  [ "$saved_files" -ge "$live_files" ] || status=1
+  [[ "$saved_files" -ge "$live_files" ]] || status=1
 
   restic check --read-data-subset=5%
   return "$status"
@@ -147,9 +151,9 @@ do_verify() {
 finish() {
   local code=$?
   cleanup_verify
-  if [ "$code" -eq 0 ]; then
+  if [[ "$code" -eq 0 ]]; then
     log "$command: done"
-    if [ "$command" = backup ]; then ping ""; fi
+    if [[ "$command" = backup ]]; then ping ""; fi
   else
     log "$command: FAILED ($code)"
     ping /fail
@@ -169,7 +173,7 @@ main() {
   exec 9>"${QM_BACKUP_LOCK:-/run/lock/qm-backup.lock}"
   flock -w 3000 9 || { log "another qm-backup run still holds the lock"; exit 1; }
 
-  if [ "$command" = backup ]; then ping /start; fi
+  if [[ "$command" = backup ]]; then ping /start; fi
   # Not under `if`: set -e must stop the run at the first failed step.
   trap finish EXIT
   "do_$command"
