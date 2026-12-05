@@ -111,6 +111,13 @@ jobs:
       - name: Lint with ESLint
         run: npm run lint:front
 
+      # The public site's tests compile against front/vitrine/.nuxt/tsconfig.*.json,
+      # which `npm ci --ignore-scripts` does not generate.
+      - name: Generate the public site's Nuxt types
+        run: npm run site:prepare
+        env:
+          NUXT_TELEMETRY_DISABLED: 1
+
       # The Docker build runs the rest (types vs docs/api/openapi.yml, vue-tsc).
       - name: Run Vitest with coverage
         run: npm run test:front -- --coverage

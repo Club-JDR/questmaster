@@ -18,6 +18,7 @@
     "test:front": "vitest run",
     "test:e2e": "playwright test -c e2e/playwright.config.ts",
     "dev:site": "nuxt dev front/vitrine --dotenv ../../.env --port 8080",
+    "site:prepare": "nuxt prepare front/vitrine",
     "site:typecheck": "nuxt typecheck front/vitrine",
     "build:site": "npm run front:types:check && npm run site:typecheck && nuxt build front/vitrine",
     "start:site": "node --env-file-if-exists=.env front/vitrine/.output/server/index.mjs",
