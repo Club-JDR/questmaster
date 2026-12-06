@@ -1,4 +1,4 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, reactive } from "vue";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
@@ -143,6 +143,8 @@ async function mountAt(url = "/annonces/la-nuit/") {
   await flushPromises();
   return { wrapper, router };
 }
+
+enableAutoUnmount(afterEach);
 
 beforeEach(() => {
   apiGet.mockReset();
