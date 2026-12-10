@@ -1,5 +1,6 @@
 """Discord-related exception classes for the QuestMaster application."""
 
+from config.constants import DISCORD_ERROR_UNKNOWN_MEMBER, DISCORD_ERROR_UNKNOWN_USER
 from core.exceptions.base import QuestMasterError
 
 
@@ -27,4 +28,17 @@ class DiscordAPIError(DiscordError):
             message=f"[{status_code}] {message}",
             code=f"DISCORD_API_{status_code}",
             details={"status_code": status_code, "response": self.response},
+        )
+
+    @property
+    def member_gone(self) -> bool:
+        """Whether Discord says the person is not on the server, or has no account.
+
+        Only a 404 whose body names the member or the user: an Unknown Guild
+        (wrong server id, bot removed from the server) is the bot's problem, and
+        must not read as every member having left.
+        """
+        return self.status_code == 404 and self.response.get("code") in (
+            DISCORD_ERROR_UNKNOWN_MEMBER,
+            DISCORD_ERROR_UNKNOWN_USER,
         )

@@ -147,7 +147,7 @@ class DiscordReconcileService:
         try:
             member = self.discord.get_user(user_id)
         except DiscordAPIError as exc:
-            if exc.status_code == 404:
+            if exc.member_gone:
                 return True
             raise
         return role_id in member.get("roles", [])
