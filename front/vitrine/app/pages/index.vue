@@ -197,12 +197,11 @@ function openGames(count: number): string {
             </li>
           </ul>
         </div>
-        <ul v-if="data.games.length" class="parties annonces">
+        <ul v-if="data.games.length" class="annonces">
           <GameItem
             v-for="game in data.games"
             :key="game.slug"
             :game="game"
-            :when="game.date"
             :href="`${qm}/annonces/${game.slug}/`"
           />
         </ul>
@@ -219,17 +218,16 @@ function openGames(count: number): string {
     <div class="conteneur duo">
       <section id="sessions" class="card panneau" aria-labelledby="sessions-titre">
         <h2 id="sessions-titre">Prochaines sessions</h2>
-        <ul v-if="data.sessions.length" class="parties">
-          <GameItem
+        <ul v-if="data.sessions.length" class="sessions">
+          <SessionItem
             v-for="session in data.sessions"
             :key="session.slug"
-            :game="session"
-            :when="session.start"
+            :session="session"
             :href="`${qm}/annonces/${session.slug}/`"
-            :closed="session.status === 'closed'"
           />
         </ul>
         <p v-else class="vide">Aucune session prévue pour le moment.</p>
+        <a class="link lien-fort" :href="`${qm}/calendrier/`">Voir le calendrier</a>
       </section>
 
       <section id="actualites" class="card panneau" aria-labelledby="actus-titre">

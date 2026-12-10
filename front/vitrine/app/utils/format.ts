@@ -109,6 +109,19 @@ export function jourCourt(iso: string | null | undefined): string {
 }
 
 /**
+ * Short weekday, day, month and time, "Sam. 5 déc. · 20 h 30": a session's
+ * date in a list without a day hexagon.
+ *
+ * @param iso - An ISO 8601 instant, or null.
+ * @returns The date and time in Paris, or "" for null.
+ */
+export function dateCourte(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const date = paris(iso);
+  return `${JOURS_COURTS[date.weekday]} ${date.day} ${MOIS_ABREGES[date.month - 1]} · ${heure(date)}`;
+}
+
+/**
  * The full day and time, "samedi 5 décembre à 20 h 30": what a screen reader
  * says for an agenda tile, whose day and month hexagon is decorative.
  *

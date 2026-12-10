@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { dateFr, isoDay, jourCourt, jourLong, moisCourt, numeroJour } from "../app/utils/format";
+import {
+  dateCourte,
+  dateFr,
+  isoDay,
+  jourCourt,
+  jourLong,
+  moisCourt,
+  numeroJour,
+} from "../app/utils/format";
 
 describe("site date formats (Europe/Paris)", () => {
   it("formats a long date", () => {
@@ -33,5 +41,13 @@ describe("site date formats (Europe/Paris)", () => {
     expect(moisCourt("2026-11-05T12:00:00Z")).toBe("nov.");
     expect(moisCourt("2026-02-05T12:00:00Z")).toBe("févr.");
     expect(numeroJour(undefined)).toBe("");
+  });
+});
+
+describe("dateCourte", () => {
+  it("gives the weekday, day, month and time in Paris", () => {
+    expect(dateCourte("2026-12-05T19:30:00Z")).toBe("Sam. 5 déc. · 20 h 30");
+    expect(dateCourte("2027-01-01T20:00:00Z")).toBe("Ven. 1 janv. · 21 h");
+    expect(dateCourte(null)).toBe("");
   });
 });

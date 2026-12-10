@@ -11,7 +11,7 @@ over `ContentService` and `ShowcaseService`; the admin CMS is `/api/v1/site/`):
 | Path | Used by |
 | --- | --- |
 | `layout/` | menu, Discord and QuestMaster links (every page) |
-| `home/` | figures, running special events, next sessions (one per game), latest news |
+| `home/` | figures, running special events, open games with a seat left, next sessions (one per game), latest news |
 | `posts/`, `posts/<slug>/` | news list, article (+ related) |
 | `pages/<slug>/`, `pages/<parent>/<slug>/` | editable pages (+ table of contents, sub-pages) |
 | `preview/<token>/` | signed admin preview of any page or article |

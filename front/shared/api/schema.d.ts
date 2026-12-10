@@ -11437,6 +11437,7 @@ export interface components {
          *       "name": "Les Masques de Nyarlathotep",
          *       "type": "campaign",
          *       "date": "2026-12-05T20:30:00+00:00",
+         *       "img": "https://i.imgur.com/masques.webp",
          *       "system": "L'Appel de Cthulhu",
          *       "gm": "notsag",
          *       "party_size": 5,
@@ -11450,6 +11451,8 @@ export interface components {
             type: "oneshot" | "campaign";
             /** Format: date-time */
             date: string;
+            /** @description The announcement's cover image (an https URL) */
+            img: string | null;
             system: string;
             /** @description The GM's display name */
             gm: string;
@@ -11464,6 +11467,7 @@ export interface components {
          *       "type": "campaign",
          *       "status": "open",
          *       "start": "2026-12-05T20:30:00+00:00",
+         *       "img": null,
          *       "system": "L'Appel de Cthulhu",
          *       "gm": "notsag",
          *       "party_size": 5,
@@ -11485,6 +11489,8 @@ export interface components {
              * @description The session's start
              */
             start: string;
+            /** @description The announcement's cover image (an https URL) */
+            img: string | null;
             system: string;
             /** @description The GM's display name */
             gm: string;
