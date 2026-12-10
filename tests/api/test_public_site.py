@@ -12,6 +12,7 @@ from core.services.showcase import ShowcaseService
 from core.utils.preview import make_preview_token
 from tests.factories import (
     GameFactory,
+    GameSessionFactory,
     MediaFactory,
     PageFactory,
     PostFactory,
@@ -126,6 +127,7 @@ class TestCacheVersion:
 class TestHome:
     def test_figures_games_and_posts(self, api_client, db_session):
         game = GameFactory(db_session, status="open", party_size=5, type="campaign")
+        game_session = GameSessionFactory(db_session, game_id=game.id)
         post = _published_post(db_session)
         figures = {
             "players": 10,
@@ -140,6 +142,10 @@ class TestHome:
         with (
             patch("qm.api.public_site.showcase_service.get_key_figures", return_value=figures),
             patch("qm.api.public_site.showcase_service.list_upcoming_games", return_value=[game]),
+            patch(
+                "qm.api.public_site.showcase_service.list_upcoming_sessions",
+                return_value=[game_session],
+            ),
             patch("qm.api.public_site.showcase_service.list_running_events", return_value=events),
         ):
             data = api_client.get(f"{BASE}/home/").get_json()
@@ -152,6 +158,19 @@ class TestHome:
                 "name": game.name,
                 "type": "campaign",
                 "date": game.date.isoformat(),
+                "system": game.system.name,
+                "gm": game.gm.name,
+                "party_size": 5,
+                "player_count": 0,
+            }
+        ]
+        assert data["sessions"] == [
+            {
+                "slug": game.slug,
+                "name": game.name,
+                "type": "campaign",
+                "status": "open",
+                "start": game_session.start.isoformat(),
                 "system": game.system.name,
                 "gm": game.gm.name,
                 "party_size": 5,

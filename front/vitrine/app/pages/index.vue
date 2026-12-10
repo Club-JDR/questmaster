@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Home page: hero and figures, the club, running events and next games, news, membership. */
+/** Home page: hero and figures, the club, open games and running events, next sessions and news, membership. */
 import type { Site } from "~/composables/usePublicApi";
 
 const layout = await useSiteLayout();
@@ -11,15 +11,6 @@ useSiteSeo({});
 const qm = computed(() => layout.value.questmaster_url);
 const membership = computed(() => layout.value.membership);
 const followLink = useProseLinks();
-
-/** Above this, the figures alone: one mark per seat would not fit. */
-const GAUGE_MAX_SEATS = 12;
-
-function seatsLeft(game: Site["PublicGame"]): string {
-  const left = game.party_size - game.player_count;
-  if (left <= 0) return "Complet";
-  return `${left} place${left > 1 ? "s" : ""} sur ${game.party_size}`;
-}
 
 function openGames(count: number): string {
   if (count === 0) return "Pas de partie ouverte pour l'instant";
@@ -182,10 +173,10 @@ function openGames(count: number): string {
 
     <div class="fenetre" aria-hidden="true" />
 
-    <div class="conteneur duo">
-      <section id="parties" class="card panneau" aria-labelledby="parties-titre">
+    <section id="parties" class="conteneur" aria-labelledby="parties-titre">
+      <div class="card panneau">
         <div class="panneau-tete">
-          <h2 id="parties-titre">Prochaines parties</h2>
+          <h2 id="parties-titre">Annonces ouvertes</h2>
           <a class="link" :href="`${qm}/annonces/`">Toutes les annonces</a>
         </div>
         <div v-if="data.events.length" class="evenements">
@@ -206,39 +197,14 @@ function openGames(count: number): string {
             </li>
           </ul>
         </div>
-        <ul v-if="data.games.length" class="parties">
-          <li v-for="game in data.games" :key="game.slug" class="partie">
-            <span
-              class="hexa"
-              :class="{ 'hexa-campagne': game.type === 'campaign' }"
-              aria-hidden="true"
-            >
-              <b>{{ numeroJour(game.date) }}</b><small>{{ moisCourt(game.date) }}</small>
-            </span>
-            <span class="partie-corps">
-              <a class="partie-titre" :href="`${qm}/annonces/${game.slug}/`">{{ game.name }}</a>
-              <small
-                >{{ game.system }} ·
-                <time :datetime="game.date"
-                  ><span aria-hidden="true">{{ jourCourt(game.date) }}</span
-                  ><span class="sr-only">{{ jourLong(game.date) }}</span></time
-                >
-                · avec {{ game.gm }}</small
-              >
-              <span class="partie-infos">
-                <span class="badge badge-outline badge-primary badge-sm format">{{
-                  game.type === "campaign" ? "Campagne" : "One-shot"
-                }}</span>
-                <span>{{ seatsLeft(game) }}</span>
-                <span v-if="game.party_size <= GAUGE_MAX_SEATS" class="jauge" aria-hidden="true"
-                  ><i
-                    v-for="i in game.party_size"
-                    :key="i"
-                    :class="{ prise: i <= game.player_count }"
-                /></span>
-              </span>
-            </span>
-          </li>
+        <ul v-if="data.games.length" class="parties annonces">
+          <GameItem
+            v-for="game in data.games"
+            :key="game.slug"
+            :game="game"
+            :when="game.date"
+            :href="`${qm}/annonces/${game.slug}/`"
+          />
         </ul>
         <p v-else class="vide">
           Aucune partie ouverte pour le moment : les prochaines annonces arrivent sur QuestMaster.
@@ -247,6 +213,23 @@ function openGames(count: number): string {
           Pour vous inscrire, rejoignez le serveur Discord, puis connectez-vous à QuestMaster avec
           le même compte Discord.
         </p>
+      </div>
+    </section>
+
+    <div class="conteneur duo">
+      <section id="sessions" class="card panneau" aria-labelledby="sessions-titre">
+        <h2 id="sessions-titre">Prochaines sessions</h2>
+        <ul v-if="data.sessions.length" class="parties">
+          <GameItem
+            v-for="session in data.sessions"
+            :key="session.slug"
+            :game="session"
+            :when="session.start"
+            :href="`${qm}/annonces/${session.slug}/`"
+            :closed="session.status === 'closed'"
+          />
+        </ul>
+        <p v-else class="vide">Aucune session prévue pour le moment.</p>
       </section>
 
       <section id="actualites" class="card panneau" aria-labelledby="actus-titre">

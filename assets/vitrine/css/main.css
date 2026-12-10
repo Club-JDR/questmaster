@@ -408,14 +408,15 @@ html {
   gap: 20px;
 }
 
-.duo > .panneau:first-child {
-  flex: 3 1 560px;
+/* Next sessions and news: two equal columns, stacked under ~900px. */
+.duo > .panneau {
+  flex: 1 1 420px;
   min-width: 0;
 }
 
-.duo > .panneau:last-child {
-  flex: 2 1 320px;
-  min-width: 0;
+/* The open games' panel above the duo, the same gap between them. */
+#parties + .duo {
+  margin-top: 20px;
 }
 
 /* Sub-page preview cards (listed on a parent page) */
@@ -491,6 +492,27 @@ html {
   gap: 16px;
   padding: 14px 0;
   border-bottom: 1px solid var(--trait);
+}
+
+/* Open games: side by side, one card each, wrapping on narrow screens. */
+.parties.annonces {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  gap: 12px;
+  border-top: 0;
+}
+
+.annonces .partie {
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--trait);
+  border-radius: 10px;
+  background: var(--cj-nuit-2);
+}
+
+.annonces .partie-titre {
+  font-size: 24px;
 }
 
 .hexa {

@@ -17,7 +17,7 @@ from flask import Blueprint, current_app, jsonify, request
 
 from config.constants import CONTENT_KIND_PAGE, CONTENT_STATUS_PUBLISHED
 from core.exceptions import NotFoundError, ValidationError
-from core.models import Game, Media, Page, Post
+from core.models import Game, GameSession, Media, Page, Post
 from core.services import ContentService, ShowcaseService
 from core.services.content import post_path
 from core.services.membership import MembershipService
@@ -32,8 +32,9 @@ content_service = ContentService()
 showcase_service = ShowcaseService()
 membership_service = MembershipService()
 
-HOME_GAMES_LIMIT = 4
-HOME_POSTS_LIMIT = 3
+HOME_GAMES_LIMIT = 5
+HOME_SESSIONS_LIMIT = 5
+HOME_POSTS_LIMIT = 5
 SUMMARY_LENGTH = 160
 LARGE_IMAGE_WIDTH = 1280
 CARD_IMAGE_WIDTH = 640
@@ -148,12 +149,28 @@ def _page_json(page: Page) -> dict:
 
 
 def _game_json(game: Game) -> dict:
-    """Serialise an open game for the home page (the ``SiteGame`` schema)."""
+    """Serialise an open game for the home page (the ``PublicGame`` schema)."""
     return {
         "slug": game.slug,
         "name": game.name,
         "type": game.type,
         "date": game.date.isoformat(),
+        "system": game.system.name,
+        "gm": game.gm.name,
+        "party_size": game.party_size,
+        "player_count": len(game.players),
+    }
+
+
+def _session_json(session: GameSession) -> dict:
+    """Serialise a game's next session for the home page (the ``PublicSession`` schema)."""
+    game = session.game
+    return {
+        "slug": game.slug,
+        "name": game.name,
+        "type": game.type,
+        "status": game.status,
+        "start": session.start.isoformat(),
         "system": game.system.name,
         "gm": game.gm.name,
         "party_size": game.party_size,
@@ -217,12 +234,13 @@ def get_cache_version():
 
 @public_site_bp.route("/home/", methods=["GET"])
 def get_home():
-    """Get the home page's figures, running events, upcoming games and latest news.
+    """Get the home page's figures, running events, open games, next sessions and latest news.
 
     Returns:
         JSON with ``figures`` (``players`` and ``gms`` may be None when Discord
         is unreachable), ``events`` (the special events running), ``games``
-        and ``posts``.
+        (open for registration), ``sessions`` (each game's next session, one
+        per game) and ``posts``.
     """
     return jsonify(
         {
@@ -230,6 +248,10 @@ def get_home():
             "events": showcase_service.list_running_events(),
             "games": [
                 _game_json(g) for g in showcase_service.list_upcoming_games(HOME_GAMES_LIMIT)
+            ],
+            "sessions": [
+                _session_json(s)
+                for s in showcase_service.list_upcoming_sessions(HOME_SESSIONS_LIMIT)
             ],
             "posts": [
                 _post_summary(p) for p in content_service.list_recent_posts(HOME_POSTS_LIMIT)

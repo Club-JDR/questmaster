@@ -13,7 +13,7 @@ from core.services.showcase import (
     RUNNING_EVENTS_CACHE_KEY,
     ShowcaseService,
 )
-from tests.factories import GameFactory, SpecialEventFactory
+from tests.factories import GameFactory, GameSessionFactory, SpecialEventFactory
 
 ROLE_IDS = {"DISCORD_PLAYER_ROLE_ID": "111", "DISCORD_GM_ROLE_ID": "222"}
 
@@ -56,6 +56,56 @@ def test_list_upcoming_games_respects_limit(db_session):
         GameFactory(db_session, status="open", date=soon)
 
     assert len(ShowcaseService().list_upcoming_games(limit=2)) == 2
+
+
+def _game_with_sessions(db_session, status, *days_ahead):
+    """A game with one session ``days_ahead`` days from now for each value."""
+    game = GameFactory(db_session, status=status)
+    for days in days_ahead:
+        start = datetime.now() + timedelta(days=days)
+        GameSessionFactory(
+            db_session, game_id=game.id, start=start, end=start + timedelta(hours=3)
+        )
+    return game
+
+
+def _upcoming(limit=1000):
+    """The next sessions as ``(game id, session start)`` pairs."""
+    return [(s.game_id, s.start) for s in ShowcaseService().list_upcoming_sessions(limit=limit)]
+
+
+def test_list_upcoming_sessions_keeps_open_and_closed_games(db_session):
+    open_game = _game_with_sessions(db_session, "open", 2)
+    closed = _game_with_sessions(db_session, "closed", 2)
+    draft = _game_with_sessions(db_session, "draft", 2)
+    archived = _game_with_sessions(db_session, "archived", 2)
+
+    ids = [game_id for game_id, _ in _upcoming()]
+
+    assert open_game.id in ids
+    assert closed.id in ids
+    assert draft.id not in ids
+    assert archived.id not in ids
+
+
+def test_list_upcoming_sessions_one_per_game_its_next_one(db_session):
+    game = _game_with_sessions(db_session, "open", -1, 9, 4)
+
+    starts = [start for game_id, start in _upcoming() if game_id == game.id]
+
+    assert len(starts) == 1
+    assert starts[0].date() == (datetime.now() + timedelta(days=4)).date()
+
+
+def test_list_upcoming_sessions_soonest_first_and_limited(db_session):
+    later = _game_with_sessions(db_session, "open", 3)
+    sooner = _game_with_sessions(db_session, "closed", 1)
+    ids = [game_id for game_id, _ in _upcoming()]
+
+    assert ids.index(sooner.id) < ids.index(later.id)
+    starts = [start for _, start in _upcoming()]
+    assert starts == sorted(starts)
+    assert len(_upcoming(limit=1)) == 1
 
 
 def test_get_key_figures_counts_and_caches(db_session, no_cached_figures):
