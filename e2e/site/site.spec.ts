@@ -48,7 +48,9 @@ test("the home page is server-rendered and accessible", async ({ page }) => {
   await expectHeading(page, "Des histoires à vivre");
   await expect(page).toHaveTitle("Club JDR");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/$/);
-  await expect(page.getByRole("heading", { name: "Prochaines parties" })).toBeVisible();
+  for (const name of ["Annonces ouvertes", "Prochaines sessions", "Actualités"]) {
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  }
   await expectAccessible(page);
 });
 

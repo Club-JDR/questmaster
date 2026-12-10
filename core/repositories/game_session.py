@@ -58,3 +58,42 @@ class GameSessionRepository(BaseRepository[GameSession]):
             .order_by(GameSession.start)
             .all()
         )
+
+    def find_next_per_game(self, after: datetime, limit: int) -> list[GameSession]:
+        """Find each published game's next session, soonest first.
+
+        One session per game: its first starting at or after ``after``. Draft
+        games were never published and archived ones are over, so both are left
+        out; open and closed games are kept.
+
+        Args:
+            after: Earliest start (typically now), inclusive.
+            limit: Maximum number of sessions (hence of games).
+
+        Returns:
+            Sessions ordered by start, their game loaded with its GM, system and
+            players.
+        """
+        first_per_game = (
+            self.session.query(GameSession.id)
+            .join(Game, GameSession.game_id == Game.id)
+            .filter(
+                GameSession.start >= after,
+                Game.status.notin_([GAME_STATUS_DRAFT, GAME_STATUS_ARCHIVED]),
+            )
+            .distinct(GameSession.game_id)
+            .order_by(GameSession.game_id, GameSession.start)
+        )
+        game = joinedload(GameSession.game)
+        return (
+            self.session.query(GameSession)
+            .options(
+                game.joinedload(Game.gm),
+                game.joinedload(Game.system),
+                game.selectinload(Game.players),
+            )
+            .filter(GameSession.id.in_(first_per_game.scalar_subquery()))
+            .order_by(GameSession.start, GameSession.id)
+            .limit(limit)
+            .all()
+        )

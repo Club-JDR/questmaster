@@ -6459,7 +6459,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get the home page's figures, upcoming games and latest news */
+        /** Get the home page's figures, open games, next sessions and latest news */
         get: {
             parameters: {
                 query?: never;
@@ -11457,6 +11457,41 @@ export interface components {
             player_count: number;
         };
         /**
+         * @description A game's next session, advertised on the home page (one per game)
+         * @example {
+         *       "slug": "les-masques-de-nyarlathotep-notsag",
+         *       "name": "Les Masques de Nyarlathotep",
+         *       "type": "campaign",
+         *       "status": "open",
+         *       "start": "2026-12-05T20:30:00+00:00",
+         *       "system": "L'Appel de Cthulhu",
+         *       "gm": "notsag",
+         *       "party_size": 5,
+         *       "player_count": 3
+         *     }
+         */
+        PublicSession: {
+            slug: string;
+            name: string;
+            /** @enum {string} */
+            type: "oneshot" | "campaign";
+            /**
+             * @description The game's; closed = registration closed
+             * @enum {string}
+             */
+            status: "open" | "closed";
+            /**
+             * Format: date-time
+             * @description The session's start
+             */
+            start: string;
+            system: string;
+            /** @description The GM's display name */
+            gm: string;
+            party_size: number;
+            player_count: number;
+        };
+        /**
          * @example {
          *       "slug": "assemblee-generale-2026",
          *       "path": "/actualites/assemblee-generale-2026/",
@@ -11493,6 +11528,7 @@ export interface components {
          *         }
          *       ],
          *       "games": [],
+         *       "sessions": [],
          *       "posts": []
          *     }
          */
@@ -11510,7 +11546,11 @@ export interface components {
                 /** @description The current season's active memberships */
                 members: number;
             };
+            /** @description The five open games, upcoming first */
             games: components["schemas"]["PublicGame"][];
+            /** @description The next five sessions starting from now, one per open or closed game, soonest first */
+            sessions: components["schemas"]["PublicSession"][];
+            /** @description The five latest news articles */
             posts: components["schemas"]["PublicPostSummary"][];
         };
         /**

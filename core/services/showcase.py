@@ -6,8 +6,9 @@ import secrets
 from config.constants import GAME_STATUS_OPEN
 from core.exceptions import DiscordAPIError
 from core.extensions import cache
-from core.models import Game
+from core.models import Game, GameSession
 from core.repositories.game import GameRepository
+from core.repositories.game_session import GameSessionRepository
 from core.repositories.membership import MembershipRepository
 from core.repositories.special_event import SpecialEventRepository
 from core.repositories.system import SystemRepository
@@ -55,6 +56,7 @@ class ShowcaseService:
         self.discord = discord_service or DiscordService()
         self.settings = settings_service or SettingsService()
         self.events = event_repository or SpecialEventRepository()
+        self.sessions = GameSessionRepository()
 
     @staticmethod
     def get_pages_version() -> str:
@@ -83,7 +85,7 @@ class ShowcaseService:
         cache.delete_many(KEY_FIGURES_CACHE_KEY, ROLE_COUNTS_CACHE_KEY, RUNNING_EVENTS_CACHE_KEY)
         cls.purge_site_pages()
 
-    def list_upcoming_games(self, limit: int = 4) -> list[Game]:
+    def list_upcoming_games(self, limit: int = 5) -> list[Game]:
         """Return the open games to advertise, soonest first.
 
         Uses the same search as QuestMaster's announcement list, which orders
@@ -96,6 +98,20 @@ class ShowcaseService:
             Open games, upcoming first.
         """
         return self.games.search({"status": [GAME_STATUS_OPEN]}, 1, limit, {}).items
+
+    def list_upcoming_sessions(self, limit: int = 5) -> list[GameSession]:
+        """Return the next sessions to advertise, one per game, soonest first.
+
+        Open and closed games alike: the home page shows what is being played,
+        not only what can still be joined.
+
+        Args:
+            limit: Maximum number of sessions to return.
+
+        Returns:
+            Each published game's next session, their game loaded.
+        """
+        return self.sessions.find_next_per_game(now_utc(), limit)
 
     def get_key_figures(self) -> dict[str, int | None]:
         """Return the headline figures shown on the public home page.

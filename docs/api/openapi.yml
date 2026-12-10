@@ -4180,6 +4180,31 @@ components:
         party_size: 5
         player_count: 3
 
+    PublicSession:
+      type: object
+      description: A game's next session, advertised on the home page (one per game)
+      required: [slug, name, type, status, start, system, gm, party_size, player_count]
+      properties:
+        slug: {type: string}
+        name: {type: string}
+        type: {type: string, enum: [oneshot, campaign]}
+        status: {type: string, enum: [open, closed], description: The game's; closed = registration closed}
+        start: {type: string, format: date-time, description: The session's start}
+        system: {type: string}
+        gm: {type: string, description: The GM's display name}
+        party_size: {type: integer}
+        player_count: {type: integer}
+      example:
+        slug: les-masques-de-nyarlathotep-notsag
+        name: Les Masques de Nyarlathotep
+        type: campaign
+        status: open
+        start: "2026-12-05T20:30:00+00:00"
+        system: L'Appel de Cthulhu
+        gm: notsag
+        party_size: 5
+        player_count: 3
+
     PublicPostSummary:
       type: object
       required: [slug, path, title, excerpt, published_at]
@@ -4198,7 +4223,7 @@ components:
 
     PublicHome:
       type: object
-      required: [figures, events, games, posts]
+      required: [figures, events, games, sessions, posts]
       properties:
         events:
           type: array
@@ -4217,10 +4242,17 @@ components:
             members: {type: integer, description: The current season's active memberships}
         games:
           type: array
+          description: The five open games, upcoming first
           items:
             $ref: "#/components/schemas/PublicGame"
+        sessions:
+          type: array
+          description: The next five sessions starting from now, one per open or closed game, soonest first
+          items:
+            $ref: "#/components/schemas/PublicSession"
         posts:
           type: array
+          description: The five latest news articles
           items:
             $ref: "#/components/schemas/PublicPostSummary"
       example:
@@ -4228,6 +4260,7 @@ components:
         events:
           - {id: 3, name: Halloween, emoji: "🎃", color: "#ff7a00", open_games: 5}
         games: []
+        sessions: []
         posts: []
 
     PublicEvent:
@@ -8671,7 +8704,7 @@ paths:
                 $ref: "#/components/schemas/PublicCacheVersion"
   /public/home/:
     get:
-      summary: Get the home page's figures, upcoming games and latest news
+      summary: Get the home page's figures, open games, next sessions and latest news
       security: []
       tags: [Public site]
       responses:
