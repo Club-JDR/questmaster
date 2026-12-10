@@ -169,19 +169,44 @@
   }
 }
 
-/* Dense header (more controls on the right, e.g. QuestMaster's theme toggle
-   and user menu): smaller brand on phones so it still fits at 360px. */
-.club-header-dense .club-brand {
-  @media (width < 420px) {
-    gap: 6px;
+/* Dense header (more controls on the right, e.g. QuestMaster's search, theme
+   toggle and user menu): below 448px, a smaller brand and tighter gaps so the
+   controls fit next to the wordmark at 360px (they never shrink: without room
+   they slid over it). Below 360px only the logo shows; the wordmark stays the
+   link's name for screen readers. */
+.club-header-dense {
+  @media (width < 28rem) {
+    column-gap: 8px;
+    padding-inline: 12px;
 
-    & img {
-      width: 40px;
-      height: 40px;
+    & .navbar-end {
+      gap: 6px;
+    }
+  }
+
+  & .club-brand {
+    @media (width < 28rem) {
+      gap: 6px;
+
+      & img {
+        width: 40px;
+        height: 40px;
+      }
+
+      & > span {
+        font-size: 21px;
+      }
     }
 
-    & > span {
-      font-size: 21px;
+    @media (width < 360px) {
+      & > span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
     }
   }
 }
