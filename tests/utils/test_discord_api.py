@@ -31,7 +31,8 @@ def sent_discord_message(discord_session, test_channel_id):
 def test_get_user(discord_session, bot_user_id):
     response = discord_session.get_user(bot_user_id)
     assert response["user"]["id"] == bot_user_id
-    assert response["user"]["username"] == "QuestMaster"
+    # Not its name: each environment's bot has its own ("QM dev" on the test server).
+    assert response["user"]["bot"] is True
 
 
 def test_send_message(discord_session, test_channel_id):
