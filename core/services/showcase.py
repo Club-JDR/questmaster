@@ -86,18 +86,20 @@ class ShowcaseService:
         cls.purge_site_pages()
 
     def list_upcoming_games(self, limit: int = 5) -> list[Game]:
-        """Return the open games to advertise, soonest first.
+        """Return the open games with a seat left to advertise, soonest first.
 
         Uses the same search as QuestMaster's announcement list, which orders
-        open games with upcoming dates first, closest first.
+        open games with upcoming dates first, closest first. A full game the GM
+        has not closed yet is left out: nobody can join it.
 
         Args:
             limit: Maximum number of games to return.
 
         Returns:
-            Open games, upcoming first.
+            Open games with a seat left, upcoming first.
         """
-        return self.games.search({"status": [GAME_STATUS_OPEN]}, 1, limit, {}).items
+        filters = {"status": [GAME_STATUS_OPEN], "has_seats": True}
+        return self.games.search(filters, 1, limit, {}).items
 
     def list_upcoming_sessions(self, limit: int = 5) -> list[GameSession]:
         """Return the next sessions to advertise, one per game, soonest first.

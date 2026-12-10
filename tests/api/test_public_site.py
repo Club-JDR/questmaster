@@ -126,7 +126,13 @@ class TestCacheVersion:
 
 class TestHome:
     def test_figures_games_and_posts(self, api_client, db_session):
-        game = GameFactory(db_session, status="open", party_size=5, type="campaign")
+        game = GameFactory(
+            db_session,
+            status="open",
+            party_size=5,
+            type="campaign",
+            img="https://i.imgur.com/a.webp",
+        )
         game_session = GameSessionFactory(db_session, game_id=game.id)
         post = _published_post(db_session)
         figures = {
@@ -158,6 +164,7 @@ class TestHome:
                 "name": game.name,
                 "type": "campaign",
                 "date": game.date.isoformat(),
+                "img": "https://i.imgur.com/a.webp",
                 "system": game.system.name,
                 "gm": game.gm.name,
                 "party_size": 5,
@@ -171,6 +178,7 @@ class TestHome:
                 "type": "campaign",
                 "status": "open",
                 "start": game_session.start.isoformat(),
+                "img": "https://i.imgur.com/a.webp",
                 "system": game.system.name,
                 "gm": game.gm.name,
                 "party_size": 5,

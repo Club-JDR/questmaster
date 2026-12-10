@@ -33,7 +33,7 @@ showcase_service = ShowcaseService()
 membership_service = MembershipService()
 
 HOME_GAMES_LIMIT = 5
-HOME_SESSIONS_LIMIT = 5
+HOME_SESSIONS_LIMIT = 8
 HOME_POSTS_LIMIT = 5
 SUMMARY_LENGTH = 160
 LARGE_IMAGE_WIDTH = 1280
@@ -155,6 +155,7 @@ def _game_json(game: Game) -> dict:
         "name": game.name,
         "type": game.type,
         "date": game.date.isoformat(),
+        "img": game.img or None,
         "system": game.system.name,
         "gm": game.gm.name,
         "party_size": game.party_size,
@@ -171,6 +172,7 @@ def _session_json(session: GameSession) -> dict:
         "type": game.type,
         "status": game.status,
         "start": session.start.isoformat(),
+        "img": game.img or None,
         "system": game.system.name,
         "gm": game.gm.name,
         "party_size": game.party_size,

@@ -419,6 +419,11 @@ html {
   margin-top: 20px;
 }
 
+/* Last on the page (no membership call-out): room before the footer. */
+.duo:last-child {
+  margin-bottom: 64px;
+}
+
 /* Sub-page preview cards (listed on a parent page) */
 
 .sous-pages {
@@ -480,39 +485,57 @@ html {
   font-weight: 700;
 }
 
-/* Upcoming games list */
+/* Open games: side by side, one card each, wrapping on narrow screens. */
 
-.parties {
-  border-top: 1px solid var(--trait);
+.annonces {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  gap: 12px;
 }
 
 .partie {
   display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--trait);
-}
-
-/* Open games: side by side, one card each, wrapping on narrow screens. */
-.parties.annonces {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
-  gap: 12px;
-  border-top: 0;
-}
-
-.annonces .partie {
   flex-direction: column;
-  gap: 10px;
-  padding: 16px;
+  overflow: hidden;
   border: 1px solid var(--trait);
   border-radius: 10px;
   background: var(--cj-nuit-2);
 }
 
-.annonces .partie-titre {
-  font-size: 24px;
+/* The cover, the day's hexagon straddling its lower edge. */
+.partie-image {
+  position: relative;
+
+  & .vignette {
+    aspect-ratio: 16 / 9;
+    width: 100%;
+  }
+
+  & .hexa {
+    position: absolute;
+    bottom: -26px;
+    left: 14px;
+  }
+}
+
+/* An announcement's cover, or the brand's backdrop when it has none. */
+.vignette {
+  display: block;
+  flex: none;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      circle at 70% 20%,
+      color-mix(in oklab, var(--cj-orange) 45%, transparent),
+      transparent 60%
+    ),
+    linear-gradient(135deg, var(--cj-violet), var(--cj-nuit));
+
+  & img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
 }
 
 .hexa {
@@ -542,17 +565,20 @@ html {
   font-size: 11px;
 }
 
+/* Format, seats, then the gauge, each on its own line and at the card's foot,
+   so the cards line up whatever the title's length. */
 .partie-corps {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+  padding: 34px 16px 16px;
 }
 
 .partie-titre {
   color: var(--cj-ivoire);
-  font: 400 27px/1 var(--cj-font-titre);
+  font: 400 24px/1 var(--cj-font-titre);
   text-decoration: none;
 }
 
@@ -570,10 +596,101 @@ html {
 
 .partie-infos {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.places {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Next sessions: an agenda line each, the date over the title like the news. */
+
+.sessions {
+  margin-bottom: 4px;
+  border-top: 1px solid var(--trait);
+}
+
+.session {
+  display: flex;
   align-items: center;
-  gap: 6px 12px;
-  margin-top: 2px;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--trait);
+
+  & .vignette {
+    width: 56px;
+    height: 56px;
+    border-radius: 8px;
+  }
+}
+
+.session-corps {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.session-date {
+  color: var(--cj-or);
+  font-size: 14px;
+}
+
+.session-titre {
+  overflow: hidden;
+  color: var(--cj-ivoire);
+  font: 400 22px/1.1 var(--cj-font-titre);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &:hover {
+    color: var(--cj-or);
+  }
+}
+
+.session-meta {
+  overflow: hidden;
+  color: var(--doux);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-infos {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  color: var(--doux);
+  font-size: 14px;
+  text-align: end;
+}
+
+/* Phones: format and seats under the text, the title keeping the width. */
+@media (width < 520px) {
+  .session {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .session-corps {
+    flex-basis: calc(100% - 70px);
+  }
+
+  .session-infos {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    margin-inline-start: 70px;
+  }
 }
 
 .jauge {

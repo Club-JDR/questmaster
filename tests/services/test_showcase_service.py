@@ -13,7 +13,7 @@ from core.services.showcase import (
     RUNNING_EVENTS_CACHE_KEY,
     ShowcaseService,
 )
-from tests.factories import GameFactory, GameSessionFactory, SpecialEventFactory
+from tests.factories import GameFactory, GameSessionFactory, SpecialEventFactory, UserFactory
 
 ROLE_IDS = {"DISCORD_PLAYER_ROLE_ID": "111", "DISCORD_GM_ROLE_ID": "222"}
 
@@ -48,6 +48,20 @@ def test_list_upcoming_games_only_returns_open_games(db_session):
     assert open_game.id in ids
     assert draft.id not in ids
     assert closed.id not in ids
+
+
+def test_list_upcoming_games_leaves_out_full_games(db_session):
+    soon = datetime.now() + timedelta(days=2)
+    full = GameFactory(db_session, status="open", date=soon, party_size=1)
+    full.players.append(UserFactory(db_session))
+    one_left = GameFactory(db_session, status="open", date=soon, party_size=2)
+    one_left.players.append(UserFactory(db_session))
+    db_session.flush()
+
+    ids = [g.id for g in ShowcaseService().list_upcoming_games(limit=1000)]
+
+    assert one_left.id in ids
+    assert full.id not in ids
 
 
 def test_list_upcoming_games_respects_limit(db_session):

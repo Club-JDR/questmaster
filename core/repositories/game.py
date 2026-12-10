@@ -611,6 +611,14 @@ class GameRepository(BaseRepository[Game]):
             query = query.filter(Game.frequency.in_(filters["frequency"]))
         if filters.get("fit"):
             query = GameRepository._apply_fit(query, filters["fit"])
+        if filters.get("has_seats"):
+            taken = (
+                select(func.count())
+                .select_from(players_table)
+                .where(players_table.c.game_id == Game.id)
+                .scalar_subquery()
+            )
+            query = query.filter(Game.party_size > taken)
         return GameRepository._apply_schedule(query, filters)
 
     @staticmethod
@@ -804,6 +812,7 @@ class GameRepository(BaseRepository[Game]):
                 - weekdays: Optional list of ISO weekdays (1 = Monday)
                 - fit: Optional games fitting a member's preferences (see
                   :meth:`_apply_fit`; ``PlayerPreferenceService.fit_filter``)
+                - has_seats: Optional, only the games with a seat left
             page: Page number (1-indexed).
             per_page: Items per page.
             user_payload: Optional user auth payload for permission filtering.
