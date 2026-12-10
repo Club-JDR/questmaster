@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.1](https://github.com/Club-JDR/questmaster/compare/v2.0.0...v2.0.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **discord:** only an Unknown Member/User 404 means a member left; an Unknown Guild (wrong server id, bot removed) no longer marks everyone inactive nor refuses their writes ([f3a5cbe](https://github.com/Club-JDR/questmaster/commit/f3a5cbea176bddf217a9c530316de61a60761af1))
+* **front:** the header's controls no longer slide over the QuestMaster wordmark on phones (tighter gaps below 448px, « Connexion » label, logo only below 360px) ([92827af](https://github.com/Club-JDR/questmaster/commit/92827afe532f6f19756ef6447f957774c60275ba))
+* **site:** home shows open games full width, then next sessions (one per game) beside the news, five of each ([e4dba17](https://github.com/Club-JDR/questmaster/commit/e4dba1782c56f9c09dafbbd3c46da18ef0c3b580))
+* **site:** open games leave out full ones and show their cover, format and seats on their own lines; next sessions as a compact agenda (eight) with a link to the calendar; room before the footer ([d563c17](https://github.com/Club-JDR/questmaster/commit/d563c17e45c35df22f2e1c0199f75e359fb47904))
+* **site:** public reads keyed by their path, so the browser reuses the rendered data instead of fetching it again (an error page over a cached page when the API was down) ([7dddb01](https://github.com/Club-JDR/questmaster/commit/7dddb01d6c3833a2b9228e258e051a431ec36349))
+
 ## 2.0.0 (2026-12-05)
 
 
