@@ -1,0 +1,1540 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://club-jdr.github.io/questmaster/architecture/fronts/">
+      
+      
+        <link rel="prev" href="../overview/">
+      
+      
+        <link rel="next" href="../qm/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Fronts - QuestMaster</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="light-blue">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#fronts" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="QuestMaster" class="md-header__button md-logo" aria-label="QuestMaster" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            QuestMaster
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Fronts
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="light-blue"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="blue" data-md-color-accent="light-blue"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Club-JDR/questmaster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Club-JDR/questmaster
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="QuestMaster" class="md-nav__button md-logo" aria-label="QuestMaster" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    QuestMaster
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Club-JDR/questmaster" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Club-JDR/questmaster
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fronts
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fronts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#shared-code-frontshared" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Shared code (front/shared/)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#questmaster-frontqm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QuestMaster (front/qm/)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="QuestMaster (front/qm/)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#build-and-bundle-budget" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Build and bundle budget
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tests
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#accessibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Accessibility
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#public-site-frontvitrine" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Public site (front/vitrine/)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Public site (front/vitrine/)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pages-and-head" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pages and head
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Commands
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pitfalls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pitfalls
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../qm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QuestMaster app (qm/)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../repositories/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Repositories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../services/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Services
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../exceptions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Exceptions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../utils/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Utils
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../infrastructure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Core infrastructure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Admin Panel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../discord-bot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Discord Bot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#shared-code-frontshared" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Shared code (front/shared/)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#questmaster-frontqm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QuestMaster (front/qm/)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="QuestMaster (front/qm/)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#build-and-bundle-budget" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Build and bundle budget
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tests
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#accessibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Accessibility
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#public-site-frontvitrine" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Public site (front/vitrine/)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Public site (front/vitrine/)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pages-and-head" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pages and head
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Commands
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pitfalls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pitfalls
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="fronts">Fronts<a class="headerlink" href="#fronts" title="Permanent link">&para;</a></h1>
+<p>Two browser apps share <code>front/</code>, the stylesheets of <code>assets/</code> and one npm project
+(<code>package.json</code> at the root):</p>
+<table>
+<thead>
+<tr>
+<th>App</th>
+<th>Code</th>
+<th>Built by</th>
+<th>Served by</th>
+<th>Reads</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>QuestMaster</td>
+<td><code>front/qm/</code></td>
+<td>Vite (<code>vite.config.js</code>) → <code>front/qm/dist/</code></td>
+<td>the <code>front</code> container (nginx), static</td>
+<td>the whole API, with the member's token</td>
+</tr>
+<tr>
+<td>Public site (club-jdr.fr)</td>
+<td><code>front/vitrine/</code></td>
+<td>Nuxt (<code>nuxt.config.ts</code>)</td>
+<td>the <code>site</code> container (Node), server-rendered</td>
+<td><code>/api/v1/public/</code> only, anonymous</td>
+</tr>
+</tbody>
+</table>
+<p>Both use Vue 3 + TypeScript, Tailwind v4 and DaisyUI v5, the club's design tokens
+(<code>assets/brand/tokens.json</code>) and the club header (<code>front/shared/components/ClubHeader.vue</code>).
+The styling rules (tokens, themes, frosted surfaces, contrast) are in
+<a href="../../contributing/#frontend">Contributing</a>.</p>
+<pre class="mermaid"><code>flowchart LR
+    spec["docs/api/openapi.yml"] -- "npm run front:types" --&gt; schema["front/shared/api/schema.d.ts"]
+    schema --&gt; shared["front/shared/&lt;br/&gt;API client, composables, components"]
+    shared --&gt; qmapp["front/qm/&lt;br/&gt;QuestMaster pages"]
+    schema --&gt; vitrine["front/vitrine/&lt;br/&gt;public site"]
+    shared -. "ClubHeader.vue" .-&gt; vitrine</code></pre>
+<h2 id="shared-code-frontshared">Shared code (<code>front/shared/</code>)<a class="headerlink" href="#shared-code-frontshared" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>api/schema.d.ts</code></td>
+<td><strong>Generated</strong> from <code>docs/api/openapi.yml</code> (<code>npm run front:types</code>) and committed. The builds run it with <code>--check</code>: an API change that breaks a page fails the build</td>
+</tr>
+<tr>
+<td><code>api/client.ts</code></td>
+<td>Typed <code>fetch</code> wrapper over <code>/api/v1/</code>: <code>apiGet</code>, <code>apiSend(method, path, params, body)</code>. Owns the access token (memory only), renews it through <code>POST /auth/refresh/</code> (one request shared by concurrent callers), and clears the read cache on every write</td>
+</tr>
+<tr>
+<td><code>resourceCache.ts</code></td>
+<td>The read cache (memory only): what a page loaded in the last 5 minutes shows at once, then reloads (not under 10 s)</td>
+</tr>
+<tr>
+<td><code>composables/</code></td>
+<td><code>useResource</code> (load through the cache) with <code>LoadStatus.vue</code>; <code>useAction</code> (a write: <code>busy</code>, one send at a time, errors to <code>onError</code>); <code>useOptimistic</code> (a patch shown while a write is in flight); <code>useAutoRefresh</code> (periodic reload, paused in a hidden tab) and <code>useLiveUpdates</code> on top of it (server-sent events); <code>useSession</code> (current user, login URL, logout); <code>useHints</code> (guided tours answered per account)</td>
+</tr>
+<tr>
+<td><code>components/</code></td>
+<td><code>ClubHeader.vue</code>, <code>LoadStatus.vue</code> + <code>PageSkeleton.vue</code>, <code>ModalDialog.vue</code> (native <code>&lt;dialog&gt;</code>), <code>UserTypeahead.vue</code>, <code>GuidedTour.vue</code> / <code>PageTour.vue</code></td>
+</tr>
+<tr>
+<td><code>a11y.ts</code></td>
+<td>Per-route <code>&lt;title&gt;</code>, focus moved to the new page's <code>h1</code>, live announcement</td>
+</tr>
+<tr>
+<td><code>config.ts</code></td>
+<td>The deployment's runtime values, read from <code>/config.json</code> (version, public site URL)</td>
+</tr>
+<tr>
+<td><code>errors.ts</code>, <code>format.ts</code></td>
+<td>Logging what is not an API answer (a bug, the network); dates shown and typed in Europe/Paris</td>
+</tr>
+</tbody>
+</table>
+<h2 id="questmaster-frontqm">QuestMaster (<code>front/qm/</code>)<a class="headerlink" href="#questmaster-frontqm" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>index.html</code>, <code>main.ts</code>, <code>App.vue</code></td>
+<td>Entry point and page shell (header, flash messages, view-as banner, admin shell)</td>
+</tr>
+<tr>
+<td><code>routes.ts</code>, <code>router.ts</code></td>
+<td>Every page is a route with <code>meta.title</code>; members-only ones set <code>meta.requiresAuth</code>, admin ones <code>meta.admin</code>. A catch-all route renders the 404</td>
+</tr>
+<tr>
+<td><code>pages/</code></td>
+<td>One component per route (<code>GamePage.vue</code>, <code>GamesPage.vue</code>, <code>DashboardPage.vue</code>…); <code>pages/admin/</code> for the admin panel</td>
+</tr>
+<tr>
+<td><code>components/</code></td>
+<td>By area: <code>game/</code>, <code>games/</code>, <code>dashboard/</code>, <code>forms/</code> (the game form's field blocks, <code>MarkdownEditor.vue</code>), <code>admin/</code>, <code>stats/</code>, <code>help/</code></td>
+</tr>
+<tr>
+<td><code>admin/</code></td>
+<td>Admin helpers: <code>sections.json</code> (menu, sidebar, dashboard), <code>lists.ts</code> (<code>useListQuery</code>, <code>paginate</code>, <code>useDeletion</code>), <code>forms.ts</code> (<code>useAdminForm</code>, <code>adminError</code>)</td>
+</tr>
+<tr>
+<td><code>gameDetails.ts</code>, <code>gamePage.ts</code>, <code>gameEditor.ts</code>, <code>gameForm.ts</code>, <code>gameDraft.ts</code>, <code>sessionForm.ts</code></td>
+<td>The game page and form logic: French wording of API errors (<code>actionError</code>), prefetch on hover, in-place edition, unsaved drafts</td>
+</tr>
+<tr>
+<td><code>navigation.ts</code> + <code>navigation.menus.json</code></td>
+<td>The menus (change both together)</td>
+</tr>
+<tr>
+<td><code>authError.ts</code>, <code>sessionEnd.ts</code>, <code>unsaved.ts</code>, <code>errorHandler.ts</code>, <code>flash.ts</code>, <code>scroll.ts</code></td>
+<td>Refused logins, a session ending while a page is open, leave-without-saving guard, uncaught errors, messages for the next page, scroll positions</td>
+</tr>
+<tr>
+<td><code>tours.ts</code></td>
+<td>Guided tour steps, pointing at <code>data-tour</code> elements (<code>e2e/tours.spec.ts</code> fails when one moves)</td>
+</tr>
+<tr>
+<td><code>calendrier/widget/</code></td>
+<td>A second Vite entry: the embeddable, always-anonymous calendar (<code>/calendrier/widget/</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Rules a page follows:</p>
+<ul>
+<li>Data loads through <code>useResource</code> + <code>LoadStatus</code>; writes go through <code>apiSend</code> run by
+  <code>useAction</code>. An API error is worded in French from its <code>code</code>; the API's English message is
+  never shown.</li>
+<li>Member-written Markdown arrives rendered and sanitised (a <code>*_html</code> field) and is shown with
+  <code>v-html</code>; it is never parsed in the browser.</li>
+<li>A public page calls only endpoints that accept an anonymous caller.</li>
+<li>A page path never changes without a redirect (game URLs live in Discord embeds), and never
+  starts with <code>/api/</code>, <code>/discord/</code>, <code>/assets/</code>, <code>/brand/</code> or <code>/static/</code>.</li>
+<li>No front i18n yet: French strings live in the components.</li>
+</ul>
+<p>Adding a page, logging in and out: see <a href="../../contributing/#vue-front-front">Contributing</a>.</p>
+<h3 id="build-and-bundle-budget">Build and bundle budget<a class="headerlink" href="#build-and-bundle-budget" title="Permanent link">&para;</a></h3>
+<p><code>npm run build</code> checks the design tokens, then <code>npm run build:front</code> checks <code>schema.d.ts</code>
+against the spec, type-checks with <code>vue-tsc</code> and builds with Vite. Pages are lazy-loaded; the
+<code>bundleBudget</code> plugin (<code>front/bundleBudget.js</code>, set in <code>vite.config.js</code>) fails the build when what
+an entry loads before anything else grows past its budget, gzipped: 60 KiB for <code>app</code>, 80 KiB for
+<code>widget</code>. Over budget usually means a dependency slipped out of the lazy-loaded pages into the
+entry chunk.</p>
+<p>The <code>front</code> image (<code>docker/front/</code>) serves the build with a history fallback and passes the
+API's paths on (see <a href="../overview/#containers">Overview</a>).</p>
+<h3 id="tests">Tests<a class="headerlink" href="#tests" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>npm run test:front</code>: Vitest, <code>*.test.ts</code> next to the code (both apps).</li>
+<li><code>npm run lint:front</code>: ESLint, no warning allowed.</li>
+<li><code>npm run test:e2e</code>: Playwright against the built stack with a fake Discord, with an axe check
+  in both themes (<code>e2e/README.md</code> in the repository).</li>
+</ul>
+<h2 id="accessibility">Accessibility<a class="headerlink" href="#accessibility" title="Permanent link">&para;</a></h2>
+<p>Every page meets WCAG 2.2 AA, in both themes, before UI work is called done: focus visible and
+moved on navigation (<code>a11y.ts</code>), dialogs through <code>ModalDialog.vue</code>, secondary text never below
+<code>text-base-content/70</code>, no hard-coded brand colour. The token build fails when a colour pair
+drops below its contrast minimum, and the e2e scenarios run axe on every page they visit.</p>
+<h2 id="public-site-frontvitrine">Public site (<code>front/vitrine/</code>)<a class="headerlink" href="#public-site-frontvitrine" title="Permanent link">&para;</a></h2>
+<p>The club-jdr.fr site, server-rendered by Nuxt 4 (SEO, social previews, JS-less crawlers), on
+Node 26. It replaced the Flask <code>vitrine/</code> app (removed; see git history for the reference).</p>
+<h3 id="data">Data<a class="headerlink" href="#data" title="Permanent link">&para;</a></h3>
+<p>Only QuestMaster's <strong>anonymous, read-only</strong> API, <code>/api/v1/public/</code> (<code>qm/api/public_site.py</code>,
+over <code>ContentService</code> and <code>ShowcaseService</code>; the admin CMS is <code>/api/v1/site/</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Used by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>layout/</code></td>
+<td>menu, Discord and QuestMaster links (every page)</td>
+</tr>
+<tr>
+<td><code>home/</code></td>
+<td>figures, running special events, open games with a seat left, next sessions (one per game), latest news</td>
+</tr>
+<tr>
+<td><code>posts/</code>, <code>posts/&lt;slug&gt;/</code></td>
+<td>news list, article (+ related)</td>
+</tr>
+<tr>
+<td><code>pages/&lt;slug&gt;/</code>, <code>pages/&lt;parent&gt;/&lt;slug&gt;/</code></td>
+<td>editable pages (+ table of contents, sub-pages)</td>
+</tr>
+<tr>
+<td><code>preview/&lt;token&gt;/</code></td>
+<td>signed admin preview of any page or article</td>
+</tr>
+<tr>
+<td><code>redirect/?path=</code></td>
+<td>moved URLs, asked on a 404 (each answer counts a hit, in Redis, stored by the scheduler)</td>
+</tr>
+<tr>
+<td><code>sitemap/</code></td>
+<td><code>/sitemap.xml</code></td>
+</tr>
+</tbody>
+</table>
+<p>Markdown arrives rendered and sanitized (<code>body_html</code>), media with absolute URLs
+(<code>PublicImage</code>). The site never touches the database or Redis. The reverse proxy serves
+<code>/media/</code>; without one (local stack, CI), <code>NUXT_MEDIA_ROOT</code> (the volume, mounted
+read-only) lets the site serve it (<code>server/routes/media/</code>, WebP and PDF only).</p>
+<ul>
+<li><code>usePublicApi&lt;Site["…"]&gt;(path)</code> fetches server-side from <code>NUXT_API_BASE</code> (the <code>back</code>
+  container) and, in the browser, through the same-origin proxy <code>/_api/public/…</code>
+  (<code>server/routes/_api/</code>: GET on <code>/public/</code> only, cookies dropped), so no CORS.</li>
+<li>A failed read goes through <code>answerMissing(error)</code>: a CMS redirection if one matches the path,
+  the French 404 otherwise.</li>
+<li>Types are the OpenAPI schemas (<code>front/shared/api/schema.d.ts</code>): an API change that breaks a
+  page fails <code>npm run site:typecheck</code>.</li>
+</ul>
+<h3 id="pages-and-head">Pages and head<a class="headerlink" href="#pages-and-head" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>app/pages/</code>: <code>index</code>, <code>actualites/</code> (12 a page, <code>?page=</code>: own canonical, <code>prev</code>/<code>next</code>),
+  <code>actualites/[slug]</code>, <code>apercu/[token]</code> (noindex, <code>no-store</code>, banner) and the catch-all
+  <code>[...path]</code> (pages, then redirections, then 404).
+  <code>public/img/</code>: the site's own images; <code>/brand/</code> comes from <code>assets/public/brand/</code>.</li>
+<li>Head: <code>useSiteSeo</code>, <code>usePageHead</code>, <code>usePostHead</code> (canonical from <code>NUXT_PUBLIC_SITE_URL</code>,
+  <code>og:*</code>, robots, Article JSON-LD); <code>app.vue</code> sets the title template and Organization JSON-LD.</li>
+<li>Stylesheet <code>assets/vitrine/css/main.css</code> (which <code>@source</code>s
+  <code>front/vitrine/app</code>) and the shared <code>ClubHeader.vue</code> (<code>overlay</code>, <code>nav-position="end"</code>).</li>
+<li>Links inside <code>body_html</code> are routed by <code>useProseLinks</code> (media files, other sites, anchors and
+  new-tab clicks left to the browser).</li>
+<li>An address pointing into a closed <code>&lt;details&gt;</code> of a page (old sub-pages folded into one,
+  redirected to <code>#their-id</code>) opens it and scrolls to it: <code>utils/revealAnchor.ts</code>,
+  <code>plugins/reveal-anchor.client.ts</code>. Without JavaScript, the block stays closed.</li>
+<li>Accessibility: route changes move focus to <code>main h1</code> and announce the page
+  (<code>plugins/route-a11y.client.ts</code>); <code>SiteLink</code> marks a link current only when told so.</li>
+<li>Audience: GA4 only after the visitor accepts the cookie banner (CNIL). <code>CookieBanner.vue</code>
+  (client-only, fixed at the bottom, "Refuser" styled as "Accepter", reopened by the footer's
+  "Gérer les cookies"), <code>useConsent</code> (cookie <code>cj_cookies</code>, six months),
+  <code>plugins/analytics.client.ts</code> + <code>utils/analytics.ts</code> (Consent Mode v2, everything denied by
+  default, analytics alone granted, GA cookies 13 months, deleted on withdrawal). Off without
+  <code>NUXT_PUBLIC_GA_ID</code> (<code>GA_MEASUREMENT_ID</code> in production's <code>.env</code>). The CSP has no <code>script-src</code>;
+  adding one must allow <code>www.googletagmanager.com</code> and <code>connect-src</code> <code>*.google-analytics.com</code>.</li>
+<li>Server routes: <code>/sitemap.xml</code>, <code>/robots.txt</code>, <code>/healthz</code>. A page path without its trailing
+  slash is redirected (301) to it (<code>server/middleware/trailing-slash.ts</code>).</li>
+</ul>
+<h3 id="commands">Commands<a class="headerlink" href="#commands" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>npm<span class="w"> </span>run<span class="w"> </span>dev:site<span class="w">                  </span><span class="c1"># http://localhost:8080, API on 127.0.0.1:5000 (uv run flask run)</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>npm<span class="w"> </span>run<span class="w"> </span>build:site<span class="w">                </span><span class="c1"># API types --check + nuxt typecheck + build</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>npm<span class="w"> </span>run<span class="w"> </span>start:site<span class="w">                </span><span class="c1"># the built server, port 3000 (PORT)</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>npm<span class="w"> </span>run<span class="w"> </span>test:front<span class="w">                </span><span class="c1"># includes test/ (dates, prose links)</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="nv">SITE_URL</span><span class="o">=</span>http://localhost:3000<span class="w"> </span>npm<span class="w"> </span>run<span class="w"> </span>test:e2e:site<span class="w">            </span><span class="c1"># e2e/site/, desktop + phone</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="nv">SITE_SWEEP</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">SITE_URL</span><span class="o">=</span>http://localhost:3000<span class="w"> </span>npm<span class="w"> </span>run<span class="w"> </span>test:e2e:site<span class="w">  </span><span class="c1"># axe on every sitemap page</span>
+</code></pre></div>
+<p><code>dev:site</code> and <code>start:site</code> read the repository's root <code>.env</code>: set <code>NUXT_API_BASE</code>,
+<code>NUXT_MEDIA_ROOT</code> or <code>NUXT_PUBLIC_SITE_URL</code> there to change the defaults (<code>nuxt.config.ts</code>).</p>
+<p>Docker: target <code>site</code> (<code>node:26-alpine</code>, port 3000), image <code>ghcr.io/club-jdr/club-jdr-site</code>,
+compose service <code>site</code> (host port 8080).</p>
+<h3 id="pitfalls">Pitfalls<a class="headerlink" href="#pitfalls" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Nuxt auto-imports everything in <code>app/composables/</code> and <code>app/utils/</code>: keep tests in <code>test/</code>.</li>
+<li>In a composable, take what needs the Nuxt context (<code>useNuxtApp()</code>, <code>useRoute()</code>) <strong>before</strong>
+  any <code>await</code>, and call <code>navigateTo</code> through <code>nuxtApp.runWithContext</code> after one.</li>
+<li>Node 26 (<code>engines</code>, Docker, CI).</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.instant", "navigation.tracking", "navigation.sections", "navigation.expand", "toc.follow", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
