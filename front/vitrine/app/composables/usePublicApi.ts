@@ -20,11 +20,16 @@ export function publicApiBase(): string {
  * Fetch a public API path, server-side on the first render (its result then
  * rides in the page payload) and on the client after a navigation.
  *
+ * Keyed by the path alone: Nuxt's own key hashes the `baseURL` too, which
+ * differs between server and browser, so the browser would never find the
+ * rendered data and fetch it again (an error page over a cached page when the
+ * API is down).
+ *
  * @param path - `/public/…` path, or a getter when it follows the route.
  * @returns Nuxt's `useFetch` result.
  */
 export function usePublicApi<T>(path: string | (() => string)) {
-  return useFetch<T>(path, { baseURL: publicApiBase() });
+  return useFetch<T>(path, { baseURL: publicApiBase(), key: () => `public:${toValue(path)}` });
 }
 
 const NO_LAYOUT: Site["PublicLayout"] = { menu: [], discord_url: null, questmaster_url: "", membership: null };
