@@ -154,7 +154,7 @@ def get_user_profile(user_id, force_refresh=False):
             "raw": None,
             "error": True,
         }
-        if e.status_code == 404:
+        if e.member_gone:
             fallback["not_found"] = True
             cache.set(cache_key, fallback, timeout=CACHE_USER_PROFILE_404_TIMEOUT)
         return fallback
@@ -351,7 +351,8 @@ class User(db.Model, SerializableMixin):
         Also resolves the user's granular RBAC permission set (admins
         implicitly hold every capability). When Discord cannot answer, every
         role is off and ``roles_known`` is False; a member who left the server
-        (404) has no role, and that is known.
+        (404 Unknown Member) has no role, and that is known. Any other 404
+        (Unknown Guild) is a failure to answer.
         """
         from core.services.permission import PermissionService
         from core.services.setting import SettingsService
@@ -364,7 +365,7 @@ class User(db.Model, SerializableMixin):
             self.is_player = settings.get("DISCORD_PLAYER_ROLE_ID") in roles
             self.roles_known = True
         except Exception as exc:
-            self.roles_known = isinstance(exc, DiscordAPIError) and exc.status_code == 404
+            self.roles_known = isinstance(exc, DiscordAPIError) and exc.member_gone
             if not self.roles_known:
                 logger.warning(f"[refresh_roles] Role lookup failed for user {self.id}: {exc}")
             self.is_gm = False

@@ -38,7 +38,7 @@ def refresh_user_profiles(app, batch_size=None):
     """Refresh a random batch of active user profiles from Discord.
 
     Users marked as inactive (not_player_as_of is set) are excluded.
-    When a 404 is encountered, the user is marked inactive.
+    When Discord says the member left (404 Unknown Member), the user is marked inactive.
 
     Queries only user IDs first to avoid loading all ORM objects
     (and triggering init_on_load for every active user).
@@ -96,8 +96,9 @@ def refresh_missing_profiles(app, batch_size=MISSING_PROFILE_REFRESH_BATCH):
 def _refresh_profile(app, service: UserService, user_id: str, force_refresh: bool) -> bool:
     """Fetch one user's Discord profile and store it.
 
-    A 404 marks the user inactive; a transient failure leaves the stored
-    profile untouched rather than clobbering it with "Inconnu".
+    A 404 Unknown Member marks the user inactive (an Unknown Guild does not); a
+    transient failure leaves the stored profile untouched rather than clobbering
+    it with "Inconnu".
 
     Returns:
         True if the profile was stored.
@@ -106,7 +107,7 @@ def _refresh_profile(app, service: UserService, user_id: str, force_refresh: boo
         profile = service.get_user_profile(user_id, force_refresh=force_refresh)
         if profile.get("not_found"):
             service.mark_inactive(user_id)
-            app.logger.info(f"[Scheduler] Marked user {user_id} as inactive (404)")
+            app.logger.info(f"[Scheduler] Marked user {user_id} as inactive (404 Unknown Member)")
         elif profile.get("error"):
             app.logger.warning(f"[Scheduler] Skipping {user_id}: transient profile fetch error")
         else:

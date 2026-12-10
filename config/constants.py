@@ -250,6 +250,11 @@ DISCORD_CATEGORY_CHANNEL_LIMIT = 50  # Discord hard cap: channels per category.
 # default). Admin-configurable (DB-backed); this constant is only the fallback.
 DISCORD_CATEGORY_AUTO_THRESHOLD_DEFAULT = 45
 DISCORD_CHANNEL_TYPE_TEXT = 0  # Discord channel type: GUILD_TEXT.
+# Discord JSON error codes (the body's ``code``) of a 404 saying the person is
+# gone: not on the server (Unknown Member) or no such account (Unknown User).
+# Any other 404 (Unknown Guild: wrong server id, bot removed) says nothing of them.
+DISCORD_ERROR_UNKNOWN_MEMBER = 10007
+DISCORD_ERROR_UNKNOWN_USER = 10013
 DISCORD_CHANNEL_TYPE_CATEGORY = 4  # Discord channel type: GUILD_CATEGORY.
 
 # Category name templates, keyed by game type. ``{n}`` is the per-type sequence number.

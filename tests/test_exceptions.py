@@ -110,3 +110,19 @@ def test_discord_api_error():
     assert isinstance(err, DiscordError)
     DiscordAPIError("x", status_code=500).response["leak"] = True
     assert DiscordAPIError("y", status_code=500).response == {}
+
+
+@pytest.mark.parametrize(
+    ("status_code", "response", "gone"),
+    [
+        (404, {"message": "Unknown Member", "code": 10007}, True),
+        (404, {"message": "Unknown User", "code": 10013}, True),
+        (404, {"message": "Unknown Guild", "code": 10004}, False),
+        (404, None, False),
+        (403, {"message": "Missing Access", "code": 50001}, False),
+        (503, None, False),
+    ],
+)
+def test_discord_member_gone_only_when_discord_names_the_member(status_code, response, gone):
+    """Only an Unknown Member/User 404 says the person left: not a server the bot can't see."""
+    assert DiscordAPIError("x", status_code, response=response).member_gone is gone

@@ -187,7 +187,9 @@ def test_get_user_profile_caches_on_404(mock_get_bot, test_app):
     from core.models.user import get_user_profile
 
     mock_bot = MagicMock()
-    mock_bot.get_user.side_effect = DiscordAPIError("Unknown Member", status_code=404)
+    mock_bot.get_user.side_effect = DiscordAPIError(
+        "Unknown Member", status_code=404, response={"code": 10007}
+    )
     mock_get_bot.return_value = mock_bot
 
     with test_app.app_context():
@@ -200,6 +202,27 @@ def test_get_user_profile_caches_on_404(mock_get_bot, test_app):
         cached = cache.get("user_profile_99999999999999999")
         assert cached is not None
         assert cached.get("not_found") is True
+
+
+@patch("core.models.user.get_bot")
+def test_get_user_profile_unknown_guild_is_a_failure_not_a_departure(mock_get_bot, test_app):
+    """The bot cannot see the server (wrong id, removed): nothing is said of the member."""
+    from core.exceptions import DiscordAPIError
+    from core.extensions import cache
+    from core.models.user import get_user_profile
+
+    mock_bot = MagicMock()
+    mock_bot.get_user.side_effect = DiscordAPIError(
+        "Unknown Guild", status_code=404, response={"code": 10004}
+    )
+    mock_get_bot.return_value = mock_bot
+
+    with test_app.app_context():
+        cache.clear()
+        result = get_user_profile("99999999999999997", force_refresh=True)
+        assert result.get("not_found") is None
+        assert result.get("error") is True
+        assert cache.get("user_profile_99999999999999997") is None
 
 
 @patch("core.models.user.get_bot")

@@ -211,7 +211,7 @@ class TestRotate:
 
     def test_leaving_the_server_revokes_the_family(self, db_session, roles, service):
         _, issued = service.open_session(DISCORD_USER)
-        roles.error = DiscordAPIError("Unknown Member", status_code=404)
+        roles.error = DiscordAPIError("Unknown Member", status_code=404, response={"code": 10007})
 
         with pytest.raises(UnauthorizedError) as exc:
             service.rotate(issued.token)
@@ -220,7 +220,14 @@ class TestRotate:
         assert _row(db_session, issued.token).revoked_at is not None
 
     @pytest.mark.parametrize(
-        "error", [DiscordAPIError("down", 503), DiscordAPIError("slow down", 429), OSError("x")]
+        "error",
+        [
+            DiscordAPIError("down", 503),
+            DiscordAPIError("slow down", 429),
+            # The bot no longer sees the server: an outage, not everyone leaving.
+            DiscordAPIError("Unknown Guild", 404, response={"code": 10004}),
+            OSError("x"),
+        ],
     )
     def test_discord_outage_keeps_the_session(self, db_session, roles, service, error):
         _, issued = service.open_session(DISCORD_USER)

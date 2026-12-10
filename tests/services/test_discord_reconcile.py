@@ -73,16 +73,25 @@ class TestRoleMode:
     def test_player_who_left_the_server_is_ignored(
         self, db_session, reconcile, mock_discord, role_game
     ):
-        mock_discord.get_user.side_effect = DiscordAPIError("Unknown Member", 404)
+        mock_discord.get_user.side_effect = DiscordAPIError(
+            "Unknown Member", 404, response={"code": 10007}
+        )
 
         reconcile.reconcile_game_access()
 
         assert _grants(role_game) == []
 
+    @pytest.mark.parametrize(
+        "error",
+        [
+            DiscordAPIError("Bad gateway", 502),
+            DiscordAPIError("Unknown Guild", 404, response={"code": 10004}),
+        ],
+    )
     def test_discord_failure_is_counted_and_skipped(
-        self, db_session, reconcile, mock_discord, role_game
+        self, db_session, reconcile, mock_discord, role_game, error
     ):
-        mock_discord.get_user.side_effect = DiscordAPIError("Bad gateway", 502)
+        mock_discord.get_user.side_effect = error
 
         report = reconcile.reconcile_game_access()
 
