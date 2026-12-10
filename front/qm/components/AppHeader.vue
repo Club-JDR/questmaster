@@ -128,7 +128,8 @@ async function leave(): Promise<void> {
         data-tour="nav-login"
         :href="loginUrl(route.fullPath)"
         class="btn btn-sm btn-orange"
-        >Me connecter</a
+        ><span class="max-[28rem]:hidden">Me connecter</span
+        ><span class="min-[28rem]:hidden">Connexion</span></a
       >
     </template>
     <template #mobile>
