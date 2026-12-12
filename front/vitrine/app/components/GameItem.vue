@@ -35,7 +35,7 @@ const GAUGE_MAX_SEATS = 12;
           game.type === "campaign" ? "Campagne" : "One-shot"
         }}</span>
         <span class="places"
-          >{{ placesLabel(game.party_size, game.player_count) }}
+          >{{ placesLabel(game.party_size, game.player_count, false, game.party_selection) }}
           <span v-if="game.party_size <= GAUGE_MAX_SEATS" class="jauge" aria-hidden="true"
             ><i
               v-for="i in game.party_size"

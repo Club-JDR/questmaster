@@ -4160,7 +4160,7 @@ components:
     PublicGame:
       type: object
       description: An open game advertised on the home page
-      required: [slug, name, type, date, img, system, gm, party_size, player_count]
+      required: [slug, name, type, date, img, system, gm, party_size, player_count, party_selection]
       properties:
         slug: {type: string}
         name: {type: string}
@@ -4170,7 +4170,8 @@ components:
         system: {type: string}
         gm: {type: string, description: The GM's display name}
         party_size: {type: integer}
-        player_count: {type: integer}
+        player_count: {type: integer, description: Registered players (applicants while the game picks its players)}
+        party_selection: {type: boolean, description: The GM picks the players among the applicants (their count may exceed party_size)}
       example:
         slug: les-masques-de-nyarlathotep-notsag
         name: Les Masques de Nyarlathotep
@@ -4181,11 +4182,12 @@ components:
         gm: notsag
         party_size: 5
         player_count: 3
+        party_selection: false
 
     PublicSession:
       type: object
       description: A game's next session, advertised on the home page (one per game)
-      required: [slug, name, type, status, start, img, system, gm, party_size, player_count]
+      required: [slug, name, type, status, start, img, system, gm, party_size, player_count, party_selection]
       properties:
         slug: {type: string}
         name: {type: string}
@@ -4196,7 +4198,8 @@ components:
         system: {type: string}
         gm: {type: string, description: The GM's display name}
         party_size: {type: integer}
-        player_count: {type: integer}
+        player_count: {type: integer, description: Registered players (applicants while the game picks its players)}
+        party_selection: {type: boolean, description: The GM picks the players among the applicants (their count may exceed party_size)}
       example:
         slug: les-masques-de-nyarlathotep-notsag
         name: Les Masques de Nyarlathotep
@@ -4208,6 +4211,7 @@ components:
         gm: notsag
         party_size: 5
         player_count: 3
+        party_selection: false
 
     PublicPostSummary:
       type: object

@@ -90,13 +90,14 @@ class ShowcaseService:
 
         Uses the same search as QuestMaster's announcement list, which orders
         open games with upcoming dates first, closest first. A full game the GM
-        has not closed yet is left out: nobody can join it.
+        has not closed yet is left out (nobody can join it), unless it picks
+        its players: applications stay open past the party size.
 
         Args:
             limit: Maximum number of games to return.
 
         Returns:
-            Open games with a seat left, upcoming first.
+            Open games with a seat left or picking their players, upcoming first.
         """
         filters = {"status": [GAME_STATUS_OPEN], "has_seats": True}
         return self.games.search(filters, 1, limit, {}).items
