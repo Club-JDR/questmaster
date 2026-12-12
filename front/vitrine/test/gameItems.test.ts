@@ -84,6 +84,13 @@ describe("a next session's line", () => {
 
     expect(line.find(".session-infos").text()).toContain("Inscriptions closes");
   });
+
+  it("stays open past its seats while the GM picks the players", () => {
+    const session = { ...SESSION, player_count: 7, party_selection: true };
+    const line = mount(SessionItem, { props: { session, href: "/x/" }, global });
+
+    expect(line.find(".session-infos").text()).toContain("Sur sélection · 7 inscrit·es pour 5 places");
+  });
 });
 
 describe("an announcement's cover", () => {
