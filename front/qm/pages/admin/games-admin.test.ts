@@ -123,11 +123,28 @@ describe("the games list", () => {
     expect(apiGet.mock.calls.filter((call) => call[0] === "/admin/games/")).toHaveLength(1);
   });
 
-  it("deletes a game after confirmation", async () => {
+  function listOf(...games: (typeof GAME)[]): void {
+    const others = apiGet.getMockImplementation()!;
+    apiGet.mockImplementation(async (path: string, ...rest: unknown[]) =>
+      path === "/admin/games/" ? { items: games, page: 1, pages: 1, total: games.length, per_page: 25 } : others(path, ...rest),
+    );
+  }
+
+  it("deletes a draft after confirmation, and offers no deletion for a published game", async () => {
+    listOf({ ...GAME, id: 6, slug: "le-brouillon", name: "Le Brouillon", status: "draft" }, GAME);
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/games/");
+    expect(wrapper.find('[aria-label="Supprimer La Nuit"]').exists()).toBe(false);
+    await confirmDelete(wrapper, "Le Brouillon");
+    expect(apiSend).toHaveBeenCalledWith("delete", "/games/{slug}/", { slug: "le-brouillon" });
+    expect(wrapper.text()).toContain("Annonce supprimée.");
+  });
+
+  it("says why a draft published since the list loaded is not deleted", async () => {
+    listOf({ ...GAME, status: "draft" });
+    apiSend.mockRejectedValueOnce(new ApiError(400, "INVALID_STATUS", "Only a draft can be deleted"));
     const { wrapper } = await mountAdmin(ROUTES, "/admin/games/");
     await confirmDelete(wrapper, "La Nuit");
-    expect(apiSend).toHaveBeenCalledWith("delete", "/games/{slug}/", { slug: "la-nuit" });
-    expect(wrapper.text()).toContain("Annonce supprimée.");
+    expect(wrapper.text()).toContain("Seul un brouillon peut être supprimé : une annonce publiée s'archive.");
   });
 });
 
