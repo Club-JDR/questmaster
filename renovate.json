@@ -5,6 +5,9 @@
     "helpers:pinGitHubActionDigests"
   ],
   "timezone": "Europe/Paris",
+  "constraints": {
+    "npm": "^11"
+  },
   "schedule": [
     "* 0-5 1 * *"
   ],
