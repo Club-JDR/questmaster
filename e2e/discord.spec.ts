@@ -21,7 +21,7 @@ import {
   titles,
   type DiscordState,
 } from "./discord";
-import { expect, expectAccessible, inBrowserOf, seed, test, type Browser, type Page } from "./fixtures";
+import { expect, expectAccessible, inBrowserOf, pickSystem, seed, test, type Browser, type Page } from "./fixtures";
 
 /** Discord's channel type of a category. */
 const CATEGORY = 4;
@@ -288,7 +288,7 @@ test.describe("a new game, from its form", () => {
     await page.goto("/annonce/");
     await loaded(page);
     await page.getByLabel("Nom de l'annonce").fill(name);
-    await page.getByLabel("Système", { exact: true }).selectOption({ label: seed().system.name });
+    await pickSystem(page, seed().system.name);
     await page.getByText("Description du scénario", { exact: true }).click();
     await page.keyboard.type("Partie de test (suite E2E, Discord).");
     await page.getByLabel("Date", { exact: true }).fill(date);

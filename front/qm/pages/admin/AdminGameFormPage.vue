@@ -12,6 +12,7 @@ import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import SkeletonField from "@shared/components/SkeletonField.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
+import SearchableSelect from "@shared/components/SearchableSelect.vue";
 import UserTypeahead from "@shared/components/UserTypeahead.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
@@ -58,6 +59,9 @@ const page = useResource(async () => {
   ]);
   return { game, systems, vtts, events };
 });
+const systemOptions = computed(() =>
+  (page.data.value?.systems ?? []).map((system) => ({ value: String(system.id), label: system.name })),
+);
 const game = ref<AdminGame | null>(null);
 const form = ref<AdminGameForm | null>(null);
 const { saved: markSaved } = useUnsavedGuard(() => form.value);
@@ -267,11 +271,16 @@ const removalQuestion = computed(() => {
       <div class="card-body p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
         <div class="flex flex-col gap-1">
           <label for="system_id" :class="LABEL">Système</label>
-          <select id="system_id" v-model="form.systemId" class="select select-bordered w-full" required>
-            <option v-for="system in page.data.value.systems" :key="system.id" :value="system.id">
-              {{ system.name }}
-            </option>
-          </select>
+          <SearchableSelect
+            :model-value="String(form.systemId)"
+            input-id="system_id"
+            :options="systemOptions"
+            required
+            placeholder="Rechercher un système…"
+            no-match="Aucun système à ce nom"
+            invalid-message="Choisissez un système dans la liste."
+            @update:model-value="form.systemId = $event ? Number($event) : ''"
+          />
         </div>
         <div class="flex flex-col gap-1">
           <label for="vtt_id" :class="LABEL">VTT <span :class="OPTIONAL">(optionnel)</span></label>

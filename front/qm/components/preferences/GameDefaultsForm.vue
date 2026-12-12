@@ -4,9 +4,10 @@
  * values a new game form starts with. They never touch existing games, nor an
  * edit or a clone. A field left empty sets no preference (the API clears it).
  */
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 
 import { apiSend, type Schemas } from "@shared/api/client";
+import SearchableSelect from "@shared/components/SearchableSelect.vue";
 import { useAction } from "@shared/composables/useAction";
 
 import { actionError } from "../../gameDetails";
@@ -81,6 +82,7 @@ const props = defineProps<{
   vtts: Schemas["Vtt"][];
 }>();
 
+const systemOptions = computed(() => props.systems.map((system) => ({ value: String(system.id), label: system.name })));
 const values = ref<PreferenceValues | null>(null);
 const { saved: markSaved } = useUnsavedGuard(() => values.value);
 watch(
@@ -145,12 +147,14 @@ async function save(): Promise<void> {
           </div>
           <div class="flex flex-col gap-1">
             <label for="pref_system" :class="LABEL">Système</label>
-            <select id="pref_system" v-model="values.system" class="select select-bordered w-full">
-              <option value="">{{ NONE }}</option>
-              <option v-for="system in systems" :key="system.id" :value="String(system.id)">
-                {{ system.name }}
-              </option>
-            </select>
+            <SearchableSelect
+              v-model="values.system"
+              input-id="pref_system"
+              :options="systemOptions"
+              :placeholder="NONE"
+              no-match="Aucun système à ce nom"
+              invalid-message="Choisissez un système dans la liste, ou videz le champ."
+            />
           </div>
           <div class="flex flex-col gap-1">
             <label for="pref_vtt" :class="LABEL">VTT</label>

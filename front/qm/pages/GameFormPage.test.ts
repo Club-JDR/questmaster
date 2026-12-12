@@ -155,7 +155,7 @@ describe("new game", () => {
   it("starts from the GM's defaults and saves a draft", async () => {
     const { wrapper, router } = await mountAt("/annonce/");
     expect(wrapper.find("h1").text()).toContain("Nouvelle annonce");
-    expect((wrapper.find("#game_system").element as HTMLSelectElement).value).toBe("3");
+    expect((wrapper.find("#game_system").element as HTMLInputElement).value).toBe("Cthulhu");
     expect((wrapper.find("textarea").element as HTMLTextAreaElement).value).toBe("Mon canevas");
 
     await wrapper.find("#game_name").setValue("Ma partie");
