@@ -18,6 +18,7 @@ from core.models import DiscordTask
 from core.models.discord_task import FAILED_TASKS_ALERT_TASK
 from core.repositories.discord_task import DiscordTaskRepository
 from core.services.discord_outbox import (
+    FAILED_ALERT_INTERVAL,
     GM_SETUP_RETRIES,
     GM_SETUP_RETRY_COOLDOWN,
     MAX_ATTEMPTS,
@@ -785,6 +786,41 @@ class TestFailedTasksAlert:
         outbox.drain()
 
         mock_discord.send_embed.assert_not_called()
+
+    def test_an_alert_waits_an_hour_after_the_last_one(
+        self, db_session, outbox, mock_discord, open_game, admin_channel
+    ):
+        _dead_letter(db_session, outbox, mock_discord, open_game)
+        mock_discord.send_embed.reset_mock()
+
+        _dead_letter(db_session, outbox, mock_discord, open_game)
+
+        mock_discord.send_embed.assert_not_called()
+        sent, waiting = sorted(_alerts(), key=lambda alert: alert.id)
+        assert waiting.status == "pending"
+        assert waiting.next_attempt_at == sent.completed_at + FAILED_ALERT_INTERVAL
+
+    def test_the_delayed_alert_counts_and_quotes_the_failures_since(
+        self, db_session, outbox, mock_discord, open_game, admin_channel
+    ):
+        _dead_letter(db_session, outbox, mock_discord, open_game)
+        mock_discord.send_embed.reset_mock()
+        _dead_letter(db_session, outbox, mock_discord, open_game)
+        mock_discord.send_game_embed.side_effect = DiscordAPIError("Unknown Role", 404)
+        outbox.enqueue_game_embed(open_game, "add-session", start="a", end="b")
+        db_session.commit()
+        outbox.drain()  # the third failure joins the waiting alert
+        mock_discord.send_embed.assert_not_called()
+
+        with patch(
+            "core.services.discord_outbox.now_utc",
+            return_value=now_utc() + FAILED_ALERT_INTERVAL,
+        ):
+            outbox.drain()
+
+        description = mock_discord.send_embed.call_args.args[0]["description"]
+        assert "3 tâches Discord en échec" in description
+        assert "Unknown Role" in description
 
     def test_no_admin_channel_skips_the_alert(self, db_session, outbox, mock_discord, open_game):
         with patch("core.services.setting.SettingsService.get", return_value=None):

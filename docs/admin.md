@@ -367,8 +367,8 @@ leaves no task, and a committed one is always eventually pushed to Discord.
   `ADMIN_CHANNEL_ID`): how many tasks are in **Échec**, the latest one and its error, and a link
   to this page filtered on them. It goes through the queue itself (task **Alerte aux admins**),
   so it is retried like the others; one alert waits at a time and counts every failure since it
-  was queued, and nothing is sent if they were all dealt with before it ran. A failed alert
-  raises no alert.
+  was queued, and nothing is sent if they were all dealt with before it ran. At most one alert
+  an hour: a burst of failures makes one message. A failed alert raises no alert.
 - **Retry by the GM.** The GM (or an admin) can also press **Réessayer** on the page of a game
   whose publication failed, unless the GM is blocked from posting or the game is archived. It
   resumes from the last completed step, with limits: one attempt each time (a new failure is

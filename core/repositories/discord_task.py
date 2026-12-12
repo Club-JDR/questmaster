@@ -99,6 +99,37 @@ class DiscordTaskRepository(BaseRepository[DiscordTask]):
             exists().where(DiscordTask.task_type == task_type, DiscordTask.status == "pending")
         ).scalar()
 
+    def last_done_at(self, task_type: str) -> datetime | None:
+        """When a task of a given type last succeeded.
+
+        Args:
+            task_type: Task type to look for.
+
+        Returns:
+            The latest ``completed_at`` of a ``done`` task of that type, or None.
+        """
+        return (
+            self.session.query(func.max(DiscordTask.completed_at))
+            .filter(DiscordTask.task_type == task_type, DiscordTask.status == "done")
+            .scalar()
+        )
+
+    def latest_failed(self, exclude_type: str) -> DiscordTask | None:
+        """Return the most recently dead-lettered task.
+
+        Args:
+            exclude_type: Task type left out (the alert about failures itself).
+
+        Returns:
+            The ``failed`` task completed last, or None.
+        """
+        return (
+            self.session.query(DiscordTask)
+            .filter(DiscordTask.status == "failed", DiscordTask.task_type != exclude_type)
+            .order_by(DiscordTask.completed_at.desc(), DiscordTask.id.desc())
+            .first()
+        )
+
     def lock(self, task_id: int) -> DiscordTask | None:
         """Lock a task row (``FOR UPDATE``) in the current transaction.
 

@@ -371,7 +371,8 @@ def reconcile_game_access_command():
         click.echo(line)
     click.echo(
         f"Games checked: {report.checked}, grants queued: {report.granted}, "
-        f"unexplained overwrites: {report.extra}, skipped: {report.skipped}, "
+        f"unexplained overwrites: {report.extra}, roles gone from Discord: "
+        f"{report.missing_role}, skipped: {report.skipped}, "
         f"errors: {report.errors}."
     )
 
