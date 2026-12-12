@@ -8,6 +8,7 @@
 import { computed, ref, watch } from "vue";
 
 import { apiSend, type Schemas } from "@shared/api/client";
+import SearchableSelect from "@shared/components/SearchableSelect.vue";
 import { useAction } from "@shared/composables/useAction";
 
 import { actionError } from "../../gameDetails";
@@ -50,14 +51,20 @@ const chosenSystems = computed(() =>
     .map((id) => ({ id, name: systemName.value.get(id) ?? `#${id}` }))
     .sort((a, b) => a.name.localeCompare(b.name, "fr")),
 );
-const otherSystems = computed(() => props.systems.filter((system) => !values.value.systemIds.includes(system.id)));
+const otherSystems = computed(() =>
+  props.systems
+    .filter((system) => !values.value.systemIds.includes(system.id))
+    .map((system) => ({ value: String(system.id), label: system.name })),
+);
 const systemToAdd = ref("");
 
-function addSystem(): void {
-  const id = Number(systemToAdd.value);
-  if (id && !values.value.systemIds.includes(id)) values.value.systemIds.push(id);
+// Picked (or its exact name typed): added, and the field empties for the next one.
+watch(systemToAdd, (picked) => {
+  const id = Number(picked);
+  if (!id) return;
+  if (!values.value.systemIds.includes(id)) values.value.systemIds.push(id);
   systemToAdd.value = "";
-}
+});
 
 function removeSystem(id: number): void {
   values.value.systemIds = values.value.systemIds.filter((other) => other !== id);
@@ -133,17 +140,14 @@ async function save(): Promise<void> {
           </ul>
           <div class="flex flex-col gap-1 max-w-sm">
             <label for="player_pref_system" class="text-sm text-base-content/70">Ajouter un système</label>
-            <select
-              id="player_pref_system"
+            <SearchableSelect
               v-model="systemToAdd"
-              class="select select-bordered select-sm w-full"
-              @change="addSystem"
-            >
-              <option value="">Choisir…</option>
-              <option v-for="system in otherSystems" :key="system.id" :value="String(system.id)">
-                {{ system.name }}
-              </option>
-            </select>
+              input-id="player_pref_system"
+              :options="otherSystems"
+              placeholder="Rechercher un système…"
+              no-match="Aucun système à ce nom"
+              invalid-message="Choisissez un système dans la liste, ou videz le champ."
+            />
           </div>
         </fieldset>
 

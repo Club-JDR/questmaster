@@ -6,7 +6,7 @@
  * reset by each seed (`qm/e2e.py`). Every state is checked against WCAG 2.2 AA
  * in both themes.
  */
-import { expect, expectAccessible, seed, test, useTheme, type Page } from "./fixtures";
+import { expect, expectAccessible, pickSystem, seed, test, useTheme, type Page } from "./fixtures";
 
 async function loaded(page: Page): Promise<void> {
   await expect(page.getByRole("status").filter({ hasText: "Chargement" })).toHaveCount(0);
@@ -40,7 +40,7 @@ test.describe("as a GM", () => {
     await loaded(page);
 
     await page.getByLabel("Nom de l'annonce").fill(name);
-    await page.getByLabel("Système", { exact: true }).selectOption({ label: system.name });
+    await pickSystem(page, system.name);
     await typeMarkdown(page, "Description du scénario", "Une enquête dans la brume.");
     await page.getByRole("button", { name: "Brouillon" }).click();
 
@@ -136,7 +136,7 @@ test.describe("as a GM", () => {
     await page.goto("/annonce/");
     await loaded(page);
     await page.getByLabel("Nom de l'annonce").fill(uniqueName());
-    await page.getByLabel("Système", { exact: true }).selectOption({ label: system.name });
+    await pickSystem(page, system.name);
     await page.getByRole("button", { name: "Brouillon" }).click();
 
     await expect(page.getByText("Ce champ est requis.")).toBeVisible();
@@ -153,7 +153,7 @@ test.describe("as a GM", () => {
       await expectAccessible(page);
 
       await page.getByLabel("Nom de l'annonce").fill(uniqueName());
-      await page.getByLabel("Système", { exact: true }).selectOption({ label: system.name });
+      await pickSystem(page, system.name);
       await typeMarkdown(page, "Description du scénario", "Déjà jouée.");
       await page.getByLabel("Date", { exact: true }).fill("2020-01-01T20:30");
       await page.getByRole("button", { name: "Publier sur Discord" }).click();

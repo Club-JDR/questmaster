@@ -205,8 +205,12 @@ describe("PreferencesPage", () => {
       return [];
     });
     const { wrapper } = await mountAt();
-    await wrapper.find("#player_pref_system").setValue("3");
+    await wrapper.find("#player_pref_system").setValue("cthu");
+    await wrapper.find("#player_pref_system").trigger("keydown", { key: "Enter" });
     expect(wrapper.find("[aria-label='Mes systèmes']").text()).toContain("Cthulhu");
-    expect(wrapper.find("#player_pref_system option[value='3']").exists()).toBe(false);
+    // The field empties, and the system added is no longer offered.
+    expect((wrapper.find("#player_pref_system").element as HTMLInputElement).value).toBe("");
+    await wrapper.find("#player_pref_system").setValue("cthu");
+    expect(wrapper.findAll("#player_pref_system-list [role=option]")).toHaveLength(0);
   });
 });
