@@ -30,10 +30,20 @@ withDefaults(
 const LABEL = "Navigation principale";
 const root = ref<HTMLElement | null>(null);
 
-// Close an open <details> menu when clicking elsewhere.
-function closeMenus(event: MouseEvent): void {
+// Close an open <details> menu on a press elsewhere: pointerdown, as iOS
+// Safari fires no click on what is not clickable (a tap on the page).
+function closeOutside(event: PointerEvent): void {
   root.value?.querySelectorAll<HTMLDetailsElement>("details[open]").forEach((details) => {
     if (!details.contains(event.target as Node)) details.removeAttribute("open");
+  });
+}
+
+// A link followed from a menu closes it, even one that stays on the page
+// (an anchor): no route change to close it then.
+function closeOnLink(event: MouseEvent): void {
+  if (!(event.target as Element | null)?.closest?.("details[open] a")) return;
+  root.value?.querySelectorAll<HTMLDetailsElement>("details[open]").forEach((details) => {
+    details.removeAttribute("open");
   });
 }
 
@@ -46,8 +56,8 @@ function closeOnEscape(event: KeyboardEvent): void {
   details.querySelector<HTMLElement>("summary")?.focus();
 }
 
-onMounted(() => document.addEventListener("click", closeMenus));
-onBeforeUnmount(() => document.removeEventListener("click", closeMenus));
+onMounted(() => document.addEventListener("pointerdown", closeOutside));
+onBeforeUnmount(() => document.removeEventListener("pointerdown", closeOutside));
 </script>
 
 <template>
@@ -62,6 +72,7 @@ onBeforeUnmount(() => document.removeEventListener("click", closeMenus));
       'club-header-nav-end': navPosition === 'end',
     }"
     @keydown="closeOnEscape"
+    @click="closeOnLink"
   >
     <div class="navbar-start">
       <a :id="brandId" class="club-brand" :href="homeUrl" data-tour="nav-brand">
@@ -101,7 +112,9 @@ onBeforeUnmount(() => document.removeEventListener("click", closeMenus));
           </svg>
         </summary>
         <nav :aria-label="`${LABEL} (mobile)`">
-          <ul class="dropdown-content menu w-60 p-2">
+          <ul
+            class="dropdown-content menu w-72 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-6rem)] flex-nowrap overflow-y-auto p-2"
+          >
             <slot name="mobile" />
           </ul>
         </nav>

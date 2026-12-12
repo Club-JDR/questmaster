@@ -16,13 +16,14 @@ const onNews = computed(() => route.path.startsWith("/actualites/"));
   <li><SiteLink to="/actualites/" :current="onNews">Actualités</SiteLink></li>
   <template v-for="item in props.layout.menu" :key="item.path">
     <!-- Sub-menu (disclosure): the sub-pages only; the parent page is reached
-         through the sub-pages' breadcrumb. Wide enough for long labels. -->
+         through the sub-pages' breadcrumb. Wide enough for long labels as a
+         drop-down; nested in the hamburger panel, it wraps within it. -->
     <li v-if="item.children.length">
       <details>
         <summary :class="{ 'club-current': route.path.startsWith(item.path) }">
           {{ item.label }}
         </summary>
-        <ul class="w-max min-w-60 max-w-80 p-2">
+        <ul :class="mobile ? 'whitespace-normal' : 'w-max min-w-60 max-w-80 p-2'">
           <li v-for="child in item.children" :key="child.path">
             <SiteLink :to="child.path" :current="route.path === child.path">
               {{ child.label }}
