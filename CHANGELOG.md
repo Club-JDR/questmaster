@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.0.2](https://github.com/Club-JDR/questmaster/compare/v2.0.1...v2.0.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* **admin:** only a draft offers deletion in the games list, and a refused one says why (INVALID_STATUS) ([#254](https://github.com/Club-JDR/questmaster/issues/254)) ([19b0ecd](https://github.com/Club-JDR/questmaster/commit/19b0ecd7d6f5f9edfe14f8e1e26d837017443a9e))
+* **discord:** a report's embed puts the reporter's role by their mention instead of a lone "Signalé par: Joueur·euse" field ([#250](https://github.com/Club-JDR/questmaster/issues/250)) ([0280812](https://github.com/Club-JDR/questmaster/commit/028081291cfe11b734502ac28a287cb10e9bd544))
+* **discord:** one failed-tasks alert an hour at most, quoting the latest failure ([8e7b302](https://github.com/Club-JDR/questmaster/commit/8e7b3028a8014c706ba23e5ac6a740dbef0203e5))
+* **discord:** the daily access reconcile reports a game whose role was deleted on Discord instead of queuing grants that can only fail (404 Unknown Role) ([5841ce6](https://github.com/Club-JDR/questmaster/commit/5841ce6ccb7712a9300cf441f241509fd164589e))
+* **front:** system fields can be searched again (game form, preferences, admin): words in any order, initials, typos, best matches first ([#249](https://github.com/Club-JDR/questmaster/issues/249)) ([e704d09](https://github.com/Club-JDR/questmaster/commit/e704d0902e15f13f3382ab67e467b9319ab6ede8))
+* **front:** the hamburger menu stays within a phone's screen, and closes on a tap outside (iOS) or a followed link ([6259b8e](https://github.com/Club-JDR/questmaster/commit/6259b8ec6bdc173d457220145eebac701ffe83e9))
+* **site:** open games picking their players stay on the home page past their seats ("Sur sélection") ([c3e6d52](https://github.com/Club-JDR/questmaster/commit/c3e6d5226861e213634abda4c351c867fd1d57f2))
+
 ## [2.0.1](https://github.com/Club-JDR/questmaster/compare/v2.0.0...v2.0.1) (2026-12-10)
 
 
