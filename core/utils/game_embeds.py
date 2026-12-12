@@ -377,19 +377,18 @@ def build_register_embed(game, player=None, **_) -> tuple[dict, str]:
 def alert_context_fields(context: dict) -> list[dict]:
     """The embed fields that put a game-page report in context for the admins.
 
-    The reason is the embed's title, not a field.
+    The reason is the embed's title and the reporter's role sits by their
+    mention in the description, so neither is a field.
 
     Args:
-        context: Optional keys ``role`` (the reporter's role in the game),
-            ``target_id`` and ``target_role`` (the person the report is about),
-            ``session_start`` (aware datetime of the session concerned).
+        context: Optional keys ``target_id`` and ``target_role`` (the person
+            the report is about), ``session_start`` (aware datetime of the
+            session concerned).
 
     Returns:
         The fields, in reading order; none for an empty context.
     """
     fields = []
-    if context.get("role"):
-        fields.append({"name": "Signalé par", "value": context["role"], "inline": True})
     if context.get("target_id"):
         value = f"<@{context['target_id']}> ({context['target_role']})"
         fields.append({"name": "Personne concernée", "value": value, "inline": False})
@@ -418,14 +417,16 @@ def build_alert_embed(
     Returns:
         Tuple of (embed dict, admin channel ID).
     """
+    context = alert_context or {}
     game_url = f"{Settings.QUESTMASTER_BASE_URL}/annonces/{game.slug}"
-    fields = alert_context_fields(alert_context or {})
+    fields = alert_context_fields(context)
+    reporter = f"<@{player}> ({context['role']})" if context.get("role") else f"<@{player}>"
 
     embed = {
-        "title": _alert_title(alert_context or {}),
+        "title": _alert_title(context),
         "color": EMBED_COLOR_RED,
         "description": (
-            f"**Signalement de <@{player}> :**\n{alert_message}\n"
+            f"**Signalement de {reporter} :**\n{alert_message}\n"
             f"**Salon :**\n<#{game.channel}>\n"
             f"**Annonce :**\n{game_url}\n"
         ),

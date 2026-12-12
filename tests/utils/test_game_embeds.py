@@ -660,6 +660,16 @@ class TestBuildAlertEmbed:
             assert "<@player_99>" in embed["description"]
             assert "Bad behavior" in embed["description"]
 
+    def test_reporter_role_sits_by_their_mention_not_in_a_field(self, embed_app):
+        with embed_app.app_context():
+            game = _make_game()
+            context = {"role": "Joueur·euse", "target_id": "t", "target_role": "MJ"}
+            embed, _ = build_alert_embed(
+                game, player="p", alert_message="msg", alert_context=context
+            )
+            assert "**Signalement de <@p> (Joueur·euse) :**" in embed["description"]
+            assert [f["name"] for f in embed["fields"]] == ["Personne concernée"]
+
     def test_description_contains_channel_link(self, embed_app):
         with embed_app.app_context():
             game = _make_game(channel="game_ch_100")
