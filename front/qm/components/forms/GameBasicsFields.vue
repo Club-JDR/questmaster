@@ -3,6 +3,7 @@
 import { computed } from "vue";
 
 import type { Schemas } from "@shared/api/client";
+import SearchableSelect from "@shared/components/SearchableSelect.vue";
 import { hexColor, textColorOn } from "@shared/format";
 
 import type { GameFormValues } from "../../gameForm";
@@ -19,6 +20,7 @@ const values = defineModel<GameFormValues>({ required: true });
 
 const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 
+const systemOptions = computed(() => props.systems.map((system) => ({ value: String(system.id), label: system.name })));
 const isEventGame = computed(() => values.value.kind.startsWith("event-"));
 const typeLocked = computed(() => props.published && isEventGame.value);
 
@@ -80,10 +82,15 @@ function eventStyle(color: number | null | undefined): Record<string, string> {
 
     <div class="flex flex-col gap-1">
       <label for="game_system" :class="LABEL">Système</label>
-      <select id="game_system" v-model="values.system" name="system" class="select select-bordered w-full" required>
-        <option value=""></option>
-        <option v-for="system in systems" :key="system.id" :value="String(system.id)">{{ system.name }}</option>
-      </select>
+      <SearchableSelect
+        v-model="values.system"
+        input-id="game_system"
+        :options="systemOptions"
+        required
+        placeholder="Rechercher un système…"
+        no-match="Aucun système à ce nom"
+        invalid-message="Choisissez un système dans la liste."
+      />
     </div>
 
     <div class="flex flex-col gap-1">

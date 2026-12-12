@@ -8,7 +8,7 @@
  * (`lifeGames`, reset by each seed); what it creates is named `E2E Annonce …`
  * and deleted by the seed. The Discord side of these is in discord.spec.ts.
  */
-import { expect, expectAccessible, inBrowserOf, seed, test, type Page } from "./fixtures";
+import { expect, expectAccessible, inBrowserOf, pickSystem, seed, test, type Page } from "./fixtures";
 
 async function loaded(page: Page): Promise<void> {
   await expect(page.getByRole("status").filter({ hasText: "Chargement" })).toHaveCount(0);
@@ -125,7 +125,7 @@ test.describe("a GM", () => {
     await page.goto("/annonce/");
     await loaded(page);
     await page.getByLabel("Nom de l'annonce").fill(name);
-    await page.getByLabel("Système", { exact: true }).selectOption({ label: system.name });
+    await pickSystem(page, system.name);
     await page.getByText("Description du scénario", { exact: true }).click();
     await page.keyboard.type("Jamais jouée.");
     await page.getByRole("button", { name: "Brouillon" }).click();

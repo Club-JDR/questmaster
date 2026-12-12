@@ -196,3 +196,9 @@ export async function expectAccessible(page: Page): Promise<void> {
 export async function useTheme(page: Page, theme: "light" | "dark"): Promise<void> {
   await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
 }
+
+/** Pick a system in the game form's searchable select: type its name, then click it in the list. */
+export async function pickSystem(page: Page, name: string): Promise<void> {
+  await page.getByLabel("Système", { exact: true }).fill(name);
+  await page.getByRole("option", { name, exact: true }).click();
+}
