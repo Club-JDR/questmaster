@@ -140,13 +140,13 @@ export interface Deletion<T> {
  * @param remove - Deletes the row through the API.
  * @param reload - Reloads the list (its `refresh`: the rows stay while it runs).
  * @param messages - `done` once deleted, `inUse` when the API refuses with
- *     `RESOURCE_IN_USE`, `failed` otherwise.
+ *     `RESOURCE_IN_USE`, `byCode` for other refusals this list words, `failed` otherwise.
  * @returns The busy flag, the outcome and the action.
  */
 export function useDeletion<T>(
   remove: (row: T) => Promise<unknown>,
   reload: () => Promise<unknown>,
-  messages: { done: string; inUse?: string; failed?: string },
+  messages: { done: string; inUse?: string; byCode?: Record<string, string>; failed?: string },
 ): Deletion<T> {
   const { busy, run: runAction } = useAction();
   const status = ref<ActionStatus | null>(null);
@@ -160,7 +160,8 @@ export function useDeletion<T>(
       },
       (error) => {
         const failed = messages.failed ?? "La suppression a échoué.";
-        status.value = { ok: false, message: adminError(error, {}, failed, messages.inUse) };
+        const worded = error instanceof ApiError ? messages.byCode?.[error.code] : undefined;
+        status.value = { ok: false, message: worded ?? adminError(error, {}, failed, messages.inUse) };
       },
     );
   }

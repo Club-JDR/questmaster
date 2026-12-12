@@ -3,7 +3,7 @@
  * Every game, drafts included (`/admin/games/`, admins only), newest first,
  * searched (name, status, type, public, system, VTT, GM, badges awarded) and
  * paginated by the API: the raw editor, an archived game's
- * badges awarded or taken back, and deletion (database only).
+ * badges awarded or taken back, and a draft's deletion (database only).
  */
 import { computed, ref, watch } from "vue";
 
@@ -79,7 +79,11 @@ const outcome = ref<ActionStatus | null>(null);
 const deletion = useDeletion(
   (game: Row) => apiSend("delete", "/games/{slug}/", { slug: game.slug }),
   games.refresh,
-  { done: "Annonce supprimée." },
+  {
+    done: "Annonce supprimée.",
+    // The row was still a draft when the list loaded, not any more.
+    byCode: { INVALID_STATUS: "Seul un brouillon peut être supprimé : une annonce publiée s'archive." },
+  },
 );
 watch(deletion.status, (status) => {
   if (status) outcome.value = status;
@@ -175,7 +179,9 @@ function when(game: Row): string {
               >
                 <i class="ph ph-pencil-simple" aria-hidden="true"></i>
               </RouterLink>
+              <!-- The API deletes only a draft: a published game is archived instead. -->
               <DeleteButton
+                v-if="game.status === 'draft'"
                 :name="game.name"
                 question="Supprimer définitivement cette annonce ?"
                 :busy="deletion.busy.value"
