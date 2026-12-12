@@ -74,6 +74,8 @@ _CHANNEL_EMBEDS = frozenset(
 )
 #: Keyword arguments a ``game_embed`` task may carry to ``send_game_embed``.
 _EMBED_KWARGS = ("player", "start", "end", "old_start", "old_end")
+#: Least time between two alerts about failed tasks (the waiting one counts them all).
+FAILED_ALERT_INTERVAL = timedelta(hours=1)
 #: Characters of a failed task's error quoted in the admins' alert.
 _ALERT_ERROR_LENGTH = 300
 #: Saves a resumable task's progress and commits (``None``: commit the game row only).
@@ -446,7 +448,9 @@ def _alert_failed_tasks(discord: DiscordService, payload: dict) -> None:
     """Post the dead-lettered tasks' count, as of now, to the admins' channel.
 
     One alert waits at a time (see ``_enqueue_failed_alert``): it reports every
-    failure since it was queued, and nothing once an admin has dealt with them.
+    failure since it was queued, quotes the latest one, and says nothing once an
+    admin has dealt with them. ``payload["task_id"]`` (the failure that queued
+    it) is kept for the admin page only.
     """
     from core.services.setting import SettingsService
 
@@ -454,11 +458,12 @@ def _alert_failed_tasks(discord: DiscordService, payload: dict) -> None:
     if not channel_id:
         logger.warning("No admin channel configured; failed Discord tasks alert skipped")
         return
-    count = DiscordTaskRepository().count_by_status().get("failed", 0)
+    repo = DiscordTaskRepository()
+    count = repo.count_by_status().get("failed", 0)
     if not count:
         logger.info("No failed Discord task left; alert skipped")
         return
-    task = db.session.get(DiscordTask, payload["task_id"])
+    task = repo.latest_failed(exclude_type=FAILED_TASKS_ALERT_TASK)
     discord.send_embed(_failed_tasks_embed(count, task), channel_id)
     logger.info(f"Admins alerted about {count} failed Discord task(s)")
 
@@ -818,15 +823,21 @@ class DiscordOutboxService:
         """Queue the admins' alert about a dead letter, in its transaction (no commit).
 
         Skipped when an alert is already waiting (it will count this one too), and
-        for a failed alert itself, so a broken admin channel cannot loop.
+        for a failed alert itself, so a broken admin channel cannot loop. A new
+        alert waits until ``FAILED_ALERT_INTERVAL`` after the last one: a burst
+        of failures makes one message an hour at most.
 
         Args:
             task: Task just dead-lettered.
         """
         if task.task_type == FAILED_TASKS_ALERT_TASK:
             return
-        if not self.repo.has_pending(FAILED_TASKS_ALERT_TASK):
-            self.enqueue(FAILED_TASKS_ALERT_TASK, {"task_id": task.id})
+        if self.repo.has_pending(FAILED_TASKS_ALERT_TASK):
+            return
+        alert = self.enqueue(FAILED_TASKS_ALERT_TASK, {"task_id": task.id})
+        last = self.repo.last_done_at(FAILED_TASKS_ALERT_TASK)
+        if last is not None:
+            alert.next_attempt_at = max(now_utc(), last + FAILED_ALERT_INTERVAL)
 
     # -- Retention + admin ----------------------------------------------------
 
