@@ -40,6 +40,8 @@ class ReconcileReport:
         granted: Access grants enqueued for players missing access.
         extra: Member overwrites on a game channel for someone neither player
             nor GM (reported, never removed: an admin may have added them).
+        missing_role: Games whose role no longer exists on Discord (reported,
+            nothing granted: a grant could only fail).
         errors: Games whose Discord lookup failed (retried on the next run).
         details: One line per finding, for the logs.
     """
@@ -48,6 +50,7 @@ class ReconcileReport:
     skipped: int = 0
     granted: int = 0
     extra: int = 0
+    missing_role: int = 0
     errors: int = 0
     details: list[str] = field(default_factory=list)
 
@@ -74,37 +77,57 @@ class DiscordReconcileService:
         """Check every open/closed game with a channel; enqueue the missing grants.
 
         Games with a pending or failed outbox task are skipped: their Discord
-        state is still in flight, and the outbox owns it. Each game's grants
-        commit on their own, so one Discord failure never loses the others.
+        state is still in flight, and the outbox owns it. A game whose role was
+        deleted on Discord is only reported: granting it would fail. Each game's
+        grants commit on their own, so one Discord failure never loses the others.
 
         Returns:
             What was checked, enqueued and reported.
         """
         report = ReconcileReport()
+        games = self.games.find_live_with_channel()
+        try:
+            roles = {str(r["id"]) for r in self.discord.list_roles()} if games else set()
+        except DiscordAPIError as exc:
+            report.errors += 1
+            logger.warning(f"Reconcile: Discord roles lookup failed, nothing checked: {exc}")
+            return report
         busy = self.tasks.game_ids_with_unfinished_tasks()
-        for game in self.games.find_live_with_channel():
+        for game in games:
             if game.id in busy:
                 report.skipped += 1
-                continue
-            try:
-                missing, extra = self._compare(game)
-            except DiscordAPIError as exc:
-                db.session.rollback()
-                report.errors += 1
-                logger.warning(f"Reconcile: Discord lookup failed for game {game.id}: {exc}")
-                continue
-            report.checked += 1
-            for user_id in missing:
-                self.outbox.enqueue_grant_access(game, user_id)
-                report.details.append(f"game {game.id}: access re-granted to {user_id}")
-            for user_id in extra:
-                report.details.append(f"game {game.id}: overwrite for non-player {user_id}")
-            report.granted += len(missing)
-            report.extra += len(extra)
-            db.session.commit()
+            elif game.role and game.role not in roles:
+                report.missing_role += 1
+                report.details.append(f"game {game.id}: role {game.role} no longer on Discord")
+            else:
+                self._reconcile_game(game, report)
         for line in report.details:
             logger.warning(f"Reconcile: {line}")
         return report
+
+    def _reconcile_game(self, game: Game, report: ReconcileReport) -> None:
+        """Compare one game with Discord, enqueue its missing grants and commit them.
+
+        Args:
+            game: Open or closed game with a channel (and an existing role, if any).
+            report: Run report, updated in place.
+        """
+        try:
+            missing, extra = self._compare(game)
+        except DiscordAPIError as exc:
+            db.session.rollback()
+            report.errors += 1
+            logger.warning(f"Reconcile: Discord lookup failed for game {game.id}: {exc}")
+            return
+        report.checked += 1
+        for user_id in missing:
+            self.outbox.enqueue_grant_access(game, user_id)
+            report.details.append(f"game {game.id}: access re-granted to {user_id}")
+        for user_id in extra:
+            report.details.append(f"game {game.id}: overwrite for non-player {user_id}")
+        report.granted += len(missing)
+        report.extra += len(extra)
+        db.session.commit()
 
     def _compare(self, game: Game) -> tuple[list[str], list[str]]:
         """Find the players lacking access, and the member overwrites nobody explains.

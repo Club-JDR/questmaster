@@ -171,7 +171,7 @@ sequenceDiagram
   page: `pending`, `failed` (the GM may retry) or `done`.
 - Admins follow, retry or cancel tasks on the **Tâches Discord** page
   ([Admin Panel](../admin.md#discord-tasks)), and a dead letter queues an alert to the admin
-  channel (`alert_failed_tasks`, one waiting at a time); a daily job
+  channel (`alert_failed_tasks`, one waiting at a time, one an hour at most); a daily job
   (`DiscordReconcileService`) re-grants the channel access Discord lost track of.
 - Reads (a member's roles, a profile) and messages a person wrote (an admin's message, an alert)
   still call Discord inline. Tests run the queue with `service.outbox.drain()` and then assert the

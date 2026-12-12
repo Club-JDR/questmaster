@@ -17,6 +17,7 @@ def reconcile(mock_discord):
     """
     mock_discord.get_user.return_value = {"roles": []}
     mock_discord.get_channel.return_value = {"permission_overwrites": []}
+    mock_discord.list_roles.return_value = [{"id": "role_123"}]
     return DiscordReconcileService(discord_service=mock_discord)
 
 
@@ -97,6 +98,28 @@ class TestRoleMode:
 
         assert report.errors >= 1
         assert _grants(role_game) == []
+
+    def test_role_deleted_on_discord_is_reported_not_granted(
+        self, db_session, reconcile, mock_discord, role_game
+    ):
+        mock_discord.list_roles.return_value = [{"id": "other_role"}]
+
+        report = reconcile.reconcile_game_access()
+
+        assert report.missing_role >= 1
+        assert f"game {role_game.id}: role role_123 no longer on Discord" in report.details
+        assert _grants(role_game) == []
+
+    def test_roles_lookup_failure_checks_nothing(
+        self, db_session, reconcile, mock_discord, role_game
+    ):
+        mock_discord.list_roles.side_effect = DiscordAPIError("Bad gateway", 502)
+
+        report = reconcile.reconcile_game_access()
+
+        assert (report.errors, report.checked) == (1, 0)
+        assert _grants(role_game) == []
+        mock_discord.get_user.assert_not_called()
 
 
 class TestDirectMode:
