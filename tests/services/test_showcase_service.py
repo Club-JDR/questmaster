@@ -64,6 +64,17 @@ def test_list_upcoming_games_leaves_out_full_games(db_session):
     assert full.id not in ids
 
 
+def test_list_upcoming_games_keeps_a_full_game_picking_its_players(db_session):
+    soon = datetime.now() + timedelta(days=2)
+    picking = GameFactory(db_session, status="open", date=soon, party_size=1, party_selection=True)
+    picking.players.extend([UserFactory(db_session), UserFactory(db_session)])
+    db_session.flush()
+
+    ids = [g.id for g in ShowcaseService().list_upcoming_games(limit=1000)]
+
+    assert picking.id in ids
+
+
 def test_list_upcoming_games_respects_limit(db_session):
     soon = datetime.now() + timedelta(days=3)
     for _ in range(3):

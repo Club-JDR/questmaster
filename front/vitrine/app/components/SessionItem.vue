@@ -27,7 +27,12 @@ defineProps<{ session: Site["PublicSession"]; href: string }>();
         session.type === "campaign" ? "Campagne" : "One-shot"
       }}</span>
       <span>{{
-        placesLabel(session.party_size, session.player_count, session.status === "closed")
+        placesLabel(
+          session.party_size,
+          session.player_count,
+          session.status === "closed",
+          session.party_selection,
+        )
       }}</span>
     </span>
   </li>

@@ -160,6 +160,7 @@ def _game_json(game: Game) -> dict:
         "gm": game.gm.name,
         "party_size": game.party_size,
         "player_count": len(game.players),
+        "party_selection": game.party_selection,
     }
 
 
@@ -177,6 +178,7 @@ def _session_json(session: GameSession) -> dict:
         "gm": game.gm.name,
         "party_size": game.party_size,
         "player_count": len(game.players),
+        "party_selection": game.party_selection,
     }
 
 
