@@ -12,4 +12,10 @@ describe("placesLabel", () => {
     expect(placesLabel(3, 3)).toBe("Complet");
     expect(placesLabel(5, 1, true)).toBe("Inscriptions closes");
   });
+
+  it("keeps a game picking its players open past its seats", () => {
+    expect(placesLabel(4, 6, false, true)).toBe("Sur sélection · 6 inscrit·es pour 4 places");
+    expect(placesLabel(5, 3, false, true)).toBe("2 places sur 5 · sur sélection");
+    expect(placesLabel(4, 6, true, true)).toBe("Inscriptions closes");
+  });
 });

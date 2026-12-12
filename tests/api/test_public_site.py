@@ -169,6 +169,7 @@ class TestHome:
                 "gm": game.gm.name,
                 "party_size": 5,
                 "player_count": 0,
+                "party_selection": False,
             }
         ]
         assert data["sessions"] == [
@@ -183,6 +184,7 @@ class TestHome:
                 "gm": game.gm.name,
                 "party_size": 5,
                 "player_count": 0,
+                "party_selection": False,
             }
         ]
         assert post.slug in [p["slug"] for p in data["posts"]]

@@ -32,6 +32,7 @@ const GAME = {
   gm: "notsag",
   party_size: 5,
   player_count: 3,
+  party_selection: false,
 };
 
 describe("an open game's card", () => {
@@ -54,6 +55,14 @@ describe("an open game's card", () => {
 
     expect(card.find(".format").text()).toBe("One-shot");
     expect(card.find(".jauge").exists()).toBe(false);
+  });
+
+  it("stays open past its seats while the GM picks the players", () => {
+    const game = { ...GAME, party_size: 4, player_count: 6, party_selection: true };
+    const card = mount(GameItem, { props: { game, href: "/" }, global });
+
+    expect(card.find(".places").text()).toContain("Sur sélection · 6 inscrit·es pour 4 places");
+    expect(card.findAll(".jauge i.prise")).toHaveLength(4);
   });
 });
 

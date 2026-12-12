@@ -11441,7 +11441,8 @@ export interface components {
          *       "system": "L'Appel de Cthulhu",
          *       "gm": "notsag",
          *       "party_size": 5,
-         *       "player_count": 3
+         *       "player_count": 3,
+         *       "party_selection": false
          *     }
          */
         PublicGame: {
@@ -11457,7 +11458,10 @@ export interface components {
             /** @description The GM's display name */
             gm: string;
             party_size: number;
+            /** @description Registered players (applicants while the game picks its players) */
             player_count: number;
+            /** @description The GM picks the players among the applicants (their count may exceed party_size) */
+            party_selection: boolean;
         };
         /**
          * @description A game's next session, advertised on the home page (one per game)
@@ -11471,7 +11475,8 @@ export interface components {
          *       "system": "L'Appel de Cthulhu",
          *       "gm": "notsag",
          *       "party_size": 5,
-         *       "player_count": 3
+         *       "player_count": 3,
+         *       "party_selection": false
          *     }
          */
         PublicSession: {
@@ -11495,7 +11500,10 @@ export interface components {
             /** @description The GM's display name */
             gm: string;
             party_size: number;
+            /** @description Registered players (applicants while the game picks its players) */
             player_count: number;
+            /** @description The GM picks the players among the applicants (their count may exceed party_size) */
+            party_selection: boolean;
         };
         /**
          * @example {
