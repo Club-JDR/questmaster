@@ -314,7 +314,8 @@ def reconcile_game_access(app):
             return
         app.logger.info(
             f"[Scheduler] Reconciled {report.checked} game(s): {report.granted} grant(s) "
-            f"queued, {report.extra} unexplained overwrite(s), {report.skipped} skipped, "
+            f"queued, {report.extra} unexplained overwrite(s), "
+            f"{report.missing_role} role(s) gone from Discord, {report.skipped} skipped, "
             f"{report.errors} error(s)"
         )
 
