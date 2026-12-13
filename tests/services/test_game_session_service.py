@@ -4,12 +4,11 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from config.constants import HUMAN_TIMEFORMAT
 from core.exceptions import SessionConflictError, ValidationError
 from core.models import GameSession
 from core.repositories.discord_task import DiscordTaskRepository
 from core.services.game_session import GameSessionService, SessionChange
-from core.utils.timezone import format_local
+from core.utils.timezone import format_human
 
 
 class TestGameSessionService:
@@ -254,7 +253,7 @@ class TestQueueReminders:
         assert [(t.task_type, t.payload["embed_type"]) for t in tasks] == [
             ("game_embed", "session-reminder")
         ]
-        assert tasks[0].payload["start"] == format_local(session.start, HUMAN_TIMEFORMAT)
+        assert tasks[0].payload["start"] == format_human(session.start)
 
     def test_reminder_not_queued_twice(self, db_session, sample_game):
         service = GameSessionService()
@@ -306,8 +305,8 @@ class TestSessionNotifications:
             "del-session",
         ]
         edit = tasks[1].payload
-        assert edit["old_start"] == format_local(start, HUMAN_TIMEFORMAT)
-        assert edit["start"] == format_local(start + timedelta(hours=1), HUMAN_TIMEFORMAT)
+        assert edit["old_start"] == format_human(start)
+        assert edit["start"] == format_human(start + timedelta(hours=1))
 
     def test_rejected_session_enqueues_nothing(self, db_session, sample_game):
         sample_game.status = "open"
@@ -363,7 +362,7 @@ class TestSessionEventLog:
         events = self._events(db_session, sample_game)
         assert [e.action for e in events] == ["create-session", "edit-session", "delete-session"]
         assert {e.user_id for e in events} == {regular_user.id}
-        assert format_local(start, HUMAN_TIMEFORMAT) in events[0].description
+        assert format_human(start) in events[0].description
         assert "remplacée par" in events[1].description
 
     def test_system_changes_are_not_logged(self, db_session, sample_game):

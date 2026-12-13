@@ -15,6 +15,8 @@ use :func:`now_utc` instead, so aware and naive values are never mixed.
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
+from core.utils.dates import JOURS_DISCORD, strftime_fr
+
 APP_TIMEZONE = ZoneInfo("Europe/Paris")
 
 
@@ -68,9 +70,10 @@ def to_local(value: datetime) -> datetime:
 def format_local(value: datetime, fmt: str) -> str:
     """Format a datetime as Europe/Paris wall-clock text.
 
-    Shorthand for ``to_local(value).strftime(fmt)`` — the usual way to render
-    an aware ``Game.date``/``GameSession.start``/``end`` value for users,
-    Discord embeds, or event logs.
+    Shorthand for ``strftime_fr(to_local(value), fmt)`` — the usual way to
+    render an aware ``Game.date``/``GameSession.start``/``end`` value for
+    users, Discord embeds, or event logs. Day and month names are French
+    whatever the process locale (Python never applies ``LC_ALL`` by itself).
 
     Args:
         value: Datetime to format (see :func:`to_local` for tz handling).
@@ -79,7 +82,23 @@ def format_local(value: datetime, fmt: str) -> str:
     Returns:
         Formatted string in Europe/Paris local time.
     """
-    return to_local(value).strftime(fmt)
+    return strftime_fr(to_local(value), fmt)
+
+
+def format_human(value: datetime) -> str:
+    """Format a game or session time for Discord, e.g. ``Sam 19/12 - 14h00``.
+
+    Europe/Paris wall clock, with the capitalised French short day the
+    Discord messages have always shown.
+
+    Args:
+        value: Datetime to format (see :func:`to_local` for tz handling).
+
+    Returns:
+        The day, date and time as Discord messages show them.
+    """
+    local = to_local(value)
+    return f"{JOURS_DISCORD[local.weekday()]} {local.strftime('%d/%m - %Hh%M')}"
 
 
 def parse_wall_clock_datetime(raw: str) -> datetime:

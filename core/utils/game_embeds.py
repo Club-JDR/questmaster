@@ -19,12 +19,11 @@ from config.constants import (
     EMBED_COLOR_GREEN,
     EMBED_COLOR_RED,
     EMBED_COLOR_YELLOW,
-    HUMAN_TIMEFORMAT,
     SESSION_REMINDER_HORIZON_HOURS,
 )
 from config.settings import Settings
 from core.models import Game
-from core.utils.timezone import format_local
+from core.utils.timezone import format_human
 
 
 @dataclass(frozen=True)
@@ -140,7 +139,7 @@ def _build_embed_fields(game, session_type: str, restriction_msg: str) -> list:
         {"name": "MJ", "value": game.gm.name, "inline": True},
         {"name": "Système", "value": game.system.name, "inline": True},
         {"name": "Type de session", "value": session_type, "inline": True},
-        {"name": "Date", "value": format_local(game.date, HUMAN_TIMEFORMAT), "inline": True},
+        {"name": "Date", "value": format_human(game.date), "inline": True},
         {"name": "Durée", "value": game.length, "inline": True},
         {"name": "Avertissement", "value": restriction_msg},
     ]

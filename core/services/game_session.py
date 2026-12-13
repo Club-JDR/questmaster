@@ -12,7 +12,6 @@ from config.constants import (
     EVENT_ACTION_CREATE_SESSION,
     EVENT_ACTION_DELETE_SESSION,
     EVENT_ACTION_EDIT_SESSION,
-    HUMAN_TIMEFORMAT,
     MAX_SESSION_DURATION_HOURS,
     SESSION_REMINDER_HORIZON_HOURS,
 )
@@ -22,7 +21,7 @@ from core.models import GameSession
 from core.repositories.game_session import GameSessionRepository
 from core.utils.logger import log_game_event
 from core.utils.scheduling import intervals_overlap
-from core.utils.timezone import format_local, now_utc, to_utc
+from core.utils.timezone import format_human, now_utc, to_utc
 
 if TYPE_CHECKING:
     from core.models import Game
@@ -391,4 +390,4 @@ class GameSessionService:
 
 def _human(value: datetime) -> str:
     """Format a session time for a Discord embed (local wall clock)."""
-    return format_local(value, HUMAN_TIMEFORMAT)
+    return format_human(value)
