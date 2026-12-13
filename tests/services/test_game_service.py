@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import Mock, patch
 
 import pytest
+from sqlalchemy import text
 
 from config.constants import (
     BADGE_OS_GM_ID,
@@ -1150,6 +1151,32 @@ class TestGameService:
         assert event is not None
         assert "retirés" in event.description
         assert event.user_id == admin_user.id
+
+    def test_revoke_trophies_database_error_keeps_the_session_usable(
+        self, db_session, sample_game, admin_user
+    ):
+        """A revoke that fails in the database is rolled back, so the game's commit still goes through."""
+
+        def failing_decrement(**_kwargs):
+            db_session.execute(text("SELECT 1/0"))  # aborts the transaction
+
+        mock_trophy_service = Mock()
+        mock_trophy_service.decrement_user_trophy.side_effect = failing_decrement
+        service = GameService(trophy_service=mock_trophy_service)
+        sample_game.status = "archived"
+        sample_game.trophies_awarded = True
+        db_session.commit()
+
+        game = service.revoke_trophies(sample_game.id, user_id=admin_user.id)
+
+        assert game.trophies_awarded is False
+        mock_trophy_service.decrement_user_trophy.assert_called()
+        assert (
+            db_session.query(GameEvent)
+            .filter_by(game_id=sample_game.id, action="edit", user_id=admin_user.id)
+            .count()
+            == 1
+        )
 
     def test_revoke_trophies_not_archived_raises(self, db_session, sample_game, game_service):
         """Trophies can't be manually revoked before the game is archived."""

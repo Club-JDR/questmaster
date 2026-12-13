@@ -1267,7 +1267,9 @@ class GameService:
 
         Missing associations (e.g. a player who never actually received the
         trophy because ``_award_game_trophies`` failed for them) are skipped
-        rather than aborting the rest of the revocation.
+        rather than aborting the rest of the revocation. Each revoke commits on
+        its own, so a failed one is rolled back (like ``_award_game_trophies``):
+        the session stays usable for the caller's commit and its event.
 
         Args:
             game: Game instance.
@@ -1278,7 +1280,10 @@ class GameService:
             except NotFoundError:
                 logger.debug(f"User {user_id} had no trophy {trophy_id} to revoke")
             except Exception:
-                logger.exception(f"Failed to revoke trophies for game {game.id}")
+                db.session.rollback()
+                logger.exception(
+                    f"Failed to revoke trophy {trophy_id} from user {user_id} for game {game.id}"
+                )
 
     def _enqueue_discord_cleanup(self, game: Game) -> None:
         """Enqueue the deletion of an archived game's channel, role and announcement.
