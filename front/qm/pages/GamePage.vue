@@ -452,6 +452,7 @@ async function sendAlert(body: Schemas["GameAlert"]): Promise<void> {
       errorIn: dialogError,
       overrides: {
         VALIDATION_ERROR: "Le signalement est incomplet : vérifiez la personne, la session et le message.",
+        VIEWING_AS: "Un signalement ne se fait pas au nom d'un membre en l'incarnant.",
       },
     },
   );
@@ -488,6 +489,7 @@ function notifyError(error: unknown): string {
   }
   return actionError(error, "Une erreur est survenue lors de la notification.", {
     VALIDATION_ERROR: "Le message de notification est vide.",
+    VIEWING_AS: "Les joueur·euses ne se notifient pas au nom d'un·e MJ en l'incarnant.",
   });
 }
 

@@ -5565,6 +5565,7 @@ paths:
         made, not by whom nor about whom. An empty message, an unknown reason, a
         person neither the GM nor a player (or the reporter, `field: target_id`)
         or a session not the game's (`field: session_id`) is `VALIDATION_ERROR`.
+        Refused while an admin views the site as the member (403 `VIEWING_AS`).
       tags: [Games]
       parameters:
         - $ref: "#/components/parameters/Slug"
@@ -5594,7 +5595,8 @@ paths:
       description: >-
         Mentions the players. `VALIDATION_ERROR` with `field: channel` when the game
         has no channel, `MESSAGE_TOO_LONG` (with `details.overflow`) once the
-        mentions are added.
+        mentions are added. Refused while an admin views the site as the member
+        (403 `VIEWING_AS`).
       tags: [Games]
       parameters:
         - $ref: "#/components/parameters/Slug"
