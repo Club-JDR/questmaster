@@ -13,11 +13,18 @@ from core.exceptions import ValidationError
 from core.models import DiscordTask
 from core.services.discord_outbox import GM_SETUP_RETRY_COOLDOWN
 from core.utils.timezone import now_utc
+from tests.api.conftest import make_jwt_token
 from tests.constants import TEST_ADMIN_USER_ID, TEST_GM_USER_ID, TEST_REGULAR_USER_ID
 from tests.factories import GameEventFactory, GameFactory, GameSessionFactory, UserFactory
 
 FAR_FUTURE = datetime(2031, 3, 1, 20, 0)
 PAGE = "/api/v1/games/{}/page/"
+
+
+def _viewing_as(app, member_id: str, admin) -> dict:
+    """Headers of an admin's view-as session as ``member_id``."""
+    token = make_jwt_token(app, member_id, act={"sub": admin.id, "name": admin.name})
+    return {"Authorization": f"Bearer {token}"}
 
 
 @pytest.fixture
@@ -233,6 +240,20 @@ class TestAlert:
         assert response.status_code == 400
         mock_discord.send_game_embed.assert_not_called()
 
+    @patch("qm.api.game_page.game_service.discord")
+    def test_refused_while_viewing_as_the_member(
+        self, mock_discord, test_app, api_client, admin_user, with_player
+    ):
+        response = api_client.post(
+            f"/api/v1/games/{with_player.slug}/alert/",
+            json={"message": "Souci"},
+            headers=_viewing_as(test_app, TEST_REGULAR_USER_ID, admin_user),
+        )
+
+        assert (response.status_code, response.get_json()["code"]) == (403, "VIEWING_AS")
+        mock_discord.send_game_embed.assert_not_called()
+        assert with_player.events == []
+
 
 class TestNotify:
     @patch("qm.api.game_page.game_service.notify_players")
@@ -260,6 +281,19 @@ class TestNotify:
         body = response.get_json()
         assert body["code"] == "MESSAGE_TOO_LONG"
         assert body["details"]["overflow"] == 12
+
+    @patch("qm.api.game_page.game_service.notify_players")
+    def test_refused_while_viewing_as_the_gm(
+        self, mock_notify, test_app, api_client, admin_user, gm_user, game
+    ):
+        response = api_client.post(
+            f"/api/v1/games/{game.slug}/notify/",
+            json={"message": "Ce soir !"},
+            headers=_viewing_as(test_app, TEST_GM_USER_ID, admin_user),
+        )
+
+        assert (response.status_code, response.get_json()["code"]) == (403, "VIEWING_AS")
+        mock_notify.assert_not_called()
 
     def test_players_cannot_notify(self, api_client, auth_headers_user, with_player):
         response = api_client.post(

@@ -1315,7 +1315,7 @@ export interface paths {
         put?: never;
         /**
          * Report a problem to the admins (GM, admins and players of the game)
-         * @description Posted to the admins on Discord, with the reporter's role in the game and what the report is about; the game's activity records that a report was made, not by whom nor about whom. An empty message, an unknown reason, a person neither the GM nor a player (or the reporter, `field: target_id`) or a session not the game's (`field: session_id`) is `VALIDATION_ERROR`.
+         * @description Posted to the admins on Discord, with the reporter's role in the game and what the report is about; the game's activity records that a report was made, not by whom nor about whom. An empty message, an unknown reason, a person neither the GM nor a player (or the reporter, `field: target_id`) or a session not the game's (`field: session_id`) is `VALIDATION_ERROR`. Refused while an admin views the site as the member (403 `VIEWING_AS`).
          */
         post: {
             parameters: {
@@ -1369,7 +1369,7 @@ export interface paths {
         put?: never;
         /**
          * Notify the players in the game channel (GM of the game or admin)
-         * @description Mentions the players. `VALIDATION_ERROR` with `field: channel` when the game has no channel, `MESSAGE_TOO_LONG` (with `details.overflow`) once the mentions are added.
+         * @description Mentions the players. `VALIDATION_ERROR` with `field: channel` when the game has no channel, `MESSAGE_TOO_LONG` (with `details.overflow`) once the mentions are added. Refused while an admin views the site as the member (403 `VIEWING_AS`).
          */
         post: {
             parameters: {

@@ -22,7 +22,12 @@ from qm.api.access import (
     ensure_game_visible,
     is_game_participant,
 )
-from qm.api.auth import api_login_optional, api_login_required, load_current_user
+from qm.api.auth import (
+    api_login_optional,
+    api_login_required,
+    load_current_user,
+    not_while_viewing_as,
+)
 from qm.api.games import game_detail, without_discord_ids
 from qm.api.schemas import alert_schema, carry_over_schema, game_message_schema, load_json_body
 
@@ -118,6 +123,7 @@ def get_game_page(slug):
 
 @game_page_bp.route("/games/<slug>/alert/", methods=["POST"])
 @api_login_required
+@not_while_viewing_as
 def send_alert(slug):
     """Report a problem on a game to the admins (GM, admins and players).
 
@@ -132,7 +138,8 @@ def send_alert(slug):
         Empty body, HTTP 204.
 
     Raises:
-        UnauthorizedError: If the caller does not take part in the game.
+        UnauthorizedError: If the caller does not take part in the game, or
+            ``VIEWING_AS`` in an admin's view-as session.
         ValidationError: Empty message, unknown reason, or a person or session
             not the game's (``field: target_id`` / ``session_id``).
         DiscordAPIError: The report could not be posted (502).
@@ -147,6 +154,7 @@ def send_alert(slug):
 
 @game_page_bp.route("/games/<slug>/notify/", methods=["POST"])
 @api_login_required
+@not_while_viewing_as
 def notify_players(slug):
     """Post the GM's message in the game channel, mentioning its players.
 
@@ -159,7 +167,8 @@ def notify_players(slug):
         Empty body, HTTP 204.
 
     Raises:
-        UnauthorizedError: If the caller is neither the GM nor an admin.
+        UnauthorizedError: If the caller is neither the GM nor an admin, or
+            ``VIEWING_AS`` in an admin's view-as session.
         ValidationError: Empty message, no channel (``field: channel``) or
             ``MESSAGE_TOO_LONG`` once the mentions are added (``details.overflow``).
         DiscordAPIError: The message could not be posted (502).
