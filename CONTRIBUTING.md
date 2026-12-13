@@ -194,7 +194,7 @@ Every pull request is checked by the CI pipeline which runs:
 - **Live Discord tests** — the `integration` tests, on the real Discord test server. Non-blocking: nothing waits for them.
 - **E2E tests** — after the tests job, Playwright runs against the images it built (`docker-compose.e2e.yml`, no secrets needed). Releases and image pushes wait for it.
 
-On merge to `main`, [release-please](https://github.com/googleapis/release-please) creates or updates a release PR. Merging that PR creates a GitHub release and a version tag automatically, the CI also pushes the Docker images (`questmaster`, `questmaster-front`, `club-jdr-site`) to GHCR.
+On merge to `main`, [release-please](https://github.com/googleapis/release-please) creates or updates a release PR. It bumps the version in `pyproject.toml` and `uv.lock` (`release-please-config.json`, `.release-please-manifest.json`). Merging that PR creates a GitHub release and a version tag automatically, the CI also pushes the Docker images (`questmaster`, `questmaster-front`, `club-jdr-site`) to GHCR.
 
 Dependencies are kept up to date by [Renovate](https://docs.renovatebot.com/), which opens PRs for new versions of Python packages, Docker base images, and GitHub Actions.
 

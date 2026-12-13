@@ -522,4 +522,6 @@ jobs:
         id: release-please
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          release-type: python
+          # release-please-config.json: also bumps the project's version in uv.lock.
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
