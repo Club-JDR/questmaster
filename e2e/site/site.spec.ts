@@ -149,6 +149,14 @@ test("SEO files", async ({ request }) => {
   expect(await sitemap.text()).toContain("<loc>");
 });
 
+// UptimeRobot and crawlers ask with HEAD: a `.get.ts` route answered it with a 404.
+test("server routes answer HEAD as GET, and refuse other methods", async ({ request }) => {
+  for (const path of ["/healthz", "/robots.txt", "/sitemap.xml"]) {
+    expect((await request.head(path)).status(), path).toBe(200);
+  }
+  expect((await request.post("/healthz")).status()).toBe(405);
+});
+
 // Opt-in (SITE_SWEEP=1): every indexable page, e.g. before switching the site
 // over or after a content import.
 test.describe("every page of the sitemap", () => {

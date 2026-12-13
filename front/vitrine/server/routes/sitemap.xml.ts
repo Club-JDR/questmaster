@@ -15,6 +15,7 @@ function escapeXml(value: string): string {
 }
 
 export default defineEventHandler(async (event) => {
+  assertMethod(event, "GET", true); // HEAD too: crawlers and checkers ask with it
   const { apiBase, public: config } = useRuntimeConfig(event);
   const { items } = await $fetch<{ items: SitemapEntry[] }>(joinURL(apiBase, "/public/sitemap/"));
   const site = config.siteUrl;
