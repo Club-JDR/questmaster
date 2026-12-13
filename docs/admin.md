@@ -326,7 +326,8 @@ is re-read, the membership becomes **refunded** and the role is taken back.
 
 - **Formules par saison:** each season's tier, open or closed. The **eye** previews the joining
   steps as a member sees them (nothing is paid). With `membership.manage`, the **pencil** edits
-  its text and rules link, **copy** prefills next season with the same name, price, text and
+  its text, rules link and the public site's « Adhérez » text (its home page; the site's
+  pages are refreshed within seconds), **copy** prefills next season with the same name, price, text and
   link, and the **padlock** closes or reopens it. **Ouvrir la saison** creates a tier.
 - **Adhérent·es:** a season's memberships, filtered by status, with how each was paid.
   With `membership.manage`:

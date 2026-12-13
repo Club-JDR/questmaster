@@ -31,6 +31,16 @@ read-only) lets the site serve it (`server/routes/media/`, WebP and PDF only).
 - Types are the OpenAPI schemas (`front/shared/api/schema.d.ts`): an API change that breaks a
   page fails `npm run site:typecheck`.
 
+## Page cache
+
+Pages are cached by Nitro (`swr: 60` in `routeRules`, an in-memory LRU of 32 MB): served from
+the cache, refreshed in the background after a minute. Errors, previews, `/_api/`, `/media/`
+and the probe are never cached. QuestMaster keeps a version of the site's pages
+(`/api/v1/public/cache-version/`, `no-store`), changed by a content edit, a membership tier
+change or the admin cache panel. `server/plugins/page-cache-version.ts` reads it before
+answering a page, at most every 5 s (1 s timeout), and drops every cached page when it moved
+(`server/utils/pageCacheVersion.ts`). An unreachable API keeps the pages as they are.
+
 ## Pages and head
 
 - `app/pages/`: `index`, `actualites/` (12 a page, `?page=`: own canonical, `prev`/`next`),

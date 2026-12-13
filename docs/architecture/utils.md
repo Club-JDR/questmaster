@@ -16,7 +16,7 @@ The utils layer lives in `core/utils/` and provides **helper functions** shared 
 | `redis_client` | `cache_redis(config)`: the process's client of the cache's Redis server (short timeouts), for the code that talks to Redis directly (rate limits, live updates, redirect hits, profile queue); `REDIS_ERRORS`, what "Redis out of reach" raises |
 | `scheduling` | Time-window overlap checks |
 | `stats_period` | Statistics periods (`month`, `year`, `all`): `validate_period` for user input, `resolve_period` to the Europe/Paris calendar window and chart granularity |
-| `timezone` | The UTC ↔ Europe/Paris boundary (`to_utc`, `to_local`, wall-clock parsing) |
+| `timezone` | The UTC ↔ Europe/Paris boundary (`to_utc`, `to_local`, wall-clock parsing); `format_local` (Paris time, French names), `format_human` (Discord's « Sam 19/12 - 14h00 ») |
 | `discord_components` | Validate and build Discord link buttons |
 | `discord_invite` | Discord invite codes and links (`parse_invite_code`, `invite_url`) |
 

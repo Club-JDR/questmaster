@@ -17,7 +17,7 @@ Repositories:
 | `ChannelRepository` | [`Channel`](models.md#core.models.Channel) | Discord category management and size tracking |
 | `GameRepository` | [`Game`](models.md#core.models.Game) | Game queries with filtering, search, pagination, and eager loading |
 | `GameEventRepository` | [`GameEvent`](models.md#core.models.GameEvent) | Game audit log entry creation |
-| `GameSessionRepository` | [`GameSession`](models.md#core.models.GameSession) | Session date range queries and conflict detection |
+| `GameSessionRepository` | [`GameSession`](models.md#core.models.GameSession) | Session date range queries and conflict detection, reminders due, each published game's next session (`find_next_per_game`, the site's home page) |
 | `GameViewerRepository` | [`GameViewer`](models.md#core.models.GameViewer) | Spectator follow-record lookups (by composite key) |
 | `SpecialEventRepository` | [`SpecialEvent`](models.md#core.models.SpecialEvent) | Themed event retrieval with active/inactive filtering |
 | `SystemRepository` | [`System`](models.md#core.models.System) | RPG system lookups, incl. GM run-history derived from game data |
@@ -27,7 +27,7 @@ Repositories:
 | `VttRepository` | [`Vtt`](models.md#core.models.Vtt) | Virtual tabletop platform lookups |
 | `SettingRepository` | [`AppSetting`](models.md#core.models.AppSetting) | Runtime config override storage and lookups |
 | `DiscordMessageRepository` | [`DiscordMessage`](models.md#core.models.DiscordMessage) | Admin-sent Discord message queries (search + pagination) |
-| `DiscordTaskRepository` | [`DiscordTask`](models.md#core.models.DiscordTask) | Outbox queries: claim the next due task (`FOR UPDATE SKIP LOCKED`, per-game FIFO), admin list by status, retention pruning |
+| `DiscordTaskRepository` | [`DiscordTask`](models.md#core.models.DiscordTask) | Outbox queries: claim the next due task (`FOR UPDATE SKIP LOCKED`, per-game FIFO), admin list by status, retention pruning, the failed-tasks alert's throttle (`has_pending`, `last_done_at`, `latest_failed`) |
 | `PermissionGrantRepository` | [`PermissionGrant`](models.md#core.models.PermissionGrant) | RBAC grant lookups and subject (role/user) resolution |
 | `ApiRefreshTokenRepository` | [`ApiRefreshToken`](models.md#core.models.ApiRefreshToken) | Refresh-token lookup by hash (row-locked for rotation), revocation per family or per user, retention pruning |
 | `AppLogRepository` | [`AppLog`](models.md#core.models.AppLog) | Application log queries (paginated/filtered, newest-first) and retention pruning |
