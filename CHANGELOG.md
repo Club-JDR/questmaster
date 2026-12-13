@@ -1,5 +1,28 @@
 # Changelog
 
+## [2.0.2](https://github.com/Club-JDR/questmaster/compare/v2.0.1...v2.0.2) (2026-12-13)
+
+
+### Bug Fixes
+
+* **admin:** only a draft offers deletion in the games list, and a refused one says why (INVALID_STATUS) ([#254](https://github.com/Club-JDR/questmaster/issues/254)) ([19b0ecd](https://github.com/Club-JDR/questmaster/commit/19b0ecd7d6f5f9edfe14f8e1e26d837017443a9e))
+* **discord:** a report's embed puts the reporter's role by their mention instead of a lone "Signalé par: Joueur·euse" field ([#250](https://github.com/Club-JDR/questmaster/issues/250)) ([0280812](https://github.com/Club-JDR/questmaster/commit/028081291cfe11b734502ac28a287cb10e9bd544))
+* **discord:** French days in Discord messages again ("Sam 19/12 - 14h00") ([#257](https://github.com/Club-JDR/questmaster/issues/257)) ([9fb29ea](https://github.com/Club-JDR/questmaster/commit/9fb29ea2ce80c9d627aac6596dbc01c1912a582f))
+* **discord:** one failed-tasks alert an hour at most, quoting the latest failure ([8e7b302](https://github.com/Club-JDR/questmaster/commit/8e7b3028a8014c706ba23e5ac6a740dbef0203e5))
+* **discord:** the daily access reconcile reports a game whose role was deleted on Discord instead of queuing grants that can only fail (404 Unknown Role) ([5841ce6](https://github.com/Club-JDR/questmaster/commit/5841ce6ccb7712a9300cf441f241509fd164589e))
+* **front:** system fields can be searched again (game form, preferences, admin): words in any order, initials, typos, best matches first ([#249](https://github.com/Club-JDR/questmaster/issues/249)) ([e704d09](https://github.com/Club-JDR/questmaster/commit/e704d0902e15f13f3382ab67e467b9319ab6ede8))
+* **front:** the hamburger menu stays within a phone's screen, and closes on a tap outside (iOS) or a followed link ([6259b8e](https://github.com/Club-JDR/questmaster/commit/6259b8ec6bdc173d457220145eebac701ffe83e9))
+* **site:** /healthz, /robots.txt and /sitemap.xml answer HEAD (UptimeRobot got a 404) ([#259](https://github.com/Club-JDR/questmaster/issues/259)) ([753502b](https://github.com/Club-JDR/questmaster/commit/753502b6b7687843025d3f05f13d612b7c31a4c1))
+* **site:** open games picking their players stay on the home page past their seats ("Sur sélection") ([c3e6d52](https://github.com/Club-JDR/questmaster/commit/c3e6d5226861e213634abda4c351c867fd1d57f2))
+* **site:** two workers after a Redis flush agree on one page-cache version (cache.add, then read back) ([1b39088](https://github.com/Club-JDR/questmaster/commit/1b39088f0d5fb1b7a48d5279d9cd7f481b0d1479))
+* **trophies:** a revoke that fails in the database is rolled back, so the game's commit still goes through ([97c1965](https://github.com/Club-JDR/questmaster/commit/97c196540e0006a84f45a54054a923b07e91bd97))
+* **view-as:** a game page's report and the GM's message to the players are refused while viewing as a member (VIEWING_AS) ([b9d6203](https://github.com/Club-JDR/questmaster/commit/b9d6203476831b51e06e2564b13a47d98e21240b))
+
+
+### Documentation
+
+* ShowcaseService, next sessions per game, the failed-tasks alert throttle, the date helpers, the « Adhérez » text and the site's page cache ([82b6d65](https://github.com/Club-JDR/questmaster/commit/82b6d654461d47bc5e0a73711689949b6565ae9c))
+
 ## [2.0.1](https://github.com/Club-JDR/questmaster/compare/v2.0.0...v2.0.1) (2026-12-10)
 
 
