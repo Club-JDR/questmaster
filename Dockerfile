@@ -63,8 +63,6 @@ RUN apk add --no-cache \
   libpq \
   libxml2 \
   libxslt \
-  musl-locales \
-  musl-locales-lang \
   tzdata \
   zlib \
   && adduser -D -g '' questmaster \
@@ -72,10 +70,7 @@ RUN apk add --no-cache \
 ENV PYTHONDONTWRITEBYTECODE=1 \
   PYTHONUNBUFFERED=1 \
   TZ=Europe/Paris \
-  MUSL_LOCPATH="/usr/share/i18n/locales/musl" \
-  LANG=fr_FR.UTF-8 \
-  LANGUAGE=fr_FR:fr \
-  LC_ALL=fr_FR.UTF-8
+  LANG=C.UTF-8
 COPY --from=builder --chmod=555 /install /usr/local
 COPY --chmod=555 config ./config
 COPY --chmod=555 core/ ./core

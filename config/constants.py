@@ -442,7 +442,6 @@ RESTRICTION_LABELS = {
 
 # Time Formats
 DEFAULT_TIMEFORMAT = "%Y-%m-%d %H:%M"
-HUMAN_TIMEFORMAT = "%a %d/%m - %Hh%M"
 
 # Error Messages
 MSG_ADMIN_ACCESS_REQUIRED = "Admin access required."

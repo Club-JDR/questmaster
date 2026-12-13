@@ -18,7 +18,6 @@ from config.constants import (
     DISCORD_MESSAGE_MAX_LENGTH,
     EMBED_COLOR_RED,
     GAME_STATUS_LABELS,
-    HUMAN_TIMEFORMAT,
     INFRACTION_SEVERITY_NOTE,
     INFRACTION_SEVERITY_REMINDER,
     USER_PLACEHOLDER_NAME,
@@ -42,7 +41,7 @@ from core.services.moderation import ModerationService
 from core.services.rate_limit import ALERT_LIMIT, RateLimitService
 from core.services.user import UserService
 from core.utils.scheduling import resolve_session_end
-from core.utils.timezone import format_local, now_utc, to_utc
+from core.utils.timezone import format_human, format_local, now_utc, to_utc
 
 logger = logging.getLogger(__name__)
 
@@ -869,7 +868,7 @@ class DiscordCommandService:
             lines.append(f"Joueur·euses : {mentions}" if mentions else "Joueur·euses : aucun·e")
         upcoming = [s.start for s in game.sessions if s.start >= now_utc()]
         lines.append(
-            f"Prochaine session : {format_local(min(upcoming), HUMAN_TIMEFORMAT)}"
+            f"Prochaine session : {format_human(min(upcoming))}"
             if upcoming
             else "Prochaine session : aucune"
         )

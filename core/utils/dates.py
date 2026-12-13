@@ -9,6 +9,8 @@ from datetime import datetime
 
 JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 JOURS_ABREGES = ("lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim.")
+# The short days of the Discord messages ("Sam 19/12 - 14h00"), as 1.x wrote them.
+JOURS_DISCORD = ("Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim")
 MOIS = (
     "janvier",
     "février",
