@@ -63,15 +63,18 @@ class ShowcaseService:
         """Return the version of the public site's cached pages.
 
         The site reads it every few seconds (``/api/v1/public/cache-version/``) and
-        empties its page cache when it changes. A flushed cache starts a new version.
+        empties its page cache when it changes. A flushed cache starts a new version:
+        the first worker to add one wins, so two workers never give two versions.
 
         Returns:
             An opaque token.
         """
         version = cache.get(SITE_PAGES_VERSION_KEY)
         if version is None:
-            version = secrets.token_hex(8)
-            cache.set(SITE_PAGES_VERSION_KEY, version, timeout=0)
+            mine = secrets.token_hex(8)
+            cache.add(SITE_PAGES_VERSION_KEY, mine, timeout=0)
+            # Another worker's token if it added first; ours if Redis is out of reach.
+            version = cache.get(SITE_PAGES_VERSION_KEY) or mine
         return version
 
     @staticmethod

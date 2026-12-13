@@ -1,7 +1,7 @@
 """Tests for ShowcaseService (QuestMaster data shown on the public site)."""
 
 from datetime import datetime, timedelta
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -11,6 +11,7 @@ from core.services.showcase import (
     KEY_FIGURES_CACHE_KEY,
     ROLE_COUNTS_CACHE_KEY,
     RUNNING_EVENTS_CACHE_KEY,
+    SITE_PAGES_VERSION_KEY,
     ShowcaseService,
 )
 from tests.factories import GameFactory, GameSessionFactory, SpecialEventFactory, UserFactory
@@ -260,3 +261,35 @@ def test_running_events_are_cached(db_session, no_cached_events):
     SpecialEventFactory(db_session, active=True)
 
     assert ShowcaseService().list_running_events() == first
+
+
+@pytest.fixture
+def no_pages_version(test_app):
+    cache.delete(SITE_PAGES_VERSION_KEY)
+    yield
+    cache.delete(SITE_PAGES_VERSION_KEY)
+
+
+def test_pages_version_is_created_once_and_kept(no_pages_version):
+    version = ShowcaseService.get_pages_version()
+
+    assert version
+    assert ShowcaseService.get_pages_version() == version
+
+
+def test_pages_version_keeps_the_token_another_worker_added_first(no_pages_version):
+    # Both workers read nothing; the other one adds its token first.
+    cache.set(SITE_PAGES_VERSION_KEY, "theirs", timeout=0)
+    with patch.object(cache, "get", side_effect=[None, "theirs"]):
+        version = ShowcaseService.get_pages_version()
+
+    assert version == "theirs"
+    assert cache.get(SITE_PAGES_VERSION_KEY) == "theirs"
+
+
+def test_purge_site_pages_starts_a_new_version(no_pages_version):
+    before = ShowcaseService.get_pages_version()
+
+    ShowcaseService.purge_site_pages()
+
+    assert ShowcaseService.get_pages_version() != before
