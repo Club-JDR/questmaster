@@ -356,7 +356,7 @@ QUICK_SEARCH_GAMES = 5
 QUICK_SEARCH_OTHERS = 3
 
 # Member profiles and their kudos (a table-mate's thumbs-up, maybe with a message).
-KUDOS_MESSAGE_MAX_LENGTH = 1000
+KUDOS_MESSAGE_MAX_LENGTH = 2000
 KUDOS_REPORT_MAX_LENGTH = 1000
 KUDOS_SORTS = ("date", "game", "member")  # Orders of the received and sent lists.
 PROFILE_NETWORK_LINKS = 12  # People drawn on the profile's network graph.
@@ -364,7 +364,7 @@ KUDOS_UNSEEN_LIMIT = 20  # Unseen kudos the toasts load at once.
 
 # Gratitude letters: kind words members write each other during a campaign (Christmas,
 # Valentine's Day…), delivered all at once when it ends, maybe anonymously.
-GRATITUDE_MESSAGE_MAX_LENGTH = 2000
+GRATITUDE_MESSAGE_MAX_LENGTH = 5000
 GRATITUDE_INTRO_MAX_LENGTH = 2000
 # What a campaign is going through: not open yet, open for writing, closed (the
 # admins check the letters), delivered.

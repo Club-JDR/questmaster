@@ -15,7 +15,7 @@ export type Letter = Schemas["Letter"];
 export type CampaignStatus = Campaign["status"];
 export type LetterStatus = Letter["status"];
 
-export const LETTER_MAX = 2000;
+export const LETTER_MAX = 5000;
 export const INTRO_MAX = 2000;
 
 /** "24 décembre 2027". */
