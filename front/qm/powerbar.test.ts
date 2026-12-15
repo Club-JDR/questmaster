@@ -50,13 +50,18 @@ describe("the quick search, nothing typed", () => {
     expect([...new Set(items.map((item) => item.group))]).toEqual([
       "Événement en cours",
       "Mes recherches",
-      "Filtres rapides",
+      "Requêtes rapides",
       "Pages",
       "Actions",
     ]);
     expect(items[0]).toMatchObject({ label: "Halloween", emoji: "🎃", action: { kind: "go", to: "/annonces/?event=7" } });
     expect(targets(items)).toContain("/annonces/?mine=player");
     expect(targets(items)).toContain("/annonces/?mine=gm&draft=on");
+    // The search bar's ready-made searches: one's games whatever the status, the open ones fitting one's preferences.
+    expect(targets(items)).toContain("/annonces/?mine=player&open=on&closed=on&archived=on");
+    expect(targets(items)).toContain("/annonces/?mine=gm&open=on&closed=on&archived=on&draft=on");
+    expect(targets(items)).toContain("/annonces/?fit=systems%2Cambiences%2Cvtts");
+    expect(targets(items)).toContain("/annonces/?fit=availability");
     expect(labels(items)).toContain("Poster une annonce");
     expect(labels(items)).toContain("Me déconnecter");
   });
@@ -83,7 +88,7 @@ describe("the quick search, a word", () => {
   it("searches the list, then names games, events, systems, GMs, members and badges", () => {
     const items = paletteItems("alien", context({ hits, caret: 5 }));
 
-    expect(items[0]).toMatchObject({ label: "Chercher « alien » dans les annonces", action: { to: "/annonces/?name=alien&open=on&closed=on&archived=on&draft=on" } });
+    expect(items[0]).toMatchObject({ label: "Chercher « alien » dans les annonces", action: { to: "/annonces/?name=alien" } });
     expect(targets(items)).toEqual(
       expect.arrayContaining([
         "/annonces/station-hadley/",
@@ -123,14 +128,14 @@ describe("the quick search, filters", () => {
   it("completes a filter's values and opens the list with the filters", () => {
     const member = user({ is_gm: true });
     const completing = paletteItems("moi:", context({ user: member, caret: 4 }));
-    expect(labels(completing)).toEqual(["joueur", "mj"]);
+    expect(labels(completing)).toEqual(["joueur·euse", "mj"]);
 
     const typed = "moi:mj type:campagne";
     const items = paletteItems(typed, context({ user: member, caret: typed.length }));
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({
       label: "Voir les annonces filtrées",
-      action: { to: "/annonces/?mine=gm&open=on&closed=on&archived=on&draft=on&campaign=on" },
+      action: { to: "/annonces/?mine=gm&campaign=on" },
     });
   });
 

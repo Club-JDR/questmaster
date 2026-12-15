@@ -38,7 +38,7 @@ test.describe("anonymous visitor", () => {
     // Reloading the URL gives the same search (the filters live in the query string).
     await page.reload();
     // Two of the three statuses: the one left out reads as an exclusion.
-    await expect(searchBox(page)).toHaveValue("-statut:complète E2E Partie");
+    await expect(searchBox(page)).toHaveValue("-statut:complète type:one-shot,campagne public:tout-public,16+,18+ E2E Partie");
     await expect(card(page, game.slug)).toBeVisible();
   });
 
@@ -63,7 +63,7 @@ test.describe("anonymous visitor", () => {
     await expect(card(page, openGame.slug)).toHaveCount(0);
 
     await search("public:16+");
-    // Only the ticked public; no statut: typed, so every status.
+    // Only the ticked public; no statut: typed, so the open games.
     await expect(page).toHaveURL(/[?&]16%2B=on$/);
     await expect(card(page, openGame.slug)).toBeVisible(); // 16+
     await expect(card(page, campaign)).toHaveCount(0);
@@ -132,10 +132,13 @@ test.describe("anonymous visitor", () => {
     const { event, game } = seed();
     await page.goto(`/annonces/?event=${event.id}`);
     await loaded(page);
-    await expect(searchBox(page)).toHaveValue(/^statut:ouverte événement:/);
-    // Its only game is archived: shown once the status filter is taken out.
+    await expect(searchBox(page)).toHaveValue(/^statut:ouverte type:one-shot,campagne public:tout-public,16\+,18\+ événement:/);
+    // Its only game is archived: shown once the archived games are picked.
     await expect(page.getByRole("alert")).toContainText("Aucune annonce");
-    await page.getByRole("button", { name: "Retirer le filtre statut : ouverte" }).click();
+    const filters = page.getByRole("group", { name: /^Filtres rapides/ });
+    await filters.getByRole("button", { name: /^Statut/ }).click();
+    await filters.getByRole("button", { name: "Archivées" }).click();
+    await expect(searchBox(page)).toHaveValue(/^-statut:complète type:one-shot,campagne public:tout-public,16\+,18\+ événement:/);
     await expect(card(page, game.slug)).toBeVisible();
   });
 
@@ -151,7 +154,7 @@ test.describe("anonymous visitor", () => {
     const heading = page.getByRole("heading", { level: 1, name: "Annonces" });
     await expect(heading).toBeFocused();
     await expect(card(page, openGame.slug)).toBeVisible();
-    await expect(searchBox(page)).toHaveValue(/^statut:ouverte système:/);
+    await expect(searchBox(page)).toHaveValue(/^statut:ouverte type:one-shot,campagne public:tout-public,16\+,18\+ système:/);
   });
 
   test("finds a game from the header's quick search", async ({ page }) => {
@@ -176,15 +179,16 @@ test.describe("logged-in player", () => {
     const { openGame, game } = seed();
     await page.goto("/annonces/");
     await loaded(page);
-    const quick = page.getByRole("group", { name: /^Requêtes rapides/ });
+    const quick = page.getByRole("group", { name: "Requêtes rapides" });
     await quick.getByRole("button", { name: "Je joue" }).click();
-    await expect(page).toHaveURL("/annonces/?mine=player");
-    // "Ouvertes" is on by default: taking it out lists every status.
-    await quick.getByRole("button", { name: /^Statut/ }).click();
-    await expectAccessible(page); // the drop-down open
-    await quick.getByRole("button", { name: "Ouvertes" }).click();
+    // One's own games: every status, spelt out in the field.
+    await expect(page).toHaveURL("/annonces/?mine=player&open=on&closed=on&archived=on&draft=on");
     await loaded(page);
-    await expect(searchBox(page)).toHaveValue("moi:joueur");
+    await expect(searchBox(page)).toHaveValue("statut:ouverte,complète,archivée type:one-shot,campagne public:tout-public,16+,18+ moi:joueur·euse");
+    const statuses = page.getByRole("group", { name: /^Filtres rapides/ }).getByRole("button", { name: /^Statut/ });
+    await statuses.click();
+    await expectAccessible(page); // the drop-down open
+    await statuses.click();
     await expect(card(page, openGame.slug)).toBeVisible();
     await expect(card(page, game.slug)).toBeVisible();
     await expect(quick.getByRole("button", { name: "Je mène" })).toHaveCount(0);
@@ -200,7 +204,7 @@ test.describe("logged-in player", () => {
     // The preferences list it, spelt out; deleting it there cleans up (the next run starts without one).
     await page.goto("/preferences/?onglet=recherches");
     const row = page.getByRole("listitem").filter({ hasText: /^Mes tables/ });
-    await expect(row).toContainText("moi:joueur");
+    await expect(row).toContainText("moi:joueur·euse");
     await expectAccessible(page);
     await row.getByRole("button", { name: /^Supprimer Mes tables/ }).click();
     await expect(page.getByText("Aucune recherche enregistrée.")).toBeVisible();

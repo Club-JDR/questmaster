@@ -5,6 +5,7 @@ import { RouterLink } from "vue-router";
 
 import type { Schemas } from "@shared/api/client";
 
+import { EVERY_STATUS } from "../../games";
 import GameCardGrid from "../games/GameCardGrid.vue";
 
 const props = defineProps<{ games: Schemas["MemberProfile"]["games"]; name: string; own: boolean }>();
@@ -19,10 +20,12 @@ const roles = computed(() => [
 const shown = computed(() => props.games[role.value]);
 const allLink = computed(() => {
   if (props.own) {
-    return { to: `/annonces/?mine=${role.value}`, label: role.value === "gm" ? "Toutes mes annonces en MJ" : "Toutes mes parties" };
+    const query = new URLSearchParams({ mine: role.value, ...EVERY_STATUS });
+    return { to: `/annonces/?${query}`, label: role.value === "gm" ? "Toutes mes annonces en MJ" : "Toutes mes parties" };
   }
   if (role.value !== "gm") return null;
-  return { to: `/annonces/?gm=${encodeURIComponent(props.name)}`, label: `Toutes les annonces de ${props.name}` };
+  const query = new URLSearchParams({ gm: props.name, ...EVERY_STATUS });
+  return { to: `/annonces/?${query}`, label: `Toutes les annonces de ${props.name}` };
 }
 );
 </script>

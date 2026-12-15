@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reactive } from "vue";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 
+import { EVERY_STATUS } from "../games";
 import { editSearch, resetSavedSearches } from "../savedSearches";
 import GamesPage from "./GamesPage.vue";
 
@@ -87,7 +88,7 @@ function gamesQuery(call = -1) {
 const field = (wrapper: ReturnType<typeof mount>) =>
   (wrapper.get("#game-search").element as HTMLInputElement).value;
 const quick = (wrapper: ReturnType<typeof mount>, label: string) =>
-  wrapper.findAll('[aria-label^="Requêtes rapides"] button').find((button) => button.text() === label)!;
+  wrapper.findAll('[role="group"] button').find((button) => button.text() === label)!;
 
 function logIn(flags: { is_gm: boolean; is_admin?: boolean }) {
   session.status = "authenticated";
@@ -126,7 +127,7 @@ describe("GamesPage", () => {
     expect(link.text()).toContain("sam. 05/12 · 20h30 · 4h");
     expect(link.text()).toContain("16+");
     expect(link.text()).toContain("Ouverte aux spectateur·ices");
-    expect(field(wrapper)).toBe("statut:ouverte");
+    expect(field(wrapper)).toBe("statut:ouverte type:one-shot,campagne public:tout-public,16+,18+");
     expect(wrapper.get('[aria-label="Filtres actifs"]').text()).toContain("statut : ouverte");
     // Drafts are for GMs and admins, one's own games for members.
     expect(wrapper.text()).not.toContain("Brouillons");
@@ -144,22 +145,22 @@ describe("GamesPage", () => {
     expect(router.currentRoute.value.query).toEqual({ name: "Nuit", open: "on", closed: "on" });
     expect(gamesQuery()).toMatchObject({ name: "Nuit", status: ["open", "closed"] });
     // Two of the three statuses: the one left out reads as an exclusion.
-    expect(field(wrapper)).toBe("-statut:archivée Nuit");
+    expect(field(wrapper)).toBe("-statut:archivée type:one-shot,campagne public:tout-public,16+,18+ Nuit");
   });
 
-  it("lists every status once the status filter is taken out", async () => {
-    const { wrapper, router } = await mountAt("/annonces/");
-    await wrapper.get('[aria-label="Retirer le filtre statut : ouverte"]').trigger("click");
+  it("lists the open games once the status filter is taken out, the others being picked", async () => {
+    const { wrapper, router } = await mountAt("/annonces/?closed=on");
+    await wrapper.get('[aria-label="Retirer le filtre statut : complète"]').trigger("click");
     await flushPromises();
 
-    expect(router.currentRoute.value.query).toMatchObject({ open: "on", closed: "on", archived: "on" });
-    expect(field(wrapper)).toBe("");
+    expect(router.currentRoute.value.query).toEqual({});
+    expect(field(wrapper)).toBe("statut:ouverte type:one-shot,campagne public:tout-public,16+,18+");
   });
 
   it("shows the URL's filters as a query, systems by name", async () => {
     const { wrapper } = await mountAt("/annonces/?campaign=on&system=3&name=Masques");
     await flushPromises();
-    expect(field(wrapper)).toBe(`statut:ouverte type:campagne système:"L'Appel de Cthulhu" Masques`);
+    expect(field(wrapper)).toBe(`statut:ouverte type:campagne public:tout-public,16+,18+ système:"L'Appel de Cthulhu" Masques`);
   });
 
   it("points out a mistyped filter instead of searching", async () => {
@@ -195,34 +196,50 @@ describe("GamesPage", () => {
     const { wrapper } = await mountAt("/annonces/?mine=player");
 
     expect(gamesQuery()).toMatchObject({ mine: ["player"], status: ["open"] });
-    expect(field(wrapper)).toBe("statut:ouverte moi:joueur");
+    expect(field(wrapper)).toBe("statut:ouverte type:one-shot,campagne public:tout-public,16+,18+ moi:joueur·euse");
     expect(wrapper.text()).not.toContain("Je mène");
   });
 
-  it("adds quick queries up, and takes them out again", async () => {
+  it("runs a ready-made search, then adds filters up and takes them out again", async () => {
     logIn({ is_gm: true });
     const { wrapper, router } = await mountAt("/annonces/");
 
     expect(quick(wrapper, "Ouvertes").attributes("aria-pressed")).toBe("true");
     await quick(wrapper, "Je mène").trigger("click");
     await flushPromises();
-    expect(router.currentRoute.value.query).toEqual({ mine: "gm" });
+    // One's own games: every status, spelt out, the full running campaigns too.
+    expect(router.currentRoute.value.query).toEqual({ mine: "gm", ...EVERY_STATUS });
+    expect(field(wrapper)).toBe("statut:ouverte,complète,archivée,brouillon type:one-shot,campagne public:tout-public,16+,18+ moi:mj");
+    expect(quick(wrapper, "Je mène").attributes("aria-pressed")).toBe("true");
 
-    await quick(wrapper, "Je joue").trigger("click");
+    // Not cumulative: « Dans mes dispos » replaces it, on the open games.
+    await quick(wrapper, "Dans mes dispos").trigger("click");
     await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({ fit: "availability" });
+    expect(field(wrapper)).toBe("statut:ouverte type:one-shot,campagne public:tout-public,16+,18+ selon:dispos");
+    expect(quick(wrapper, "Je mène").attributes("aria-pressed")).toBe("false");
+
+    // The filters add up.
     await quick(wrapper, "Complètes").trigger("click");
     await flushPromises();
-    expect(router.currentRoute.value.query).toEqual({ mine: "player,gm", open: "on", closed: "on" });
-    expect(field(wrapper)).toBe("statut:ouverte,complète moi:joueur,mj");
+    // Every type is ticked, like the checkboxes they replace: unticking one-shots keeps the campaigns.
+    await quick(wrapper, "One-shots").trigger("click");
+    await flushPromises();
+    expect(field(wrapper)).toBe("statut:ouverte,complète type:campagne public:tout-public,16+,18+ selon:dispos");
+    expect(quick(wrapper, "Dans mes dispos").attributes("aria-pressed")).toBe("false");
 
     await quick(wrapper, "Sauf brouillons").trigger("click");
     await flushPromises();
-    expect(field(wrapper)).toBe("-statut:brouillon moi:joueur,mj");
+    expect(field(wrapper)).toBe("-statut:brouillon type:campagne public:tout-public,16+,18+ selon:dispos");
     expect(quick(wrapper, "Sauf brouillons").attributes("aria-pressed")).toBe("true");
 
-    await quick(wrapper, "Je mène").trigger("click");
+    // A pressed ready-made search, clicked again: back to the open games.
+    await quick(wrapper, "Je joue").trigger("click");
     await flushPromises();
-    expect(router.currentRoute.value.query.mine).toBe("player");
+    await quick(wrapper, "Je joue").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({});
+    expect(field(wrapper)).toBe("statut:ouverte type:one-shot,campagne public:tout-public,16+,18+");
   });
 
   it("offers the running event, in its colour", async () => {
@@ -236,7 +253,7 @@ describe("GamesPage", () => {
 
     expect(router.currentRoute.value.query).toEqual({ event: "7" });
     expect(gamesQuery()).toMatchObject({ special_event_id: ["7"] });
-    expect(field(wrapper)).toBe("statut:ouverte événement:Halloween");
+    expect(field(wrapper)).toBe("statut:ouverte type:one-shot,campagne public:tout-public,16+,18+ événement:Halloween");
   });
 
   it("lists, marks and saves a member's searches", async () => {
@@ -285,14 +302,39 @@ describe("GamesPage", () => {
     await panel.trigger("keydown", { key: "Escape" });
     expect(menu.attributes("aria-expanded")).toBe("false");
     expect(hidden()).toBe(true);
-    expect(wrapper.findAll('[aria-label^="Requêtes rapides"] button[aria-expanded]').map((b) => b.text().split(" ")[0])).toEqual([
+    expect(wrapper.findAll('[aria-label^="Filtres rapides"] button[aria-expanded]').map((b) => b.text().split(" ")[0])).toEqual([
       "Statut",
       "Type",
+      "Public",
       "Quand",
     ]);
   });
 
-  it("keeps « Mes envies » and « Dans mes dispos » apart", async () => {
+  it("keeps the default status, alone, from being taken out", async () => {
+    const { wrapper, router } = await mountAt("/annonces/");
+    const open = quick(wrapper, "Ouvertes");
+    expect(open.attributes("aria-disabled")).toBe("true");
+    expect(open.attributes("title")).toContain("statut par défaut");
+    await open.trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({});
+
+    await quick(wrapper, "Complètes").trigger("click");
+    await flushPromises();
+    expect(quick(wrapper, "Ouvertes").attributes("aria-disabled")).toBeUndefined();
+  });
+
+  it("filters on the public, exclusions included", async () => {
+    const { wrapper, router } = await mountAt("/annonces/");
+    expect(quick(wrapper, "18+").attributes("aria-pressed")).toBe("true");
+    await quick(wrapper, "Sauf 18+").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({ all: "on", "16+": "on" });
+    expect(field(wrapper)).toBe("statut:ouverte type:one-shot,campagne -public:18+");
+    expect(quick(wrapper, "18+").attributes("aria-pressed")).toBe("false");
+  });
+
+  it("swaps « Mes envies » and « Dans mes dispos », one at a time", async () => {
     logIn({ is_gm: false });
     const { wrapper, router } = await mountAt("/annonces/");
 
@@ -304,7 +346,8 @@ describe("GamesPage", () => {
 
     await quick(wrapper, "Mes envies").trigger("click");
     await flushPromises();
-    expect(router.currentRoute.value.query).toMatchObject({ fit: "systems,ambiences,vtts,availability" });
+    expect(router.currentRoute.value.query).toEqual({ fit: "systems,ambiences,vtts" });
+    expect(quick(wrapper, "Dans mes dispos").attributes("aria-pressed")).toBe("false");
     expect(wrapper.text()).toContain("Selon vos préférences");
   });
 

@@ -5,6 +5,7 @@ import { parseQuery } from "@shared/search/query";
 import {
   apiQuery,
   defaultFilters,
+  EVERY_STATUS,
   filtersToQuery,
   filtersToQueryString,
   filtersToSearch,
@@ -12,6 +13,7 @@ import {
   parseFilters,
   sameQueryString,
   searchToFilters,
+  STATUSES,
 } from "./games";
 
 describe("parseFilters", () => {
@@ -81,6 +83,12 @@ describe("filtersToQuery", () => {
     expect(parseFilters(query)).toEqual(filters);
   });
 
+  it("lists the open games of one's own unless other statuses are picked", () => {
+    expect(parseFilters({ mine: "gm" }).status).toEqual(["open"]);
+    expect(parseFilters({ mine: "gm", ...EVERY_STATUS }).status).toEqual([...STATUSES]);
+    expect(filtersToQuery({ ...defaultFilters(), mine: ["gm"], status: [...STATUSES] })).toEqual({ mine: "gm", ...EVERY_STATUS });
+  });
+
   it("treats an emptied group as its defaults", () => {
     expect(filtersToQuery({ ...defaultFilters(), restriction: [] })).toEqual({});
   });
@@ -142,12 +150,16 @@ describe("the search field", () => {
     });
   });
 
-  it("lists every status without statut:", () => {
-    expect(read("Masques").status).toEqual(["open", "closed", "archived", "draft"]);
+  it("lists the open games without statut:, every status when all are named", () => {
+    expect(read("Masques").status).toEqual(["open"]);
+    expect(read("statut:ouverte,complète,archivée,brouillon").status).toEqual([...STATUSES]);
   });
 
   it("reads the viewer's roles and the events", () => {
     expect(read(`moi:joueur,mj événement:"Nuits d'Halloween"`)).toMatchObject({ mine: ["player", "gm"], events: [9] });
+    // « joueur·euse » reads, « joueur » or « joueuse » typed too.
+    expect(read("moi:joueuse").mine).toEqual(["player"]);
+    expect(filtersToSearch({ ...defaultFilters(), mine: ["player"] }, schema)).toContain("moi:joueur·euse");
   });
 
   it("reads selon: (members only) and shows it back", () => {
@@ -184,7 +196,7 @@ describe("the search field", () => {
   });
 
   it("shows every filter that applies, the default open status included", () => {
-    expect(filtersToSearch(defaultFilters(), schema)).toBe("statut:ouverte");
+    expect(filtersToSearch(defaultFilters(), schema)).toBe("statut:ouverte type:one-shot,campagne public:tout-public,16+,18+");
     const filters = parseFilters({
       open: "on",
       closed: "on",
@@ -200,13 +212,13 @@ describe("the search field", () => {
       freq: "monthly",
     });
     expect(filtersToSearch(filters, schema)).toBe(
-      `type:campagne moi:mj système:"L'Appel de Cthulhu" mj:Ombre après:2026-12-04 après:19h30 jour:samedi fréquence:mensuelle`,
+      `statut:ouverte,complète,archivée,brouillon type:campagne public:tout-public,16+,18+ moi:mj système:"L'Appel de Cthulhu" mj:Ombre après:2026-12-04 après:19h30 jour:samedi fréquence:mensuelle`,
     );
   });
 
   it("spells exclusions out", () => {
     const filters = parseFilters({ open: "on", closed: "on", archived: "on" });
-    expect(filtersToSearch(filters, schema)).toBe("-statut:brouillon");
+    expect(filtersToSearch(filters, schema)).toBe("-statut:brouillon type:one-shot,campagne public:tout-public,16+,18+");
   });
 
   it("round-trips through the field", () => {

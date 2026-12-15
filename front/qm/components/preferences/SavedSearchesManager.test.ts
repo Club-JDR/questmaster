@@ -58,7 +58,7 @@ describe("SavedSearchesManager", () => {
     const { wrapper } = await mountIt();
     const rows = wrapper.findAll("ol > li");
     expect(rows.map((row) => row.get("a").text())).toEqual(["Mes tables", "Mardis soir"]);
-    expect(rows[0]!.text()).toContain("moi:joueur");
+    expect(rows[0]!.text()).toContain("moi:joueur·euse");
     expect(rows[1]!.text()).toContain("après:19h jour:mardi");
     expect(button(wrapper, "Monter Mes tables").attributes("disabled")).toBeDefined();
     expect(button(wrapper, "Descendre Mardis soir").attributes("disabled")).toBeDefined();
