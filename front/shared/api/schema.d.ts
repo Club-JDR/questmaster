@@ -2138,7 +2138,7 @@ export interface paths {
         put?: never;
         /**
          * Leave a member a kudos
-         * @description For a game both played (a session already started): else 403 `NOT_TABLEMATE`; once per game (409 `KUDOS_ALREADY_GIVEN`); never to oneself (400 `SELF_KUDOS`); a message of 1000 characters at most (400 `MESSAGE_TOO_LONG`). Refused while an admin views the site as the member (403 `VIEWING_AS`).
+         * @description For a game both played (a session already started): else 403 `NOT_TABLEMATE`; once per game (409 `KUDOS_ALREADY_GIVEN`); never to oneself (400 `SELF_KUDOS`); a message of 2000 characters at most (400 `MESSAGE_TOO_LONG`). Refused while an admin views the site as the member (403 `VIEWING_AS`).
          */
         post: {
             parameters: {
@@ -7526,7 +7526,7 @@ export interface paths {
         put?: never;
         /**
          * Write a member a letter
-         * @description While the campaign is open (else 400 `CAMPAIGN_NOT_OPEN`); to another current member (400 `INVALID_RECEIVER`), once (409 `LETTER_ALREADY_WRITTEN`), within the campaign's limit (400 `LETTER_LIMIT_REACHED`); anonymous only if allowed (400 `ANONYMOUS_NOT_ALLOWED`); a text of 2000 characters at most (400 `MESSAGE_REQUIRED`, `MESSAGE_TOO_LONG`). Refused while an admin views the site as the member (403 `VIEWING_AS`).
+         * @description While the campaign is open (else 400 `CAMPAIGN_NOT_OPEN`); to another current member (400 `INVALID_RECEIVER`), once (409 `LETTER_ALREADY_WRITTEN`), within the campaign's limit (400 `LETTER_LIMIT_REACHED`); anonymous only if allowed (400 `ANONYMOUS_NOT_ALLOWED`); a text of 5000 characters at most (400 `MESSAGE_REQUIRED`, `MESSAGE_TOO_LONG`). Refused while an admin views the site as the member (403 `VIEWING_AS`).
          */
         post: {
             parameters: {
