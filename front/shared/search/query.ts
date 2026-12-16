@@ -483,12 +483,13 @@ export function quickApplied(query: string, quick: string, schema: SearchSchema)
  * @returns Whether they are the same search.
  */
 export function sameSearch(a: string, b: string, schema: SearchSchema): boolean {
+  const byText = (a: string, b: string) => a.localeCompare(b);
   const key = (query: string) => {
     const parsed = parseQuery(query, schema);
     const clauses = parsed.clauses.map(
-      (clause) => `${clause.negated ? "-" : ""}${clause.field.key}:${[...clause.values].sort().join(",")}`,
+      (clause) => `${clause.negated ? "-" : ""}${clause.field.key}:${[...clause.values].sort(byText).join(",")}`,
     );
-    return [fold(parsed.text), ...clauses.sort()].join(" ");
+    return [fold(parsed.text), ...clauses.sort(byText)].join(" ");
   };
   return key(a) === key(b);
 }
