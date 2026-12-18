@@ -15,6 +15,8 @@ const at = (x: number, y: number, pointerId = 1) =>
 function setUp({ panOnlyZoomed = false, hitNode = null as Node | null } = {}) {
   const element = document.createElement("div");
   element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 300 }) as DOMRect;
+  // These pointers are made up: the real capture only takes one the browser knows.
+  element.setPointerCapture = vi.fn();
   const box = ref<HTMLElement | null>(element);
   const zoom = useGraphZoom(() => ({ width: 400, height: 300 }), 8);
   const simulation = { alphaTarget: vi.fn(), restart: vi.fn() };
