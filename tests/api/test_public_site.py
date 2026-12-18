@@ -81,6 +81,21 @@ class TestLayout:
         assert data["questmaster_url"] == test_app.config["QUESTMASTER_BASE_URL"].rstrip("/")
         assert data["membership"] is None  # no HelloAsso credentials in the tests
 
+    @pytest.mark.parametrize("url", ["https://www.helloasso.com/don", None])
+    def test_layout_gives_the_donation_link(self, api_client, url):
+        with patch("qm.api.public_site.settings_service.get_donation_url", return_value=url):
+            data = api_client.get(f"{BASE}/layout/").get_json()
+
+        assert data["donation_url"] == url
+
+    def test_layout_renders_the_association_text(self, api_client):
+        text = "Loi **1901**.\n\n<script>x</script>"
+        with patch("qm.api.public_site.settings_service.get_association_text", return_value=text):
+            html = api_client.get(f"{BASE}/layout/").get_json()["association_html"]
+
+        assert "<p>Loi <strong>1901</strong>.</p>" in html
+        assert "<script>" not in html
+
     def test_layout_advertises_the_open_season(self, api_client, test_app):
         tier = MembershipTier(season=2099, label="Adhésion", price_cents=1500)
         with patch("qm.api.public_site.membership_service.current_offer", return_value=tier):

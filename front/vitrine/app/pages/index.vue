@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Home page: hero and figures, the club, open games and running events, next sessions and news, membership. */
+/** Home page: hero and figures, the club, open games and running events, next sessions and news, membership and donations. */
 import type { Site } from "~/composables/usePublicApi";
 
 const layout = await useSiteLayout();
@@ -240,18 +240,37 @@ function openGames(count: number): string {
       </section>
     </div>
 
-    <section v-if="membership" id="adherer" class="conteneur adhesion" aria-labelledby="adherer-titre">
+    <!-- Joining (while a season is open) beside the association and its donations. -->
+    <section
+      v-if="membership || layout.donation_url"
+      :id="membership ? 'adherer' : 'don'"
+      class="conteneur adhesion"
+      :aria-labelledby="membership ? 'adherer-titre' : 'asso-titre'"
+    >
       <img class="sceau" src="/img/sceau-480.webp" alt="" width="220" height="220" />
-      <div class="encart">
-        <h2 id="adherer-titre">Adhérez au Club JDR</h2>
-        <!-- The tier's text, written in QuestMaster's membership admin. -->
-        <!-- eslint-disable-next-line vue/no-v-html -- sanitized by the API -->
-        <div class="encart-texte" @click="followLink" v-html="membership.text_html" />
-        <div class="actions">
-          <a class="btn btn-orange" :href="membership.join_url">Adhérer pour {{ membership.season }}</a>
-          <a v-if="layout.discord_url" class="link" :href="layout.discord_url"
+      <div class="encart" :class="membership ? 'encart-duo' : 'encart-seul'">
+        <div v-if="membership" class="encart-volet">
+          <h2 id="adherer-titre">Adhérez au Club JDR</h2>
+          <!-- The tier's text, written in QuestMaster's membership admin. -->
+          <!-- eslint-disable-next-line vue/no-v-html -- sanitized by the API -->
+          <div class="encart-texte" @click="followLink" v-html="membership.text_html" />
+          <div class="actions">
+            <a class="btn btn-orange" :href="membership.join_url">Adhérer pour {{ membership.season }}</a>
+          </div>
+          <a v-if="layout.discord_url" class="link self-start" :href="layout.discord_url"
             >Une question ? Écrivez-nous sur Discord</a
           >
+        </div>
+        <div class="encart-volet">
+          <h2 id="asso-titre">Une association de passionné·es</h2>
+          <!-- Written in QuestMaster's settings. -->
+          <!-- eslint-disable-next-line vue/no-v-html -- sanitized by the API -->
+          <div class="encart-texte" @click="followLink" v-html="layout.association_html" />
+          <div v-if="layout.donation_url" class="actions">
+            <a class="btn" :class="membership ? 'btn-contour' : 'btn-orange'" :href="layout.donation_url"
+              >Faire un don</a
+            >
+          </div>
         </div>
       </div>
     </section>

@@ -37,6 +37,8 @@ const OPERATIONAL = {
   profile_refresh_batch_size: 50,
   membership_blocking_severity: 2,
   membership_infraction_window_months: 6,
+  donation_url: null,
+  association_text: "Une association loi 1901.",
 };
 const SETTINGS = {
   overrides: [
@@ -107,6 +109,36 @@ describe("the settings", () => {
 
     expect(apiSend).toHaveBeenCalledWith("patch", "/settings/", {}, {
       operational: { ...OPERATIONAL, membership_blocking_severity: 1, membership_infraction_window_months: 12 },
+    });
+  });
+
+  it("saves the donation link, and words a refused one", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/settings/");
+    const url = "https://www.helloasso.com/associations/club-jdr/formulaires/1";
+
+    await wrapper.get("#donation_url").setValue(url);
+    await wrapper.get("#operational-form").trigger("submit");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith("patch", "/settings/", {}, {
+      operational: { ...OPERATIONAL, donation_url: url },
+    });
+
+    apiSend.mockRejectedValueOnce(new ApiError(400, "VALIDATION_ERROR", "x", { field: "donation_url" }));
+    await wrapper.get("#operational-form").trigger("submit");
+    await flushPromises();
+    expect(wrapper.text()).toContain("Le lien de don doit être une adresse complète");
+  });
+
+  it("saves the association's text", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/settings/");
+    const field = wrapper.get("#association_text");
+    expect((field.element as HTMLTextAreaElement).value).toBe(OPERATIONAL.association_text);
+
+    await field.setValue("**Loi 1901**");
+    await wrapper.get("#operational-form").trigger("submit");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith("patch", "/settings/", {}, {
+      operational: { ...OPERATIONAL, association_text: "**Loi 1901**" },
     });
   });
 

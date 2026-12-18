@@ -934,7 +934,48 @@ html {
   color: var(--doux);
 }
 
-/* Rendered Markdown (the tier's text): its paragraphs take the call-out's gap. */
+/* The association alone (joining is closed) stays a readable column. */
+.encart-seul {
+  max-width: 640px;
+}
+
+.encart-volet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* Two parts and a rule between them: stacked, then side by side. */
+.encart-duo {
+  gap: clamp(22px, 3vw, 34px);
+}
+
+.encart-duo .encart-volet + .encart-volet {
+  padding-top: clamp(22px, 3vw, 34px);
+  border-top: 1px solid var(--trait);
+}
+
+.encart-duo .encart-volet + .encart-volet h2 {
+  font-size: clamp(30px, 3.2vw, 36px);
+}
+
+@media (min-width: 1000px) {
+  .encart-duo {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+  }
+
+  .encart-duo .encart-volet + .encart-volet {
+    justify-content: center;
+    padding-top: 0;
+    padding-left: clamp(22px, 3vw, 34px);
+    border-top: 0;
+    border-left: 1px solid var(--trait);
+  }
+}
+
+/* Rendered Markdown (the tier's and the association's texts): its paragraphs take the call-out's gap. */
 .encart-texte {
   display: contents;
 }

@@ -21,6 +21,7 @@ from core.models import Game, GameSession, Media, Page, Post
 from core.services import ContentService, ShowcaseService
 from core.services.content import post_path
 from core.services.membership import MembershipService
+from core.services.setting import SettingsService
 from core.utils.media import media_srcset, media_url
 from core.utils.preview import read_preview_token
 from core.web.markdown import content_summary, render_content_markdown, render_content_with_toc
@@ -31,6 +32,7 @@ public_site_bp = Blueprint("api_public_site", __name__, url_prefix="/public")
 content_service = ContentService()
 showcase_service = ShowcaseService()
 membership_service = MembershipService()
+settings_service = SettingsService()
 
 HOME_GAMES_LIMIT = 5
 HOME_SESSIONS_LIMIT = 8
@@ -194,7 +196,9 @@ def get_layout():
     Returns:
         JSON with ``menu`` (pages listed in the navigation, each with its
         ``children``), ``discord_url`` (invite link, or None when invalid),
-        ``questmaster_url`` and ``membership``: the season open to joining
+        ``questmaster_url``, ``donation_url`` (the donation form, or None when
+        not configured), ``association_html`` (the home page's text about the
+        association) and ``membership``: the season open to joining
         (``season``, ``label``, ``price_cents``, ``text_html``: the home page's
         « Adhérez » text, ``join_url``), or None.
     """
@@ -216,6 +220,10 @@ def get_layout():
             "menu": content_service.get_menu(),
             "discord_url": showcase_service.get_discord_url(),
             "questmaster_url": questmaster_url,
+            "donation_url": settings_service.get_donation_url(),
+            "association_html": str(
+                render_content_markdown(settings_service.get_association_text())
+            ),
             "membership": membership,
         }
     )

@@ -8585,7 +8585,9 @@ export interface components {
          *       "games_per_page": 12,
          *       "profile_refresh_batch_size": 50,
          *       "membership_blocking_severity": 2,
-         *       "membership_infraction_window_months": 6
+         *       "membership_infraction_window_months": 6,
+         *       "donation_url": "https://www.helloasso.com/associations/club-jdr/formulaires/1",
+         *       "association_text": "Le Club JDR est une association loi 1901, créée en décembre 2022."
          *     }
          */
         OperationalSettings: {
@@ -8604,6 +8606,10 @@ export interface components {
             membership_blocking_severity?: 0 | 1 | 2;
             /** @description How many months back such an infraction bars joining (6 by default) */
             membership_infraction_window_months?: number;
+            /** @description The donation form the public site links to, an absolute https URL; blank or null removes the link */
+            donation_url?: string | null;
+            /** @description The public site's home page text about the association (Markdown). Read: the admin's, or the default one. Blank or null goes back to the default */
+            association_text?: string | null;
         };
         /**
          * @example {
@@ -11404,6 +11410,8 @@ export interface components {
          *       ],
          *       "discord_url": "https://discord.gg/PQtFvW9JGE",
          *       "questmaster_url": "https://questmaster.club-jdr.fr",
+         *       "donation_url": "https://www.helloasso.com/associations/club-jdr/formulaires/1",
+         *       "association_html": "<p>Le Club JDR est une association loi 1901, créée en décembre 2022.</p>",
          *       "membership": {
          *         "season": 2027,
          *         "label": "Adhésion",
@@ -11418,6 +11426,10 @@ export interface components {
             /** @description The configured invite (setting `DISCORD_INVITE`); null when invalid */
             discord_url: string | null;
             questmaster_url: string;
+            /** @description The configured donation form (operational setting); null when unset */
+            donation_url: string | null;
+            /** @description The home page's text about the association, rendered and sanitized */
+            association_html: string;
             /** @description The season open to joining (the earliest of this year and next), joined on QuestMaster at `join_url`; null when joining is closed */
             membership: null | {
                 season: number;
