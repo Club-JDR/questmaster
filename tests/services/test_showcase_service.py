@@ -120,7 +120,8 @@ def test_list_upcoming_sessions_one_per_game_its_next_one(db_session):
     starts = [start for game_id, start in _upcoming() if game_id == game.id]
 
     assert len(starts) == 1
-    assert starts[0].date() == (datetime.now() + timedelta(days=4)).date()
+    expected = (datetime.now() + timedelta(days=4)).astimezone()
+    assert abs(starts[0] - expected) < timedelta(minutes=1)
 
 
 def test_list_upcoming_sessions_soonest_first_and_limited(db_session):
