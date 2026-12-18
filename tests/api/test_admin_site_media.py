@@ -7,7 +7,7 @@ from unittest.mock import patch
 import pytest
 from PIL import Image
 
-from core.models import Media, Page, Post, Redirect, Vtt
+from core.models import AppSetting, Media, Page, Post, Redirect, Vtt
 from core.services.media import MediaService
 from core.services.permission import PermissionService
 from tests.constants import TEST_REGULAR_USER_ID
@@ -207,6 +207,58 @@ class TestPosts:
         )
         assert response.status_code == 400
         assert response.get_json()["details"]["field"] == "cover_media_id"
+
+
+class TestHomeTexts:
+    URL = "/api/v1/site/home/"
+
+    @pytest.fixture(autouse=True)
+    def clean_texts(self, db_session):
+        db_session.query(AppSetting).delete()
+        db_session.commit()
+        yield
+        db_session.query(AppSetting).delete()
+        db_session.commit()
+
+    def test_read_and_change(self, admin_api):
+        client, headers = admin_api
+        before = client.get(self.URL, headers=headers).get_json()
+        changed = client.patch(self.URL, json={"club_title": "Nous"}, headers=headers)
+        assert changed.status_code == 200
+        assert changed.get_json() == {**before, "club_title": "Nous"}
+
+    def test_invalid(self, admin_api):
+        client, headers = admin_api
+        response = client.patch(self.URL, json={"donation_url": "http://x.fr"}, headers=headers)
+        assert response.status_code == 400
+        assert response.get_json()["details"]["field"] == "donation_url"
+
+    def test_preview_opens_the_unsaved_page_to_anyone(self, api_client, admin_api, test_app):
+        client, headers = admin_api
+        body = {"club_title": "Pas encore", "donation_url": "https://www.helloasso.com/don"}
+        created = client.post(f"{self.URL}preview/", json=body, headers=headers)
+        assert created.status_code == 201
+        prefix = f"{test_app.config['SITE_BASE_URL']}/apercu/accueil/"
+        url = created.get_json()["preview_url"]
+        assert url.startswith(prefix)
+
+        preview = api_client.get(f"/api/v1/public/home/preview/{url.removeprefix(prefix)}")
+        assert preview.status_code == 200
+        assert preview.headers["Cache-Control"] == "no-store"
+        assert preview.get_json()["texts"]["club_title"] == "Pas encore"
+        assert preview.get_json()["texts"]["donation_url"] == body["donation_url"]
+        assert client.get(self.URL, headers=headers).get_json()["club_title"] != "Pas encore"
+        assert api_client.get("/api/v1/public/home/preview/unknown/").status_code == 404
+
+    def test_changing_needs_the_publish_right(self, api_client, editor_headers):
+        preview = api_client.post(f"{self.URL}preview/", json={}, headers=editor_headers)
+        assert preview.status_code == 403
+        assert api_client.get(self.URL, headers=editor_headers).status_code == 200
+        response = api_client.patch(self.URL, json={"club_title": "x"}, headers=editor_headers)
+        assert response.status_code == 403
+
+    def test_reading_needs_the_edit_right(self, api_client, player_headers):
+        assert api_client.get(self.URL, headers=player_headers).status_code == 403
 
 
 class TestRedirects:

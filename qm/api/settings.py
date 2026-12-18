@@ -63,8 +63,6 @@ def _settings_payload() -> dict:
             "membership_infraction_window_months": (
                 settings_service.get_membership_infraction_window_months()
             ),
-            "donation_url": settings_service.get_donation_url(),
-            "association_text": settings_service.get_association_text(),
         },
         "limits": {
             "discord_role_limit": DISCORD_ROLE_LIMIT,

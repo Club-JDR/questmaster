@@ -14,7 +14,6 @@ import logging
 import re
 import string
 from typing import Any
-from urllib.parse import urlsplit
 
 from flask import current_app, g, has_app_context
 from sqlalchemy.exc import SQLAlchemyError
@@ -77,26 +76,6 @@ CATEGORY_NAME_TEMPLATES_KEY = "discord_category_name_templates"
 # infraction at least this severe within the last N months.
 MEMBERSHIP_BLOCKING_SEVERITY_KEY = "membership_blocking_severity"
 MEMBERSHIP_INFRACTION_WINDOW_KEY = "membership_infraction_window_months"
-
-# Fully DB-managed: the donation form (HelloAsso's hosted one) the public site links to.
-# Unset, the site shows no donation link.
-DONATION_URL_KEY = "donation_url"
-
-# Fully DB-managed: the public site's home page text about the association (Markdown).
-# Unset, the default below, its call for donations left out without a donation link.
-ASSOCIATION_TEXT_KEY = "association_text"
-ASSOCIATION_TEXT_MAX = 5000
-ASSOCIATION_TEXT_DEFAULT = (
-    "Le Club JDR est une association loi 1901, créée en décembre 2022 et animée par des bénévoles."
-)
-ASSOCIATION_TEXT_DEFAULT_DONATION = (
-    f"{ASSOCIATION_TEXT_DEFAULT}\n\n"
-    "Envie de nous donner un coup de pouce ? Un don, même petit, nous aide à faire vivre le "
-    "club, ses outils en ligne et ses événements."
-)
-
-# Operational settings the public site's pages show.
-_SITE_SETTINGS = frozenset({"donation_url", "association_text"})
 
 # Bounded integers of the settings page: stored key and inclusive maximum.
 _BOUNDED_SETTINGS: dict[str, tuple[str, int]] = {
@@ -468,8 +447,6 @@ class SettingsService:
                 self.repo.delete_by_key(key)
         db.session.commit()
         self._invalidate()
-        if _SITE_SETTINGS & operational.keys():
-            self._purge_site_pages()
         logger.info(
             f"Settings updated ({', '.join(sorted([*overrides, *operational]))}) "
             f"by user {updated_by_id}"
@@ -494,10 +471,6 @@ class SettingsService:
             return ROLE_AUTO_THRESHOLD_KEY, self._clean_threshold(value)
         if name == "membership_blocking_severity":
             return MEMBERSHIP_BLOCKING_SEVERITY_KEY, self._clean_severity(value)
-        if name == "donation_url":
-            return DONATION_URL_KEY, self._clean_donation_url(value)
-        if name == "association_text":
-            return ASSOCIATION_TEXT_KEY, self._clean_association_text(value)
         if name not in _BOUNDED_SETTINGS:
             raise ValidationError(f"Unknown setting '{name}'.", field=name)
         key, maximum = _BOUNDED_SETTINGS[name]
@@ -659,86 +632,6 @@ class SettingsService:
         if parsed not in INFRACTION_SEVERITY_LABELS:
             raise ValidationError("Unknown severity.", field="membership_blocking_severity")
         return str(parsed)
-
-    @staticmethod
-    def _clean_donation_url(value: str | None) -> str:
-        """Validate the donation link: an absolute https URL, or nothing.
-
-        Args:
-            value: Link typed by the admin.
-
-        Returns:
-            The link to store, empty to clear it.
-
-        Raises:
-            ValidationError: If set but not an absolute https URL.
-        """
-        cleaned = (value or "").strip()
-        if not cleaned:
-            return ""
-        try:
-            parts = urlsplit(cleaned)
-        except ValueError:  # a malformed host
-            parts = None
-        if parts is None or parts.scheme != "https" or not parts.netloc:
-            raise ValidationError(
-                "The donation link must be an absolute https URL.", field="donation_url"
-            )
-        return cleaned
-
-    @staticmethod
-    def _purge_site_pages() -> None:
-        """Have the public site reload its pages, which show these settings."""
-        # Imported here: the showcase service reads its settings from this module.
-        from core.services.showcase import ShowcaseService
-
-        ShowcaseService.purge_site_pages()
-
-    def get_donation_url(self) -> str | None:
-        """Return the donation form the public site links to.
-
-        Returns:
-            The link, or None when unset (the site then shows no donation link).
-        """
-        setting = self.repo.get_by_key(DONATION_URL_KEY)
-        return (setting.value or None) if setting else None
-
-    @staticmethod
-    def _clean_association_text(value: str | None) -> str:
-        """Validate the association's text.
-
-        Args:
-            value: Markdown typed by the admin.
-
-        Returns:
-            The text to store, empty when blank or left as the default one (which
-            then keeps following the code and the donation link).
-
-        Raises:
-            ValidationError: If it is longer than ``ASSOCIATION_TEXT_MAX``.
-        """
-        text = (value or "").replace("\r\n", "\n").strip()
-        if len(text) > ASSOCIATION_TEXT_MAX:
-            raise ValidationError(
-                f"Text is at most {ASSOCIATION_TEXT_MAX} characters.", field="association_text"
-            )
-        if text in (ASSOCIATION_TEXT_DEFAULT, ASSOCIATION_TEXT_DEFAULT_DONATION):
-            return ""
-        return text
-
-    def get_association_text(self) -> str:
-        """Return the public site's home page text about the association.
-
-        Returns:
-            The admin's Markdown, else the default text, which calls for donations
-            only when a donation link is set.
-        """
-        setting = self.repo.get_by_key(ASSOCIATION_TEXT_KEY)
-        if setting and setting.value:
-            return setting.value
-        if self.get_donation_url():
-            return ASSOCIATION_TEXT_DEFAULT_DONATION
-        return ASSOCIATION_TEXT_DEFAULT
 
     def get_membership_blocking_severity(self) -> int:
         """Return the lowest infraction severity that bars a member from joining.

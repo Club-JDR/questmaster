@@ -409,6 +409,13 @@ lives in [`ContentService`](architecture/services.md#core.services.ContentServic
 - **Drafting vs publishing.** `site.edit` creates and edits drafts; changing the status of a
   content (publish, unpublish) and deleting pages/posts also needs `site.publish`. Without
   it, a submitted status change is ignored with a warning.
+- **Home page** (`/admin/site/home/`). Its titles, texts (Markdown) and the donation link
+  (HelloAsso's hosted form, https only, also in the footer; empty hides it) are edited by
+  [`HomeContentService`](architecture/services.md#core.services.HomeContentService) and shown
+  at once, so saving needs `site.publish`. Only what differs from the default text is stored
+  (`app_setting`): an emptied field goes back to it. « Aperçu » opens the page with the
+  unsaved texts (`/apercu/accueil/<token>/`, kept an hour in the cache). The « Adhérez » text is the season's
+  ([Memberships](#memberships)).
 - **Pages** live at `/<slug>/`, sub-pages at `/<parent>/<slug>/` (one level only; a page
   with sub-pages cannot be deleted). They can be listed in the site menu, with a position
   and a short label. **News articles** live at `/actualites/<slug>/`, with an excerpt, a
@@ -495,8 +502,6 @@ default when unset:
 | Cards per page | Number of game cards shown per page on the public card grid |
 | Profiles per refresh | Number of active members whose Discord profile the scheduler refreshes per run |
 | Membership: blocking severity, period | Joining is refused to a member who received an infraction at least this severe (default: warning) within this many months (default 6) |
-| Donation link | The donation form (HelloAsso's hosted one) the public site links to, in its footer and on the home page; https only, empty hides the link |
-| Association text | The public site's home page text about the association (Markdown), beside « Adhérez au Club JDR »; empty goes back to the default one |
 
 The Discord **category** auto-provisioning settings (auto-create threshold and per-type name
 templates) are also DB-managed by `SettingsService`, but their admin form lives on the

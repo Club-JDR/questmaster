@@ -7,6 +7,7 @@ import { ApiError } from "@shared/api/client";
 
 import { takePendingFlashes } from "../../flash";
 import SiteContentFormPage from "./SiteContentFormPage.vue";
+import SiteHomePage from "./SiteHomePage.vue";
 import SitePagesAdminPage from "./SitePagesAdminPage.vue";
 import SitePostsAdminPage from "./SitePostsAdminPage.vue";
 import SiteRedirectsAdminPage from "./SiteRedirectsAdminPage.vue";
@@ -46,6 +47,7 @@ vi.mock("../../components/forms/MarkdownEditor.vue", () => ({
 
 const SITE = { permission: "site.edit" };
 const ROUTES: RouteRecordRaw[] = [
+  { path: "/admin/site/home/", component: SiteHomePage, meta: { admin: SITE } },
   { path: "/admin/site/pages/", component: SitePagesAdminPage, meta: { admin: SITE } },
   { path: "/admin/site/pages/new", component: SiteContentFormPage, meta: { admin: SITE } },
   { path: "/admin/site/pages/:id(\\d+)/edit", component: SiteContentFormPage, meta: { admin: SITE } },
@@ -102,9 +104,30 @@ const POST = {
   public_url: "https://club-jdr.fr/actualites/rentree/",
 };
 
+const HOME = {
+  hero_label: "hero_label",
+  hero_title: "hero_title",
+  club_title: "club_title",
+  pillar_1_title: "pillar_1_title",
+  pillar_2_title: "pillar_2_title",
+  pillar_3_title: "pillar_3_title",
+  questmaster_title: "questmaster_title",
+  association_title: "association_title",
+  hero_text: "hero_text",
+  club_text: "club_text",
+  pillar_1_text: "pillar_1_text",
+  pillar_2_text: "pillar_2_text",
+  pillar_3_text: "pillar_3_text",
+  questmaster_text: "questmaster_text",
+  signup_note: "signup_note",
+  association_text: "association_text",
+  donation_url: null,
+};
+
 beforeEach(() => {
   session.user = { id: "1", is_admin: false, permissions: ["site.edit", "site.publish"] };
   apiGet.mockImplementation(async (path: string) => {
+    if (path === "/site/home/") return HOME;
     if (path === "/site/pages/") return { items: [PARENT, CHILD], page: 1, pages: 1, total: 2, per_page: 25 };
     if (path === "/site/pages/parent-choices/") return [PARENT];
     if (path === "/site/pages/{pageId}/") return CHILD;
@@ -284,6 +307,73 @@ describe("the redirections", () => {
     expect(wrapper.get("tbody tr").text()).toContain("/old/");
     expect(wrapper.find("#redirect-form").exists()).toBe(false);
     expect(wrapper.find('[aria-label="Supprimer la redirection de /old/"]').exists()).toBe(false);
+    expect(wrapper.text()).toContain("réservé aux personnes ayant le droit « Publier le contenu du site »");
+  });
+});
+
+describe("the home page's texts", () => {
+  it("saves them and shows what is stored", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/site/home/");
+    apiSend.mockResolvedValueOnce({ ...HOME, hero_title: "Jouez *ensemble*", club_text: "Défaut" });
+
+    await wrapper.get("#hero_title").setValue("Jouez *ensemble*");
+    await wrapper.get("#club_text").setValue("");
+    await wrapper.get("#home-form").trigger("submit");
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenCalledWith("patch", "/site/home/", {}, {
+      ...HOME,
+      hero_title: "Jouez *ensemble*",
+      club_text: "",
+    });
+    expect(wrapper.text()).toContain("Page d'accueil mise à jour.");
+    expect((wrapper.get("#club_text").element as HTMLTextAreaElement).value).toBe("Défaut");
+  });
+
+  it("previews what is typed in a new tab, nothing saved", async () => {
+    const tab = { opener: window, location: { replace: vi.fn() }, close: vi.fn() };
+    const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/site/home/");
+    const button = wrapper.findAll("#home-form button").find((each) => each.text().startsWith("Aperçu"))!;
+    await wrapper.get("#hero_title").setValue("Jouez");
+
+    apiSend.mockResolvedValueOnce({ preview_url: "https://club-jdr.fr/apercu/accueil/t/" });
+    await button.trigger("click");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith("post", "/site/home/preview/", {}, { ...HOME, hero_title: "Jouez" });
+    expect(tab.opener).toBeNull();
+    expect(tab.location.replace).toHaveBeenCalledWith("https://club-jdr.fr/apercu/accueil/t/");
+
+    apiSend.mockRejectedValueOnce(new ApiError(400, "VALIDATION_ERROR", "x", { field: "hero_title" }));
+    await button.trigger("click");
+    await flushPromises();
+    expect(tab.close).toHaveBeenCalled();
+    expect(wrapper.text()).toContain("« Titre » est trop long");
+
+    open.mockReturnValue(null);
+    apiSend.mockResolvedValueOnce({ preview_url: "https://club-jdr.fr/apercu/accueil/t/" });
+    await button.trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("Le navigateur a bloqué l'aperçu");
+  });
+
+  it("words a refused field, what was typed kept", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/site/home/");
+    apiSend.mockRejectedValueOnce(new ApiError(400, "VALIDATION_ERROR", "x", { field: "donation_url" }));
+
+    await wrapper.get("#donation_url").setValue("http://exemple.fr");
+    await wrapper.get("#home-form").trigger("submit");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Le lien de don doit être une adresse complète");
+    expect((wrapper.get("#donation_url").element as HTMLInputElement).value).toBe("http://exemple.fr");
+  });
+
+  it("is read-only without the publish right", async () => {
+    session.user = { id: "1", is_admin: false, permissions: ["site.edit"] };
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/site/home/");
+    expect(wrapper.get("#hero_text").attributes("readonly")).toBeDefined();
+    expect(wrapper.find("#home-form button[type=submit]").exists()).toBe(false);
     expect(wrapper.text()).toContain("réservé aux personnes ayant le droit « Publier le contenu du site »");
   });
 });

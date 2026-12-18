@@ -409,6 +409,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Annonce – Admin", requiresAuth: true, admin: { permission: null } },
   },
   {
+    path: "/admin/site/home/",
+    name: "admin-site-home",
+    component: () => import("./pages/admin/SiteHomePage.vue"),
+    meta: { title: "Accueil du site – Admin", requiresAuth: true, admin: { permission: "site.edit" } },
+  },
+  {
     path: "/admin/site/pages/",
     name: "admin-site-pages",
     component: () => import("./pages/admin/SitePagesAdminPage.vue"),

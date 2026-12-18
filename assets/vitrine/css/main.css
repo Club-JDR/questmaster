@@ -190,6 +190,11 @@ svg.ico {
   text-align: center;
 }
 
+/* The header laid over the hero starts under the banner, not behind it. */
+.bandeau-apercu ~ .club-header-overlay {
+  top: auto;
+}
+
 /* Cookie banner (CookieBanner.vue): fixed at the bottom, its height padding
    the page and the scroll while it shows (set by the component). */
 html {
@@ -242,6 +247,29 @@ html {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
+}
+
+/* A text written in the admin (EditedText.vue): its paragraphs take the gap and
+   the style of the block they are in. */
+.texte-edite {
+  display: contents;
+}
+
+.texte-edite a {
+  text-decoration: underline;
+}
+
+.texte-edite :is(ul, ol) {
+  padding-left: 1.3em;
+  color: var(--doux);
+}
+
+.texte-edite ul {
+  list-style: disc;
+}
+
+.texte-edite ol {
+  list-style: decimal;
 }
 
 /* ── Hero ────────────────────────────────────────────────────────────────── */
@@ -298,7 +326,7 @@ html {
   font-style: normal;
 }
 
-.heros-intro {
+.heros-texte .texte-edite > * {
   max-width: 44ch;
   font-size: clamp(17px, 2.2vw, 20px);
   line-height: 1.55;
@@ -395,6 +423,10 @@ html {
   margin-top: auto;
   color: var(--doux);
   font-size: 14px;
+}
+
+.note .texte-edite > * + * {
+  margin-top: 8px;
 }
 
 .vide {
@@ -828,7 +860,7 @@ html {
   padding: clamp(20px, 4.5vw, 56px);
 }
 
-.panneau-large > p {
+.panneau-large > .texte-edite > * {
   max-width: 60ch;
   color: var(--doux);
   font-size: 18px;
@@ -973,15 +1005,6 @@ html {
     border-top: 0;
     border-left: 1px solid var(--trait);
   }
-}
-
-/* Rendered Markdown (the tier's and the association's texts): its paragraphs take the call-out's gap. */
-.encart-texte {
-  display: contents;
-}
-
-.encart-texte a {
-  text-decoration: underline;
 }
 
 /* ── Inner pages: title window + article ─────────────────────────────────── */

@@ -96,6 +96,12 @@
       "icon": "ph-globe",
       "sections": [
         {
+          "label": "Accueil",
+          "icon": "ph-house",
+          "href": "/admin/site/home/",
+          "permission": "site.edit"
+        },
+        {
           "label": "Pages",
           "icon": "ph-file-text",
           "href": "/admin/site/pages/",
