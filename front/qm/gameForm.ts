@@ -102,6 +102,8 @@ export interface GameFormValues {
   frequency: string;
   partySize: number;
   partySelection: boolean;
+  /** Applicants after which the registrations close; "" without a limit. */
+  candidateLimit: number | "";
   openToViewers: boolean;
   xp: Xp;
   characters: Characters;
@@ -143,6 +145,7 @@ export function valuesFromDefaults(defaults: GameFormDefaults, now: Date = new D
     frequency: "",
     partySize: defaults.party_size,
     partySelection: defaults.party_selection,
+    candidateLimit: "",
     openToViewers: false,
     xp: defaults.xp,
     characters: defaults.characters,
@@ -171,6 +174,7 @@ export function valuesFromGame(game: GameDetail): GameFormValues {
     frequency: game.frequency ?? "",
     partySize: game.party_size,
     partySelection: game.party_selection,
+    candidateLimit: game.candidate_limit ?? "",
     openToViewers: game.open_to_viewers,
     xp: game.xp ?? "all",
     characters: game.characters ?? "with_gm",
@@ -198,6 +202,7 @@ export function toPayload(values: GameFormValues): GameWrite {
     restriction_tags: values.restrictionTags.trim() || null,
     party_size: values.partySize,
     party_selection: values.partySelection,
+    candidate_limit: values.partySelection && values.candidateLimit !== "" ? values.candidateLimit : null,
     open_to_viewers: values.openToViewers,
     xp: values.xp,
     date: values.date,
@@ -235,6 +240,7 @@ export function changedPayload(values: GameFormValues, original: GameFormValues)
 
 const MOVE_CONFLICT =
   "La première session chevaucherait une autre session de la partie : décochez son déplacement ou changez la date.";
+const LIMIT_TOO_LOW = "Le maximum de candidatures ne peut pas être inférieur au nombre de joueur·euses.";
 const SAVE_FAILED = "Une erreur est survenue pendant l'enregistrement de l'annonce.";
 const INVALID = "Certaines informations de l'annonce sont invalides : vérifiez le formulaire.";
 const INVALID_IMG =
@@ -245,7 +251,10 @@ export function saveError(failure: unknown): string {
   if (failure instanceof ApiError && failure.code === "VALIDATION_ERROR") {
     return failure.details.field === "img" ? INVALID_IMG : INVALID;
   }
-  return actionError(failure, SAVE_FAILED, { SESSION_CONFLICT: MOVE_CONFLICT });
+  return actionError(failure, SAVE_FAILED, {
+    SESSION_CONFLICT: MOVE_CONFLICT,
+    CANDIDATE_LIMIT_TOO_LOW: LIMIT_TOO_LOW,
+  });
 }
 
 // ── Rules ───────────────────────────────────────────────────────────────────

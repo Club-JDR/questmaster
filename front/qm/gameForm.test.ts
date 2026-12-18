@@ -45,6 +45,7 @@ function game(overrides: Partial<GameDetail> = {}): GameDetail {
     restriction_tags: "gore",
     party_size: 4,
     party_selection: false,
+    candidate_limit: null,
     open_to_viewers: true,
     date: "2031-07-01T18:30:00+00:00",
     frequency: "weekly",
@@ -97,6 +98,13 @@ describe("starting values", () => {
 });
 
 describe("toPayload", () => {
+  it("sends the applicant limit only with the selection", () => {
+    const values = { ...valuesFromGame(game({ party_selection: true, candidate_limit: 20 })) };
+    expect(toPayload(values).candidate_limit).toBe(20);
+    expect(toPayload({ ...values, candidateLimit: "" }).candidate_limit).toBeNull();
+    expect(toPayload({ ...values, partySelection: false }).candidate_limit).toBeNull();
+  });
+
   it("sends a special event as a one-shot with its id", () => {
     const body = toPayload({ ...valuesFromGame(game()), kind: "event-7" });
     expect(body.type).toBe("oneshot");

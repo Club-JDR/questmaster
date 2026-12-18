@@ -97,6 +97,86 @@ class TestRegisterSelf:
             game_service.register_self(sample_game.slug, regular_user.id)
 
 
+class TestCandidateLimit:
+    """A game picking its players closes by itself at its applicant limit."""
+
+    @pytest.fixture
+    def limited_game(self, db_session, sample_game, admin_user):
+        """An open game with one seat, one applicant and room for one more."""
+        _publish(db_session, sample_game)
+        sample_game.party_size = 1
+        sample_game.party_selection = True
+        sample_game.candidate_limit = 2
+        sample_game.players.append(admin_user)
+        db_session.commit()
+        return sample_game
+
+    def test_closes_when_reached(self, limited_game, regular_user, game_service):
+        game = game_service.register_self(limited_game.slug, regular_user.id)
+
+        assert regular_user in game.players
+        assert game.status == "closed"
+
+    def test_stays_open_below(self, db_session, limited_game, regular_user, game_service):
+        limited_game.candidate_limit = 3
+        db_session.commit()
+
+        assert game_service.register_self(limited_game.slug, regular_user.id).status == "open"
+
+    def test_closed_game_refuses_applicants(
+        self, db_session, limited_game, regular_user, game_service
+    ):
+        limited_game.status = "closed"
+        db_session.commit()
+
+        with pytest.raises(GameClosedError):
+            game_service.register_self(limited_game.slug, regular_user.id)
+
+    def test_gm_still_adds_to_a_closed_game(
+        self, db_session, limited_game, regular_user, game_service, player_roles
+    ):
+        limited_game.status = "closed"
+        db_session.commit()
+
+        game = game_service.add_player(limited_game.slug, regular_user.id)
+
+        assert regular_user in game.players
+
+    def test_reopened_game_takes_more(self, db_session, limited_game, regular_user, game_service):
+        limited_game.candidate_limit = 1
+        limited_game.status = "closed"
+        db_session.commit()
+        game_service.reopen(limited_game.slug)
+
+        game = game_service.register_self(limited_game.slug, regular_user.id)
+
+        assert regular_user in game.players
+        assert game.status == "open"
+
+    def test_removal_does_not_reopen(self, limited_game, regular_user, game_service):
+        game_service.register_self(limited_game.slug, regular_user.id)
+
+        game = game_service.remove_player(limited_game.slug, regular_user.id)
+
+        assert game.status == "closed"
+
+    def test_limit_below_the_applicants_closes(self, limited_game, game_service):
+        limited_game.candidate_limit = 1
+
+        game_service._close_if_limit_passed(limited_game)
+
+        assert limited_game.status == "closed"
+
+    def test_limit_below_the_seats_is_refused(self, game_service):
+        data = {"party_size": 4, "party_selection": True, "candidate_limit": 3}
+        with pytest.raises(ValidationError) as exc:
+            game_service._parse_candidate_limit(data)
+        assert exc.value.code == "CANDIDATE_LIMIT_TOO_LOW"
+
+    def test_limit_is_dropped_without_selection(self, game_service):
+        assert game_service._parse_candidate_limit({"party_size": 4, "candidate_limit": 9}) is None
+
+
 class TestAddPlayer:
     def test_adds_past_capacity_and_closed_status(
         self, db_session, sample_game, regular_user, gm_user, game_service, player_roles

@@ -126,6 +126,7 @@ async function confirm(): Promise<void> {
             Joueur·euses
             <template v-if="game.party_selection && game.status !== 'closed'">
               · <span class="text-sm">sur sélection</span>
+              <span v-if="game.candidate_limit" class="block text-sm">{{ game.candidate_limit }} candidatures max.</span>
             </template>
           </span>
         </h2>

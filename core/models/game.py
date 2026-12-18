@@ -72,6 +72,8 @@ class Game(db.Model):
     restriction_tags = db.Column(db.String())
     party_size = db.Column(db.Integer(), nullable=False, default=4)
     party_selection = db.Column(db.Boolean(), nullable=False, default=False)
+    # Applicants after which a party-selection game closes by itself (None: no limit).
+    candidate_limit = db.Column(db.Integer(), nullable=True)
     players = db.relationship("User", secondary=players_table, backref="games")
     xp = db.Column("experience", Enum(*GAME_XP, name="game_xp_enum"), default="all")
     date = db.Column(db.DateTime(timezone=True), nullable=False)
@@ -189,6 +191,7 @@ class Game(db.Model):
             "restriction_tags": self.restriction_tags,
             "party_size": self.party_size,
             "party_selection": self.party_selection,
+            "candidate_limit": self.candidate_limit,
             "xp": self.xp,
             "date": self.date.isoformat() if self.date else None,
             "session_length": (float(self.session_length) if self.session_length else None),

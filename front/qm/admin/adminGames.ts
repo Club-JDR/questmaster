@@ -51,6 +51,7 @@ export interface AdminGameForm {
   frequency: NonNullable<Write["frequency"]>;
   partySize: number;
   partySelection: boolean;
+  candidateLimit: number | "";
   openToViewers: boolean;
   xp: NonNullable<Write["xp"]>;
   characters: NonNullable<Write["characters"]>;
@@ -89,6 +90,7 @@ export function toAdminGameForm(game: AdminGame): AdminGameForm {
     frequency: game.frequency ?? "",
     partySize: game.party_size,
     partySelection: game.party_selection,
+    candidateLimit: game.candidate_limit ?? "",
     openToViewers: game.open_to_viewers,
     xp: game.xp ?? "all",
     characters: game.characters ?? "",
@@ -133,6 +135,7 @@ export function adminGameBody(form: AdminGameForm): Write {
     frequency: form.frequency || null,
     party_size: form.partySize,
     party_selection: form.partySelection,
+    candidate_limit: form.partySelection && form.candidateLimit !== "" ? form.candidateLimit : null,
     open_to_viewers: form.openToViewers,
     xp: form.xp,
     characters: form.characters || null,

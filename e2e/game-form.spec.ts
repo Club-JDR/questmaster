@@ -167,6 +167,29 @@ test.describe("as a GM", () => {
     });
   }
 
+  for (const theme of ["light", "dark"] as const) {
+    test(`limits the applicants of a game on selection (${theme})`, async ({ page }) => {
+      const name = uniqueName();
+      await useTheme(page, theme);
+      await page.goto("/annonce/");
+      await loaded(page);
+      await page.getByLabel("Nom de l'annonce").fill(name);
+      await pickSystem(page, seed().system.name);
+      await typeMarkdown(page, "Description du scénario", "Beaucoup de monde.");
+
+      const limit = page.getByLabel("Candidatures max. (facultatif)");
+      await expect(limit).toBeHidden();
+      await page.getByRole("checkbox", { name: "Sur sélection" }).check();
+      await limit.fill("20");
+      await expectAccessible(page);
+      await page.getByRole("button", { name: "Brouillon" }).click();
+
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+      await expect(page.getByText("20 candidatures max.")).toBeVisible();
+      await expectAccessible(page);
+    });
+  }
+
   test("branches its campaign into a one-shot on selection", async ({ page }) => {
     const { gmGame } = seed();
     await page.goto(`/annonces/${gmGame.slug}/brancher/`);

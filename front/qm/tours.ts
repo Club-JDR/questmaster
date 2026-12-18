@@ -202,7 +202,7 @@ export const POST_TOUR: TourStep[] = [
     target: "post-players",
     title: "Les joueur·euses",
     text: "Le nombre de places, la sélection parmi les inscrit·es, les spectateur·ices, le profil recherché et la création des personnages.",
-    note: "Avec la sélection, l'annonce ne se ferme pas d'elle-même une fois complète.",
+    note: "Avec la sélection, l'annonce ne se ferme pas d'elle-même une fois complète, sauf si vous fixez un maximum de candidatures.",
   },
   {
     target: "post-description",

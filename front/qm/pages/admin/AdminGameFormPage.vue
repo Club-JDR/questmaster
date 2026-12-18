@@ -345,6 +345,17 @@ const removalQuestion = computed(() => {
               <span class="text-sm text-base-content/70">Ouverte aux spectateur·ices</span>
             </label>
           </div>
+          <div v-if="form.partySelection" class="flex flex-col gap-1">
+            <label for="candidate_limit" :class="LABEL">Candidatures max. (facultatif)</label>
+            <input
+              id="candidate_limit"
+              v-model.number="form.candidateLimit"
+              type="number"
+              :min="form.partySize || 1"
+              max="99"
+              class="input input-bordered w-full"
+            />
+          </div>
         </div>
 
         <section class="border-t border-base-200 pt-4" aria-labelledby="roster-heading">
