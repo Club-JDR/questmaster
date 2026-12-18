@@ -179,6 +179,44 @@ describe("the raw editor", () => {
     expect(takePendingFlashes()).toEqual([{ category: "success", message: "Annonce mise à jour." }]);
   });
 
+  it("edits the applicant limit of a game on selection, blank for none", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/games/5/edit");
+    expect(wrapper.find("#candidate_limit").exists()).toBe(false);
+    const selection = wrapper.findAll("label").find((label) => label.text() === "Sur sélection")!;
+    await selection.get("input").setValue(true);
+
+    const limit = wrapper.get("#candidate_limit");
+    expect(limit.attributes("min")).toBe("4");
+    await limit.setValue("20");
+    await wrapper.get("#admin-game-form").trigger("submit");
+    await flushPromises();
+    expect(apiSend).toHaveBeenLastCalledWith(
+      "patch",
+      "/admin/games/{gameId}/",
+      { gameId: 5 },
+      expect.objectContaining({ party_selection: true, candidate_limit: 20 }),
+    );
+  });
+
+  it("shows a stored applicant limit, and removes it once blank", async () => {
+    const others = apiGet.getMockImplementation()!;
+    apiGet.mockImplementation(async (path: string, ...rest: unknown[]) =>
+      path === "/admin/games/{gameId}/" ? { ...GAME, party_selection: true, candidate_limit: 12 } : others(path, ...rest),
+    );
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/games/5/edit");
+    const limit = wrapper.get("#candidate_limit");
+    expect((limit.element as HTMLInputElement).value).toBe("12");
+    await limit.setValue("");
+    await wrapper.get("#admin-game-form").trigger("submit");
+    await flushPromises();
+    expect(apiSend).toHaveBeenLastCalledWith(
+      "patch",
+      "/admin/games/{gameId}/",
+      { gameId: 5 },
+      expect.objectContaining({ party_selection: true, candidate_limit: null }),
+    );
+  });
+
   it("changes the GM to a typed Discord id, and words an unknown one", async () => {
     apiSend.mockRejectedValueOnce(new ApiError(400, "VALIDATION_ERROR", "x", { field: "gm_id" }));
     const { wrapper } = await mountAdmin(ROUTES, "/admin/games/5/edit");

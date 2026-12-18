@@ -40,6 +40,28 @@ describe("the applicant limit", () => {
     expect(live.text()).toBe("5 joueur·euses");
   });
 
+  it("takes a typed number, and nothing for no limit", async () => {
+    const { values, wrapper } = mountFields("");
+    const input = wrapper.get("#candidate_limit");
+    await input.setValue("12");
+    expect(values.candidateLimit).toBe(12);
+    await input.setValue("");
+    expect(values.candidateLimit).toBe("");
+  });
+
+  it("counts one seat while the number of seats is blank", async () => {
+    const { values, wrapper, lower, raise } = mountFields("");
+    await wrapper.get("#party_size_input").setValue("");
+    expect(wrapper.get("#candidate_limit").attributes("min")).toBe("1");
+    await raise();
+    expect(values.candidateLimit).toBe(5);
+    for (let left = 4; left >= 1; left--) await lower();
+    expect(wrapper.get("[aria-live]").text()).toBe("1 candidature maximum");
+    await wrapper.get('button[aria-label="Retirer un joueur"]').trigger("click");
+    expect(values.partySize).toBe(1);
+    expect(wrapper.get("[aria-live]").text()).toBe("1 joueur·euse");
+  });
+
   it("is removed when lowered below the seats, and stops at 99", async () => {
     const low = mountFields(4);
     await low.lower();

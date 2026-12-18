@@ -167,6 +167,30 @@ class TestCandidateLimit:
 
         assert limited_game.status == "closed"
 
+    @pytest.mark.parametrize(("limit", "status"), [(1, "closed"), (20, "open")])
+    def test_editing_the_limit(self, limited_game, default_system, game_service, limit, status):
+        """A limit the applicants already reach closes the game; a higher one does not."""
+        data = {
+            "name": limited_game.name,
+            "type": limited_game.type,
+            "system": default_system.id,
+            "description": "d",
+            "restriction": "all",
+            "party_size": 1,
+            "party_selection": True,
+            "candidate_limit": limit,
+            "xp": "all",
+            "date": "2030-01-01 20:00",
+            "length": "1 session",
+            "session_length": 4.0,
+            "characters": "with_gm",
+        }
+
+        game = game_service.update(limited_game.slug, data)
+
+        assert game.candidate_limit == limit
+        assert game.status == status
+
     def test_limit_below_the_seats_is_refused(self, game_service):
         data = {"party_size": 4, "party_selection": True, "candidate_limit": 3}
         with pytest.raises(ValidationError) as exc:
