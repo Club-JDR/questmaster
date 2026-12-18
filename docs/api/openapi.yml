@@ -256,6 +256,7 @@ components:
         - restriction_tags
         - party_size
         - party_selection
+        - candidate_limit
         - open_to_viewers
         - date
         - frequency
@@ -296,6 +297,11 @@ components:
         party_selection:
           type: boolean
           description: The GM picks the players (registrations past capacity allowed)
+        candidate_limit:
+          type: [integer, "null"]
+          description: >-
+            Applicants after which a `party_selection` game closes its registrations by
+            itself (its GM may reopen them); null without a limit
         open_to_viewers:
           type: boolean
           description: Spectators may follow the game
@@ -362,6 +368,7 @@ components:
         restriction_tags: gore, folie
         party_size: 5
         party_selection: false
+        candidate_limit: null
         open_to_viewers: true
         xp: all
         date: "2026-12-05T20:30:00+00:00"
@@ -424,6 +431,7 @@ components:
         restriction_tags: gore, folie
         party_size: 5
         party_selection: false
+        candidate_limit: null
         open_to_viewers: true
         xp: all
         date: "2026-12-05T20:30:00+00:00"
@@ -528,6 +536,12 @@ components:
         party_selection:
           type: boolean
           default: false
+        candidate_limit:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 99
+          description: >-
+            At least `party_size` (`CANDIDATE_LIMIT_TOO_LOW`); ignored without `party_selection`
         open_to_viewers:
           type: boolean
           default: false
@@ -798,6 +812,7 @@ components:
         restriction_tags: gore, folie
         party_size: 5
         party_selection: false
+        candidate_limit: null
         open_to_viewers: true
         xp: all
         date: "2026-12-05T20:30:00+00:00"
@@ -1633,6 +1648,7 @@ components:
         restriction_tags: null
         party_size: 4
         party_selection: false
+        candidate_limit: null
         open_to_viewers: false
         date: "2026-10-31T19:00:00+00:00"
         frequency: null
@@ -1678,6 +1694,7 @@ components:
         restriction_tags: {type: [string, "null"]}
         party_size: {type: integer, minimum: 1, maximum: 99}
         party_selection: {type: boolean}
+        candidate_limit: {type: [integer, "null"], minimum: 1, maximum: 99}
         open_to_viewers: {type: boolean}
         xp: {type: [string, "null"]}
         date: {type: string, format: date-time}

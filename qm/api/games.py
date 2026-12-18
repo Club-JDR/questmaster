@@ -172,6 +172,8 @@ def _clean_to_service_data(clean: dict) -> dict:
     data["party_size"] = clean["party_size"]
     if clean.get("party_selection"):
         data["party_selection"] = True
+    if clean.get("candidate_limit") is not None:
+        data["candidate_limit"] = clean["candidate_limit"]
     if clean.get("open_to_viewers"):
         data["open_to_viewers"] = True
     data["xp"] = clean["xp"]

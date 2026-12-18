@@ -483,6 +483,7 @@ class GameService:
             status=status,
             img=data.get("img"),
             party_selection="party_selection" in data,
+            candidate_limit=self._parse_candidate_limit(data),
             restriction_tags=parse_restriction_tags(data),
             open_to_viewers="open_to_viewers" in data,
         )
@@ -683,6 +684,10 @@ class GameService:
         game.length = data["length"]
         game.party_size = data["party_size"]
         game.party_selection = "party_selection" in data
+        previous_limit = game.candidate_limit
+        game.candidate_limit = self._parse_candidate_limit(data)
+        if game.candidate_limit != previous_limit:
+            self._close_if_limit_passed(game)
         game.xp = data["xp"]
         game.session_length = data["session_length"]
         game.frequency = data.get("frequency") or None
@@ -694,6 +699,58 @@ class GameService:
         game.restriction = data["restriction"]
         game.restriction_tags = parse_restriction_tags(data)
         game.open_to_viewers = "open_to_viewers" in data
+
+    @staticmethod
+    def _parse_candidate_limit(data: dict) -> int | None:
+        """Read the applicant limit of a game picking its players.
+
+        Args:
+            data: Submitted form data.
+
+        Returns:
+            The limit, or None without one (always so without ``party_selection``).
+
+        Raises:
+            ValidationError: Code ``CANDIDATE_LIMIT_TOO_LOW``: fewer applicants than seats.
+        """
+        limit = data.get("candidate_limit")
+        if limit is None or "party_selection" not in data:
+            return None
+        if int(limit) < int(data["party_size"]):
+            raise ValidationError(
+                "The applicant limit cannot be lower than the number of seats.",
+                field="candidate_limit",
+                code="CANDIDATE_LIMIT_TOO_LOW",
+            )
+        return int(limit)
+
+    def _close_if_limit_passed(self, game: Game) -> None:
+        """Close an open game that already has as many applicants as its new limit.
+
+        The caller refreshes the announcement and commits.
+
+        Args:
+            game: Game whose applicant limit was just changed.
+        """
+        limit = game.candidate_limit
+        if game.status == "open" and limit is not None and len(game.players) >= limit:
+            self._close_at_candidate_limit(game)
+
+    @staticmethod
+    def _close_at_candidate_limit(game: Game) -> None:
+        """Close a game that reached its applicant limit, and log it (no commit).
+
+        Args:
+            game: Game to close.
+        """
+        game.status = "closed"
+        log_game_event(
+            EVENT_ACTION_EDIT,
+            game.id,
+            "Annonce fermée automatiquement après avoir atteint le nombre "
+            f"max de candidatures ({game.candidate_limit}).",
+        )
+        logger.info(f"Game {game.id} closed: applicant limit reached")
 
     def _move_first_session(self, game: Game, user_id: str | None) -> bool:
         """Move a game's first session to the game's date, its length kept.
@@ -1315,10 +1372,18 @@ class GameService:
     def _auto_close_if_full(self, game: Game) -> None:
         """Close the game and update the Discord embed if it has reached capacity.
 
+        A game picking its players closes when it reaches its applicant limit, if
+        it has one. Only then, not past it: a GM who reopens it takes more.
+
         Args:
             game: Locked game instance.
         """
-        if len(game.players) < game.party_size or game.party_selection:
+        if game.party_selection:
+            if game.status == "open" and len(game.players) == game.candidate_limit:
+                self._close_at_candidate_limit(game)
+                self._enqueue_announcement_refresh(game)
+            return
+        if len(game.players) < game.party_size:
             return
 
         game.status = "closed"
@@ -1370,11 +1435,14 @@ class GameService:
             skip_schedule_check: If True, bypass the schedule-conflict check (a
                 trusted GM/admin override, independent of ``force`` since ``force``
                 also covers the untrusted "party selection" auto-bypass).
+                Without it, a closed game with an applicant limit is refused
+                whatever ``force`` says.
 
         Raises:
             DuplicateRegistrationError: If the user is already registered.
             GameFullError: If the game is at capacity and force is False.
-            GameClosedError: If the game is closed and force is False.
+            GameClosedError: If the game is closed and force is False, or it has an
+                applicant limit and skip_schedule_check is False.
             ScheduleConflictError: If the user already has another game scheduled
                 at an overlapping time and skip_schedule_check is False.
         """
@@ -1392,7 +1460,8 @@ class GameService:
                 max_players=game.party_size,
             )
 
-        if game.status == "closed" and not force:
+        limited = game.party_selection and game.candidate_limit is not None
+        if game.status == "closed" and (not force or (limited and not skip_schedule_check)):
             raise GameClosedError(
                 "Game is closed for registration.",
                 game_id=game.id,
@@ -1650,7 +1719,8 @@ class GameService:
 
         The rules of a self-registration, shared by the website and the API:
         only a published, not archived game; never its own GM; capacity and
-        status are bypassed when the GM picks the players (``party_selection``);
+        status are bypassed when the GM picks the players (``party_selection``),
+        except the closed status of a game with an applicant limit;
         the schedule-conflict check always applies.
 
         Args:
@@ -1664,7 +1734,7 @@ class GameService:
             NotFoundError: If the game or user doesn't exist.
             ValidationError: Code ``GM_CANNOT_REGISTER`` for the game's own GM.
             GameClosedError: If the game is a draft or archived, or closed (unless
-                ``party_selection``).
+                ``party_selection`` without an applicant limit).
             GameFullError: If the game is full (unless ``party_selection``).
             DuplicateRegistrationError: If the user is already registered.
             ScheduleConflictError: If the user has another game at an overlapping time.

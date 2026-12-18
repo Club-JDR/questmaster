@@ -7790,6 +7790,7 @@ export interface components {
          *       "restriction_tags": "gore, folie",
          *       "party_size": 5,
          *       "party_selection": false,
+         *       "candidate_limit": null,
          *       "open_to_viewers": true,
          *       "xp": "all",
          *       "date": "2026-12-05T20:30:00+00:00",
@@ -7838,6 +7839,8 @@ export interface components {
             party_size: number;
             /** @description The GM picks the players (registrations past capacity allowed) */
             party_selection: boolean;
+            /** @description Applicants after which a `party_selection` game closes its registrations by itself (its GM may reopen them); null without a limit */
+            candidate_limit: number | null;
             /** @description Spectators may follow the game */
             open_to_viewers: boolean;
             /** @enum {string} */
@@ -7889,6 +7892,7 @@ export interface components {
          *       "restriction_tags": "gore, folie",
          *       "party_size": 5,
          *       "party_selection": false,
+         *       "candidate_limit": null,
          *       "open_to_viewers": true,
          *       "xp": "all",
          *       "date": "2026-12-05T20:30:00+00:00",
@@ -8003,6 +8007,8 @@ export interface components {
             party_size: number;
             /** @default false */
             party_selection: boolean;
+            /** @description At least `party_size` (`CANDIDATE_LIMIT_TOO_LOW`); ignored without `party_selection` */
+            candidate_limit?: number | null;
             /** @default false */
             open_to_viewers: boolean;
             /** @enum {string} */
@@ -8132,6 +8138,7 @@ export interface components {
          *       "restriction_tags": "gore, folie",
          *       "party_size": 5,
          *       "party_selection": false,
+         *       "candidate_limit": null,
          *       "open_to_viewers": true,
          *       "xp": "all",
          *       "date": "2026-12-05T20:30:00+00:00",
@@ -8918,6 +8925,7 @@ export interface components {
          *       "restriction_tags": null,
          *       "party_size": 4,
          *       "party_selection": false,
+         *       "candidate_limit": null,
          *       "open_to_viewers": false,
          *       "date": "2026-10-31T19:00:00+00:00",
          *       "frequency": null,
@@ -8960,6 +8968,7 @@ export interface components {
             restriction_tags?: string | null;
             party_size?: number;
             party_selection?: boolean;
+            candidate_limit?: number | null;
             open_to_viewers?: boolean;
             xp?: string | null;
             /** Format: date-time */
