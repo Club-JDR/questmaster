@@ -91,13 +91,14 @@ const SECTIONS: { id: string; title: string; fields: FieldSpec[] }[] = [
   },
 ];
 
+function fieldError({ label, kind }: FieldSpec): string {
+  if (kind === "url") return "Le lien de don doit être une adresse complète commençant par https://.";
+  const max = kind === "title" ? TITLE_MAX : "5 000";
+  return `« ${label} » est trop long (${max} caractères au plus).`;
+}
+
 const ERRORS: Record<string, string> = Object.fromEntries(
-  SECTIONS.flatMap((section) => section.fields).map(({ name, label, kind }) => [
-    name,
-    kind === "url"
-      ? "Le lien de don doit être une adresse complète commençant par https://."
-      : `« ${label} » est trop long (${kind === "title" ? TITLE_MAX : "5 000"} caractères au plus).`,
-  ]),
+  SECTIONS.flatMap((section) => section.fields).map((field) => [field.name, fieldError(field)]),
 );
 
 const { session } = useSession();
@@ -166,7 +167,7 @@ async function preview(): Promise<void> {
     <RouterLink class="link" to="/admin/memberships/">Adhésions</RouterLink>.
   </p>
   <div id="home-outcome"><AdminActionStatus :status="outcome" /></div>
-  <p v-if="!canPublish" role="status" class="alert alert-info text-sm mb-4">
+  <p v-if="!canPublish" class="alert alert-info text-sm mb-4">
     <i class="ph ph-lock-simple" aria-hidden="true"></i>
     <span>Modifier la page d'accueil est réservé aux personnes ayant le droit « Publier le contenu du site ».</span>
   </p>
