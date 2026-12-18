@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * The runtime settings (`/admin/settings/`, admins only): the operational
- * settings (page sizes, Discord permissions, profile sync), the cache panel,
+ * settings (page sizes, Discord permissions, profile sync, memberships, the
+ * public site's association text and donation link), the cache panel,
  * and the environment overrides, fenced in red (a wrong value can break the
  * app; a blank field goes back to the environment's).
  */
@@ -38,6 +39,8 @@ const operational = ref<Operational>({
   profile_refresh_batch_size: 1,
   membership_blocking_severity: 2,
   membership_infraction_window_months: 6,
+  donation_url: null,
+  association_text: "",
 });
 const overrides = ref<Record<string, string>>({});
 const { saved: markSaved } = useUnsavedGuard(() => [operational.value, overrides.value]);
@@ -59,6 +62,8 @@ const OPERATIONAL_ERRORS: Record<string, string> = {
   profile_refresh_batch_size: "Le nombre de profils rafraîchis par cycle est hors limites.",
   membership_blocking_severity: "Niveau de gravité inconnu.",
   membership_infraction_window_months: "La durée doit être un nombre de mois dans les limites.",
+  donation_url: "Le lien de don doit être une adresse complète commençant par https://.",
+  association_text: "Le texte de l'association est trop long (5 000 caractères au plus).",
 };
 
 const OVERRIDE_ERRORS: Record<string, string> = {
@@ -128,7 +133,7 @@ async function clearCache(target: string, label: string): Promise<void> {
   <AdminPageHeader title="Paramètres" icon="ph-sliders" />
   <AdminActionStatus :status="outcome" />
   <LoadStatus :state="settings.state.value" :retry="settings.load" loading="Chargement des paramètres…" failed="Impossible de charger les paramètres.">
-    <!-- The operational form's four sections (display, game channels, Discord profiles, memberships), the cache, the overrides. -->
+    <!-- The operational form's five sections (display, game channels, Discord profiles, memberships, association), the cache, the overrides. -->
     <template v-if="!settings.data.value" #skeleton>
       <div class="rounded-box border border-base-300 p-4 space-y-4 mb-6">
         <div class="text-base"><span class="skeleton inline-block align-middle h-4 w-24"></span></div>
@@ -178,6 +183,17 @@ async function clearCache(target: string, label: string): Promise<void> {
             <SkeletonField />
             <span class="block text-xs mt-1"><span class="skeleton inline-block align-middle h-3 w-24"></span></span>
           </div>
+        </div>
+        <div class="divider"></div>
+        <div class="text-base"><span class="skeleton inline-block align-middle h-4 w-16"></span></div>
+        <div class="max-w-3xl">
+          <div class="text-sm mb-0.5"><span class="skeleton inline-block align-middle h-4 w-48"></span></div>
+          <div class="skeleton h-40 w-full"></div>
+          <span class="block text-xs mt-1"><span class="skeleton inline-block align-middle h-3 w-full"></span></span>
+        </div>
+        <div class="max-w-xl">
+          <SkeletonField />
+          <span class="block text-xs mt-1"><span class="skeleton inline-block align-middle h-3 w-full"></span></span>
         </div>
         <div class="flex justify-end"><div class="skeleton h-10 w-28"></div></div>
       </div>
@@ -354,6 +370,40 @@ async function clearCache(target: string, label: string): Promise<void> {
             Maximum {{ limits.membership_infraction_window_months_max }} mois.
           </span>
         </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <h2 class="font-semibold text-base">Association et dons</h2>
+      <div class="flex flex-col gap-1 max-w-3xl">
+        <label for="association_text" :class="LABEL">Texte sur l'association (accueil du site public)</label>
+        <textarea
+          id="association_text"
+          v-model="operational.association_text"
+          rows="6"
+          maxlength="5000"
+          class="textarea textarea-bordered w-full font-mono text-sm"
+          aria-describedby="association_text_help"
+        ></textarea>
+        <span id="association_text_help" :class="HINT">
+          Markdown, affiché sous « Une association de passionné·es », à côté du bloc « Adhérez au Club JDR » (dont le
+          texte se modifie dans Adhésions). Vide&nbsp;: le texte par défaut revient.
+        </span>
+      </div>
+      <div class="flex flex-col gap-1 max-w-xl">
+        <label for="donation_url" :class="LABEL">Lien de don (site public)</label>
+        <input
+          id="donation_url"
+          v-model="operational.donation_url"
+          type="url"
+          class="input input-bordered w-full font-mono"
+          autocomplete="off"
+          placeholder="https://www.helloasso.com/associations/…"
+          aria-describedby="donation_url_help"
+        />
+        <span id="donation_url_help" :class="HINT">
+          Adresse du formulaire de don HelloAsso. Laissez vide pour ne pas afficher « Faire un don » sur le site.
+        </span>
       </div>
       <div class="flex justify-end gap-2">
         <button type="submit" class="btn btn-primary" :disabled="busy">Enregistrer</button>

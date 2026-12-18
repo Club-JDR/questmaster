@@ -495,6 +495,8 @@ default when unset:
 | Cards per page | Number of game cards shown per page on the public card grid |
 | Profiles per refresh | Number of active members whose Discord profile the scheduler refreshes per run |
 | Membership: blocking severity, period | Joining is refused to a member who received an infraction at least this severe (default: warning) within this many months (default 6) |
+| Donation link | The donation form (HelloAsso's hosted one) the public site links to, in its footer and on the home page; https only, empty hides the link |
+| Association text | The public site's home page text about the association (Markdown), beside « Adhérez au Club JDR »; empty goes back to the default one |
 
 The Discord **category** auto-provisioning settings (auto-create threshold and per-type name
 templates) are also DB-managed by `SettingsService`, but their admin form lives on the

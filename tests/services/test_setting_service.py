@@ -8,7 +8,14 @@ from flask import current_app
 from core.exceptions import ValidationError
 from core.extensions import db
 from core.models import AppSetting
-from core.services.setting import OVERRIDABLE_SETTINGS, SettingsService
+from core.services.setting import (
+    ASSOCIATION_TEXT_DEFAULT,
+    ASSOCIATION_TEXT_DEFAULT_DONATION,
+    ASSOCIATION_TEXT_KEY,
+    ASSOCIATION_TEXT_MAX,
+    OVERRIDABLE_SETTINGS,
+    SettingsService,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -157,6 +164,67 @@ class TestSettingsService:
         assert service.get("POSTS_CHANNEL_ID") == "42"
         assert service.get_games_per_page() == 24
         assert service.is_direct_permissions_enabled() is True
+
+    def test_donation_url_round_trip(self, db_session):
+        """The link is trimmed, its change reloads the site's pages, blank clears it."""
+        service = SettingsService()
+        assert service.get_donation_url() is None
+        with patch("core.services.showcase.ShowcaseService.purge_site_pages") as purge:
+            service.update(operational={"donation_url": " https://www.helloasso.com/don "})
+            assert service.get_donation_url() == "https://www.helloasso.com/don"
+            service.update(operational={"games_per_page": 24})
+            purge.assert_called_once()
+            service.update(operational={"donation_url": None})
+        assert service.get_donation_url() is None
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "http://www.helloasso.com/don",
+            "javascript:alert(1)",
+            "helloasso.com",
+            "https://",
+            "https://[",
+        ],
+    )
+    def test_donation_url_must_be_https(self, db_session, url):
+        service = SettingsService()
+        with pytest.raises(ValidationError) as error:
+            service.update(operational={"donation_url": url})
+        assert error.value.field == "donation_url"
+        assert service.get_donation_url() is None
+
+    def test_association_text_round_trip(self, db_session):
+        service = SettingsService()
+        with patch("core.services.showcase.ShowcaseService.purge_site_pages") as purge:
+            service.update(operational={"association_text": " **Loi 1901** "})
+            purge.assert_called_once()
+        assert service.get_association_text() == "**Loi 1901**"
+        service.update(operational={"association_text": None})
+        assert service.get_association_text() == ASSOCIATION_TEXT_DEFAULT
+
+    def test_default_association_text_follows_the_donation_link(self, db_session):
+        """The form sends the default text back: it is not frozen as the admin's."""
+        service = SettingsService()
+        service.update(
+            operational={
+                "association_text": service.get_association_text(),
+                "donation_url": "https://www.helloasso.com/don",
+            }
+        )
+        assert db_session.get(AppSetting, ASSOCIATION_TEXT_KEY) is None
+        assert service.get_association_text() == ASSOCIATION_TEXT_DEFAULT_DONATION
+
+        sent_by_a_browser = ASSOCIATION_TEXT_DEFAULT_DONATION.replace("\n", "\r\n")
+        service.update(operational={"association_text": sent_by_a_browser, "donation_url": ""})
+        assert service.get_association_text() == ASSOCIATION_TEXT_DEFAULT
+
+    def test_association_text_has_a_maximum_length(self, db_session):
+        with pytest.raises(ValidationError) as error:
+            SettingsService().update(
+                operational={"association_text": "x" * (ASSOCIATION_TEXT_MAX + 1)}
+            )
+        assert error.value.field == "association_text"
 
     def test_direct_permissions_default_disabled(self, db_session):
         """With no stored value, direct-permission mode is off."""

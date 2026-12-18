@@ -537,6 +537,8 @@ class OperationalSettingsSchema(Schema):
     profile_refresh_batch_size = fields.Integer()
     membership_blocking_severity = fields.Integer()
     membership_infraction_window_months = fields.Integer()
+    donation_url = fields.String(allow_none=True)
+    association_text = fields.String(allow_none=True)
 
 
 class SettingsSchema(Schema):

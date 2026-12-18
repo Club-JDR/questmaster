@@ -1284,6 +1284,17 @@ components:
           type: integer
           minimum: 1
           description: How many months back such an infraction bars joining (6 by default)
+        donation_url:
+          type: [string, "null"]
+          description: >-
+            The donation form the public site links to, an absolute https URL; blank or null
+            removes the link
+        association_text:
+          type: [string, "null"]
+          maxLength: 5000
+          description: >-
+            The public site's home page text about the association (Markdown). Read: the admin's,
+            or the default one. Blank or null goes back to the default
       example:
         direct_permissions: false
         role_auto_threshold: 200
@@ -1293,6 +1304,8 @@ components:
         profile_refresh_batch_size: 50
         membership_blocking_severity: 2
         membership_infraction_window_months: 6
+        donation_url: https://www.helloasso.com/associations/club-jdr/formulaires/1
+        association_text: Le Club JDR est une association loi 1901, créée en décembre 2022.
 
     Settings:
       type: object
@@ -4114,7 +4127,7 @@ components:
 
     PublicLayout:
       type: object
-      required: [menu, discord_url, questmaster_url, membership]
+      required: [menu, discord_url, questmaster_url, donation_url, association_html, membership]
       properties:
         menu:
           type: array
@@ -4124,6 +4137,12 @@ components:
           type: [string, "null"]
           description: The configured invite (setting `DISCORD_INVITE`); null when invalid
         questmaster_url: {type: string}
+        donation_url:
+          type: [string, "null"]
+          description: The configured donation form (operational setting); null when unset
+        association_html:
+          type: string
+          description: The home page's text about the association, rendered and sanitized
         membership:
           description: >-
             The season open to joining (the earliest of this year and next), joined on
@@ -4146,6 +4165,8 @@ components:
         menu: [{path: /faq/, label: FAQ, children: []}]
         discord_url: https://discord.gg/PQtFvW9JGE
         questmaster_url: https://questmaster.club-jdr.fr
+        donation_url: https://www.helloasso.com/associations/club-jdr/formulaires/1
+        association_html: "<p>Le Club JDR est une association loi 1901, créée en décembre 2022.</p>"
         membership: {season: 2027, label: Adhésion, price_cents: 1500,
                      text_html: "<p>Les adhésions 2027 sont ouvertes : <strong>15,00 €</strong>.</p>",
                      join_url: "https://questmaster.club-jdr.fr/adherer/"}
