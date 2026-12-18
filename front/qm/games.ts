@@ -6,9 +6,11 @@
  * &system=3&page=2`), so existing links and bookmarks still work. A group left
  * at its URL default (open games, every type and public) is not written.
  *
- * The search field shows every filter that applies, the open games of a bare
- * `/annonces/` included (`statut:ouverte`): a query without `statut:` lists
- * every status (drafts: one's own only, the API sees to it).
+ * The search field shows every filter that applies, spelt out: the status,
+ * type and public of a bare `/annonces/` too (`statut:ouverte type:one-shot,
+ * campagne public:tout-public,16+,18+`). A query without `statut:` lists the
+ * open games; the other statuses are picked (drafts: one's own only, the API
+ * sees to it). Without `type:` or `public:`, every one.
  */
 
 import type { LocationQuery } from "vue-router";
@@ -35,6 +37,8 @@ export const MINE = ["player", "gm"] as const;
 export const FITS = ["systems", "ambiences", "vtts", "availability"] as const;
 
 export type Status = (typeof STATUSES)[number];
+/** Every status, in a URL (`?open=on&closed=on…`): a link to « toutes » one's games. */
+export const EVERY_STATUS: Readonly<Record<Status, "on">> = { open: "on", closed: "on", archived: "on", draft: "on" };
 export type GameType = (typeof TYPES)[number];
 export type Restriction = (typeof RESTRICTIONS)[number];
 export type Frequency = (typeof FREQUENCIES)[number];
@@ -257,7 +261,7 @@ const RESTRICTION_VALUES: Record<Restriction, SearchValue> = {
   "18+": { value: "18+", aliases: ["18"] },
 };
 const MINE_VALUES: Record<Mine, SearchValue> = {
-  player: { value: "player", label: "joueur", aliases: ["joueuse", "joueur·euse", "joue", "player"] },
+  player: { value: "player", label: "joueur·euse", aliases: ["joueur", "joueuse", "joue", "player"] },
   gm: { value: "gm", label: "mj", aliases: ["meneur", "meneuse", "mene", "gm"] },
 };
 
@@ -296,7 +300,7 @@ export interface SearchChoices {
 export interface SearchViewer {
   /** Drafts may be listed (a GM's own, an admin). */
   drafts: boolean;
-  /** Logged in: `moi:joueur`, `selon:`. */
+  /** Logged in: `moi:joueur·euse`, `selon:`. */
   member?: boolean;
   /** A GM: `moi:mj`. */
   gm?: boolean;
@@ -316,16 +320,26 @@ export function gameSearchSchema(
       {
         key: "statut",
         aliases: ["etat", "status"],
-        description: "Où en est l'annonce",
+        description: "Où en est l'annonce (sans statut : les ouvertes)",
         kind: "enum",
+        // Every status reads in full: without `statut:`, only the open games.
+        everyValueFilters: true,
         values: STATUSES.filter((status) => drafts || status !== "draft").map((s) => STATUS_VALUES[s]),
       },
-      { key: "type", description: "One-shot ou campagne", kind: "enum", values: TYPES.map((t) => TYPE_VALUES[t]) },
+      // Type and public read in full too, every filter being spelt out.
+      {
+        key: "type",
+        description: "One-shot ou campagne",
+        kind: "enum",
+        everyValueFilters: true,
+        values: TYPES.map((t) => TYPE_VALUES[t]),
+      },
       {
         key: "public",
         aliases: ["age", "restriction"],
         description: "Restriction d'âge",
         kind: "enum",
+        everyValueFilters: true,
         values: RESTRICTIONS.map((r) => RESTRICTION_VALUES[r]),
       },
       ...(mine.length
@@ -426,6 +440,58 @@ export function gameSearchSchema(
   };
 }
 
+/** A ready-made search: the search bar's « Requêtes rapides », the header's quick search. */
+export interface ReadySearch {
+  /** Stable key (the quick search's item id). */
+  id: string;
+  label: string;
+  /** Phosphor icon class. */
+  icon: string;
+  title: string;
+  /** The filters it sets, the others at their defaults. */
+  filters: Partial<GameFilters>;
+}
+
+/**
+ * The ready-made searches a viewer gets: their games, whatever the status
+ * (drafts are a GM's), their drafts, the open games fitting their preferences.
+ *
+ * @param viewer - Who searches.
+ * @returns The searches, in the bar's order.
+ */
+export function readySearches({ member = false, gm = false }: SearchViewer): ReadySearch[] {
+  const searches: ReadySearch[] = [];
+  if (member) {
+    const title = "Toutes les parties où je joue, quel que soit leur statut";
+    searches.push({ id: "play", label: "Je joue", icon: "ph-user", title, filters: { mine: ["player"], status: ["open", "closed", "archived"] } });
+  }
+  if (gm) {
+    searches.push(
+      { id: "run", label: "Je mène", icon: "ph-crown", title: "Toutes les annonces que je mène, brouillons compris", filters: { mine: ["gm"], status: [...STATUSES] } },
+      { id: "drafts", label: "Mes brouillons", icon: "ph-note-pencil", title: "Les brouillons de mes annonces", filters: { mine: ["gm"], status: ["draft"] } },
+    );
+  }
+  if (member) {
+    searches.push(
+      {
+        id: "wishes",
+        label: "Mes envies",
+        icon: "ph-heart",
+        title: "Les annonces ouvertes selon mes préférences : mes systèmes, ambiances et VTT",
+        filters: { fit: ["systems", "ambiences", "vtts"] },
+      },
+      {
+        id: "free",
+        label: "Dans mes dispos",
+        icon: "ph-calendar-check",
+        title: "Les annonces ouvertes dont les sessions tombent sur mes disponibilités, sans chevaucher mes autres parties",
+        filters: { fit: ["availability"] },
+      },
+    );
+  }
+  return searches;
+}
+
 function fieldNamed(schema: SearchSchema, key: string): SearchField | undefined {
   return schema.fields.find((field) => field.key === key);
 }
@@ -459,16 +525,22 @@ export function filtersToSearch(filters: GameFilters, schema: SearchSchema): str
   return formatQuery(parts, filters.name);
 }
 
-/** The filters a search asks for: a field left out keeps every value, `-clé:` the other values. */
+/**
+ * The filters a search asks for: a field left out keeps its default (the open
+ * games, every type and public), `-clé:` the other values.
+ */
 export function searchToFilters(parsed: ParsedQuery): GameFilters {
-  const group = <T extends string>(key: string, all: readonly T[]): T[] => {
+  const defaults = defaultFilters();
+  const group = <T extends string>(key: string, all: readonly T[], fallback: T[]): T[] => {
     const clauses = clausesOf(parsed, key);
     // The values the field offers (no drafts for who may not see them).
-    let kept = all.filter((value) => clauses[0]?.field.values?.some((known) => known.value === value) ?? true);
+    const offered = all.filter((value) => clauses[0]?.field.values?.some((known) => known.value === value) ?? true);
+    let kept = offered;
     for (const clause of clauses) {
       kept = kept.filter((value) => clause.values.includes(value) !== clause.negated);
     }
-    return clauses.length && kept.length ? kept : [...all];
+    if (!clauses.length || !kept.length) return fallback;
+    return kept.length === offered.length ? [...all] : kept;
   };
   const id = (key: string) => {
     const value = clauseOf(parsed, key)?.values[0];
@@ -482,9 +554,9 @@ export function searchToFilters(parsed: ParsedQuery): GameFilters {
     name: parsed.text,
     system: id("système"),
     vtt: id("vtt"),
-    status: group("statut", STATUSES),
-    type: group("type", TYPES),
-    restriction: group("public", RESTRICTIONS),
+    status: group("statut", STATUSES, defaults.status),
+    type: group("type", TYPES, defaults.type),
+    restriction: group("public", RESTRICTIONS, defaults.restriction),
     gm: clauseOf(parsed, "mj")?.values[0] ?? "",
     mine: (clauseOf(parsed, "moi")?.values ?? []) as Mine[],
     fit: (clauseOf(parsed, "selon")?.values ?? []) as Fit[],

@@ -1,9 +1,11 @@
 <script setup lang="ts">
 /**
  * The game list's search: one field for the name and the filters (status,
- * type, public, my games, my preferences, event, system, VTT…), with quick queries that add to
- * the search or come out of it, among them the running events, the club's most
- * played system and most used VTT; then the member's saved searches. Searching
+ * type, public, my games, my preferences, event, system, VTT…). On one line,
+ * the ready-made searches, which replace the search (one's games, every status;
+ * the open games fitting one's preferences), then the filters, which add to it
+ * or come out of it (the running events, status, type, when, the club's most
+ * played system and most used VTT); then the member's saved searches. Searching
  * emits the filters; the page puts them in the URL, which drives the list.
  */
 import { computed } from "vue";
@@ -14,9 +16,11 @@ import { quote, type ParsedQuery } from "@shared/search/query";
 
 import { eventColors } from "../../eventColors";
 import {
+  defaultFilters,
   filtersToQueryString,
   filtersToSearch,
   gameSearchSchema,
+  readySearches,
   searchToFilters,
   type GameFilters,
   type SearchViewer,
@@ -51,9 +55,19 @@ const quick = computed<QuickQuery[]>(() => {
     name && items.some((i) => i.name === name) ? name : null;
   const system = known(props.systems, props.topSystem);
   const vtt = known(props.vtts, props.topVtt);
-  const { drafts, member, gm } = props.viewer;
-  // On the bar: the running events, one's own games and preferences; the rest in drop-downs.
+  const { drafts } = props.viewer;
+  const onlyOpen = props.filters.status.length === 1 && props.filters.status[0] === "open";
+  // The ready-made searches, spelt out as the field shows them.
+  const searches: QuickQuery[] = readySearches(props.viewer).map(({ label, icon, title, filters }) => ({
+    label,
+    icon,
+    title,
+    query: filtersToSearch({ ...defaultFilters(), ...filters }, schema.value),
+    replaces: true,
+  }));
+  // Then the filters: the running events on the bar, the rest in drop-downs.
   return [
+    ...searches,
     ...props.events
       .filter((event) => event.active)
       .map((event) => ({
@@ -63,27 +77,13 @@ const quick = computed<QuickQuery[]>(() => {
         group: "event",
         style: { ...eventColors(event.color) },
       })),
-    ...(member ? [{ label: "Je joue", query: "moi:joueur", icon: "ph-user", group: "moi" }] : []),
-    ...(gm ? [{ label: "Je mène", query: "moi:mj", icon: "ph-crown", group: "moi" }] : []),
-    ...(member
-      ? [
-          {
-            label: "Mes envies",
-            query: "selon:systèmes,ambiances,vtt",
-            icon: "ph-heart",
-            title: "Selon mes préférences : mes systèmes, ambiances et VTT",
-            group: "selon",
-          },
-          {
-            label: "Dans mes dispos",
-            query: "selon:dispos",
-            icon: "ph-calendar-check",
-            title: "Les sessions à venir tombent sur mes disponibilités, sans chevaucher mes autres parties",
-            group: "selon",
-          },
-        ]
-      : []),
-    { label: "Ouvertes", query: "statut:ouverte", menu: "Statut" },
+    {
+      label: "Ouvertes",
+      query: "statut:ouverte",
+      menu: "Statut",
+      // The default status: taking it out alone would change nothing.
+      locked: onlyOpen ? "Le statut par défaut : cochez-en un autre pour le décocher" : undefined,
+    },
     { label: "Complètes", query: "statut:complète", menu: "Statut" },
     { label: "Archivées", query: "statut:archivée", menu: "Statut" },
     ...(drafts ? [{ label: "Brouillons", query: "statut:brouillon", icon: "ph-note-pencil", menu: "Statut" }] : []),
@@ -93,7 +93,10 @@ const quick = computed<QuickQuery[]>(() => {
     { label: "Sauf complètes", query: "-statut:complète", icon: "ph-minus-circle", group: "sauf", menu: "Statut" },
     { label: "One-shots", query: "type:one-shot", menu: "Type" },
     { label: "Campagnes", query: "type:campagne", menu: "Type" },
-    { label: "Tout public", query: "public:tout-public", group: "public", menu: "Type" },
+    { label: "Tout public", query: "public:tout-public", menu: "Public" },
+    { label: "16+", query: "public:16+", menu: "Public" },
+    { label: "18+", query: "public:18+", menu: "Public" },
+    { label: "Sauf 18+", query: "-public:18+", icon: "ph-minus-circle", group: "sauf", menu: "Public" },
     { label: "Le week-end", query: "jour:samedi,dimanche", menu: "Quand" },
     { label: "En soirée", query: "après:19h", menu: "Quand" },
     { label: "Hebdomadaires", query: "fréquence:hebdomadaire", menu: "Quand" },

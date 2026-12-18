@@ -42,7 +42,7 @@ export interface SearchField {
   /** Whether `-key:value` is accepted (`enum`; default true). */
   negatable?: boolean;
   /**
-   * `enum`: every value still filters (`moi:joueur,mj`: one's own games, in
+   * `enum`: every value still filters (`moi:joueur·euse,mj`: one's own games, in
    * either role); by default every value is the same as no filter.
    */
   everyValueFilters?: boolean;
@@ -404,7 +404,7 @@ export function enumClause(field: SearchField, selected: readonly string[]): [Se
   const kept = offered.filter((value) => selected.includes(value));
   const left = offered.filter((value) => !kept.includes(value));
   if (!kept.length || (!left.length && !field.everyValueFilters)) return [field, [], false];
-  return field.negatable !== false && left.length < kept.length ? [field, left, true] : [field, kept, false];
+  return field.negatable !== false && left.length && left.length < kept.length ? [field, left, true] : [field, kept, false];
 }
 
 /** The values an enum field keeps after its clauses (all of them without one), or null when it has none. */
@@ -471,6 +471,27 @@ export function quickApplied(query: string, quick: string, schema: SearchSchema)
   if (!clause.negated) return clause.values.every((value) => kept.includes(value));
   const [, , negated] = enumClause(clause.field, kept);
   return negated && clause.values.every((value) => !kept.includes(value));
+}
+
+/**
+ * Whether two queries ask for the same thing, whatever the order of their
+ * clauses and values, the case and accents of their text.
+ *
+ * @param a - A query.
+ * @param b - Another one.
+ * @param schema - The page's fields.
+ * @returns Whether they are the same search.
+ */
+export function sameSearch(a: string, b: string, schema: SearchSchema): boolean {
+  const byText = (a: string, b: string) => a.localeCompare(b);
+  const key = (query: string) => {
+    const parsed = parseQuery(query, schema);
+    const clauses = parsed.clauses.map(
+      (clause) => `${clause.negated ? "-" : ""}${clause.field.key}:${[...clause.values].sort(byText).join(",")}`,
+    );
+    return [fold(parsed.text), ...clauses.sort(byText)].join(" ");
+  };
+  return key(a) === key(b);
 }
 
 /**

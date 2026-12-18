@@ -15,6 +15,7 @@ import {
   parseQuery,
   parseTime,
   quickApplied,
+  sameSearch,
   toggleQuick,
   type SearchSchema,
 } from "./query";
@@ -232,6 +233,19 @@ describe("enum clauses", () => {
     expect(formatQuery([enumClause(statut, ["open", "closed"])])).toBe("-statut:brouillon");
     expect(formatQuery([enumClause(statut, ["open", "closed", "draft"])])).toBe("");
     expect(formatQuery([enumClause(statut, [])])).toBe("");
+  });
+
+  it("spells every value out when that still filters", () => {
+    const everyValue = { ...statut, everyValueFilters: true };
+    expect(formatQuery([enumClause(everyValue, ["open", "closed", "draft"])])).toBe("statut:ouverte,complète,brouillon");
+  });
+});
+
+describe("sameSearch", () => {
+  it("compares clauses and values whatever their order, and the text folded", () => {
+    expect(sameSearch("statut:complète,ouverte Été", "ete statut:ouverte,complet", SCHEMA)).toBe(true);
+    expect(sameSearch("statut:ouverte", "statut:ouverte système:3", SCHEMA)).toBe(false);
+    expect(sameSearch("statut:ouverte", "-statut:ouverte", SCHEMA)).toBe(false);
   });
 });
 

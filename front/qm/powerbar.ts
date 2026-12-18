@@ -18,7 +18,7 @@ import { suggest } from "@shared/search/suggest";
 import { visibleGroups } from "./admin/sections";
 import { eventColors, type EventColors } from "./eventColors";
 import { memberPath } from "./members";
-import { filtersToQuery, searchToFilters } from "./games";
+import { defaultFilters, filtersToQuery, readySearches, searchToFilters } from "./games";
 import { buildMenus, isAllowed, mayPost, showsAdmin } from "./navigation";
 import { searchHref, type SavedSearch } from "./savedSearches";
 
@@ -178,24 +178,18 @@ function savedItem(search: SavedSearch): PaletteItem {
 }
 
 function emptyItems(ctx: PaletteContext): PaletteItem[] {
+  // « Annonces ouvertes », then the search bar's ready-made searches.
+  const viewer = { drafts: false, member: Boolean(ctx.user), gm: Boolean(ctx.user?.is_gm) };
   const quick: PaletteItem[] = [
-    { id: "q-open", group: "Filtres rapides", label: "Annonces ouvertes", icon: "ph-megaphone", action: { kind: "go", to: "/annonces/" } },
+    { id: "q-open", group: "Requêtes rapides", label: "Annonces ouvertes", icon: "ph-megaphone", action: { kind: "go", to: "/annonces/" } },
+    ...readySearches(viewer).map(({ id, label, icon, filters }) => ({
+      id: `q-${id}`,
+      group: "Requêtes rapides",
+      label,
+      icon,
+      action: { kind: "go" as const, to: listHref(filtersToQuery({ ...defaultFilters(), ...filters })) },
+    })),
   ];
-  if (ctx.user) {
-    quick.push({ id: "q-play", group: "Filtres rapides", label: "Je joue", icon: "ph-user", action: { kind: "go", to: listHref({ mine: "player" }) } });
-  }
-  if (ctx.user?.is_gm) {
-    quick.push(
-      { id: "q-run", group: "Filtres rapides", label: "Je mène", icon: "ph-crown", action: { kind: "go", to: listHref({ mine: "gm" }) } },
-      {
-        id: "q-drafts",
-        group: "Filtres rapides",
-        label: "Mes brouillons",
-        icon: "ph-note-pencil",
-        action: { kind: "go", to: listHref({ mine: "gm", draft: "on" }) },
-      },
-    );
-  }
   const pages = pagesFor(ctx.user, ctx.siteUrl)
     .filter((page) => ["/", "/calendrier/", "/stats/", "/profil/", "/badges/classement/"].includes(page.to))
     .map((page, index) => pageItem(page, index));
