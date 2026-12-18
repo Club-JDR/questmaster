@@ -6046,6 +6046,119 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/site/home/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The home page's editable texts (`site.edit`) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Every field, edited or default */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteHome"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the home page's texts (`site.publish`)
+         * @description Visitors see the change within a few seconds.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SiteHomeWrite"];
+                };
+            };
+            responses: {
+                /** @description Every field after the change */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteHome"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        trace?: never;
+    };
+    "/site/home/preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview the home page with unsaved texts (`site.publish`)
+         * @description Nothing is saved. The link opens the site's home page with these texts, for an hour, to whoever has it.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SiteHomeWrite"];
+                };
+            };
+            responses: {
+                /** @description The preview's address */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            preview_url: string;
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/site/redirects/": {
         parameters: {
             query?: never;
@@ -6459,7 +6572,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get the home page's figures, open games, next sessions and latest news */
+        /** Get the home page's texts, figures, open games, next sessions and latest news */
         get: {
             parameters: {
                 query?: never;
@@ -6478,6 +6591,48 @@ export interface paths {
                         "application/json": components["schemas"]["PublicHome"];
                     };
                 };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/home/preview/{token}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the home page with the unsaved texts of an admin's preview
+         * @description The link is given by `POST /site/home/preview/` and expires after an hour. Served `Cache-Control: no-store`; the site marks the page `noindex`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    token: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The home page's data */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicHome"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
             };
         };
         put?: never;
@@ -8585,9 +8740,7 @@ export interface components {
          *       "games_per_page": 12,
          *       "profile_refresh_batch_size": 50,
          *       "membership_blocking_severity": 2,
-         *       "membership_infraction_window_months": 6,
-         *       "donation_url": "https://www.helloasso.com/associations/club-jdr/formulaires/1",
-         *       "association_text": "Le Club JDR est une association loi 1901, créée en décembre 2022."
+         *       "membership_infraction_window_months": 6
          *     }
          */
         OperationalSettings: {
@@ -8606,10 +8759,6 @@ export interface components {
             membership_blocking_severity?: 0 | 1 | 2;
             /** @description How many months back such an infraction bars joining (6 by default) */
             membership_infraction_window_months?: number;
-            /** @description The donation form the public site links to, an absolute https URL; blank or null removes the link */
-            donation_url?: string | null;
-            /** @description The public site's home page text about the association (Markdown). Read: the admin's, or the default one. Blank or null goes back to the default */
-            association_text?: string | null;
         };
         /**
          * @example {
@@ -11411,7 +11560,6 @@ export interface components {
          *       "discord_url": "https://discord.gg/PQtFvW9JGE",
          *       "questmaster_url": "https://questmaster.club-jdr.fr",
          *       "donation_url": "https://www.helloasso.com/associations/club-jdr/formulaires/1",
-         *       "association_html": "<p>Le Club JDR est une association loi 1901, créée en décembre 2022.</p>",
          *       "membership": {
          *         "season": 2027,
          *         "label": "Adhésion",
@@ -11426,10 +11574,8 @@ export interface components {
             /** @description The configured invite (setting `DISCORD_INVITE`); null when invalid */
             discord_url: string | null;
             questmaster_url: string;
-            /** @description The configured donation form (operational setting); null when unset */
+            /** @description The donation form set in the admin's home page section; null when unset */
             donation_url: string | null;
-            /** @description The home page's text about the association, rendered and sanitized */
-            association_html: string;
             /** @description The season open to joining (the earliest of this year and next), joined on QuestMaster at `join_url`; null when joining is closed */
             membership: null | {
                 season: number;
@@ -11545,6 +11691,25 @@ export interface components {
         };
         /**
          * @example {
+         *       "texts": {
+         *         "hero_label": "Association de jeu de rôle",
+         *         "hero_title_html": "Des histoires à vivre, <em>ensemble.</em>",
+         *         "hero_html": "<p>Le Club JDR rassemble des rôlistes.</p>",
+         *         "club_title": "Le club en bref",
+         *         "club_html": "<p>Toute l'année.</p>",
+         *         "pillars": [
+         *           {
+         *             "title": "Débutant·es bienvenu·es",
+         *             "html": "<p>Jamais joué ? Aucun souci.</p>"
+         *           }
+         *         ],
+         *         "questmaster_title": "QuestMaster, l'application du club",
+         *         "questmaster_html": "<p>Nos parties s'organisent sur QuestMaster.</p>",
+         *         "signup_note_html": "<p>Rejoignez le serveur Discord.</p>",
+         *         "association_title": "Une association de passionné·es",
+         *         "association_html": "<p>Une association loi 1901.</p>",
+         *         "donation_url": null
+         *       },
          *       "figures": {
          *         "players": 412,
          *         "gms": 38,
@@ -11568,6 +11733,7 @@ export interface components {
          *     }
          */
         PublicHome: {
+            texts: components["schemas"]["PublicHomeTexts"];
             /** @description The special events running (cached five minutes), by name */
             events: components["schemas"]["PublicEvent"][];
             figures: {
@@ -11587,6 +11753,132 @@ export interface components {
             sessions: components["schemas"]["PublicSession"][];
             /** @description The five latest news articles */
             posts: components["schemas"]["PublicPostSummary"][];
+        };
+        /**
+         * @description The home page's texts written in the admin; the `*_html` ones rendered and sanitized
+         * @example {
+         *       "hero_label": "Association de jeu de rôle",
+         *       "hero_title_html": "Des histoires à vivre, <em>ensemble.</em>",
+         *       "hero_html": "<p>Le Club JDR rassemble des rôlistes.</p>",
+         *       "club_title": "Le club en bref",
+         *       "club_html": "<p>Toute l'année.</p>",
+         *       "pillars": [
+         *         {
+         *           "title": "Débutant·es bienvenu·es",
+         *           "html": "<p>Jamais joué ? Aucun souci.</p>"
+         *         }
+         *       ],
+         *       "questmaster_title": "QuestMaster, l'application du club",
+         *       "questmaster_html": "<p>Nos parties s'organisent sur QuestMaster.</p>",
+         *       "signup_note_html": "<p>Rejoignez le serveur Discord.</p>",
+         *       "association_title": "Une association de passionné·es",
+         *       "association_html": "<p>Une association loi 1901.</p>",
+         *       "donation_url": null
+         *     }
+         */
+        PublicHomeTexts: {
+            hero_label: string;
+            /** @description Escaped text with `<em>` parts */
+            hero_title_html: string;
+            hero_html: string;
+            club_title: string;
+            club_html: string;
+            /** @description The three columns presenting the club */
+            pillars: {
+                title: string;
+                html: string;
+            }[];
+            questmaster_title: string;
+            questmaster_html: string;
+            /** @description Under the open games */
+            signup_note_html: string;
+            association_title: string;
+            association_html: string;
+            /** @description The donation form; null when unset */
+            donation_url: string | null;
+        };
+        /**
+         * @description The home page's editable texts, each the edited one or the default
+         * @example {
+         *       "hero_label": "Association de jeu de rôle",
+         *       "hero_title": "Des histoires à vivre, *ensemble.*",
+         *       "club_title": "Le club en bref",
+         *       "pillar_1_title": "Une communauté sur Discord",
+         *       "pillar_2_title": "Débutant·es bienvenu·es",
+         *       "pillar_3_title": "One-shots et campagnes",
+         *       "questmaster_title": "QuestMaster, l'application du club",
+         *       "association_title": "Une association de passionné·es",
+         *       "hero_text": "Un texte en **Markdown**.",
+         *       "club_text": "Un texte en **Markdown**.",
+         *       "pillar_1_text": "Un texte en **Markdown**.",
+         *       "pillar_2_text": "Un texte en **Markdown**.",
+         *       "pillar_3_text": "Un texte en **Markdown**.",
+         *       "questmaster_text": "Un texte en **Markdown**.",
+         *       "signup_note": "Un texte en **Markdown**.",
+         *       "association_text": "Un texte en **Markdown**.",
+         *       "donation_url": "https://www.helloasso.com/associations/club-jdr/formulaires/1"
+         *     }
+         */
+        SiteHome: {
+            /** @description One line, 80 characters at most */
+            hero_label: string;
+            /** @description One line, 80 characters at most; `*…*` is the coloured part */
+            hero_title: string;
+            /** @description One line, 80 characters at most */
+            club_title: string;
+            /** @description One line, 80 characters at most */
+            pillar_1_title: string;
+            /** @description One line, 80 characters at most */
+            pillar_2_title: string;
+            /** @description One line, 80 characters at most */
+            pillar_3_title: string;
+            /** @description One line, 80 characters at most */
+            questmaster_title: string;
+            /** @description One line, 80 characters at most */
+            association_title: string;
+            /** @description Markdown, 5000 characters at most */
+            hero_text: string;
+            /** @description Markdown, 5000 characters at most */
+            club_text: string;
+            /** @description Markdown, 5000 characters at most */
+            pillar_1_text: string;
+            /** @description Markdown, 5000 characters at most */
+            pillar_2_text: string;
+            /** @description Markdown, 5000 characters at most */
+            pillar_3_text: string;
+            /** @description Markdown, 5000 characters at most */
+            questmaster_text: string;
+            /** @description Markdown, 5000 characters at most */
+            signup_note: string;
+            /** @description Markdown, 5000 characters at most */
+            association_text: string;
+            /** @description The donation form the site links to, an absolute https URL; null when unset */
+            donation_url: string | null;
+        };
+        /**
+         * @description Only the fields sent change; blank or null goes back to the default
+         * @example {
+         *       "hero_title": "Des histoires à vivre, *ensemble.*"
+         *     }
+         */
+        SiteHomeWrite: {
+            hero_label?: string | null;
+            hero_title?: string | null;
+            club_title?: string | null;
+            pillar_1_title?: string | null;
+            pillar_2_title?: string | null;
+            pillar_3_title?: string | null;
+            questmaster_title?: string | null;
+            association_title?: string | null;
+            hero_text?: string | null;
+            club_text?: string | null;
+            pillar_1_text?: string | null;
+            pillar_2_text?: string | null;
+            pillar_3_text?: string | null;
+            questmaster_text?: string | null;
+            signup_note?: string | null;
+            association_text?: string | null;
+            donation_url?: string | null;
         };
         /**
          * @description A special event running now; its games are on QuestMaster (`/annonces/?event=<id>`)

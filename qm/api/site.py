@@ -1,11 +1,12 @@
-"""Public site content: pages, news articles and redirections (``site.edit``).
+"""Public site content: home page, pages, news and redirections (``site.edit``).
 
 Thin controllers over ``ContentService``, which owns slugs, nesting, the
 redirection of moved published content and the publish rule: without
 ``site.publish`` the status stays as it was (a new content stays a draft) —
 compare the requested status with the answered one to tell the editor.
 What visitors see needs ``site.publish``: changing published content
-(``PUBLISH_REQUIRED`` otherwise), deleting content, and the redirections.
+(``PUBLISH_REQUIRED`` otherwise), deleting content, the redirections and the
+home page's texts (``HomeContentService``).
 
 Pages and articles are written as a whole (``PUT``): the service validates
 every field together (slug from the title, parent rules, SEO).
@@ -23,15 +24,23 @@ from core.models import Page, Post, Redirect
 from core.permissions import SITE_EDIT, SITE_PUBLISH
 from core.repositories.list_filters import ContentFilters
 from core.services.content import ContentService, SeoDraft, post_path
+from core.services.home_content import HomeContentService
 from core.utils.preview import make_preview_token
 from qm.api.auth import api_permission_required
 from qm.api.pagination import paginated_response, parse_pagination_args
 from qm.api.query_args import bounds_arg, choices_arg, flag_arg, search_arg, text_arg
-from qm.api.schemas import load_json_body, page_schema, post_schema, redirect_schema
+from qm.api.schemas import (
+    load_json_body,
+    page_schema,
+    post_schema,
+    redirect_schema,
+    site_home_schema,
+)
 
 site_bp = Blueprint("api_site", __name__, url_prefix="/site")
 
 content_service = ContentService()
+home_content_service = HomeContentService()
 
 
 def _can_publish() -> bool:
@@ -99,6 +108,55 @@ def _public(user) -> dict | None:
 
 def _redirect_dict(item: Redirect) -> dict:
     return item.to_dict()
+
+
+# ---------------------------------------------------------------------------
+# Home page
+# ---------------------------------------------------------------------------
+
+
+@site_bp.route("/home/", methods=["GET"])
+@api_permission_required(SITE_EDIT)
+def get_home():
+    """Get the home page's editable texts.
+
+    Returns:
+        JSON of the fields, each edited or default (``SiteHome``).
+    """
+    return jsonify(home_content_service.get())
+
+
+@site_bp.route("/home/", methods=["PATCH"])
+@api_permission_required(SITE_PUBLISH)
+def update_home():
+    """Change the home page's texts, shown at once; only the fields sent change.
+
+    Returns:
+        JSON of every field after the change.
+
+    Raises:
+        ValidationError: If a text is too long or the donation link is not an
+            absolute https URL (nothing is then changed).
+    """
+    home_content_service.update(load_json_body(site_home_schema), g.api_user.id)
+    return jsonify(home_content_service.get())
+
+
+@site_bp.route("/home/preview/", methods=["POST"])
+@api_permission_required(SITE_PUBLISH)
+def preview_home():
+    """Preview the home page with texts that are not saved.
+
+    Returns:
+        Tuple of (JSON ``{"preview_url": url}``, 201): a page of the site, open to
+        whoever has the link, for an hour.
+
+    Raises:
+        ValidationError: Same rules as changing the texts.
+    """
+    token = home_content_service.create_preview(load_json_body(site_home_schema))
+    url = f"{current_app.config['SITE_BASE_URL']}/apercu/accueil/{token}/"
+    return jsonify({"preview_url": url}), 201
 
 
 # ---------------------------------------------------------------------------

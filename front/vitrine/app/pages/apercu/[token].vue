@@ -7,21 +7,7 @@ import type { Site } from "~/composables/usePublicApi";
 
 definePageMeta({ apercu: true });
 
-const route = useRoute();
-const { data, error } = await usePublicApi<Site["PublicPreview"]>(
-  () => `/public/preview/${encodeURIComponent(String(route.params.token))}/`,
-);
-if (error.value) {
-  const missing = (error.value as { statusCode?: number }).statusCode === 404;
-  throw createError({
-    statusCode: missing ? 404 : 500,
-    statusMessage: missing ? "Page introuvable" : "Erreur",
-    fatal: import.meta.client || !missing,
-  });
-}
-
-useResponseHeader("X-Robots-Tag").value = "noindex, nofollow";
-useResponseHeader("Cache-Control").value = "no-store";
+const data = await usePreview<Site["PublicPreview"]>((token) => `/public/preview/${token}/`);
 
 const page = computed(() => (data.value?.kind === "page" ? data.value.page : undefined));
 const post = computed(() => (data.value?.kind === "post" ? data.value.post : undefined));

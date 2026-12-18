@@ -31,6 +31,7 @@ from config.constants import (
 from core.exceptions import ValidationError
 from core.models.permission_grant import PermissionGrant
 from core.permissions import PERMISSION_KEYS
+from core.services.home_content import HOME_FIELDS
 from core.utils.timezone import to_utc
 
 _PARTY_SIZE = validate.Range(min=1, max=PARTY_SIZE_MAX)
@@ -538,8 +539,6 @@ class OperationalSettingsSchema(Schema):
     profile_refresh_batch_size = fields.Integer()
     membership_blocking_severity = fields.Integer()
     membership_infraction_window_months = fields.Integer()
-    donation_url = fields.String(allow_none=True)
-    association_text = fields.String(allow_none=True)
 
 
 class SettingsSchema(Schema):
@@ -740,6 +739,19 @@ class PostSchema(_ContentSchema):
         return data
 
 
+class _SiteHomeBase(Schema):
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+
+#: Body of ``PATCH /site/home/``: any field (limits are checked by ``HomeContentService``).
+SiteHomeSchema = _SiteHomeBase.from_dict(
+    {name: fields.String(allow_none=True) for name in HOME_FIELDS}, name="SiteHomeSchema"
+)
+
+
 class RedirectSchema(Schema):
     """Body of ``POST /site/redirects/`` (paths are checked by ``ContentService``)."""
 
@@ -850,6 +862,7 @@ admin_game_schema = AdminGameSchema()
 page_schema = PageSchema()
 post_schema = PostSchema()
 redirect_schema = RedirectSchema()
+site_home_schema = SiteHomeSchema()
 media_description_schema = MediaDescriptionSchema()
 session_schema = SessionSchema()
 publish_schema = PublishSchema()

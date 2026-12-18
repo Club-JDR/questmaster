@@ -11,6 +11,7 @@ from core.services.discord_outbox import DiscordOutboxService
 from core.services.game import GameService
 from core.services.game_event import GameEventService
 from core.services.game_session import GameSessionService
+from core.services.home_content import HomeContentService
 from core.services.media import MediaService
 from core.services.moderation import ModerationService
 from core.services.permission import PermissionService
@@ -30,6 +31,7 @@ __all__ = [
     "VttService",
     "ChannelService",
     "ContentService",
+    "HomeContentService",
     "GameEventService",
     "UserService",
     "GameSessionService",

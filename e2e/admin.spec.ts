@@ -615,6 +615,7 @@ test.describe("as an admin", () => {
     audit: () => ["/admin/game-events/", "/admin/app-logs/"],
     system: () => ["/admin/permissions/", "/admin/settings/", "/admin/games/"],
     site: () => [
+      "/admin/site/home/",
       "/admin/site/pages/",
       "/admin/site/posts/",
       "/admin/site/posts/new",

@@ -20,11 +20,16 @@ from core.exceptions import NotFoundError, ValidationError
 from core.models import Game, GameSession, Media, Page, Post
 from core.services import ContentService, ShowcaseService
 from core.services.content import post_path
+from core.services.home_content import HOME_PILLARS, HomeContentService
 from core.services.membership import MembershipService
-from core.services.setting import SettingsService
 from core.utils.media import media_srcset, media_url
 from core.utils.preview import read_preview_token
-from core.web.markdown import content_summary, render_content_markdown, render_content_with_toc
+from core.web.markdown import (
+    content_summary,
+    render_content_markdown,
+    render_content_with_toc,
+    render_title,
+)
 from qm.api.pagination import paginated_response
 
 public_site_bp = Blueprint("api_public_site", __name__, url_prefix="/public")
@@ -32,7 +37,7 @@ public_site_bp = Blueprint("api_public_site", __name__, url_prefix="/public")
 content_service = ContentService()
 showcase_service = ShowcaseService()
 membership_service = MembershipService()
-settings_service = SettingsService()
+home_content_service = HomeContentService()
 
 HOME_GAMES_LIMIT = 5
 HOME_SESSIONS_LIMIT = 8
@@ -166,6 +171,31 @@ def _game_json(game: Game) -> dict:
     }
 
 
+def _home_texts_json(home: dict[str, str | None]) -> dict:
+    """Serialise the home page's texts, rendered (the ``PublicHomeTexts`` schema)."""
+
+    def html(name: str) -> str:
+        return str(render_content_markdown(home[name]))
+
+    return {
+        "hero_label": home["hero_label"],
+        "hero_title_html": str(render_title(home["hero_title"])),
+        "hero_html": html("hero_text"),
+        "club_title": home["club_title"],
+        "club_html": html("club_text"),
+        "pillars": [
+            {"title": home[f"pillar_{n}_title"], "html": html(f"pillar_{n}_text")}
+            for n in range(1, HOME_PILLARS + 1)
+        ],
+        "questmaster_title": home["questmaster_title"],
+        "questmaster_html": html("questmaster_text"),
+        "signup_note_html": html("signup_note"),
+        "association_title": home["association_title"],
+        "association_html": html("association_text"),
+        "donation_url": home["donation_url"],
+    }
+
+
 def _session_json(session: GameSession) -> dict:
     """Serialise a game's next session for the home page (the ``PublicSession`` schema)."""
     game = session.game
@@ -197,8 +227,7 @@ def get_layout():
         JSON with ``menu`` (pages listed in the navigation, each with its
         ``children``), ``discord_url`` (invite link, or None when invalid),
         ``questmaster_url``, ``donation_url`` (the donation form, or None when
-        not configured), ``association_html`` (the home page's text about the
-        association) and ``membership``: the season open to joining
+        not configured) and ``membership``: the season open to joining
         (``season``, ``label``, ``price_cents``, ``text_html``: the home page's
         « Adhérez » text, ``join_url``), or None.
     """
@@ -220,10 +249,7 @@ def get_layout():
             "menu": content_service.get_menu(),
             "discord_url": showcase_service.get_discord_url(),
             "questmaster_url": questmaster_url,
-            "donation_url": settings_service.get_donation_url(),
-            "association_html": str(
-                render_content_markdown(settings_service.get_association_text())
-            ),
+            "donation_url": home_content_service.get_donation_url(),
             "membership": membership,
         }
     )
@@ -244,32 +270,50 @@ def get_cache_version():
     return response
 
 
+def _home_json(home: dict[str, str | None]) -> dict:
+    """Serialise the home page with given texts (the ``PublicHome`` schema)."""
+    return {
+        "texts": _home_texts_json(home),
+        "figures": showcase_service.get_key_figures(),
+        "events": showcase_service.list_running_events(),
+        "games": [_game_json(g) for g in showcase_service.list_upcoming_games(HOME_GAMES_LIMIT)],
+        "sessions": [
+            _session_json(s) for s in showcase_service.list_upcoming_sessions(HOME_SESSIONS_LIMIT)
+        ],
+        "posts": [_post_summary(p) for p in content_service.list_recent_posts(HOME_POSTS_LIMIT)],
+    }
+
+
 @public_site_bp.route("/home/", methods=["GET"])
 def get_home():
-    """Get the home page's figures, running events, open games, next sessions and latest news.
+    """Get the home page's texts, figures, events, open games, next sessions and latest news.
 
     Returns:
-        JSON with ``figures`` (``players`` and ``gms`` may be None when Discord
-        is unreachable), ``events`` (the special events running), ``games``
-        (open for registration), ``sessions`` (each game's next session, one
-        per game) and ``posts``.
+        JSON with ``texts`` (written in the admin, rendered), ``figures``
+        (``players`` and ``gms`` may be None when Discord is unreachable),
+        ``events`` (the special events running), ``games`` (open for
+        registration), ``sessions`` (each game's next session, one per game) and
+        ``posts``.
     """
-    return jsonify(
-        {
-            "figures": showcase_service.get_key_figures(),
-            "events": showcase_service.list_running_events(),
-            "games": [
-                _game_json(g) for g in showcase_service.list_upcoming_games(HOME_GAMES_LIMIT)
-            ],
-            "sessions": [
-                _session_json(s)
-                for s in showcase_service.list_upcoming_sessions(HOME_SESSIONS_LIMIT)
-            ],
-            "posts": [
-                _post_summary(p) for p in content_service.list_recent_posts(HOME_POSTS_LIMIT)
-            ],
-        }
-    )
+    return jsonify(_home_json(home_content_service.get()))
+
+
+@public_site_bp.route("/home/preview/<token>/", methods=["GET"])
+def get_home_preview(token: str):
+    """Get the home page with the unsaved texts of an admin's preview.
+
+    Args:
+        token: Token of the preview link, valid for an hour.
+
+    Returns:
+        JSON as for the home page, served ``no-store``.
+
+    Raises:
+        NotFoundError: If the preview is unknown or expired (404).
+    """
+    response = jsonify(_home_json(home_content_service.get_preview(token)))
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @public_site_bp.route("/posts/", methods=["GET"])

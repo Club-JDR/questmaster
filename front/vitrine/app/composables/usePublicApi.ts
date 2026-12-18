@@ -37,7 +37,6 @@ const NO_LAYOUT: Site["PublicLayout"] = {
   discord_url: null,
   questmaster_url: "",
   donation_url: null,
-  association_html: "",
   membership: null,
 };
 

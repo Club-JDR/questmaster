@@ -10,8 +10,9 @@ over `ContentService` and `ShowcaseService`; the admin CMS is `/api/v1/site/`):
 
 | Path | Used by |
 | --- | --- |
-| `layout/` | menu, Discord and QuestMaster links (every page) |
-| `home/` | figures, running special events, open games with a seat left, next sessions (one per game), latest news |
+| `layout/` | menu, Discord, QuestMaster and donation links (every page) |
+| `home/` | texts written in the admin (Site > Accueil), figures, running special events, open games with a seat left, next sessions (one per game), latest news |
+| `home/preview/<token>/` | the home page with the unsaved texts of an admin's preview |
 | `posts/`, `posts/<slug>/` | news list, article (+ related) |
 | `pages/<slug>/`, `pages/<parent>/<slug>/` | editable pages (+ table of contents, sub-pages) |
 | `preview/<token>/` | signed admin preview of any page or article |
@@ -44,7 +45,7 @@ answering a page, at most every 5 s (1 s timeout), and drops every cached page w
 ## Pages and head
 
 - `app/pages/`: `index`, `actualites/` (12 a page, `?page=`: own canonical, `prev`/`next`),
-  `actualites/[slug]`, `apercu/[token]` (noindex, `no-store`, banner) and the catch-all
+  `actualites/[slug]`, `apercu/[token]` and `apercu/accueil/[token]` (noindex, `no-store`, banner) and the catch-all
   `[...path]` (pages, then redirections, then 404).
   `public/img/`: the site's own images; `/brand/` comes from `assets/public/brand/`.
 - Head: `useSiteSeo`, `usePageHead`, `usePostHead` (canonical from `NUXT_PUBLIC_SITE_URL`,

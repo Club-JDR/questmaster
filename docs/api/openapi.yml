@@ -1299,17 +1299,6 @@ components:
           type: integer
           minimum: 1
           description: How many months back such an infraction bars joining (6 by default)
-        donation_url:
-          type: [string, "null"]
-          description: >-
-            The donation form the public site links to, an absolute https URL; blank or null
-            removes the link
-        association_text:
-          type: [string, "null"]
-          maxLength: 5000
-          description: >-
-            The public site's home page text about the association (Markdown). Read: the admin's,
-            or the default one. Blank or null goes back to the default
       example:
         direct_permissions: false
         role_auto_threshold: 200
@@ -1319,8 +1308,6 @@ components:
         profile_refresh_batch_size: 50
         membership_blocking_severity: 2
         membership_infraction_window_months: 6
-        donation_url: https://www.helloasso.com/associations/club-jdr/formulaires/1
-        association_text: Le Club JDR est une association loi 1901, créée en décembre 2022.
 
     Settings:
       type: object
@@ -4144,7 +4131,7 @@ components:
 
     PublicLayout:
       type: object
-      required: [menu, discord_url, questmaster_url, donation_url, association_html, membership]
+      required: [menu, discord_url, questmaster_url, donation_url, membership]
       properties:
         menu:
           type: array
@@ -4156,10 +4143,7 @@ components:
         questmaster_url: {type: string}
         donation_url:
           type: [string, "null"]
-          description: The configured donation form (operational setting); null when unset
-        association_html:
-          type: string
-          description: The home page's text about the association, rendered and sanitized
+          description: The donation form set in the admin's home page section; null when unset
         membership:
           description: >-
             The season open to joining (the earliest of this year and next), joined on
@@ -4183,7 +4167,6 @@ components:
         discord_url: https://discord.gg/PQtFvW9JGE
         questmaster_url: https://questmaster.club-jdr.fr
         donation_url: https://www.helloasso.com/associations/club-jdr/formulaires/1
-        association_html: "<p>Le Club JDR est une association loi 1901, créée en décembre 2022.</p>"
         membership: {season: 2027, label: Adhésion, price_cents: 1500,
                      text_html: "<p>Les adhésions 2027 sont ouvertes : <strong>15,00 €</strong>.</p>",
                      join_url: "https://questmaster.club-jdr.fr/adherer/"}
@@ -4269,8 +4252,10 @@ components:
 
     PublicHome:
       type: object
-      required: [figures, events, games, sessions, posts]
+      required: [texts, figures, events, games, sessions, posts]
       properties:
+        texts:
+          $ref: "#/components/schemas/PublicHomeTexts"
         events:
           type: array
           description: The special events running (cached five minutes), by name
@@ -4302,12 +4287,135 @@ components:
           items:
             $ref: "#/components/schemas/PublicPostSummary"
       example:
+        texts:
+          hero_label: Association de jeu de rôle
+          hero_title_html: "Des histoires à vivre, <em>ensemble.</em>"
+          hero_html: "<p>Le Club JDR rassemble des rôlistes.</p>"
+          club_title: Le club en bref
+          club_html: "<p>Toute l'année.</p>"
+          pillars: [{title: Débutant·es bienvenu·es, html: "<p>Jamais joué ? Aucun souci.</p>"}]
+          questmaster_title: "QuestMaster, l'application du club"
+          questmaster_html: "<p>Nos parties s'organisent sur QuestMaster.</p>"
+          signup_note_html: "<p>Rejoignez le serveur Discord.</p>"
+          association_title: Une association de passionné·es
+          association_html: "<p>Une association loi 1901.</p>"
+          donation_url: null
         figures: {players: 412, gms: 38, open_games: 12, games_total: 950, systems: 64, members: 57}
         events:
           - {id: 3, name: Halloween, emoji: "🎃", color: "#ff7a00", open_games: 5}
         games: []
         sessions: []
         posts: []
+
+    PublicHomeTexts:
+      type: object
+      description: The home page's texts written in the admin; the `*_html` ones rendered and sanitized
+      required: [hero_label, hero_title_html, hero_html, club_title, club_html, pillars,
+                 questmaster_title, questmaster_html, signup_note_html, association_title,
+                 association_html, donation_url]
+      properties:
+        hero_label: {type: string}
+        hero_title_html: {type: string, description: Escaped text with `<em>` parts}
+        hero_html: {type: string}
+        club_title: {type: string}
+        club_html: {type: string}
+        pillars:
+          type: array
+          description: The three columns presenting the club
+          items:
+            type: object
+            required: [title, html]
+            properties:
+              title: {type: string}
+              html: {type: string}
+        questmaster_title: {type: string}
+        questmaster_html: {type: string}
+        signup_note_html: {type: string, description: Under the open games}
+        association_title: {type: string}
+        association_html: {type: string}
+        donation_url: {type: [string, "null"], description: The donation form; null when unset}
+      example:
+        hero_label: Association de jeu de rôle
+        hero_title_html: "Des histoires à vivre, <em>ensemble.</em>"
+        hero_html: "<p>Le Club JDR rassemble des rôlistes.</p>"
+        club_title: Le club en bref
+        club_html: "<p>Toute l'année.</p>"
+        pillars: [{title: Débutant·es bienvenu·es, html: "<p>Jamais joué ? Aucun souci.</p>"}]
+        questmaster_title: "QuestMaster, l'application du club"
+        questmaster_html: "<p>Nos parties s'organisent sur QuestMaster.</p>"
+        signup_note_html: "<p>Rejoignez le serveur Discord.</p>"
+        association_title: Une association de passionné·es
+        association_html: "<p>Une association loi 1901.</p>"
+        donation_url: null
+
+    SiteHome:
+      type: object
+      description: The home page's editable texts, each the edited one or the default
+      required: [hero_label, hero_title, club_title, pillar_1_title,
+                 pillar_2_title, pillar_3_title, questmaster_title, association_title,
+                 hero_text, club_text, pillar_1_text, pillar_2_text,
+                 pillar_3_text, questmaster_text, signup_note, association_text,
+                 donation_url]
+      properties:
+        hero_label: {type: string, description: "One line, 80 characters at most"}
+        hero_title: {type: string, description: "One line, 80 characters at most; `*…*` is the coloured part"}
+        club_title: {type: string, description: "One line, 80 characters at most"}
+        pillar_1_title: {type: string, description: "One line, 80 characters at most"}
+        pillar_2_title: {type: string, description: "One line, 80 characters at most"}
+        pillar_3_title: {type: string, description: "One line, 80 characters at most"}
+        questmaster_title: {type: string, description: "One line, 80 characters at most"}
+        association_title: {type: string, description: "One line, 80 characters at most"}
+        hero_text: {type: string, description: "Markdown, 5000 characters at most"}
+        club_text: {type: string, description: "Markdown, 5000 characters at most"}
+        pillar_1_text: {type: string, description: "Markdown, 5000 characters at most"}
+        pillar_2_text: {type: string, description: "Markdown, 5000 characters at most"}
+        pillar_3_text: {type: string, description: "Markdown, 5000 characters at most"}
+        questmaster_text: {type: string, description: "Markdown, 5000 characters at most"}
+        signup_note: {type: string, description: "Markdown, 5000 characters at most"}
+        association_text: {type: string, description: "Markdown, 5000 characters at most"}
+        donation_url: {type: [string, "null"], description: "The donation form the site links to, an absolute https URL; null when unset"}
+      example:
+        hero_label: "Association de jeu de rôle"
+        hero_title: "Des histoires à vivre, *ensemble.*"
+        club_title: "Le club en bref"
+        pillar_1_title: "Une communauté sur Discord"
+        pillar_2_title: "Débutant·es bienvenu·es"
+        pillar_3_title: "One-shots et campagnes"
+        questmaster_title: "QuestMaster, l'application du club"
+        association_title: "Une association de passionné·es"
+        hero_text: "Un texte en **Markdown**."
+        club_text: "Un texte en **Markdown**."
+        pillar_1_text: "Un texte en **Markdown**."
+        pillar_2_text: "Un texte en **Markdown**."
+        pillar_3_text: "Un texte en **Markdown**."
+        questmaster_text: "Un texte en **Markdown**."
+        signup_note: "Un texte en **Markdown**."
+        association_text: "Un texte en **Markdown**."
+        donation_url: https://www.helloasso.com/associations/club-jdr/formulaires/1
+
+    SiteHomeWrite:
+      type: object
+      description: Only the fields sent change; blank or null goes back to the default
+      properties:
+        hero_label: {type: [string, "null"], maxLength: 80}
+        hero_title: {type: [string, "null"], maxLength: 80}
+        club_title: {type: [string, "null"], maxLength: 80}
+        pillar_1_title: {type: [string, "null"], maxLength: 80}
+        pillar_2_title: {type: [string, "null"], maxLength: 80}
+        pillar_3_title: {type: [string, "null"], maxLength: 80}
+        questmaster_title: {type: [string, "null"], maxLength: 80}
+        association_title: {type: [string, "null"], maxLength: 80}
+        hero_text: {type: [string, "null"], maxLength: 5000}
+        club_text: {type: [string, "null"], maxLength: 5000}
+        pillar_1_text: {type: [string, "null"], maxLength: 5000}
+        pillar_2_text: {type: [string, "null"], maxLength: 5000}
+        pillar_3_text: {type: [string, "null"], maxLength: 5000}
+        questmaster_text: {type: [string, "null"], maxLength: 5000}
+        signup_note: {type: [string, "null"], maxLength: 5000}
+        association_text: {type: [string, "null"], maxLength: 5000}
+        donation_url: {type: [string, "null"]}
+      example:
+        hero_title: "Des histoires à vivre, *ensemble.*"
 
     PublicEvent:
       type: object
@@ -8515,6 +8623,69 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /site/home/:
+    get:
+      summary: The home page's editable texts (`site.edit`)
+      tags: [Site]
+      responses:
+        "200":
+          description: Every field, edited or default
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteHome"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    patch:
+      summary: Change the home page's texts (`site.publish`)
+      description: Visitors see the change within a few seconds.
+      tags: [Site]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SiteHomeWrite"
+      responses:
+        "200":
+          description: Every field after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteHome"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /site/home/preview/:
+    post:
+      summary: Preview the home page with unsaved texts (`site.publish`)
+      description: >-
+        Nothing is saved. The link opens the site's home page with these texts, for an hour,
+        to whoever has it.
+      tags: [Site]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SiteHomeWrite"
+      responses:
+        "201":
+          description: The preview's address
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [preview_url]
+                properties:
+                  preview_url: {type: string}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
   /site/redirects/:
     get:
       summary: Redirections of old public URLs (`site.edit`)
@@ -8752,7 +8923,7 @@ paths:
                 $ref: "#/components/schemas/PublicCacheVersion"
   /public/home/:
     get:
-      summary: Get the home page's figures, open games, next sessions and latest news
+      summary: Get the home page's texts, figures, open games, next sessions and latest news
       security: []
       tags: [Public site]
       responses:
@@ -8762,6 +8933,28 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PublicHome"
+  /public/home/preview/{token}/:
+    get:
+      summary: Get the home page with the unsaved texts of an admin's preview
+      description: >-
+        The link is given by `POST /site/home/preview/` and expires after an hour. Served
+        `Cache-Control: no-store`; the site marks the page `noindex`.
+      security: []
+      tags: [Public site]
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: The home page's data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicHome"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /public/posts/:
     get:
       summary: List the published news articles, newest first

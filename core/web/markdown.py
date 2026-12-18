@@ -16,7 +16,7 @@ import re
 
 import nh3
 from markdown_it import MarkdownIt
-from markupsafe import Markup
+from markupsafe import Markup, escape
 from slugify import slugify
 
 # Raw HTML is disabled (any literal HTML in the source is escaped by
@@ -231,6 +231,21 @@ def render_content_markdown(text: str | None) -> Markup:
         attribute_filter=_filter_content_attribute,
     )
     return Markup(_wrap_tables(clean))
+
+
+_EMPHASIS = re.compile(r"\*([^*\n]+)\*")
+
+
+def render_title(text: str | None) -> Markup:
+    """Render a one-line title: plain text, whose ``*…*`` parts become ``<em>``.
+
+    Args:
+        text: Title source, or None/empty.
+
+    Returns:
+        Escaped HTML, safe to embed unescaped in a heading.
+    """
+    return Markup(_EMPHASIS.sub(r"<em>\1</em>", str(escape(text or ""))))
 
 
 # A wide table scrolls sideways inside the text column: the scrolling box must

@@ -8,6 +8,7 @@ import pytest
 
 from core.models import MembershipTier
 from core.services.content import ContentService
+from core.services.home_content import HomeContentService
 from core.services.showcase import ShowcaseService
 from core.utils.preview import make_preview_token
 from tests.factories import (
@@ -83,18 +84,10 @@ class TestLayout:
 
     @pytest.mark.parametrize("url", ["https://www.helloasso.com/don", None])
     def test_layout_gives_the_donation_link(self, api_client, url):
-        with patch("qm.api.public_site.settings_service.get_donation_url", return_value=url):
+        with patch("qm.api.public_site.home_content_service.get_donation_url", return_value=url):
             data = api_client.get(f"{BASE}/layout/").get_json()
 
         assert data["donation_url"] == url
-
-    def test_layout_renders_the_association_text(self, api_client):
-        text = "Loi **1901**.\n\n<script>x</script>"
-        with patch("qm.api.public_site.settings_service.get_association_text", return_value=text):
-            html = api_client.get(f"{BASE}/layout/").get_json()["association_html"]
-
-        assert "<p>Loi <strong>1901</strong>.</p>" in html
-        assert "<script>" not in html
 
     def test_layout_advertises_the_open_season(self, api_client, test_app):
         tier = MembershipTier(season=2099, label="Adhésion", price_cents=1500)
@@ -140,6 +133,22 @@ class TestCacheVersion:
 
 
 class TestHome:
+    def test_texts_are_rendered_and_sanitized(self, api_client):
+        home = {
+            **HomeContentService().get(),
+            "hero_title": "Jouez <b> *ensemble*",
+            "pillar_2_text": "Une **table**.\n\n<script>x</script>",
+        }
+        with patch("qm.api.public_site.home_content_service.get", return_value=home):
+            texts = api_client.get(f"{BASE}/home/").get_json()["texts"]
+
+        assert texts["hero_title_html"] == "Jouez &lt;b&gt; <em>ensemble</em>"
+        assert len(texts["pillars"]) == 3
+        assert texts["pillars"][1]["title"] == home["pillar_2_title"]
+        assert "<p>Une <strong>table</strong>.</p>" in texts["pillars"][1]["html"]
+        assert "<script>" not in texts["pillars"][1]["html"]
+        assert texts["association_title"] == home["association_title"]
+
     def test_figures_games_and_posts(self, api_client, db_session):
         game = GameFactory(
             db_session,
