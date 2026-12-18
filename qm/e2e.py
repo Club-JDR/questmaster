@@ -166,7 +166,7 @@ BADGES = (  # (user, badge, quantity): who ranks where on the global leaderboard
     (GM, BADGE_CAMPAIGN_GM_ID, 2),
 )
 # The GM's sessions (the game page scenarios logged in as the GM).
-GM_SESSIONS = 48
+GM_SESSIONS = 56
 # The admin's sessions (the admin scenarios).
 ADMIN_SESSIONS = 54
 # Prefix of the output line Playwright reads (app logs may share stdout).
