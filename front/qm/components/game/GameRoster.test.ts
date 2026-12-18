@@ -54,6 +54,13 @@ describe("GameRoster", () => {
     expect(mountRoster(props).findAll("button")).toHaveLength(0);
   });
 
+  it("tells the applicant limit while a game on selection is open", () => {
+    const limited = { party_selection: true, candidate_limit: 20 };
+    expect(mountRoster({ game: { ...game(), ...limited } }).text()).toContain("20 candidatures max.");
+    expect(mountRoster({ game: { ...game(), ...limited, candidate_limit: null } }).text()).not.toContain("candidatures max.");
+    expect(mountRoster({ game: { ...game(PLAYERS, "closed"), ...limited } }).text()).not.toContain("candidatures max.");
+  });
+
   it("marks players, sends nothing until confirmed, then removes them together", async () => {
     const wrapper = mountRoster();
     await mark(wrapper, "Alice").trigger("click");
