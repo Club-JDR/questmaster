@@ -296,7 +296,8 @@ async function clearCache(target: string, label: string): Promise<void> {
 
       <h2 class="font-semibold text-base">Synchronisation des profils Discord</h2>
       <p class="text-sm text-base-content/70">
-        Le planificateur rafraîchit régulièrement les profils des membres actifs depuis Discord. Une valeur trop élevée
+        Le planificateur rafraîchit régulièrement les profils des membres actifs depuis Discord, la moitié pour les MJ et
+        joueur·euses des parties en cours : c'est ainsi qu'il repère les départs du serveur. Une valeur trop élevée
         envoie trop de requêtes d'affilée et déclenche les limitations de débit (<em>rate limits</em>) de Discord.
         Réduisez-la si des erreurs de limitation apparaissent dans les journaux.
       </p>

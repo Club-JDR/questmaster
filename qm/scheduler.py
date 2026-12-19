@@ -37,7 +37,10 @@ DAILY_JOB_START_SPREAD = 30
 
 
 def refresh_user_profiles(app, batch_size=None):
-    """Refresh a random batch of active user profiles from Discord.
+    """Refresh a batch of active user profiles from Discord.
+
+    Half of it goes to the GMs and players of the open and closed games, in turn: one who
+    left the server is found within a known time. The rest is drawn at random.
 
     Users marked as inactive (not_player_as_of is set) are excluded.
     When Discord says the member left (404 Unknown Member), the user is marked inactive.
@@ -62,11 +65,19 @@ def refresh_user_profiles(app, batch_size=None):
             app.logger.info("[Scheduler] No active users to refresh")
             return
 
-        sample_ids = random.sample(user_ids, min(batch_size, len(user_ids)))
+        sample_ids = _profiles_to_refresh(app, service, user_ids, batch_size)
         refreshed = sum(
             _refresh_profile(app, service, user_id, force_refresh=True) for user_id in sample_ids
         )
         app.logger.info(f"[Scheduler] Refreshed {refreshed} users at {datetime.now()}")
+
+
+def _profiles_to_refresh(app, service: UserService, user_ids: list[str], count: int) -> list[str]:
+    """Pick the profiles of a run: half in turn among the games' people, the rest at random."""
+    queue = app.extensions["profile_refresh_queue"]
+    in_turn = queue.next_in_turn(service.get_ids_in_live_games(), max(1, count // 2))
+    others = list(set(user_ids) - set(in_turn))
+    return in_turn + random.sample(others, min(count - len(in_turn), len(others)))
 
 
 def refresh_missing_profiles(app, batch_size=MISSING_PROFILE_REFRESH_BATCH):

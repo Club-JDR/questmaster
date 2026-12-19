@@ -95,7 +95,7 @@ own, so a slow job never delays it. Each job calls a service.
 | --- | --- | --- |
 | `drain_discord_outbox` | 5 s | Runs the due [Discord outbox](overview.md#the-discord-outbox) tasks |
 | `refresh_missing_profiles` | 60 s | Refreshes the Discord profiles a request found missing from Redis |
-| `refresh_user_profiles` | 5 min | Refreshes a random batch of active members' profiles |
+| `refresh_user_profiles` | 5 min | Refreshes a batch of active members' profiles: half for the GMs and players of the open and closed games, in turn, the rest at random. One who left the server becomes inactive, and a task of the admins if they had such a game |
 | `resume_paused_games` | 15 min | From 9 a.m. in Paris, resumes the campaigns whose pause ends that day (`GamePauseService.resume_due`) |
 | `send_session_reminders` | 15 min | Enqueues the reminder of sessions starting within 24 hours, those of paused campaigns left out |
 | `monitor_role_count` | 12 h | Switches to direct channel permissions when the guild nears its role limit |

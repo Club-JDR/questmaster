@@ -14,6 +14,7 @@ from core.extensions import db
 from core.models import User
 from core.models.user import get_user_profile as _get_user_profile
 from core.repositories.base import Pagination
+from core.repositories.game import GameRepository
 from core.repositories.user import UserRepository
 from core.utils.logger import sanitize_log_value
 from core.utils.timezone import now_utc
@@ -156,6 +157,14 @@ class UserService:
         """
         return self.repo.get_active_user_ids()
 
+    def get_ids_in_live_games(self) -> list[str]:
+        """Get IDs of the active GMs and players of the open and closed games.
+
+        Returns:
+            List of user ID strings.
+        """
+        return self.repo.get_ids_in_live_games()
+
     def get_inactive_users(self) -> list[User]:
         """Get all users marked as inactive.
 
@@ -210,8 +219,11 @@ class UserService:
             profile: Profile dict from ``get_user_profile`` (a successful one,
                 i.e. without ``not_found``/``error``).
             reactivate: When True, also clears the inactive flag
-                (``not_player_as_of``) — used when an inactive user reappears.
+                (``not_player_as_of``) — used when an inactive user reappears;
+                the admins' open task about their departure, if any, says so.
         """
+        from core.services.todo import TodoService
+
         values: dict = {"name": profile["name"]}
         if profile.get("avatar"):
             values["avatar_url"] = profile["avatar"]
@@ -220,6 +232,8 @@ class UserService:
         if reactivate:
             values["not_player_as_of"] = None
         self.repo.update_fields(user_id, values)
+        if reactivate:
+            TodoService().add_return(user_id)
         db.session.commit()
 
     def sync_profile(self, user: User) -> None:
@@ -340,7 +354,9 @@ class UserService:
                 db.session.commit()
 
     def mark_inactive(self, user_id: str) -> User:
-        """Mark a user as inactive (left the Discord server).
+        """Mark a user as inactive (left the Discord server); nothing changes if they are.
+
+        The admins get a task when the user runs or plays in an open or closed game.
 
         Args:
             user_id: Discord user ID.
@@ -351,8 +367,18 @@ class UserService:
         Raises:
             NotFoundError: If user does not exist.
         """
+        from core.services.todo import TodoService
+
+        # Read first: loading the user takes Discord's name, unknown now that they left.
+        name = self.repo.get_stored_name(user_id)
         user = self.get_by_id(user_id)
+        if user.not_player_as_of is not None:
+            return user
+        user.name = name or USER_PLACEHOLDER_NAME
         user.not_player_as_of = datetime.now(timezone.utc)
+        games = GameRepository().find_live_by_member(user_id)
+        if games:
+            TodoService().add_departure(user_id, user.name, games)
         db.session.commit()
         logger.info(f"User {sanitize_log_value(user_id)} marked inactive")
         return user

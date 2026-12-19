@@ -7517,7 +7517,7 @@ export interface paths {
             parameters: {
                 query?: {
                     view?: "open" | "unassigned" | "mine" | "done";
-                    source?: "manual" | "message" | "report" | "system";
+                    source?: "manual" | "message" | "report" | "system" | "departure";
                     /** @description Discord id of who finished them */
                     done_by?: string;
                     /** @description Text of the title, the detail, a comment or a person's name */
@@ -12405,7 +12405,7 @@ export interface components {
             done: boolean;
         };
         /**
-         * @description A line of a task's log. `user`: null for QuestMaster (a reminder, `alerted`, `reply_failed`) or a deleted account. `detail`: a comment's text, a subtask's label, the deadline (`due_set`), how many subtasks were left (`finished`, null for none), the reminder's reason (`soon`, `late`, `idle`), how many Discord tasks failed (`alerted`), the new system's name (`system_created`).
+         * @description A line of a task's log. `user`: null for QuestMaster (a reminder, `alerted`, `departed`, `returned`, `reply_failed`) or a deleted account. `detail`: a comment's text, a subtask's label, the deadline (`due_set`), how many subtasks were left (`finished`, null for none), the reminder's reason (`soon`, `late`, `idle`), how many Discord tasks failed (`alerted`), the new system's name (`system_created`).
          * @example {
          *       "id": 88,
          *       "user": {
@@ -12422,7 +12422,7 @@ export interface components {
             id: number;
             user: components["schemas"]["PublicUser"] | null;
             /** @enum {string} */
-            action: "created" | "reported" | "alerted" | "edited" | "taken" | "released" | "finished" | "reopened" | "commented" | "step_added" | "step_removed" | "step_checked" | "step_unchecked" | "due_set" | "due_removed" | "reminded" | "replied" | "reply_failed" | "system_created";
+            action: "created" | "reported" | "alerted" | "departed" | "returned" | "edited" | "taken" | "released" | "finished" | "reopened" | "commented" | "step_added" | "step_removed" | "step_checked" | "step_unchecked" | "due_set" | "due_removed" | "reminded" | "replied" | "reply_failed" | "system_created";
             detail: string | null;
             /** Format: date-time */
             created_at: string;
@@ -12479,10 +12479,10 @@ export interface components {
             /** @description What QuestMaster quotes, as plain text: the member's message, a report's text, an alert */
             body: string | null;
             /** @enum {string} */
-            source: "manual" | "message" | "report" | "system";
+            source: "manual" | "message" | "report" | "system" | "departure";
             links: {
                 /** @enum {string} */
-                kind: "game" | "channel" | "member" | "thanks" | "message" | "discord_tasks" | "system";
+                kind: "game" | "channel" | "member" | "member_games" | "thanks" | "message" | "discord_tasks" | "system";
                 url: string;
             }[];
             origin_author: string | null;

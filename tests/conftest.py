@@ -24,6 +24,7 @@ import pytest
 from sqlalchemy import event
 
 from core.client.discord import Discord
+from core.client.profile_refresh_queue import take_turn
 from core.extensions import _setup_test_database, db
 from core.logging_config import stop_queue_listener
 from core.models import Channel, System, User, Vtt
@@ -62,6 +63,7 @@ class InMemoryProfileRefreshQueue:
 
     def __init__(self) -> None:
         self.user_ids: set[str] = set()
+        self.last: str | None = None
 
     def push(self, user_ids: Iterable[str]) -> None:
         """Queue users for a refresh."""
@@ -70,6 +72,12 @@ class InMemoryProfileRefreshQueue:
     def pop(self, count: int) -> list[str]:
         """Take up to ``count`` queued users off the queue."""
         return [self.user_ids.pop() for _ in range(min(count, len(self.user_ids)))]
+
+    def next_in_turn(self, user_ids: Iterable[str], count: int) -> list[str]:
+        """Take users in turn."""
+        turn = take_turn(user_ids, self.last, count)
+        self.last = turn[-1] if turn else self.last
+        return turn
 
     def size(self) -> int:
         """Return how many users are waiting for a refresh."""

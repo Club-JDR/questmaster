@@ -417,7 +417,14 @@ TODO_SOURCE_MANUAL = "manual"
 TODO_SOURCE_MESSAGE = "message"
 TODO_SOURCE_REPORT = "report"
 TODO_SOURCE_SYSTEM = "system"
-TODO_SOURCES = (TODO_SOURCE_MANUAL, TODO_SOURCE_MESSAGE, TODO_SOURCE_REPORT, TODO_SOURCE_SYSTEM)
+TODO_SOURCE_DEPARTURE = "departure"
+TODO_SOURCES = (
+    TODO_SOURCE_MANUAL,
+    TODO_SOURCE_MESSAGE,
+    TODO_SOURCE_REPORT,
+    TODO_SOURCE_SYSTEM,
+    TODO_SOURCE_DEPARTURE,
+)
 # What a task is going through (derived from its assignee and its end).
 # What a task template recognises: a member's message, or a report, by what it is about
 TODO_ORIGIN_MESSAGE = "message"
@@ -461,6 +468,8 @@ TODO_VIEWS = (TODO_VIEW_OPEN, TODO_UNASSIGNED, TODO_VIEW_MINE, TODO_DONE)
 TODO_LOG_CREATED = "created"
 TODO_LOG_REPORTED = "reported"
 TODO_LOG_ALERTED = "alerted"
+TODO_LOG_DEPARTED = "departed"
+TODO_LOG_RETURNED = "returned"
 TODO_LOG_EDITED = "edited"
 TODO_LOG_TAKEN = "taken"
 TODO_LOG_RELEASED = "released"
@@ -481,6 +490,8 @@ TODO_ACTIONS = (
     TODO_LOG_CREATED,
     TODO_LOG_REPORTED,
     TODO_LOG_ALERTED,
+    TODO_LOG_DEPARTED,
+    TODO_LOG_RETURNED,
     TODO_LOG_EDITED,
     TODO_LOG_TAKEN,
     TODO_LOG_RELEASED,

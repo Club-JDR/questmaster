@@ -172,7 +172,11 @@ deleted once the task is finished.
   the comments. The member's message is quoted in it, in case it is deleted later.
 - **Made by QuestMaster:** a report (game page, `/signaler`, kudos, gratitude letter), with links to
   what it is about and a first subtask, telling the reporter it is taken into account (by hand: the
-  bot sends them nothing); and the [failed Discord tasks](#discord-tasks), a single open task.
+  bot sends them nothing); the [failed Discord tasks](#discord-tasks), a single open task; and the
+  departure from the server of the GM or a player of an open or closed game, one task per person, a
+  subtask per game, which says so if they come back. Departures are found by asking Discord for the
+  profiles of these people in turn, 10 every 5 minutes (half of the setting « Profils rafraîchis par
+  cycle »): for 300 people, within 2 h 30.
 - **Templates** (`/admin/todo/modeles/`, `TodoTemplateService`): what a common request brings to its
   task. A template says where the request comes from, the keywords to find in it (at the start of a
   word, accents and case ignored, `ajouter + QM` for both words; needed for a member's message), the subtasks, and maybe a

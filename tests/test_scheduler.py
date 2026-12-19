@@ -64,6 +64,7 @@ class TestRefreshUserProfiles:
         """Each sampled active user is fetched with force_refresh=True."""
         mock_service = mock_service_cls.return_value
         mock_service.get_active_user_ids.return_value = [USER_ID]
+        mock_service.get_ids_in_live_games.return_value = []
         mock_service.get_user_profile.return_value = {"name": "Active", "avatar": DEFAULT_AVATAR}
 
         refresh_user_profiles(test_app, batch_size=100)
@@ -76,6 +77,7 @@ class TestRefreshUserProfiles:
         """When get_user_profile returns not_found, the user is marked inactive."""
         mock_service = mock_service_cls.return_value
         mock_service.get_active_user_ids.return_value = [USER_ID]
+        mock_service.get_ids_in_live_games.return_value = []
         mock_service.get_user_profile.return_value = _not_found_profile()
 
         refresh_user_profiles(test_app, batch_size=100)
@@ -89,6 +91,7 @@ class TestRefreshUserProfiles:
         profile = {"name": "NewName", "avatar": "/new/avatar.png", "username": "newname"}
         mock_service = mock_service_cls.return_value
         mock_service.get_active_user_ids.return_value = [USER_ID]
+        mock_service.get_ids_in_live_games.return_value = []
         mock_service.get_user_profile.return_value = profile
 
         refresh_user_profiles(test_app, batch_size=100)
@@ -101,6 +104,7 @@ class TestRefreshUserProfiles:
         """A non-404 fetch error neither persists nor marks the user inactive."""
         mock_service = mock_service_cls.return_value
         mock_service.get_active_user_ids.return_value = [USER_ID]
+        mock_service.get_ids_in_live_games.return_value = []
         mock_service.get_user_profile.return_value = _error_profile()
 
         refresh_user_profiles(test_app, batch_size=100)
@@ -116,6 +120,7 @@ class TestRefreshUserProfiles:
         """With no explicit batch_size, the admin-configured value is used."""
         mock_service = mock_service_cls.return_value
         mock_service.get_active_user_ids.return_value = [USER_ID]
+        mock_service.get_ids_in_live_games.return_value = []
         mock_service.get_user_profile.return_value = {"name": "Active", "avatar": DEFAULT_AVATAR}
         mock_settings_cls.return_value.get_profile_refresh_batch_size.return_value = 5
 
@@ -132,6 +137,24 @@ class TestRefreshUserProfiles:
         refresh_user_profiles(test_app, batch_size=100)
 
         mock_service.get_user_profile.assert_not_called()
+
+    @patch("qm.scheduler.UserService")
+    def test_half_of_a_batch_goes_to_the_games_people_in_turn(self, mock_service_cls, test_app):
+        mock_service = mock_service_cls.return_value
+        playing = ["1", "2", "3", "4", "5"]
+        mock_service.get_active_user_ids.return_value = [*playing, *map(str, range(10, 30))]
+        mock_service.get_ids_in_live_games.return_value = playing
+        mock_service.get_user_profile.return_value = {"name": "A", "avatar": DEFAULT_AVATAR}
+        test_app.extensions["profile_refresh_queue"].last = None
+
+        runs = []
+        for _ in range(2):
+            mock_service.get_user_profile.reset_mock()
+            refresh_user_profiles(test_app, batch_size=6)
+            runs.append([call.args[0] for call in mock_service.get_user_profile.call_args_list])
+
+        assert [run[:3] for run in runs] == [["1", "2", "3"], ["4", "5", "1"]]
+        assert [len(set(run)) for run in runs] == [6, 6]
 
 
 class TestRefreshMissingProfiles:

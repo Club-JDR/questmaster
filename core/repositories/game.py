@@ -163,6 +163,25 @@ class GameRepository(BaseRepository[Game]):
             query = query.filter(Game.id.in_(ids))
         return query.order_by(Game.id).all()
 
+    def find_live_by_member(self, user_id: str) -> list[Game]:
+        """Return the open and closed games someone runs or plays in.
+
+        Args:
+            user_id: Their user ID.
+
+        Returns:
+            List of Game instances, by name.
+        """
+        return (
+            self.session.query(Game)
+            .filter(
+                Game.status.in_(("open", "closed")),
+                or_(Game.gm_id == user_id, Game.players.any(User.id == user_id)),
+            )
+            .order_by(Game.name)
+            .all()
+        )
+
     def get_all_ordered(self) -> list[Game]:
         """Retrieve all games ordered by date (most recent first).
 

@@ -4,6 +4,7 @@ from typing import Optional
 
 from config.constants import FORMER_MEMBER_ID, GAME_STATUS_DRAFT
 from core.models import Game, User
+from core.models.game import players_table
 from core.repositories.base import BaseRepository
 
 
@@ -50,6 +51,35 @@ class UserRepository(BaseRepository[User]):
             List of user ID strings where not_player_as_of is NULL.
         """
         rows = self.session.query(User.id).filter(User.not_player_as_of.is_(None)).all()
+        return [row[0] for row in rows]
+
+    def get_stored_name(self, user_id: str) -> str | None:
+        """Retrieve the name kept in the database, whatever Discord now says.
+
+        Args:
+            user_id: User ID.
+
+        Returns:
+            The name, or None (no such user, or no name).
+        """
+        return self.session.query(User.name).filter(User.id == user_id).scalar()
+
+    def get_ids_in_live_games(self) -> list[str]:
+        """Retrieve IDs of the active GMs and players of the open and closed games.
+
+        Returns:
+            List of user ID strings, each once.
+        """
+        live = Game.status.in_(("open", "closed"))
+        gms = self.session.query(Game.gm_id).filter(live)
+        players = (
+            self.session.query(players_table.c.player_id)
+            .join(Game, Game.id == players_table.c.game_id)
+            .filter(live)
+        )
+        rows = self.session.query(User.id).filter(
+            User.not_player_as_of.is_(None), User.id.in_(gms.union(players))
+        )
         return [row[0] for row in rows]
 
     def get_inactive_user_ids(self) -> list[str]:

@@ -3860,7 +3860,7 @@ components:
     TodoLogEntry:
       type: object
       description: >-
-        A line of a task's log. `user`: null for QuestMaster (a reminder, `alerted`,
+        A line of a task's log. `user`: null for QuestMaster (a reminder, `alerted`, `departed`, `returned`,
         `reply_failed`) or a deleted account.
         `detail`: a comment's text, a subtask's label, the deadline (`due_set`), how many subtasks
         were left (`finished`, null for none), the reminder's reason (`soon`, `late`, `idle`),
@@ -3879,6 +3879,8 @@ components:
             - created
             - reported
             - alerted
+            - departed
+            - returned
             - edited
             - taken
             - released
@@ -3928,7 +3930,7 @@ components:
             What QuestMaster quotes, as plain text: the member's message, a report's text, an alert
         source:
           type: string
-          enum: [manual, message, report, system]
+          enum: [manual, message, report, system, departure]
         links:
           type: array
           items:
@@ -3937,7 +3939,7 @@ components:
             properties:
               kind:
                 type: string
-                enum: [game, channel, member, thanks, message, discord_tasks, system]
+                enum: [game, channel, member, member_games, thanks, message, discord_tasks, system]
               url:
                 type: string
         origin_author:
@@ -9920,7 +9922,7 @@ paths:
           name: source
           schema:
             type: string
-            enum: [manual, message, report, system]
+            enum: [manual, message, report, system, departure]
         - in: query
           name: done_by
           description: Discord id of who finished them
