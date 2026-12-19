@@ -8,18 +8,17 @@ payload; the game is resolved from the channel the command was run in.
 
 import logging
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from flask import Flask
 
 from config.constants import (
     ALERT_MESSAGE_MAX_LENGTH,
-    ALERT_REASONS,
     DISCORD_MESSAGE_MAX_LENGTH,
-    EMBED_COLOR_RED,
     GAME_STATUS_LABELS,
     INFRACTION_SEVERITY_NOTE,
     INFRACTION_SEVERITY_REMINDER,
+    TODO_TITLE_MAX_LENGTH,
     USER_PLACEHOLDER_NAME,
 )
 from config.settings import Settings
@@ -39,6 +38,7 @@ from core.services.game import AlertDetails, GameService
 from core.services.game_session import GameSessionService, SessionChange
 from core.services.moderation import ModerationService
 from core.services.rate_limit import ALERT_LIMIT, RateLimitService
+from core.services.todo import TodoDraft, TodoReport, TodoService, report_title
 from core.services.user import UserService
 from core.utils.scheduling import resolve_session_end
 from core.utils.timezone import format_human, format_local, now_utc, to_utc
@@ -122,9 +122,16 @@ MSG_EMPTY_REASON = "La raison de l'infraction est vide."
 MSG_BAD_MESSAGE_LINK = (
     "Le lien doit être une adresse https://. L'infraction n'a pas été enregistrée."
 )
+MSG_TODO_CREATED = "Tâche créée : elle arrive dans le salon des admins."
+MSG_BAD_DAY_FORMAT = "Format de date invalide. Utilisez JJ/MM/AAAA."
+MSG_TODO_INVALID = (
+    f"Il faut un titre de {TODO_TITLE_MAX_LENGTH} caractères au maximum. "
+    "La tâche n'a pas été créée."
+)
 
-# Input format documented in the slash-command option descriptions
+# Input formats documented in the slash-command option descriptions
 SLASH_DATE_FORMAT = "%d/%m/%Y %H:%M"
+SLASH_DAY_FORMAT = "%d/%m/%Y"
 
 # Duration option forms: "3h", "2h30", "2", "2.5" (comma accepted as decimal separator)
 
@@ -149,7 +156,7 @@ class DiscordCommandService:
     INLINE_COMMANDS = {"info", "badges", "mon-agenda"}
 
     # Commands that also work outside a game channel (game becomes None)
-    CHANNEL_OPTIONAL_COMMANDS = {"signaler", "avertir", "infractions"}
+    CHANNEL_OPTIONAL_COMMANDS = {"signaler", "avertir", "infractions", "todo"}
 
     def __init__(
         self,
@@ -158,12 +165,14 @@ class DiscordCommandService:
         discord_service=None,
         user_service=None,
         moderation_service=None,
+        todo_service=None,
     ):
         self.games = game_service or GameService()
         self.sessions = session_service or GameSessionService()
         self.discord = discord_service or DiscordService()
         self.users = user_service or UserService()
         self.moderation = moderation_service or ModerationService()
+        self.todos = todo_service or TodoService()
         self.rate_limits = RateLimitService()
 
     # -------------------------------------------------------------------------
@@ -256,6 +265,7 @@ class DiscordCommandService:
             "publier": self._handle_publish,
             "avertir": self._handle_warn,
             "infractions": self._handle_infractions,
+            "todo": self._handle_todo,
         }
         name = payload.get("data", {}).get("name")
         handler = handlers.get(name)
@@ -276,13 +286,13 @@ class DiscordCommandService:
     # -------------------------------------------------------------------------
 
     def _handle_alert(self, game: Game | None, user: User, payload: dict) -> str:
-        """``/signaler`` — send an alert to the admins.
+        """``/signaler`` — report a problem to the admins, as a task of their todo.
 
         Inside a game channel the alert references the game (participants
         only) and goes through ``GameService.send_alert``, as the web alert
         button does: the optional ``motif``, ``personne`` and ``session`` are
-        checked against the game there. Anywhere else a general alert carrying
-        the caller, the message, the reason and the person is posted.
+        checked against the game there. Anywhere else a general report carries
+        the caller, the message, the reason and the person.
         """
         message = self._option(payload, "message")
         if len(message) > ALERT_MESSAGE_MAX_LENGTH:
@@ -290,7 +300,8 @@ class DiscordCommandService:
         reason = self._option(payload, "motif")
         if game is None:
             self.rate_limits.hit(ALERT_LIMIT, user.id)
-            self._send_general_alert(user, message, reason, self._option(payload, "personne"))
+            target_id = self._option(payload, "personne")
+            self.todos.report(TodoReport(report_title(reason), message, user.id, target_id))
             return MSG_ALERT_SENT
         if not self._is_participant(game, user):
             return MSG_NOT_PARTICIPANT
@@ -325,30 +336,6 @@ class DiscordCommandService:
                 raise _CommandInputError(MSG_SESSION_NOT_FOUND)
             session_id = session.id
         return AlertDetails(reason, self._option(payload, "personne"), session_id)
-
-    def _send_general_alert(
-        self, user: User, message: str, reason: str | None, target_id: str | None
-    ) -> None:
-        """Post a game-less alert embed to the admin channel.
-
-        Args:
-            user: The member sending the alert.
-            message: Free-text alert message.
-            reason: Key of ``ALERT_REASONS`` (the ``motif`` option), if given.
-            target_id: The member concerned (the ``personne`` option), if given.
-        """
-        from core.services.setting import SettingsService
-
-        label = ALERT_REASONS.get(reason or "")
-        embed = {
-            "title": f"Signalement : {label}" if label else "Signalement",
-            "color": EMBED_COLOR_RED,
-            "description": f"**Signalement de <@{user.id}> :**\n{message}",
-        }
-        if target_id:
-            embed["fields"] = [{"name": "Personne concernée", "value": f"<@{target_id}>"}]
-        self.discord.send_embed(embed, SettingsService().get("ADMIN_CHANNEL_ID"))
-        logger.info(f"General alert sent by user {user.id}")
 
     def _handle_notify(self, game: Game, user: User, payload: dict) -> str:
         """``/notifier`` — ping the game's players via GameService."""
@@ -649,6 +636,53 @@ class DiscordCommandService:
         if shown < len(infractions):
             lines.append(f"… et {len(infractions) - shown} de plus")
         return "\n".join(lines)
+
+    def _handle_todo(self, game: Game | None, user: User, payload: dict) -> str:
+        """``/todo`` — create a task of the admins' todo (admin only).
+
+        Works in any channel; the resolved ``game`` is ignored.
+
+        Args:
+            game: Unused (kept for the shared handler signature).
+            user: Invoking user (roles refreshed).
+            payload: The interaction payload from Discord.
+
+        Returns:
+            French reply text for the ephemeral follow-up.
+        """
+        if not user.is_admin:
+            return MSG_NOT_ADMIN
+        try:
+            draft = TodoDraft(
+                title=self._option(payload, "titre"),
+                due_on=self._parse_day(self._option(payload, "date_limite")),
+            )
+            self.todos.create(draft, user.id)
+        except _CommandInputError as exc:
+            return exc.message
+        except ValidationError:
+            return MSG_TODO_INVALID
+        return MSG_TODO_CREATED
+
+    @staticmethod
+    def _parse_day(raw: str | None) -> date | None:
+        """Parse a ``JJ/MM/AAAA`` option value, if given.
+
+        Args:
+            raw: Raw option string, or None.
+
+        Returns:
+            The day, or None.
+
+        Raises:
+            _CommandInputError: If the value doesn't match the format.
+        """
+        if not raw:
+            return None
+        try:
+            return datetime.strptime(raw.strip(), SLASH_DAY_FORMAT).date()
+        except ValueError:
+            raise _CommandInputError(MSG_BAD_DAY_FORMAT) from None
 
     @staticmethod
     def _format_infraction(infraction: Infraction) -> str:

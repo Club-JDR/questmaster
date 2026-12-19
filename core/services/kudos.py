@@ -5,9 +5,8 @@ leave one, once per game. Kudos are private: the other members only see how
 many a member has; the receiver reads them (and a moderator, to remove one),
 the giver reads, rewrites and withdraws the ones they left. A rewritten or
 withdrawn message is kept in the application log, for moderation. The receiver
-sees each kudos once as a toast and may report it: the report goes to the
-admins' Discord channel (a person-composed message, sent inline) and hides its
-message from them.
+sees each kudos once as a toast and may report it: the report becomes a task of
+the admins' todo and hides its message from them.
 
 The gratitude letters share the table and, once delivered, the toasts, the
 report and the removal (``core.services.gratitude`` writes and moderates them).
@@ -19,13 +18,12 @@ from dataclasses import dataclass
 from sqlalchemy.exc import IntegrityError
 
 from config.constants import (
-    EMBED_COLOR_RED,
     KUDOS_MESSAGE_MAX_LENGTH,
     KUDOS_REPORT_MAX_LENGTH,
     KUDOS_SORTS,
     KUDOS_UNSEEN_LIMIT,
+    TODO_ORIGIN_REPORT_THANKS,
 )
-from config.settings import Settings
 from core.exceptions import (
     DuplicateKudosError,
     NotFoundError,
@@ -38,10 +36,9 @@ from core.repositories.base import Pagination
 from core.repositories.game import GameRepository
 from core.repositories.kudos import KudosRepository
 from core.repositories.user import UserRepository
-from core.services.discord import DiscordService
 from core.services.gratitude import is_delivered
 from core.services.rate_limit import ALERT_LIMIT, KUDOS_LIMIT, RateLimitService
-from core.services.setting import SettingsService
+from core.services.todo import TodoReport, TodoService
 from core.utils.timezone import now_utc
 
 logger = logging.getLogger(__name__)
@@ -87,7 +84,7 @@ def _not_found(kudos_id: int) -> NotFoundError:
 
 
 def _quote(text: str) -> str:
-    """Quote every line of a text for Discord, so none reads as the surrounding message."""
+    """Quote every line of a text, so none reads as the surrounding report."""
     return "\n".join(f"> {line}" for line in text.splitlines())
 
 
@@ -98,12 +95,12 @@ class KudosService:
         self,
         repository: KudosRepository | None = None,
         game_repository: GameRepository | None = None,
-        discord: DiscordService | None = None,
+        todos: TodoService | None = None,
     ):
         self.repo = repository or KudosRepository()
         self.games = game_repository or GameRepository()
         self.users = UserRepository()
-        self.discord = discord or DiscordService()
+        self.todos = todos or TodoService()
         self.rate_limits = RateLimitService()
 
     # ------------------------------------------------------------------ reads
@@ -323,7 +320,6 @@ class KudosService:
             NotFoundError: If it does not exist or is not theirs.
             ValidationError: If the reason is too long.
             RateLimitedError: If they reported too often.
-            DiscordAPIError: If the Discord request fails.
         """
         kudos = self._received(kudos_id, receiver_id)
         detail = (reason or "").strip()
@@ -335,7 +331,7 @@ class KudosService:
                 details={"limit": KUDOS_REPORT_MAX_LENGTH},
             )
         self.rate_limits.hit(ALERT_LIMIT, receiver_id)
-        self.discord.send_embed(self._report_embed(kudos, detail), self._admin_channel())
+        self.todos.add_report(_report(kudos, detail))
         now = now_utc()
         kudos.reported_at = now
         kudos.hidden_at = kudos.hidden_at or now
@@ -391,49 +387,27 @@ class KudosService:
             raise _not_found(kudos_id)
         return kudos
 
-    @staticmethod
-    def _admin_channel() -> str:
-        return SettingsService().get("ADMIN_CHANNEL_ID")
 
-    @staticmethod
-    def _report_embed(kudos: Kudos, reason: str) -> dict:
-        if kudos.is_letter:
-            return _letter_report_embed(kudos, reason)
-        game = (
-            f"{Settings.QUESTMASTER_BASE_URL}/annonces/{kudos.game.slug}"
-            if kudos.game
-            else "(supprimée)"
-        )
-        lines = [
-            f"**Signalement de <@{kudos.receiver_id}>** sur un remerciement de "
-            f"<@{kudos.giver_id}> :",
-            _quote(kudos.message) if kudos.message else "(pouce sans message)",
-            f"**Annonce :** {game}",
-            f"**Profil :** {Settings.QUESTMASTER_BASE_URL}/membres/{kudos.receiver_id}/?onglet=remerciements",
-        ]
-        if reason:
-            lines.insert(2, f"**Motif :** {reason}")
-        return {
-            "title": "Signalement d'un remerciement",
-            "color": EMBED_COLOR_RED,
-            "description": "\n".join(lines),
-        }
-
-
-def _letter_report_embed(letter: Kudos, reason: str) -> dict:
-    """The admins' embed for a reported gratitude letter (its writer named, even anonymous)."""
-    anonymous = " (envoyée anonymement)" if letter.anonymous else ""
-    lines = [
-        f"**Signalement de <@{letter.receiver_id}>** sur une lettre de "
-        f"<@{letter.giver_id}>{anonymous} :",
-        _quote(letter.message or ""),
-        f"**Campagne :** {letter.campaign.name}",
-        f"**Profil :** {Settings.QUESTMASTER_BASE_URL}/membres/{letter.receiver_id}/?onglet=remerciements",
-    ]
-    if reason:
-        lines.insert(2, f"**Motif :** {reason}")
-    return {
-        "title": "Signalement d'une lettre de gratitude",
-        "color": EMBED_COLOR_RED,
-        "description": "\n".join(lines),
-    }
+def _report(kudos: Kudos, reason: str) -> TodoReport:
+    """A reported kudos or letter, for the admins (its writer named, even anonymous)."""
+    facts = [f"Motif : {reason}"] if reason else []
+    links = [{"kind": "thanks", "url": f"/membres/{kudos.receiver_id}/?onglet=remerciements"}]
+    if kudos.is_letter:
+        title = "Signalement d'une lettre de gratitude"
+        facts.append(f"Campagne : {kudos.campaign.name}")
+        if kudos.anonymous:
+            facts.append("Lettre envoyée anonymement")
+    else:
+        title = "Signalement d'un remerciement"
+        facts.append(f"Partie : {kudos.game.name if kudos.game else 'supprimée'}")
+        if kudos.game:
+            links.append({"kind": "game", "url": f"/annonces/{kudos.game.slug}/"})
+    return TodoReport(
+        title,
+        _quote(kudos.message) if kudos.message else "(pouce sans message)",
+        kudos.receiver_id,
+        kudos.giver_id,
+        facts=tuple(facts),
+        links=tuple(links),
+        origin=TODO_ORIGIN_REPORT_THANKS,
+    )

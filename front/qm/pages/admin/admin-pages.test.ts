@@ -235,6 +235,44 @@ describe("SystemFormPage", () => {
     expect(wrapper.get("[aria-live=polite]").text()).toContain("Ce nom de système existe déjà.");
   });
 
+  it("fills a system from the task asking for it, then tells that task", async () => {
+    const asked = { asked_system: { name: "Mausritter", reference_url: "https://exemple.org/m" } };
+    const served = apiGet.getMockImplementation()!;
+    apiGet.mockImplementation((path: string, params?: object) =>
+      path === "/todos/{todoId}/"
+        ? Promise.resolve(asked)
+        : path === "/todos/{todoId}/pictures/"
+          ? Promise.resolve([1, 2].map((id) => ({ id, name: `${id}.png`, preview: "data:image/webp;base64,AA==" })))
+          : served(path, params),
+    );
+    apiSend
+      .mockResolvedValueOnce({ media_id: 5 })
+      .mockRejectedValueOnce(new ApiError(400, "VALIDATION_ERROR", "x", { field: "name" }))
+      .mockResolvedValueOnce({ id: 12 })
+      .mockRejectedValueOnce(new ApiError(409, "TODO_DONE", "x"));
+    const { wrapper, router } = await mountAt("/admin/systems/new?tache=7");
+    expect(wrapper.get<HTMLInputElement>("#name").element.value).toBe("Mausritter");
+    expect(wrapper.get<HTMLInputElement>("#reference_url").element.value).toBe("https://exemple.org/m");
+    const choices = wrapper.findAll<HTMLInputElement>('input[name="picture"]');
+    expect(choices.map((choice) => choice.element.checked)).toEqual([true, false, false]);
+    expect(wrapper.find("#icon_media_id").exists()).toBe(false);
+    await choices[2]!.setValue();
+    expect(wrapper.find("#icon_media_id").exists()).toBe(true);
+    await choices[1]!.setValue();
+
+    // Refused then accepted: the picture joins the media library once.
+    for (let sent = 0; sent < 2; sent++) {
+      await wrapper.get("form").trigger("submit");
+      await flushPromises();
+    }
+    expect(apiSend.mock.calls.filter(([, path]) => path.includes("pictures"))).toEqual([
+      ["post", "/todos/{todoId}/pictures/{pictureId}/media/", { todoId: 7, pictureId: 2 }],
+    ]);
+    expect(apiSend).toHaveBeenCalledWith("post", "/systems/", {}, expect.objectContaining({ icon_media_id: 5 }));
+    expect(apiSend).toHaveBeenLastCalledWith("post", "/todos/{todoId}/system/", { todoId: 7 }, { system_id: 12 });
+    expect(router.currentRoute.value.fullPath).toBe("/admin/todo/?tache=7");
+  });
+
   it("says when the system does not exist", async () => {
     const { wrapper } = await mountAt("/admin/systems/99/edit");
     expect(wrapper.get("[data-error=not-found] h2").text()).toBe("Système introuvable");

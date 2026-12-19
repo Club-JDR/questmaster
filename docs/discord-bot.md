@@ -7,14 +7,14 @@ would, then replies ephemerally in Discord.
 
 ## Available commands
 
-All commands except `/badges`, `/signaler` and the admin moderation commands are scoped to
+All commands except `/badges`, `/mon-agenda`, `/signaler` and the admin commands are scoped to
 the **game's Discord channel** (the game is resolved from the channel the command is run in).
 Dates use the `JJ/MM/AAAA HH:MM` format; durations use `3h` / `2h30` forms.
 
 | Command | Description | Who |
 | --- | --- | --- |
 | `/info` | Compact game summary (announcement URL, role or player list, next session, status) | anyone in the channel |
-| `/signaler <message> [motif] [personne] [session]` | Send an alert to the admins. `motif` is one of the web dialog's templates (its title on the admins' embed), `personne` a member, `session` a session start. In a game channel it references the game and goes through `GameService.send_alert` (participants only, same as the "Signaler" button): the person must be the GM or a player, the session one of the game's. Anywhere else it carries the caller, the message, the reason and the person | anyone (participants only in a game channel) |
+| `/signaler <message> [motif] [personne] [session]` | Report something to the admins: a task of their [todo](admin.md#todo). `motif` is one of the web dialog's templates (the task's title), `personne` a member, `session` a session start. In a game channel it references the game and goes through `GameService.send_alert` (participants only, same as the "Signaler" button): the person must be the GM or a player, the session one of the game's. Anywhere else it carries the caller, the message, the reason and the person | anyone (participants only in a game channel) |
 | `/notifier <message>` | Notify the game's players in the channel | GM, admins |
 | `/ajouter-session <debut> [duree] [fin]` | Add a game session and post the embed. Without `duree`/`fin`, the game's configured session length is used | GM, admins |
 | `/editer-session <debut> <nouveau_debut> [duree] [nouvelle_fin]` | Reschedule the session starting at `debut`. Without `duree`/`nouvelle_fin`, the session keeps its current duration | GM, admins |
@@ -28,9 +28,11 @@ Dates use the `JJ/MM/AAAA HH:MM` format; durations use `3h` / `2h30` forms.
 | `/mon-agenda` | Show the caller's upcoming sessions (MJ, joueur·euse, spectateur·ice), same data as the website's "Mon agenda" panel; works in any channel | anyone |
 | `/avertir <membre> <raison> [gravite] [article] [lien]` | Record a moderation infraction against a member (same as the admin "Modération" page); nothing is posted publicly and the member is not notified; works in any channel | admins |
 | `/infractions <membre>` | List a member's infractions, newest first (mirrors the historical Mee6 `!infractions`); works in any channel | admins |
+| `/todo <titre> [date_limite]` | Add a task to the admins' [todo](admin.md#todo); `date_limite` is a day (`JJ/MM/AAAA`); works in any channel | admins |
+| **Ajouter à la todo** (a message's menu, **Applications**) | Make a task of a member's message, through a form; works in any channel. Discord shows it to everyone; only admins get the form (the server's **Integrations** settings can restrict it) | admins |
 
-Bot replies are **ephemeral** (only the invoking user sees them); the side effects (alert
-embed, session embed, player notification) are posted publicly through the existing embed
+Bot replies are **ephemeral** (only the invoking user sees them); the side effects (the admins'
+task, session embed, player notification) are posted publicly through the existing embed
 paths, exactly as the web buttons do. A user-facing help page is available in the app under
 **Aide → Commandes Discord** (`/aide/commandes-discord/`).
 
@@ -51,6 +53,17 @@ The bot uses Discord's **HTTP Interactions** model — no long-lived gateway pro
    (`UserService.get_or_create` + `refresh_roles()`) and the game
    (`GameRepository.get_by_channel`), enforces the same GM/admin/participant rules as the web
    API, and calls the **existing services** — no business logic is duplicated.
+
+### Buttons and forms
+
+The messages of the admins' tasks carry buttons. A click, and the form it may open (subtasks,
+comment, reply to the member), reach the same signed endpoint and go to `TodoInteractionService`
+(`core/services/todo_interaction.py`), which answers inline: the message updated, a form, or an
+ephemeral refusal. The admin role is checked on each one, from the roles Discord sends (and signs)
+with it. A `custom_id` reads `todo:<action>:<task id>`. « Ajouter à la todo » goes there too; its
+form's id carries the message and the template found
+(`todo:add:<channel>:<message>:<template or 0>:<author>`), which Discord does not send again with the
+form; its text waits in the cache for 15 minutes, to be quoted in the task.
 
 ## Setup
 

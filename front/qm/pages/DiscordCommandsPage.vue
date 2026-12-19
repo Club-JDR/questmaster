@@ -229,6 +229,36 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
         Affiche l'historique des infractions du membre (de la plus récente à la plus ancienne),
         visible uniquement par vous.
       </DiscordCommand>
+
+      <DiscordCommand
+        name="todo"
+        args="titre [date_limite]"
+        summary="Ajoute une tâche à la todo des admins."
+        audience="admin"
+        scope="anywhere"
+        :examples="[
+          '/todo titre: Renommer le salon de la convention',
+          '/todo titre: Archiver les salons finis date_limite: 15/01/2027',
+        ]"
+      >
+        La tâche est créée sur la page d'administration « À faire » et postée dans le salon des
+        admins, avec des boutons pour la prendre, la terminer ou la commenter. Les sous-tâches
+        s'ajoutent depuis QuestMaster.
+      </DiscordCommand>
+
+      <DiscordCommand
+        name="Ajouter à la todo"
+        args="menu d'un message"
+        summary="Fait une tâche du message d'un membre."
+        audience="admin"
+        scope="anywhere"
+        in-menu
+        :examples="['Clic droit sur le message (appui long sur téléphone) › Applications › Ajouter à la todo']"
+      >
+        Un formulaire propose le titre d'après le message, et les sous-tâches si un modèle reconnaît la
+        demande, à compléter d'une date limite. Le message est cité dans la tâche. Un message ne donne qu'une seule tâche. Le bot y met 👀 quand quelqu'un
+        prend la tâche, puis y répond quand elle est terminée, avec le message ou le GIF de l'admin.
+      </DiscordCommand>
     </section>
 
     <p>

@@ -21,10 +21,12 @@ from qm.scheduler import (
     prune_api_refresh_tokens,
     prune_app_logs,
     prune_discord_tasks,
+    prune_todos,
     purge_inactive_members,
     reconcile_game_access,
     refresh_missing_profiles,
     refresh_user_profiles,
+    remind_todos,
     send_session_reminders,
     start_scheduler,
     sync_membership_payments,
@@ -372,11 +374,14 @@ class TestStartScheduler:
         assert jobs["drain_discord_outbox"]["executor"] == "outbox"
         assert jobs["deliver_gratitude_letters"]["minutes"] == 5
         assert jobs["drain_discord_outbox"]["seconds"] == OUTBOX_DRAIN_FREQUENCY_SECONDS
-        assert "prune_discord_tasks" in jobs
+        assert {"prune_discord_tasks", "prune_todos"} <= set(jobs)
         assert jobs["purge_inactive_members"]["hours"] == 24
         assert jobs["refresh_missing_profiles"]["seconds"] == MISSING_PROFILE_REFRESH_SECONDS
         assert jobs["reconcile_game_access"]["hours"] == 24
         assert jobs["flush_redirect_hits"]["minutes"] == REDIRECT_HITS_FLUSH_MINUTES
+        todos = jobs["remind_todos"]
+        assert (todos["trigger"], todos["hour"]) == ("cron", 10)
+        assert str(todos["timezone"]) == "Europe/Paris"
 
 
 class TestFlushRedirectHits:
@@ -451,6 +456,14 @@ SERVICE_JOBS = [
         1,
         "Delivered 1 gratitude campaign(s)",
     ),
+    (
+        remind_todos,
+        "core.services.todo.TodoService",
+        "remind_due",
+        2,
+        "Queued 2 todo reminder(s)",
+    ),
+    (prune_todos, "core.services.todo.TodoService", "prune", 3, "Pruned 3 finished todo(s)"),
 ]
 
 
@@ -485,6 +498,8 @@ class TestServiceJobs:
                 "sync_pending",
             ),
             (deliver_gratitude_letters, "core.services.gratitude.GratitudeService", "deliver_due"),
+            (remind_todos, "core.services.todo.TodoService", "remind_due"),
+            (prune_todos, "core.services.todo.TodoService", "prune"),
         ],
     )
     def test_nothing_done_logs_nothing(self, test_app, job, service, method):

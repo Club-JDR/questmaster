@@ -37,6 +37,7 @@ unlocks a section for a delegated user (— = admins only).
 | Parties | Événements | `/admin/special-events/` | `special_event.manage` | CRUD for special (themed) events; view an event's games, drafts included |
 | Parties | Systèmes | `/admin/systems/` | `system.manage` | CRUD for RPG systems (icon picked from the media library) |
 | Parties | VTTs | `/admin/vtts/` | `vtt.manage` | CRUD for virtual tabletops (icon picked from the media library) |
+| Communauté | À faire | `/admin/todo/` | — | The admins' todo, mirrored in their Discord channel (see [Todo](#todo)) |
 | Communauté | Utilisateurs | `/admin/users/` | `users.view` | List users (searched by the API); edit display name, activity status and posting right (`users.manage`); every user action (games, badges, moderation, [view-as](#view-as-user-impersonation)) from the edit page |
 | Communauté | Modération | `/admin/infractions/` | `moderation.manage` | Moderation log (notes, reminders, warnings), searched and filterable by severity; per-user history and new entries ( dates in Paris time) |
 | Communauté | Badges | `/admin/trophies/` | `trophy.manage` | CRUD for trophy **definitions**; a user's badges at `/admin/users/<id>/trophies` |
@@ -138,8 +139,8 @@ session swap); the front's side is `ViewAsButton.vue` and `ViewAsBanner.vue`.
 
 Kudos are private: a member's profile shows the others how many they received, never the
 messages. Holders of `moderation.manage` read any member's received kudos on their profile
-(**Remerciements** section) and may delete one. A member's report posts the message to the
-admins' Discord channel. When a giver rewrites or withdraws a kudos, the message it had is
+(**Remerciements** section) and may delete one. A member's report becomes a task of the
+admins' [todo](#todo), the message in it. When a giver rewrites or withdraws a kudos, the message it had is
 kept in the **Journaux applicatifs**: search the logger `core.services.kudos` for
 "Kudos {id} rewritten" or "removed".
 
@@ -158,6 +159,62 @@ it is taken back. Like kudos, holders of `moderation.manage` read the letters a 
 received on their profile, their writers named even when anonymous (the member never sees
 them). Reports and removal are the kudos' ones. Rewritten or withdrawn letters
 are logged under `core.services.gratitude`.
+
+## Todo
+
+**`/admin/todo/`** (admins only, `TodoService`) holds the admins' tasks. The bot mirrors each open
+one in the admins' channel (setting `ADMIN_CHANNEL_ID`): one message, edited at each change,
+deleted once the task is finished.
+
+- **Create:** from the page, with `/todo` on Discord, or from a member's message there: its menu,
+  **Applications › Ajouter à la todo**, opens a form filled from the message (one task per
+  message). A task has a title, an optional deadline (a day) and up to 20 subtasks; context goes in
+  the comments. The member's message is quoted in it, in case it is deleted later.
+- **Made by QuestMaster:** a report (game page, `/signaler`, kudos, gratitude letter), with links to
+  what it is about and a first subtask, telling the reporter it is taken into account (by hand: the
+  bot sends them nothing); and the [failed Discord tasks](#discord-tasks), a single open task.
+- **Templates** (`/admin/todo/modeles/`, `TodoTemplateService`): what a common request brings to its
+  task. A template says where the request comes from, the keywords to find in it (at the start of a
+  word, accents and case ignored, `ajouter + QM` for both words; needed for a member's message), the subtasks, and maybe a
+  button. The one with the most keywords found is used. For a member's message the subtasks are
+  proposed in the form, to correct; if the admin removes them all, the button is left out too. For
+  a report they are added at once. Two come with the migration: a system request, a report about a
+  person.
+- **A template's button** is a link with a text and an address the admins choose: a path of QuestMaster
+  or an https address, where `{tache}` stands for the task's id and `{personne}` for the id of the person
+  reported (no button when they have no account). `/admin/infractions/user/{personne}` sanctions them.
+  `/admin/systems/new?tache={tache}` opens the creation of a system, its name and link proposed from
+  the request; saving it ticks the subtask named as the button and links the task to the system.
+- **Pictures of a system request:** the pictures attached to the member's message (4 at most) are copied
+  when the task is created, as Discord's addresses expire (`TodoPicture`, task `keep_todo_pictures`). The
+  creation page offers them as the icon; the one chosen joins the media library when the system is
+  saved. The copies are deleted once the system exists or the task is finished.
+- **Act**, on the page or with the message's buttons: take, finish, tick the subtasks, comment
+  (without taking the task). On the page only: hand it back, take it over from someone, change
+  it, add or remove subtasks, reopen a finished one.
+- **Finish with subtasks left:** allowed once told which; the log notes how many.
+- **Answer the member:** the bot puts 👀 on their message once someone takes the task. Finishing it
+  proposes a reply to that message, to change or leave out: the bot sends it with the admin's
+  name and avatar. « Ma réponse » sets what each admin usually sends (a message, a GIF's https
+  address, or both); with neither, the club's GIF (`assets/public/static/img/todo-done.gif`). An
+  address ending in `.gif`, `.webp`, `.png` or `.jpg` is shown as a picture (the bot
+  downloads it and attaches it, 10 MB at most; else it leaves the link to Discord); a page (Tenor,
+  Giphy) is sent as a link, which Discord previews. If the message was deleted or its channel is closed to
+  the bot, the task is finished anyway and the admin is told in the admins' channel.
+- **Order:** tasks nobody took first, then by deadline (overdue ones in red), then the undated
+  ones, oldest first.
+- **Search:** text, `état:` (à-prendre, à-moi, faites), `origine:`, `par:` (who finished it). The
+  quick searches show the counts; « Journal » is the finished tasks. `?tache=<id>` unfolds one:
+  the Discord messages link to it.
+- **Reminders**, once a day around 10:00 (Paris): two days before the deadline, once more the day
+  after it passes; without a deadline, after 7 days with no change, then every 7 days. The
+  message is posted again at the bottom of the channel and the old one deleted. It mentions who
+  has the task, else the admin role (the role must be mentionable, or the bot hold « Mention
+  everyone »).
+- **A message deleted by hand** on Discord is posted again at the task's next change: finish the
+  task instead.
+- **Kept 12 months** after they are finished, log included. Then only a count stays
+  (`TodoRecap`: month, origin, who finished), without titles nor messages.
 
 ## Channel Categories
 
@@ -365,12 +422,12 @@ leaves no task, and a committed one is always eventually pushed to Discord.
   grants and channel messages of that game wait for it, since they need its channel. Fix the
   cause, then **Réessayer** (back in the queue, attempts reset; a publication resumes from the
   last step it completed) or **Abandonner** it.
-- **Alert.** A dead letter also posts a message to the admin channel (setting
-  `ADMIN_CHANNEL_ID`): how many tasks are in **Échec**, the latest one and its error, and a link
-  to this page filtered on them. It goes through the queue itself (task **Alerte aux admins**),
+- **Alert.** A dead letter also makes a task of the admins' [todo](#todo): how many tasks are in
+  **Échec**, the latest one and its error, and a link to this page filtered on them. Later
+  failures bring it up to date while it is open. It goes through the queue itself (task **Alerte aux admins**),
   so it is retried like the others; one alert waits at a time and counts every failure since it
   was queued, and nothing is sent if they were all dealt with before it ran. At most one alert
-  an hour: a burst of failures makes one message. A failed alert raises no alert.
+  an hour: a burst of failures makes one change. A failed alert raises no alert.
 - **Retry by the GM.** The GM (or an admin) can also press **Réessayer** on the page of a game
   whose publication failed, unless the GM is blocked from posting or the game is archived. It
   resumes from the last completed step, with limits: one attempt each time (a new failure is

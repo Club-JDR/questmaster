@@ -14,6 +14,7 @@ from config.constants import (
     PLAYER_ROLE_PERMISSION,
 )
 from core.client.discord import Discord
+from core.client.picture import Picture
 from core.extensions import cache
 from core.utils.game_embeds import EmbedDetails
 
@@ -460,6 +461,9 @@ class DiscordService:
         content: str | None = None,
         embeds: list | None = None,
         components: list | None = None,
+        allowed_mentions: dict | None = None,
+        reply_to: str | None = None,
+        picture: Picture | None = None,
     ) -> dict:
         """Create a message combining content, embeds and/or buttons.
 
@@ -468,6 +472,9 @@ class DiscordService:
             content: Plain-text body, or None to omit.
             embeds: List of embed dicts (Discord caps a message at 10), or None.
             components: Discord ``components`` list (action rows of buttons), or None.
+            allowed_mentions: Which mentions in ``content`` actually ping, or None.
+            reply_to: Message of the channel it answers (refused if deleted), or None.
+            picture: File to attach; an embed shows it as ``attachment://<its name>``.
 
         Returns:
             Created message data including 'id'.
@@ -476,8 +483,29 @@ class DiscordService:
             DiscordAPIError: If the API request fails.
         """
         return self.bot.create_message(
-            channel_id, content=content, embeds=embeds, components=components
+            channel_id,
+            content=content,
+            embeds=embeds,
+            components=components,
+            allowed_mentions=allowed_mentions,
+            reply_to=reply_to,
+            picture=picture,
         )
+
+    def set_own_reaction(self, message_id: str, channel_id: str, emoji: str, on: bool) -> None:
+        """Put the bot's reaction on a message, or take it back.
+
+        Args:
+            message_id: The message.
+            channel_id: Channel containing it.
+            emoji: A Unicode emoji.
+            on: Whether the reaction is to be there.
+
+        Raises:
+            DiscordAPIError: If the API request fails.
+        """
+        change = self.bot.add_own_reaction if on else self.bot.remove_own_reaction
+        change(message_id, channel_id, emoji)
 
     def edit_message(
         self, message_id: str, content: str, channel_id: str, components: list | None = None
@@ -653,8 +681,8 @@ class DiscordService:
         Args:
             game: Game model instance.
             embed_type: Type of embed ('annonce', 'annonce_details', 'add-session',
-                'edit-session', 'del-session', 'register', 'alert', 'session-reminder').
-            details: Session times, the member or the report the embed tells
+                'edit-session', 'del-session', 'register', 'session-reminder').
+            details: Session times or the member the embed tells
                 (``core.utils.game_embeds.EmbedDetails``); none for the announcement.
 
         Returns:
@@ -666,7 +694,6 @@ class DiscordService:
         """
         from core.utils.game_embeds import (
             build_add_session_embed,
-            build_alert_embed,
             build_annonce_components,
             build_annonce_details_embed,
             build_annonce_embed,
@@ -683,7 +710,6 @@ class DiscordService:
             "edit-session": build_edit_session_embed,
             "del-session": build_delete_session_embed,
             "register": build_register_embed,
-            "alert": build_alert_embed,
             "session-reminder": build_session_reminder_embed,
         }
 

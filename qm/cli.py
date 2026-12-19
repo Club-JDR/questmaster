@@ -6,12 +6,18 @@ import click
 from flask import current_app
 from flask.cli import with_appcontext
 
-from config.constants import ALERT_MESSAGE_MAX_LENGTH, ALERT_REASONS, INFRACTION_SEVERITY_LABELS
+from config.constants import (
+    ALERT_MESSAGE_MAX_LENGTH,
+    ALERT_REASONS,
+    INFRACTION_SEVERITY_LABELS,
+    TODO_TITLE_MAX_LENGTH,
+)
 from core.exceptions import NotFoundError, ValidationError
 from core.extensions import cache
+from core.services.todo_interaction import ADD_COMMAND
 
-# Discord application-command definitions (type 1 = CHAT_INPUT, option type 3 = STRING,
-# type 4 = INTEGER, type 6 = USER).
+# Discord application-command definitions (type 1 = CHAT_INPUT, type 3 = MESSAGE, in the
+# Apps menu of a message; option type 3 = STRING, type 4 = INTEGER, type 6 = USER).
 # Guild-scoped registration is deliberate: it propagates instantly and
 # QuestMaster serves a single guild.
 SLASH_COMMANDS = [
@@ -243,6 +249,27 @@ SLASH_COMMANDS = [
             },
         ],
     },
+    {
+        "name": "todo",
+        "description": "Ajouter une tâche à la todo des admins (admin)",
+        "type": 1,
+        "options": [
+            {
+                "name": "titre",
+                "description": "Ce qu'il y a à faire",
+                "type": 3,
+                "required": True,
+                "max_length": TODO_TITLE_MAX_LENGTH,
+            },
+            {
+                "name": "date_limite",
+                "description": "À faire avant le (JJ/MM/AAAA)",
+                "type": 3,
+                "required": False,
+            },
+        ],
+    },
+    {"name": ADD_COMMAND, "type": 3},
 ]
 
 

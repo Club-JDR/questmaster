@@ -33,12 +33,9 @@ class EmbedDetails:
     Attributes:
         start: Session start (session embeds).
         end: Session end (session embeds).
-        player: The member concerned (register and alert embeds).
+        player: The member concerned (register embed).
         old_start: Previous session start (edit-session).
         old_end: Previous session end (edit-session).
-        alert_message: The report's text (alert).
-        alert_context: What a game-page report is about (alert, see
-            ``alert_context_fields``).
     """
 
     start: str | datetime | None = None
@@ -46,8 +43,6 @@ class EmbedDetails:
     player: str | None = None
     old_start: str | datetime | None = None
     old_end: str | datetime | None = None
-    alert_message: str | None = None
-    alert_context: dict | None = None
 
 
 # -----------------------------------------------------------------------------
@@ -371,67 +366,3 @@ def build_register_embed(game, player=None, **_) -> tuple[dict, str]:
         "description": f"<@{player}> s'est inscrit. Bienvenue :wave:",
     }
     return embed, game.channel
-
-
-def alert_context_fields(context: dict) -> list[dict]:
-    """The embed fields that put a game-page report in context for the admins.
-
-    The reason is the embed's title and the reporter's role sits by their
-    mention in the description, so neither is a field.
-
-    Args:
-        context: Optional keys ``target_id`` and ``target_role`` (the person
-            the report is about), ``session_start`` (aware datetime of the
-            session concerned).
-
-    Returns:
-        The fields, in reading order; none for an empty context.
-    """
-    fields = []
-    if context.get("target_id"):
-        value = f"<@{context['target_id']}> ({context['target_role']})"
-        fields.append({"name": "Personne concernée", "value": value, "inline": False})
-    if context.get("session_start"):
-        stamp = int(context["session_start"].timestamp())
-        fields.append({"name": "Session concernée", "value": f"<t:{stamp}:F>", "inline": False})
-    return fields
-
-
-def _alert_title(context: dict) -> str:
-    return f"Signalement : {context['reason']}" if context.get("reason") else "Signalement"
-
-
-def build_alert_embed(
-    game, player=None, alert_message=None, alert_context=None, **_
-) -> tuple[dict, str]:
-    """Build embed reporting an alert from a game participant.
-
-    Args:
-        game: Game instance.
-        player: Discord user ID of the reporting player.
-        alert_message: The alert message content.
-        alert_context: What the report is about (see ``alert_context_fields``), if
-            it came with any.
-
-    Returns:
-        Tuple of (embed dict, admin channel ID).
-    """
-    context = alert_context or {}
-    game_url = f"{Settings.QUESTMASTER_BASE_URL}/annonces/{game.slug}"
-    fields = alert_context_fields(context)
-    reporter = f"<@{player}> ({context['role']})" if context.get("role") else f"<@{player}>"
-
-    embed = {
-        "title": _alert_title(context),
-        "color": EMBED_COLOR_RED,
-        "description": (
-            f"**Signalement de {reporter} :**\n{alert_message}\n"
-            f"**Salon :**\n<#{game.channel}>\n"
-            f"**Annonce :**\n{game_url}\n"
-        ),
-    }
-    if fields:
-        embed["fields"] = fields
-    from core.services.setting import SettingsService
-
-    return embed, SettingsService().get("ADMIN_CHANNEL_ID")

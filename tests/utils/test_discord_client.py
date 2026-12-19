@@ -4,6 +4,7 @@ These mock the HTTP layer (``Discord._request``) to assert endpoint and payload
 shaping for the channel-permission and role-related helpers.
 """
 
+import json
 from unittest.mock import Mock, patch
 
 import pytest
@@ -17,6 +18,7 @@ from config.constants import (
     PLAYER_ROLE_PERMISSION,
 )
 from core.client.discord import Discord
+from core.client.picture import Picture
 from core.exceptions import DiscordAPIError
 
 
@@ -297,3 +299,26 @@ class TestRolesAndMessages:
             client.send_message("hi", "chan_1")
 
         assert "allowed_mentions" not in req.call_args.kwargs["json"]
+
+
+def test_a_picture_is_uploaded_with_its_message():
+    """Multipart, as Discord wants it: the message in ``payload_json``, the file beside."""
+    client = Discord("guild", "token")
+    response = Mock(status_code=200)
+    with patch.object(client._session, "request", return_value=response) as request:
+        client.create_message(
+            "42", content="Fait", picture=Picture("reponse.gif", b"GIF89a", "image/gif")
+        )
+
+    sent = request.call_args.kwargs
+    prepared = requests.Request(
+        "POST",
+        "https://discord.test",
+        headers=sent["headers"],
+        data=sent["data"],
+        files=sent["files"],
+    ).prepare()
+    assert prepared.headers["Content-Type"].startswith("multipart/form-data; boundary=")
+    assert json.loads(sent["data"]["payload_json"]) == {"content": "Fait"}
+    assert b'name="files[0]"; filename="reponse.gif"' in prepared.body
+    assert client.headers["Content-Type"] == "application/json"

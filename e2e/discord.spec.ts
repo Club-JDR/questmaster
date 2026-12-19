@@ -7,11 +7,13 @@
  * It works on games, members and categories made for it, reset on each seed (`qm/e2e.py`).
  */
 import {
+  component,
   discordState,
   drain,
   endRetryDelays,
   failNext,
   interact,
+  messageCommand,
   reconcile,
   rolesOf,
   runJob,
@@ -19,6 +21,7 @@ import {
   slashCommand,
   takeRole,
   titles,
+  writeMessage,
   type DiscordState,
 } from "./discord";
 import { expect, expectAccessible, inBrowserOf, pickSystem, seed, test, type Browser, type Page } from "./fixtures";
@@ -183,8 +186,8 @@ test.describe("a game's life", () => {
     await report.getByRole("button", { name: "Envoyer le signalement" }).click();
     await status(page, "Signalement effectué.");
 
-    // Both are sent at once, without the outbox.
-    state = await discordState();
+    // The notification is sent at once; the report is a task of the admins, queued.
+    state = await drain();
     const sent = state.messages.filter((message) => message.channel_id === channel.id).at(-1);
     expect(sent?.content).toContain(`<@&${role.id}>`);
     expect(sent?.content).toContain("On commence à 20h.");
@@ -193,7 +196,9 @@ test.describe("a game's life", () => {
     expect(JSON.stringify(alerts)).toContain(channel.id);
     const alert = alerts.at(-1)?.embeds?.[0];
     expect(alert?.title).toBe("Signalement : Absence sans prévenir");
-    expect(alert?.fields?.find((field) => field.name === "Personne concernée")?.value).toContain(player.id);
+    expect(alert?.description).toContain(`Personne concernée : ${player.name}`);
+    const buttons = alerts.at(-1)?.components?.flatMap((row) => row.components) ?? [];
+    expect(buttons.find((button) => button.label === "Sanctionner")?.url).toContain(`/admin/infractions/user/${player.id}`);
   });
 
   test("the daily check gives a lost role back, and leaves the rest alone", async () => {
@@ -252,7 +257,7 @@ test.describe("a game's life", () => {
     test.slow(); // the archive button waits a few seconds
     const { name } = seed().discordGames.journey;
     const [first] = announcements(await discordState(), `${name} bis`);
-    const slug = first.components![0].components[0].url.split("/annonces/")[1].replace("/", "");
+    const slug = first.components![0].components[0].url!.split("/annonces/")[1].replace("/", "");
     const before = published(await discordState(), slug);
 
     await openGame(page, slug);
@@ -391,18 +396,25 @@ test.describe("when Discord refuses", () => {
     await expect(page.getByRole("link", { name: "Discuter" })).toBeVisible();
   });
 
-  test("a report that cannot be sent is not said to be", async ({ page }) => {
+  test("a report reaches the admins' todo even so", async ({ page, browser }) => {
     const { slug } = seed().discordGames.failure;
     const { admin } = seed().discordChannels;
     await failNext("POST", `/channels/${admin}/messages$`, 500);
     await openGame(page, slug);
     await page.getByRole("button", { name: "Signaler" }).click();
     const report = page.getByRole("dialog", { name: "Signalement" });
-    await report.getByLabel("Décrivez les faits").fill("Jamais reçu.");
+    await report.getByLabel("Décrivez les faits").fill("Discord est en panne.");
     await report.getByRole("button", { name: "Prévisualiser" }).click();
     await report.getByRole("button", { name: "Envoyer le signalement" }).click();
-    await expect(report.getByRole("alert")).toBeVisible();
-    expect(JSON.stringify((await discordState()).messages)).not.toContain("Jamais reçu.");
+    await status(page, "Signalement effectué.");
+    await drain();
+    await asAdmin(browser, async (admin) => {
+      await admin.goto("/admin/todo/");
+      await loaded(admin);
+      const task = admin.getByRole("article").filter({ hasText: "Discord est en panne." }).first();
+      await expect(task).toContainText("Prévenir");
+      await expect(task.getByRole("link", { name: "Voir l'annonce" })).toHaveAttribute("href", `/annonces/${slug}/`);
+    });
   });
 });
 
@@ -674,3 +686,224 @@ function setDirectPermissions(browser: Browser, on: boolean): Promise<void> {
     await expect(page.getByText("Paramètres mis à jour.")).toBeVisible();
   });
 }
+
+test.describe("the admins' todo", () => {
+  test.use({ asAdmin: true });
+  const TITLE = "E2E Admin Préparer la convention";
+  /** The admin role (DISCORD_ADMIN_ROLE_ID in docker-compose.e2e.yml), which Discord sends with each click. */
+  const ADMIN = { roles: ["100000000000000034"] };
+
+  /** The task's message in the admins' channel. */
+  const posted = (state: DiscordState, title = TITLE) =>
+    state.messages.filter(
+      (message) => message.channel_id === seed().discordChannels.admin && message.embeds?.[0]?.title === title,
+    );
+  const buttonId = (state: DiscordState, label: string) =>
+    posted(state)[0].components![0].components.find((button) => button.label === label)!.custom_id!;
+
+  /** Check the page as it stands, an open dialog included: a reload would close it. */
+  async function accessibleInBothThemes(page: Page): Promise<void> {
+    // Down the page, the sticky navbar hides part of the controls from axe.
+    await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
+      await expectAccessible(page);
+    }
+  }
+
+  test("a task lives on the page and in the admins' channel, both ways", async ({ page }) => {
+    test.slow(); // eight accessibility checks
+    const { admin, player } = seed();
+    await page.goto("/admin/todo/");
+    await loaded(page);
+    await page.getByRole("button", { name: "Nouvelle tâche" }).click();
+    const form = page.getByRole("dialog", { name: "Nouvelle tâche" });
+    await form.getByLabel("Titre").fill(TITLE);
+    await form.getByLabel("Date limite").fill("2020-01-01");
+    await form.getByLabel(/Sous-tâches/).fill("Réserver la salle\nImprimer les affiches");
+    await accessibleInBothThemes(page);
+    await form.getByRole("button", { name: "Créer la tâche" }).click();
+    const card = page.getByRole("article", { name: TITLE });
+    await expect(card).toContainText("en retard de");
+
+    // Posted once, with its buttons; the page's change edits the same message.
+    let state = await drain();
+    const [message, ...others] = posted(state);
+    expect(others).toEqual([]);
+    await card.getByRole("checkbox", { name: "Réserver la salle" }).check();
+    await expect(page.getByText("Sous-tâche cochée.")).toBeVisible();
+    state = await drain();
+    expect(posted(state)[0].id).toBe(message.id);
+    expect(posted(state)[0].embeds![0].description).toContain("☑ Réserver la salle");
+
+    // Someone who is not an admin gets nothing from the buttons.
+    const refused = await (await interact(component(buttonId(state, "Je prends"), player))).json();
+    expect(refused).toMatchObject({ type: 4, data: { flags: 64 } });
+
+    // Taken from Discord, then commented in its form: the page shows both.
+    const taken = await (await interact(component(buttonId(state, "Je prends"), admin, ADMIN))).json();
+    expect(taken.type).toBe(7);
+    const commenting = buttonId(state, "Commenter");
+    const modal = await (await interact(component(commenting, admin, ADMIN))).json();
+    expect(modal.type).toBe(9);
+    const field = modal.data.components[0].component;
+    await interact(
+      component(modal.data.custom_id, admin, { ...ADMIN, inputs: [{ ...field, value: "J'appelle la mairie" }] }),
+    );
+    await page.reload();
+    await loaded(page);
+    await expect(page.getByRole("region", { name: "En cours" }).getByRole("article", { name: TITLE })).toBeVisible();
+    await expect(card).toContainText("J'appelle la mairie");
+
+    // The message's link unfolds the task.
+    const { pathname, search } = new URL(posted(state)[0].embeds![0].url!);
+    await page.goto(pathname + search);
+    await loaded(page);
+    await expect(card.getByRole("list", { name: `Journal de ${TITLE}` })).toContainText("a pris la tâche");
+    await expect(card.getByRole("heading", { name: TITLE })).toBeFocused();
+    await accessibleInBothThemes(page);
+
+    // Finished with a subtask left, once recalled; its message goes.
+    await card.getByRole("button", { name: "Terminé" }).click();
+    const recall = page.getByRole("dialog", { name: "Il reste des sous-tâches" });
+    await expect(recall).toContainText("Imprimer les affiches");
+    await accessibleInBothThemes(page);
+    await recall.getByRole("button", { name: "Terminer quand même" }).click();
+    await expect(page.getByText(`« ${TITLE} » est terminée.`)).toBeVisible();
+    expect(posted(await drain())).toEqual([]);
+
+    // Found again in the journal.
+    await page.getByRole("button", { name: /^Journal \(/ }).click();
+    await loaded(page);
+    await expect(card).toContainText("Terminée par Vous");
+    await accessibleInBothThemes(page);
+  });
+
+  test("a member's message becomes a task, and is answered once it is finished", async ({ page }) => {
+    test.slow(); // four accessibility checks
+    const { admin, player, discordChannels } = seed();
+    const title = "E2E Admin Corriger mon badge";
+    const command = "Ajouter à la todo";
+    const asked = await writeMessage(discordChannels.posts, player, `${title}\nMerci !`);
+    const current = (state: DiscordState) => state.messages.find((message) => message.id === asked.id);
+
+    // Anyone sees the command in the Apps menu: the admins alone get its form.
+    const refused = await (await interact(messageCommand(command, player, asked))).json();
+    expect(refused).toMatchObject({ type: 4, data: { flags: 64 } });
+    const form = await (await interact(messageCommand(command, admin, asked, ADMIN.roles))).json();
+    expect(form.type).toBe(9);
+    const inputs = form.data.components.map(({ component: input }: { component: Record<string, unknown> }) =>
+      input.custom_id === "take" ? { ...input, values: ["take"] } : input,
+    );
+    await interact(component(form.data.custom_id, admin, { ...ADMIN, inputs }));
+    let state = await drain();
+    expect(posted(state, title)[0].embeds![0].description).toContain("Merci !");
+    expect(current(state)?.reactions).toEqual(["👀"]);
+    const again = await (await interact(messageCommand(command, admin, asked, ADMIN.roles))).json();
+    expect(again.data.content).toContain("déjà");
+
+    // What I usually answer.
+    await page.goto("/admin/todo/");
+    await loaded(page);
+    await page.getByRole("button", { name: "Ma réponse" }).click();
+    const usual = page.getByRole("dialog", { name: "Ma réponse" });
+    await usual.getByLabel("Mon message (facultatif)").fill("Et voilà !");
+    await usual.getByLabel(/Lien de mon GIF/).fill("https://exemple.invalid/dragon.gif");
+    await accessibleInBothThemes(page);
+    await usual.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Votre réponse est enregistrée.")).toBeVisible();
+
+    // Proposed when finishing, changed for this one.
+    const card = page.getByRole("article", { name: title });
+    await card.getByRole("button", { name: "Terminé" }).click();
+    const finish = page.getByRole("dialog", { name: `Terminer et répondre à ${player.name}` });
+    await expect(finish.getByLabel("Message (facultatif)")).toHaveValue("Et voilà !");
+    await accessibleInBothThemes(page);
+    await finish.getByLabel("Message (facultatif)").fill("Badge corrigé !");
+    await finish.getByRole("button", { name: "Terminer", exact: true }).click();
+    await expect(page.getByText(`le bot répond à ${player.name}.`)).toBeVisible();
+
+    state = await drain();
+    expect(posted(state, title)).toEqual([]);
+    const answers = state.messages.filter((message) => message.message_reference?.message_id === asked.id);
+    expect(answers).toHaveLength(1);
+    expect(answers[0].embeds).toMatchObject([
+      { author: { name: admin.name }, description: "Badge corrigé !", image: { url: "https://exemple.invalid/dragon.gif" } },
+    ]);
+  });
+
+  test("a template prepares a system request, created from Discord", async ({ page }) => {
+    test.slow(); // four accessibility checks
+    const { admin, player, discordChannels } = seed();
+    const name = "E2E Admin Mausritter";
+    const keyword = "e2e-mausritter";
+
+    await page.goto("/admin/todo/");
+    await loaded(page);
+    await page.getByRole("link", { name: "Modèles" }).click();
+    await page.getByRole("link", { name: "Nouveau modèle" }).click();
+    await page.getByLabel("Nom", { exact: true }).fill("E2E Admin Système");
+    await page.getByLabel("Mots-clés, un par ligne").fill(keyword);
+    await page.getByLabel("Sous-tâches, une par ligne").fill("Créer le système\nPrévenir les MJ");
+    await page.getByLabel("Texte du bouton").fill("Créer le système");
+    await page.getByLabel("Adresse du bouton").fill("/admin/systems/new?tache={tache}");
+    await accessibleInBothThemes(page);
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    const row = page.getByRole("row", { name: /E2E Admin Système/ });
+    await expect(row).toContainText(keyword);
+
+    // The form proposes the subtasks; the task quotes the message.
+    const title = `E2E Admin ${keyword} ?`;
+    const asked = await writeMessage(discordChannels.posts, player, `${title}\nle jeu « ${name} » https://exemple.org/m`, [
+      { filename: "couverture.png", url: "http://discord:8200/cdn/picture.png", content_type: "image/png" },
+    ]);
+    const form = await (await interact(messageCommand("Ajouter à la todo", admin, asked, ADMIN.roles))).json();
+    const inputs = form.data.components.map((field: { component: Record<string, unknown> }) => field.component);
+    await interact(component(form.data.custom_id, admin, { ...ADMIN, inputs }));
+    const state = await drain();
+    expect(posted(state, title)[0].embeds![0].description).toContain("☐ Prévenir les MJ");
+
+    // Its button leads to the creation page, the name and the address guessed from the message.
+    const own = posted(state, title)[0].components![1].components[0];
+    expect(own.label).toBe("Créer le système");
+    const { pathname, search } = new URL(own.url!);
+    await page.goto(pathname + search);
+    await expect(page.getByLabel("Nom", { exact: true })).toHaveValue(name);
+    await expect(page.getByLabel(/Lien de référence/)).toHaveValue("https://exemple.org/m");
+    await expect(page.getByRole("radio", { name: "Image 1 du message" })).toBeChecked();
+    await expect(page.locator('img[src^="data:"]')).toHaveJSProperty("naturalWidth", 1);
+    await accessibleInBothThemes(page);
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+
+    // Back to the task, told of it.
+    const card = page.getByRole("article", { name: title });
+    await expect(card.getByRole("checkbox", { name: "Créer le système" })).toBeChecked();
+    await expect(card.getByRole("blockquote")).toContainText(name);
+    await accessibleInBothThemes(page);
+    await card.getByRole("link", { name: "Compléter le système" }).click();
+    await expect(page.getByLabel("Nom", { exact: true })).toHaveValue(name);
+    await expect(page.getByLabel(/Icône depuis la médiathèque/)).not.toHaveValue("");
+
+    await page.goto("/admin/todo/modeles/");
+    await row.getByRole("button", { name: "Supprimer E2E Admin Système" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Supprimer", exact: true }).click();
+    await expect(row).toHaveCount(0);
+  });
+
+  test("a reminder posts the message again, at the bottom of the channel", async () => {
+    const { admin } = seed();
+    const title = "E2E Admin Répondre aux candidatures";
+    const tomorrow = new Date(Date.now() + 86_400_000).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
+    await interact(slashCommand("todo", admin, { titre: title, date_limite: tomorrow }));
+    await expect.poll(async () => posted(await drain(), title).length).toBe(1);
+    const [before] = posted(await discordState(), title);
+
+    const state = await runJob("remind_todos");
+    const after = posted(state, title);
+    expect(after).toHaveLength(1);
+    expect(after[0].id).not.toBe(before.id);
+    expect(after[0].content).toContain(`<@&${ADMIN.roles[0]}>`);
+    // Once a day, not at each run.
+    expect(posted(await runJob("remind_todos"), title)[0].id).toBe(after[0].id);
+  });
+});

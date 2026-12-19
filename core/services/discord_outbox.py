@@ -23,7 +23,6 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from config.constants import (
-    EMBED_COLOR_RED,
     GRATITUDE_DELIVERED_TEMPLATE,
     MEMBERSHIP_ROLE_NAME_TEMPLATE,
     MEMBERSHIP_SEASON_END_REMINDER,
@@ -31,17 +30,38 @@ from config.constants import (
     MEMBERSHIP_STATUS_ACTIVE,
     MEMBERSHIP_WELCOME_TEMPLATE,
     PLAYER_ROLE_PERMISSION,
+    TODO_LOG_REPLY_FAILED,
+    TODO_PICTURE_PREVIEW_WIDTH,
+    TODO_SOURCE_SYSTEM,
+    TODO_TAKEN_EMOJI,
 )
 from config.settings import Settings
+from core.client.picture import download_picture
 from core.exceptions import DiscordAPIError, NotFoundError, ValidationError
 from core.extensions import db
-from core.models import DiscordTask, Game, GratitudeCampaign, Membership, MembershipTier
+from core.models import (
+    DiscordTask,
+    Game,
+    GratitudeCampaign,
+    Membership,
+    MembershipTier,
+    Todo,
+    TodoLog,
+    User,
+)
 from core.models.discord_task import FAILED_TASKS_ALERT_TASK, SETUP_GAME_RESOURCES_TASK
 from core.repositories.base import Pagination
 from core.repositories.discord_task import DiscordTaskRepository
 from core.repositories.list_filters import DiscordTaskFilters
 from core.utils.game_embeds import EmbedDetails
 from core.utils.timezone import now_utc
+from core.utils.todo_message import (
+    reminder_text,
+    reply_failed_text,
+    reply_message,
+    reply_picture,
+    todo_message,
+)
 
 if TYPE_CHECKING:
     from core.services.discord import DiscordService
@@ -226,7 +246,7 @@ def _delete_role(discord: DiscordService, payload: dict) -> None:
 
 
 def _delete_message(discord: DiscordService, payload: dict) -> None:
-    """Delete a Discord message (an archived game's announcement)."""
+    """Delete a Discord message (an archived game's announcement, a recalled todo's)."""
     _ignore_missing(discord.delete_message, payload["message_id"], payload["channel_id"])
     logger.info(f"Message {payload['message_id']} deleted")
 
@@ -421,50 +441,34 @@ def _setup_game_resources(discord: DiscordService, payload: dict, checkpoint: Ch
         logger.info(f"Announcement {game.msg_id} posted for game {game.id}")
 
 
-def _failed_tasks_embed(count: int, task: DiscordTask | None) -> dict:
-    """Embed telling the admins how many tasks are dead-lettered, quoting the latest."""
-    if count == 1:
-        summary = "**1 tâche Discord en échec** attend un·e admin : la relancer ou l'abandonner."
-    else:
-        summary = (
-            f"**{count} tâches Discord en échec** attendent un·e admin : "
-            "les relancer ou les abandonner."
-        )
-    lines = [summary]
+def _failed_tasks_text(count: int, task: DiscordTask | None) -> str:
+    """What the admins are to do of the dead-lettered tasks, quoting the latest."""
+    lines = ["La relancer ou l'abandonner." if count == 1 else "Les relancer ou les abandonner."]
     if task is not None and task.status == "failed":
         game = db.session.get(Game, task.game_id) if task.game_id else None
-        about = f" (annonce `{game.slug}`)" if game else ""
+        about = f" (annonce {game.slug})" if game else ""
         error = (task.last_error or "")[:_ALERT_ERROR_LENGTH]
-        lines.append(f"Dernière : `{task.task_type}`{about}\n> {error}")
-    lines.append(f"{Settings.QUESTMASTER_BASE_URL}/admin/discord/tasks/?status=failed")
-    return {
-        "title": "Tâches Discord en échec",
-        "color": EMBED_COLOR_RED,
-        "description": "\n".join(lines),
-    }
+        lines.append(f"Dernière : {task.task_type}{about}\n{error}")
+    return "\n".join(lines)
 
 
-def _alert_failed_tasks(discord: DiscordService, payload: dict) -> None:
-    """Post the dead-lettered tasks' count, as of now, to the admins' channel.
+def _alert_failed_tasks(_discord: DiscordService, _payload: dict) -> None:
+    """Put the dead-lettered tasks' count, as of now, in the admins' todo.
 
     One alert waits at a time (see ``_enqueue_failed_alert``): it reports every
     failure since it was queued, quotes the latest one, and says nothing once an
     admin has dealt with them. ``payload["task_id"]`` (the failure that queued
     it) is kept for the admin page only.
     """
-    from core.services.setting import SettingsService
+    from core.services.todo import TodoService
 
-    channel_id = SettingsService().get("ADMIN_CHANNEL_ID")
-    if not channel_id:
-        logger.warning("No admin channel configured; failed Discord tasks alert skipped")
-        return
     repo = DiscordTaskRepository()
     count = repo.count_by_status().get("failed", 0)
     if not count:
         logger.info("No failed Discord task left; alert skipped")
         return
     task = repo.latest_failed(exclude_type=FAILED_TASKS_ALERT_TASK)
-    discord.send_embed(_failed_tasks_embed(count, task), channel_id)
+    TodoService().add_alert(count, _failed_tasks_text(count, task))
     logger.info(f"Admins alerted about {count} failed Discord task(s)")
 
 
@@ -507,6 +511,152 @@ def _announce_gratitude_delivery(discord: DiscordService, payload: dict) -> None
     logger.info(f"Gratitude campaign {campaign.id} delivery announced in channel {channel_id}")
 
 
+#: Posts, edits or removes an admin task's message, as the task is when it runs.
+SYNC_TODO_MESSAGE_TASK = "sync_todo_message"
+#: Posts an admin task's message again, with a mention: an edit notifies nobody.
+REMIND_TODO_TASK = "remind_todo"
+#: Marks the member's message a task was made from while someone has the task.
+MARK_TODO_ORIGIN_TASK = "mark_todo_origin"
+#: Answers that message once the task is finished.
+REPLY_TODO_TASK = "reply_todo"
+#: Copies the pictures of the member's message a system request was made from.
+KEEP_TODO_PICTURES_TASK = "keep_todo_pictures"
+#: Discord refusals meaning the member's message can't be answered: it, or the channel, is
+#: gone, or closed to the bot.
+_UNREACHABLE = frozenset({400, 403, 404})
+
+
+def _post_todo(discord: DiscordService, todo: Todo, **reminder) -> None:
+    """Post an admin task in the admins' channel (the drain commits its message's id)."""
+    from core.services.setting import SettingsService
+
+    channel_id = SettingsService().get("ADMIN_CHANNEL_ID")
+    if not channel_id:
+        logger.warning(f"No admin channel configured; todo {todo.id} not posted")
+        return
+    sent = discord.create_message(channel_id, **todo_message(todo), **reminder)
+    todo.channel_id, todo.message_id = channel_id, sent["id"]
+    logger.info(f"Todo {todo.id} posted as message {todo.message_id}")
+
+
+def _sync_todo_message(discord: DiscordService, payload: dict) -> None:
+    """Bring an admin task's message up to date: posted, edited, or removed once done."""
+    todo = db.session.get(Todo, payload["todo_id"])
+    if todo is None:
+        logger.info(f"Todo {payload['todo_id']} no longer exists; nothing to do")
+        return
+    if todo.done_at is not None:
+        if todo.message_id:
+            _ignore_missing(discord.delete_message, todo.message_id, todo.channel_id)
+            todo.channel_id = todo.message_id = None
+        return
+    if todo.message_id:
+        try:
+            # A change answers the reminder the message may carry: its text goes.
+            discord.update_message(
+                todo.message_id, todo.channel_id, content="", **todo_message(todo)
+            )
+            return
+        except DiscordAPIError as e:
+            if e.status_code != 404:
+                raise
+            logger.info(f"Message of todo {todo.id} was deleted by hand; posting it again")
+    _post_todo(discord, todo)
+
+
+def _remind_todo(discord: DiscordService, payload: dict) -> None:
+    """Recall an admin task: posted again mentioning who took it, the old message removed."""
+    from core.services.setting import SettingsService
+
+    todo = db.session.get(Todo, payload["todo_id"])
+    if todo is None or todo.done_at is not None:
+        logger.info(f"Todo {payload['todo_id']} is done or gone; no reminder")
+        return
+    role_id = SettingsService().get("DISCORD_ADMIN_ROLE_ID")
+    mention, allowed = "", {"parse": []}
+    if todo.assignee_id:
+        mention, allowed = f"<@{todo.assignee_id}> ", {"parse": [], "users": [todo.assignee_id]}
+    elif role_id:
+        mention, allowed = f"<@&{role_id}> ", {"parse": [], "roles": [role_id]}
+    old = {"message_id": todo.message_id, "channel_id": todo.channel_id}
+    _post_todo(discord, todo, content=f"{mention}{reminder_text(todo)}", allowed_mentions=allowed)
+    if old["message_id"] and old["message_id"] != todo.message_id:
+        # Its own task: a failed deletion must not post the reminder twice.
+        DiscordOutboxService().enqueue("delete_message", old)
+
+
+def _mark_todo_origin(discord: DiscordService, payload: dict) -> None:
+    """Show on a member's message whether an admin has their request, if the bot can."""
+    todo = db.session.get(Todo, payload["todo_id"])
+    if todo is None or not todo.origin_message_id:
+        return
+    try:
+        discord.set_own_reaction(
+            todo.origin_message_id,
+            todo.origin_channel_id,
+            TODO_TAKEN_EMOJI,
+            todo.assignee_id is not None,
+        )
+    except DiscordAPIError as e:
+        if not _is_permanent(e):
+            raise
+        logger.info(f"Message of todo {todo.id} could not be marked: {e}")
+
+
+def _reply_todo(discord: DiscordService, payload: dict) -> None:
+    """Answer the member whose request is done; the admin is told when it can't be."""
+    from core.services.setting import SettingsService
+
+    todo = db.session.get(Todo, payload["todo_id"])
+    if todo is None or not todo.reply:
+        logger.info(f"Todo {payload['todo_id']} has no reply to send")
+        return
+    admin = db.session.get(User, todo.done_by_id) if todo.done_by_id else None
+    # Uploaded rather than linked: Discord gives up on some hosts (Tenor answers 404 to the
+    # HEAD of a picture it has not cached). The link stays the fallback.
+    url = reply_picture(todo)
+    picture = download_picture(url) if url else None
+    try:
+        discord.create_message(
+            todo.origin_channel_id,
+            reply_to=todo.origin_message_id,
+            allowed_mentions={"parse": [], "replied_user": True},
+            picture=picture,
+            **reply_message(todo, admin, picture.name if picture else None),
+        )
+        return
+    except DiscordAPIError as e:
+        if e.status_code not in _UNREACHABLE:
+            raise
+        logger.warning(f"Reply of todo {todo.id} refused: {e}")
+    todo.logs.append(TodoLog(action=TODO_LOG_REPLY_FAILED))
+    channel_id = SettingsService().get("ADMIN_CHANNEL_ID")
+    if channel_id:
+        mentions = {"parse": [], "users": [todo.done_by_id] if todo.done_by_id else []}
+        discord.create_message(
+            channel_id, content=reply_failed_text(todo), allowed_mentions=mentions
+        )
+
+
+def _keep_todo_pictures(_discord: DiscordService, payload: dict) -> None:
+    """Copy the pictures of a task's message before their addresses expire."""
+    from core.services.media import MediaService
+
+    todo = db.session.get(Todo, payload["todo_id"])
+    if todo is None:
+        return
+    for picture in [each for each in todo.pictures if each.preview is None]:
+        found = download_picture(picture.url)
+        try:
+            if found is None:
+                raise ValidationError("Not downloaded.", field="file")
+            picture.preview = MediaService().thumbnail(found.content, TODO_PICTURE_PREVIEW_WIDTH)
+            picture.content = found.content
+        except ValidationError as e:
+            logger.warning(f"Picture {picture.id} of todo {todo.id} left out: {e}")
+            todo.pictures.remove(picture)
+
+
 #: Executors: ``(discord, payload)``, plus a ``checkpoint`` for the resumable ones.
 TASK_REGISTRY: dict[str, Callable[..., None]] = {
     "grant_game_access": _grant_game_access,
@@ -523,6 +673,11 @@ TASK_REGISTRY: dict[str, Callable[..., None]] = {
     "revoke_membership_role": _revoke_membership_role,
     "announce_membership_season": _announce_membership_season,
     GRATITUDE_DELIVERY_TASK: _announce_gratitude_delivery,
+    SYNC_TODO_MESSAGE_TASK: _sync_todo_message,
+    REMIND_TODO_TASK: _remind_todo,
+    MARK_TODO_ORIGIN_TASK: _mark_todo_origin,
+    REPLY_TODO_TASK: _reply_todo,
+    KEEP_TODO_PICTURES_TASK: _keep_todo_pictures,
     SETUP_GAME_RESOURCES_TASK: _setup_game_resources,
     FAILED_TASKS_ALERT_TASK: _alert_failed_tasks,
 }
@@ -819,18 +974,26 @@ class DiscordOutboxService:
             exc_info=not isinstance(exc, DiscordAPIError),
         )
 
+    @staticmethod
+    def _posts_the_alert(task: DiscordTask) -> bool:
+        """Whether a task is the message of the admins' todo about failed tasks."""
+        if task.task_type not in (SYNC_TODO_MESSAGE_TASK, REMIND_TODO_TASK):
+            return False
+        todo = db.session.get(Todo, task.payload["todo_id"])
+        return todo is not None and todo.source == TODO_SOURCE_SYSTEM
+
     def _enqueue_failed_alert(self, task: DiscordTask) -> None:
         """Queue the admins' alert about a dead letter, in its transaction (no commit).
 
         Skipped when an alert is already waiting (it will count this one too), and
-        for a failed alert itself, so a broken admin channel cannot loop. A new
+        for a failed alert or its own message, so a broken admin channel cannot loop. A new
         alert waits until ``FAILED_ALERT_INTERVAL`` after the last one: a burst
         of failures makes one message an hour at most.
 
         Args:
             task: Task just dead-lettered.
         """
-        if task.task_type == FAILED_TASKS_ALERT_TASK:
+        if task.task_type == FAILED_TASKS_ALERT_TASK or self._posts_the_alert(task):
             return
         if self.repo.has_pending(FAILED_TASKS_ALERT_TASK):
             return

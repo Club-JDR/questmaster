@@ -2,7 +2,7 @@
 
 import logging
 from datetime import timedelta
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -22,6 +22,7 @@ from core.exceptions import (
     UnauthorizedError,
     ValidationError,
 )
+from core.models import Todo
 from core.services.discord_outbox import DiscordOutboxService
 from core.services.gratitude import GratitudeService, LetterDraft, campaign_status, is_delivered
 from core.services.kudos import KudosService
@@ -242,7 +243,7 @@ class TestWrite:
         letter = _write(service, _campaign(service), alice, bob)
 
         with pytest.raises(NotFoundError):
-            KudosService(discord=MagicMock()).update(letter.id, alice.id, "Hop")
+            KudosService().update(letter.id, alice.id, "Hop")
 
 
 class TestModerationAndDelivery:
@@ -288,7 +289,7 @@ class TestModerationAndDelivery:
         self, service, people, db_session
     ):
         alice, bob, _ = people
-        kudos = KudosService(discord=MagicMock())
+        kudos = KudosService()
         campaign = _campaign(service, moderated=False)
         letter = _write(service, campaign, alice, bob, anonymous=True)
 
@@ -305,8 +306,9 @@ class TestModerationAndDelivery:
         assert kudos.count(bob.id) == 0  # Letters are no thumbs-up.
         kudos.report(letter.id, bob.id, None)
         assert letter.hidden_at is not None
-        embed = kudos.discord.send_embed.call_args.args[0]
-        assert f"<@{alice.id}>" in embed["description"]  # Named to the admins, even anonymous.
+        todo = db_session.query(Todo).filter_by(source="report", created_by_id=bob.id).one()
+        assert todo.title == "Signalement d'une lettre de gratitude"
+        assert f"Personne concernée : {alice.name}" in todo.body  # Even anonymous.
 
     def test_delivered_once_and_only_once_writing_closed(self, service, db_session):
         campaign = _campaign(service)

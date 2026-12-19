@@ -417,6 +417,133 @@ class LetterUpdateSchema(Schema):
     anonymous = fields.Boolean(load_default=False)
 
 
+class TodoUpdateSchema(Schema):
+    """Body of ``PATCH /todos/<id>/`` (the texts' lengths are the service's check)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    title = fields.String(required=True, allow_none=True)
+    due_on = fields.Date(allow_none=True, load_default=None)
+
+
+class TodoSchema(TodoUpdateSchema):
+    """Body of ``POST /todos/``: with its subtasks, and whether the author takes it."""
+
+    steps = fields.List(fields.String(), load_default=list)
+    take = fields.Boolean(load_default=False)
+
+
+class TodoTemplateSchema(Schema):
+    """Body of ``POST``/``PATCH /todo-templates/`` (the values are the service's check)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    name = fields.String(required=True)
+    origins = fields.List(fields.String(), required=True)
+    keywords = fields.List(fields.String(), load_default=list)
+    steps = fields.List(fields.String(), load_default=list)
+    button_label = fields.String(allow_none=True, load_default=None)
+    button_url = fields.String(allow_none=True, load_default=None)
+    enabled = fields.Boolean(load_default=True)
+
+
+class TodoTakeSchema(Schema):
+    """Body of ``POST /todos/<id>/take/`` (optional)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    take_over = fields.Boolean(load_default=False)
+
+
+class TodoReplySchema(Schema):
+    """The answer to the member's message, in ``POST /todos/<id>/finish/``."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    text = fields.String(allow_none=True, load_default=None)
+    gif = fields.Boolean(load_default=False)
+
+
+class TodoReplySettingSchema(Schema):
+    """Body of ``PUT /todos/reply/``."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    text = fields.String(allow_none=True, required=True)
+    gif_url = fields.String(allow_none=True, required=True)
+
+
+class TodoFinishSchema(Schema):
+    """Body of ``POST /todos/<id>/finish/`` (optional)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    force = fields.Boolean(load_default=False)
+    reply = fields.Nested(TodoReplySchema, allow_none=True, load_default=None)
+
+
+class TodoCommentSchema(Schema):
+    """Body of ``POST /todos/<id>/comments/``."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    message = fields.String(required=True, allow_none=True)
+
+
+class TodoStepSchema(Schema):
+    """Body of ``POST /todos/<id>/steps/``."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    label = fields.String(required=True, allow_none=True)
+
+
+class TodoSystemSchema(Schema):
+    """Body of ``POST /todos/<id>/system/``."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    system_id = fields.Integer(required=True)
+
+
+class TodoStepUpdateSchema(Schema):
+    """Body of ``PATCH /todos/<id>/steps/<step_id>/``."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    done = fields.Boolean(required=True)
+
+
 class TrophySchema(Schema):
     """A badge definition (``POST /trophies/`` full body, ``PATCH`` partial)."""
 
@@ -881,6 +1008,16 @@ kudos_report_schema = KudosReportSchema()
 gratitude_campaign_schema = GratitudeCampaignSchema()
 letter_schema = LetterSchema()
 letter_update_schema = LetterUpdateSchema()
+todo_schema = TodoSchema()
+todo_update_schema = TodoUpdateSchema()
+todo_template_schema = TodoTemplateSchema()
+todo_take_schema = TodoTakeSchema()
+todo_finish_schema = TodoFinishSchema()
+todo_reply_setting_schema = TodoReplySettingSchema()
+todo_comment_schema = TodoCommentSchema()
+todo_step_schema = TodoStepSchema()
+todo_system_schema = TodoSystemSchema()
+todo_step_update_schema = TodoStepUpdateSchema()
 membership_checkout_schema = MembershipCheckoutSchema()
 membership_tier_schema = MembershipTierSchema()
 manual_membership_schema = ManualMembershipSchema()

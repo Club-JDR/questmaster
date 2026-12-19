@@ -47,6 +47,7 @@ Imported by their path (`from core.repositories.kudos import ...`), not from `co
 | `kudos` | `KudosRepository` | Kudos received and sent (by date, game or the other member's name), given to one member, unseen, counts |
 | `membership` | `MembershipTierRepository`, `MembershipRepository` | A season's open tier; a member's membership, a season's list (paginated, or whole for the export), payments by checkout intent, pending checkouts to sync, the memberships past their season or still holding an old identity, and the eligibility checks (game badge, recent infraction) |
 | `member_purge` | `MemberPurgeRepository` | The inactivity purge's queries: last activity, and every row referring to a member (written on tables, never on loaded users) |
+| `todo` | `TodoRepository`, `TodoReplyRepository`, `TodoTemplateRepository`, `TodoRecapRepository` | The admins' tasks: a view's page (`TodoFilters`), counts, who finished them, all the open ones (reminders), the one made from a message, the open alert, those to delete, one locked for a write; each admin's usual reply; the templates; the monthly counts |
 | `list_filters` | — | The admin lists' filter dataclasses (`GameEventFilters`, `DiscordTaskFilters`, `DiscordMessageFilters`, `ContentFilters`, `Bounds`) and the query helpers they share |
 
 ## API Reference

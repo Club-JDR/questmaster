@@ -1,14 +1,16 @@
-"""Discord HTTP-interactions endpoint (slash-command webhook receiver).
+"""Discord HTTP-interactions endpoint (commands, buttons and forms).
 
 Discord signs each interaction with the application's Ed25519 key and POSTs
 it here. The signature is the authentication: no OAuth, JWT, or session is
 involved. Read-only commands answer inline; mutating commands return a
-deferred ack and follow up from a background thread.
+deferred ack and follow up from a background thread. The buttons and forms of the
+admins' tasks answer inline, and so does « Ajouter à la todo » on a message.
 """
 
 from flask import Blueprint, current_app, jsonify, request
 
 from core.services.discord_command import DiscordCommandService
+from core.services.todo_interaction import TodoInteractionService
 
 discord_bp = Blueprint("discord_interactions", __name__)
 
@@ -21,6 +23,7 @@ DEFERRED_CHANNEL_MESSAGE = 5
 EPHEMERAL = 64
 
 command_service = DiscordCommandService()
+todo_interactions = TodoInteractionService()
 
 
 def _verify_signature() -> bool:
@@ -55,7 +58,8 @@ def interactions():
 
     Returns:
         JSON interaction response: PONG for the handshake, an inline message
-        for read-only commands, or a deferred ephemeral ack for mutating ones.
+        for read-only commands, a deferred ephemeral ack for mutating ones, or
+        what a task's button or form leads to.
     """
     if not _verify_signature():
         return "invalid request signature", 401
@@ -65,6 +69,9 @@ def interactions():
 
     if interaction_type == PING:
         return jsonify({"type": PONG})
+
+    if todo_interactions.handles(payload):
+        return jsonify(todo_interactions.handle(payload))
 
     if interaction_type == APPLICATION_COMMAND:
         if command_service.is_inline(payload):

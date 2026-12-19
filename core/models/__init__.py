@@ -22,6 +22,7 @@ from .seo import SeoMixin
 from .setting import AppSetting
 from .special_event import SpecialEvent
 from .system import System
+from .todo import Todo, TodoLog, TodoPicture, TodoRecap, TodoReplySetting, TodoStep, TodoTemplate
 from .trophy import Trophy, UserTrophy
 from .user import User
 from .user_system_interest import UserSystemInterest
@@ -52,6 +53,13 @@ __all__ = [
     "AppSetting",
     "SpecialEvent",
     "System",
+    "Todo",
+    "TodoLog",
+    "TodoPicture",
+    "TodoRecap",
+    "TodoReplySetting",
+    "TodoStep",
+    "TodoTemplate",
     "Trophy",
     "UserTrophy",
     "User",
