@@ -145,6 +145,52 @@ describe("the games list", () => {
     expect(row).toMatch(/12.*2026/);
   });
 
+  describe("a message to the channels", () => {
+    const live = (id: number, name: string, over = {}) => ({ ...GAME, id, slug: `g${id}`, name, status: "closed", ...over });
+
+    async function openDialog(url: string) {
+      const { wrapper } = await mountAdmin(ROUTES, url);
+      await wrapper.findAll("button").find((button) => button.text() === "Écrire dans les salons")!.trigger("click");
+      await flushPromises();
+      return { wrapper, dialog: wrapper.findAll("dialog").find((each) => each.text().includes("Écrire dans les salons"))! };
+    }
+
+    it("goes to the games found, but those unchecked", async () => {
+      listOf(live(1, "Une"), live(2, "Deux"), live(3, "Sans salon", { channel: null }), live(4, "Finie", { status: "archived" }));
+      apiSend.mockResolvedValueOnce({ queued: 1, skipped: 0 });
+      const { wrapper, dialog } = await openDialog("/admin/games/?q=inactive:>60");
+      expect(apiGet).toHaveBeenCalledWith("/admin/games/", {}, expect.objectContaining({ idle_min: 61, page: 1, per_page: 100 }));
+      expect(dialog.get("textarea").element.value).toContain("pas eu de session");
+      expect(dialog.findAll("li").map((row) => row.text())).toEqual([expect.stringContaining("Une"), expect.stringContaining("Deux")]);
+      expect(dialog.text()).toContain("sans salon : 2");
+      expect(dialog.get("button[type=submit]").text()).toBe("Envoyer dans 2 salons");
+
+      await dialog.findAll("li input")[0]!.setValue(false);
+      await dialog.get("textarea").setValue("Toujours là ?");
+      await dialog.get("form.mt-4").trigger("submit");
+      await flushPromises();
+      expect(apiSend).toHaveBeenCalledWith("post", "/admin/games/broadcast/", {}, {
+        game_ids: [2],
+        message: "Toujours là ?",
+        mention_players: false,
+      });
+      expect(wrapper.text()).toContain("Message en cours d'envoi dans 1 salon.");
+    });
+
+    it("keeps the dialog open on a refusal, and cannot be sent to nobody", async () => {
+      listOf(live(1, "Une"));
+      apiSend.mockRejectedValueOnce(new ApiError(400, "MESSAGE_TOO_LONG", "x", { overflow: 12 }));
+      const { dialog } = await openDialog("/admin/games/?q=pause:>90");
+      expect(dialog.get("textarea").element.value).toContain("en pause depuis un moment");
+      await dialog.get("form.mt-4").trigger("submit");
+      await flushPromises();
+      expect(dialog.get("[role=alert]").text()).toContain("trop long de 12 caractères");
+
+      await dialog.findAll("button").find((button) => button.text() === "Tout décocher")!.trigger("click");
+      expect(dialog.get("button[type=submit]").attributes("disabled")).toBeDefined();
+    });
+  });
+
   it("deletes a draft after confirmation, and offers no deletion for a published game", async () => {
     listOf({ ...GAME, id: 6, slug: "le-brouillon", name: "Le Brouillon", status: "draft" }, GAME);
     const { wrapper } = await mountAdmin(ROUTES, "/admin/games/");

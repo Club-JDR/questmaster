@@ -13,6 +13,7 @@ from config.constants import (
     CACHE_TARGET_LABELS,
     CONTENT_STATUS_DRAFT,
     CONTENT_STATUSES,
+    GAME_BROADCAST_MAX,
     GAME_CHAR,
     GAME_FREQUENCIES,
     GAME_STATUS,
@@ -146,6 +147,17 @@ class GameMessageSchema(Schema):
         unknown = EXCLUDE
 
     message = fields.String(required=True, validate=validate.Length(max=ALERT_MESSAGE_MAX_LENGTH))
+
+
+class GameBroadcastSchema(GameMessageSchema):
+    """Body of ``POST /admin/games/broadcast/``: a message, and the games to write to."""
+
+    game_ids = fields.List(
+        fields.Integer(strict=True),
+        required=True,
+        validate=validate.Length(min=1, max=GAME_BROADCAST_MAX),
+    )
+    mention_players = fields.Boolean(load_default=False)
 
 
 class AlertSchema(GameMessageSchema):
@@ -1007,6 +1019,7 @@ publish_schema = PublishSchema()
 archive_schema = ArchiveSchema()
 pause_schema = PauseSchema()
 game_message_schema = GameMessageSchema()
+game_broadcast_schema = GameBroadcastSchema()
 alert_schema = AlertSchema()
 carry_over_schema = CarryOverSchema()
 preferences_schema = PreferencesSchema()

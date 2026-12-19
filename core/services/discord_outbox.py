@@ -56,6 +56,7 @@ from core.repositories.list_filters import DiscordTaskFilters
 from core.utils.discord_components import build_resume_button_rows
 from core.utils.game_embeds import (
     EmbedDetails,
+    build_broadcast_content,
     build_pause_embed,
     build_pause_over_embed,
     build_resume_embed,
@@ -218,6 +219,19 @@ def _announce_game_pause(discord: DiscordService, payload: dict) -> None:
     )
     game.pause_msg_id = message["id"]
     logger.info(f"Pause of game {game.id} announced in channel {game.channel}")
+
+
+def _send_game_broadcast(discord: DiscordService, payload: dict) -> None:
+    """Post an admin's message in a game's channel, unless the game was archived meanwhile."""
+    game = _load_game(payload)
+    if game is None:
+        return
+    if not game.channel or game.status not in ("open", "closed"):
+        logger.info(f"Game {game.id} is over or has no channel; message not sent")
+        return
+    content = build_broadcast_content(game, payload["message"], payload["mention_players"])
+    discord.send_message(content, game.channel, allowed_mentions={"parse": ["users", "roles"]})
+    logger.info(f"Admins' message posted in channel {game.channel} for game {game.id}")
 
 
 def _close_pause_message(discord: DiscordService, message_id: str, channel_id: str) -> None:
@@ -713,6 +727,7 @@ TASK_REGISTRY: dict[str, Callable[..., None]] = {
     "grant_game_access": _grant_game_access,
     "revoke_game_access": _revoke_game_access,
     "game_embed": _send_game_embed,
+    "game_broadcast": _send_game_broadcast,
     "announce_game_pause": _announce_game_pause,
     "announce_game_resume": _announce_game_resume,
     "sync_game_type": _sync_game_type,

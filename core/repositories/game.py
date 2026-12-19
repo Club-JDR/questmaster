@@ -1,5 +1,6 @@
 """Game repository for data access."""
 
+from collections.abc import Collection
 from datetime import date, datetime, time, timedelta
 from typing import Optional
 
@@ -144,19 +145,23 @@ class GameRepository(BaseRepository[Game]):
             query = _filter_age(query, Game.paused_at, paused)
         return query
 
-    def find_live_with_channel(self) -> list[Game]:
+    def find_live_with_channel(self, ids: Collection[int] | None = None) -> list[Game]:
         """Return the open and closed games that have a Discord channel, players loaded.
+
+        Args:
+            ids: Only among these games (None: all of them).
 
         Returns:
             List of Game instances, oldest id first.
         """
-        return (
+        query = (
             self.session.query(Game)
             .options(subqueryload(Game.players))
             .filter(Game.status.in_(("open", "closed")), Game.channel.isnot(None))
-            .order_by(Game.id)
-            .all()
         )
+        if ids is not None:
+            query = query.filter(Game.id.in_(ids))
+        return query.order_by(Game.id).all()
 
     def get_all_ordered(self) -> list[Game]:
         """Retrieve all games ordered by date (most recent first).

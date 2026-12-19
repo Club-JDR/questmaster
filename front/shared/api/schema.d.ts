@@ -5468,6 +5468,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/games/broadcast/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write the same message in the channels of several games (admin)
+         * @description Each game's GM is mentioned, its players on demand. The messages leave through the Discord outbox. `MESSAGE_TOO_LONG` (with `details.overflow`) if one game's would be too long with its mentions; nothing is then sent.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["GameBroadcast"];
+                };
+            };
+            responses: {
+                /** @description Queued */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GameBroadcastReport"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                429: components["responses"]["RateLimited"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/games/{gameId}/": {
         parameters: {
             query?: never;
@@ -9505,6 +9551,39 @@ export interface components {
          */
         GameMessage: {
             message: string;
+        };
+        /**
+         * @description An admin's message to the channels of several games
+         * @example {
+         *       "game_ids": [
+         *         5,
+         *         8
+         *       ],
+         *       "message": "Cette partie est-elle toujours en cours ?",
+         *       "mention_players": false
+         *     }
+         */
+        GameBroadcast: {
+            game_ids: number[];
+            /** @description Up to 2000 characters with the mentions, the game's name and its link */
+            message: string;
+            /**
+             * @description Whether the players are mentioned, after the GM
+             * @default false
+             */
+            mention_players: boolean;
+        };
+        /**
+         * @example {
+         *       "queued": 2,
+         *       "skipped": 0
+         *     }
+         */
+        GameBroadcastReport: {
+            /** @description Channels the message is on its way to */
+            queued: number;
+            /** @description Games left out (no channel, or neither open nor closed) */
+            skipped: number;
         };
         /**
          * @description A report to the admins, with what it is about (its template, person and session)

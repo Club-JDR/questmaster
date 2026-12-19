@@ -33,7 +33,7 @@ unlocks a section for a delegated user (— = admins only).
 | Group | Section | Route | Capability | What it does |
 | --- | --- | --- | --- | --- |
 | — | Dashboard | `/admin/` | any | Landing page with links to every section the session may use |
-| Parties | Annonces | `/admin/games/` | — | List games (searched by the API); `inactive:>60` finds the open and closed games without a session for over 60 days (paused ones left out, a planned session counts), `pause:>90` the campaigns paused for over 90 days; full-field edit (incl. participant roster, see below); an archived game's badges awarded or taken back; delete |
+| Parties | Annonces | `/admin/games/` | — | List games (searched by the API); `inactive:>60` finds the open and closed games without a session for over 60 days (paused ones left out, a planned session counts), `pause:>90` the campaigns paused for over 90 days; **Écrire dans les salons** sends one message to the channels of the open and closed games found (200 at most), each of which can be unchecked, their GM mentioned and the players on demand; full-field edit (incl. participant roster, see below); an archived game's badges awarded or taken back; delete |
 | Parties | Événements | `/admin/special-events/` | `special_event.manage` | CRUD for special (themed) events; view an event's games, drafts included |
 | Parties | Systèmes | `/admin/systems/` | `system.manage` | CRUD for RPG systems (icon picked from the media library) |
 | Parties | VTTs | `/admin/vtts/` | `vtt.manage` | CRUD for virtual tabletops (icon picked from the media library) |
@@ -442,7 +442,9 @@ leaves no task, and a committed one is always eventually pushed to Discord.
   "Salon Discord en cours de création…" until it is done, then the channel link appears on
   its own. While it is queued or failed, publishing the game again is refused.
 - **Not in the outbox.** The messages a person writes (alerts, player notifications, admin
-  messages) are sent right away so the author gets a real sent/failed answer.
+  messages) are sent right away so the author gets a real sent/failed answer. One exception:
+  the message an admin sends to several games' channels, one **game_broadcast** task each, its
+  text in the task.
 
 Without a running scheduler (`QM_RUN_SCHEDULER=1`) the queue is not drained;
 `flask drain-discord-outbox` runs it once by hand.

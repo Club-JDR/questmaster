@@ -268,6 +268,8 @@ CATEGORY_NAME_TEMPLATES = {
 }
 
 # Discord hard cap: characters per message (newlines included).
+# Games an admin may write to at once (BroadcastDialog.vue has the same number).
+GAME_BROADCAST_MAX = 200
 DISCORD_MESSAGE_MAX_LENGTH = 2000
 # A report goes in an embed (4096) that also says who, where and which game.
 ALERT_MESSAGE_MAX_LENGTH = 3500

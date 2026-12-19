@@ -877,6 +877,38 @@ components:
           maxLength: 3500
       example: {message: "La session de ce soir est décalée à 21 h."}
 
+    GameBroadcast:
+      type: object
+      description: An admin's message to the channels of several games
+      required: [game_ids, message]
+      properties:
+        game_ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: {type: integer}
+        message:
+          type: string
+          description: Up to 2000 characters with the mentions, the game's name and its link
+          maxLength: 3500
+        mention_players:
+          type: boolean
+          description: Whether the players are mentioned, after the GM
+          default: false
+      example: {game_ids: [5, 8], message: "Cette partie est-elle toujours en cours ?", mention_players: false}
+
+    GameBroadcastReport:
+      type: object
+      required: [queued, skipped]
+      properties:
+        queued:
+          type: integer
+          description: Channels the message is on its way to
+        skipped:
+          type: integer
+          description: Games left out (no channel, or neither open nor closed)
+      example: {queued: 2, skipped: 0}
+
     GameAlert:
       type: object
       description: A report to the admins, with what it is about (its template, person and session)
@@ -8668,6 +8700,34 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
+
+  /admin/games/broadcast/:
+    post:
+      summary: Write the same message in the channels of several games (admin)
+      description: >-
+        Each game's GM is mentioned, its players on demand. The messages leave through the
+        Discord outbox. `MESSAGE_TOO_LONG` (with `details.overflow`) if one game's would be
+        too long with its mentions; nothing is then sent.
+      tags: [Games Admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GameBroadcast"
+      responses:
+        "200":
+          description: Queued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameBroadcastReport"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 
   /admin/games/{gameId}/:
     get:

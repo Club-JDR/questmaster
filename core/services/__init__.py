@@ -9,6 +9,7 @@ from core.services.discord_command import DiscordCommandService
 from core.services.discord_message import DiscordMessageService
 from core.services.discord_outbox import DiscordOutboxService
 from core.services.game import GameService
+from core.services.game_broadcast import GameBroadcastService
 from core.services.game_event import GameEventService
 from core.services.game_pause import GamePauseService
 from core.services.game_session import GameSessionService
@@ -34,6 +35,7 @@ __all__ = [
     "ContentService",
     "HomeContentService",
     "GameEventService",
+    "GameBroadcastService",
     "GamePauseService",
     "UserService",
     "GameSessionService",

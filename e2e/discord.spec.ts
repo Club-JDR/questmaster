@@ -494,6 +494,28 @@ test.describe("an admin", () => {
     expect((await discordState()).channels.map((channel) => channel.id)).toContain(category!.id);
   });
 
+  test("writes in the channels of the games found", async ({ page }) => {
+    test.slow();
+    const { discordGames, gm } = seed();
+    const { slug } = discordGames.direct;
+    const channel = channelOf(await discordState(), slug);
+    await page.goto(`/admin/games/?q=${slug}`);
+    await loaded(page);
+    await page.getByRole("button", { name: "Écrire dans les salons" }).click();
+    const dialog = page.getByRole("dialog", { name: "Écrire dans les salons" });
+    await expect(dialog.getByRole("button", { name: "Envoyer dans 1 salon" })).toBeEnabled();
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
+      await expectAccessible(page);
+    }
+    await dialog.getByLabel("Message").fill("E2E Cette partie est-elle en cours ?");
+    await dialog.getByRole("button", { name: "Envoyer dans 1 salon" }).click();
+    await expect(page.getByText("Message en cours d'envoi dans 1 salon.")).toBeVisible();
+    const sent = (await drain()).messages.filter((message) => message.channel_id === channel.id).at(-1);
+    expect(sent?.content).toContain("E2E Cette partie est-elle en cours ?");
+    expect(sent?.content).toContain(`<@${gm.id}>`);
+  });
+
   test("sends a message, edits it and deletes it", async ({ page }) => {
     const { posts } = seed().discordChannels;
     const label = "E2E Admin Salon Discord";

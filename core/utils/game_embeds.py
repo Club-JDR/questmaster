@@ -87,6 +87,22 @@ def build_notify_content(game, message: str) -> str:
     return f"{player_mentions(game)}\n📣 **{game.name}**\n{message}\n🔗 {game_url}".strip()
 
 
+def build_broadcast_content(game, message: str, mention_players: bool = False) -> str:
+    """Build the content of an admin's message to a game's channel.
+
+    Args:
+        game: Game instance.
+        message: Free-text message written by the admin.
+        mention_players: Whether the players are mentioned after the GM.
+
+    Returns:
+        The full message content to send, ready for the Discord API.
+    """
+    mentions = f"<@{game.gm_id}> {player_mentions(game) if mention_players else ''}".strip()
+    game_url = f"{Settings.QUESTMASTER_BASE_URL}/annonces/{game.slug}/"
+    return f"{mentions}\n📣 **{game.name}**\n{message}\n🔗 {game_url}"
+
+
 def _build_restriction_message(game) -> str:
     """Return the formatted restriction message with tags."""
     restriction_icons = {

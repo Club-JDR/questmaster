@@ -13,15 +13,17 @@ from flask import Blueprint, jsonify, request
 from config.constants import GAME_STATUS, GAME_TYPES, RESTRICTIONS
 from core.repositories.list_filters import Bounds
 from core.services.game import GameService
-from qm.api.auth import api_admin_required
+from core.services.game_broadcast import GameBroadcastService
+from qm.api.auth import api_admin_required, load_current_user
 from qm.api.games import game_detail
 from qm.api.pagination import paginated_response, parse_pagination_args
 from qm.api.query_args import bounds_arg, choices_arg, flag_arg, search_arg, text_arg
-from qm.api.schemas import admin_game_schema, load_json_body
+from qm.api.schemas import admin_game_schema, game_broadcast_schema, load_json_body
 
 admin_games_bp = Blueprint("api_admin_games", __name__, url_prefix="/admin/games")
 
 game_service = GameService()
+broadcast_service = GameBroadcastService()
 
 
 def _admin_game(game) -> dict:
@@ -110,6 +112,33 @@ def list_games():
     pagination = game_service.list_paginated(page=page, per_page=per_page, filters=_filters())
     items = [_admin_row(game) for game in pagination.items]
     return paginated_response(items, pagination.total, page, per_page)
+
+
+@admin_games_bp.route("/broadcast/", methods=["POST"])
+@api_admin_required
+def broadcast():
+    """Write the same message in the channels of several games, their GM mentioned.
+
+    Body: ``{"game_ids": [1, 2], "message": "...", "mention_players": false}``. The
+    messages leave through the Discord outbox.
+
+    Returns:
+        JSON ``{"queued": n, "skipped": n}``; skipped: games without a channel,
+        or neither open nor closed.
+
+    Raises:
+        ValidationError: No game, too many, an empty message, or ``MESSAGE_TOO_LONG`` once
+            the mentions are added (``details.overflow``).
+        RateLimitedError: If the admin sent too many of them.
+    """
+    body = load_json_body(game_broadcast_schema)
+    report = broadcast_service.send(
+        body["game_ids"],
+        body["message"],
+        load_current_user().id,
+        mention_players=body["mention_players"],
+    )
+    return jsonify({"queued": report.queued, "skipped": report.skipped})
 
 
 @admin_games_bp.route("/<int:game_id>/", methods=["GET"])

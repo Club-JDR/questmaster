@@ -4,7 +4,8 @@
  * searched (name, status, type, public, system, VTT, GM, badges awarded, days
  * without a session or paused) and
  * paginated by the API: the raw editor, an archived game's
- * badges awarded or taken back, and a draft's deletion (database only).
+ * badges awarded or taken back, a draft's deletion (database only), and a
+ * message to the Discord channels of the games found.
  */
 import { computed, ref, watch } from "vue";
 
@@ -24,6 +25,7 @@ import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminPager from "../../components/admin/AdminPager.vue";
 import AdminSearchBar from "../../components/admin/AdminSearchBar.vue";
+import BroadcastDialog from "../../components/admin/BroadcastDialog.vue";
 import DeleteButton from "../../components/admin/DeleteButton.vue";
 import { actionError } from "../../gameDetails";
 import { gameSearchSchema } from "../../games";
@@ -104,6 +106,23 @@ watch(deletion.status, (status) => {
   if (status) outcome.value = status;
 });
 
+// ── A message to the channels of the games found ──
+const broadcastOpen = ref(false);
+const broadcastQuery = computed(() => ({ ...compactQuery(query.value), page: undefined, per_page: undefined }));
+const broadcastTemplate = computed(() => {
+  const asked = query.value;
+  if ("paused_min" in asked) {
+    return "Cette campagne est en pause depuis un moment. Est-elle toujours d'actualité ? Reprenez-la avec /reprendre, ou archivez-la sur QuestMaster si elle est terminée.";
+  }
+  if ("idle_min" in asked) {
+    return "Cette partie n'a pas eu de session depuis un moment. Pensez à ajouter vos sessions sur QuestMaster, à mettre la campagne en pause avec /pause, ou à archiver la partie si elle est terminée.";
+  }
+  return "";
+});
+function onBroadcast(message: string): void {
+  outcome.value = { ok: true, message };
+}
+
 // ── Badges of an archived game ──
 const badgeGame = ref<Row | null>(null);
 const badgesOpen = ref(false);
@@ -139,6 +158,11 @@ function when(game: Row): string {
   <AdminPageHeader title="Annonces" icon="ph-scroll" />
   <AdminSearchBar placeholder="Nom, slug… ou statut:archivée badges:non mj:…" :schema="schema" :quick="QUICK" />
   <AdminActionStatus :status="outcome" />
+  <div v-if="games.data.value?.items.length" class="flex justify-end mb-3">
+    <button type="button" class="btn btn-sm btn-outline" @click="broadcastOpen = true">
+      <i class="ph ph-megaphone" aria-hidden="true"></i> Écrire dans les salons
+    </button>
+  </div>
   <LoadStatus :state="games.state.value" :retry="games.load" loading="Chargement des annonces…" failed="Impossible de charger les annonces.">
     <!-- A game per row: its name, its slug under it. -->
     <template v-if="!games.data.value" #skeleton>
@@ -224,6 +248,12 @@ function when(game: Row): string {
       label="Pages des annonces"
     />
   </template>
+  <BroadcastDialog
+    v-model:open="broadcastOpen"
+    :query="broadcastQuery"
+    :template="broadcastTemplate"
+    @sent="onBroadcast"
+  />
   <ModalDialog
     v-model:open="badgesOpen"
     :title="badgeGame?.trophies_awarded ? 'Retirer les badges' : 'Distribuer les badges'"

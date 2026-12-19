@@ -89,6 +89,38 @@ class TestDormantGames:
         assert response.status_code == 400
 
 
+class TestBroadcast:
+    URL = "/api/v1/admin/games/broadcast/"
+
+    def test_queues_the_messages(self, admin_api, db_session, game):
+        client, headers = admin_api
+        game.status, game.channel = "open", "1160000000000000000"
+        db_session.flush()
+        body = {"game_ids": [game.id, 0], "message": "Toujours en cours ?"}
+
+        response = client.post(self.URL, json=body, headers=headers)
+
+        assert response.status_code == 200
+        assert response.get_json() == {"queued": 1, "skipped": 1}
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            {"game_ids": [], "message": "x"},
+            {"game_ids": list(range(201)), "message": "x"},
+            {"game_ids": [1], "message": "  "},
+            {"message": "x"},
+        ],
+    )
+    def test_refuses_an_invalid_body(self, admin_api, body):
+        client, headers = admin_api
+        assert client.post(self.URL, json=body, headers=headers).status_code == 400
+
+    def test_is_for_admins(self, api_client, player_headers):
+        body = {"game_ids": [1], "message": "x"}
+        assert api_client.post(self.URL, json=body, headers=player_headers).status_code == 403
+
+
 class TestAdminGames:
     def test_list_includes_drafts(self, admin_api, game):
         client, headers = admin_api
