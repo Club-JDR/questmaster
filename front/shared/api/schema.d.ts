@@ -7594,7 +7594,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change an open task's title, detail or deadline
+         * Change an open task's title or deadline
          * @description 409 `TODO_DONE` once finished. Refused while viewing the site as a member (403 `VIEWING_AS`).
          */
         patch: {
@@ -7900,6 +7900,158 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/todos/{todoId}/pictures/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                todoId: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * The pictures of the message a system request was made from
+         * @description Copied from Discord once the task is created; none once the system exists or the task is finished. `preview`: a small copy, as a `data:` address.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    todoId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The pictures */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: number;
+                            name: string;
+                            preview: string;
+                        }[];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/todos/{todoId}/pictures/{pictureId}/media/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                todoId: number;
+                pictureId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a picture of a task's message to the media library
+         * @description Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    todoId: number;
+                    pictureId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The new media */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            media_id: number;
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/todos/{todoId}/system/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                todoId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tell a task that the game system it asks for was created
+         * @description The subtask named as its button is ticked, the button goes and a link leads to the system. 409 `TODO_NO_SYSTEM` when it asks for none (or was told), `TODO_DONE`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    todoId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        system_id: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description The task */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Todo"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/todos/{todoId}/steps/": {
         parameters: {
             query?: never;
@@ -8043,6 +8195,171 @@ export interface paths {
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
                 409: components["responses"]["Conflict"];
+            };
+        };
+        trace?: never;
+    };
+    "/todo-templates/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The templates of the admins' common tasks, by name */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The templates */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TodoTemplate"][];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /**
+         * Add a template
+         * @description 400 `VALIDATION_ERROR` (`details.field`: a known `name`, for one). Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TodoTemplateInput"];
+                };
+            };
+            responses: {
+                /** @description The template */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TodoTemplate"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/todo-templates/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** A template */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The template */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TodoTemplate"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Delete a template
+         * @description The tasks it already filled stay as they are. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Change a template
+         * @description The tasks it already filled stay as they are. Refusals as for `POST /todo-templates/`.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TodoTemplateInput"];
+                };
+            };
+            responses: {
+                /** @description The template */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TodoTemplate"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
             };
         };
         trace?: never;
@@ -11902,7 +12219,7 @@ export interface components {
             done: boolean;
         };
         /**
-         * @description A line of a task's log. `user`: null for QuestMaster (a reminder, `alerted`, `reply_failed`) or a deleted account. `detail`: a comment's text, a subtask's label, the deadline (`due_set`), how many subtasks were left (`finished`, null for none), the reminder's reason (`soon`, `late`, `idle`), how many Discord tasks failed (`alerted`).
+         * @description A line of a task's log. `user`: null for QuestMaster (a reminder, `alerted`, `reply_failed`) or a deleted account. `detail`: a comment's text, a subtask's label, the deadline (`due_set`), how many subtasks were left (`finished`, null for none), the reminder's reason (`soon`, `late`, `idle`), how many Discord tasks failed (`alerted`), the new system's name (`system_created`).
          * @example {
          *       "id": 88,
          *       "user": {
@@ -11919,20 +12236,22 @@ export interface components {
             id: number;
             user: components["schemas"]["PublicUser"] | null;
             /** @enum {string} */
-            action: "created" | "reported" | "alerted" | "edited" | "taken" | "released" | "finished" | "reopened" | "commented" | "step_added" | "step_removed" | "step_checked" | "step_unchecked" | "due_set" | "due_removed" | "reminded" | "replied" | "reply_failed";
+            action: "created" | "reported" | "alerted" | "edited" | "taken" | "released" | "finished" | "reopened" | "commented" | "step_added" | "step_removed" | "step_checked" | "step_unchecked" | "due_set" | "due_removed" | "reminded" | "replied" | "reply_failed" | "system_created";
             detail: string | null;
             /** Format: date-time */
             created_at: string;
         };
         /**
-         * @description A task of the admins. `changed_at`: its last change (a comment is one, a reminder is not). `log`: the oldest entry first, comments included. `origin_author`: who wrote the Discord message it was made from; `can_reply`: whether finishing it can answer that message (once). `links`: where it leads, a QuestMaster path or a full address.
+         * @description A task of the admins. `changed_at`: its last change (a comment is one, a reminder is not). `log`: the oldest entry first, comments included. `origin_author`: who wrote the Discord message it was made from; `can_reply`: whether finishing it can answer that message (once). `links`: where it leads, a QuestMaster path or a full address. `button`: its template's button (a link of the same kind), null without one or once it is done.
          * @example {
          *       "id": 12,
          *       "title": "Archiver les salons des campagnes finies",
-         *       "body": "Garder ceux dont le MJ a demandé un sursis.",
+         *       "body": null,
          *       "source": "manual",
          *       "links": [],
          *       "origin_author": null,
+         *       "button": null,
+         *       "asked_system": null,
          *       "can_reply": false,
          *       "status": "unassigned",
          *       "due_on": "2026-12-21",
@@ -11971,16 +12290,25 @@ export interface components {
         Todo: {
             id: number;
             title: string;
-            /** @description Plain text */
+            /** @description What QuestMaster quotes, as plain text: the member's message, a report's text, an alert */
             body: string | null;
             /** @enum {string} */
             source: "manual" | "message" | "report" | "system";
             links: {
                 /** @enum {string} */
-                kind: "game" | "channel" | "member" | "thanks" | "message" | "discord_tasks";
+                kind: "game" | "channel" | "member" | "thanks" | "message" | "discord_tasks" | "system";
                 url: string;
             }[];
             origin_author: string | null;
+            button: {
+                label: string;
+                url: string;
+            } | null;
+            /** @description When its button leads to the creation of a game system, what the request tells of it */
+            asked_system: {
+                name: string | null;
+                reference_url: string | null;
+            } | null;
             can_reply: boolean;
             /** @enum {string} */
             status: "unassigned" | "taken" | "done";
@@ -11997,6 +12325,65 @@ export interface components {
             done_by: components["schemas"]["PublicUser"] | null;
             steps: components["schemas"]["TodoStep"][];
             log: components["schemas"]["TodoLogEntry"][];
+        };
+        /**
+         * @description A template of a common request. `origins`: where such a request comes from (`message`: a member's message an admin makes a task of; `report_person`: a report about someone; `report_thanks`: a reported kudos or letter; `report_other`: any other report). `keywords`: one must start a word of the request, accents and case ignored (`ajouter + QM`: both parts, anywhere); none: any request of these origins (refused for `message`). `steps`: the subtasks. `button_label`, `button_url` (both or neither): the task's own button, leading to a path of this site or an https address; `{tache}` stands for the task's id, `{personne}` for the id of the person reported. The fields left out of a `PATCH` stay as they are.
+         * @example {
+         *       "name": "Demande de système",
+         *       "origins": [
+         *         "message"
+         *       ],
+         *       "keywords": [
+         *         "système",
+         *         "ajouter le jeu"
+         *       ],
+         *       "steps": [
+         *         "Créer le système"
+         *       ],
+         *       "button_label": "Créer le système",
+         *       "button_url": "/admin/systems/new?tache={tache}",
+         *       "enabled": true
+         *     }
+         */
+        TodoTemplateInput: {
+            name?: string;
+            origins?: ("message" | "report_person" | "report_thanks" | "report_other")[];
+            keywords?: string[];
+            steps?: string[];
+            button_label?: string | null;
+            button_url?: string | null;
+            /** @default true */
+            enabled: boolean;
+        };
+        /**
+         * @description A template of a common request (see `TodoTemplateInput`)
+         * @example {
+         *       "id": 1,
+         *       "name": "Demande de système",
+         *       "origins": [
+         *         "message"
+         *       ],
+         *       "keywords": [
+         *         "système",
+         *         "ajouter le jeu"
+         *       ],
+         *       "steps": [
+         *         "Créer le système"
+         *       ],
+         *       "button_label": "Créer le système",
+         *       "button_url": "/admin/systems/new?tache={tache}",
+         *       "enabled": true
+         *     }
+         */
+        TodoTemplate: {
+            id: number;
+            name: string;
+            origins: ("message" | "report_person" | "report_thanks" | "report_other")[];
+            keywords: string[];
+            steps: string[];
+            button_label: string | null;
+            button_url: string | null;
+            enabled: boolean;
         };
         /**
          * @description The answer to a member's message. Nothing is sent without a text nor a GIF.
@@ -12076,7 +12463,6 @@ export interface components {
          */
         TodoUpdate: {
             title?: string;
-            body?: string | null;
             /** Format: date */
             due_on?: string | null;
         };
@@ -12092,7 +12478,6 @@ export interface components {
          */
         TodoInput: {
             title: string;
-            body?: string | null;
             /** Format: date */
             due_on?: string | null;
             /** @description Labels of its subtasks, the empty ones ignored */

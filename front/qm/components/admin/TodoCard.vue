@@ -43,6 +43,8 @@ const done = computed(() => props.todo.status === "done");
 const mine = computed(() => props.todo.assignee?.id === props.me);
 const timing = computed(() => (props.todo.due_on && !done.value ? dueTiming(props.todo.due_on) : null));
 const idle = computed(() => idleText(props.todo));
+/** The links, but the one its button already is. */
+const links = computed(() => props.todo.links.filter((link) => link.url !== props.todo.button?.url));
 const comments = computed(() => commentsOf(props.todo));
 const lastComment = computed(() => comments.value.at(-1));
 const ticked = computed(() => props.todo.steps.filter((step) => step.done).length);
@@ -94,13 +96,20 @@ function tick(stepId: number, event: Event): void {
         <span v-if="idle" class="font-bold text-error-accent">{{ idle }}</span>
       </p>
       <h3 :id="`${id}-title`" class="font-bold text-lg leading-snug break-words" tabindex="-1" data-todo-title>{{ todo.title }}</h3>
-      <p v-if="todo.body && (!done || unfolded)" class="whitespace-pre-line break-words">{{ todo.body }}</p>
-      <ul v-if="todo.links.length && (!done || unfolded)" class="flex flex-wrap gap-x-4 text-sm" :aria-label="`Liens de ${todo.title}`">
-        <li v-for="link in todo.links" :key="link.url">
+      <template v-if="todo.body && todo.body !== todo.title && (!done || unfolded)">
+        <blockquote v-if="todo.source === 'message'" class="whitespace-pre-line break-words border-l-4 border-base-content/30 pl-3">{{ todo.body }}</blockquote>
+        <p v-else class="whitespace-pre-line break-words">{{ todo.body }}</p>
+      </template>
+      <ul v-if="links.length && (!done || unfolded)" class="flex flex-wrap gap-x-4 text-sm" :aria-label="`Liens de ${todo.title}`">
+        <li v-for="link in links" :key="link.url">
           <RouterLink v-if="link.url.startsWith('/')" :to="link.url" class="link inline-block py-1">{{ LINKS[link.kind] }}</RouterLink>
           <a v-else :href="link.url" class="link inline-block py-1">{{ LINKS[link.kind] }}</a>
         </li>
       </ul>
+      <p v-if="todo.button">
+        <RouterLink v-if="todo.button.url.startsWith('/')" :to="todo.button.url" class="btn btn-sm">{{ todo.button.label }}</RouterLink>
+        <a v-else :href="todo.button.url" class="btn btn-sm">{{ todo.button.label }}</a>
+      </p>
       <p v-if="lastComment && !unfolded && !done" class="text-sm break-words">
         <i class="ph ph-chat-circle" aria-hidden="true"></i>
         <strong> {{ logAuthor(lastComment) }}</strong> : {{ lastComment.detail }}

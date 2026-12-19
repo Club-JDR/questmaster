@@ -15,7 +15,7 @@ from config.constants import (
     TODO_VIEW_MINE,
     TODO_VIEW_OPEN,
 )
-from core.models import Todo, TodoLog, TodoRecap, TodoReplySetting, User
+from core.models import Todo, TodoLog, TodoRecap, TodoReplySetting, TodoTemplate, User
 from core.repositories.base import BaseRepository, Pagination, paginate_query
 
 
@@ -28,7 +28,7 @@ class TodoFilters:
         user_id: Whose tasks ``TODO_VIEW_MINE`` lists.
         source: Only those of that source.
         done_by_id: Only those this admin finished.
-        search: Text of the title, the detail, a comment or a person's name.
+        search: Text of the title, the quote, a comment or a person's name.
     """
 
     view: str = TODO_VIEW_OPEN
@@ -218,6 +218,20 @@ class TodoReplyRepository(BaseRepository[TodoReplySetting]):
     """Data access for the admins' usual replies."""
 
     model_class = TodoReplySetting
+
+
+class TodoTemplateRepository(BaseRepository[TodoTemplate]):
+    """Data access for the templates of the common requests."""
+
+    model_class = TodoTemplate
+
+    def get_all_ordered(self) -> list[TodoTemplate]:
+        """Every template.
+
+        Returns:
+            The templates, by name.
+        """
+        return self.session.query(TodoTemplate).order_by(TodoTemplate.name).all()
 
 
 class TodoRecapRepository(BaseRepository[TodoRecap]):

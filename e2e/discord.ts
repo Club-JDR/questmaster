@@ -65,8 +65,8 @@ export async function takeRole(userId: string, roleId: string): Promise<void> {
 }
 
 /** A message a member writes in a channel. */
-export async function writeMessage(channelId: string, author: { id: string; name: string }, content: string): Promise<Message> {
-  const body = { channel_id: channelId, content, author: { id: author.id, username: author.name, global_name: author.name } };
+export async function writeMessage(channelId: string, author: { id: string; name: string }, content: string, attachments: object[] = []): Promise<Message> {
+  const body = { channel_id: channelId, content, attachments, author: { id: author.id, username: author.name, global_name: author.name } };
   return (await (await control("POST", "/messages", body)).json()) as Message;
 }
 

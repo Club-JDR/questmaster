@@ -12,11 +12,11 @@ import { actionError } from "../gameDetails";
 export type Todo = Schemas["Todo"];
 export type TodoCounts = Schemas["TodoCounts"];
 export type TodoLogEntry = Schemas["TodoLogEntry"];
+export type TodoTemplate = Schemas["TodoTemplate"];
 export type TodoReplySetting = Schemas["TodoReplySetting"];
 
 /** The service's limits (`TODO_*` in config/constants.py). */
 export const TITLE_MAX = 120;
-export const BODY_MAX = 4000;
 export const COMMENT_MAX = 500;
 export const STEP_MAX = 100;
 export const STEPS_MAX = 20;
@@ -44,6 +44,15 @@ export const LINKS: Record<Todo["links"][number]["kind"], string> = {
   thanks: "Voir les remerciements",
   message: "Voir le message",
   discord_tasks: "Ouvrir les tâches Discord",
+  system: "Compléter le système",
+};
+
+/** Where the requests a template recognises come from. */
+export const ORIGINS: Record<TodoTemplate["origins"][number], string> = {
+  message: "Message d'un membre",
+  report_person: "Signalement d'une personne",
+  report_thanks: "Signalement d'un remerciement ou d'une lettre",
+  report_other: "Autre signalement",
 };
 
 /** Whether an address is a picture's, which Discord shows in the reply (`_PICTURES` in todo_message.py). */
@@ -113,7 +122,9 @@ export function logText({ action, detail }: TodoLogEntry): string {
     case "reply_failed":
       return "n'a pas pu répondre au membre : son message a été supprimé, ou le salon est inaccessible";
     case "edited":
-      return "a modifié le titre ou le détail";
+      return "a modifié le titre";
+    case "system_created":
+      return `a créé le système « ${detail} »`;
     case "taken":
       return "a pris la tâche";
     case "released":
@@ -198,7 +209,7 @@ export const STATE_FIELD: SearchField = {
  */
 export function todoSearchSchema(counts: TodoCounts | null): SearchSchema {
   return {
-    text: "le titre, le détail, les commentaires et les personnes",
+    text: "le titre, le message cité, les commentaires et les personnes",
     fields: [
       STATE_FIELD,
       {

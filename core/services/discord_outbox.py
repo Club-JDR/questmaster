@@ -31,6 +31,7 @@ from config.constants import (
     MEMBERSHIP_WELCOME_TEMPLATE,
     PLAYER_ROLE_PERMISSION,
     TODO_LOG_REPLY_FAILED,
+    TODO_PICTURE_PREVIEW_WIDTH,
     TODO_SOURCE_SYSTEM,
     TODO_TAKEN_EMOJI,
 )
@@ -518,6 +519,8 @@ REMIND_TODO_TASK = "remind_todo"
 MARK_TODO_ORIGIN_TASK = "mark_todo_origin"
 #: Answers that message once the task is finished.
 REPLY_TODO_TASK = "reply_todo"
+#: Copies the pictures of the member's message a system request was made from.
+KEEP_TODO_PICTURES_TASK = "keep_todo_pictures"
 #: Discord refusals meaning the member's message can't be answered: it, or the channel, is
 #: gone, or closed to the bot.
 _UNREACHABLE = frozenset({400, 403, 404})
@@ -635,6 +638,25 @@ def _reply_todo(discord: DiscordService, payload: dict) -> None:
         )
 
 
+def _keep_todo_pictures(_discord: DiscordService, payload: dict) -> None:
+    """Copy the pictures of a task's message before their addresses expire."""
+    from core.services.media import MediaService
+
+    todo = db.session.get(Todo, payload["todo_id"])
+    if todo is None:
+        return
+    for picture in [each for each in todo.pictures if each.preview is None]:
+        found = download_picture(picture.url)
+        try:
+            if found is None:
+                raise ValidationError("Not downloaded.", field="file")
+            picture.preview = MediaService().thumbnail(found.content, TODO_PICTURE_PREVIEW_WIDTH)
+            picture.content = found.content
+        except ValidationError as e:
+            logger.warning(f"Picture {picture.id} of todo {todo.id} left out: {e}")
+            todo.pictures.remove(picture)
+
+
 #: Executors: ``(discord, payload)``, plus a ``checkpoint`` for the resumable ones.
 TASK_REGISTRY: dict[str, Callable[..., None]] = {
     "grant_game_access": _grant_game_access,
@@ -655,6 +677,7 @@ TASK_REGISTRY: dict[str, Callable[..., None]] = {
     REMIND_TODO_TASK: _remind_todo,
     MARK_TODO_ORIGIN_TASK: _mark_todo_origin,
     REPLY_TODO_TASK: _reply_todo,
+    KEEP_TODO_PICTURES_TASK: _keep_todo_pictures,
     SETUP_GAME_RESOURCES_TASK: _setup_game_resources,
     FAILED_TASKS_ALERT_TASK: _alert_failed_tasks,
 }

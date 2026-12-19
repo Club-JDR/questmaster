@@ -3813,7 +3813,7 @@ components:
         `reply_failed`) or a deleted account.
         `detail`: a comment's text, a subtask's label, the deadline (`due_set`), how many subtasks
         were left (`finished`, null for none), the reminder's reason (`soon`, `late`, `idle`),
-        how many Discord tasks failed (`alerted`).
+        how many Discord tasks failed (`alerted`), the new system's name (`system_created`).
       required: [id, user, action, detail, created_at]
       properties:
         id:
@@ -3843,6 +3843,7 @@ components:
             - reminded
             - replied
             - reply_failed
+            - system_created
         detail:
           type: [string, "null"]
         created_at:
@@ -3861,9 +3862,10 @@ components:
         A task of the admins. `changed_at`: its last change (a comment is one, a reminder is not).
         `log`: the oldest entry first, comments included. `origin_author`: who wrote the Discord
         message it was made from; `can_reply`: whether finishing it can answer that message
-        (once). `links`: where it leads, a QuestMaster path or a full address.
+        (once). `links`: where it leads, a QuestMaster path or a full address. `button`: its
+        template's button (a link of the same kind), null without one or once it is done.
       required:
-        [id, title, body, source, links, origin_author, can_reply, status, due_on, created_at, created_by, changed_at, assignee, done_at, done_by, steps, log]
+        [id, title, body, source, links, origin_author, button, asked_system, can_reply, status, due_on, created_at, created_by, changed_at, assignee, done_at, done_by, steps, log]
       properties:
         id:
           type: integer
@@ -3871,7 +3873,8 @@ components:
           type: string
         body:
           type: [string, "null"]
-          description: Plain text
+          description: >-
+            What QuestMaster quotes, as plain text: the member's message, a report's text, an alert
         source:
           type: string
           enum: [manual, message, report, system]
@@ -3883,11 +3886,28 @@ components:
             properties:
               kind:
                 type: string
-                enum: [game, channel, member, thanks, message, discord_tasks]
+                enum: [game, channel, member, thanks, message, discord_tasks, system]
               url:
                 type: string
         origin_author:
           type: [string, "null"]
+        button:
+          type: [object, "null"]
+          required: [label, url]
+          properties:
+            label:
+              type: string
+            url:
+              type: string
+        asked_system:
+          type: [object, "null"]
+          description: When its button leads to the creation of a game system, what the request tells of it
+          required: [name, reference_url]
+          properties:
+            name:
+              type: [string, "null"]
+            reference_url:
+              type: [string, "null"]
         can_reply:
           type: boolean
         status:
@@ -3928,10 +3948,12 @@ components:
       example:
         id: 12
         title: Archiver les salons des campagnes finies
-        body: Garder ceux dont le MJ a demandé un sursis.
+        body: null
         source: manual
         links: []
         origin_author: null
+        button: null
+        asked_system: null
         can_reply: false
         status: unassigned
         due_on: "2026-12-21"
@@ -3949,6 +3971,99 @@ components:
             action: created
             detail: null
             created_at: "2026-12-19T09:00:00+00:00"
+
+    TodoTemplateInput:
+      type: object
+      description: >-
+        A template of a common request. `origins`: where such a request comes from (`message`: a
+        member's message an admin makes a task of; `report_person`: a report about someone;
+        `report_thanks`: a reported kudos or letter; `report_other`: any other report).
+        `keywords`: one must start a word of the request, accents and case ignored (`ajouter + QM`:
+        both parts, anywhere); none: any
+        request of these origins (refused for `message`). `steps`: the subtasks.
+        `button_label`, `button_url` (both or neither): the task's own button, leading to a path of
+        this site or an https address; `{tache}` stands for the task's id, `{personne}` for the id of
+        the person reported. The fields left out of a `PATCH` stay as they are.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        origins:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [message, report_person, report_thanks, report_other]
+        keywords:
+          type: array
+          maxItems: 30
+          items:
+            type: string
+            maxLength: 60
+        steps:
+          type: array
+          maxItems: 19
+          items:
+            type: string
+            maxLength: 100
+        button_label:
+          type: [string, "null"]
+          maxLength: 40
+        button_url:
+          type: [string, "null"]
+          maxLength: 300
+        enabled:
+          type: boolean
+          default: true
+      example:
+        name: Demande de système
+        origins: [message]
+        keywords: [système, ajouter le jeu]
+        steps: [Créer le système]
+        button_label: Créer le système
+        button_url: "/admin/systems/new?tache={tache}"
+        enabled: true
+
+    TodoTemplate:
+      type: object
+      description: A template of a common request (see `TodoTemplateInput`)
+      required: [id, name, origins, keywords, steps, button_label, button_url, enabled]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        origins:
+          type: array
+          items:
+            type: string
+            enum: [message, report_person, report_thanks, report_other]
+        keywords:
+          type: array
+          items:
+            type: string
+        steps:
+          type: array
+          items:
+            type: string
+        button_label:
+          type: [string, "null"]
+          maxLength: 40
+        button_url:
+          type: [string, "null"]
+          maxLength: 300
+        enabled:
+          type: boolean
+      example:
+        id: 1
+        name: Demande de système
+        origins: [message]
+        keywords: [système, ajouter le jeu]
+        steps: [Créer le système]
+        button_label: Créer le système
+        button_url: "/admin/systems/new?tache={tache}"
+        enabled: true
 
     TodoReply:
       type: object
@@ -4036,9 +4151,6 @@ components:
           type: string
           minLength: 1
           maxLength: 120
-        body:
-          type: [string, "null"]
-          maxLength: 4000
         due_on:
           type: [string, "null"]
           format: date
@@ -4052,9 +4164,6 @@ components:
           type: string
           minLength: 1
           maxLength: 120
-        body:
-          type: [string, "null"]
-          maxLength: 4000
         due_on:
           type: [string, "null"]
           format: date
@@ -9802,7 +9911,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
     patch:
-      summary: Change an open task's title, detail or deadline
+      summary: Change an open task's title or deadline
       description: >-
         409 `TODO_DONE` once finished. Refused while viewing the site as a member (403 `VIEWING_AS`).
       tags: [Todo]
@@ -10001,6 +10110,119 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /todos/{todoId}/pictures/:
+    parameters:
+      - in: path
+        name: todoId
+        required: true
+        schema:
+          type: integer
+    get:
+      summary: The pictures of the message a system request was made from
+      description: >-
+        Copied from Discord once the task is created; none once the system exists or the task is
+        finished. `preview`: a small copy, as a `data:` address.
+      tags: [Todo]
+      responses:
+        "200":
+          description: The pictures
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, name, preview]
+                  properties:
+                    id:
+                      type: integer
+                    name:
+                      type: string
+                    preview:
+                      type: string
+                example:
+                  - {id: 3, name: couverture.png, preview: "data:image/webp;base64,UklGRg=="}
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /todos/{todoId}/pictures/{pictureId}/media/:
+    parameters:
+      - in: path
+        name: todoId
+        required: true
+        schema:
+          type: integer
+      - in: path
+        name: pictureId
+        required: true
+        schema:
+          type: integer
+    post:
+      summary: Add a picture of a task's message to the media library
+      description: Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      responses:
+        "201":
+          description: The new media
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [media_id]
+                properties:
+                  media_id:
+                    type: integer
+                example: {media_id: 42}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /todos/{todoId}/system/:
+    parameters:
+      - in: path
+        name: todoId
+        required: true
+        schema:
+          type: integer
+    post:
+      summary: Tell a task that the game system it asks for was created
+      description: >-
+        The subtask named as its button is ticked, the button goes and a link leads to the system.
+        409 `TODO_NO_SYSTEM` when it asks for none (or was told), `TODO_DONE`. Refused while
+        viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [system_id]
+              properties:
+                system_id:
+                  type: integer
+              example: {system_id: 12}
+      responses:
+        "200":
+          description: The task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Todo"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
   /todos/{todoId}/steps/:
     parameters:
       - in: path
@@ -10103,6 +10325,104 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+
+  /todo-templates/:
+    get:
+      summary: The templates of the admins' common tasks, by name
+      tags: [Todo]
+      responses:
+        "200":
+          description: The templates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TodoTemplate"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Add a template
+      description: >-
+        400 `VALIDATION_ERROR` (`details.field`: a known `name`, for one). Refused while viewing the site as a
+        member (403 `VIEWING_AS`).
+      tags: [Todo]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TodoTemplateInput"
+      responses:
+        "201":
+          description: The template
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TodoTemplate"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /todo-templates/{id}/:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+    get:
+      summary: A template
+      tags: [Todo]
+      responses:
+        "200":
+          description: The template
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TodoTemplate"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      summary: Change a template
+      description: >-
+        The tasks it already filled stay as they are. Refusals as for `POST /todo-templates/`.
+      tags: [Todo]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TodoTemplateInput"
+      responses:
+        "200":
+          description: The template
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TodoTemplate"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      summary: Delete a template
+      description: >-
+        The tasks it already filled stay as they are. Refused while viewing the site as a member (403
+        `VIEWING_AS`).
+      tags: [Todo]
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /gratitude/campaigns/:
     get:

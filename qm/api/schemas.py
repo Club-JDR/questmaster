@@ -426,7 +426,6 @@ class TodoUpdateSchema(Schema):
         unknown = EXCLUDE
 
     title = fields.String(required=True, allow_none=True)
-    body = fields.String(allow_none=True, load_default=None)
     due_on = fields.Date(allow_none=True, load_default=None)
 
 
@@ -435,6 +434,23 @@ class TodoSchema(TodoUpdateSchema):
 
     steps = fields.List(fields.String(), load_default=list)
     take = fields.Boolean(load_default=False)
+
+
+class TodoTemplateSchema(Schema):
+    """Body of ``POST``/``PATCH /todo-templates/`` (the values are the service's check)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    name = fields.String(required=True)
+    origins = fields.List(fields.String(), required=True)
+    keywords = fields.List(fields.String(), load_default=list)
+    steps = fields.List(fields.String(), load_default=list)
+    button_label = fields.String(allow_none=True, load_default=None)
+    button_url = fields.String(allow_none=True, load_default=None)
+    enabled = fields.Boolean(load_default=True)
 
 
 class TodoTakeSchema(Schema):
@@ -504,6 +520,17 @@ class TodoStepSchema(Schema):
         unknown = EXCLUDE
 
     label = fields.String(required=True, allow_none=True)
+
+
+class TodoSystemSchema(Schema):
+    """Body of ``POST /todos/<id>/system/``."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    system_id = fields.Integer(required=True)
 
 
 class TodoStepUpdateSchema(Schema):
@@ -983,11 +1010,13 @@ letter_schema = LetterSchema()
 letter_update_schema = LetterUpdateSchema()
 todo_schema = TodoSchema()
 todo_update_schema = TodoUpdateSchema()
+todo_template_schema = TodoTemplateSchema()
 todo_take_schema = TodoTakeSchema()
 todo_finish_schema = TodoFinishSchema()
 todo_reply_setting_schema = TodoReplySettingSchema()
 todo_comment_schema = TodoCommentSchema()
 todo_step_schema = TodoStepSchema()
+todo_system_schema = TodoSystemSchema()
 todo_step_update_schema = TodoStepUpdateSchema()
 membership_checkout_schema = MembershipCheckoutSchema()
 membership_tier_schema = MembershipTierSchema()

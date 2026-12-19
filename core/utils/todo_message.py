@@ -4,6 +4,7 @@ People are written as mentions from their ids alone: no user is loaded, and an e
 mentions notify nobody.
 """
 
+from collections.abc import Iterable
 from datetime import date, datetime, time
 from urllib.parse import urlsplit
 
@@ -24,7 +25,8 @@ from config.constants import (
     EMBED_COLOR_RED,
     EMBED_COLOR_YELLOW,
     FORMER_MEMBER_NAME,
-    TODO_BODY_MAX_LENGTH,
+    TODO_BUTTON_PERSON,
+    TODO_BUTTON_TASK,
     TODO_COMMENT_MAX_LENGTH,
     TODO_LOG_COMMENTED,
     TODO_REPLY_MAX_LENGTH,
@@ -49,7 +51,6 @@ ACTION_ADD = "add"
 COMMENT_INPUT = "comment"
 STEPS_INPUT = "steps"
 TITLE_INPUT = "title"
-BODY_INPUT = "body"
 DUE_INPUT = "due"
 TAKE_INPUT = "take"
 REPLY_INPUT = "reply"
@@ -82,6 +83,7 @@ _LINKS = {
     "thanks": "Voir les remerciements",
     "message": "Voir le message",
     "discord_tasks": "Ouvrir les tâches Discord",
+    "system": "Compléter le système",
 }
 #: What Discord shows as a picture; any other address is a page it previews by itself.
 _PICTURES = (".gif", ".webp", ".png", ".jpg", ".jpeg")
@@ -147,23 +149,54 @@ def _comment_line(comment: TodoLog) -> str:
     return f"💬 {author} : {_clip(text, _COMMENT_LENGTH)}"
 
 
+def task_button(todo: Todo) -> dict | None:
+    """An open task's own button, its address complete.
+
+    Args:
+        todo: The task.
+
+    Returns:
+        ``label`` and ``url`` (a QuestMaster path or a full address); None without one, once
+        finished, or when it needs the person reported and they have no account.
+    """
+    if todo.button is None or todo.done_at is not None:
+        return None
+    url = todo.button["url"].replace(TODO_BUTTON_TASK, str(todo.id))
+    if TODO_BUTTON_PERSON in url:
+        member = next((link for link in todo.links if link["kind"] == "member"), None)
+        if member is None:
+            return None
+        url = url.replace(TODO_BUTTON_PERSON, member["url"].rsplit("/", 1)[-1])
+    return {"label": todo.button["label"], "url": url}
+
+
+def _quote(todo: Todo) -> str:
+    """What the task quotes: a member's message as a quote, unless the title says it all."""
+    body = todo.body or ""
+    if todo.source != TODO_SOURCE_MESSAGE:
+        return body
+    return "" if body == todo.title else "\n".join(f"> {line}" for line in body.splitlines())
+
+
 def _embed(todo: Todo) -> dict:
-    """The task itself: detail, deadline, subtasks, who has it, the last comments."""
+    """The task itself: quote, deadline, subtasks, who has it, the last comments."""
     source, color = _SOURCES[todo.source]
     if todo.origin_author:
         source = f"{source} de {todo.origin_author}"
     overdue = todo.done_at is None and todo.due_on is not None and todo.due_on < today()
     author = f" · <@{todo.created_by_id}>" if todo.created_by_id else ""
     comments = [entry for entry in todo.logs if entry.action == TODO_LOG_COMMENTED]
+    button = task_button(todo)
+    shown_links = [link for link in todo.links if not button or link["url"] != button["url"]]
     blocks = [
         f"**Date limite :** {_deadline(todo.due_on)}" if todo.due_on else "",
         "\n".join(f"{'☑' if step.done else '☐'} {step.label}" for step in todo.steps),
         f"{_state(todo)} · {source}{author}",
-        " · ".join(f"[{_LINKS[link['kind']]}]({_absolute(link['url'])})" for link in todo.links),
+        " · ".join(f"[{_LINKS[link['kind']]}]({_absolute(link['url'])})" for link in shown_links),
         "\n".join(_comment_line(comment) for comment in comments[-_COMMENTS_SHOWN:]),
     ]
     rest = "\n\n".join(block for block in blocks if block)
-    body = _clip(todo.body or "", max(DISCORD_EMBED_DESCRIPTION_MAX - len(rest) - 2, 1))
+    body = _clip(_quote(todo), max(DISCORD_EMBED_DESCRIPTION_MAX - len(rest) - 2, 1))
     return {
         "title": todo.title,
         "url": todo_url(todo),
@@ -177,7 +210,7 @@ def _custom_id(action: str, todo: Todo) -> str:
 
 
 def _buttons(todo: Todo) -> list[dict]:
-    """The open task's row of buttons (five at most)."""
+    """The open task's buttons: a row of five at most, then its template's own."""
     actions = [
         (ACTION_TAKE, "Je prends", DISCORD_BUTTON_STYLE_PRIMARY, todo.assignee_id is None),
         (ACTION_FINISH, "Terminé", DISCORD_BUTTON_STYLE_SUCCESS, True),
@@ -202,7 +235,12 @@ def _buttons(todo: Todo) -> list[dict]:
             "url": todo_url(todo),
         }
     )
-    return [{"type": DISCORD_COMPONENT_ACTION_ROW, "components": buttons}]
+    rows = [buttons]
+    own = task_button(todo)
+    if own:
+        link = {"type": DISCORD_COMPONENT_BUTTON, "style": DISCORD_BUTTON_STYLE_LINK}
+        rows.append([{**link, "label": own["label"], "url": _absolute(own["url"])}])
+    return [{"type": DISCORD_COMPONENT_ACTION_ROW, "components": row} for row in rows]
 
 
 def todo_message(todo: Todo) -> dict:
@@ -399,15 +437,16 @@ def reply_modal(todo: Todo, text: str | None, gif: str | None) -> dict:
     }
 
 
-def add_modal(custom_id: str, excerpt: str) -> dict:
+def add_modal(custom_id: str, excerpt: str, steps: Iterable[str] = ()) -> dict:
     """The form making a task of a member's message.
 
     Args:
         custom_id: Which message it is.
         excerpt: Its text.
+        steps: The subtasks to propose.
 
     Returns:
-        The modal, the title and the detail filled from the message.
+        The modal, the title filled from the message.
     """
     first_line = next(iter(excerpt.splitlines()), "")
     take = [{"value": TAKE_INPUT, "label": "Je la prends tout de suite"}]
@@ -425,12 +464,14 @@ def add_modal(custom_id: str, excerpt: str) -> dict:
                     required=True,
                 ),
             ),
-            _labelled("Détail", _text_input(BODY_INPUT, TODO_BODY_MAX_LENGTH, excerpt)),
             _labelled(
                 "Date limite (JJ/MM/AAAA, facultatif)",
                 _text_input(DUE_INPUT, 10, style=_TEXT_STYLE_SHORT),
             ),
-            _labelled("Sous-tâches, une par ligne", _text_input(STEPS_INPUT, _STEPS_TEXT_LENGTH)),
+            _labelled(
+                "Sous-tâches, une par ligne",
+                _text_input(STEPS_INPUT, _STEPS_TEXT_LENGTH, "\n".join(steps)),
+            ),
             _labelled("Qui s'en occupe ?", _checkboxes(TAKE_INPUT, take)),
         ],
     }

@@ -11,6 +11,9 @@ deadline, or left without a change for a week, are recalled: their message is po
 again, mentioning who took them, else the admins' role. A year after its end a task is
 deleted: only monthly counts stay.
 
+A request recognised by a template (``TodoTemplateService``) gets its subtasks, and maybe
+a button of its own (a link: creating the game system asked for, sanctioning the person…).
+
 Who may act is the callers' check (the admin role, on the API and on Discord).
 """
 
@@ -46,8 +49,12 @@ from config.constants import (
     TODO_LOG_STEP_CHECKED,
     TODO_LOG_STEP_REMOVED,
     TODO_LOG_STEP_UNCHECKED,
+    TODO_LOG_SYSTEM_CREATED,
     TODO_LOG_TAKEN,
+    TODO_MAX_PICTURES,
     TODO_MAX_STEPS,
+    TODO_ORIGIN_REPORT_OTHER,
+    TODO_ORIGIN_REPORT_PERSON,
     TODO_REMINDER_DAYS_BEFORE,
     TODO_REMINDER_IDLE,
     TODO_REMINDER_IDLE_DAYS,
@@ -62,13 +69,23 @@ from config.constants import (
     TODO_SOURCE_REPORT,
     TODO_SOURCE_SYSTEM,
     TODO_STEP_MAX_LENGTH,
+    TODO_SYSTEM_PAGE,
     TODO_TAKEN,
     TODO_TITLE_MAX_LENGTH,
     TODO_UNASSIGNED,
 )
 from core.exceptions import NotFoundError, TodoStateError, ValidationError
 from core.extensions import db
-from core.models import Todo, TodoLog, TodoRecap, TodoReplySetting, TodoStep, User
+from core.models import (
+    Media,
+    Todo,
+    TodoLog,
+    TodoPicture,
+    TodoRecap,
+    TodoReplySetting,
+    TodoStep,
+    User,
+)
 from core.repositories.base import Pagination
 from core.repositories.todo import (
     TodoFilters,
@@ -77,14 +94,19 @@ from core.repositories.todo import (
     TodoRepository,
 )
 from core.services.discord_outbox import (
+    KEEP_TODO_PICTURES_TASK,
     MARK_TODO_ORIGIN_TASK,
     REMIND_TODO_TASK,
     REPLY_TODO_TASK,
     SYNC_TODO_MESSAGE_TASK,
     DiscordOutboxService,
 )
+from core.services.media import MediaService
 from core.services.setting import SettingsService
+from core.services.system import SystemService
+from core.services.todo_template import TodoTemplateService, button_of
 from core.utils.timezone import now_utc, to_local
+from core.utils.todo_detection import first_url, guess_system, normalize
 from core.utils.todo_message import can_reply, today
 
 logger = logging.getLogger(__name__)
@@ -92,23 +114,32 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class TodoOrigin:
-    """The Discord message a task is made from, and its author's name."""
+    """The Discord message a task is made from.
+
+    ``text`` is quoted in the task; ``pictures`` (``name`` and ``url`` each) are copied for a
+    system request.
+    """
 
     channel_id: str
     message_id: str
     author: str
+    text: str | None = None
+    pictures: tuple[dict, ...] = ()
 
 
 @dataclass(frozen=True)
 class TodoDraft:
-    """A task as an admin writes it: what, by when, in which steps, and who does it."""
+    """A task as an admin writes it: what, by when, in which steps, and who does it.
+
+    ``template_id`` is the template its subtasks were proposed from, if any.
+    """
 
     title: str | None
-    body: str | None = None
     due_on: date | None = None
     steps: tuple[str, ...] = ()
     take: bool = False
     origin: TodoOrigin | None = None
+    template_id: int | None = None
 
 
 @dataclass(frozen=True)
@@ -123,6 +154,8 @@ class TodoReport:
         target_role: That person's role in the game, if it is about one.
         facts: The context, a line each.
         links: Where the admins can look (see ``Todo.links``).
+        origin: What it is about for the templates (one of ``TODO_ORIGINS``; None: the
+            person concerned, else anything).
     """
 
     title: str
@@ -132,6 +165,7 @@ class TodoReport:
     target_role: str | None = None
     facts: tuple[str, ...] = ()
     links: tuple[dict, ...] = ()
+    origin: str | None = None
 
 
 @dataclass(frozen=True)
@@ -207,6 +241,30 @@ def todo_status(todo: Todo) -> str:
     if todo.done_at is not None:
         return TODO_DONE
     return TODO_TAKEN if todo.assignee_id else TODO_UNASSIGNED
+
+
+def _asks_system(todo: Todo) -> bool:
+    """Whether a task's button leads to the creation of a game system."""
+    return todo.button is not None and todo.button["url"].startswith(TODO_SYSTEM_PAGE)
+
+
+def asked_system(todo: Todo) -> dict | None:
+    """The game system a task asks for, as its creation form proposes it.
+
+    Args:
+        todo: The task.
+
+    Returns:
+        ``name`` and ``reference_url``, each None when the request does not tell; None for a
+        task that asks for no system.
+    """
+    if not _asks_system(todo):
+        return None
+    request = todo.body or todo.title
+    return {
+        "name": guess_system(request) or guess_system(todo.title),
+        "reference_url": first_url(request),
+    }
 
 
 def due_reminder(todo: Todo, day: date) -> str | None:
@@ -309,6 +367,7 @@ class TodoService:
         self.replies = TodoReplyRepository()
         self.recaps = TodoRecapRepository()
         self.outbox = outbox or DiscordOutboxService()
+        self.templates = TodoTemplateService()
 
     # -- Reads ----------------------------------------------------------------
 
@@ -423,8 +482,8 @@ class TodoService:
             raise _too_many_steps()
         todo = Todo(
             title=_required(draft.title, "title", TODO_TITLE_MAX_LENGTH),
-            body=_optional(draft.body, "body", TODO_BODY_MAX_LENGTH),
             due_on=draft.due_on,
+            button=self.templates.kept_button(draft.template_id, labels),
             created_by_id=actor_id,
             source=TODO_SOURCE_MESSAGE if draft.origin else TODO_SOURCE_MANUAL,
             steps=[
@@ -446,6 +505,8 @@ class TodoService:
             raise
         if draft.take:
             self._mark_origin(todo)
+        if todo.pictures:
+            self.outbox.enqueue(KEEP_TODO_PICTURES_TASK, {"todo_id": todo.id})
         return self._save(todo)
 
     def add_report(self, report: TodoReport) -> Todo:
@@ -467,13 +528,19 @@ class TodoService:
             if target:
                 url = f"/admin/infractions/user/{target.id}"
                 links.append({"kind": "member", "url": url})
+        origin = report.origin or (
+            TODO_ORIGIN_REPORT_PERSON if report.target_id else TODO_ORIGIN_REPORT_OTHER
+        )
+        template = self.templates.match(origin, f"{report.title}\n{report.message}")
+        steps = [TODO_REPORT_STEP, *(template.steps if template else [])]
         todo = Todo(
             title=report.title[:TODO_TITLE_MAX_LENGTH],
             body="\n\n".join(part for part in (report.message, "\n".join(lines)) if part),
+            button=button_of(template),
             source=TODO_SOURCE_REPORT,
             links=links,
             created_by_id=report.reporter_id,
-            steps=[TodoStep(label=TODO_REPORT_STEP)],
+            steps=[TodoStep(label=label) for label in dict.fromkeys(steps)],
         )
         _log(todo, report.reporter_id, TODO_LOG_REPORTED)
         return self._add(todo)
@@ -515,12 +582,12 @@ class TodoService:
         return self._add(todo)
 
     def update(self, todo_id: int, actor_id: str, changes: dict) -> Todo:
-        """Change an open task's title, detail or deadline.
+        """Change an open task's title or deadline.
 
         Args:
             todo_id: The task.
             actor_id: The admin.
-            changes: Any of ``title``, ``body`` and ``due_on`` (None removes the deadline).
+            changes: Any of ``title`` and ``due_on`` (None removes the deadline).
 
         Returns:
             The task.
@@ -528,13 +595,12 @@ class TodoService:
         Raises:
             NotFoundError: If it does not exist.
             TodoStateError: ``TODO_DONE``.
-            ValidationError: A missing title, or a text too long (``details.field``).
+            ValidationError: A missing title, or one too long (``details.field``).
         """
         todo = self._open(todo_id)
         title = _required(changes.get("title", todo.title), "title", TODO_TITLE_MAX_LENGTH)
-        body = _optional(changes.get("body", todo.body), "body", TODO_BODY_MAX_LENGTH)
-        if (title, body) != (todo.title, todo.body):
-            todo.title, todo.body = title, body
+        if title != todo.title:
+            todo.title = title
             _log(todo, actor_id, TODO_LOG_EDITED)
         due_on = changes.get("due_on", todo.due_on)
         if due_on != todo.due_on:
@@ -630,6 +696,7 @@ class TodoService:
             self.outbox.enqueue(REPLY_TODO_TASK, {"todo_id": todo.id})
         todo.done_at = now_utc()
         todo.done_by_id = actor_id
+        todo.pictures = []
         _log(todo, actor_id, TODO_LOG_FINISHED, str(left) if left else None)
         return self._save(todo)
 
@@ -761,6 +828,73 @@ class TodoService:
         _set_steps(todo, actor_id, done_steps)
         return self._save(todo)
 
+    def system_created(self, todo_id: int, actor_id: str, system_id: int) -> Todo:
+        """Tell an open task that the game system it asks for now exists.
+
+        The subtask named as its button is ticked, the button goes and a link leads to the
+        system.
+
+        Args:
+            todo_id: The task.
+            actor_id: The admin who created the system.
+            system_id: The system.
+
+        Returns:
+            The task.
+
+        Raises:
+            NotFoundError: If the task or the system does not exist.
+            TodoStateError: ``TODO_DONE``, or ``TODO_NO_SYSTEM`` (it asks for none, or was told).
+        """
+        system = SystemService().get_by_id(system_id)
+        todo = self._open(todo_id)
+        if not _asks_system(todo):
+            raise TodoStateError("This task asks for no system.", code="TODO_NO_SYSTEM")
+        label, todo.button = normalize(todo.button["label"]), None
+        todo.pictures = []
+        todo.links = [*todo.links, {"kind": "system", "url": f"/admin/systems/{system.id}/edit"}]
+        _log(todo, actor_id, TODO_LOG_SYSTEM_CREATED, system.name)
+        for step in todo.steps:
+            if normalize(step.label) == label:
+                _set_step(todo, step, actor_id, True)
+        return self._save(todo)
+
+    def pictures(self, todo_id: int) -> list[TodoPicture]:
+        """The pictures of the message a system request was made from.
+
+        Args:
+            todo_id: The task.
+
+        Returns:
+            Those copied so far; none once the system exists or the task is finished.
+
+        Raises:
+            NotFoundError: If the task does not exist.
+        """
+        return [picture for picture in self.get(todo_id).pictures if picture.preview]
+
+    def keep_picture(self, todo_id: int, picture_id: int, actor_id: str) -> Media:
+        """Add a picture of a task's message to the media library.
+
+        Args:
+            todo_id: The task.
+            picture_id: The picture.
+            actor_id: The admin choosing it.
+
+        Returns:
+            The media, marked decorative: an icon stands next to its system's name.
+
+        Raises:
+            NotFoundError: If the task or the picture does not exist.
+            ValidationError: If the media library refuses it (``details.field``: ``file``).
+        """
+        found = next((each for each in self.pictures(todo_id) if each.id == picture_id), None)
+        if found is None:
+            raise NotFoundError(
+                "Picture not found", resource_type="TodoPicture", resource_id=picture_id
+            )
+        return MediaService().upload(found.content, found.name, {"is_decorative": True}, actor_id)
+
     # -- Reminders (scheduler) ------------------------------------------------
 
     def remind_due(self) -> int:
@@ -822,6 +956,12 @@ class TodoService:
         todo.origin_channel_id = origin.channel_id
         todo.origin_message_id = origin.message_id
         todo.origin_author = origin.author
+        todo.body = (origin.text or "")[:TODO_BODY_MAX_LENGTH] or None
+        if _asks_system(todo):
+            todo.pictures = [
+                TodoPicture(name=picture["name"], url=picture["url"])
+                for picture in origin.pictures[:TODO_MAX_PICTURES]
+            ]
         todo.links = list(discord_link("message", origin.channel_id, origin.message_id))
 
     def _mark_origin(self, todo: Todo) -> None:

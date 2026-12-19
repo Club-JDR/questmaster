@@ -63,7 +63,8 @@ These modules are imported by their path (`from core.services.rate_limit import 
 | `redirect_hits` | `RedirectHitService` | Counts each served redirection in Redis (`record`, best effort) and adds the counts to `Redirect.hits` (`flush`, scheduler) |
 | `saved_search` | `SavedSearchService` | A member's named, ordered searches of the games list (stored on the user) |
 | `scheduler_heartbeat` | `SchedulerHeartbeatService` | The scheduler's heartbeat in Redis: each outbox drain `beat()`s, the API reads `health()` (`/health/scheduler/`: `ok`, `stale` after 2 minutes, `missing`, `error`) |
-| `todo` | `TodoService` | The admins' tasks: create, change, take, hand back, finish, reopen, comment, subtasks, each logged and mirrored on Discord through the outbox; the reports and alerts made tasks (`report`, `add_report`, `add_alert`), the reply to a member's message; daily reminders (`remind_due`), retention (`prune`) |
+| `todo` | `TodoService` | The admins' tasks: create, change, take, hand back, finish, reopen, comment, subtasks, each logged and mirrored on Discord through the outbox; the reports and alerts made tasks (`report`, `add_report`, `add_alert`), the reply to a member's message, the game system a task asked for (`system_created`); daily reminders (`remind_due`), retention (`prune`) |
+| `todo_template` | `TodoTemplateService` | The templates of the common requests: kept by the admins, matched with a message or a report (`match`) |
 | `todo_interaction` | `TodoInteractionService` | The buttons and forms of the tasks' Discord messages, « Ajouter à la todo » on a member's message (admin role checked on each), answered inline |
 
 ## Branching a campaign into a one-shot

@@ -73,6 +73,7 @@ const TASK_TYPE_LABELS: Record<string, string> = {
   remind_todo: "Rappel d'une tâche des admins",
   mark_todo_origin: "Marque 👀 sur le message d'un membre",
   reply_todo: "Réponse au membre (tâche terminée)",
+  keep_todo_pictures: "Copie des images d'une demande de système",
 };
 const EMBED_TYPE_LABELS: Record<string, string> = {
   annonce: "mise à jour de l'annonce",

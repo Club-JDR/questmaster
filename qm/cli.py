@@ -10,7 +10,6 @@ from config.constants import (
     ALERT_MESSAGE_MAX_LENGTH,
     ALERT_REASONS,
     INFRACTION_SEVERITY_LABELS,
-    TODO_BODY_MAX_LENGTH,
     TODO_TITLE_MAX_LENGTH,
 )
 from core.exceptions import NotFoundError, ValidationError
@@ -261,13 +260,6 @@ SLASH_COMMANDS = [
                 "type": 3,
                 "required": True,
                 "max_length": TODO_TITLE_MAX_LENGTH,
-            },
-            {
-                "name": "detail",
-                "description": "Précisions utiles",
-                "type": 3,
-                "required": False,
-                "max_length": TODO_BODY_MAX_LENGTH,
             },
             {
                 "name": "date_limite",

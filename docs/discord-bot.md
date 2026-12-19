@@ -28,7 +28,7 @@ Dates use the `JJ/MM/AAAA HH:MM` format; durations use `3h` / `2h30` forms.
 | `/mon-agenda` | Show the caller's upcoming sessions (MJ, joueur·euse, spectateur·ice), same data as the website's "Mon agenda" panel; works in any channel | anyone |
 | `/avertir <membre> <raison> [gravite] [article] [lien]` | Record a moderation infraction against a member (same as the admin "Modération" page); nothing is posted publicly and the member is not notified; works in any channel | admins |
 | `/infractions <membre>` | List a member's infractions, newest first (mirrors the historical Mee6 `!infractions`); works in any channel | admins |
-| `/todo <titre> [detail] [date_limite]` | Add a task to the admins' [todo](admin.md#todo); `date_limite` is a day (`JJ/MM/AAAA`); works in any channel | admins |
+| `/todo <titre> [date_limite]` | Add a task to the admins' [todo](admin.md#todo); `date_limite` is a day (`JJ/MM/AAAA`); works in any channel | admins |
 | **Ajouter à la todo** (a message's menu, **Applications**) | Make a task of a member's message, through a form; works in any channel. Discord shows it to everyone; only admins get the form (the server's **Integrations** settings can restrict it) | admins |
 
 Bot replies are **ephemeral** (only the invoking user sees them); the side effects (the admins'
@@ -61,8 +61,9 @@ comment, reply to the member), reach the same signed endpoint and go to `TodoInt
 (`core/services/todo_interaction.py`), which answers inline: the message updated, a form, or an
 ephemeral refusal. The admin role is checked on each one, from the roles Discord sends (and signs)
 with it. A `custom_id` reads `todo:<action>:<task id>`. « Ajouter à la todo » goes there too; its
-form's id carries the message (`todo:add:<channel>:<message>:<author>`), which Discord does not
-send again with the form.
+form's id carries the message and the template found
+(`todo:add:<channel>:<message>:<template or 0>:<author>`), which Discord does not send again with the
+form; its text waits in the cache for 15 minutes, to be quoted in the task.
 
 ## Setup
 

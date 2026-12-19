@@ -197,7 +197,8 @@ test.describe("a game's life", () => {
     const alert = alerts.at(-1)?.embeds?.[0];
     expect(alert?.title).toBe("Signalement : Absence sans prévenir");
     expect(alert?.description).toContain(`Personne concernée : ${player.name}`);
-    expect(alert?.description).toContain("[Modérer la personne]");
+    const buttons = alerts.at(-1)?.components?.flatMap((row) => row.components) ?? [];
+    expect(buttons.find((button) => button.label === "Sanctionner")?.url).toContain(`/admin/infractions/user/${player.id}`);
   });
 
   test("the daily check gives a lost role back, and leaves the rest alone", async () => {
@@ -702,6 +703,8 @@ test.describe("the admins' todo", () => {
 
   /** Check the page as it stands, an open dialog included: a reload would close it. */
   async function accessibleInBothThemes(page: Page): Promise<void> {
+    // Down the page, the sticky navbar hides part of the controls from axe.
+    await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
     for (const theme of ["dark", "light"]) {
       await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
       await expectAccessible(page);
@@ -827,6 +830,64 @@ test.describe("the admins' todo", () => {
     expect(answers[0].embeds).toMatchObject([
       { author: { name: admin.name }, description: "Badge corrigé !", image: { url: "https://exemple.invalid/dragon.gif" } },
     ]);
+  });
+
+  test("a template prepares a system request, created from Discord", async ({ page }) => {
+    test.slow(); // four accessibility checks
+    const { admin, player, discordChannels } = seed();
+    const name = "E2E Admin Mausritter";
+    const keyword = "e2e-mausritter";
+
+    await page.goto("/admin/todo/");
+    await loaded(page);
+    await page.getByRole("link", { name: "Modèles" }).click();
+    await page.getByRole("link", { name: "Nouveau modèle" }).click();
+    await page.getByLabel("Nom", { exact: true }).fill("E2E Admin Système");
+    await page.getByLabel("Mots-clés, un par ligne").fill(keyword);
+    await page.getByLabel("Sous-tâches, une par ligne").fill("Créer le système\nPrévenir les MJ");
+    await page.getByLabel("Texte du bouton").fill("Créer le système");
+    await page.getByLabel("Adresse du bouton").fill("/admin/systems/new?tache={tache}");
+    await accessibleInBothThemes(page);
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    const row = page.getByRole("row", { name: /E2E Admin Système/ });
+    await expect(row).toContainText(keyword);
+
+    // The form proposes the subtasks; the task quotes the message.
+    const title = `E2E Admin ${keyword} ?`;
+    const asked = await writeMessage(discordChannels.posts, player, `${title}\nle jeu « ${name} » https://exemple.org/m`, [
+      { filename: "couverture.png", url: "http://discord:8200/cdn/picture.png", content_type: "image/png" },
+    ]);
+    const form = await (await interact(messageCommand("Ajouter à la todo", admin, asked, ADMIN.roles))).json();
+    const inputs = form.data.components.map((field: { component: Record<string, unknown> }) => field.component);
+    await interact(component(form.data.custom_id, admin, { ...ADMIN, inputs }));
+    const state = await drain();
+    expect(posted(state, title)[0].embeds![0].description).toContain("☐ Prévenir les MJ");
+
+    // Its button leads to the creation page, the name and the address guessed from the message.
+    const own = posted(state, title)[0].components![1].components[0];
+    expect(own.label).toBe("Créer le système");
+    const { pathname, search } = new URL(own.url!);
+    await page.goto(pathname + search);
+    await expect(page.getByLabel("Nom", { exact: true })).toHaveValue(name);
+    await expect(page.getByLabel(/Lien de référence/)).toHaveValue("https://exemple.org/m");
+    await expect(page.getByRole("radio", { name: "Image 1 du message" })).toBeChecked();
+    await expect(page.locator('img[src^="data:"]')).toHaveJSProperty("naturalWidth", 1);
+    await accessibleInBothThemes(page);
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+
+    // Back to the task, told of it.
+    const card = page.getByRole("article", { name: title });
+    await expect(card.getByRole("checkbox", { name: "Créer le système" })).toBeChecked();
+    await expect(card.getByRole("blockquote")).toContainText(name);
+    await accessibleInBothThemes(page);
+    await card.getByRole("link", { name: "Compléter le système" }).click();
+    await expect(page.getByLabel("Nom", { exact: true })).toHaveValue(name);
+    await expect(page.getByLabel(/Icône depuis la médiathèque/)).not.toHaveValue("");
+
+    await page.goto("/admin/todo/modeles/");
+    await row.getByRole("button", { name: "Supprimer E2E Admin Système" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Supprimer", exact: true }).click();
+    await expect(row).toHaveCount(0);
   });
 
   test("a reminder posts the message again, at the bottom of the channel", async () => {

@@ -10,6 +10,7 @@ const GamesPage = () => import("./pages/GamesPage.vue");
 const GameFormPage = () => import("./pages/GameFormPage.vue");
 const ProfilePage = () => import("./pages/ProfilePage.vue");
 const SystemFormPage = () => import("./pages/admin/SystemFormPage.vue");
+const TodoTemplateFormPage = () => import("./pages/admin/TodoTemplateFormPage.vue");
 const VttFormPage = () => import("./pages/admin/VttFormPage.vue");
 const SpecialEventFormPage = () => import("./pages/admin/SpecialEventFormPage.vue");
 const GratitudeCampaignFormPage = () => import("./pages/admin/GratitudeCampaignFormPage.vue");
@@ -207,6 +208,24 @@ export const routes: RouteRecordRaw[] = [
     name: "admin-todo",
     component: () => import("./pages/admin/TodosAdminPage.vue"),
     meta: { title: "À faire – Admin", requiresAuth: true, admin: { permission: null } },
+  },
+  {
+    path: "/admin/todo/modeles/",
+    name: "admin-todo-templates",
+    component: () => import("./pages/admin/TodoTemplatesAdminPage.vue"),
+    meta: { title: "Modèles de tâches – Admin", requiresAuth: true, admin: { permission: null } },
+  },
+  {
+    path: "/admin/todo/modeles/new",
+    name: "admin-new-todo-template",
+    component: TodoTemplateFormPage,
+    meta: { title: "Nouveau modèle de tâche – Admin", requiresAuth: true, admin: { permission: null } },
+  },
+  {
+    path: String.raw`/admin/todo/modeles/:id(\d+)/edit`,
+    name: "admin-edit-todo-template",
+    component: TodoTemplateFormPage,
+    meta: { title: "Modèle de tâche – Admin", requiresAuth: true, admin: { permission: null } },
   },
   {
     path: "/admin/gratitude/",

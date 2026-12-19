@@ -291,6 +291,9 @@ const cardEvents = (todo: Todo) => ({
 
 <template>
   <AdminPageHeader title="À faire" icon="ph-list-checks">
+    <RouterLink to="/admin/todo/modeles/" class="btn btn-sm gap-1">
+      <i class="ph ph-stack" aria-hidden="true"></i> Modèles
+    </RouterLink>
     <button type="button" class="btn btn-sm gap-1" aria-haspopup="dialog" @click="openReply">
       <i class="ph ph-gif" aria-hidden="true"></i> Ma réponse
     </button>

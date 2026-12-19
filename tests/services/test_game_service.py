@@ -1757,7 +1757,7 @@ class TestSendAlert:
         assert todo.body.startswith("Souci\n\n")
         assert "signalement : MJ" in todo.body
         assert "concernée" not in todo.body
-        assert [step.label for step in todo.steps] == [TODO_REPORT_STEP]
+        assert todo.steps[0].label == TODO_REPORT_STEP
         assert [entry.action for entry in todo.logs] == ["reported"]
         assert todo.links[0] == {"kind": "game", "url": f"/annonces/{table.slug}/"}
         assert mock_discord.method_calls == []  # the outbox posts it

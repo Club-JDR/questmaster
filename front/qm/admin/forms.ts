@@ -21,6 +21,8 @@ export interface AdminFormOptions<T, F, I extends number | string = number> {
   load: (id: I) => Promise<T>;
   /** The form's values: from the row, or the blank form (`null`). */
   toForm: (row: T | null) => F;
+  /** When creating, values to start from in place of the blank ones. */
+  proposed?: () => Promise<Partial<F>>;
   /** Creates (`id` null) or updates the row from the form. */
   save: (id: I | null, form: F) => Promise<unknown>;
   /** The list to go back to. */
@@ -61,7 +63,14 @@ export function useAdminForm<T, F, I extends number | string = number>(
 
   const form = ref(options.toForm(null)) as Ref<F>;
   const { saved } = useUnsavedGuard(() => form.value);
-  const row = useResource(async () => (id.value === null ? null : options.load(id.value)));
+  const row = useResource(async () => {
+    if (id.value !== null) return options.load(id.value);
+    if (options.proposed) {
+      form.value = { ...options.toForm(null), ...(await options.proposed()) };
+      saved();
+    }
+    return null;
+  });
   watch(row.data, (loaded) => {
     if (!loaded) return;
     form.value = options.toForm(loaded);

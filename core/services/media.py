@@ -213,6 +213,25 @@ class MediaService:
         has_alpha = image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info
         return image.convert("RGBA" if has_alpha else "RGB")
 
+    def thumbnail(self, content: bytes, width: int) -> bytes:
+        """Make a small WebP copy of an image, without storing it.
+
+        Args:
+            content: The image's bytes.
+            width: Its width at most.
+
+        Returns:
+            The copy's bytes.
+
+        Raises:
+            ValidationError: If it is not an accepted image.
+        """
+        image = self._open_image(content)
+        image.thumbnail((width, width * 2), Image.Resampling.LANCZOS)
+        copy = BytesIO()
+        image.save(copy, "WEBP", quality=WEBP_QUALITY)
+        return copy.getvalue()
+
     def _write_webp(self, image: Image.Image, width: int, path: str) -> int:
         """Write a WebP copy of an image scaled down to ``width``.
 

@@ -18,7 +18,6 @@ from config.constants import (
     GAME_STATUS_LABELS,
     INFRACTION_SEVERITY_NOTE,
     INFRACTION_SEVERITY_REMINDER,
-    TODO_BODY_MAX_LENGTH,
     TODO_TITLE_MAX_LENGTH,
     USER_PLACEHOLDER_NAME,
 )
@@ -126,8 +125,8 @@ MSG_BAD_MESSAGE_LINK = (
 MSG_TODO_CREATED = "Tâche créée : elle arrive dans le salon des admins."
 MSG_BAD_DAY_FORMAT = "Format de date invalide. Utilisez JJ/MM/AAAA."
 MSG_TODO_INVALID = (
-    f"Il faut un titre de {TODO_TITLE_MAX_LENGTH} caractères au maximum, "
-    f"et un détail de {TODO_BODY_MAX_LENGTH} au maximum. La tâche n'a pas été créée."
+    f"Il faut un titre de {TODO_TITLE_MAX_LENGTH} caractères au maximum. "
+    "La tâche n'a pas été créée."
 )
 
 # Input formats documented in the slash-command option descriptions
@@ -656,7 +655,6 @@ class DiscordCommandService:
         try:
             draft = TodoDraft(
                 title=self._option(payload, "titre"),
-                body=self._option(payload, "detail"),
                 due_on=self._parse_day(self._option(payload, "date_limite")),
             )
             self.todos.create(draft, user.id)

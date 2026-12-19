@@ -411,6 +411,37 @@ TODO_SOURCE_REPORT = "report"
 TODO_SOURCE_SYSTEM = "system"
 TODO_SOURCES = (TODO_SOURCE_MANUAL, TODO_SOURCE_MESSAGE, TODO_SOURCE_REPORT, TODO_SOURCE_SYSTEM)
 # What a task is going through (derived from its assignee and its end).
+# What a task template recognises: a member's message, or a report, by what it is about
+TODO_ORIGIN_MESSAGE = "message"
+TODO_ORIGIN_REPORT_PERSON = "report_person"
+TODO_ORIGIN_REPORT_THANKS = "report_thanks"
+TODO_ORIGIN_REPORT_OTHER = "report_other"
+TODO_ORIGINS = (
+    TODO_ORIGIN_MESSAGE,
+    TODO_ORIGIN_REPORT_PERSON,
+    TODO_ORIGIN_REPORT_THANKS,
+    TODO_ORIGIN_REPORT_OTHER,
+)
+# A template's button: a link whose address may name the task and the person reported
+# (Discord takes 80 characters of label, 512 of address)
+TODO_BUTTON_TASK = "{tache}"
+TODO_BUTTON_PERSON = "{personne}"
+TODO_BUTTON_LABEL_MAX_LENGTH = 40
+TODO_BUTTON_URL_MAX_LENGTH = 300
+# The page that fills itself from the task (``?tache=``) and tells it once the system exists
+TODO_SYSTEM_PAGE = "/admin/systems/new"
+TODO_TEMPLATE_NAME_MAX_LENGTH = 80
+TODO_TEMPLATE_KEYWORD_MAX_LENGTH = 60
+TODO_TEMPLATE_MAX_KEYWORDS = 30
+# A report has one subtask of its own (TODO_REPORT_STEP)
+TODO_TEMPLATE_MAX_STEPS = TODO_MAX_STEPS - 1
+# How long a member's message is kept while the admin fills the form (Discord's limit: 15 min)
+TODO_QUOTE_CACHE_TIMEOUT = 15 * 60
+
+# Pictures of a member's message kept with a system request, and their preview's width
+TODO_MAX_PICTURES = 4
+TODO_PICTURE_PREVIEW_WIDTH = 320
+
 TODO_UNASSIGNED = "unassigned"
 TODO_TAKEN = "taken"
 TODO_DONE = "done"
@@ -436,6 +467,7 @@ TODO_LOG_DUE_SET = "due_set"
 TODO_LOG_DUE_REMOVED = "due_removed"
 TODO_LOG_REMINDED = "reminded"
 TODO_LOG_REPLIED = "replied"
+TODO_LOG_SYSTEM_CREATED = "system_created"
 TODO_LOG_REPLY_FAILED = "reply_failed"
 TODO_ACTIONS = (
     TODO_LOG_CREATED,
@@ -456,6 +488,7 @@ TODO_ACTIONS = (
     TODO_LOG_REMINDED,
     TODO_LOG_REPLIED,
     TODO_LOG_REPLY_FAILED,
+    TODO_LOG_SYSTEM_CREATED,
 )
 # Reminders go out once a day, at this hour in Paris: this many days before the deadline,
 # then once past it; without a deadline, after this many days with no change, again and again.

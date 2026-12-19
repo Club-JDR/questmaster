@@ -168,10 +168,27 @@ deleted once the task is finished.
 
 - **Create:** from the page, with `/todo` on Discord, or from a member's message there: its menu,
   **Applications › Ajouter à la todo**, opens a form filled from the message (one task per
-  message). A task has a title, a detail, an optional deadline (a day) and up to 20 subtasks.
+  message). A task has a title, an optional deadline (a day) and up to 20 subtasks; context goes in
+  the comments. The member's message is quoted in it, in case it is deleted later.
 - **Made by QuestMaster:** a report (game page, `/signaler`, kudos, gratitude letter), with links to
   what it is about and a first subtask, telling the reporter it is taken into account (by hand: the
   bot sends them nothing); and the [failed Discord tasks](#discord-tasks), a single open task.
+- **Templates** (`/admin/todo/modeles/`, `TodoTemplateService`): what a common request brings to its
+  task. A template says where the request comes from, the keywords to find in it (at the start of a
+  word, accents and case ignored, `ajouter + QM` for both words; needed for a member's message), the subtasks, and maybe a
+  button. The one with the most keywords found is used. For a member's message the subtasks are
+  proposed in the form, to correct; if the admin removes them all, the button is left out too. For
+  a report they are added at once. Two come with the migration: a system request, a report about a
+  person.
+- **A template's button** is a link with a text and an address the admins choose: a path of QuestMaster
+  or an https address, where `{tache}` stands for the task's id and `{personne}` for the id of the person
+  reported (no button when they have no account). `/admin/infractions/user/{personne}` sanctions them.
+  `/admin/systems/new?tache={tache}` opens the creation of a system, its name and link proposed from
+  the request; saving it ticks the subtask named as the button and links the task to the system.
+- **Pictures of a system request:** the pictures attached to the member's message (4 at most) are copied
+  when the task is created, as Discord's addresses expire (`TodoPicture`, task `keep_todo_pictures`). The
+  creation page offers them as the icon; the one chosen joins the media library when the system is
+  saved. The copies are deleted once the system exists or the task is finished.
 - **Act**, on the page or with the message's buttons: take, finish, tick the subtasks, comment
   (without taking the task). On the page only: hand it back, take it over from someone, change
   it, add or remove subtasks, reopen a finished one.

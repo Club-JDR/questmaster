@@ -15,6 +15,7 @@ assert both. ``e2e/discord.ts`` reads them through ``/__fake__/``, which Discord
   requests whose path matches the regular expression ``path`` get ``status``.
 """
 
+import base64
 import json
 import re
 import threading
@@ -339,6 +340,13 @@ ROUTES: list[Route] = [
 ]
 
 
+# A picture of one pixel.
+PICTURE = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJg"
+    "gg=="
+)
+
+
 class Handler(BaseHTTPRequestHandler):
     """HTTP side: Discord's API under ``/api/v10``, the scenarios' under ``/__fake__``."""
 
@@ -347,7 +355,18 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_args: object) -> None:
         """Quiet: the journal holds the requests."""
 
+    def _picture(self) -> None:
+        """A file of Discord's CDN, for the messages the scenarios write."""
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        self.send_header("Content-Length", str(len(PICTURE)))
+        self.end_headers()
+        self.wfile.write(PICTURE)
+
     def _handle(self) -> None:
+        if self.path == "/cdn/picture.png":
+            self._picture()
+            return
         raw = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode()
         path = unquote(urlsplit(self.path).path)
         with DISCORD.lock:

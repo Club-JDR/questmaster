@@ -44,6 +44,8 @@ const TASK: Todo = {
   source: "manual",
   links: [],
   origin_author: null,
+  button: null,
+  asked_system: null,
   can_reply: false,
   status: "unassigned",
   due_on: "2099-01-15",
@@ -299,14 +301,13 @@ describe("the admins' todo", () => {
     await click(wrapper, "Nouvelle tâche");
     const form = dialog(wrapper, "Nouvelle tâche").get("form.space-y-3");
     await form.get("input.input").setValue("Préparer la convention");
-    await form.findAll("textarea")[1]!.setValue("Salle\n\n Affiches ");
+    await form.get("textarea").setValue("Salle\n\n Affiches ");
     await form.get('input[type="checkbox"]').setValue(true);
     await form.trigger("submit");
     await flushPromises();
 
     expect(apiSend).toHaveBeenCalledWith("post", "/todos/", {}, {
       title: "Préparer la convention",
-      body: null,
       due_on: null,
       steps: ["Salle", "Affiches"],
       take: true,
@@ -322,8 +323,24 @@ describe("the admins' todo", () => {
     await edition.get("form.space-y-3").trigger("submit");
     await flushPromises();
 
-    expect(apiSend).toHaveBeenCalledWith("patch", "/todos/{todoId}/", { todoId: 7 }, { title: TASK.title, body: null, due_on: null });
+    expect(apiSend).toHaveBeenCalledWith("patch", "/todos/{todoId}/", { todoId: 7 }, { title: TASK.title, due_on: null });
     expect(edition.get('[role="alert"]').text()).toContain("vient d'être terminée");
+  });
+
+  it("quotes the member's message and offers the template's button", async () => {
+    const member = { kind: "member" as const, url: "/admin/infractions/user/5" };
+    serve([
+      { ...REQUEST, body: "Ajoutez Mausritter ?", button: { label: "Créer le système", url: "/admin/systems/new?tache=7" } },
+      { ...TASK, id: 8, source: "report", links: [member], button: { label: "Sanctionner", url: member.url } },
+      { ...TASK, id: 9, source: "report", button: { label: "Charte", url: "https://exemple.org/" } },
+    ]);
+    const wrapper = await mountPage();
+    const asked = wrapper.get('[data-todo="7"]');
+    expect(asked.get("blockquote").text()).toBe("Ajoutez Mausritter ?");
+    expect(asked.get('a[href="/admin/systems/new?tache=7"]').text()).toBe("Créer le système");
+    const report = wrapper.get('[data-todo="8"]');
+    expect(report.findAll(`a[href="${member.url}"]`).map((link) => link.text())).toEqual(["Sanctionner"]);
+    expect(wrapper.get('[data-todo="9"] a[href="https://exemple.org/"]').text()).toBe("Charte");
   });
 
   it("unfolds the task a Discord message links to, shown apart when not listed", async () => {

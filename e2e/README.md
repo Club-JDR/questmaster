@@ -50,7 +50,7 @@ and starts over with each seed. A new Discord call in `core/client/` needs its r
 
 `discord.spec.ts` covers the journeys that touch Discord: publish (from a draft, from the new-game
 form with a past date, after a silent opening), sessions, sign-up, notification, report,
-access reconcile, rename, archive, refusals, the admins' todo (page, buttons, forms, a member's message and its answer, reminder), the roleless mode, categories, messages, the login. `discord.ts` reads the
+access reconcile, rename, archive, refusals, the admins' todo (page, buttons, forms, a member's message and its answer, a template and the system it creates, reminder), the roleless mode, categories, messages, the login. `discord.ts` reads the
 server (`discordState()`), runs the outbox (`drain()`: the stack has no scheduler) or the daily access check
 (`reconcile()`), and makes the next requests fail (`failNext()`).
 

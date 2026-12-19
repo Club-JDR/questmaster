@@ -1031,7 +1031,6 @@ class TestInfractions:
         _resolve_as(command_service, _make_user(admin_user.id, is_admin=True))
         options = [
             _opt("titre", "Archiver les salons"),
-            _opt("detail", "Ceux des campagnes finies"),
             _opt("date_limite", "15/01/2099"),
         ]
 
@@ -1040,7 +1039,7 @@ class TestInfractions:
         assert answer == MSG_TODO_CREATED
         todo = db_session.query(Todo).order_by(Todo.id.desc()).first()
         assert todo.created_by_id == admin_user.id
-        assert (todo.title, todo.body) == ("Archiver les salons", "Ceux des campagnes finies")
+        assert todo.title == "Archiver les salons"
         assert todo.due_on == date(2099, 1, 15)
         assert todo.assignee_id is None
 

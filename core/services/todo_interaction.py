@@ -12,8 +12,15 @@ import re
 from collections.abc import Callable
 from datetime import date, datetime
 
-from config.constants import TODO_MAX_STEPS, TODO_STEP_MAX_LENGTH, USER_PLACEHOLDER_NAME
+from config.constants import (
+    TODO_MAX_STEPS,
+    TODO_ORIGIN_MESSAGE,
+    TODO_QUOTE_CACHE_TIMEOUT,
+    TODO_STEP_MAX_LENGTH,
+    USER_PLACEHOLDER_NAME,
+)
 from core.exceptions import NotFoundError, TodoStateError, ValidationError
+from core.extensions import cache
 from core.models import Todo, User
 from core.services.setting import SettingsService
 from core.services.todo import TodoDraft, TodoEnding, TodoOrigin, TodoReply, TodoService
@@ -24,7 +31,6 @@ from core.utils.todo_message import (
     ACTION_FINISH,
     ACTION_STEPS,
     ACTION_TAKE,
-    BODY_INPUT,
     COMMENT_INPUT,
     DUE_INPUT,
     REPLY_GIF,
@@ -72,6 +78,7 @@ MSG_BAD_TASK = (
     f"Il faut un titre, et au plus {TODO_MAX_STEPS} sous-tâches de {TODO_STEP_MAX_LENGTH} "
     "caractères. La tâche n'a pas été créée, recommencez."
 )
+_QUOTE_CACHE_KEY = "todo:quote:{}"
 _STATE_MESSAGES = {
     "TODO_DONE": "Cette tâche est déjà terminée.",
     "TODO_ALREADY_TAKEN": (
@@ -131,7 +138,16 @@ def _excerpt(message: dict) -> str:
         lambda found: f"@{names.get(found[1]) or USER_PLACEHOLDER_NAME}",
         message.get("content") or "",
     )
-    return re.sub(r"<a?(:\w+:)\d+>", r"\1", text).strip() or MSG_NO_TEXT
+    return re.sub(r"<a?(:\w+:)\d+>", r"\1", text).strip()
+
+
+def _pictures(message: dict) -> list[dict]:
+    """The pictures attached to a message: name and address, which lasts a day."""
+    return [
+        {"name": file["filename"], "url": file["url"]}
+        for file in message.get("attachments") or []
+        if (file.get("content_type") or "").startswith("image/")
+    ]
 
 
 def _day(raw: str | None) -> date | None:
@@ -258,10 +274,17 @@ class TodoInteractionService:
             return _known(known)
         author = message.get("author") or {}
         name = author.get("global_name") or author.get("username") or USER_PLACEHOLDER_NAME
+        text = _excerpt(message)
+        template = self.todos.templates.match(TODO_ORIGIN_MESSAGE, text)
         # Discord says nothing of the message with the sent form: its id carries what is
-        # needed of it (100 characters at most; a name has 32).
-        target = f"{payload['channel_id']}:{message['id']}:{name[:32]}"
-        return _modal(add_modal(f"{TODO_PREFIX}:{ACTION_ADD}:{target}", _excerpt(message)))
+        # needed of it (100 characters at most; a name has 32), the cache its text and pictures.
+        kept = {"text": text or None, "pictures": _pictures(message)}
+        cache.set(_QUOTE_CACHE_KEY.format(message["id"]), kept, timeout=TODO_QUOTE_CACHE_TIMEOUT)
+        template_id = template.id if template else 0
+        target = f"{payload['channel_id']}:{message['id']}:{template_id}:{name[:32]}"
+        steps = template.steps if template else ()
+        form = add_modal(f"{TODO_PREFIX}:{ACTION_ADD}:{target}", text or MSG_NO_TEXT, steps)
+        return _modal(form)
 
     def _ask_steps(self, todo_id: int, _payload: dict) -> dict:
         todo = self.todos.get(todo_id)
@@ -283,15 +306,17 @@ class TodoInteractionService:
 
     def _add(self, target: str, payload: dict) -> dict:
         """Make a task of the member's message the form was about."""
-        channel_id, message_id, author = target.split(":", 2)
+        channel_id, message_id, template_id, author = target.split(":", 3)
+        kept = cache.get(_QUOTE_CACHE_KEY.format(message_id)) or {}
+        pictures = tuple(kept.get("pictures", ()))
         try:
             draft = TodoDraft(
                 title=_text(payload, TITLE_INPUT),
-                body=_text(payload, BODY_INPUT),
                 due_on=_day(_text(payload, DUE_INPUT)),
                 steps=tuple((_text(payload, STEPS_INPUT) or "").splitlines()),
                 take=TAKE_INPUT in _boxes(payload, TAKE_INPUT),
-                origin=TodoOrigin(channel_id, message_id, author),
+                origin=TodoOrigin(channel_id, message_id, author, kept.get("text"), pictures),
+                template_id=int(template_id),
             )
         except ValueError:
             return _private(MSG_BAD_DAY)

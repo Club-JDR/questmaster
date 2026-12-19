@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 import pytest
 
+from core.models import TodoTemplate
 from core.services.discord_outbox import DiscordOutboxService
 from core.services.todo import TodoDraft, TodoOrigin, TodoService
 from core.services.todo_interaction import (
@@ -30,6 +31,7 @@ def ada(db_session):
 
 @pytest.fixture
 def todos(db_session, mock_discord):
+    db_session.query(TodoTemplate).delete()
     return TodoService(outbox=DiscordOutboxService(discord_service=mock_discord))
 
 
@@ -233,7 +235,8 @@ class TestAddFromAMessage:
         assert len(form["data"]["custom_id"]) <= 100
         fields = _filled(form)
         assert fields[0]["value"] == "Salut @Inès :wave:"
-        assert fields[1]["value"] == "Salut @Inès :wave:\nOn peut renommer le salon ?"
+        assert [field["custom_id"] for field in fields] == ["title", "due", "steps", "take"]
+        assert not fields[2]["value"]
 
     def test_sent_it_makes_the_task_once(self, service, todos, ada, form):
         due = "24/12/2030"
@@ -245,6 +248,7 @@ class TestAddFromAMessage:
         assert "Tâche créée" in _refusal(answer)
         assert (todo.title, todo.source, todo.assignee_id) == ("Renommer", "message", ada)
         assert todo.origin_author == "Loup : MJ"
+        assert todo.body == "Salut @Inès :wave:\nOn peut renommer le salon ?"
         assert (todo.due_on.isoformat(), [s.label for s in todo.steps]) == (
             "2030-12-24",
             ["a", "b"],
@@ -267,6 +271,35 @@ class TestAddFromAMessage:
 
     def test_admins_only(self, service, ada):
         assert _refusal(service.handle(_command(ada, roles=()))) == MSG_NOT_ADMIN
+
+
+def test_a_template_fills_the_form_and_gives_its_button(service, todos, ada):
+    todos.templates.create(
+        {
+            "name": "Système",
+            "origins": ["message"],
+            "keywords": ["systeme"],
+            "steps": ["Créer le système"],
+            "button_label": "Voir",
+            "button_url": "/admin/systems/new?tache={tache}",
+        }
+    )
+    message = {**MEMBER_MESSAGE, "id": "900000000000000024", "content": "Un système en plus ?"}
+    message["attachments"] = [
+        {"filename": "a.png", "url": "https://a.fr/a.png", "content_type": "image/png"},
+        {"filename": "b.pdf", "url": "https://a.fr/b.pdf", "content_type": "application/pdf"},
+    ]
+    form = service.handle(_command(ada, message))
+    assert len(form["data"]["custom_id"]) <= 100
+    assert _filled(form)[2]["value"] == "Créer le système"
+
+    _send(service, form, ada)
+
+    todo = todos.by_message(message["id"])
+    assert todo.button == {"label": "Voir", "url": "/admin/systems/new?tache={tache}"}
+    assert [(picture.name, picture.url) for picture in todo.pictures] == [
+        ("a.png", "https://a.fr/a.png")
+    ]
 
 
 class TestFinishAndReply:

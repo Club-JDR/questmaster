@@ -4,6 +4,7 @@ Each write answers with the task as it now is. Its message in the admins' Discor
 channel follows through the outbox.
 """
 
+from base64 import b64encode
 from dataclasses import asdict
 
 from flask import Blueprint, g, jsonify, request
@@ -12,8 +13,15 @@ from config.constants import TODO_SOURCES, TODO_VIEW_OPEN, TODO_VIEWS
 from core.exceptions import ValidationError
 from core.models import Todo, TodoLog, User
 from core.repositories.todo import TodoFilters
-from core.services.todo import TodoDraft, TodoEnding, TodoReply, TodoService, todo_status
-from core.utils.todo_message import can_reply
+from core.services.todo import (
+    TodoDraft,
+    TodoEnding,
+    TodoReply,
+    TodoService,
+    asked_system,
+    todo_status,
+)
+from core.utils.todo_message import can_reply, task_button
 from qm.api.auth import api_admin_required, not_while_viewing_as
 from qm.api.pagination import paginated_response, parse_pagination_args
 from qm.api.query_args import search_arg, text_arg
@@ -25,6 +33,7 @@ from qm.api.schemas import (
     todo_schema,
     todo_step_schema,
     todo_step_update_schema,
+    todo_system_schema,
     todo_take_schema,
     todo_update_schema,
 )
@@ -64,6 +73,8 @@ def todo_json(todo: Todo) -> dict:
         "source": todo.source,
         "links": todo.links,
         "origin_author": todo.origin_author,
+        "button": task_button(todo),
+        "asked_system": asked_system(todo),
         "can_reply": can_reply(todo),
         "status": todo_status(todo),
         "due_on": todo.due_on.isoformat() if todo.due_on else None,
@@ -185,7 +196,7 @@ def get_todo(todo_id):
 @api_admin_required
 @not_while_viewing_as
 def update_todo(todo_id):
-    """Change an open task's title, detail or deadline.
+    """Change an open task's title or deadline.
 
     Args:
         todo_id: The task.
@@ -277,6 +288,62 @@ def comment_todo(todo_id):
     """
     message = load_json_body(todo_comment_schema)["message"]
     return jsonify(todo_json(todo_service.comment(todo_id, g.api_user.id, message))), 201
+
+
+@todos_bp.route("/todos/<int:todo_id>/system/", methods=["POST"])
+@api_admin_required
+@not_while_viewing_as
+def set_todo_system(todo_id):
+    """Tell a task that the game system it asks for was created.
+
+    Args:
+        todo_id: The task.
+
+    Returns:
+        The task.
+    """
+    system_id = load_json_body(todo_system_schema)["system_id"]
+    return jsonify(todo_json(todo_service.system_created(todo_id, g.api_user.id, system_id)))
+
+
+@todos_bp.route("/todos/<int:todo_id>/pictures/", methods=["GET"])
+@api_admin_required
+def list_todo_pictures(todo_id):
+    """List the pictures of the message a system request was made from.
+
+    Args:
+        todo_id: The task.
+
+    Returns:
+        JSON list: ``id``, ``name`` and ``preview``, a small copy as a ``data:`` address.
+    """
+    return jsonify(
+        [
+            {
+                "id": picture.id,
+                "name": picture.name,
+                "preview": f"data:image/webp;base64,{b64encode(picture.preview).decode()}",
+            }
+            for picture in todo_service.pictures(todo_id)
+        ]
+    )
+
+
+@todos_bp.route("/todos/<int:todo_id>/pictures/<int:picture_id>/media/", methods=["POST"])
+@api_admin_required
+@not_while_viewing_as
+def keep_todo_picture(todo_id, picture_id):
+    """Add a picture of a task's message to the media library.
+
+    Args:
+        todo_id: The task.
+        picture_id: The picture.
+
+    Returns:
+        JSON ``media_id``, 201.
+    """
+    media = todo_service.keep_picture(todo_id, picture_id, g.api_user.id)
+    return jsonify({"media_id": media.id}), 201
 
 
 @todos_bp.route("/todos/<int:todo_id>/steps/", methods=["POST"])

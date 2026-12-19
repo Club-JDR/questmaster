@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Write an admin task: a new one (with its subtasks, taken at once or not), or
- * an open one's title, detail and deadline. The page saves; the dialog stays
+ * an open one's title and deadline. The page saves; the dialog stays
  * open with `error` when it is refused.
  */
 import { computed, ref, useId, watch } from "vue";
@@ -9,7 +9,7 @@ import { computed, ref, useId, watch } from "vue";
 import type { Schemas } from "@shared/api/client";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 
-import { BODY_MAX, STEP_MAX, STEPS_MAX, TITLE_MAX, type Todo } from "../../admin/todos";
+import { STEP_MAX, STEPS_MAX, TITLE_MAX, type Todo } from "../../admin/todos";
 
 const props = defineProps<{ todo: Todo | null; busy: boolean; error: string }>();
 const emit = defineEmits<{ create: [task: Schemas["TodoInput"]]; change: [task: Schemas["TodoUpdate"]] }>();
@@ -17,7 +17,6 @@ const open = defineModel<boolean>("open", { required: true });
 
 const id = useId();
 const title = ref("");
-const body = ref("");
 const due = ref("");
 const steps = ref("");
 const take = ref(false);
@@ -25,7 +24,6 @@ const take = ref(false);
 watch(open, (shown) => {
   if (!shown) return;
   title.value = props.todo?.title ?? "";
-  body.value = props.todo?.body ?? "";
   due.value = props.todo?.due_on ?? "";
   steps.value = "";
   take.value = false;
@@ -44,7 +42,7 @@ const stepsProblem = computed(() => {
 
 function submit(): void {
   if (stepsProblem.value) return;
-  const written = { title: title.value.trim(), body: body.value.trim() || null, due_on: due.value || null };
+  const written = { title: title.value.trim(), due_on: due.value || null };
   if (props.todo) emit("change", written);
   else emit("create", { ...written, steps: labels.value, take: take.value });
 }
@@ -56,10 +54,6 @@ function submit(): void {
       <div>
         <label :for="`${id}-title`" class="label text-base-content font-bold">Titre</label>
         <input :id="`${id}-title`" v-model="title" class="input w-full" required pattern=".*\S.*" :maxlength="TITLE_MAX" />
-      </div>
-      <div>
-        <label :for="`${id}-body`" class="label text-base-content font-bold">Détail (facultatif)</label>
-        <textarea :id="`${id}-body`" v-model="body" class="textarea w-full" rows="3" :maxlength="BODY_MAX"></textarea>
       </div>
       <div>
         <label :for="`${id}-due`" class="label text-base-content font-bold">Date limite (facultatif)</label>

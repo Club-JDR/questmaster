@@ -22,6 +22,7 @@ from config.constants import (
     KUDOS_REPORT_MAX_LENGTH,
     KUDOS_SORTS,
     KUDOS_UNSEEN_LIMIT,
+    TODO_ORIGIN_REPORT_THANKS,
 )
 from core.exceptions import (
     DuplicateKudosError,
@@ -408,4 +409,5 @@ def _report(kudos: Kudos, reason: str) -> TodoReport:
         kudos.giver_id,
         facts=tuple(facts),
         links=tuple(links),
+        origin=TODO_ORIGIN_REPORT_THANKS,
     )

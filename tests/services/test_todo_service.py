@@ -1,14 +1,17 @@
 """Tests for TodoService: the admins' tasks, their message on Discord and their reminders."""
 
+from dataclasses import replace
 from datetime import timedelta
+from io import BytesIO
 from unittest.mock import patch
 
 import pytest
+from PIL import Image
 
-from config.constants import EMBED_COLOR_RED
+from config.constants import EMBED_COLOR_RED, TODO_REPORT_STEP
 from core.client.picture import Picture
 from core.exceptions import DiscordAPIError, NotFoundError, TodoStateError, ValidationError
-from core.models import DiscordTask, Todo, TodoRecap
+from core.models import DiscordTask, System, Todo, TodoPicture, TodoRecap, TodoTemplate
 from core.repositories.todo import TodoFilters
 from core.services.discord_outbox import DiscordOutboxService
 from core.services.todo import (
@@ -17,12 +20,14 @@ from core.services.todo import (
     TodoEnding,
     TodoOrigin,
     TodoReply,
+    TodoReport,
     TodoService,
+    asked_system,
     due_reminder,
     todo_status,
 )
 from core.utils.timezone import now_utc, to_local
-from core.utils.todo_message import reminder_text, steps_modal, today
+from core.utils.todo_message import reminder_text, steps_modal, task_button, today, todo_message
 from tests.factories import UserFactory
 
 ADMIN_CHANNEL = "900000000000000001"
@@ -34,6 +39,7 @@ def service(db_session, mock_discord, test_app):
     """The service on an empty outbox, its messages numbered from ``msg-1``."""
     db_session.query(DiscordTask).filter_by(status="pending").delete()
     db_session.query(Todo).delete()
+    db_session.query(TodoTemplate).delete()
     sent = iter(range(1, 100))
     mock_discord.create_message.side_effect = lambda *args, **kwargs: {"id": f"msg-{next(sent)}"}
     values = {"ADMIN_CHANNEL_ID": ADMIN_CHANNEL, "DISCORD_ADMIN_ROLE_ID": ADMIN_ROLE}
@@ -62,10 +68,10 @@ def _code(error):
 class TestCreate:
     def test_a_task_with_its_subtasks_taken_at_once(self, service, ada):
         todo = service.create(
-            TodoDraft("  Archiver  ", " Détail ", today(), ("Lister", " ", "Archiver"), True), ada
+            TodoDraft("  Archiver  ", today(), ("Lister", " ", "Archiver"), True), ada
         )
 
-        assert (todo.title, todo.body, todo.source) == ("Archiver", "Détail", "manual")
+        assert (todo.title, todo.body, todo.source) == ("Archiver", None, "manual")
         assert [step.label for step in todo.steps] == ["Lister", "Archiver"]
         assert (todo.assignee_id, todo_status(todo)) == (ada, "taken")
         assert _actions(todo) == ["created", "taken"]
@@ -76,7 +82,6 @@ class TestCreate:
             (TodoDraft(" "), "title"),
             (TodoDraft(None), "title"),
             (TodoDraft("x" * 121), "title"),
-            (TodoDraft("x", body="x" * 4001), "body"),
             (TodoDraft("x", steps=("x" * 101,)), "steps"),
             (TodoDraft("x", steps=("a",) * 21), "steps"),
         ],
@@ -160,13 +165,13 @@ class TestLifeCycle:
 
 class TestChanges:
     def test_only_what_changes_is_logged(self, service, ada):
-        todo = service.create(TodoDraft("x", "y"), ada)
-        service.update(todo.id, ada, {"title": "x", "body": "y", "due_on": None})
+        todo = service.create(TodoDraft("x"), ada)
+        service.update(todo.id, ada, {"title": "x", "due_on": None})
         assert _actions(todo) == ["created"]
 
         due = today() + timedelta(days=3)
         service.update(todo.id, ada, {"title": "z", "due_on": due})
-        assert (todo.title, todo.body, todo.due_on) == ("z", "y", due)
+        assert (todo.title, todo.due_on) == ("z", due)
         service.update(todo.id, ada, {"due_on": None})
         assert _actions(todo)[1:] == ["edited", "due_set", "due_removed"]
         assert todo.logs[2].detail == due.isoformat()
@@ -219,17 +224,17 @@ class TestLists:
         assert self._titles(service) == ["en retard", "demain", "ancien", "récent", "pris"]
 
     def test_views_search_and_counts(self, service, ada, bob):
-        service.create(TodoDraft("à prendre", "Salon 100%"), ada)
+        service.create(TodoDraft("à prendre 100%"), ada)
         mine = service.create(TodoDraft("à moi", take=True), bob)
         service.comment(mine.id, ada, "Voir le règlement")
         done = service.finish(service.create(TodoDraft("finie"), ada).id, bob)
 
-        assert self._titles(service, view="unassigned") == ["à prendre"]
+        assert self._titles(service, view="unassigned") == ["à prendre 100%"]
         assert self._titles(service, view="mine", user_id=bob) == ["à moi"]
         assert self._titles(service, view="done", done_by_id=bob) == [done.title]
         assert self._titles(service, view="done", done_by_id=ada) == []
         assert self._titles(service, source="report") == []
-        assert self._titles(service, search="100%") == ["à prendre"]
+        assert self._titles(service, search="100%") == ["à prendre 100%"]
         assert self._titles(service, search="RÈGLEMENT") == ["à moi"]
         assert self._titles(service, search="bob") == ["à moi"]
         counts = service.counts(bob)
@@ -239,7 +244,7 @@ class TestLists:
 
 class TestMessage:
     def test_posted_then_edited_then_removed(self, service, mock_discord, ada):
-        todo = service.create(TodoDraft("x", "Détail", steps=("a",)), ada)
+        todo = service.create(TodoDraft("x", steps=("a",)), ada)
         service.outbox.drain()
 
         sent = mock_discord.create_message.call_args
@@ -247,7 +252,7 @@ class TestMessage:
         embed = sent.kwargs["embeds"][0]
         assert embed["title"] == "x"
         assert embed["url"].endswith(f"/admin/todo/?tache={todo.id}")
-        for text in ("Détail", "☐ a", "À prendre · Créée à la main", f"<@{ada}>"):
+        for text in ("☐ a", "À prendre · Créée à la main", f"<@{ada}>"):
             assert text in embed["description"]
         assert [b["label"] for b in sent.kwargs["components"][0]["components"]] == [
             "Je prends",
@@ -300,9 +305,8 @@ class TestMessage:
         assert service.outbox.count_by_status()["pending"] == 1
 
     def test_the_fullest_task_stays_within_discords_limit(self, service, mock_discord, ada):
-        todo = service.create(
-            TodoDraft("x" * 120, "b" * 4000, today(), ("s" * 100,) * 20, False), ada
-        )
+        origin = replace(ORIGIN, text="b\n" * 2000)
+        todo = service.create(TodoDraft("x" * 120, today(), ("s" * 100,) * 20, False, origin), ada)
         service.comment(todo.id, ada, "c" * 500)
         service.comment(todo.id, ada, "c" * 500)
         service.outbox.drain()
@@ -429,7 +433,7 @@ class TestFromAMessage:
     @pytest.fixture
     def todo(self, service, mock_discord, ada):
         service.save_reply(ada, "Et voilà !", "https://exemple.org/dragon.gif")
-        return service.create(TodoDraft("Renommer", "Le salon", origin=ORIGIN), ada)
+        return service.create(TodoDraft("Renommer", origin=ORIGIN), ada)
 
     def _reply(self, service, mock_discord, todo, admin, **reply):
         """What the bot answers once the admin finishes the task."""
@@ -590,12 +594,116 @@ class TestUsualReply:
         assert error.value.field == field
 
 
+class TestTemplates:
+    @pytest.fixture
+    def sanction(self, service):
+        return service.templates.create(
+            {
+                "name": "Personne",
+                "origins": ["report_person"],
+                "keywords": [],
+                "steps": ["Contacter les témoins", TODO_REPORT_STEP],
+                "button_label": "Sanctionner",
+                "button_url": "/admin/infractions/user/{personne}",
+            }
+        )
+
+    @pytest.fixture
+    def system(self, service):
+        return service.templates.create(
+            {
+                "name": "Système",
+                "origins": ["message"],
+                "keywords": ["système"],
+                "steps": ["Vérifier", "créer le SYSTEME"],
+                "button_label": "Créer le système",
+                "button_url": "/admin/systems/new?tache={tache}",
+            }
+        )
+
+    @pytest.fixture
+    def request_todo(self, service, system, ada):
+        origin = TodoOrigin("20", "900000000000000031", "Loup", "Ajoutez le système Mausritter")
+        draft = TodoDraft("Mausritter", steps=tuple(system.steps), origin=origin)
+        return service.create(replace(draft, template_id=system.id), ada)
+
+    def test_a_report_gets_its_subtasks_and_button(self, service, sanction, ada, bob):
+        about_bob = service.report(TodoReport("Signalement", "Propos", ada, bob))
+        assert [step.label for step in about_bob.steps] == [
+            TODO_REPORT_STEP,
+            "Contacter les témoins",
+        ]
+        message = todo_message(about_bob)
+        (button,) = message["components"][1]["components"]
+        assert button["label"] == "Sanctionner"
+        assert button["url"].endswith(f"/admin/infractions/user/{bob}")
+        assert "Modérer la personne" not in message["embeds"][0]["description"]
+
+        for other in (
+            TodoReport("Signalement", "x", ada),
+            TodoReport("Remerciement", "x", ada, bob, origin="report_thanks"),
+        ):
+            todo = service.report(other)
+            assert ([step.label for step in todo.steps], todo.button) == ([TODO_REPORT_STEP], None)
+
+    def test_no_sanction_button_without_an_account(self, service, sanction, ada):
+        todo = service.report(TodoReport("Signalement", "x", ada, "77"))
+        assert (task_button(todo), len(todo_message(todo)["components"])) == (None, 1)
+
+    def test_the_button_stays_out_when_the_template_did_not_fit(self, service, system, ada):
+        draft = TodoDraft("x", steps=("Autre chose",), template_id=system.id)
+        assert service.create(draft, ada).button is None
+        assert service.create(replace(draft, template_id=0), ada).button is None
+
+    def test_the_message_is_quoted(self, request_todo):
+        text = "> Ajoutez le système Mausritter"
+        assert todo_message(request_todo)["embeds"][0]["description"].startswith(text)
+
+    def test_the_pictures_are_copied_then_dropped(self, service, system, ada, db_session):
+        sent = tuple({"name": f"{n}.png", "url": f"https://a.fr/{n}"} for n in range(6))
+        origin = TodoOrigin("20", "900000000000000032", "Loup", "Un système", sent)
+        draft = TodoDraft("x", steps=tuple(system.steps), origin=origin, template_id=system.id)
+        todo = service.create(draft, ada)
+        assert len(todo.pictures) == 4
+
+        png = BytesIO()
+        Image.new("RGB", (800, 400)).save(png, "PNG")
+        found = [Picture("a.png", png.getvalue(), "image/png"), None]
+        found += [Picture("b.png", b"not a picture", "image/png")] * 2
+        with patch("core.services.discord_outbox.download_picture", side_effect=found):
+            service.outbox.drain()
+
+        (kept,) = service.pictures(todo.id)
+        assert kept.content == png.getvalue()
+        assert Image.open(BytesIO(kept.preview)).size == (320, 160)
+        service.finish(todo.id, ada, TodoEnding(force=True))
+        assert db_session.query(TodoPicture).filter_by(todo_id=todo.id).count() == 0
+
+    def test_told_once_that_its_system_exists(self, service, request_todo, ada, db_session):
+        assert asked_system(request_todo) == {"name": "Mausritter", "reference_url": None}
+        (button,) = todo_message(request_todo)["components"][1]["components"]
+        assert button["url"].endswith(f"/admin/systems/new?tache={request_todo.id}")
+
+        system = db_session.query(System).first()
+        todo = service.system_created(request_todo.id, ada, system.id)
+
+        assert [step.done for step in todo.steps] == [False, True]
+        assert todo.links[-1] == {"kind": "system", "url": f"/admin/systems/{system.id}/edit"}
+        assert _actions(todo) == ["created", "system_created", "step_checked"]
+        assert (asked_system(todo), len(todo_message(todo)["components"])) == (None, 1)
+        with pytest.raises(TodoStateError) as error:
+            service.system_created(todo.id, ada, system.id)
+        assert _code(error) == "TODO_NO_SYSTEM"
+        with pytest.raises(NotFoundError):
+            service.system_created(todo.id, ada, 0)
+
+
 class TestPrune:
     def test_a_year_after_its_end_a_task_is_only_counted(self, service, db_session, ada, bob):
         db_session.query(TodoRecap).delete()
         old = now_utc() - timedelta(days=366)
         for title, admin in (("a", ada), ("b", ada), ("c", bob)):
-            todo = service.finish(service.create(TodoDraft(title, "d", steps=()), ada).id, admin)
+            todo = service.finish(service.create(TodoDraft(title), ada).id, admin)
             service.comment(todo.id, ada, "Vu")
             todo.done_at = old
         recent = service.finish(service.create(TodoDraft("récente"), ada).id, ada)

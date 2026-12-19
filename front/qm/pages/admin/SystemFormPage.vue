@@ -1,5 +1,12 @@
 <script setup lang="ts">
-/** Create or edit a system (`/admin/systems/new`, `/admin/systems/<id>/edit`, `system.manage`). */
+/**
+ * Create or edit a system (`/admin/systems/new`, `/admin/systems/<id>/edit`, `system.manage`).
+ * `?tache=<id>`: the admins' task asking for it, whose request fills the form, its pictures offered
+ * as the icon; once created, the task is told, and shown.
+ */
+import { ref } from "vue";
+import { useRoute } from "vue-router";
+
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import SkeletonForm from "@shared/components/SkeletonForm.vue";
@@ -11,7 +18,38 @@ import MediaPicker from "../../components/admin/MediaPicker.vue";
 
 const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const HINT = "font-normal text-xs text-base-content/70";
-const LIST = "/admin/systems/";
+const todoId = Number(useRoute().query.tache) || null;
+const LIST = todoId ? `/admin/todo/?tache=${todoId}` : "/admin/systems/";
+
+/** The pictures of the message; `kept`: those already in the media library. */
+const pictures = ref<{ id: number; name: string; preview: string }[]>([]);
+const kept = new Map<number, number>();
+
+/** What the task's request tells of the system; nothing when it can't be read. */
+async function proposed() {
+  if (!todoId) return {};
+  const [asked, found] = await Promise.all([
+    apiGet("/todos/{todoId}/", { todoId }).then((todo) => todo.asked_system, () => null),
+    apiGet("/todos/{todoId}/pictures/", { todoId }).catch(() => []),
+  ]);
+  pictures.value = found;
+  return { name: asked?.name ?? "", referenceUrl: asked?.reference_url ?? "", picture: found[0]?.id ?? null };
+}
+
+/** Put the chosen picture in the media library, once even if the system is then refused. */
+async function keepPicture(pictureId: number): Promise<number> {
+  const known = kept.get(pictureId);
+  if (known) return known;
+  const { media_id } = await apiSend("post", "/todos/{todoId}/pictures/{pictureId}/media/", { todoId: todoId!, pictureId });
+  kept.set(pictureId, media_id);
+  return media_id;
+}
+
+async function create(body: Schemas["SystemWrite"]): Promise<void> {
+  const system = await apiSend("post", "/systems/", {}, body);
+  // The system exists: a task finished meanwhile is no reason to fail.
+  if (todoId) await apiSend("post", "/todos/{todoId}/system/", { todoId }, { system_id: system.id }).catch(() => undefined);
+}
 
 function toForm(system: Schemas["System"] | null) {
   return {
@@ -20,22 +58,24 @@ function toForm(system: Schemas["System"] | null) {
     iconMediaId: system?.icon_media_id ?? null,
     description: system?.description ?? "",
     referenceUrl: system?.reference_url ?? "",
+    picture: null as number | null,
   };
 }
 
 const { id, row, form, busy, error, submit } = useAdminForm({
   load: (systemId) => apiGet("/systems/{id}/", { id: systemId }),
   toForm,
-  save: (systemId, values: ReturnType<typeof toForm>) => {
+  proposed,
+  save: async (systemId, values: ReturnType<typeof toForm>) => {
     const body = {
       name: values.name.trim(),
-      icon: values.icon.trim() || null,
-      icon_media_id: values.iconMediaId,
+      icon: values.picture === null ? values.icon.trim() || null : null,
+      icon_media_id: values.picture === null ? values.iconMediaId : await keepPicture(values.picture),
       description: values.description.trim() || null,
       reference_url: values.referenceUrl.trim() || null,
     };
     return systemId === null
-      ? apiSend("post", "/systems/", {}, body)
+      ? create(body)
       : apiSend("patch", "/systems/{id}/", { id: systemId }, body);
   },
   list: LIST,
@@ -43,6 +83,7 @@ const { id, row, form, busy, error, submit } = useAdminForm({
   errors: {
     name: "Ce nom de système existe déjà.",
     reference_url: "Le lien de référence doit être une URL http(s) absolue.",
+    file: "Cette image ne peut pas servir d'icône : choisissez-en une autre, ou aucune.",
     icon_media_id: "L'icône doit être une image de la médiathèque.",
   },
 });
@@ -69,11 +110,28 @@ const { id, row, form, busy, error, submit } = useAdminForm({
           autocomplete="off"
         />
       </div>
-      <div class="flex flex-col gap-1">
+      <fieldset v-if="pictures.length">
+        <legend :class="LABEL">Icône</legend>
+        <div class="flex flex-wrap gap-3">
+          <label v-for="(picture, index) in pictures" :key="picture.id" class="flex flex-col items-center gap-1 cursor-pointer">
+            <img :src="picture.preview" alt="" class="w-24 h-24 object-contain rounded border border-base-300" />
+            <span class="flex items-center gap-2 text-sm">
+              <input v-model="form.picture" type="radio" name="picture" class="radio radio-sm" :value="picture.id" />
+              Image {{ index + 1 }} du message
+            </span>
+          </label>
+        </div>
+        <label class="flex items-center gap-2 py-2 text-sm cursor-pointer">
+          <input v-model="form.picture" type="radio" name="picture" class="radio radio-sm" :value="null" />
+          Une autre image, ou aucune
+        </label>
+      </fieldset>
+      <div v-if="form.picture === null" class="flex flex-col gap-1">
         <label for="icon" :class="LABEL">Icône <span :class="HINT">(chemin ou URL, optionnel)</span></label>
         <input id="icon" v-model="form.icon" type="text" class="input input-bordered w-full" />
       </div>
       <MediaPicker
+        v-if="form.picture === null"
         id="icon_media_id"
         v-model="form.iconMediaId"
         label="Icône depuis la médiathèque"

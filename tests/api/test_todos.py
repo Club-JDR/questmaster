@@ -1,16 +1,23 @@
 """The admins' todo endpoints: /todos/…"""
 
+from base64 import b64decode
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 
-from core.models import Todo, TodoReplySetting
+from config.settings import Settings
+from core.models import Media, System, Todo, TodoPicture, TodoReplySetting
 from core.services.todo import TodoDraft, TodoOrigin, TodoService
 from core.utils.todo_message import today
 from tests.api.conftest import make_jwt_token
 from tests.constants import TEST_ADMIN_USER_ID, TEST_GM_USER_ID
 
 TODOS = "/api/v1/todos/"
+PNG = b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJg"
+    "gg=="
+)
 
 
 @pytest.fixture
@@ -31,7 +38,7 @@ def api(admin_api, db_session):
 @pytest.fixture
 def todo(api):
     due = (today() + timedelta(days=2)).isoformat()
-    body = {"title": "Archiver", "body": "Les salons", "due_on": due, "steps": ["Lister"]}
+    body = {"title": "Archiver les salons", "due_on": due, "steps": ["Lister"]}
     return api("POST", expected=201, json=body)
 
 
@@ -51,6 +58,9 @@ def todo(api):
         ("POST", "1/reopen/"),
         ("POST", "1/comments/"),
         ("POST", "1/steps/"),
+        ("POST", "1/system/"),
+        ("GET", "1/pictures/"),
+        ("POST", "1/pictures/1/media/"),
         ("PATCH", "1/steps/1/"),
         ("DELETE", "1/steps/1/"),
     ],
@@ -94,14 +104,44 @@ def test_created_then_listed(api, todo):
     }
 
 
+def test_told_that_its_system_exists(api, todo, db_session):
+    db_session.get(Todo, todo["id"]).button = {
+        "label": "Créer",
+        "url": "/admin/systems/new?tache={tache}",
+    }
+    path = f"{todo['id']}/"
+    asked = api("GET", path)
+    assert asked["button"] == {"label": "Créer", "url": f"/admin/systems/new?tache={todo['id']}"}
+    assert asked["asked_system"] == {"name": None, "reference_url": None}
+    system = db_session.query(System).first()
+    told = api("POST", f"{path}system/", json={"system_id": system.id})
+    assert (told["button"], told["asked_system"]) == (None, None)
+    assert api("POST", f"{path}system/", 409, json={"system_id": system.id})["code"] == (
+        "TODO_NO_SYSTEM"
+    )
+
+
+def test_its_pictures(api, todo, db_session, tmp_path):
+    saved = db_session.get(Todo, todo["id"])
+    saved.pictures = [
+        TodoPicture(name="a.png", url="https://a.fr", content=PNG, preview=b"x"),
+        TodoPicture(name="b.png", url="https://b.fr"),  # not copied yet
+    ]
+    db_session.flush()
+    (picture,) = api("GET", f"{todo['id']}/pictures/")
+    assert (picture["name"], picture["preview"]) == ("a.png", "data:image/webp;base64,eA==")
+    with patch.object(Settings, "MEDIA_ROOT", str(tmp_path)):
+        kept = api("POST", f"{todo['id']}/pictures/{picture['id']}/media/", 201)
+        api("POST", f"{todo['id']}/pictures/0/media/", 404)
+    media = db_session.get(Media, kept["media_id"])
+    assert (media.original_name, media.is_decorative) == ("a.png", True)
+    assert (tmp_path / media.path).exists()
+
+
 def test_its_life(api, todo):
     path = f"{todo['id']}/"
     changed = api("PATCH", path, json={"due_on": None})
-    assert (changed["due_on"], changed["title"], changed["body"]) == (
-        None,
-        "Archiver",
-        "Les salons",
-    )
+    assert (changed["due_on"], changed["title"]) == (None, "Archiver les salons")
     assert api("POST", f"{path}take/")["status"] == "taken"
     assert api("POST", f"{path}release/")["status"] == "unassigned"
     commented = api("POST", f"{path}comments/", 201, json={"message": "Vu"})
