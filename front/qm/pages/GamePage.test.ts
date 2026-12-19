@@ -568,6 +568,48 @@ describe("GamePage", () => {
     expect(toggle?.attributes("disabled")).toBeUndefined();
   });
 
+  it("pauses a campaign until a day, then resumes it", async () => {
+    login({ id: GM.id, is_gm: true });
+    const { wrapper } = await mountAt();
+    expect(wrapper.find("#pauseBanner").exists()).toBe(false);
+
+    await wrapper.get("#pauseButton").trigger("click");
+    await wrapper.get('input[type="date"]').setValue("2031-12-20");
+    current = gamePage({ paused_at: "2031-12-06T10:00:00+00:00", paused_until: "2031-12-20" });
+    await wrapper.get('input[type="date"]').element.closest("form")?.requestSubmit();
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenCalledWith(
+      "post",
+      "/games/{slug}/pause/",
+      { slug: "la-nuit" },
+      { until: "2031-12-20" },
+    );
+    const banner = wrapper.get("#pauseBanner");
+    expect(banner.text()).toContain("Campagne en pause jusqu'au 20 décembre 2031");
+    expect(wrapper.find("#pauseButton").exists()).toBe(false);
+    expect(wrapper.text()).not.toContain("pensez à planifier");
+
+    current = gamePage();
+    await button(wrapper, "Reprendre").trigger("click");
+    await flushPromises();
+    expect(apiSend).toHaveBeenLastCalledWith("post", "/games/{slug}/resume/", { slug: "la-nuit" });
+    expect(wrapper.find("#pauseBanner").exists()).toBe(false);
+  });
+
+  it("tells a visitor about the pause, without its buttons, and pauses no one-shot", async () => {
+    current = gamePage({ paused_at: "2031-12-06T10:00:00+00:00", paused_until: null });
+    const visitor = await mountAt();
+    expect(visitor.wrapper.get("#pauseBanner").text()).toBe("Campagne en pause.");
+    expect(visitor.wrapper.find("#pauseBanner button").exists()).toBe(false);
+    visitor.wrapper.unmount();
+
+    login({ id: GM.id, is_gm: true });
+    current = gamePage({ type: "oneshot" });
+    const { wrapper } = await mountAt();
+    expect(wrapper.find("#pauseButton").exists()).toBe(false);
+  });
+
   it("offers the campaign's players after branching a one-shot", async () => {
     login({ id: GM.id, is_gm: true });
     pages["la-campagne"] = gamePage({ slug: "la-campagne", players: [PLAYER, GM] });

@@ -255,6 +255,23 @@ def send_session_reminders(app):
         app.logger.info(f"[Scheduler] Queued {queued} session reminder(s)")
 
 
+def resume_paused_games(app):
+    """Resume the campaigns whose pause ends today (from 9 a.m. in Paris).
+
+    Args:
+        app: Flask application instance for context.
+    """
+    from core.services.game_pause import GamePauseService
+
+    with app.app_context():
+        try:
+            resumed = GamePauseService().resume_due()
+            if resumed:
+                app.logger.info(f"[Scheduler] Resumed {resumed} paused campaign(s)")
+        except Exception as e:
+            app.logger.warning(f"[Scheduler] Paused campaigns not resumed: {e}")
+
+
 def drain_discord_outbox(app):
     """Execute the pending Discord outbox tasks that are due.
 
@@ -500,6 +517,7 @@ def _add_frequent_jobs(scheduler: BackgroundScheduler, app) -> None:
         ),
         (refresh_user_profiles, {"minutes": FREQUENCY}),
         (refresh_missing_profiles, {"seconds": MISSING_PROFILE_REFRESH_SECONDS}),
+        (resume_paused_games, {"minutes": SESSION_REMINDER_CHECK_FREQUENCY}),
         (send_session_reminders, {"minutes": SESSION_REMINDER_CHECK_FREQUENCY}),
         (flush_redirect_hits, {"minutes": REDIRECT_HITS_FLUSH_MINUTES}),
         (sync_membership_payments, {"hours": 1}),

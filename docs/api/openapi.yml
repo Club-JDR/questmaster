@@ -347,6 +347,15 @@ components:
           description: Discord player role id (role mode only)
         trophies_awarded:
           type: boolean
+        paused_at:
+          type: [string, "null"]
+          format: date-time
+          description: Since when the campaign is paused (no reminders); null when it is not
+        paused_until:
+          type: [string, "null"]
+          format: date
+          description: >-
+            The day a paused campaign resumes by itself (9 a.m. in Paris); null without one
         player_ids:
           type: array
           description: Only in list responses (detail responses embed `players`)
@@ -383,6 +392,8 @@ components:
         msg_id: "1180000000000000002"
         role: null
         trophies_awarded: false
+        paused_at: null
+        paused_until: null
         player_ids: ["234567890123456789"]
 
     GameCard:
@@ -446,6 +457,8 @@ components:
         msg_id: "1180000000000000002"
         role: null
         trophies_awarded: false
+        paused_at: null
+        paused_until: null
         player_ids: ["234567890123456789"]
         gm: {id: "123456789012345678", name: Notsag, avatar: /static/img/avatar.webp}
         system: {id: 3, name: L'Appel de Cthulhu, icon: null}
@@ -827,6 +840,8 @@ components:
         msg_id: "1180000000000000002"
         role: null
         trophies_awarded: false
+        paused_at: null
+        paused_until: null
         player_ids: ["234567890123456789"]
         gm: {id: "123456789012345678", name: Notsag, avatar: /static/img/avatar.webp}
         system: {id: 3, name: L'Appel de Cthulhu, icon: null}
@@ -5820,6 +5835,54 @@ paths:
           $ref: "#/components/responses/GameDetail"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /games/{slug}/pause/:
+    post:
+      summary: Pause a campaign (GM of the game or admin)
+      description: >-
+        No session reminder goes out while it is paused, and its channel is told so, with a
+        button to resume it. `until` is the day it resumes by itself (9 a.m. in Paris); without
+        it, the pause lasts until `POST /games/{slug}/resume/`. On a paused campaign, changes
+        that day. `INVALID_STATUS` for a draft or an archived game, `NOT_A_CAMPAIGN` for a
+        one-shot, `INVALID_PAUSE_DATE` for a day that is not to come.
+      tags: [Lifecycle]
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                until:
+                  type: [string, "null"]
+                  format: date
+              example: {until: "2027-01-10"}
+      responses:
+        "200":
+          $ref: "#/components/responses/GameDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /games/{slug}/resume/:
+    post:
+      summary: Resume a paused campaign (GM of the game or admin)
+      description: Its channel is told so. No-op when it is not paused.
+      tags: [Lifecycle]
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+      responses:
+        "200":
+          $ref: "#/components/responses/GameDetail"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":

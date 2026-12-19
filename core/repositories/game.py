@@ -1,6 +1,6 @@
 """Game repository for data access."""
 
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Optional
 
 from sqlalchemy import (
@@ -851,3 +851,20 @@ class GameRepository(BaseRepository[Game]):
         query = query.order_by(status_order, is_future, time_distance)
 
         return paginate_query(query, page, per_page)
+
+    def find_pause_ended_slugs(self, today: date) -> list[str]:
+        """Find the paused games whose return day has come.
+
+        Args:
+            today: The current day in Paris, inclusive.
+
+        Returns:
+            Their slugs, the earliest return day first.
+        """
+        rows = (
+            self.session.query(Game.slug)
+            .filter(Game.paused_at.isnot(None), Game.paused_until <= today)
+            .order_by(Game.paused_until, Game.id)
+            .all()
+        )
+        return [slug for (slug,) in rows]

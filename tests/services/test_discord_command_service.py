@@ -8,6 +8,7 @@ import pytest
 
 from config.constants import (
     DISCORD_MESSAGE_MAX_LENGTH,
+    DISCORD_RESUME_BUTTON_ID,
     INFRACTION_SEVERITY_NOTE,
     INFRACTION_SEVERITY_REMINDER,
     INFRACTION_SEVERITY_WARNING,
@@ -32,6 +33,7 @@ from core.services.discord_command import (
     MSG_NO_AGENDA,
     MSG_NO_BADGES,
     MSG_NO_INFRACTIONS,
+    MSG_NOT_A_CAMPAIGN,
     MSG_NOT_A_GAME_CHANNEL,
     MSG_NOT_A_PLAYER,
     MSG_NOT_ADMIN,
@@ -39,13 +41,17 @@ from core.services.discord_command import (
     MSG_NOT_GM,
     MSG_NOT_OPEN,
     MSG_NOT_PARTICIPANT,
+    MSG_NOT_PAUSED,
     MSG_NOTIFICATION_NO_CHANNEL,
     MSG_NOTIFICATION_TOO_LONG,
+    MSG_PAUSE_DATE_PAST,
+    MSG_PAUSED,
     MSG_PLAYER_NOT_REGISTERED,
     MSG_PLAYER_REGISTERED,
     MSG_PLAYER_UNREGISTERED,
     MSG_PLAYERS_NOTIFIED,
     MSG_REGISTRATIONS_CLOSED,
+    MSG_RESUMED,
     MSG_SESSION_ADDED,
     MSG_SESSION_CONFLICT,
     MSG_SESSION_DELETED,
@@ -1126,3 +1132,74 @@ def test_a_command_is_the_caller_s_activity(db_session, mock_discord_lookups):
     service = DiscordCommandService()
     service._resolve_user({"member": {"user": {"id": caller.id, "username": "x"}}})
     assert caller.last_seen_at is not None
+
+
+class TestPauseCommands:
+    @pytest.fixture
+    def campaign(self, db_session, command_service, channel_game):
+        """The channel's game, a campaign, its GM calling."""
+        channel_game.type = "campaign"
+        db_session.flush()
+        _resolve_as(command_service, _make_user(channel_game.gm_id))
+        return channel_game
+
+    @staticmethod
+    def _button(channel_id):
+        payload = _payload("", channel_id)
+        payload["type"] = 3
+        payload["data"] = {"component_type": 2, "custom_id": DISCORD_RESUME_BUTTON_ID}
+        return payload
+
+    def test_pause_until_a_day(self, command_service, campaign):
+        payload = _payload("pause", campaign.channel, options=[_opt("jusquau", "10/01/2099")])
+
+        assert command_service._execute(payload) == MSG_PAUSED
+        assert str(campaign.paused_until) == "2099-01-10"
+        summary = command_service.handle_inline(_payload("info", campaign.channel))
+        assert "Campagne en pause jusqu'au 10/01/2099" in summary
+
+    def test_pause_without_a_day(self, command_service, campaign):
+        assert command_service._execute(_payload("pause", campaign.channel)) == MSG_PAUSED
+        assert campaign.paused_at is not None
+        assert campaign.paused_until is None
+
+    @pytest.mark.parametrize(
+        ("day", "reply"),
+        [("2099-01-10", MSG_BAD_DAY_FORMAT), ("10/01/2020", MSG_PAUSE_DATE_PAST)],
+    )
+    def test_pause_refuses_the_day(self, command_service, campaign, day, reply):
+        payload = _payload("pause", campaign.channel, options=[_opt("jusquau", day)])
+
+        assert command_service._execute(payload) == reply
+        assert campaign.paused_at is None
+
+    def test_pause_refuses_a_oneshot(self, db_session, command_service, campaign):
+        campaign.type = "oneshot"
+        db_session.flush()
+
+        assert command_service._execute(_payload("pause", campaign.channel)) == MSG_NOT_A_CAMPAIGN
+
+    def test_reprendre(self, command_service, campaign):
+        command_service._execute(_payload("pause", campaign.channel))
+
+        assert command_service._execute(_payload("reprendre", campaign.channel)) == MSG_RESUMED
+        assert campaign.paused_at is None
+        assert command_service._execute(_payload("reprendre", campaign.channel)) == MSG_NOT_PAUSED
+
+    def test_the_button_resumes(self, command_service, campaign):
+        command_service._execute(_payload("pause", campaign.channel))
+
+        assert command_service._execute(self._button(campaign.channel)) == MSG_RESUMED
+        assert campaign.paused_at is None
+
+    def test_a_player_may_neither_pause_nor_resume(self, command_service, campaign):
+        command_service._execute(_payload("pause", campaign.channel))
+        _resolve_as(command_service, _make_user("999999999999999999"))
+
+        for payload in (
+            _payload("pause", campaign.channel),
+            _payload("reprendre", campaign.channel),
+            self._button(campaign.channel),
+        ):
+            assert command_service._execute(payload) == MSG_NOT_GM
+        assert campaign.paused_at is not None

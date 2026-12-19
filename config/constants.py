@@ -204,6 +204,10 @@ EVENT_ACTIONS = (
     EVENT_ACTION_ALERT,
 )
 
+# A paused campaign resumes by itself on its return day, from this hour in Paris (its
+# players are mentioned: not at midnight).
+PAUSE_END_HOUR = 9
+
 # Discord
 DISCORD_API_BASE_URL = "https://discord.com/api/v10"
 # The E2E stack's fake Discord (e2e/fake_discord/). Only honored with QM_E2E=1, so a
@@ -291,6 +295,8 @@ DISCORD_BUTTON_STYLE_SECONDARY = 2
 DISCORD_BUTTON_STYLE_SUCCESS = 3
 DISCORD_BUTTON_STYLE_LINK = 5  # Button style: link (opens a URL, no interaction).
 DISCORD_EMBED_DESCRIPTION_MAX = 4096  # Discord cap: characters in an embed's description.
+# ``custom_id`` of the button ending a campaign's pause, under its message.
+DISCORD_RESUME_BUTTON_ID = "game:resume"
 DISCORD_MAX_BUTTONS_PER_ROW = 5  # Discord cap: buttons per action row.
 DISCORD_BUTTON_LABEL_MAX = 80  # Discord cap: characters in a button label.
 DISCORD_EMBED_LIMIT = 10  # Discord cap: embeds per message.

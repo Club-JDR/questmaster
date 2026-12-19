@@ -135,6 +135,23 @@ class TestCommandDispatch:
         assert data["data"]["content"] == MSG_NOT_ADMIN
         dispatch.assert_not_called()
 
+    def test_the_resume_button_defers_and_dispatches_async(self, client, signing_key):
+        payload = {"type": 3, "token": "tok", "data": {"custom_id": "game:resume"}}
+
+        with patch("qm.discord_interactions.command_service.dispatch_async") as dispatch:
+            data = _post_signed(client, signing_key, payload).get_json()
+
+        assert data == {"type": 5, "data": {"flags": 64}}
+        dispatch.assert_called_once()
+
+    def test_an_unknown_button_runs_nothing(self, client, signing_key):
+        payload = {"type": 3, "token": "tok", "data": {"custom_id": "other"}}
+
+        with patch("qm.discord_interactions.command_service.dispatch_async") as dispatch:
+            _post_signed(client, signing_key, payload)
+
+        dispatch.assert_not_called()
+
     def test_unknown_interaction_type_returns_pong(self, client, signing_key):
         response = _post_signed(client, signing_key, {"type": 99})
         assert response.status_code == 200

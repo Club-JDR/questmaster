@@ -27,6 +27,7 @@ from qm.scheduler import (
     refresh_missing_profiles,
     refresh_user_profiles,
     remind_todos,
+    resume_paused_games,
     send_session_reminders,
     start_scheduler,
     sync_membership_payments,
@@ -374,7 +375,7 @@ class TestStartScheduler:
         assert jobs["drain_discord_outbox"]["executor"] == "outbox"
         assert jobs["deliver_gratitude_letters"]["minutes"] == 5
         assert jobs["drain_discord_outbox"]["seconds"] == OUTBOX_DRAIN_FREQUENCY_SECONDS
-        assert {"prune_discord_tasks", "prune_todos"} <= set(jobs)
+        assert {"prune_discord_tasks", "prune_todos", "resume_paused_games"} <= set(jobs)
         assert jobs["purge_inactive_members"]["hours"] == 24
         assert jobs["refresh_missing_profiles"]["seconds"] == MISSING_PROFILE_REFRESH_SECONDS
         assert jobs["reconcile_game_access"]["hours"] == 24
@@ -464,6 +465,13 @@ SERVICE_JOBS = [
         "Queued 2 todo reminder(s)",
     ),
     (prune_todos, "core.services.todo.TodoService", "prune", 3, "Pruned 3 finished todo(s)"),
+    (
+        resume_paused_games,
+        "core.services.game_pause.GamePauseService",
+        "resume_due",
+        1,
+        "Resumed 1 paused campaign(s)",
+    ),
 ]
 
 
@@ -500,6 +508,7 @@ class TestServiceJobs:
             (deliver_gratitude_letters, "core.services.gratitude.GratitudeService", "deliver_due"),
             (remind_todos, "core.services.todo.TodoService", "remind_due"),
             (prune_todos, "core.services.todo.TodoService", "prune"),
+            (resume_paused_games, "core.services.game_pause.GamePauseService", "resume_due"),
         ],
     )
     def test_nothing_done_logs_nothing(self, test_app, job, service, method):

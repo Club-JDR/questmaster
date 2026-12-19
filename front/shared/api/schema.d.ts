@@ -832,6 +832,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/games/{slug}/pause/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause a campaign (GM of the game or admin)
+         * @description No session reminder goes out while it is paused, and its channel is told so, with a button to resume it. `until` is the day it resumes by itself (9 a.m. in Paris); without it, the pause lasts until `POST /games/{slug}/resume/`. On a paused campaign, changes that day. `INVALID_STATUS` for a draft or an archived game, `NOT_A_CAMPAIGN` for a one-shot, `INVALID_PAUSE_DATE` for a day that is not to come.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: components["parameters"]["Slug"];
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        until?: string | null;
+                    };
+                };
+            };
+            responses: {
+                200: components["responses"]["GameDetail"];
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/games/{slug}/resume/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume a paused campaign (GM of the game or admin)
+         * @description Its channel is told so. No-op when it is not paused.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: components["parameters"]["Slug"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["GameDetail"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/games/{slug}/archive/": {
         parameters: {
             query?: never;
@@ -8955,6 +9033,8 @@ export interface components {
          *       "msg_id": "1180000000000000002",
          *       "role": null,
          *       "trophies_awarded": false,
+         *       "paused_at": null,
+         *       "paused_until": null,
          *       "player_ids": [
          *         "234567890123456789"
          *       ]
@@ -9013,6 +9093,16 @@ export interface components {
             /** @description Discord player role id (role mode only) */
             role?: string | null;
             trophies_awarded?: boolean;
+            /**
+             * Format: date-time
+             * @description Since when the campaign is paused (no reminders); null when it is not
+             */
+            paused_at?: string | null;
+            /**
+             * Format: date
+             * @description The day a paused campaign resumes by itself (9 a.m. in Paris); null without one
+             */
+            paused_until?: string | null;
             /** @description Only in list responses (detail responses embed `players`) */
             player_ids?: string[];
         };
@@ -9057,6 +9147,8 @@ export interface components {
          *       "msg_id": "1180000000000000002",
          *       "role": null,
          *       "trophies_awarded": false,
+         *       "paused_at": null,
+         *       "paused_until": null,
          *       "player_ids": [
          *         "234567890123456789"
          *       ],
@@ -9303,6 +9395,8 @@ export interface components {
          *       "msg_id": "1180000000000000002",
          *       "role": null,
          *       "trophies_awarded": false,
+         *       "paused_at": null,
+         *       "paused_until": null,
          *       "player_ids": [
          *         "234567890123456789"
          *       ],

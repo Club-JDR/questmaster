@@ -53,7 +53,13 @@ from core.models.discord_task import FAILED_TASKS_ALERT_TASK, SETUP_GAME_RESOURC
 from core.repositories.base import Pagination
 from core.repositories.discord_task import DiscordTaskRepository
 from core.repositories.list_filters import DiscordTaskFilters
-from core.utils.game_embeds import EmbedDetails
+from core.utils.discord_components import build_resume_button_rows
+from core.utils.game_embeds import (
+    EmbedDetails,
+    build_pause_embed,
+    build_pause_over_embed,
+    build_resume_embed,
+)
 from core.utils.timezone import now_utc
 from core.utils.todo_message import (
     reminder_text,
@@ -191,6 +197,51 @@ def _send_game_embed(discord: DiscordService, payload: dict) -> None:
     else:
         discord.send_game_embed(game, embed_type=embed_type)
     logger.info(f"'{embed_type}' embed sent for game {game.id}")
+
+
+def _announce_game_pause(discord: DiscordService, payload: dict) -> None:
+    """Tell a game's channel that the campaign is paused, with the button to resume it.
+
+    A new message replaces the previous one (the return day changed): an edit far up the
+    channel would go unseen, and only one button is left.
+    """
+    game = _load_game(payload)
+    if game is None:
+        return
+    if game.paused_at is None or not game.channel:
+        logger.info(f"Game {game.id} is not paused or has no channel; no pause message")
+        return
+    if game.pause_msg_id:
+        _ignore_missing(discord.delete_message, game.pause_msg_id, game.channel)
+    message = discord.send_embed(
+        build_pause_embed(game), game.channel, components=build_resume_button_rows()
+    )
+    game.pause_msg_id = message["id"]
+    logger.info(f"Pause of game {game.id} announced in channel {game.channel}")
+
+
+def _close_pause_message(discord: DiscordService, message_id: str, channel_id: str) -> None:
+    """Edit a pause's message once it is over, its button gone, unless someone deleted it."""
+    try:
+        discord.edit_embed(message_id, build_pause_over_embed(), channel_id, components=[])
+    except DiscordAPIError as e:
+        if e.status_code != 404:
+            raise
+        logger.info(f"Pause message {message_id}: already gone")
+
+
+def _announce_game_resume(discord: DiscordService, payload: dict) -> None:
+    """Take the button off the pause's message, then tell the channel the campaign resumes."""
+    game = _load_game(payload)
+    if game is None or not game.channel:
+        return
+    if payload.get("message_id"):
+        _close_pause_message(discord, payload["message_id"], game.channel)
+    if game.paused_at is not None:
+        logger.info(f"Game {game.id} is paused again; resumption not announced")
+        return
+    discord.send_embed(build_resume_embed(game), game.channel)
+    logger.info(f"Resumption of game {game.id} announced in channel {game.channel}")
 
 
 def _sync_game_type(discord: DiscordService, payload: dict) -> None:
@@ -662,6 +713,8 @@ TASK_REGISTRY: dict[str, Callable[..., None]] = {
     "grant_game_access": _grant_game_access,
     "revoke_game_access": _revoke_game_access,
     "game_embed": _send_game_embed,
+    "announce_game_pause": _announce_game_pause,
+    "announce_game_resume": _announce_game_resume,
     "sync_game_type": _sync_game_type,
     "rename_game_resources": _rename_game_resources,
     "delete_game_channel": _delete_game_channel,

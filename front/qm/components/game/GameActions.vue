@@ -38,6 +38,8 @@ const emit = defineEmits<{
   unfollow: [];
   alert: [];
   notify: [];
+  pause: [];
+  resume: [];
   archive: [];
   retrySetup: [];
 }>();
@@ -53,6 +55,7 @@ const participant = computed(() => props.canManage || props.isPlayer);
 const running = computed(() => status.value !== "archived" && status.value !== "draft");
 const sync = computed(() => props.game.discord_sync);
 const branchable = computed(() => props.game.type === "campaign" && running.value);
+const pausable = computed(() => props.game.type === "campaign" && running.value);
 const base = computed(() => `/annonces/${props.game.slug}`);
 
 // The sign-up button waits a few seconds: "read the announcement first".
@@ -223,6 +226,16 @@ function fold(): void {
         <li v-if="running && game.channel">
           <button id="notifyButton" type="button" :class="ITEM" :disabled="busy" @click="emit('notify')">
             <i class="ph ph-megaphone" aria-hidden="true"></i> Notifier les joueur·euses
+          </button>
+        </li>
+        <li v-if="game.paused_at">
+          <button id="resumeButton" type="button" :class="ITEM" :disabled="busy" @click="emit('resume')">
+            <i class="ph ph-play-circle" aria-hidden="true"></i> Reprendre la campagne
+          </button>
+        </li>
+        <li v-else-if="pausable">
+          <button id="pauseButton" type="button" :class="ITEM" :disabled="busy" @click="emit('pause')">
+            <i class="ph ph-pause-circle" aria-hidden="true"></i> Mettre en pause
           </button>
         </li>
         <li v-if="branchable">

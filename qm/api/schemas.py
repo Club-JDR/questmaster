@@ -123,6 +123,17 @@ class ArchiveSchema(Schema):
     award_trophies = fields.Boolean(load_default=True)
 
 
+class PauseSchema(Schema):
+    """Options of ``POST /games/<slug>/pause/``."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    until = fields.Date(load_default=None, allow_none=True)
+
+
 class GameMessageSchema(Schema):
     """Body of ``POST /games/<slug>/alert/`` and ``/notify/``: a free-text message.
 
@@ -994,6 +1005,7 @@ media_description_schema = MediaDescriptionSchema()
 session_schema = SessionSchema()
 publish_schema = PublishSchema()
 archive_schema = ArchiveSchema()
+pause_schema = PauseSchema()
 game_message_schema = GameMessageSchema()
 alert_schema = AlertSchema()
 carry_over_schema = CarryOverSchema()

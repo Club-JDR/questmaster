@@ -28,7 +28,7 @@ Entry points at the repository root: `wsgi_qm.py` (gunicorn, the `back` containe
 | `auth.py` | `/auth/` | Discord login and callback, refresh, logout, admin view-as; the auth decorators |
 | `games.py` | `/games/` | Game list, search, read and CRUD, the form's starting values |
 | `game_page.py` | `/games/<slug>/page/`, `alert/`, `notify/` | The game page's public read model, the report, the GM's notification, the roster carry-over |
-| `lifecycle.py` | `/games/<slug>/publish/`… | Publish, close, reopen, archive, retry a failed Discord setup, trophy corrections |
+| `lifecycle.py` | `/games/<slug>/publish/`… | Publish, close, reopen, pause and resume a campaign, archive, retry a failed Discord setup, trophy corrections |
 | `registrations.py` | `/games/<slug>/register/`… | Sign up, leave, follow as a spectator, manage the roster |
 | `sessions.py` | `/games/<slug>/sessions/` | Session writes |
 | `dashboard.py` | `/dashboard/open-games/`, `/users/me/dashboard/` | The landing page |
@@ -96,7 +96,8 @@ own, so a slow job never delays it. Each job calls a service.
 | `drain_discord_outbox` | 5 s | Runs the due [Discord outbox](overview.md#the-discord-outbox) tasks |
 | `refresh_missing_profiles` | 60 s | Refreshes the Discord profiles a request found missing from Redis |
 | `refresh_user_profiles` | 5 min | Refreshes a random batch of active members' profiles |
-| `send_session_reminders` | 15 min | Enqueues the reminder of sessions starting within 24 hours |
+| `resume_paused_games` | 15 min | From 9 a.m. in Paris, resumes the campaigns whose pause ends that day (`GamePauseService.resume_due`) |
+| `send_session_reminders` | 15 min | Enqueues the reminder of sessions starting within 24 hours, those of paused campaigns left out |
 | `monitor_role_count` | 12 h | Switches to direct channel permissions when the guild nears its role limit |
 | `check_inactive_users` | 24 h | Checks whether inactive members came back |
 | `monitor_category_capacity` | 24 h | Reconciles category sizes, creates a category when one is nearly full |

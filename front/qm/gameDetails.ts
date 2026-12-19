@@ -142,13 +142,22 @@ export function plannedSessions(length: string): { planned: number; openEnded: b
   return { planned: PLANNED[length] ?? 0, openEnded: OPEN_ENDED.has(length) };
 }
 
+/** The first day a paused campaign may resume by itself: tomorrow in Paris (`YYYY-MM-DD`). */
+export function firstReturnDay(now: Date = new Date()): string {
+  const day = new Date(`${toParisInput(now.toISOString()).slice(0, 10)}T12:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + 1);
+  return day.toISOString().slice(0, 10);
+}
+
 /**
- * The GM's reminder to schedule the next session of a running campaign.
+ * The GM's reminder to schedule the next session of a running campaign (none while paused).
  *
  * @returns The reminder, or null when nothing is missing.
  */
-export function sessionNudge(game: Pick<GamePage, "status" | "length" | "sessions">): string | null {
-  if (game.status === "archived" || game.status === "draft") return null;
+export function sessionNudge(
+  game: Pick<GamePage, "status" | "length" | "sessions" | "paused_at">,
+): string | null {
+  if (game.status === "archived" || game.status === "draft" || game.paused_at) return null;
   const count = game.sessions.length;
   const { planned, openEnded } = plannedSessions(game.length);
   if (count < 1) return null;
@@ -174,12 +183,13 @@ export function canPublish(
   );
 }
 
-/** Whether a running game's planned sessions are all scheduled and over. */
+/** Whether a running game's planned sessions are all scheduled and over (never while paused). */
 export function seemsFinished(
-  game: Pick<GamePage, "status" | "length" | "sessions">,
+  game: Pick<GamePage, "status" | "length" | "sessions" | "paused_at">,
   now: number = Date.now(),
 ): boolean {
   return (
+    !game.paused_at &&
     (game.status === "open" || game.status === "closed") &&
     game.sessions.length > 0 &&
     sessionNudge(game) === null &&
@@ -377,6 +387,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   SETUP_RETRIES_EXHAUSTED: "Plus d'essai possible. Contactez un·e administrateur·rice.",
   TYPE_LOCKED: "L'événement spécial d'une annonce publiée ne peut plus changer.",
   INVALID_STATUS: "Le statut de l'annonce ne permet pas cette action.",
+  NOT_A_CAMPAIGN: "Seule une campagne peut être mise en pause.",
+  INVALID_PAUSE_DATE: "La date de reprise doit être dans le futur.",
   RATE_LIMITED: "Trop de messages en peu de temps. Réessayez dans quelques minutes.",
   INVALID_DURATION: "Durée illisible : écrivez par exemple 3h ou 2h30.",
   DISCORD_API_ERROR: "Discord n'a pas répondu. Réessayez dans un instant.",

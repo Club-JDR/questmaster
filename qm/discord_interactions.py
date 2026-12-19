@@ -3,8 +3,9 @@
 Discord signs each interaction with the application's Ed25519 key and POSTs
 it here. The signature is the authentication: no OAuth, JWT, or session is
 involved. Read-only commands answer inline; mutating commands return a
-deferred ack and follow up from a background thread. The buttons and forms of the
-admins' tasks answer inline, and so does « Ajouter à la todo » on a message.
+deferred ack and follow up from a background thread, and so does the button ending
+a campaign's pause. The buttons and forms of the admins' tasks answer inline, and so
+does « Ajouter à la todo » on a message.
 """
 
 from flask import Blueprint, current_app, jsonify, request
@@ -17,6 +18,7 @@ discord_bp = Blueprint("discord_interactions", __name__)
 # Discord interaction request/response type enums
 PING = 1
 APPLICATION_COMMAND = 2
+MESSAGE_COMPONENT = 3
 PONG = 1
 CHANNEL_MESSAGE = 4
 DEFERRED_CHANNEL_MESSAGE = 5
@@ -52,14 +54,20 @@ def _verify_signature() -> bool:
         return False
 
 
+def _defer(payload: dict):
+    """Run a command in the background; Discord shows its sender a waiting reply."""
+    command_service.dispatch_async(current_app._get_current_object(), payload)
+    return jsonify({"type": DEFERRED_CHANNEL_MESSAGE, "data": {"flags": EPHEMERAL}})
+
+
 @discord_bp.route("/discord/interactions", methods=["POST"])
 def interactions():
     """Receive and dispatch a Discord interaction.
 
     Returns:
         JSON interaction response: PONG for the handshake, an inline message
-        for read-only commands, a deferred ephemeral ack for mutating ones, or
-        what a task's button or form leads to.
+        for read-only commands, a deferred ephemeral ack for mutating ones and the
+        resume button, or what a task's button or form leads to.
     """
     if not _verify_signature():
         return "invalid request signature", 401
@@ -79,7 +87,9 @@ def interactions():
             return jsonify(
                 {"type": CHANNEL_MESSAGE, "data": {"content": content, "flags": EPHEMERAL}}
             )
-        command_service.dispatch_async(current_app._get_current_object(), payload)
-        return jsonify({"type": DEFERRED_CHANNEL_MESSAGE, "data": {"flags": EPHEMERAL}})
+        return _defer(payload)
+
+    if interaction_type == MESSAGE_COMPONENT and command_service.is_button(payload):
+        return _defer(payload)
 
     return jsonify({"type": PONG})

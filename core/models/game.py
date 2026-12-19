@@ -102,6 +102,12 @@ class Game(db.Model):
     open_to_viewers = db.Column(
         db.Boolean(), nullable=False, default=False, server_default="false"
     )
+    # A paused campaign (set: since when): no reminders, whatever its status.
+    paused_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    # The day it resumes by itself (None: until someone resumes it).
+    paused_until = db.Column(db.Date(), nullable=True)
+    # The channel's message telling the pause, with its button.
+    pause_msg_id = db.Column(db.String(), nullable=True)
 
     @orm.validates("classification")
     def validate_classification(self, key, value):
@@ -208,6 +214,8 @@ class Game(db.Model):
             "special_event_id": self.special_event_id,
             "trophies_awarded": self.trophies_awarded,
             "open_to_viewers": self.open_to_viewers,
+            "paused_at": self.paused_at.isoformat() if self.paused_at else None,
+            "paused_until": self.paused_until.isoformat() if self.paused_until else None,
         }
 
         if include_relationships:

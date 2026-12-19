@@ -193,6 +193,29 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
         Utile après une publication silencieuse : publie l'embed d'annonce de la partie du salon, une
         fois ses inscriptions ouvertes (<code>/ouvrir</code>). Un brouillon sans salon Discord se publie depuis le site.
       </DiscordCommand>
+
+      <DiscordCommand
+        name="pause"
+        args="[jusquau]"
+        summary="Met la campagne en pause."
+        audience="gm"
+        :examples="['/pause', '/pause jusquau: 31/01/2027']"
+      >
+        Plus aucun rappel de session n'est envoyé. Un message l'annonce dans le salon, avec un bouton
+        pour reprendre. Avec <code>jusquau</code>, la campagne reprend d'elle-même ce jour-là, à 9 h ;
+        relancez la commande pour changer la date. Les inscriptions et les sessions prévues ne
+        changent pas.
+      </DiscordCommand>
+
+      <DiscordCommand
+        name="reprendre"
+        summary="Reprend la campagne en pause."
+        audience="gm"
+        :examples="['/reprendre']"
+      >
+        Équivalent du bouton « Reprendre la campagne » du message de pause : les rappels de session
+        repartent et la reprise est annoncée dans le salon.
+      </DiscordCommand>
     </section>
 
     <section aria-labelledby="admins-heading" class="space-y-2">
