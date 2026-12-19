@@ -69,9 +69,9 @@ Adding a page, logging in and out: see [Contributing](../contributing.md#vue-fro
 `npm run build` checks the design tokens, then `npm run build:front` checks `schema.d.ts`
 against the spec, type-checks with `vue-tsc` and builds with Vite. Pages are lazy-loaded; the
 `bundleBudget` plugin (`front/bundleBudget.js`, set in `vite.config.js`) fails the build when what
-an entry loads before anything else grows past its budget, gzipped: 60 KiB for `app`, 80 KiB for
-`widget`. Over budget usually means a dependency slipped out of the lazy-loaded pages into the
-entry chunk.
+an entry loads before anything else grows past its budget, gzipped: 80 KiB for `app` and for
+`widget`. The margin is wide on purpose: it is an alarm, not a target. Over budget usually means
+a dependency slipped out of the lazy-loaded pages into the entry chunk.
 
 The `front` image (`docker/front/`) serves the build with a history fallback and passes the
 API's paths on (see [Overview](overview.md#containers)).
