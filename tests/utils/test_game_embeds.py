@@ -24,7 +24,6 @@ from core.utils.game_embeds import (
     _get_embed_color,
     _get_session_type,
     build_add_session_embed,
-    build_alert_embed,
     build_annonce_components,
     build_annonce_details_embed,
     build_annonce_embed,
@@ -633,64 +632,3 @@ class TestBuildRegisterEmbed:
         game = _make_game()
         embed, _ = build_register_embed(game, player="p")
         assert ":wave:" in embed["description"]
-
-
-# ---------------------------------------------------------------------------
-# build_alert_embed
-# ---------------------------------------------------------------------------
-
-
-class TestBuildAlertEmbed:
-    def test_returns_admin_channel(self, embed_app):
-        with embed_app.app_context():
-            game = _make_game()
-            _, channel_id = build_alert_embed(game, player="p", alert_message="msg")
-            assert channel_id == "test_admin_ch"
-
-    def test_embed_color_is_red(self, embed_app):
-        with embed_app.app_context():
-            game = _make_game()
-            embed, _ = build_alert_embed(game, player="p", alert_message="msg")
-            assert embed["color"] == EMBED_COLOR_RED
-
-    def test_description_contains_player_and_message(self, embed_app):
-        with embed_app.app_context():
-            game = _make_game()
-            embed, _ = build_alert_embed(game, player="player_99", alert_message="Bad behavior")
-            assert "<@player_99>" in embed["description"]
-            assert "Bad behavior" in embed["description"]
-
-    def test_reporter_role_sits_by_their_mention_not_in_a_field(self, embed_app):
-        with embed_app.app_context():
-            game = _make_game()
-            context = {"role": "Joueur·euse", "target_id": "t", "target_role": "MJ"}
-            embed, _ = build_alert_embed(
-                game, player="p", alert_message="msg", alert_context=context
-            )
-            assert "**Signalement de <@p> (Joueur·euse) :**" in embed["description"]
-            assert [f["name"] for f in embed["fields"]] == ["Personne concernée"]
-
-    def test_description_contains_channel_link(self, embed_app):
-        with embed_app.app_context():
-            game = _make_game(channel="game_ch_100")
-            embed, _ = build_alert_embed(game, player="p", alert_message="msg")
-            assert "<#game_ch_100>" in embed["description"]
-
-    def test_description_contains_game_url(self, embed_app):
-        with embed_app.app_context():
-            game = _make_game(slug="alert-game")
-            embed, _ = build_alert_embed(game, player="p", alert_message="msg")
-            assert f"{Settings.QUESTMASTER_BASE_URL}/annonces/alert-game" in embed["description"]
-
-
-def test_the_longest_alert_fits_an_embed(db_session):
-    from types import SimpleNamespace
-
-    from config.constants import ALERT_MESSAGE_MAX_LENGTH
-    from core.utils.game_embeds import build_alert_embed
-
-    game = SimpleNamespace(slug="s" * 255, channel="9" * 20)
-    embed, _ = build_alert_embed(
-        game, player="9" * 20, alert_message="x" * ALERT_MESSAGE_MAX_LENGTH
-    )
-    assert len(embed["description"]) <= 4096

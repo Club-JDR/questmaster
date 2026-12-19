@@ -2,7 +2,7 @@
 
 import logging
 from datetime import datetime, timedelta
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -13,6 +13,7 @@ from core.exceptions import (
     UnauthorizedError,
     ValidationError,
 )
+from core.models import Todo
 from core.services.kudos import KudosListing, KudosService
 from tests.factories import GameFactory, GameSessionFactory, UserFactory
 
@@ -29,9 +30,14 @@ def _played(db_session, gm, *players, start=PAST, status="open"):
     return game
 
 
+def _reported_by(db_session, member):
+    """The admins' task a member's report became."""
+    return db_session.query(Todo).filter_by(source="report", created_by_id=member.id).one()
+
+
 @pytest.fixture
 def service():
-    return KudosService(discord=MagicMock())
+    return KudosService()
 
 
 @pytest.fixture
@@ -141,28 +147,30 @@ class TestChanges:
         assert f"Kudos {kudos.id} rewritten by its giver; it read: 'Premier jet'" in caplog.text
         assert f"Kudos {kudos.id} removed by its giver; it read: 'Version polie'" in caplog.text
 
-    def test_a_report_goes_to_the_admins_and_hides_it(self, service, table):
+    def test_a_report_goes_to_the_admins_and_hides_it(self, service, db_session, table):
         _, alice, bob, game = table
         kudos = service.give(alice.id, bob.id, game.id, "Méchant message")
 
         service.report(kudos.id, bob.id, "Pas sympa")
 
-        service.discord.send_embed.assert_called_once()
-        embed = service.discord.send_embed.call_args.args[0]
-        assert "Méchant message" in embed["description"]
-        assert "Pas sympa" in embed["description"]
+        todo = _reported_by(db_session, bob)
+        assert todo.title == "Signalement d'un remerciement"
+        assert "Méchant message" in todo.body
+        assert "Motif : Pas sympa" in todo.body
+        assert f"Personne concernée : {alice.name}" in todo.body
+        assert [link["kind"] for link in todo.links] == ["thanks", "game", "member"]
         assert kudos.reported_at is not None and kudos.hidden_at is not None
         with pytest.raises(NotFoundError):
             service.report(kudos.id, alice.id, None)
 
-    def test_a_report_quotes_every_line_of_the_message(self, service, table):
+    def test_a_report_quotes_every_line_of_the_message(self, service, db_session, table):
         _, alice, bob, game = table
         kudos = service.give(alice.id, bob.id, game.id, "Première ligne\nDeuxième ligne")
 
         service.report(kudos.id, bob.id, None)
 
-        description = service.discord.send_embed.call_args.args[0]["description"]
-        assert "> Première ligne\n> Deuxième ligne\n" in description
+        body = _reported_by(db_session, bob).body
+        assert "> Première ligne\n> Deuxième ligne\n" in body
 
 
 class TestLists:

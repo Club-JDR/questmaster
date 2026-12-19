@@ -54,12 +54,12 @@ from core.services.rate_limit import (
     SETUP_RETRY_LIMIT,
     RateLimitService,
 )
+from core.services.todo import TodoReport, TodoService, discord_link, report_title
 from core.services.trophy import TrophyService
 from core.services.user import UserService
-from core.utils.game_embeds import EmbedDetails
 from core.utils.logger import log_game_event
 from core.utils.scheduling import intervals_overlap
-from core.utils.timezone import now_utc, parse_wall_clock_datetime, to_local
+from core.utils.timezone import format_human, now_utc, parse_wall_clock_datetime
 
 if TYPE_CHECKING:
     from core.services.discord_outbox import SetupRetry
@@ -132,6 +132,7 @@ class GameService:
         # commit, executed by the scheduler), publish() included; only reads
         # and the user-composed messages still call Discord inline.
         self.outbox = outbox or DiscordOutboxService(discord_service=self.discord)
+        self.todos = TodoService(outbox=self.outbox)
 
     def list_all(self) -> list[Game]:
         """List all games ordered by date (most recent first).
@@ -1891,17 +1892,15 @@ class GameService:
     ) -> Game:
         """Report a problem on a game to the admins (the "Signaler" button).
 
-        Posts the alert embed to the admins (a person-composed message, sent
-        inline) and records an anonymous ``alert`` event on the game: its GM only
-        learns that a report was made, not about whom. Who may report (the game's
+        It becomes a task of their todo, and an anonymous ``alert`` event of the
+        game: its GM only learns that a report was made, not about whom. Who may report (the game's
         GM, an admin or a registered player) is checked by the caller.
 
         Args:
             slug: Game slug.
             message: What happened, written by the reporter.
             user_id: ID of the reporter.
-            details: The reason, person and session concerned, if given; the
-                embed then also says the reporter's role in the game.
+            details: The reason, person and session concerned, if given.
 
         Returns:
             The Game instance.
@@ -1913,7 +1912,6 @@ class GameService:
                 nor a player, or the reporter (``field: target_id``), or the
                 session not the game's (``field: session_id``).
             RateLimitedError: If the reporter reported too often.
-            DiscordAPIError: If the Discord request fails.
         """
         game = self.get_by_slug(slug)
         cleaned = (message or "").strip()
@@ -1926,37 +1924,36 @@ class GameService:
                 code="MESSAGE_TOO_LONG",
                 details={"limit": ALERT_MESSAGE_MAX_LENGTH},
             )
-        context = self._alert_context(game, user_id, details) if details else None
+        report = self._report(game, cleaned, user_id, details or AlertDetails())
         self.rate_limits.hit(ALERT_LIMIT, user_id)
-        self.discord.send_game_embed(
-            game,
-            embed_type="alert",
-            details=EmbedDetails(player=user_id, alert_message=cleaned, alert_context=context),
-        )
-        log_game_event(EVENT_ACTION_ALERT, game.id, "Un signalement a été fait.", commit=True)
+        self.todos.add_report(report)
+        log_game_event(EVENT_ACTION_ALERT, game.id, "Un signalement a été fait.")
+        db.session.commit()
         return game
 
     @staticmethod
-    def _alert_context(game: Game, user_id: str, details: AlertDetails) -> dict:
-        """Check a report's details against the game and word them for the embed.
+    def _report(game: Game, message: str, user_id: str, details: AlertDetails) -> TodoReport:
+        """Check a report's details against the game and word them for the admins.
 
         Args:
             game: The game reported on.
+            message: What happened.
             user_id: ID of the reporter.
             details: What the reporter said the report is about.
 
         Returns:
-            The ``alert_context`` of the alert embed.
+            The report.
 
         Raises:
             ValidationError: Unknown reason, person or session (see ``send_alert``).
         """
         if details.reason is not None and details.reason not in ALERT_REASONS:
             raise ValidationError("Unknown alert reason.", field="reason")
-        context: dict = {
-            "reason": ALERT_REASONS.get(details.reason or ""),
-            "role": _role_in_game(game, user_id),
-        }
+        target_role = None
+        facts = [
+            f"Partie : {game.name}",
+            f"Rôle de l'auteur·ice du signalement : {_role_in_game(game, user_id)}",
+        ]
         if details.target_id is not None:
             people = {game.gm_id} | {player.id for player in game.players}
             if details.target_id not in people or details.target_id == user_id:
@@ -1964,14 +1961,22 @@ class GameService:
                     "The person concerned must be the game's GM or one of its players.",
                     field="target_id",
                 )
-            context["target_id"] = details.target_id
-            context["target_role"] = _role_in_game(game, details.target_id)
+            target_role = _role_in_game(game, details.target_id)
         if details.session_id is not None:
             session = next((s for s in game.sessions if s.id == details.session_id), None)
             if session is None:
                 raise ValidationError("The session is not one of the game's.", field="session_id")
-            context["session_start"] = to_local(session.start)
-        return context
+            facts.append(f"Session concernée : {format_human(session.start)}")
+        links = ({"kind": "game", "url": f"/annonces/{game.slug}/"},)
+        return TodoReport(
+            report_title(details.reason),
+            message,
+            user_id,
+            details.target_id,
+            target_role,
+            tuple(facts),
+            links + discord_link("channel", game.channel),
+        )
 
     def carry_over_players(self, slug: str, source_slug: str, user_ids: list[str]) -> Game:
         """Register some of a campaign's players on the one-shot branched off it.

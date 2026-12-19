@@ -14,7 +14,7 @@ from core.exceptions import (
     ValidationError,
 )
 from core.extensions import db
-from core.models import DiscordTask
+from core.models import DiscordTask, Todo
 from core.models.discord_task import FAILED_TASKS_ALERT_TASK
 from core.repositories.discord_task import DiscordTaskRepository
 from core.services.discord_outbox import (
@@ -24,6 +24,7 @@ from core.services.discord_outbox import (
     MAX_ATTEMPTS,
     DiscordOutboxService,
 )
+from core.services.todo import TodoDraft, TodoService
 from core.utils.game_embeds import EmbedDetails
 from core.utils.timezone import now_utc
 from tests.factories import GameFactory
@@ -691,8 +692,10 @@ class TestAsyncPublish:
 
 
 @pytest.fixture
-def admin_channel():
-    """The admins' channel the dead-letter alert is posted to."""
+def admin_channel(db_session, mock_discord):
+    """The admins' channel, where the todo tells about the dead letters."""
+    db_session.query(Todo).delete()
+    mock_discord.create_message.return_value = {"id": "alert-msg"}
     with patch("core.services.setting.SettingsService.get", return_value="admin_chan"):
         yield "admin_chan"
 
@@ -710,17 +713,26 @@ def _alerts():
     return db.session.query(DiscordTask).filter_by(task_type=FAILED_TASKS_ALERT_TASK).all()
 
 
+def _alert_task():
+    """The open task of the admins' todo about the dead letters, if any."""
+    return db.session.query(Todo).filter_by(source="system", done_at=None).one_or_none()
+
+
 class TestFailedTasksAlert:
-    def test_a_dead_letter_alerts_the_admins_channel(
+    def test_a_dead_letter_is_a_task_of_the_admins(
         self, db_session, outbox, mock_discord, open_game, admin_channel
     ):
         _dead_letter(db_session, outbox, mock_discord, open_game)
 
-        embed, channel = mock_discord.send_embed.call_args.args
-        assert channel == admin_channel
-        assert "1 tâche Discord en échec" in embed["description"]
-        assert open_game.slug in embed["description"]
-        assert "Missing Permissions" in embed["description"]
+        todo = _alert_task()
+        assert todo.title == "1 tâche Discord en échec"
+        assert open_game.slug in todo.body
+        assert "Missing Permissions" in todo.body
+        assert todo.links == [
+            {"kind": "discord_tasks", "url": "/admin/discord/tasks/?status=failed"}
+        ]
+        assert [(e.action, e.detail, e.user_id) for e in todo.logs] == [("alerted", "1", None)]
+        assert mock_discord.create_message.call_args.args == (admin_channel,)
         assert [alert.status for alert in _alerts()] == ["done"]
 
     def test_failures_while_an_alert_waits_share_it(
@@ -734,10 +746,7 @@ class TestFailedTasksAlert:
         outbox.drain()
 
         assert len(_alerts()) == 1
-        mock_discord.send_embed.assert_called_once()
-        assert (
-            "3 tâches Discord en échec" in mock_discord.send_embed.call_args.args[0]["description"]
-        )
+        assert _alert_task().title == "3 tâches Discord en échec"
 
     def test_a_retried_failure_does_not_alert(
         self, db_session, outbox, mock_discord, open_game, admin_channel
@@ -764,53 +773,56 @@ class TestFailedTasksAlert:
         assert task.status == "failed"
         assert [alert.payload for alert in _alerts()] == [{"task_id": task.id}]
 
-    def test_a_failed_alert_does_not_alert_about_itself(
+    def test_a_closed_admins_channel_does_not_loop(
         self, db_session, outbox, mock_discord, open_game, admin_channel
     ):
-        mock_discord.send_embed.side_effect = DiscordAPIError("Unknown Channel", 404)
+        mock_discord.create_message.side_effect = DiscordAPIError("Unknown Channel", 404)
 
         _dead_letter(db_session, outbox, mock_discord, open_game)
         outbox.drain()
 
-        assert [alert.status for alert in _alerts()] == ["failed"]
+        # The alert's own message failed: no alert about it, the task is on QuestMaster.
+        assert [alert.status for alert in _alerts()] == ["done"]
+        assert outbox.count_by_status()["failed"] == 2
+        assert _alert_task() is not None
 
-    def test_nothing_is_sent_once_the_failures_are_dealt_with(
+    def test_another_tasks_message_refused_does_alert(
+        self, db_session, outbox, mock_discord, open_game, admin_channel
+    ):
+        mock_discord.create_message.side_effect = DiscordAPIError("Bad embed", 400)
+        TodoService(outbox=outbox).create(TodoDraft("x"), open_game.gm_id)
+
+        outbox.drain()
+
+        assert _alert_task() is not None
+
+    def test_nothing_is_said_once_the_failures_are_dealt_with(
         self, db_session, outbox, mock_discord, open_game, admin_channel
     ):
         task = _dead_letter(db_session, outbox, mock_discord, open_game)
-        mock_discord.send_embed.reset_mock()
+        TodoService(outbox=outbox).finish(_alert_task().id, open_game.gm_id)
         outbox.cancel(task.id)
         DiscordOutboxService().enqueue(FAILED_TASKS_ALERT_TASK, {"task_id": task.id})
         db_session.commit()
 
         outbox.drain()
 
-        mock_discord.send_embed.assert_not_called()
+        assert _alert_task() is None
 
-    def test_an_alert_waits_an_hour_after_the_last_one(
+    def test_an_alert_waits_an_hour_after_the_last_one_then_counts_all(
         self, db_session, outbox, mock_discord, open_game, admin_channel
     ):
         _dead_letter(db_session, outbox, mock_discord, open_game)
-        mock_discord.send_embed.reset_mock()
-
+        todo = _alert_task()
         _dead_letter(db_session, outbox, mock_discord, open_game)
-
-        mock_discord.send_embed.assert_not_called()
         sent, waiting = sorted(_alerts(), key=lambda alert: alert.id)
         assert waiting.status == "pending"
         assert waiting.next_attempt_at == sent.completed_at + FAILED_ALERT_INTERVAL
-
-    def test_the_delayed_alert_counts_and_quotes_the_failures_since(
-        self, db_session, outbox, mock_discord, open_game, admin_channel
-    ):
-        _dead_letter(db_session, outbox, mock_discord, open_game)
-        mock_discord.send_embed.reset_mock()
-        _dead_letter(db_session, outbox, mock_discord, open_game)
         mock_discord.send_game_embed.side_effect = DiscordAPIError("Unknown Role", 404)
         outbox.enqueue_game_embed(open_game, "add-session", start="a", end="b")
         db_session.commit()
         outbox.drain()  # the third failure joins the waiting alert
-        mock_discord.send_embed.assert_not_called()
+        assert todo.title == "1 tâche Discord en échec"
 
         with patch(
             "core.services.discord_outbox.now_utc",
@@ -818,13 +830,8 @@ class TestFailedTasksAlert:
         ):
             outbox.drain()
 
-        description = mock_discord.send_embed.call_args.args[0]["description"]
-        assert "3 tâches Discord en échec" in description
-        assert "Unknown Role" in description
-
-    def test_no_admin_channel_skips_the_alert(self, db_session, outbox, mock_discord, open_game):
-        with patch("core.services.setting.SettingsService.get", return_value=None):
-            _dead_letter(db_session, outbox, mock_discord, open_game)
-
-        mock_discord.send_embed.assert_not_called()
-        assert [alert.status for alert in _alerts()] == ["done"]
+        # The same task, brought up to date.
+        assert _alert_task() is todo
+        assert todo.title == "3 tâches Discord en échec"
+        assert "Unknown Role" in todo.body
+        assert mock_discord.update_message.call_args.args == ("alert-msg", admin_channel)

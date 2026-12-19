@@ -3793,6 +3793,288 @@ components:
         allow_anonymous: true
         max_letters: 1
 
+    TodoStep:
+      type: object
+      description: A subtask of an admin task
+      required: [id, label, done]
+      properties:
+        id:
+          type: integer
+        label:
+          type: string
+        done:
+          type: boolean
+      example: {id: 31, label: Lister les campagnes finies, done: true}
+
+    TodoLogEntry:
+      type: object
+      description: >-
+        A line of a task's log. `user`: null for QuestMaster (a reminder, `alerted`,
+        `reply_failed`) or a deleted account.
+        `detail`: a comment's text, a subtask's label, the deadline (`due_set`), how many subtasks
+        were left (`finished`, null for none), the reminder's reason (`soon`, `late`, `idle`),
+        how many Discord tasks failed (`alerted`).
+      required: [id, user, action, detail, created_at]
+      properties:
+        id:
+          type: integer
+        user:
+          oneOf:
+            - $ref: "#/components/schemas/PublicUser"
+            - type: "null"
+        action:
+          type: string
+          enum:
+            - created
+            - reported
+            - alerted
+            - edited
+            - taken
+            - released
+            - finished
+            - reopened
+            - commented
+            - step_added
+            - step_removed
+            - step_checked
+            - step_unchecked
+            - due_set
+            - due_removed
+            - reminded
+            - replied
+            - reply_failed
+        detail:
+          type: [string, "null"]
+        created_at:
+          type: string
+          format: date-time
+      example:
+        id: 88
+        user: {id: "234567890123456789", name: Jadow, avatar: /static/img/avatar.webp}
+        action: commented
+        detail: 4 salons sur 7 faits.
+        created_at: "2026-12-19T09:30:00+00:00"
+
+    Todo:
+      type: object
+      description: >-
+        A task of the admins. `changed_at`: its last change (a comment is one, a reminder is not).
+        `log`: the oldest entry first, comments included. `origin_author`: who wrote the Discord
+        message it was made from; `can_reply`: whether finishing it can answer that message
+        (once). `links`: where it leads, a QuestMaster path or a full address.
+      required:
+        [id, title, body, source, links, origin_author, can_reply, status, due_on, created_at, created_by, changed_at, assignee, done_at, done_by, steps, log]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        body:
+          type: [string, "null"]
+          description: Plain text
+        source:
+          type: string
+          enum: [manual, message, report, system]
+        links:
+          type: array
+          items:
+            type: object
+            required: [kind, url]
+            properties:
+              kind:
+                type: string
+                enum: [game, channel, member, thanks, message, discord_tasks]
+              url:
+                type: string
+        origin_author:
+          type: [string, "null"]
+        can_reply:
+          type: boolean
+        status:
+          type: string
+          enum: [unassigned, taken, done]
+        due_on:
+          type: [string, "null"]
+          format: date
+        created_at:
+          type: string
+          format: date-time
+        created_by:
+          oneOf:
+            - $ref: "#/components/schemas/PublicUser"
+            - type: "null"
+        changed_at:
+          type: string
+          format: date-time
+        assignee:
+          oneOf:
+            - $ref: "#/components/schemas/PublicUser"
+            - type: "null"
+        done_at:
+          type: [string, "null"]
+          format: date-time
+        done_by:
+          oneOf:
+            - $ref: "#/components/schemas/PublicUser"
+            - type: "null"
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/TodoStep"
+        log:
+          type: array
+          items:
+            $ref: "#/components/schemas/TodoLogEntry"
+      example:
+        id: 12
+        title: Archiver les salons des campagnes finies
+        body: Garder ceux dont le MJ a demandé un sursis.
+        source: manual
+        links: []
+        origin_author: null
+        can_reply: false
+        status: unassigned
+        due_on: "2026-12-21"
+        created_at: "2026-12-19T09:00:00+00:00"
+        created_by: {id: "234567890123456789", name: Jadow, avatar: /static/img/avatar.webp}
+        changed_at: "2026-12-19T09:00:00+00:00"
+        assignee: null
+        done_at: null
+        done_by: null
+        steps:
+          - {id: 31, label: Lister les campagnes finies, done: true}
+        log:
+          - id: 87
+            user: {id: "234567890123456789", name: Jadow, avatar: /static/img/avatar.webp}
+            action: created
+            detail: null
+            created_at: "2026-12-19T09:00:00+00:00"
+
+    TodoReply:
+      type: object
+      description: The answer to a member's message. Nothing is sent without a text nor a GIF.
+      properties:
+        text:
+          type: [string, "null"]
+          maxLength: 500
+        gif:
+          type: boolean
+          default: false
+          description: Send the caller's GIF (`gif` of `/todos/reply/`)
+      example: {text: Et voilà !, gif: true}
+
+    TodoReplySettingInput:
+      type: object
+      required: [text, gif_url]
+      properties:
+        text:
+          type: [string, "null"]
+          maxLength: 500
+        gif_url:
+          type: [string, "null"]
+          maxLength: 500
+          description: An https address
+      example: {text: null, gif_url: "https://exemple.org/dragon.gif"}
+
+    TodoReplySetting:
+      type: object
+      description: >-
+        What the caller usually answers. `gif`: the GIF that would be sent, the club's when they
+        set nothing (a path of this site), null when they only set a text.
+      required: [text, gif_url, gif]
+      properties:
+        text:
+          type: [string, "null"]
+        gif_url:
+          type: [string, "null"]
+        gif:
+          type: [string, "null"]
+      example: {text: null, gif_url: null, gif: /static/img/todo-done.gif}
+
+    TodoCounts:
+      type: object
+      description: >-
+        How many tasks each list holds (`mine`: the caller's; `reports`: the open reports), and
+        how many each admin finished, the most first.
+      required: [open, unassigned, mine, reports, done, finishers]
+      properties:
+        open:
+          type: integer
+        unassigned:
+          type: integer
+        mine:
+          type: integer
+        reports:
+          type: integer
+        done:
+          type: integer
+        finishers:
+          type: array
+          items:
+            type: object
+            required: [user, count]
+            properties:
+              user:
+                $ref: "#/components/schemas/PublicUser"
+              count:
+                type: integer
+      example:
+        open: 4
+        unassigned: 3
+        mine: 1
+        reports: 0
+        done: 1
+        finishers:
+          - user: {id: "234567890123456789", name: Jadow, avatar: /static/img/avatar.webp}
+            count: 1
+
+    TodoUpdate:
+      type: object
+      description: What to change of a task; a field left out stays as it is
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        body:
+          type: [string, "null"]
+          maxLength: 4000
+        due_on:
+          type: [string, "null"]
+          format: date
+      example: {due_on: "2026-12-21"}
+
+    TodoInput:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        body:
+          type: [string, "null"]
+          maxLength: 4000
+        due_on:
+          type: [string, "null"]
+          format: date
+        steps:
+          type: array
+          maxItems: 20
+          description: Labels of its subtasks, the empty ones ignored
+          items:
+            type: string
+            maxLength: 100
+        take:
+          type: boolean
+          default: false
+          description: Whether the caller takes it
+      example:
+        title: Archiver les salons des campagnes finies
+        due_on: "2026-12-21"
+        steps: [Lister les campagnes finies]
+        take: true
+
     Letter:
       type: object
       description: >-
@@ -5706,8 +5988,8 @@ paths:
     post:
       summary: Report a problem to the admins (GM, admins and players of the game)
       description: >-
-        Posted to the admins on Discord, with the reporter's role in the game and
-        what the report is about; the game's activity records that a report was
+        Becomes a task of the admins' todo, mirrored on Discord, with the reporter's role in
+        the game and what the report is about; the game's activity records that a report was
         made, not by whom nor about whom. An empty message, an unknown reason, a
         person neither the GM nor a player (or the reporter, `field: target_id`)
         or a session not the game's (`field: session_id`) is `VALIDATION_ERROR`.
@@ -5732,8 +6014,6 @@ paths:
           $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/RateLimited"
-        "502":
-          description: Discord refused the message (`DISCORD_API_ERROR`)
 
   /games/{slug}/notify/:
     post:
@@ -9369,6 +9649,460 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /todos/:
+    get:
+      summary: The admins' tasks (admins only)
+      description: >-
+        Open ones: those nobody took first, then by deadline, those without one last, the oldest
+        first. Finished ones: the latest first.
+      tags: [Todo]
+      parameters:
+        - in: query
+          name: view
+          schema:
+            type: string
+            enum: [open, unassigned, mine, done]
+            default: open
+        - in: query
+          name: source
+          schema:
+            type: string
+            enum: [manual, message, report, system]
+        - in: query
+          name: done_by
+          description: Discord id of who finished them
+          schema:
+            type: string
+        - in: query
+          name: search
+          description: Text of the title, the detail, a comment or a person's name
+          schema:
+            type: string
+        - in: query
+          name: page
+          schema:
+            type: integer
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Paginated tasks
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Todo"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Create a task, posted in the admins' Discord channel
+      description: >-
+        20 subtasks at most (400 `TODO_TOO_MANY_STEPS`). Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TodoInput"
+      responses:
+        "201":
+          description: The task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Todo"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /todos/counts/:
+    get:
+      summary: How many tasks each list holds, and who finished how many
+      tags: [Todo]
+      responses:
+        "200":
+          description: The counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TodoCounts"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /todos/reply/:
+    get:
+      summary: What the caller usually answers a member whose request is done
+      tags: [Todo]
+      responses:
+        "200":
+          description: Their usual reply
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TodoReplySetting"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    put:
+      summary: Set one's usual reply
+      description: >-
+        Both empty: the club's GIF is sent. `VALIDATION_ERROR` (`details.field`) for a text too
+        long or an address that is not https. Refused while viewing the site as a member (403
+        `VIEWING_AS`).
+      tags: [Todo]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TodoReplySettingInput"
+      responses:
+        "200":
+          description: Their usual reply
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TodoReplySetting"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /todos/{todoId}/:
+    parameters:
+      - in: path
+        name: todoId
+        required: true
+        schema:
+          type: integer
+    get:
+      summary: A task, open or finished
+      tags: [Todo]
+      responses:
+        "200":
+          description: The task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Todo"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      summary: Change an open task's title, detail or deadline
+      description: >-
+        409 `TODO_DONE` once finished. Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TodoUpdate"
+      responses:
+        "200":
+          description: The task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Todo"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /todos/{todoId}/take/:
+    parameters:
+      - in: path
+        name: todoId
+        required: true
+        schema:
+          type: integer
+    post:
+      summary: Take a task
+      description: >-
+        409 `TODO_ALREADY_TAKEN` by another admin, unless `take_over`; `TODO_DONE`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                take_over:
+                  type: boolean
+                  default: false
+            example: {take_over: true}
+      responses:
+        "200":
+          description: The task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Todo"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /todos/{todoId}/release/:
+    parameters:
+      - in: path
+        name: todoId
+        required: true
+        schema:
+          type: integer
+    post:
+      summary: Give back a task one took
+      description: >-
+        409 `TODO_NOT_YOURS`, `TODO_DONE`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      responses:
+        "200":
+          description: The task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Todo"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /todos/{todoId}/finish/:
+    parameters:
+      - in: path
+        name: todoId
+        required: true
+        schema:
+          type: integer
+    post:
+      summary: Finish a task
+      description: >-
+        409 `TODO_STEPS_LEFT` (`details.count`) with subtasks left, unless `force` (the log
+        then says how many); `TODO_DONE`. `reply`: the bot answers the member's message the task
+        was made from, in the caller's name (ignored unless `can_reply`). Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                force:
+                  type: boolean
+                  default: false
+                reply:
+                  oneOf:
+                    - $ref: "#/components/schemas/TodoReply"
+                    - type: "null"
+            example: {force: true, reply: {text: Et voilà !, gif: true}}
+      responses:
+        "200":
+          description: The task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Todo"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /todos/{todoId}/reopen/:
+    parameters:
+      - in: path
+        name: todoId
+        required: true
+        schema:
+          type: integer
+    post:
+      summary: Reopen a finished task, taken by the caller
+      description: >-
+        409 `TODO_NOT_DONE`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      responses:
+        "200":
+          description: The task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Todo"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /todos/{todoId}/comments/:
+    parameters:
+      - in: path
+        name: todoId
+        required: true
+        schema:
+          type: integer
+    post:
+      summary: Comment a task, finished or not
+      description: >-
+        Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+            example: {message: 4 salons sur 7 faits.}
+      responses:
+        "201":
+          description: The task, the comment in its log
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Todo"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /todos/{todoId}/steps/:
+    parameters:
+      - in: path
+        name: todoId
+        required: true
+        schema:
+          type: integer
+    post:
+      summary: Add a subtask
+      description: >-
+        20 at most (400 `TODO_TOO_MANY_STEPS`); 409 `TODO_DONE`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [label]
+              properties:
+                label:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+            example: {label: Archiver les salons}
+      responses:
+        "201":
+          description: The task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Todo"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /todos/{todoId}/steps/{stepId}/:
+    parameters:
+      - in: path
+        name: todoId
+        required: true
+        schema:
+          type: integer
+      - in: path
+        name: stepId
+        required: true
+        schema:
+          type: integer
+    patch:
+      summary: Tick or untick a subtask
+      description: >-
+        409 `TODO_DONE`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [done]
+              properties:
+                done:
+                  type: boolean
+            example: {done: true}
+      responses:
+        "200":
+          description: The task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Todo"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      summary: Remove a subtask
+      description: >-
+        409 `TODO_DONE`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      responses:
+        "200":
+          description: The task, without it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Todo"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /gratitude/campaigns/:
     get:

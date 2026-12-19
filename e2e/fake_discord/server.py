@@ -10,6 +10,7 @@ assert both. ``e2e/discord.ts`` reads them through ``/__fake__/``, which Discord
   and the journal;
 - ``PUT``/``DELETE /__fake__/members/<id>/roles/<role>``: change a member's roles without
   the bot (a moderator's hand on Discord);
+- ``POST /__fake__/messages``: ``{channel_id, content, author}``, a message a member wrote;
 - ``POST /__fake__/failures``: ``{method, path, status, times}``, the next ``times``
   requests whose path matches the regular expression ``path`` get ``status``.
 """
@@ -193,6 +194,9 @@ class FakeDiscord:
             raise FakeError(400, "Cannot send messages in a non-text channel")
         if not body.get("content") and not body.get("embeds"):
             raise FakeError(400, "Cannot send an empty message")
+        answered = body.get("message_reference")
+        if answered and self.messages.get(answered["message_id"], {}).get("channel_id") != channel:
+            raise FakeError(400, "Invalid Form Body: Unknown message")
         message = {
             "id": self.new_id(),
             "channel_id": channel,
@@ -220,6 +224,26 @@ class FakeDiscord:
     def delete_message(self, _body: dict, channel: str, message: str) -> Answer:
         self._message(channel, message)
         del self.messages[message]
+        return 204, None
+
+    def write_message(self, body: dict) -> Answer:
+        """A member's own message."""
+        self.get(self.channels, body["channel_id"], "Channel")
+        message = {"id": self.new_id(), "pinned_at": None, **body}
+        self.messages[message["id"]] = message
+        return 200, message
+
+    def react(self, _body: dict, channel: str, message: str, emoji: str) -> Answer:
+        reactions = self._message(channel, message).setdefault("reactions", [])
+        if emoji not in reactions:
+            reactions.append(emoji)
+        return 204, None
+
+    def unreact(self, _body: dict, channel: str, message: str, emoji: str) -> Answer:
+        reactions = self._message(channel, message).get("reactions", [])
+        if emoji not in reactions:
+            raise FakeError(404, "Unknown Emoji")
+        reactions.remove(emoji)
         return 204, None
 
     def pin(self, _body: dict, channel: str, message: str) -> Answer:
@@ -309,6 +333,8 @@ ROUTES: list[Route] = [
     _route("GET", "/channels/{c}/messages/{m}", DISCORD.get_message),
     _route("PATCH", "/channels/{c}/messages/{m}", DISCORD.edit_message),
     _route("DELETE", "/channels/{c}/messages/{m}", DISCORD.delete_message),
+    _route("PUT", "/channels/{c}/messages/{m}/reactions/{e}/@me", DISCORD.react),
+    _route("DELETE", "/channels/{c}/messages/{m}/reactions/{e}/@me", DISCORD.unreact),
     _route("POST", "/webhooks/{a}/{t}", DISCORD.create_followup),
 ]
 
@@ -351,6 +377,8 @@ class Handler(BaseHTTPRequestHandler):
         if (self.command, path) == ("POST", "/failures"):
             DISCORD.failures.append(json.loads(raw))
             return 204, None
+        if (self.command, path) == ("POST", "/messages"):
+            return DISCORD.write_message(json.loads(raw))
         match = re.fullmatch(r"/members/([^/]+)/roles/([^/]+)", path)
         if match and self.command == "PUT":
             return DISCORD.set_member_role({}, "", *match.groups())

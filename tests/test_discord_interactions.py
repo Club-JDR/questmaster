@@ -9,6 +9,7 @@ from uuid import uuid4
 import pytest
 from nacl.signing import SigningKey
 
+from core.services.todo_interaction import MSG_NOT_ADMIN
 from qm.cli import SLASH_COMMANDS
 from tests.factories import GameFactory
 
@@ -106,6 +107,33 @@ class TestCommandDispatch:
         assert data["type"] == 5
         assert data["data"]["flags"] == 64
         dispatch.assert_called_once()
+
+    @pytest.mark.parametrize("kind", [3, 5])
+    def test_a_task_button_or_form_answers_inline(self, client, signing_key, kind):
+        payload = {
+            "type": kind,
+            "member": {"user": {"id": "42"}, "roles": []},
+            "data": {"custom_id": "todo:take:1", "components": []},
+        }
+
+        response = _post_signed(client, signing_key, payload)
+
+        assert response.status_code == 200
+        data = response.get_json()
+        assert (data["type"], data["data"]["flags"]) == (4, 64)
+        assert data["data"]["content"] == MSG_NOT_ADMIN
+
+    def test_the_message_command_answers_inline(self, client, signing_key):
+        payload = {
+            "type": 2,
+            "member": {"user": {"id": "42"}, "roles": []},
+            "data": {"name": "Ajouter à la todo", "type": 3, "target_id": "1"},
+        }
+        with patch("qm.discord_interactions.command_service.dispatch_async") as dispatch:
+            data = _post_signed(client, signing_key, payload).get_json()
+
+        assert data["data"]["content"] == MSG_NOT_ADMIN
+        dispatch.assert_not_called()
 
     def test_unknown_interaction_type_returns_pong(self, client, signing_key):
         response = _post_signed(client, signing_key, {"type": 99})

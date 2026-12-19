@@ -56,6 +56,8 @@ from core.models import (
     Redirect,
     SpecialEvent,
     System,
+    Todo,
+    TodoReplySetting,
     Trophy,
     User,
     UserSystemInterest,
@@ -615,6 +617,14 @@ def _delete_admin_rows() -> None:
         db.session.query(model).filter(model.title.startswith(ADMIN_ROW_PREFIX)).delete(
             synchronize_session=False
         )
+    # The admins' tasks, the reports included.
+    fixtures = (PLAYER["id"], GM["id"], ADMIN["id"])
+    db.session.query(Todo).filter(Todo.created_by_id.in_(fixtures)).delete(
+        synchronize_session=False
+    )
+    db.session.query(TodoReplySetting).filter_by(user_id=ADMIN["id"]).delete(
+        synchronize_session=False
+    )
     db.session.query(Redirect).filter(
         Redirect.source_path.startswith(ADMIN_REDIRECT_PREFIX)
     ).delete(synchronize_session=False)
@@ -663,7 +673,7 @@ def e2e_end_retry_delays() -> None:
 
 
 # The scheduler's jobs a scenario may run at once (the E2E stack has no scheduler).
-E2E_JOBS = ("send_session_reminders",)
+E2E_JOBS = ("send_session_reminders", "remind_todos")
 # How far ahead a session is moved by ``e2e-session-soon``: inside the reminder horizon.
 SOON = timedelta(hours=2)
 

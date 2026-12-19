@@ -1,6 +1,6 @@
 """Tests for DiscordCommandService (Discord slash-command dispatch)."""
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
@@ -13,13 +13,14 @@ from config.constants import (
     INFRACTION_SEVERITY_WARNING,
 )
 from core.exceptions import NotFoundError
-from core.models import GameEvent, GameViewer, Infraction
+from core.models import GameEvent, GameViewer, Infraction, Todo
 from core.services.discord_command import (
     MSG_ALERT_BAD_TARGET,
     MSG_ALERT_SENT,
     MSG_ALERT_TOO_LONG,
     MSG_ALREADY_PUBLISHED,
     MSG_BAD_DATE_FORMAT,
+    MSG_BAD_DAY_FORMAT,
     MSG_BAD_DURATION_FORMAT,
     MSG_BAD_MESSAGE_LINK,
     MSG_EMPTY_NOTIFICATION,
@@ -50,6 +51,8 @@ from core.services.discord_command import (
     MSG_SESSION_DELETED,
     MSG_SESSION_EDITED,
     MSG_SESSION_NOT_FOUND,
+    MSG_TODO_CREATED,
+    MSG_TODO_INVALID,
     MSG_UNKNOWN_COMMAND,
     DiscordCommandService,
 )
@@ -57,8 +60,7 @@ from core.services.discord_outbox import DiscordOutboxService
 from core.services.game import GameService
 from core.services.game_session import GameSessionService
 from core.services.user import UserService
-from core.utils.game_embeds import EmbedDetails
-from core.utils.timezone import to_utc
+from core.utils.timezone import format_human, to_utc
 from tests.factories import GameFactory, GameSessionFactory, UserFactory
 
 
@@ -79,6 +81,11 @@ def _payload(name, channel_id, user_id="42", options=None):
         "member": {"user": {"id": user_id, "username": "tester", "global_name": "Tester"}},
         "data": {"name": name, "options": options or []},
     }
+
+
+def _last_report(db_session):
+    """The admins' task the last report became, if any."""
+    return db_session.query(Todo).filter_by(source="report").order_by(Todo.id.desc()).first()
 
 
 def _opt(name, value):
@@ -175,15 +182,9 @@ class TestSignaler:
         content = command_service._execute(payload)
 
         assert content == MSG_ALERT_SENT
-        mock_discord.send_game_embed.assert_called_once_with(
-            channel_game,
-            embed_type="alert",
-            details=EmbedDetails(
-                player=channel_game.gm_id,
-                alert_message="Au secours",
-                alert_context={"reason": None, "role": "MJ"},
-            ),
-        )
+        todo = _last_report(db_session)
+        assert (todo.title, todo.created_by_id) == ("Signalement", channel_game.gm_id)
+        assert todo.body.startswith("Au secours\n")
         events = (
             db_session.query(GameEvent).filter_by(game_id=channel_game.id, action="alert").all()
         )
@@ -197,23 +198,25 @@ class TestSignaler:
         channel = channel_game.channel if in_game else "000000000000000000"
         payload = _payload("signaler", channel, options=[_opt("message", "x" * 3501)])
 
+        before = _last_report(db_session)
+
         with patch.object(command_service.rate_limits, "hit") as hit:
             assert command_service._execute(payload) == MSG_ALERT_TOO_LONG
 
         hit.assert_not_called()
-        mock_discord.send_game_embed.assert_not_called()
-        mock_discord.send_embed.assert_not_called()
+        assert _last_report(db_session) is before
 
     def test_signaler_non_participant_is_refused(
         self, db_session, command_service, channel_game, mock_discord
     ):
         _resolve_as(command_service, _make_user("999999999999999999"))
         payload = _payload("signaler", channel_game.channel, options=[_opt("message", "x")])
+        before = _last_report(db_session)
 
         content = command_service._execute(payload)
 
         assert content == MSG_NOT_PARTICIPANT
-        mock_discord.send_game_embed.assert_not_called()
+        assert _last_report(db_session) is before
 
     def test_signaler_registered_player_is_allowed(
         self, db_session, command_service, channel_game, regular_user, mock_discord
@@ -224,22 +227,19 @@ class TestSignaler:
         payload = _payload("signaler", channel_game.channel, options=[_opt("message", "x")])
 
         assert command_service._execute(payload) == MSG_ALERT_SENT
-        mock_discord.send_game_embed.assert_called_once()
+        assert _last_report(db_session).created_by_id == regular_user.id
 
     def test_signaler_outside_game_channel_sends_general_alert(
-        self, db_session, command_service, mock_discord
+        self, db_session, command_service, regular_user
     ):
-        _resolve_as(command_service, _make_user("42"))
+        _resolve_as(command_service, regular_user)
         payload = _payload(
             "signaler", "000000000000000000", options=[_opt("message", "Souci général")]
         )
 
         assert command_service._execute(payload) == MSG_ALERT_SENT
-        mock_discord.send_game_embed.assert_not_called()
-        mock_discord.send_embed.assert_called_once()
-        embed = mock_discord.send_embed.call_args.args[0]
-        assert "<@42>" in embed["description"]
-        assert "Souci général" in embed["description"]
+        todo = _last_report(db_session)
+        assert (todo.body, todo.created_by_id) == ("Souci général", regular_user.id)
 
     def test_signaler_with_reason_person_and_session(
         self, db_session, command_service, channel_game, regular_user, mock_discord
@@ -264,10 +264,10 @@ class TestSignaler:
             == MSG_ALERT_SENT
         )
 
-        context = mock_discord.send_game_embed.call_args.kwargs["details"].alert_context
-        assert context["reason"] == "Absence sans prévenir"
-        assert (context["target_id"], context["target_role"]) == (regular_user.id, "Joueur·euse")
-        assert context["session_start"] == session.start
+        todo = _last_report(db_session)
+        assert todo.title == "Signalement : Absence sans prévenir"
+        assert f"Personne concernée : {regular_user.name} (Joueur·euse)" in todo.body
+        assert f"Session concernée : {format_human(session.start)}" in todo.body
 
     @pytest.mark.parametrize(
         ("option", "reply"),
@@ -282,17 +282,18 @@ class TestSignaler:
     ):
         _resolve_as(command_service, _make_user(channel_game.gm_id))
         options = [_opt("message", "x"), option]
+        before = _last_report(db_session)
 
         assert (
             command_service._execute(_payload("signaler", channel_game.channel, options=options))
             == reply
         )
-        mock_discord.send_game_embed.assert_not_called()
+        assert _last_report(db_session) is before
 
     def test_signaler_outside_a_game_carries_reason_and_person(
-        self, db_session, command_service, mock_discord
+        self, db_session, command_service, regular_user
     ):
-        _resolve_as(command_service, _make_user("42"))
+        _resolve_as(command_service, regular_user)
         options = [
             _opt("message", "Propos déplacés"),
             _opt("motif", "behaviour"),
@@ -304,9 +305,11 @@ class TestSignaler:
             == MSG_ALERT_SENT
         )
 
-        embed = mock_discord.send_embed.call_args.args[0]
-        assert embed["title"] == "Signalement : Comportement inapproprié"
-        assert embed["fields"] == [{"name": "Personne concernée", "value": "<@77>"}]
+        todo = _last_report(db_session)
+        assert todo.title == "Signalement : Comportement inapproprié"
+        # They have no account: named by their id, with nothing to open.
+        assert "Personne concernée : Ancien membre (77)" in todo.body
+        assert todo.links == []
 
     def test_unknown_channel_returns_notice(self, db_session, command_service):
         _resolve_as(command_service, _make_user("42"))
@@ -1023,6 +1026,43 @@ class TestInfractions:
         payload = _payload("infractions", "000000000000000000", options=[_opt("membre", "42")])
 
         assert command_service._execute(payload) == MSG_NOT_ADMIN
+
+    def test_todo_creates_a_task(self, db_session, command_service, admin_user):
+        _resolve_as(command_service, _make_user(admin_user.id, is_admin=True))
+        options = [
+            _opt("titre", "Archiver les salons"),
+            _opt("detail", "Ceux des campagnes finies"),
+            _opt("date_limite", "15/01/2099"),
+        ]
+
+        answer = command_service._execute(_payload("todo", "000000000000000000", options=options))
+
+        assert answer == MSG_TODO_CREATED
+        todo = db_session.query(Todo).order_by(Todo.id.desc()).first()
+        assert todo.created_by_id == admin_user.id
+        assert (todo.title, todo.body) == ("Archiver les salons", "Ceux des campagnes finies")
+        assert todo.due_on == date(2099, 1, 15)
+        assert todo.assignee_id is None
+
+    @pytest.mark.parametrize(
+        ("is_admin", "title", "day", "expected"),
+        [
+            (False, "Archiver", "15/01/2099", MSG_NOT_ADMIN),
+            (True, "Archiver", "2099-01-15", MSG_BAD_DAY_FORMAT),
+            (True, "x" * 121, "15/01/2099", MSG_TODO_INVALID),
+        ],
+    )
+    def test_todo_refusals(
+        self, db_session, command_service, admin_user, is_admin, title, day, expected
+    ):
+        _resolve_as(command_service, _make_user(admin_user.id, is_admin=is_admin))
+        options = [_opt("titre", title), _opt("date_limite", day)]
+        before = db_session.query(Todo).count()
+
+        answer = command_service._execute(_payload("todo", "000000000000000000", options=options))
+
+        assert answer == expected
+        assert db_session.query(Todo).count() == before
 
     def test_infractions_long_history_is_truncated(
         self, db_session, command_service, admin_user, regular_user

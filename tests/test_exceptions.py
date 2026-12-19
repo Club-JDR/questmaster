@@ -24,6 +24,7 @@ from core.exceptions import (
     ResourceInUseError,
     ScheduleConflictError,
     SessionConflictError,
+    TodoStateError,
     TrophiesAlreadyAwardedError,
     TrophiesNotAwardedError,
     TrophyAwardFailedError,
@@ -49,6 +50,7 @@ CONTRACT = [
     (DuplicateKudosError, "KUDOS_ALREADY_GIVEN", 409, {}),
     (DuplicateLetterError, "LETTER_ALREADY_WRITTEN", 409, {}),
     (MembershipError, "MEMBERSHIP_ERROR", 409, {}),
+    (TodoStateError, "TODO_STATE_ERROR", 409, {}),
     (PaymentProviderError, "PAYMENT_PROVIDER_ERROR", 502, {"status_code": 500}),
     (SessionConflictError, "SESSION_CONFLICT", 409, {"game_id": 1}),
     (

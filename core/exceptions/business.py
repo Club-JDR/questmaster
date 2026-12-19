@@ -205,6 +205,20 @@ class DuplicateLetterError(QuestMasterError):
         super().__init__(message, **kwargs)
 
 
+class TodoStateError(QuestMasterError):
+    """An admin task is no longer in the state this action needs.
+
+    Codes: ``TODO_DONE``, ``TODO_NOT_DONE``, ``TODO_ALREADY_TAKEN``, ``TODO_NOT_YOURS``,
+    ``TODO_STEPS_LEFT`` (``details["count"]``).
+    """
+
+    http_status = 409
+
+    def __init__(self, message: str, **kwargs):
+        kwargs.setdefault("code", "TODO_STATE_ERROR")
+        super().__init__(message, **kwargs)
+
+
 class MembershipError(QuestMasterError):
     """Joining cannot go ahead (closed season, already a member, not eligible).
 

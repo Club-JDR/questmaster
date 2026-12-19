@@ -2,11 +2,11 @@
 /users/me/kudos/sent/, /kudos/<id>/."""
 
 from datetime import datetime, timedelta
-from unittest.mock import patch
 
 import pytest
 
 from core.extensions import cache
+from core.models import Todo
 from tests.api.conftest import make_jwt_token
 from tests.constants import TEST_ADMIN_USER_ID, TEST_GM_USER_ID, TEST_REGULAR_USER_ID
 from tests.factories import GameFactory, GameSessionFactory
@@ -146,10 +146,8 @@ class TestKudos:
         ).get_json()
         assert profile["kudos"] == {"count": 1}
 
-    @patch("qm.api.profiles.kudos_service.discord")
     def test_the_giver_lists_what_they_sent_never_whether_it_was_reported(
         self,
-        discord,
         api_client,
         shared_game,
         auth_headers_user,
@@ -179,15 +177,14 @@ class TestKudos:
         assert api_client.delete(url, headers=auth_headers_gm).status_code == 404
         assert api_client.delete(url, headers=auth_headers_user).status_code == 204
 
-    @patch("qm.api.profiles.kudos_service.discord")
     def test_the_receiver_reports_it(
         self,
-        discord,
         api_client,
         shared_game,
         auth_headers_user,
         auth_headers_gm,
         mock_discord_lookups,
+        db_session,
     ):
         kudos = self._give(api_client, auth_headers_user, shared_game).get_json()
 
@@ -199,7 +196,9 @@ class TestKudos:
 
         assert response.status_code == 200
         assert response.get_json()["reported"] is True
-        discord.send_embed.assert_called_once()
+        task = db_session.query(Todo).order_by(Todo.id.desc()).first()
+        assert (task.source, task.created_by_id) == ("report", TEST_GM_USER_ID)
+        assert "Déplacé" in task.body
 
     def test_no_kudos_write_while_an_admin_views_as_the_member(
         self, api_client, test_app, shared_game, auth_headers_user, mock_discord_lookups

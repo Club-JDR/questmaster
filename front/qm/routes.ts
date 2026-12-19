@@ -203,6 +203,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "VTT – Admin", requiresAuth: true, admin: { permission: "vtt.manage" } },
   },
   {
+    path: "/admin/todo/",
+    name: "admin-todo",
+    component: () => import("./pages/admin/TodosAdminPage.vue"),
+    meta: { title: "À faire – Admin", requiresAuth: true, admin: { permission: null } },
+  },
+  {
     path: "/admin/gratitude/",
     name: "admin-gratitude",
     component: () => import("./pages/admin/GratitudeCampaignsAdminPage.vue"),

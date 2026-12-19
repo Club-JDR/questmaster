@@ -33,6 +33,7 @@ from qm.api.sessions import sessions_bp
 from qm.api.settings import settings_bp
 from qm.api.site import site_bp
 from qm.api.stats import stats_bp
+from qm.api.todos import todos_bp
 from qm.api.trophies import trophies_bp
 from qm.api.users import users_bp
 
@@ -64,6 +65,7 @@ SUB_BLUEPRINTS = (
     public_site_bp,
     search_bp,
     memberships_bp,
+    todos_bp,
 )
 
 

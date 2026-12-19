@@ -282,7 +282,15 @@ ALERT_REASONS = {
 # Discord message components (buttons)
 DISCORD_COMPONENT_ACTION_ROW = 1  # Component type: action row (button container).
 DISCORD_COMPONENT_BUTTON = 2  # Component type: button.
+DISCORD_COMPONENT_TEXT_INPUT = 4  # Component type: text input (modals).
+DISCORD_COMPONENT_LABEL = 18  # Component type: label wrapping a modal's input.
+DISCORD_COMPONENT_CHECKBOX_GROUP = 22  # Component type: checkboxes (modals).
+DISCORD_CHECKBOX_GROUP_MAX = 10  # Discord cap: options of a checkbox group.
+DISCORD_BUTTON_STYLE_PRIMARY = 1
+DISCORD_BUTTON_STYLE_SECONDARY = 2
+DISCORD_BUTTON_STYLE_SUCCESS = 3
 DISCORD_BUTTON_STYLE_LINK = 5  # Button style: link (opens a URL, no interaction).
+DISCORD_EMBED_DESCRIPTION_MAX = 4096  # Discord cap: characters in an embed's description.
 DISCORD_MAX_BUTTONS_PER_ROW = 5  # Discord cap: buttons per action row.
 DISCORD_BUTTON_LABEL_MAX = 80  # Discord cap: characters in a button label.
 DISCORD_EMBED_LIMIT = 10  # Discord cap: embeds per message.
@@ -377,6 +385,87 @@ LETTER_PENDING = "pending"
 LETTER_APPROVED = "approved"
 LETTER_REJECTED = "rejected"
 LETTER_STATUSES = (LETTER_PENDING, LETTER_APPROVED, LETTER_REJECTED)
+
+# Admin todo
+TODO_TITLE_MAX_LENGTH = 120
+# The longest report fits, with its context.
+TODO_BODY_MAX_LENGTH = 4000
+TODO_COMMENT_MAX_LENGTH = 500
+# A subtask is an option of a checkbox group in a Discord modal: 100 characters at most.
+TODO_STEP_MAX_LENGTH = 100
+TODO_MAX_STEPS = 20
+# What a member whose message became a task is answered once it is done.
+TODO_REPLY_MAX_LENGTH = 500
+TODO_REPLY_GIF_MAX_LENGTH = 500
+# Sent when the admin has set no reply of their own (assets/public/).
+TODO_CLUB_GIF = "/static/img/todo-done.gif"
+TODO_TAKEN_EMOJI = "👀"
+# First subtask of each report: the reporter is told by hand.
+TODO_REPORT_STEP = "Prévenir la personne que son signalement est pris en compte"
+# A finished task is kept this long, then only counted (see ``TodoRecap``).
+TODO_RETENTION_DAYS = 365
+# Where a task comes from.
+TODO_SOURCE_MANUAL = "manual"
+TODO_SOURCE_MESSAGE = "message"
+TODO_SOURCE_REPORT = "report"
+TODO_SOURCE_SYSTEM = "system"
+TODO_SOURCES = (TODO_SOURCE_MANUAL, TODO_SOURCE_MESSAGE, TODO_SOURCE_REPORT, TODO_SOURCE_SYSTEM)
+# What a task is going through (derived from its assignee and its end).
+TODO_UNASSIGNED = "unassigned"
+TODO_TAKEN = "taken"
+TODO_DONE = "done"
+# The lists of tasks the admin page shows.
+TODO_VIEW_OPEN = "open"
+TODO_VIEW_MINE = "mine"
+TODO_VIEWS = (TODO_VIEW_OPEN, TODO_UNASSIGNED, TODO_VIEW_MINE, TODO_DONE)
+# What a task's log records.
+TODO_LOG_CREATED = "created"
+TODO_LOG_REPORTED = "reported"
+TODO_LOG_ALERTED = "alerted"
+TODO_LOG_EDITED = "edited"
+TODO_LOG_TAKEN = "taken"
+TODO_LOG_RELEASED = "released"
+TODO_LOG_FINISHED = "finished"
+TODO_LOG_REOPENED = "reopened"
+TODO_LOG_COMMENTED = "commented"
+TODO_LOG_STEP_ADDED = "step_added"
+TODO_LOG_STEP_REMOVED = "step_removed"
+TODO_LOG_STEP_CHECKED = "step_checked"
+TODO_LOG_STEP_UNCHECKED = "step_unchecked"
+TODO_LOG_DUE_SET = "due_set"
+TODO_LOG_DUE_REMOVED = "due_removed"
+TODO_LOG_REMINDED = "reminded"
+TODO_LOG_REPLIED = "replied"
+TODO_LOG_REPLY_FAILED = "reply_failed"
+TODO_ACTIONS = (
+    TODO_LOG_CREATED,
+    TODO_LOG_REPORTED,
+    TODO_LOG_ALERTED,
+    TODO_LOG_EDITED,
+    TODO_LOG_TAKEN,
+    TODO_LOG_RELEASED,
+    TODO_LOG_FINISHED,
+    TODO_LOG_REOPENED,
+    TODO_LOG_COMMENTED,
+    TODO_LOG_STEP_ADDED,
+    TODO_LOG_STEP_REMOVED,
+    TODO_LOG_STEP_CHECKED,
+    TODO_LOG_STEP_UNCHECKED,
+    TODO_LOG_DUE_SET,
+    TODO_LOG_DUE_REMOVED,
+    TODO_LOG_REMINDED,
+    TODO_LOG_REPLIED,
+    TODO_LOG_REPLY_FAILED,
+)
+# Reminders go out once a day, at this hour in Paris: this many days before the deadline,
+# then once past it; without a deadline, after this many days with no change, again and again.
+TODO_REMINDER_HOUR = 10
+TODO_REMINDER_DAYS_BEFORE = 2
+TODO_REMINDER_IDLE_DAYS = 7
+# Why a reminder went out.
+TODO_REMINDER_SOON = "soon"
+TODO_REMINDER_LATE = "late"
+TODO_REMINDER_IDLE = "idle"
 # Posted in the members' channel when a campaign's letters are delivered.
 GRATITUDE_DELIVERED_TEMPLATE = (
     "{emoji}**{name}** : les lettres sont distribuées ! {letters} pour {members}. "

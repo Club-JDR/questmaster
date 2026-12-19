@@ -8,7 +8,7 @@ front ([Fronts](fronts.md)). `core/` never imports from it.
 | --- | --- |
 | `__init__.py` | `create_app()`: the base app (`core.web.app.create_base_app`), CLI commands, the Discord bot client, the blueprints; starts the scheduler when `QM_RUN_SCHEDULER=1` |
 | `api/` | The REST API, `/api/v1/` |
-| `discord_interactions.py` | `POST /discord/interactions`, the slash commands: [Discord Bot](../discord-bot.md) |
+| `discord_interactions.py` | `POST /discord/interactions`, the slash commands and the buttons of the admins' tasks: [Discord Bot](../discord-bot.md) |
 | `scheduler.py` | The background jobs (below) |
 | `cli.py` | The `flask` commands and the slash command definitions: [CLI](cli.md) |
 | `e2e.py` | Fixtures of the browser tests (`flask e2e-seed`…), registered only with `QM_E2E=1` |
@@ -39,6 +39,7 @@ Entry points at the repository root: `wsgi_qm.py` (gunicorn, the `back` containe
 | `stats.py`, `leaderboards.py` | `/stats/`, `/calendar/events/`, `/leaderboards/` | Read-only figures, calendar, badge leaderboards |
 | `reference_data.py` | `/systems/`, `/vtts/`, `/special-events/` | Reference data (read and admin) |
 | `trophies.py`, `moderation.py` | `/trophies/`, `/infractions/` | Badges and moderation (admin) |
+| `todos.py` | `/todos/` | The admins' todo (admins only), each one's usual reply (`reply/`) |
 | `memberships.py` | `/memberships/`, `/membership-tiers/`, `/webhooks/helloasso/` | Joining (the member's overview, checkout, return), the HelloAsso webhook (no login; re-reads the checkout), tiers, the season's list, manual entries and corrections, CSV export (admin) |
 | `discord_messages.py`, `discord_admin.py` | `/discord/` | Admin Discord messages, game categories, the outbox queue |
 | `settings.py`, `permissions.py` | `/settings/`, `/permissions/` | Runtime settings and cache, RBAC grants (admin) |
@@ -99,13 +100,14 @@ own, so a slow job never delays it. Each job calls a service.
 | `check_inactive_users` | 24 h | Checks whether inactive members came back |
 | `monitor_category_capacity` | 24 h | Reconciles category sizes, creates a category when one is nearly full |
 | `reconcile_game_access` | 24 h | Re-grants the channel access Discord lost track of (`DiscordReconcileService`) |
-| `prune_app_logs`, `prune_discord_tasks`, `prune_api_refresh_tokens` | 24 h | Retention of logs, finished tasks, expired refresh tokens |
+| `prune_app_logs`, `prune_discord_tasks`, `prune_api_refresh_tokens`, `prune_todos` | 24 h | Retention of logs, finished Discord tasks, expired refresh tokens, the admins' tasks finished 12 months ago (counted in a recap) |
 | `sync_membership_payments` | 1 h | Re-reads the HelloAsso checkouts still unconfirmed (a lost webhook) |
 | `deliver_gratitude_letters` | 5 min | Delivers the gratitude campaigns whose delivery time has come (`GratitudeService.deliver_due`) |
+| `remind_todos` | daily, 10:00 Paris | Recalls the admins' tasks near or past their deadline, or left alone (`TodoService.remind_due`) |
 | `end_memberships` | 24 h | Expires the memberships past their season's grace month (role taken back), erases the identity of the seasons ended three years ago (`MembershipService`) |
 | `purge_inactive_members` | 24 h | Deletes the data of members inactive for three years (`MemberPurgeService`) |
 
-The daily jobs start at a random offset and drift by up to an hour, so they never line up.
+The daily jobs (but `remind_todos`) start at a random offset and drift by up to an hour, so they never line up.
 Without a scheduler (a local `flask run`), queued Discord actions wait: run
 `flask drain-discord-outbox`, or set `QM_RUN_SCHEDULER=1` on that one process.
 

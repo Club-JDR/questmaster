@@ -1,0 +1,869 @@
+"""The admins' todo: tasks any of them takes, comments and finishes.
+
+Besides those the admins write, a report becomes one by itself, so do the failed Discord
+tasks (a single open one counts them), and an admin makes one of a member's message: that
+message is marked once someone took the task, and answered when it is finished.
+
+A task lives here; the bot mirrors each open one as a message of the admins' channel
+(``ADMIN_CHANNEL_ID``), through the outbox, and removes it once the task is finished.
+Every change is logged (who, what, when). Once a day, the tasks near or past their
+deadline, or left without a change for a week, are recalled: their message is posted
+again, mentioning who took them, else the admins' role. A year after its end a task is
+deleted: only monthly counts stay.
+
+Who may act is the callers' check (the admin role, on the API and on Discord).
+"""
+
+import logging
+from collections import Counter
+from collections.abc import Collection
+from dataclasses import dataclass
+from datetime import date, timedelta
+from urllib.parse import urlsplit
+
+from sqlalchemy.exc import IntegrityError
+
+from config.constants import (
+    ALERT_REASONS,
+    FORMER_MEMBER_NAME,
+    TODO_BODY_MAX_LENGTH,
+    TODO_CLUB_GIF,
+    TODO_COMMENT_MAX_LENGTH,
+    TODO_DONE,
+    TODO_LOG_ALERTED,
+    TODO_LOG_COMMENTED,
+    TODO_LOG_CREATED,
+    TODO_LOG_DUE_REMOVED,
+    TODO_LOG_DUE_SET,
+    TODO_LOG_EDITED,
+    TODO_LOG_FINISHED,
+    TODO_LOG_RELEASED,
+    TODO_LOG_REMINDED,
+    TODO_LOG_REOPENED,
+    TODO_LOG_REPLIED,
+    TODO_LOG_REPORTED,
+    TODO_LOG_STEP_ADDED,
+    TODO_LOG_STEP_CHECKED,
+    TODO_LOG_STEP_REMOVED,
+    TODO_LOG_STEP_UNCHECKED,
+    TODO_LOG_TAKEN,
+    TODO_MAX_STEPS,
+    TODO_REMINDER_DAYS_BEFORE,
+    TODO_REMINDER_IDLE,
+    TODO_REMINDER_IDLE_DAYS,
+    TODO_REMINDER_LATE,
+    TODO_REMINDER_SOON,
+    TODO_REPLY_GIF_MAX_LENGTH,
+    TODO_REPLY_MAX_LENGTH,
+    TODO_REPORT_STEP,
+    TODO_RETENTION_DAYS,
+    TODO_SOURCE_MANUAL,
+    TODO_SOURCE_MESSAGE,
+    TODO_SOURCE_REPORT,
+    TODO_SOURCE_SYSTEM,
+    TODO_STEP_MAX_LENGTH,
+    TODO_TAKEN,
+    TODO_TITLE_MAX_LENGTH,
+    TODO_UNASSIGNED,
+)
+from core.exceptions import NotFoundError, TodoStateError, ValidationError
+from core.extensions import db
+from core.models import Todo, TodoLog, TodoRecap, TodoReplySetting, TodoStep, User
+from core.repositories.base import Pagination
+from core.repositories.todo import (
+    TodoFilters,
+    TodoRecapRepository,
+    TodoReplyRepository,
+    TodoRepository,
+)
+from core.services.discord_outbox import (
+    MARK_TODO_ORIGIN_TASK,
+    REMIND_TODO_TASK,
+    REPLY_TODO_TASK,
+    SYNC_TODO_MESSAGE_TASK,
+    DiscordOutboxService,
+)
+from core.services.setting import SettingsService
+from core.utils.timezone import now_utc, to_local
+from core.utils.todo_message import can_reply, today
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class TodoOrigin:
+    """The Discord message a task is made from, and its author's name."""
+
+    channel_id: str
+    message_id: str
+    author: str
+
+
+@dataclass(frozen=True)
+class TodoDraft:
+    """A task as an admin writes it: what, by when, in which steps, and who does it."""
+
+    title: str | None
+    body: str | None = None
+    due_on: date | None = None
+    steps: tuple[str, ...] = ()
+    take: bool = False
+    origin: TodoOrigin | None = None
+
+
+@dataclass(frozen=True)
+class TodoReport:
+    """A member's report, about to become a task.
+
+    Attributes:
+        title: What it is about.
+        message: What the member wrote.
+        reporter_id: Who reports.
+        target_id: The person concerned, if any.
+        target_role: That person's role in the game, if it is about one.
+        facts: The context, a line each.
+        links: Where the admins can look (see ``Todo.links``).
+    """
+
+    title: str
+    message: str
+    reporter_id: str
+    target_id: str | None = None
+    target_role: str | None = None
+    facts: tuple[str, ...] = ()
+    links: tuple[dict, ...] = ()
+
+
+@dataclass(frozen=True)
+class TodoReply:
+    """What to answer the member's message: a text, the admin's GIF, or both."""
+
+    text: str | None = None
+    gif: bool = False
+
+
+@dataclass(frozen=True)
+class TodoEnding:
+    """How a task is finished.
+
+    Attributes:
+        done_steps: Ids of the ticked subtasks, the others being unticked (None: as they are).
+        force: Finish it with subtasks left: the log then says how many.
+        reply: The answer to the message it was made from, if any.
+    """
+
+    done_steps: Collection[int] | None = None
+    force: bool = False
+    reply: TodoReply | None = None
+
+
+@dataclass(frozen=True)
+class ProposedReply:
+    """An admin's usual reply, the club's GIF standing in when they set nothing."""
+
+    text: str | None
+    gif_url: str | None
+    gif: str | None
+
+
+def discord_link(kind: str, *ids: str | None) -> tuple[dict, ...]:
+    """A task's link to a channel, or to a message, of the club's server.
+
+    Args:
+        kind: What it leads to.
+        *ids: The channel, then the message if it is one.
+
+    Returns:
+        The link, or nothing when an id is missing.
+    """
+    parts = [SettingsService().get("DISCORD_GUILD_ID"), *ids]
+    if not all(parts):
+        return ()
+    return ({"kind": kind, "url": "https://discord.com/channels/" + "/".join(map(str, parts))},)
+
+
+def report_title(reason: str | None) -> str:
+    """A report's title, as the admins read it.
+
+    Args:
+        reason: Key of ``ALERT_REASONS``, if given.
+
+    Returns:
+        « Signalement : Absence sans prévenir », or « Signalement ».
+    """
+    label = ALERT_REASONS.get(reason or "")
+    return f"Signalement : {label}" if label else "Signalement"
+
+
+def todo_status(todo: Todo) -> str:
+    """What a task is going through.
+
+    Args:
+        todo: The task.
+
+    Returns:
+        ``unassigned``, ``taken`` or ``done``.
+    """
+    if todo.done_at is not None:
+        return TODO_DONE
+    return TODO_TAKEN if todo.assignee_id else TODO_UNASSIGNED
+
+
+def due_reminder(todo: Todo, day: date) -> str | None:
+    """Why an open task is to be recalled on a day, if it is.
+
+    ``reminded_at`` is emptied when the deadline changes: it tells which of the
+    deadline's two reminders went out.
+
+    Args:
+        todo: The task.
+        day: The day, in Paris.
+
+    Returns:
+        ``soon`` (once, from two days before the deadline), ``late`` (once, past it),
+        ``idle`` (no deadline, a week since the last change or reminder) or None.
+    """
+    reminded = to_local(todo.reminded_at).date() if todo.reminded_at else None
+    if todo.due_on is None:
+        changed = to_local(todo.changed_at).date()
+        last = max(changed, reminded) if reminded else changed
+        return TODO_REMINDER_IDLE if (day - last).days >= TODO_REMINDER_IDLE_DAYS else None
+    if day > todo.due_on:
+        return TODO_REMINDER_LATE if reminded is None or reminded <= todo.due_on else None
+    near = (todo.due_on - day).days <= TODO_REMINDER_DAYS_BEFORE
+    return TODO_REMINDER_SOON if near and reminded is None else None
+
+
+def _optional(value: str | None, field: str, limit: int) -> str | None:
+    """A text trimmed, None when empty; refused when too long."""
+    cleaned = (value or "").strip()
+    if len(cleaned) > limit:
+        raise ValidationError(f"The {field} is too long.", field=field, details={"limit": limit})
+    return cleaned or None
+
+
+def _required(value: str | None, field: str, limit: int) -> str:
+    """A text trimmed; refused when empty or too long."""
+    cleaned = _optional(value, field, limit)
+    if cleaned is None:
+        raise ValidationError(f"The {field} is required.", field=field)
+    return cleaned
+
+
+def _too_many_steps() -> ValidationError:
+    return ValidationError(
+        "Too many subtasks.",
+        field="steps",
+        code="TODO_TOO_MANY_STEPS",
+        details={"limit": TODO_MAX_STEPS},
+    )
+
+
+def _find_step(todo: Todo, step_id: int) -> TodoStep:
+    """A subtask of a task, which must be one."""
+    step = next((step for step in todo.steps if step.id == step_id), None)
+    if step is None:
+        raise NotFoundError("Subtask not found", resource_type="TodoStep", resource_id=step_id)
+    return step
+
+
+def _log(todo: Todo, actor_id: str | None, action: str, detail: str | None = None) -> None:
+    """Log a change: the task is no longer idle."""
+    todo.logs.append(TodoLog(user_id=actor_id, action=action, detail=detail))
+    todo.changed_at = now_utc()
+
+
+def _set_step(todo: Todo, step: TodoStep, actor_id: str, done: bool) -> None:
+    """Tick or untick a subtask, logged if it changes."""
+    if step.done != done:
+        step.done = done
+        action = TODO_LOG_STEP_CHECKED if done else TODO_LOG_STEP_UNCHECKED
+        _log(todo, actor_id, action, step.label)
+
+
+def _set_steps(todo: Todo, actor_id: str, done_steps: Collection[int]) -> None:
+    """Tick these subtasks and untick the others."""
+    for step in todo.steps:
+        _set_step(todo, step, actor_id, step.id in done_steps)
+
+
+def _gif_url(value: str | None) -> str | None:
+    """A GIF's https address, None when empty."""
+    url = _optional(value, "gif_url", TODO_REPLY_GIF_MAX_LENGTH)
+    if url is None:
+        return None
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        parts = urlsplit("")
+    if parts.scheme != "https" or not parts.netloc or any(char.isspace() for char in url):
+        raise ValidationError("The GIF needs an https address.", field="gif_url")
+    return url
+
+
+class TodoService:
+    """Create, take, comment, finish and recall the admins' tasks."""
+
+    def __init__(self, repository=None, outbox=None):
+        self.repo = repository or TodoRepository()
+        self.replies = TodoReplyRepository()
+        self.recaps = TodoRecapRepository()
+        self.outbox = outbox or DiscordOutboxService()
+
+    # -- Reads ----------------------------------------------------------------
+
+    def get(self, todo_id: int) -> Todo:
+        """A task with its people, subtasks and log.
+
+        Args:
+            todo_id: The task.
+
+        Returns:
+            The task.
+
+        Raises:
+            NotFoundError: If it does not exist.
+        """
+        return self._found(self.repo.get_detailed(todo_id), todo_id)
+
+    def list_paginated(self, filters: TodoFilters, page: int, per_page: int) -> Pagination:
+        """A page of tasks.
+
+        Args:
+            filters: Which tasks.
+            page: Page number (1-based).
+            per_page: Items per page.
+
+        Returns:
+            Pagination of tasks.
+        """
+        return self.repo.list_filtered(filters, page, per_page)
+
+    def counts(self, user_id: str) -> dict:
+        """How many tasks each list holds, and who finished how many.
+
+        Args:
+            user_id: The admin looking at them.
+
+        Returns:
+            A count per view, ``reports`` (open ones) and ``finishers``
+            (``(user, count)`` pairs).
+        """
+        return {**self.repo.counts(user_id), "finishers": self.repo.finishers()}
+
+    def by_message(self, message_id: str) -> Todo | None:
+        """The task made from a Discord message, open or finished.
+
+        Args:
+            message_id: The message.
+
+        Returns:
+            The task, or None.
+        """
+        return self.repo.by_origin(message_id)
+
+    # -- The admins' usual replies --------------------------------------------
+
+    def proposed_reply(self, user_id: str) -> ProposedReply:
+        """What an admin usually answers.
+
+        Args:
+            user_id: The admin.
+
+        Returns:
+            Their text and GIF, and the GIF to send: the club's when both are empty.
+        """
+        saved = self.replies.get_by_id(user_id)
+        text, gif_url = (saved.text, saved.gif_url) if saved else (None, None)
+        return ProposedReply(text, gif_url, gif_url or (None if text else TODO_CLUB_GIF))
+
+    def save_reply(self, user_id: str, text: str | None, gif_url: str | None) -> ProposedReply:
+        """Set what an admin usually answers.
+
+        Args:
+            user_id: The admin.
+            text: Their message, or nothing.
+            gif_url: Their GIF's https address, or nothing.
+
+        Returns:
+            Their reply, as it will be proposed.
+
+        Raises:
+            ValidationError: A text too long, or a bad address (``details.field``).
+        """
+        text = _optional(text, "text", TODO_REPLY_MAX_LENGTH)
+        gif_url = _gif_url(gif_url)
+        saved = self.replies.get_by_id(user_id)
+        if saved is None:
+            saved = self.replies.add(TodoReplySetting(user_id=user_id))
+        saved.text, saved.gif_url = text, gif_url
+        db.session.commit()
+        return self.proposed_reply(user_id)
+
+    # -- Writes ---------------------------------------------------------------
+
+    def create(self, draft: TodoDraft, actor_id: str) -> Todo:
+        """Create a task and post it in the admins' channel.
+
+        Args:
+            draft: The task as written; its empty subtasks are ignored.
+            actor_id: The admin creating it.
+
+        Returns:
+            The task.
+
+        Raises:
+            ValidationError: A missing title, a text too long (``details.field``) or too many
+                subtasks (``TODO_TOO_MANY_STEPS``).
+            TodoStateError: ``TODO_MESSAGE_KNOWN``: its message already is a task
+                (``details.id``).
+        """
+        labels = [label for label in draft.steps if label.strip()]
+        if len(labels) > TODO_MAX_STEPS:
+            raise _too_many_steps()
+        todo = Todo(
+            title=_required(draft.title, "title", TODO_TITLE_MAX_LENGTH),
+            body=_optional(draft.body, "body", TODO_BODY_MAX_LENGTH),
+            due_on=draft.due_on,
+            created_by_id=actor_id,
+            source=TODO_SOURCE_MESSAGE if draft.origin else TODO_SOURCE_MANUAL,
+            steps=[
+                TodoStep(label=_required(label, "steps", TODO_STEP_MAX_LENGTH)) for label in labels
+            ],
+        )
+        if draft.origin:
+            self._set_origin(todo, draft.origin)
+        _log(todo, actor_id, TODO_LOG_CREATED)
+        if draft.take:
+            todo.assignee_id = actor_id
+            _log(todo, actor_id, TODO_LOG_TAKEN)
+        try:
+            self.repo.add(todo)
+        except IntegrityError:  # two admins at once, or an account just deleted
+            db.session.rollback()
+            if draft.origin:
+                self._check_new(draft.origin)
+            raise
+        if draft.take:
+            self._mark_origin(todo)
+        return self._save(todo)
+
+    def add_report(self, report: TodoReport) -> Todo:
+        """Make a task of a member's report, in the caller's transaction (no commit).
+
+        Args:
+            report: The report.
+
+        Returns:
+            The task, its message queued.
+        """
+        lines = list(report.facts)
+        links = list(report.links)
+        if report.target_id:
+            target = db.session.get(User, report.target_id)
+            name = target.name if target else f"{FORMER_MEMBER_NAME} ({report.target_id})"
+            role = f" ({report.target_role})" if report.target_role else ""
+            lines.insert(0, f"Personne concernée : {name}{role}")
+            if target:
+                url = f"/admin/infractions/user/{target.id}"
+                links.append({"kind": "member", "url": url})
+        todo = Todo(
+            title=report.title[:TODO_TITLE_MAX_LENGTH],
+            body="\n\n".join(part for part in (report.message, "\n".join(lines)) if part),
+            source=TODO_SOURCE_REPORT,
+            links=links,
+            created_by_id=report.reporter_id,
+            steps=[TodoStep(label=TODO_REPORT_STEP)],
+        )
+        _log(todo, report.reporter_id, TODO_LOG_REPORTED)
+        return self._add(todo)
+
+    def report(self, report: TodoReport) -> Todo:
+        """Make a task of a member's report.
+
+        Args:
+            report: The report.
+
+        Returns:
+            The task.
+        """
+        todo = self.add_report(report)
+        db.session.commit()
+        logger.info(f"Todo {todo.id}: reported by {report.reporter_id}")
+        return todo
+
+    def add_alert(self, count: int, body: str) -> Todo:
+        """Tell the admins about failed Discord tasks, in the caller's transaction (no commit).
+
+        A single open task counts them: it is brought up to date until it is finished.
+
+        Args:
+            count: How many failed.
+            body: What to do, and the last failure.
+
+        Returns:
+            The task, its message queued.
+        """
+        todo = self.repo.open_alert() or Todo(
+            source=TODO_SOURCE_SYSTEM,
+            links=[{"kind": "discord_tasks", "url": "/admin/discord/tasks/?status=failed"}],
+        )
+        plural = "s" if count > 1 else ""
+        todo.title = f"{count} tâche{plural} Discord en échec"
+        todo.body = body
+        _log(todo, None, TODO_LOG_ALERTED, str(count))
+        return self._add(todo)
+
+    def update(self, todo_id: int, actor_id: str, changes: dict) -> Todo:
+        """Change an open task's title, detail or deadline.
+
+        Args:
+            todo_id: The task.
+            actor_id: The admin.
+            changes: Any of ``title``, ``body`` and ``due_on`` (None removes the deadline).
+
+        Returns:
+            The task.
+
+        Raises:
+            NotFoundError: If it does not exist.
+            TodoStateError: ``TODO_DONE``.
+            ValidationError: A missing title, or a text too long (``details.field``).
+        """
+        todo = self._open(todo_id)
+        title = _required(changes.get("title", todo.title), "title", TODO_TITLE_MAX_LENGTH)
+        body = _optional(changes.get("body", todo.body), "body", TODO_BODY_MAX_LENGTH)
+        if (title, body) != (todo.title, todo.body):
+            todo.title, todo.body = title, body
+            _log(todo, actor_id, TODO_LOG_EDITED)
+        due_on = changes.get("due_on", todo.due_on)
+        if due_on != todo.due_on:
+            todo.due_on = due_on
+            todo.reminded_at = None
+            if due_on:
+                _log(todo, actor_id, TODO_LOG_DUE_SET, due_on.isoformat())
+            else:
+                _log(todo, actor_id, TODO_LOG_DUE_REMOVED)
+        return self._save(todo)
+
+    def take(self, todo_id: int, actor_id: str, *, take_over: bool = False) -> Todo:
+        """Take a task (nothing changes when it is already theirs).
+
+        Args:
+            todo_id: The task.
+            actor_id: The admin taking it.
+            take_over: Take it even from another admin.
+
+        Returns:
+            The task.
+
+        Raises:
+            NotFoundError: If it does not exist.
+            TodoStateError: ``TODO_DONE``, or ``TODO_ALREADY_TAKEN`` by another admin.
+        """
+        todo = self._open(todo_id)
+        if todo.assignee_id != actor_id:
+            if todo.assignee_id and not take_over:
+                raise TodoStateError("Another admin took this task.", code="TODO_ALREADY_TAKEN")
+            untaken, todo.assignee_id = not todo.assignee_id, actor_id
+            _log(todo, actor_id, TODO_LOG_TAKEN)
+            if untaken:
+                self._mark_origin(todo)
+        return self._save(todo)
+
+    def release(self, todo_id: int, actor_id: str) -> Todo:
+        """Give a task back: it is to be taken again.
+
+        Args:
+            todo_id: The task.
+            actor_id: The admin who took it.
+
+        Returns:
+            The task.
+
+        Raises:
+            NotFoundError: If it does not exist.
+            TodoStateError: ``TODO_DONE``, or ``TODO_NOT_YOURS``.
+        """
+        todo = self._open(todo_id)
+        if todo.assignee_id != actor_id:
+            raise TodoStateError("This task is not yours to give back.", code="TODO_NOT_YOURS")
+        todo.assignee_id = None
+        _log(todo, actor_id, TODO_LOG_RELEASED)
+        self._mark_origin(todo)
+        return self._save(todo)
+
+    def finish(self, todo_id: int, actor_id: str, ending: TodoEnding | None = None) -> Todo:
+        """Finish a task; its message leaves the channel.
+
+        Args:
+            todo_id: The task.
+            actor_id: The admin (a task nobody took becomes theirs).
+            ending: The subtasks' state, and the reply to the member's message (ignored
+                when there is none, or once it was answered).
+
+        Returns:
+            The task.
+
+        Raises:
+            NotFoundError: If it does not exist.
+            TodoStateError: ``TODO_DONE``, or ``TODO_STEPS_LEFT`` (``details.count``).
+            ValidationError: A reply too long.
+        """
+        ending = ending or TodoEnding()
+        todo = self._open(todo_id)
+        reply = self._reply(todo, actor_id, ending.reply)
+        if ending.done_steps is not None:
+            _set_steps(todo, actor_id, ending.done_steps)
+        left = sum(not step.done for step in todo.steps)
+        if left and not ending.force:
+            db.session.rollback()
+            raise TodoStateError(
+                "Some subtasks are not done.", code="TODO_STEPS_LEFT", details={"count": left}
+            )
+        if todo.assignee_id is None:
+            todo.assignee_id = actor_id
+            self._mark_origin(todo)
+        if reply:
+            todo.reply = reply
+            _log(todo, actor_id, TODO_LOG_REPLIED)
+            self.outbox.enqueue(REPLY_TODO_TASK, {"todo_id": todo.id})
+        todo.done_at = now_utc()
+        todo.done_by_id = actor_id
+        _log(todo, actor_id, TODO_LOG_FINISHED, str(left) if left else None)
+        return self._save(todo)
+
+    def reopen(self, todo_id: int, actor_id: str) -> Todo:
+        """Reopen a finished task, taken by who reopens it; its message comes back.
+
+        Args:
+            todo_id: The task.
+            actor_id: The admin.
+
+        Returns:
+            The task.
+
+        Raises:
+            NotFoundError: If it does not exist.
+            TodoStateError: ``TODO_NOT_DONE``.
+        """
+        todo = self._locked(todo_id)
+        if todo.done_at is None:
+            raise TodoStateError("This task is not finished.", code="TODO_NOT_DONE")
+        todo.done_at = None
+        todo.done_by_id = None
+        todo.reminded_at = None
+        todo.assignee_id = actor_id
+        _log(todo, actor_id, TODO_LOG_REOPENED)
+        return self._save(todo)
+
+    def comment(self, todo_id: int, actor_id: str, message: str | None) -> Todo:
+        """Comment a task, taken or not, finished or not.
+
+        Args:
+            todo_id: The task.
+            actor_id: The admin.
+            message: The comment.
+
+        Returns:
+            The task.
+
+        Raises:
+            NotFoundError: If it does not exist.
+            ValidationError: An empty or too long comment.
+        """
+        text = _required(message, "message", TODO_COMMENT_MAX_LENGTH)
+        todo = self._locked(todo_id)
+        _log(todo, actor_id, TODO_LOG_COMMENTED, text)
+        return self._save(todo)
+
+    def add_step(self, todo_id: int, actor_id: str, label: str | None) -> Todo:
+        """Add a subtask to an open task.
+
+        Args:
+            todo_id: The task.
+            actor_id: The admin.
+            label: What is to be done.
+
+        Returns:
+            The task.
+
+        Raises:
+            NotFoundError: If the task does not exist.
+            TodoStateError: ``TODO_DONE``.
+            ValidationError: An empty or too long label, or ``TODO_TOO_MANY_STEPS``.
+        """
+        cleaned = _required(label, "label", TODO_STEP_MAX_LENGTH)
+        todo = self._open(todo_id)
+        if len(todo.steps) >= TODO_MAX_STEPS:
+            raise _too_many_steps()
+        todo.steps.append(TodoStep(label=cleaned))
+        _log(todo, actor_id, TODO_LOG_STEP_ADDED, cleaned)
+        return self._save(todo)
+
+    def remove_step(self, todo_id: int, step_id: int, actor_id: str) -> Todo:
+        """Remove a subtask of an open task.
+
+        Args:
+            todo_id: The task.
+            step_id: The subtask.
+            actor_id: The admin.
+
+        Returns:
+            The task.
+
+        Raises:
+            NotFoundError: If the task or the subtask does not exist.
+            TodoStateError: ``TODO_DONE``.
+        """
+        todo = self._open(todo_id)
+        step = _find_step(todo, step_id)
+        _log(todo, actor_id, TODO_LOG_STEP_REMOVED, step.label)
+        todo.steps.remove(step)
+        return self._save(todo)
+
+    def set_step(self, todo_id: int, step_id: int, actor_id: str, done: bool) -> Todo:
+        """Tick or untick a subtask of an open task.
+
+        Args:
+            todo_id: The task.
+            step_id: The subtask.
+            actor_id: The admin.
+            done: Whether it is done.
+
+        Returns:
+            The task.
+
+        Raises:
+            NotFoundError: If the task or the subtask does not exist.
+            TodoStateError: ``TODO_DONE``.
+        """
+        todo = self._open(todo_id)
+        _set_step(todo, _find_step(todo, step_id), actor_id, done)
+        return self._save(todo)
+
+    def set_steps(self, todo_id: int, actor_id: str, done_steps: Collection[int]) -> Todo:
+        """Tick an open task's subtasks at once, the others being unticked.
+
+        Args:
+            todo_id: The task.
+            actor_id: The admin.
+            done_steps: Ids of the ticked ones.
+
+        Returns:
+            The task.
+
+        Raises:
+            NotFoundError: If the task does not exist.
+            TodoStateError: ``TODO_DONE``.
+        """
+        todo = self._open(todo_id)
+        _set_steps(todo, actor_id, done_steps)
+        return self._save(todo)
+
+    # -- Reminders (scheduler) ------------------------------------------------
+
+    def remind_due(self) -> int:
+        """Queue the day's reminders (a second run the same day queues none).
+
+        Returns:
+            Number of tasks recalled.
+        """
+        day, reminded = today(), 0
+        for todo in self.repo.all_open():
+            reason = due_reminder(todo, day)
+            if reason is None:
+                continue
+            todo.reminded_at = now_utc()
+            # Not a change: ``changed_at`` stays, so the next one still says how long it is.
+            todo.logs.append(TodoLog(action=TODO_LOG_REMINDED, detail=reason))
+            self.outbox.enqueue(REMIND_TODO_TASK, {"todo_id": todo.id})
+            reminded += 1
+        db.session.commit()
+        return reminded
+
+    # -- Retention (scheduler) -------------------------------------------------
+
+    def prune(self) -> int:
+        """Delete the tasks finished over a year ago, counted in the monthly recap.
+
+        Returns:
+            Number of tasks deleted.
+        """
+        old = self.repo.finished_before(now_utc() - timedelta(days=TODO_RETENTION_DAYS))
+        counts = Counter(
+            (to_local(todo.done_at).date().replace(day=1), todo.source, todo.done_by_id)
+            for todo in old
+        )
+        for (month, source, user_id), count in counts.items():
+            recap = TodoRecap(month=month, source=source, user_id=user_id, count=0)
+            recap = self.recaps.find(recap) or self.recaps.add(recap)
+            recap.count += count
+        for todo in old:
+            self.repo.delete(todo)
+        db.session.commit()
+        return len(old)
+
+    # -- Helpers --------------------------------------------------------------
+
+    def _check_new(self, origin: TodoOrigin) -> None:
+        """Refuse a message that already is a task."""
+        known = self.repo.by_origin(origin.message_id)
+        if known:
+            raise TodoStateError(
+                "This message already is a task.",
+                code="TODO_MESSAGE_KNOWN",
+                details={"id": known.id},
+            )
+
+    def _set_origin(self, todo: Todo, origin: TodoOrigin) -> None:
+        """Keep the message a new task is made from."""
+        self._check_new(origin)
+        todo.origin_channel_id = origin.channel_id
+        todo.origin_message_id = origin.message_id
+        todo.origin_author = origin.author
+        todo.links = list(discord_link("message", origin.channel_id, origin.message_id))
+
+    def _mark_origin(self, todo: Todo) -> None:
+        """Queue the mark telling a member that someone has their request (or no longer)."""
+        if todo.origin_message_id:
+            self.outbox.enqueue(MARK_TODO_ORIGIN_TASK, {"todo_id": todo.id})
+
+    def _reply(self, todo: Todo, actor_id: str, reply: TodoReply | None) -> dict | None:
+        """The reply to send, None when there is nothing to say or to answer."""
+        if reply is None or not can_reply(todo):
+            return None
+        text = _optional(reply.text, "text", TODO_REPLY_MAX_LENGTH)
+        gif = self.proposed_reply(actor_id).gif if reply.gif else None
+        return {"text": text, "gif": gif} if text or gif else None
+
+    @staticmethod
+    def _found(todo: Todo | None, todo_id: int) -> Todo:
+        if todo is None:
+            raise NotFoundError("Todo not found", resource_type="Todo", resource_id=todo_id)
+        return todo
+
+    def _locked(self, todo_id: int) -> Todo:
+        """The task, locked until the commit."""
+        return self._found(self.repo.get_locked(todo_id), todo_id)
+
+    def _open(self, todo_id: int) -> Todo:
+        """The task, locked until the commit; refused once finished."""
+        todo = self._locked(todo_id)
+        if todo.done_at is not None:
+            raise TodoStateError("This task is finished.", code="TODO_DONE")
+        return todo
+
+    def _add(self, todo: Todo) -> Todo:
+        """Flush a task, the update of its message queued with it (no commit)."""
+        self.repo.add(todo)
+        self.outbox.enqueue(SYNC_TODO_MESSAGE_TASK, {"todo_id": todo.id})
+        return todo
+
+    def _save(self, todo: Todo) -> Todo:
+        """Commit a task, the update of its message queued with it."""
+        self._add(todo)
+        db.session.commit()
+        last = todo.logs[-1]
+        logger.info(f"Todo {todo.id}: {last.action} by {last.user_id}")
+        return todo

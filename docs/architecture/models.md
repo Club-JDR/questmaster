@@ -34,6 +34,11 @@ Models define:
 | `ApiRefreshToken` | One refresh token of an API browser session: only its SHA-256 hash is stored, rotated on each use within its login `family_id` (reuse revokes the family), `impersonator_id` while an admin views as a member |
 | `AppLog` | A persisted application log record written by the database log handler |
 | `Infraction` | A moderation entry against a user (note, reminder or warning, by integer severity) |
+| `Todo` | A task of the admins: title, detail, origin (with its links, or the member's Discord message and the reply to it), deadline, who created, has and finished it, last change and reminder, and its message on Discord |
+| `TodoStep` | A subtask, ticked or not |
+| `TodoLog` | A line of a task's log: who did what and when, comments included |
+| `TodoReplySetting` | What an admin usually answers a member whose request is done: a text, a GIF's address |
+| `TodoRecap` | How many tasks an admin finished in a month, by origin: what stays of the tasks deleted after 12 months |
 | `MembershipTier` | What joining costs for a season: label, price, text (Markdown), internal-rules link, open or closed, the season's Discord role |
 | `Membership` | A member's membership of a season: status (pending, active, expired, cancelled, refunded), payer identity, when the rules were accepted, activation and end |
 | `Payment` | One payment of a membership: a HelloAsso checkout (checkout intent and order ids) or a manual entry (cash, cheque, transfer), amount, donation, state |

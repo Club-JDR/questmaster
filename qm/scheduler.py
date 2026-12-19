@@ -6,7 +6,9 @@ from datetime import datetime, timedelta, timezone
 from apscheduler.executors.pool import ThreadPoolExecutor
 from apscheduler.schedulers.background import BackgroundScheduler
 
+from config.constants import TODO_REMINDER_HOUR
 from core.services.user import UserService
+from core.utils.timezone import APP_TIMEZONE
 
 FREQUENCY = 5
 # How often (seconds) the users a request found missing from Redis are
@@ -450,6 +452,40 @@ def deliver_gratitude_letters(app):
             app.logger.warning(f"[Scheduler] Gratitude delivery failed: {e}")
 
 
+def remind_todos(app):
+    """Every morning: recall the admins' tasks near or past their deadline, or left idle.
+
+    Args:
+        app: Flask application instance for context.
+    """
+    from core.services.todo import TodoService
+
+    with app.app_context():
+        try:
+            reminded = TodoService().remind_due()
+            if reminded:
+                app.logger.info(f"[Scheduler] Queued {reminded} todo reminder(s)")
+        except Exception as e:
+            app.logger.warning(f"[Scheduler] Todo reminders failed: {e}")
+
+
+def prune_todos(app):
+    """Daily: delete the admins' tasks finished over a year ago, counted in the recap.
+
+    Args:
+        app: Flask application instance for context.
+    """
+    from core.services.todo import TodoService
+
+    with app.app_context():
+        try:
+            deleted = TodoService().prune()
+            if deleted:
+                app.logger.info(f"[Scheduler] Pruned {deleted} finished todo(s)")
+        except Exception as e:
+            app.logger.warning(f"[Scheduler] Todo pruning failed: {e}")
+
+
 def _add_frequent_jobs(scheduler: BackgroundScheduler, app) -> None:
     """Schedule the short jobs, each on its own interval.
 
@@ -500,6 +536,7 @@ def _add_long_jobs(scheduler: BackgroundScheduler, app) -> None:
         (monitor_category_capacity, 24),
         (prune_app_logs, 24),
         (prune_discord_tasks, 24),
+        (prune_todos, 24),
         (reconcile_game_access, 24),
         (prune_api_refresh_tokens, 24),
         (purge_inactive_members, 24),
@@ -517,6 +554,25 @@ def _add_long_jobs(scheduler: BackgroundScheduler, app) -> None:
             name=func.__name__,
             replace_existing=True,
         )
+
+
+def _add_morning_jobs(scheduler: BackgroundScheduler, app) -> None:
+    """Schedule the jobs people see the result of: at a fixed hour, in Paris.
+
+    Args:
+        scheduler: Scheduler to add them to.
+        app: Flask application instance.
+    """
+    scheduler.add_job(
+        func=remind_todos,
+        args=[app],
+        trigger="cron",
+        hour=TODO_REMINDER_HOUR,
+        timezone=APP_TIMEZONE,
+        id=remind_todos.__name__,
+        name=remind_todos.__name__,
+        replace_existing=True,
+    )
 
 
 def start_scheduler(app):
@@ -542,6 +598,7 @@ def start_scheduler(app):
 
     _add_frequent_jobs(scheduler, app)
     _add_long_jobs(scheduler, app)
+    _add_morning_jobs(scheduler, app)
     scheduler.start()
     app.extensions["scheduler"] = scheduler
 

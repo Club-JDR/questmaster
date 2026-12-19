@@ -10,7 +10,7 @@ from unittest.mock import patch
 import pytest
 
 from core.exceptions import ValidationError
-from core.models import DiscordTask
+from core.models import DiscordTask, Todo
 from core.services.discord_outbox import GM_SETUP_RETRY_COOLDOWN
 from core.utils.timezone import now_utc
 from tests.api.conftest import make_jwt_token
@@ -205,8 +205,7 @@ class TestGameEvents:
 
 
 class TestAlert:
-    @patch("qm.api.game_page.game_service.discord")
-    def test_player_reports(self, mock_discord, api_client, auth_headers_user, with_player):
+    def test_player_reports(self, db_session, api_client, auth_headers_user, with_player):
         response = api_client.post(
             f"/api/v1/games/{with_player.slug}/alert/",
             json={"message": "  Souci  "},
@@ -214,35 +213,34 @@ class TestAlert:
         )
 
         assert response.status_code == 204
-        mock_discord.send_game_embed.assert_called_once()
-        details = mock_discord.send_game_embed.call_args.kwargs["details"]
-        assert details.alert_message == "Souci"
-        assert details.player == TEST_REGULAR_USER_ID
+        todo = db_session.query(Todo).order_by(Todo.id.desc()).first()
+        assert (todo.source, todo.created_by_id) == ("report", TEST_REGULAR_USER_ID)
+        assert todo.body.startswith("Souci\n")
         assert [e.action for e in with_player.events] == ["alert"]
         assert with_player.events[0].user_id is None
 
-    @patch("qm.api.game_page.game_service.discord")
-    def test_non_participant_refused(self, mock_discord, api_client, auth_headers_user, game):
+    @patch("qm.api.game_page.game_service.todos.add_report")
+    def test_non_participant_refused(self, add_report, api_client, auth_headers_user, game):
         response = api_client.post(
             f"/api/v1/games/{game.slug}/alert/", json={"message": "x"}, headers=auth_headers_user
         )
 
         assert response.status_code == 403
         assert response.get_json()["details"]["action"] == "game_participant"
-        mock_discord.send_game_embed.assert_not_called()
+        add_report.assert_not_called()
 
-    @patch("qm.api.game_page.game_service.discord")
-    def test_empty_message(self, mock_discord, api_client, auth_headers_gm, game):
+    @patch("qm.api.game_page.game_service.todos.add_report")
+    def test_empty_message(self, add_report, api_client, auth_headers_gm, game):
         response = api_client.post(
             f"/api/v1/games/{game.slug}/alert/", json={"message": "   "}, headers=auth_headers_gm
         )
 
         assert response.status_code == 400
-        mock_discord.send_game_embed.assert_not_called()
+        add_report.assert_not_called()
 
-    @patch("qm.api.game_page.game_service.discord")
+    @patch("qm.api.game_page.game_service.todos.add_report")
     def test_refused_while_viewing_as_the_member(
-        self, mock_discord, test_app, api_client, admin_user, with_player
+        self, add_report, test_app, api_client, admin_user, with_player
     ):
         response = api_client.post(
             f"/api/v1/games/{with_player.slug}/alert/",
@@ -251,7 +249,7 @@ class TestAlert:
         )
 
         assert (response.status_code, response.get_json()["code"]) == (403, "VIEWING_AS")
-        mock_discord.send_game_embed.assert_not_called()
+        add_report.assert_not_called()
         assert with_player.events == []
 
 

@@ -60,7 +60,7 @@ const TASK_TYPE_LABELS: Record<string, string> = {
   rename_game_resources: "Changement de nom (rôle, salon)",
   delete_game_channel: "Suppression du salon",
   delete_role: "Suppression du rôle",
-  delete_message: "Suppression de l'annonce",
+  delete_message: "Suppression d'un message",
   setup_game_resources: "Publication (rôle, salon, annonce)",
   alert_failed_tasks: "Alerte aux admins (tâches en échec)",
   create_membership_role: "Création du rôle des adhérent·es",
@@ -69,6 +69,10 @@ const TASK_TYPE_LABELS: Record<string, string> = {
   revoke_membership_role: "Retrait du rôle d'adhérent·e",
   announce_membership_season: "Annonce de la saison d'adhésion",
   announce_gratitude_delivery: "Annonce des lettres de gratitude",
+  sync_todo_message: "Message d'une tâche des admins",
+  remind_todo: "Rappel d'une tâche des admins",
+  mark_todo_origin: "Marque 👀 sur le message d'un membre",
+  reply_todo: "Réponse au membre (tâche terminée)",
 };
 const EMBED_TYPE_LABELS: Record<string, string> = {
   annonce: "mise à jour de l'annonce",

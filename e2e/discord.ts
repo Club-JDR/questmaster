@@ -9,9 +9,19 @@ export interface Message {
   id: string;
   channel_id: string;
   content?: string;
-  embeds?: { title?: string; description?: string; fields?: { name: string; value: string }[] }[];
-  components?: { components: { label: string; url: string }[] }[];
+  embeds?: {
+    title?: string;
+    url?: string;
+    description?: string;
+    fields?: { name: string; value: string }[];
+    author?: { name: string };
+    image?: { url: string };
+  }[];
+  components?: { components: { label: string; url?: string; custom_id?: string }[] }[];
   pinned_at: string | null;
+  message_reference?: { message_id: string };
+  /** The bot's emojis on it. */
+  reactions?: string[];
 }
 
 export interface DiscordState {
@@ -54,6 +64,12 @@ export async function takeRole(userId: string, roleId: string): Promise<void> {
   await control("DELETE", `/members/${userId}/roles/${roleId}`);
 }
 
+/** A message a member writes in a channel. */
+export async function writeMessage(channelId: string, author: { id: string; name: string }, content: string): Promise<Message> {
+  const body = { channel_id: channelId, content, author: { id: author.id, username: author.name, global_name: author.name } };
+  return (await (await control("POST", "/messages", body)).json()) as Message;
+}
+
 /** Run the due Discord tasks (the stack has no scheduler); the server afterwards. */
 export async function drain(): Promise<DiscordState> {
   flask("drain-discord-outbox");
@@ -77,7 +93,7 @@ export function sessionSoon(slug: string): void {
 }
 
 /** Run a scheduler job now (the stack has no scheduler), then the tasks it queued. */
-export async function runJob(name: "send_session_reminders"): Promise<DiscordState> {
+export async function runJob(name: "send_session_reminders" | "remind_todos"): Promise<DiscordState> {
   flask(`e2e-run-job ${name}`);
   return drain();
 }
@@ -120,6 +136,33 @@ export async function interact(body: object, { signed = true } = {}): Promise<Re
     },
     body: raw,
   });
+}
+
+/** A click on a message's button, or (with `inputs`) the form it opened sent back. */
+export function component(
+  customId: string,
+  user: { id: string; name: string },
+  { roles = [], inputs }: { roles?: string[]; inputs?: object[] } = {},
+): object {
+  return {
+    type: inputs ? 5 : 3,
+    id: randomUUID(),
+    token: `e2e-${randomUUID()}`,
+    member: { user: { id: user.id, username: user.name, global_name: user.name }, roles },
+    data: { custom_id: customId, components: (inputs ?? []).map((input) => ({ type: 18, component: input })) },
+  };
+}
+
+/** A command of a message's Apps menu (« Ajouter à la todo »), run by a member on that message. */
+export function messageCommand(name: string, user: { id: string; name: string }, message: Message, roles: string[] = []): object {
+  return {
+    type: 2,
+    id: randomUUID(),
+    token: `e2e-${randomUUID()}`,
+    channel_id: message.channel_id,
+    member: { user: { id: user.id, username: user.name, global_name: user.name }, roles },
+    data: { name, type: 3, target_id: message.id, resolved: { messages: { [message.id]: message } } },
+  };
 }
 
 /** A slash command run by a member, in a channel; its token finds its follow-up. */

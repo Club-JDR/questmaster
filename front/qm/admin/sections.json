@@ -36,6 +36,12 @@
       "icon": "ph-users-three",
       "sections": [
         {
+          "label": "À faire",
+          "icon": "ph-list-checks",
+          "href": "/admin/todo/",
+          "permission": null
+        },
+        {
           "label": "Utilisateurs",
           "icon": "ph-users",
           "href": "/admin/users/",

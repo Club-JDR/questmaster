@@ -1315,7 +1315,7 @@ export interface paths {
         put?: never;
         /**
          * Report a problem to the admins (GM, admins and players of the game)
-         * @description Posted to the admins on Discord, with the reporter's role in the game and what the report is about; the game's activity records that a report was made, not by whom nor about whom. An empty message, an unknown reason, a person neither the GM nor a player (or the reporter, `field: target_id`) or a session not the game's (`field: session_id`) is `VALIDATION_ERROR`. Refused while an admin views the site as the member (403 `VIEWING_AS`).
+         * @description Becomes a task of the admins' todo, mirrored on Discord, with the reporter's role in the game and what the report is about; the game's activity records that a report was made, not by whom nor about whom. An empty message, an unknown reason, a person neither the GM nor a player (or the reporter, `field: target_id`) or a session not the game's (`field: session_id`) is `VALIDATION_ERROR`. Refused while an admin views the site as the member (403 `VIEWING_AS`).
          */
         post: {
             parameters: {
@@ -1343,13 +1343,6 @@ export interface paths {
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
                 429: components["responses"]["RateLimited"];
-                /** @description Discord refused the message (`DISCORD_API_ERROR`) */
-                502: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
             };
         };
         delete?: never;
@@ -7377,6 +7370,683 @@ export interface paths {
         };
         trace?: never;
     };
+    "/todos/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The admins' tasks (admins only)
+         * @description Open ones: those nobody took first, then by deadline, those without one last, the oldest first. Finished ones: the latest first.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    view?: "open" | "unassigned" | "mine" | "done";
+                    source?: "manual" | "message" | "report" | "system";
+                    /** @description Discord id of who finished them */
+                    done_by?: string;
+                    /** @description Text of the title, the detail, a comment or a person's name */
+                    search?: string;
+                    page?: number;
+                    per_page?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Paginated tasks */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaginatedResponse"] & {
+                            items?: components["schemas"]["Todo"][];
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /**
+         * Create a task, posted in the admins' Discord channel
+         * @description 20 subtasks at most (400 `TODO_TOO_MANY_STEPS`). Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TodoInput"];
+                };
+            };
+            responses: {
+                /** @description The task */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Todo"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/todos/counts/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many tasks each list holds, and who finished how many */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TodoCounts"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/todos/reply/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the caller usually answers a member whose request is done */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Their usual reply */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TodoReplySetting"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        /**
+         * Set one's usual reply
+         * @description Both empty: the club's GIF is sent. `VALIDATION_ERROR` (`details.field`) for a text too long or an address that is not https. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TodoReplySettingInput"];
+                };
+            };
+            responses: {
+                /** @description Their usual reply */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TodoReplySetting"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/todos/{todoId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                todoId: number;
+            };
+            cookie?: never;
+        };
+        /** A task, open or finished */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    todoId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The task */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Todo"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change an open task's title, detail or deadline
+         * @description 409 `TODO_DONE` once finished. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    todoId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TodoUpdate"];
+                };
+            };
+            responses: {
+                /** @description The task */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Todo"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        trace?: never;
+    };
+    "/todos/{todoId}/take/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                todoId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a task
+         * @description 409 `TODO_ALREADY_TAKEN` by another admin, unless `take_over`; `TODO_DONE`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    todoId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    /**
+                     * @example {
+                     *       "take_over": true
+                     *     }
+                     */
+                    "application/json": {
+                        /** @default false */
+                        take_over?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description The task */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Todo"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/todos/{todoId}/release/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                todoId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give back a task one took
+         * @description 409 `TODO_NOT_YOURS`, `TODO_DONE`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    todoId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The task */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Todo"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/todos/{todoId}/finish/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                todoId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish a task
+         * @description 409 `TODO_STEPS_LEFT` (`details.count`) with subtasks left, unless `force` (the log then says how many); `TODO_DONE`. `reply`: the bot answers the member's message the task was made from, in the caller's name (ignored unless `can_reply`). Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    todoId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    /**
+                     * @example {
+                     *       "force": true,
+                     *       "reply": {
+                     *         "text": "Et voilà !",
+                     *         "gif": true
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        /** @default false */
+                        force?: boolean;
+                        reply?: components["schemas"]["TodoReply"] | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description The task */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Todo"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/todos/{todoId}/reopen/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                todoId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen a finished task, taken by the caller
+         * @description 409 `TODO_NOT_DONE`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    todoId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The task */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Todo"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/todos/{todoId}/comments/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                todoId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Comment a task, finished or not
+         * @description Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    todoId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "message": "4 salons sur 7 faits."
+                     *     }
+                     */
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The task, the comment in its log */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Todo"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/todos/{todoId}/steps/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                todoId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a subtask
+         * @description 20 at most (400 `TODO_TOO_MANY_STEPS`); 409 `TODO_DONE`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    todoId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "label": "Archiver les salons"
+                     *     }
+                     */
+                    "application/json": {
+                        label: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The task */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Todo"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/todos/{todoId}/steps/{stepId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                todoId: number;
+                stepId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a subtask
+         * @description 409 `TODO_DONE`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    todoId: number;
+                    stepId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The task, without it */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Todo"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Tick or untick a subtask
+         * @description 409 `TODO_DONE`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    todoId: number;
+                    stepId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "done": true
+                     *     }
+                     */
+                    "application/json": {
+                        done: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description The task */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Todo"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        trace?: never;
+    };
     "/gratitude/campaigns/": {
         parameters: {
             query?: never;
@@ -11217,6 +11887,221 @@ export interface components {
             /** @default true */
             allow_anonymous: boolean;
             max_letters?: number | null;
+        };
+        /**
+         * @description A subtask of an admin task
+         * @example {
+         *       "id": 31,
+         *       "label": "Lister les campagnes finies",
+         *       "done": true
+         *     }
+         */
+        TodoStep: {
+            id: number;
+            label: string;
+            done: boolean;
+        };
+        /**
+         * @description A line of a task's log. `user`: null for QuestMaster (a reminder, `alerted`, `reply_failed`) or a deleted account. `detail`: a comment's text, a subtask's label, the deadline (`due_set`), how many subtasks were left (`finished`, null for none), the reminder's reason (`soon`, `late`, `idle`), how many Discord tasks failed (`alerted`).
+         * @example {
+         *       "id": 88,
+         *       "user": {
+         *         "id": "234567890123456789",
+         *         "name": "Jadow",
+         *         "avatar": "/static/img/avatar.webp"
+         *       },
+         *       "action": "commented",
+         *       "detail": "4 salons sur 7 faits.",
+         *       "created_at": "2026-12-19T09:30:00+00:00"
+         *     }
+         */
+        TodoLogEntry: {
+            id: number;
+            user: components["schemas"]["PublicUser"] | null;
+            /** @enum {string} */
+            action: "created" | "reported" | "alerted" | "edited" | "taken" | "released" | "finished" | "reopened" | "commented" | "step_added" | "step_removed" | "step_checked" | "step_unchecked" | "due_set" | "due_removed" | "reminded" | "replied" | "reply_failed";
+            detail: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        /**
+         * @description A task of the admins. `changed_at`: its last change (a comment is one, a reminder is not). `log`: the oldest entry first, comments included. `origin_author`: who wrote the Discord message it was made from; `can_reply`: whether finishing it can answer that message (once). `links`: where it leads, a QuestMaster path or a full address.
+         * @example {
+         *       "id": 12,
+         *       "title": "Archiver les salons des campagnes finies",
+         *       "body": "Garder ceux dont le MJ a demandé un sursis.",
+         *       "source": "manual",
+         *       "links": [],
+         *       "origin_author": null,
+         *       "can_reply": false,
+         *       "status": "unassigned",
+         *       "due_on": "2026-12-21",
+         *       "created_at": "2026-12-19T09:00:00+00:00",
+         *       "created_by": {
+         *         "id": "234567890123456789",
+         *         "name": "Jadow",
+         *         "avatar": "/static/img/avatar.webp"
+         *       },
+         *       "changed_at": "2026-12-19T09:00:00+00:00",
+         *       "assignee": null,
+         *       "done_at": null,
+         *       "done_by": null,
+         *       "steps": [
+         *         {
+         *           "id": 31,
+         *           "label": "Lister les campagnes finies",
+         *           "done": true
+         *         }
+         *       ],
+         *       "log": [
+         *         {
+         *           "id": 87,
+         *           "user": {
+         *             "id": "234567890123456789",
+         *             "name": "Jadow",
+         *             "avatar": "/static/img/avatar.webp"
+         *           },
+         *           "action": "created",
+         *           "detail": null,
+         *           "created_at": "2026-12-19T09:00:00+00:00"
+         *         }
+         *       ]
+         *     }
+         */
+        Todo: {
+            id: number;
+            title: string;
+            /** @description Plain text */
+            body: string | null;
+            /** @enum {string} */
+            source: "manual" | "message" | "report" | "system";
+            links: {
+                /** @enum {string} */
+                kind: "game" | "channel" | "member" | "thanks" | "message" | "discord_tasks";
+                url: string;
+            }[];
+            origin_author: string | null;
+            can_reply: boolean;
+            /** @enum {string} */
+            status: "unassigned" | "taken" | "done";
+            /** Format: date */
+            due_on: string | null;
+            /** Format: date-time */
+            created_at: string;
+            created_by: components["schemas"]["PublicUser"] | null;
+            /** Format: date-time */
+            changed_at: string;
+            assignee: components["schemas"]["PublicUser"] | null;
+            /** Format: date-time */
+            done_at: string | null;
+            done_by: components["schemas"]["PublicUser"] | null;
+            steps: components["schemas"]["TodoStep"][];
+            log: components["schemas"]["TodoLogEntry"][];
+        };
+        /**
+         * @description The answer to a member's message. Nothing is sent without a text nor a GIF.
+         * @example {
+         *       "text": "Et voilà !",
+         *       "gif": true
+         *     }
+         */
+        TodoReply: {
+            text?: string | null;
+            /**
+             * @description Send the caller's GIF (`gif` of `/todos/reply/`)
+             * @default false
+             */
+            gif: boolean;
+        };
+        /**
+         * @example {
+         *       "text": null,
+         *       "gif_url": "https://exemple.org/dragon.gif"
+         *     }
+         */
+        TodoReplySettingInput: {
+            text: string | null;
+            /** @description An https address */
+            gif_url: string | null;
+        };
+        /**
+         * @description What the caller usually answers. `gif`: the GIF that would be sent, the club's when they set nothing (a path of this site), null when they only set a text.
+         * @example {
+         *       "text": null,
+         *       "gif_url": null,
+         *       "gif": "/static/img/todo-done.gif"
+         *     }
+         */
+        TodoReplySetting: {
+            text: string | null;
+            gif_url: string | null;
+            gif: string | null;
+        };
+        /**
+         * @description How many tasks each list holds (`mine`: the caller's; `reports`: the open reports), and how many each admin finished, the most first.
+         * @example {
+         *       "open": 4,
+         *       "unassigned": 3,
+         *       "mine": 1,
+         *       "reports": 0,
+         *       "done": 1,
+         *       "finishers": [
+         *         {
+         *           "user": {
+         *             "id": "234567890123456789",
+         *             "name": "Jadow",
+         *             "avatar": "/static/img/avatar.webp"
+         *           },
+         *           "count": 1
+         *         }
+         *       ]
+         *     }
+         */
+        TodoCounts: {
+            open: number;
+            unassigned: number;
+            mine: number;
+            reports: number;
+            done: number;
+            finishers: {
+                user: components["schemas"]["PublicUser"];
+                count: number;
+            }[];
+        };
+        /**
+         * @description What to change of a task; a field left out stays as it is
+         * @example {
+         *       "due_on": "2026-12-21"
+         *     }
+         */
+        TodoUpdate: {
+            title?: string;
+            body?: string | null;
+            /** Format: date */
+            due_on?: string | null;
+        };
+        /**
+         * @example {
+         *       "title": "Archiver les salons des campagnes finies",
+         *       "due_on": "2026-12-21",
+         *       "steps": [
+         *         "Lister les campagnes finies"
+         *       ],
+         *       "take": true
+         *     }
+         */
+        TodoInput: {
+            title: string;
+            body?: string | null;
+            /** Format: date */
+            due_on?: string | null;
+            /** @description Labels of its subtasks, the empty ones ignored */
+            steps?: string[];
+            /**
+             * @description Whether the caller takes it
+             * @default false
+             */
+            take: boolean;
         };
         /**
          * @description A gratitude letter. `giver` is null to its receiver when anonymous (named to the moderators). `status`: its moderation (`approved` in a campaign without moderation). `reported`: its receiver reported it (always false to its writer).

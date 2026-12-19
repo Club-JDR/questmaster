@@ -4,8 +4,10 @@ This module provides the low-level Discord API client with HTTP request handling
 rate limiting, and retry logic. Business logic should use DiscordService instead.
 """
 
+import json as jsonlib
 import logging
 import time
+from urllib.parse import quote
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -22,6 +24,7 @@ from config.constants import (
     GM_ROLE_PERMISSION,
     PLAYER_ROLE_PERMISSION,
 )
+from core.client.picture import Picture
 from core.exceptions import DiscordAPIError
 
 logger = logging.getLogger(__name__)
@@ -84,6 +87,7 @@ class Discord:
         json=None,
         params=None,
         reason=None,
+        picture=None,
         max_rate_limit_retries=DISCORD_RATE_LIMIT_MAX_RETRIES,
     ):
         """Generic helper for all HTTP requests with retry + error handling.
@@ -100,11 +104,18 @@ class Discord:
         headers = dict(self.headers)
         if reason:
             headers["X-Audit-Log-Reason"] = reason
+        body = {"json": json}
+        if picture:
+            del headers["Content-Type"]  # multipart: requests writes it, with its boundary
+            body = {
+                "data": {"payload_json": jsonlib.dumps(json)},
+                "files": {"files[0]": (picture.name, picture.content, picture.content_type)},
+            }
 
         rate_limit_retries_left = max_rate_limit_retries
 
         while True:
-            r = self._send(method, url, headers, json, params)
+            r = self._send(method, url, headers, body, params)
 
             if r.status_code == 429:
                 retry_after = self._resolve_retry_after(
@@ -117,14 +128,14 @@ class Discord:
 
             return self._parse_response(r)
 
-    def _send(self, method, url, headers, json, params):
+    def _send(self, method, url, headers, body, params):
         """Issue the one real HTTP attempt, translating network failures.
 
         Args:
             method: HTTP method.
             url: Full request URL.
             headers: Request headers.
-            json: JSON body, or None.
+            body: The body, as arguments of ``requests`` (``json``, or ``data`` and ``files``).
             params: Query params, or None.
 
         Returns:
@@ -139,9 +150,9 @@ class Discord:
                 method,
                 url,
                 headers=headers,
-                json=json,
                 params=params,
                 timeout=DISCORD_REQUEST_TIMEOUT,
+                **body,
             )
         except requests.RequestException as exc:
             # Surface it as the same DiscordAPIError callers already catch,
@@ -265,6 +276,9 @@ class Discord:
         content: str | None = None,
         embeds: list | None = None,
         components: list | None = None,
+        allowed_mentions: dict | None = None,
+        reply_to: str | None = None,
+        picture: Picture | None = None,
     ) -> dict:
         """Create a message with any combination of content, embeds and buttons.
 
@@ -273,20 +287,52 @@ class Discord:
             content: Plain-text body, or None to omit.
             embeds: List of embed dicts (Discord caps a message at 10), or None.
             components: Discord ``components`` list (action rows of buttons), or None.
+            allowed_mentions: Which mentions in ``content`` actually ping, or None.
+            reply_to: Message of the channel it answers (refused if deleted), or None.
+            picture: File to attach; an embed shows it as ``attachment://<its name>``.
 
         Returns:
             Dict with the created message data.
         """
         payload: dict = {}
+        if reply_to is not None:
+            payload["message_reference"] = {"message_id": reply_to}
         if content is not None:
             payload["content"] = content
         if embeds is not None:
             payload["embeds"] = embeds
         if components is not None:
             payload["components"] = components
+        if allowed_mentions is not None:
+            payload["allowed_mentions"] = allowed_mentions
         return self._request(
-            endpoint=f"/channels/{channel_id}/messages", method="POST", json=payload
+            endpoint=f"/channels/{channel_id}/messages",
+            method="POST",
+            json=payload,
+            picture=picture,
         )
+
+    def add_own_reaction(self, msg_id: str, channel_id: str, emoji: str) -> dict:
+        """React to a message, as the bot (nothing changes if it already did).
+
+        Args:
+            msg_id: Message to react to.
+            channel_id: Channel containing it.
+            emoji: A Unicode emoji.
+        """
+        path = f"/channels/{channel_id}/messages/{msg_id}/reactions/{quote(emoji)}/@me"
+        return self._request(endpoint=path, method="PUT")
+
+    def remove_own_reaction(self, msg_id: str, channel_id: str, emoji: str) -> dict:
+        """Take back the bot's reaction to a message.
+
+        Args:
+            msg_id: The message.
+            channel_id: Channel containing it.
+            emoji: A Unicode emoji.
+        """
+        path = f"/channels/{channel_id}/messages/{msg_id}/reactions/{quote(emoji)}/@me"
+        return self._request(endpoint=path, method="DELETE")
 
     def update_message(
         self,

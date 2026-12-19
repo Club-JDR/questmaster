@@ -18,8 +18,10 @@ const props = withDefaults(
     /** "channel": only in a game's channel; "anywhere": any channel. */
     scope?: "channel" | "anywhere";
     examples: string[];
+    /** In the Apps menu of a message rather than typed. */
+    inMenu?: boolean;
   }>(),
-  { args: "", scope: "channel" },
+  { args: "", scope: "channel", inMenu: false },
 );
 
 // The start border only (`border-s-*`): the other sides keep the frosted rim.
@@ -56,7 +58,7 @@ const audience = computed(() => AUDIENCES[props.audience]);
   >
     <summary class="collapse-title min-h-0 py-3 pe-12">
       <span class="flex flex-wrap items-center gap-2">
-        <code class="font-bold">/{{ name }}</code>
+        <code class="font-bold">{{ inMenu ? name : `/${name}` }}</code>
         <code v-if="args" class="text-base-content/70 text-sm">{{ args }}</code>
         <span class="grow"></span>
         <span v-if="scope === 'anywhere'" class="badge badge-outline badge-sm gap-1">

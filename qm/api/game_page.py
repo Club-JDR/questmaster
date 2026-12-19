@@ -142,7 +142,6 @@ def send_alert(slug):
             ``VIEWING_AS`` in an admin's view-as session.
         ValidationError: Empty message, unknown reason, or a person or session
             not the game's (``field: target_id`` / ``session_id``).
-        DiscordAPIError: The report could not be posted (502).
     """
     user = load_current_user()
     ensure_game_participant(game_service.get_by_slug(slug), user)

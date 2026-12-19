@@ -11,6 +11,7 @@ from config.constants import (
     DISCORD_NAME_MAX,
     MAX_SLUG_LENGTH,
     PLAYER_ROLE_PERMISSION,
+    TODO_REPORT_STEP,
 )
 from core.exceptions import (
     DuplicateRegistrationError,
@@ -27,11 +28,11 @@ from core.exceptions import (
     TrophyAwardFailedError,
     ValidationError,
 )
-from core.models import Game, GameEvent
+from core.models import Game, GameEvent, Todo
 from core.models.trophy import UserTrophy
 from core.services.game import AlertDetails, GameService
 from core.utils.game_embeds import EmbedDetails
-from core.utils.timezone import now_utc
+from core.utils.timezone import format_human, now_utc
 from tests.factories import (
     GameFactory,
     GameSessionFactory,
@@ -1739,77 +1740,66 @@ class TestSendAlert:
         db_session.commit()
         return sample_game
 
-    def test_without_details_the_embed_has_no_context(self, table, mock_discord, game_service):
+    @staticmethod
+    def _task(db_session, table):
+        """The admins' task the report became."""
+        return (
+            db_session.query(Todo)
+            .filter(Todo.source == "report", Todo.body.contains(f"Partie : {table.name}"))
+            .one()
+        )
+
+    def test_a_report_is_a_task_of_the_admins(self, db_session, table, mock_discord, game_service):
         game_service.send_alert(table.slug, " Souci ", table.gm_id)
 
-        details = mock_discord.send_game_embed.call_args.kwargs["details"]
-        assert details.alert_message == "Souci"
-        assert details.alert_context is None
+        todo = self._task(db_session, table)
+        assert (todo.title, todo.created_by_id) == ("Signalement", table.gm_id)
+        assert todo.body.startswith("Souci\n\n")
+        assert "signalement : MJ" in todo.body
+        assert "concernée" not in todo.body
+        assert [step.label for step in todo.steps] == [TODO_REPORT_STEP]
+        assert [entry.action for entry in todo.logs] == ["reported"]
+        assert todo.links[0] == {"kind": "game", "url": f"/annonces/{table.slug}/"}
+        assert mock_discord.method_calls == []  # the outbox posts it
 
     def test_player_reports_the_gm_about_a_session(
-        self, db_session, table, regular_user, mock_discord, game_service
+        self, db_session, table, regular_user, game_service
     ):
         session = GameSessionFactory(db_session, game_id=table.id)
         details = AlertDetails(reason="gm_issue", target_id=table.gm_id, session_id=session.id)
 
         game_service.send_alert(table.slug, "Absent", regular_user.id, details)
 
-        context = mock_discord.send_game_embed.call_args.kwargs["details"].alert_context
-        assert context["reason"] == "Problème avec le MJ"
-        assert context["role"] == "Joueur·euse"
-        assert (context["target_id"], context["target_role"]) == (table.gm_id, "MJ")
-        assert context["session_start"] == session.start
+        todo = self._task(db_session, table)
+        assert todo.title == "Signalement : Problème avec le MJ"
+        assert "signalement : Joueur·euse" in todo.body
+        assert f"Personne concernée : {table.gm.name} (MJ)" in todo.body
+        assert f"Session concernée : {format_human(session.start)}" in todo.body
+        assert {"kind": "member", "url": f"/admin/infractions/user/{table.gm_id}"} in todo.links
         assert [e.action for e in table.events] == ["alert"]
         assert table.events[0].user_id is None
 
-    def test_gm_reports_a_player(self, table, regular_user, mock_discord, game_service):
-        details = AlertDetails(reason="absence", target_id=regular_user.id)
-
-        game_service.send_alert(table.slug, "Pas venu·e", table.gm_id, details)
-
-        context = mock_discord.send_game_embed.call_args.kwargs["details"].alert_context
-        assert (context["role"], context["target_role"]) == ("MJ", "Joueur·euse")
-        assert "session_start" not in context
-
-    def test_someone_outside_the_game_is_refused(
-        self, db_session, table, mock_discord, game_service
+    @pytest.mark.parametrize("field", ["stranger", "oneself", "session", "reason"])
+    def test_refused_without_a_task(
+        self, db_session, table, default_system, mock_discord, game_service, field
     ):
-        stranger = UserFactory(db_session)
-        details = AlertDetails(target_id=stranger.id)
+        other_game = GameFactory(db_session, gm_id=table.gm_id, system_id=default_system.id)
+        details, refused = {
+            "stranger": (AlertDetails(target_id=UserFactory(db_session).id), "target_id"),
+            "oneself": (AlertDetails(target_id=table.gm_id), "target_id"),
+            "session": (
+                AlertDetails(session_id=GameSessionFactory(db_session, game_id=other_game.id).id),
+                "session_id",
+            ),
+            "reason": (AlertDetails(reason="nope"), "reason"),
+        }[field]
+        before = db_session.query(Todo).count()
 
         with pytest.raises(ValidationError) as exc_info:
             game_service.send_alert(table.slug, "x", table.gm_id, details)
 
-        assert exc_info.value.field == "target_id"
-        mock_discord.send_game_embed.assert_not_called()
-
-    def test_reporting_oneself_is_refused(self, table, mock_discord, game_service):
-        with pytest.raises(ValidationError) as exc_info:
-            game_service.send_alert(
-                table.slug, "x", table.gm_id, AlertDetails(target_id=table.gm_id)
-            )
-
-        assert exc_info.value.field == "target_id"
-
-    def test_another_games_session_is_refused(
-        self, db_session, table, default_system, mock_discord, game_service
-    ):
-        other_game = GameFactory(db_session, gm_id=table.gm_id, system_id=default_system.id)
-        other = GameSessionFactory(db_session, game_id=other_game.id)
-
-        with pytest.raises(ValidationError) as exc_info:
-            game_service.send_alert(
-                table.slug, "x", table.gm_id, AlertDetails(session_id=other.id)
-            )
-
-        assert exc_info.value.field == "session_id"
-        mock_discord.send_game_embed.assert_not_called()
-
-    def test_unknown_reason_is_refused(self, table, mock_discord, game_service):
-        with pytest.raises(ValidationError) as exc_info:
-            game_service.send_alert(table.slug, "x", table.gm_id, AlertDetails(reason="nope"))
-
-        assert exc_info.value.field == "reason"
+        assert exc_info.value.field == refused
+        assert db_session.query(Todo).count() == before
 
 
 class TestGetOpenPreview:
