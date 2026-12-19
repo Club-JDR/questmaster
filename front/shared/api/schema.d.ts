@@ -5430,6 +5430,14 @@ export interface paths {
                     gm?: string;
                     /** @description Whether the badges were awarded */
                     trophies?: boolean;
+                    /** @description Open and closed games, not paused, without a session for at least this many days (a planned session counts) */
+                    idle_min?: number;
+                    /** @description The same, for at most this many days */
+                    idle_max?: number;
+                    /** @description Campaigns paused for at least this many days */
+                    paused_min?: number;
+                    /** @description Campaigns paused for at most this many days */
+                    paused_max?: number;
                 };
                 header?: never;
                 path?: never;
@@ -10144,7 +10152,7 @@ export interface components {
             viewer: components["schemas"]["Game"][];
         };
         /**
-         * @description A game of the admin list, with its GM
+         * @description A game of the admin list, with its GM and its last session
          * @example {
          *       "id": 5,
          *       "slug": "la-nuit",
@@ -10174,6 +10182,11 @@ export interface components {
          *     }
          */
         AdminGameRow: components["schemas"]["Game"] & {
+            /**
+             * Format: date-time
+             * @description End of its last session, planned ones included
+             */
+            last_session_at: string | null;
             gm: components["schemas"]["PublicUser"] | null;
         };
         /** @description A game for the raw editor, its GM and players in full */

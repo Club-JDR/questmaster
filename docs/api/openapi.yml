@@ -1637,12 +1637,16 @@ components:
       example: {gm: [], player: [], viewer: []}
 
     AdminGameRow:
-      description: A game of the admin list, with its GM
+      description: A game of the admin list, with its GM and its last session
       allOf:
         - $ref: "#/components/schemas/Game"
         - type: object
-          required: [gm]
+          required: [gm, last_session_at]
           properties:
+            last_session_at:
+              type: [string, "null"]
+              format: date-time
+              description: End of its last session, planned ones included
             gm:
               oneOf:
                 - $ref: "#/components/schemas/PublicUser"
@@ -8630,6 +8634,22 @@ paths:
           name: trophies
           description: Whether the badges were awarded
           schema: {type: boolean}
+        - in: query
+          name: idle_min
+          description: Open and closed games, not paused, without a session for at least this many days (a planned session counts)
+          schema: {type: integer, minimum: 0}
+        - in: query
+          name: idle_max
+          description: The same, for at most this many days
+          schema: {type: integer, minimum: 0}
+        - in: query
+          name: paused_min
+          description: Campaigns paused for at least this many days
+          schema: {type: integer, minimum: 0}
+        - in: query
+          name: paused_max
+          description: Campaigns paused for at most this many days
+          schema: {type: integer, minimum: 0}
       responses:
         "200":
           description: A page of games

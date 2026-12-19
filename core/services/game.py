@@ -209,8 +209,8 @@ class GameService:
         Args:
             page: Page number (1-based).
             per_page: Items per page.
-            filters: Text, statuses, badges awarded, type, public, system, VTT and
-                GM name (see ``GameRepository.paginate_admin``).
+            filters: Text, statuses, badges awarded, type, public, system, VTT,
+                GM name, days without a session and days paused (see ``GameRepository.paginate_admin``).
 
         Returns:
             Pagination result of Game instances ordered by date (newest first).

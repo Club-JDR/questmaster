@@ -33,7 +33,7 @@ unlocks a section for a delegated user (— = admins only).
 | Group | Section | Route | Capability | What it does |
 | --- | --- | --- | --- | --- |
 | — | Dashboard | `/admin/` | any | Landing page with links to every section the session may use |
-| Parties | Annonces | `/admin/games/` | — | List games (searched by the API); full-field edit (incl. participant roster, see below); an archived game's badges awarded or taken back; delete |
+| Parties | Annonces | `/admin/games/` | — | List games (searched by the API); `inactive:>60` finds the open and closed games without a session for over 60 days (paused ones left out, a planned session counts), `pause:>90` the campaigns paused for over 90 days; full-field edit (incl. participant roster, see below); an archived game's badges awarded or taken back; delete |
 | Parties | Événements | `/admin/special-events/` | `special_event.manage` | CRUD for special (themed) events; view an event's games, drafts included |
 | Parties | Systèmes | `/admin/systems/` | `system.manage` | CRUD for RPG systems (icon picked from the media library) |
 | Parties | VTTs | `/admin/vtts/` | `vtt.manage` | CRUD for virtual tabletops (icon picked from the media library) |

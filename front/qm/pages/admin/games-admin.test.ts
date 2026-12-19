@@ -68,6 +68,8 @@ const GAME = {
   msg_id: null,
   role: null,
   trophies_awarded: false,
+  paused_at: null as string | null,
+  last_session_at: null as string | null,
   players: [PLAYER],
   viewers: [VIEWER],
 };
@@ -129,6 +131,19 @@ describe("the games list", () => {
       path === "/admin/games/" ? { items: games, page: 1, pages: 1, total: games.length, per_page: 25 } : others(path, ...rest),
     );
   }
+
+  it("finds the games without a session and the long pauses, and dates them", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/games/?q=inactive:>60");
+    expect(apiGet).toHaveBeenCalledWith("/admin/games/", {}, { page: 1, per_page: 25, idle_min: 61 });
+    expect(wrapper.get("tbody tr").text()).not.toContain("en pause");
+
+    listOf({ ...GAME, status: "closed", paused_at: "2026-08-01T10:00:00+00:00", last_session_at: "2026-07-12T21:00:00+00:00" });
+    const paused = await mountAdmin(ROUTES, "/admin/games/?q=pause:>=90 pause:<200");
+    expect(apiGet).toHaveBeenCalledWith("/admin/games/", {}, { page: 1, per_page: 25, paused_min: 90, paused_max: 199 });
+    const row = paused.wrapper.get("tbody tr").text();
+    expect(row).toContain("en pause depuis le");
+    expect(row).toMatch(/12.*2026/);
+  });
 
   it("deletes a draft after confirmation, and offers no deletion for a published game", async () => {
     listOf({ ...GAME, id: 6, slug: "le-brouillon", name: "Le Brouillon", status: "draft" }, GAME);

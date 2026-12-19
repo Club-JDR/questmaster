@@ -24,6 +24,7 @@ from config.constants import FORMER_MEMBER_ID, GAME_STATUS_DRAFT, GAME_TYPE_CAMP
 from core.models import Game, GameSession, GameViewer, User
 from core.models.game import players_table
 from core.repositories.base import BaseRepository, Pagination, paginate_query
+from core.repositories.list_filters import Bounds
 from core.utils.timezone import APP_TIMEZONE, now_utc
 
 
@@ -47,6 +48,25 @@ def _card_options() -> tuple:
     )
 
 
+def _filter_age(query, moment, days: Bounds):
+    """Keep the rows whose ``moment`` is some whole days old.
+
+    Args:
+        query: Query to filter.
+        moment: Timestamp expression; a row without one is dropped.
+        days: Fewest and most days elapsed.
+
+    Returns:
+        The filtered query.
+    """
+    now = now_utc()
+    if days.min is not None:
+        query = query.filter(moment <= now - timedelta(days=days.min))
+    if days.max is not None:
+        query = query.filter(moment > now - timedelta(days=days.max + 1))
+    return query
+
+
 class GameRepository(BaseRepository[Game]):
     """Repository for Game entity.
 
@@ -60,11 +80,13 @@ class GameRepository(BaseRepository[Game]):
     def base_query(self):
         """Return all games ordered by date (most recent first), players and GM loaded.
 
-        Feeds the admin list, whose rows serialise ``player_ids`` and the GM.
+        Feeds the admin list, whose rows serialise ``player_ids``, the GM and the last session.
         """
         return (
             self.session.query(Game)
-            .options(selectinload(Game.players), selectinload(Game.gm))
+            .options(
+                selectinload(Game.players), selectinload(Game.gm), selectinload(Game.sessions)
+            )
             .order_by(Game.date.desc())
         )
 
@@ -78,6 +100,7 @@ class GameRepository(BaseRepository[Game]):
                 - search: Text the name or the slug contains
                 - status: List of statuses, drafts included
                 - trophies_awarded: Whether the game's badges were awarded
+                - idle_days, paused_days: ``Bounds``, see :meth:`_apply_dormancy`
                 - game_type, restriction, system_id, vtt_id, gm_name: As in :meth:`search`
 
         Returns:
@@ -89,8 +112,37 @@ class GameRepository(BaseRepository[Game]):
             query = query.filter(Game.status.in_(filters["status"]))
         if filters.get("trophies_awarded") is not None:
             query = query.filter(Game.trophies_awarded.is_(filters["trophies_awarded"]))
+        query = self._apply_dormancy(query, filters)
         query = self._apply_filters(query, filters)
         return paginate_query(query, page, per_page)
+
+    @staticmethod
+    def _apply_dormancy(query, filters: dict):
+        """Keep the games left without a session, or paused, for some days.
+
+        Args:
+            query: Query over games.
+            filters: Dict containing (each a ``Bounds`` in days, optional):
+                - idle_days: Since the end of the last session, planned ones included, or
+                  the game's date if later; open and closed games that are not paused
+                - paused_days: Since the pause began
+
+        Returns:
+            The filtered query.
+        """
+        idle, paused = filters.get("idle_days"), filters.get("paused_days")
+        if idle:
+            last_end = (
+                select(func.max(GameSession.end))
+                .where(GameSession.game_id == Game.id)
+                .correlate(Game)
+                .scalar_subquery()
+            )
+            query = query.filter(Game.status.in_(("open", "closed")), Game.paused_at.is_(None))
+            query = _filter_age(query, func.greatest(Game.date, last_end), idle)
+        if paused:
+            query = _filter_age(query, Game.paused_at, paused)
+        return query
 
     def find_live_with_channel(self) -> list[Game]:
         """Return the open and closed games that have a Discord channel, players loaded.

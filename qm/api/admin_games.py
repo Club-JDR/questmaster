@@ -11,11 +11,12 @@ checks): editing through ``PATCH /games/<slug>/``, deletion through
 from flask import Blueprint, jsonify, request
 
 from config.constants import GAME_STATUS, GAME_TYPES, RESTRICTIONS
+from core.repositories.list_filters import Bounds
 from core.services.game import GameService
 from qm.api.auth import api_admin_required
 from qm.api.games import game_detail
 from qm.api.pagination import paginated_response, parse_pagination_args
-from qm.api.query_args import choices_arg, flag_arg, search_arg, text_arg
+from qm.api.query_args import bounds_arg, choices_arg, flag_arg, search_arg, text_arg
 from qm.api.schemas import admin_game_schema, load_json_body
 
 admin_games_bp = Blueprint("api_admin_games", __name__, url_prefix="/admin/games")
@@ -48,7 +49,7 @@ def _filters() -> dict:
         The filters given, by their repository names.
 
     Raises:
-        ValidationError: If a status, type, restriction or flag is invalid.
+        ValidationError: If a status, type, restriction, flag or number of days is invalid.
     """
     filters = {
         "search": search_arg(),
@@ -59,8 +60,28 @@ def _filters() -> dict:
         "vtt_id": request.args.get("vtt_id", type=int),
         "gm_name": text_arg("gm"),
         "trophies_awarded": flag_arg("trophies"),
+        "idle_days": bounds_arg("idle_min", "idle_max"),
+        "paused_days": bounds_arg("paused_min", "paused_max"),
     }
-    return {key: value for key, value in filters.items() if value not in (None, [])}
+    return {key: value for key, value in filters.items() if value not in (None, [], Bounds())}
+
+
+def _admin_row(game) -> dict:
+    """Serialise a game for the admin list.
+
+    Args:
+        game: Game instance, its GM, players and sessions loaded.
+
+    Returns:
+        The ``Game`` fields, its GM (a public user) and the end of its last session,
+        planned ones included (None without a session).
+    """
+    last_end = max((session.end for session in game.sessions), default=None)
+    return {
+        **game.to_dict(),
+        "gm": game.gm.to_public_dict() if game.gm else None,
+        "last_session_at": last_end.isoformat() if last_end else None,
+    }
 
 
 @admin_games_bp.route("/", methods=["GET"])
@@ -75,19 +96,19 @@ def list_games():
         system_id, vtt_id: Keep the games of this system / VTT.
         gm: Text the GM's name contains.
         trophies: ``true``: badges awarded; ``false``: not awarded.
+        idle_min, idle_max: Days since the last session of an open or closed game that
+            is not paused.
+        paused_min, paused_max: Days since a campaign was paused.
 
     Returns:
-        Paginated JSON envelope of games, each with its GM (a public user).
+        Paginated JSON envelope of games, each with its GM (a public user) and its last session.
 
     Raises:
         ValidationError: If a filter is invalid.
     """
     page, per_page = parse_pagination_args()
     pagination = game_service.list_paginated(page=page, per_page=per_page, filters=_filters())
-    items = [
-        {**game.to_dict(), "gm": game.gm.to_public_dict() if game.gm else None}
-        for game in pagination.items
-    ]
+    items = [_admin_row(game) for game in pagination.items]
     return paginated_response(items, pagination.total, page, per_page)
 
 
