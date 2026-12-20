@@ -59,6 +59,7 @@ def todo(api):
         ("POST", "1/comments/"),
         ("POST", "1/steps/"),
         ("POST", "1/system/"),
+        ("POST", "1/gm-role/"),
         ("GET", "1/pictures/"),
         ("POST", "1/pictures/1/media/"),
         ("PATCH", "1/steps/1/"),
@@ -210,3 +211,14 @@ def test_the_list_costs_the_same_whatever_its_length(api, todo, count_queries):
     with count_queries() as five:
         api("GET")
     assert len(five) == len(one)
+
+
+def test_give_the_gm_role_a_task_asks_for(api, todo, db_session, regular_user):
+    assert todo["asks_gm_role"] is False
+    assert api("POST", f"{todo['id']}/gm-role/", 409)["code"] == "TODO_NO_GM_ROLE"
+
+    request = TodoService().add_gm_request(regular_user)
+    assert api("GET", f"{request.id}/")["asks_gm_role"] is True
+    given = api("POST", f"{request.id}/gm-role/")
+    assert (given["status"], given["asks_gm_role"]) == ("done", False)
+    assert [entry["action"] for entry in given["log"]] == ["created", "gm_role_given", "finished"]

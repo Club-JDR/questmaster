@@ -37,6 +37,7 @@ const OPERATIONAL = {
   profile_refresh_batch_size: 50,
   membership_blocking_severity: 2,
   membership_infraction_window_months: 6,
+  gm_role_mode: "given",
 };
 const SETTINGS = {
   overrides: [
@@ -107,6 +108,18 @@ describe("the settings", () => {
 
     expect(apiSend).toHaveBeenCalledWith("patch", "/settings/", {}, {
       operational: { ...OPERATIONAL, membership_blocking_severity: 1, membership_infraction_window_months: 12 },
+    });
+  });
+
+  it("saves how members get the GM role", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/settings/");
+
+    await wrapper.get("#gm_role_mode").setValue("request");
+    await wrapper.get("#operational-form").trigger("submit");
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenCalledWith("patch", "/settings/", {}, {
+      operational: { ...OPERATIONAL, gm_role_mode: "request" },
     });
   });
 

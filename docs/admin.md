@@ -545,7 +545,7 @@ sends only its own part: `operational` or `overrides`).
 ### Configuration overrides (DB → env)
 
 A subset of operational Discord identifiers (guild, role and channel IDs) and the public
-site's Discord invite (`DISCORD_INVITE`, a code or a link) can be overridden
+site's Discord invite (`DISCORD_INVITE`, a code or a link), and the GMs' rules (`GM_RULES_URL`), can be overridden
 at runtime and stored in the `app_setting` table, taking precedence over the
 environment-backed `app.config`. Secrets (bot token, client secret, JWT key, database URI)
 are **never** overridable and always come from the environment. Resolution and the
@@ -564,6 +564,7 @@ default when unset:
 | Dashboard agenda / open limits | Number of agenda and open-game items shown on the personalised landing dashboard |
 | Cards per page | Number of game cards shown per page on the public card grid |
 | Profiles per refresh | Number of active members whose Discord profile the scheduler refreshes per run |
+| GM role | How `/role-mj` answers a member: [given by the admins, on request, or at once](#giving-the-gm-role) |
 | Membership: blocking severity, period | Joining is refused to a member who received an infraction at least this severe (default: warning) within this many months (default 6) |
 
 The Discord **category** auto-provisioning settings (auto-create threshold and per-type name
@@ -621,6 +622,25 @@ answer given by fewer than 5 members left out.
 
 **On Discord**, the bot needs « Gérer les rôles », its own role above the player role, and the right to edit the
 « téléphone rouge » channel's permissions. Without it the task fails and the admins are alerted.
+
+## Giving the GM role
+
+`/role-mj` (`GmRoleService`) gives the Discord GM role through the outbox. The setting « Rôle MJ » (Paramètres) says what
+it does for a member who asks for themselves:
+
+- **Donné par les admins seulement** (default): the bot tells them to ask the admins.
+- **Sur demande:** the admins get a task « Demande du rôle MJ », with a button « Donner le rôle » on Discord and on the
+  [todo](#todo) page. It gives the role and finishes the task. To refuse, finish the task without it; the bot writes
+  nothing to the member, so tell them. One open request per member.
+- **En libre-service:** they get it at once.
+
+`/role-mj <membre>` gives it to someone whatever the setting, for the admins and the holders of `gm_role.grant`; it
+finishes their request, if any. The player role is always needed, and checked again live when the outbox gives the role
+(a request may wait for days: someone who lost it meanwhile is not given it, with a warning in the logs); nothing else is checked (games played, infractions,
+age). The answers link to the GMs' rules, the setting `GM_RULES_URL` (an https address: a page, a Discord channel or
+message). Taking the role back is done by hand on Discord.
+
+**On Discord**, the bot needs « Gérer les rôles » and its own role above the GM role.
 
 ## Inactive members
 

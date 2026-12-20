@@ -311,6 +311,19 @@ SLASH_COMMANDS = [
             },
         ],
     },
+    {
+        "name": "role-mj",
+        "description": "Demander le rôle MJ, ou le donner à un membre",
+        "type": 1,
+        "options": [
+            {
+                "name": "membre",
+                "description": "À qui le donner (admins et accueil) ; vide : pour vous",
+                "type": 6,
+                "required": False,
+            },
+        ],
+    },
     {"name": ADD_COMMAND, "type": 3},
 ]
 

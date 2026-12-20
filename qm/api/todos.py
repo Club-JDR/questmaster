@@ -13,6 +13,7 @@ from config.constants import TODO_SOURCES, TODO_VIEW_OPEN, TODO_VIEWS
 from core.exceptions import ValidationError
 from core.models import Todo, TodoLog, User
 from core.repositories.todo import TodoFilters
+from core.services.gm_role import GmRoleService
 from core.services.todo import (
     TodoDraft,
     TodoEnding,
@@ -21,7 +22,7 @@ from core.services.todo import (
     asked_system,
     todo_status,
 )
-from core.utils.todo_message import can_reply, task_button
+from core.utils.todo_message import asks_gm_role, can_reply, task_button
 from qm.api.auth import api_admin_required, not_while_viewing_as
 from qm.api.pagination import paginated_response, parse_pagination_args
 from qm.api.query_args import search_arg, text_arg
@@ -41,6 +42,7 @@ from qm.api.schemas import (
 todos_bp = Blueprint("api_todos", __name__)
 
 todo_service = TodoService()
+gm_role_service = GmRoleService()
 
 
 def _person(user: User | None) -> dict | None:
@@ -76,6 +78,7 @@ def todo_json(todo: Todo) -> dict:
         "button": task_button(todo),
         "asked_system": asked_system(todo),
         "can_reply": can_reply(todo),
+        "asks_gm_role": asks_gm_role(todo),
         "status": todo_status(todo),
         "due_on": todo.due_on.isoformat() if todo.due_on else None,
         "created_at": todo.created_at.isoformat(),
@@ -304,6 +307,21 @@ def set_todo_system(todo_id):
     """
     system_id = load_json_body(todo_system_schema)["system_id"]
     return jsonify(todo_json(todo_service.system_created(todo_id, g.api_user.id, system_id)))
+
+
+@todos_bp.route("/todos/<int:todo_id>/gm-role/", methods=["POST"])
+@api_admin_required
+@not_while_viewing_as
+def give_gm_role(todo_id):
+    """Give the GM role a task asks for, and finish the task.
+
+    Args:
+        todo_id: The task.
+
+    Returns:
+        The task.
+    """
+    return jsonify(todo_json(gm_role_service.accept(todo_id, g.api_user.id)))
 
 
 @todos_bp.route("/todos/<int:todo_id>/pictures/", methods=["GET"])

@@ -7726,7 +7726,7 @@ export interface paths {
             parameters: {
                 query?: {
                     view?: "open" | "unassigned" | "mine" | "done";
-                    source?: "manual" | "message" | "report" | "system" | "departure" | "age" | "age_request";
+                    source?: "manual" | "message" | "report" | "system" | "departure" | "age" | "age_request" | "gm_role";
                     /** @description Discord id of who finished them */
                     done_by?: string;
                     /** @description Text of the title, the detail, a comment or a person's name */
@@ -8382,6 +8382,52 @@ export interface paths {
                     };
                 };
                 400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/todos/{todoId}/gm-role/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                todoId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give the GM role a task asks for
+         * @description The role is given on Discord within seconds, and the task is finished. 409 `TODO_NO_GM_ROLE` when it asks for none (or its author's account was deleted), `TODO_DONE`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    todoId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The finished task */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Todo"];
+                    };
+                };
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["NotFound"];
                 409: components["responses"]["Conflict"];
@@ -10117,7 +10163,8 @@ export interface components {
          *       "games_per_page": 12,
          *       "profile_refresh_batch_size": 50,
          *       "membership_blocking_severity": 2,
-         *       "membership_infraction_window_months": 6
+         *       "membership_infraction_window_months": 6,
+         *       "gm_role_mode": "given"
          *     }
          */
         OperationalSettings: {
@@ -10136,6 +10183,11 @@ export interface components {
             membership_blocking_severity?: 0 | 1 | 2;
             /** @description How many months back such an infraction bars joining (6 by default) */
             membership_infraction_window_months?: number;
+            /**
+             * @description How members get the GM role (`/role-mj`): from the staff only (default), on request (a task of the admins), or at once
+             * @enum {string}
+             */
+            gm_role_mode?: "given" | "request" | "self_service";
         };
         /**
          * @example {
@@ -12680,7 +12732,7 @@ export interface components {
             id: number;
             user: components["schemas"]["PublicUser"] | null;
             /** @enum {string} */
-            action: "created" | "reported" | "alerted" | "departed" | "returned" | "edited" | "taken" | "released" | "finished" | "reopened" | "commented" | "step_added" | "step_removed" | "step_checked" | "step_unchecked" | "due_set" | "due_removed" | "reminded" | "replied" | "reply_failed" | "system_created";
+            action: "created" | "reported" | "alerted" | "departed" | "returned" | "edited" | "taken" | "released" | "finished" | "reopened" | "commented" | "step_added" | "step_removed" | "step_checked" | "step_unchecked" | "due_set" | "due_removed" | "reminded" | "replied" | "reply_failed" | "system_created" | "gm_role_given";
             detail: string | null;
             /** Format: date-time */
             created_at: string;
@@ -12697,6 +12749,7 @@ export interface components {
          *       "button": null,
          *       "asked_system": null,
          *       "can_reply": false,
+         *       "asks_gm_role": false,
          *       "status": "unassigned",
          *       "due_on": "2026-12-21",
          *       "created_at": "2026-12-19T09:00:00+00:00",
@@ -12737,7 +12790,7 @@ export interface components {
             /** @description What QuestMaster quotes, as plain text: the member's message, a report's text, an alert */
             body: string | null;
             /** @enum {string} */
-            source: "manual" | "message" | "report" | "system" | "departure" | "age" | "age_request";
+            source: "manual" | "message" | "report" | "system" | "departure" | "age" | "age_request" | "gm_role";
             links: {
                 /** @enum {string} */
                 kind: "game" | "channel" | "member" | "member_games" | "member_page" | "thanks" | "message" | "discord_tasks" | "system";
@@ -12754,6 +12807,8 @@ export interface components {
                 reference_url: string | null;
             } | null;
             can_reply: boolean;
+            /** @description Whether `POST /todos/{todoId}/gm-role/` can give its author the GM role */
+            asks_gm_role: boolean;
             /** @enum {string} */
             status: "unassigned" | "taken" | "done";
             /** Format: date */

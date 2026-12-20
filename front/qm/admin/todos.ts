@@ -37,6 +37,7 @@ export const SOURCES: Record<Todo["source"], { label: string; icon: string }> = 
   departure: { label: "Départ du serveur", icon: "ph-sign-out" },
   age: { label: "Rappel annuel", icon: "ph-cake" },
   age_request: { label: "Âge à valider", icon: "ph-shield-check" },
+  gm_role: { label: "Demande du rôle MJ", icon: "ph-crown" },
 };
 
 /** The words of a task's links (the same as on Discord). */
@@ -134,6 +135,8 @@ export function logText({ action, detail }: TodoLogEntry): string {
       return "a modifié le titre";
     case "system_created":
       return `a créé le système « ${detail} »`;
+    case "gm_role_given":
+      return "a donné le rôle MJ";
     case "taken":
       return "a pris la tâche";
     case "released":
@@ -179,6 +182,7 @@ export function todoError(error: unknown): string {
     TODO_NOT_YOURS: "Cette tâche a été reprise par quelqu'un d'autre.",
     TODO_STEPS_LEFT: "Une sous-tâche vient d'être ajoutée ou décochée : vérifiez la liste.",
     TODO_TOO_MANY_STEPS: `Une tâche a ${STEPS_MAX} sous-tâches au maximum.`,
+    TODO_NO_GM_ROLE: "Cette personne n'a plus de compte : le rôle n'a pas été donné.",
     VALIDATION_ERROR: `Vérifiez la saisie : un titre de ${TITLE_MAX} caractères au maximum, des sous-tâches de ${STEP_MAX}.`,
     ADMIN_REQUIRED: "Seul·es les admins peuvent agir sur ces tâches.",
     VIEWING_AS: "Quittez l'incarnation pour agir sur la todo.",
@@ -236,6 +240,7 @@ export function todoSearchSchema(counts: TodoCounts | null): SearchSchema {
           { value: "departure", label: "départ" },
           { value: "age", label: "âge" },
           { value: "age_request", label: "âge-à-valider" },
+          { value: "gm_role", label: "rôle-mj" },
         ],
       },
       {

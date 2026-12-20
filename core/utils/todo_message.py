@@ -35,6 +35,7 @@ from config.constants import (
     TODO_SOURCE_AGE,
     TODO_SOURCE_AGE_REQUEST,
     TODO_SOURCE_DEPARTURE,
+    TODO_SOURCE_GM_ROLE,
     TODO_SOURCE_MANUAL,
     TODO_SOURCE_MESSAGE,
     TODO_SOURCE_REPORT,
@@ -52,6 +53,7 @@ ACTION_FINISH = "finish"
 ACTION_STEPS = "steps"
 ACTION_COMMENT = "comment"
 ACTION_ADD = "add"
+ACTION_GM_ROLE = "gm-role"
 #: ``custom_id`` of the forms' fields.
 COMMENT_INPUT = "comment"
 STEPS_INPUT = "steps"
@@ -81,6 +83,7 @@ _SOURCES = {
     TODO_SOURCE_DEPARTURE: ("Départ du serveur", EMBED_COLOR_YELLOW),
     TODO_SOURCE_AGE: ("Rappel annuel", EMBED_COLOR_DEFAULT),
     TODO_SOURCE_AGE_REQUEST: ("Âge à valider", EMBED_COLOR_YELLOW),
+    TODO_SOURCE_GM_ROLE: ("Demande du rôle MJ", EMBED_COLOR_BLUE),
 }
 
 
@@ -187,6 +190,22 @@ def task_button(todo: Todo) -> dict | None:
     return {"label": todo.button["label"], "url": url}
 
 
+def asks_gm_role(todo: Todo) -> bool:
+    """Whether a task can give its author the GM role they asked for.
+
+    Args:
+        todo: The task.
+
+    Returns:
+        True for an open request whose author still has an account.
+    """
+    return (
+        todo.source == TODO_SOURCE_GM_ROLE
+        and todo.done_at is None
+        and todo.created_by_id is not None
+    )
+
+
 def _quote(todo: Todo) -> str:
     """What the task quotes: a member's message as a quote, unless the title says it all."""
     body = todo.body or ""
@@ -228,7 +247,7 @@ def _custom_id(action: str, todo: Todo) -> str:
 
 
 def _buttons(todo: Todo) -> list[dict]:
-    """The open task's buttons: a row of five at most, then its template's own."""
+    """The open task's buttons: a row of five at most, then its own."""
     actions = [
         (ACTION_TAKE, "Je prends", DISCORD_BUTTON_STYLE_PRIMARY, todo.assignee_id is None),
         (ACTION_FINISH, "Terminé", DISCORD_BUTTON_STYLE_SUCCESS, True),
@@ -258,6 +277,14 @@ def _buttons(todo: Todo) -> list[dict]:
     if own:
         link = {"type": DISCORD_COMPONENT_BUTTON, "style": DISCORD_BUTTON_STYLE_LINK}
         rows.append([{**link, "label": own["label"], "url": _absolute(own["url"])}])
+    if asks_gm_role(todo):
+        give = {
+            "type": DISCORD_COMPONENT_BUTTON,
+            "style": DISCORD_BUTTON_STYLE_SUCCESS,
+            "label": "Donner le rôle",
+            "custom_id": _custom_id(ACTION_GM_ROLE, todo),
+        }
+        rows.append([give])
     return [{"type": DISCORD_COMPONENT_ACTION_ROW, "components": row} for row in rows]
 
 

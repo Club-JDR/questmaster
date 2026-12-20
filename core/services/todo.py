@@ -44,6 +44,7 @@ from config.constants import (
     TODO_LOG_DUE_SET,
     TODO_LOG_EDITED,
     TODO_LOG_FINISHED,
+    TODO_LOG_GM_ROLE_GIVEN,
     TODO_LOG_RELEASED,
     TODO_LOG_REMINDED,
     TODO_LOG_REOPENED,
@@ -72,6 +73,7 @@ from config.constants import (
     TODO_SOURCE_AGE,
     TODO_SOURCE_AGE_REQUEST,
     TODO_SOURCE_DEPARTURE,
+    TODO_SOURCE_GM_ROLE,
     TODO_SOURCE_MANUAL,
     TODO_SOURCE_MESSAGE,
     TODO_SOURCE_REPORT,
@@ -116,7 +118,7 @@ from core.services.system import SystemService
 from core.services.todo_template import TodoTemplateService, button_of
 from core.utils.timezone import now_utc, to_local
 from core.utils.todo_detection import first_url, guess_system, normalize
-from core.utils.todo_message import can_reply, today
+from core.utils.todo_message import asks_gm_role, can_reply, today
 
 logger = logging.getLogger(__name__)
 
@@ -243,7 +245,7 @@ def _departure_link(user_id: str) -> dict:
     return {"kind": "member_games", "url": f"/admin/users/{user_id}/games"}
 
 
-def _age_request_link(user_id: str) -> dict:
+def _member_page_link(user_id: str) -> dict:
     """The link to a member's admin page, which also tells whose request a task is about."""
     return {"kind": "member_page", "url": f"/admin/users/{user_id}/edit"}
 
@@ -701,7 +703,7 @@ class TodoService:
         Returns:
             The task, or None.
         """
-        link = _age_request_link(user_id)
+        link = _member_page_link(user_id)
         requests = self.repo.open_from(TODO_SOURCE_AGE_REQUEST)
         return next((todo for todo in requests if link in todo.links), None)
 
@@ -732,7 +734,7 @@ class TodoService:
                 "seule. Sinon, terminez-la sans rien enregistrer."
             ),
             source=TODO_SOURCE_AGE_REQUEST,
-            links=[_age_request_link(user.id)],
+            links=[_member_page_link(user.id)],
             created_by_id=user.id,
         )
         _log(todo, user.id, TODO_LOG_CREATED)
@@ -746,14 +748,71 @@ class TodoService:
             actor_id: Who recorded it.
         """
         todo = self.open_age_request(user_id)
-        if todo is None:
-            return
-        # A host may run the command before their first login.
-        actor = actor_id if db.session.get(User, actor_id) else None
-        todo.assignee_id = todo.assignee_id or actor
-        todo.done_at, todo.done_by_id = now_utc(), actor
-        _log(todo, actor, TODO_LOG_FINISHED)
-        self._add(todo)
+        if todo:
+            # A host may run the command before their first login.
+            self._close(todo, actor_id if db.session.get(User, actor_id) else None)
+
+    def gm_request_of(self, user_id: str) -> Todo | None:
+        """A member's open request for the GM role, locked until the commit.
+
+        Args:
+            user_id: The member.
+
+        Returns:
+            The task, or None.
+        """
+        requests = self.repo.open_from(TODO_SOURCE_GM_ROLE)
+        return next((todo for todo in requests if todo.created_by_id == user_id), None)
+
+    def open_gm_request(self, todo_id: int) -> Todo:
+        """A request for the GM role by its task, locked until the commit.
+
+        Args:
+            todo_id: The task.
+
+        Returns:
+            The task, open, whose author still has an account.
+
+        Raises:
+            NotFoundError: If the task does not exist.
+            TodoStateError: ``TODO_DONE``, or ``TODO_NO_GM_ROLE``.
+        """
+        todo = self._open(todo_id)
+        if not asks_gm_role(todo):
+            raise TodoStateError("This task asks for no GM role.", code="TODO_NO_GM_ROLE")
+        return todo
+
+    def add_gm_request(self, user: User) -> Todo:
+        """Ask the admins for the GM role, for a member (no commit).
+
+        Args:
+            user: The member.
+
+        Returns:
+            The task, its message queued.
+        """
+        todo = Todo(
+            title=f"Demande le rôle MJ : {user.name}"[:TODO_TITLE_MAX_LENGTH],
+            body=(
+                "« Donner le rôle » le donne et termine la tâche. Pour refuser, terminez-la "
+                "sans le donner, et prévenez la personne : le bot ne lui écrit pas."
+            ),
+            source=TODO_SOURCE_GM_ROLE,
+            links=[_member_page_link(user.id)],
+            created_by_id=user.id,
+        )
+        _log(todo, user.id, TODO_LOG_CREATED)
+        return self._add(todo)
+
+    def finish_gm_request(self, todo: Todo, actor_id: str) -> None:
+        """Finish a request for the GM role: it is given (no commit).
+
+        Args:
+            todo: The open task.
+            actor_id: Who gave it.
+        """
+        _log(todo, actor_id, TODO_LOG_GM_ROLE_GIVEN)
+        self._close(todo, actor_id)
 
     def update(self, todo_id: int, actor_id: str, changes: dict) -> Todo:
         """Change an open task's title or deadline.
@@ -1167,6 +1226,13 @@ class TodoService:
         if todo.done_at is not None:
             raise TodoStateError("This task is finished.", code="TODO_DONE")
         return todo
+
+    def _close(self, todo: Todo, actor_id: str | None) -> None:
+        """Finish a task its answer ends by itself (no commit)."""
+        todo.assignee_id = todo.assignee_id or actor_id
+        todo.done_at, todo.done_by_id = now_utc(), actor_id
+        _log(todo, actor_id, TODO_LOG_FINISHED)
+        self._add(todo)
 
     def _add(self, todo: Todo) -> Todo:
         """Flush a task, the update of its message queued with it (no commit)."""

@@ -46,6 +46,7 @@ MEDIA_UPLOAD = "media.upload"
 MEMBERSHIP_VIEW = "membership.view"
 MEMBERSHIP_MANAGE = "membership.manage"
 MEMBER_WELCOME = "member.welcome"
+GM_ROLE_GRANT = "gm_role.grant"
 
 PERMISSIONS: list[Permission] = [
     Permission(USERS_VIEW, "Consulter les utilisateurs", "admin.list_users"),
@@ -71,6 +72,7 @@ PERMISSIONS: list[Permission] = [
     Permission(
         MEMBER_WELCOME, "Accueillir les membres (rôle joueur, tranche d'âge)", "admin.list_users"
     ),
+    Permission(GM_ROLE_GRANT, "Donner le rôle MJ", "admin.list_users"),
 ]
 
 PERMISSION_KEYS: frozenset[str] = frozenset(p.key for p in PERMISSIONS)

@@ -22,6 +22,7 @@ from config.constants import (
 from core.exceptions import NotFoundError, TodoStateError, ValidationError
 from core.extensions import cache
 from core.models import Todo, User
+from core.services.gm_role import GmRoleService
 from core.services.setting import SettingsService
 from core.services.todo import TodoDraft, TodoEnding, TodoOrigin, TodoReply, TodoService
 from core.services.user import UserService
@@ -29,6 +30,7 @@ from core.utils.todo_message import (
     ACTION_ADD,
     ACTION_COMMENT,
     ACTION_FINISH,
+    ACTION_GM_ROLE,
     ACTION_STEPS,
     ACTION_TAKE,
     COMMENT_INPUT,
@@ -84,6 +86,7 @@ _STATE_MESSAGES = {
     "TODO_ALREADY_TAKEN": (
         "Quelqu'un d'autre a déjà pris cette tâche. Elle se reprend depuis QuestMaster."
     ),
+    "TODO_NO_GM_ROLE": "Cette personne n'a plus de compte : le rôle n'a pas été donné.",
 }
 
 
@@ -174,6 +177,7 @@ class TodoInteractionService:
     def __init__(self, todo_service=None, user_service=None):
         self.todos = todo_service or TodoService()
         self.users = user_service or UserService()
+        self.gm_roles = GmRoleService(outbox=self.todos.outbox, todos=self.todos)
 
     @staticmethod
     def handles(payload: dict) -> bool:
@@ -214,6 +218,7 @@ class TodoInteractionService:
             (MESSAGE_COMPONENT, ACTION_FINISH): self._ask_finish,
             (MESSAGE_COMPONENT, ACTION_STEPS): self._ask_steps,
             (MESSAGE_COMPONENT, ACTION_COMMENT): self._ask_comment,
+            (MESSAGE_COMPONENT, ACTION_GM_ROLE): self._give_gm_role,
             (MODAL_SUBMIT, ACTION_FINISH): self._finish,
             (MODAL_SUBMIT, ACTION_STEPS): self._tick,
             (MODAL_SUBMIT, ACTION_COMMENT): self._comment,
@@ -251,6 +256,9 @@ class TodoInteractionService:
 
     def _take(self, todo_id: int, payload: dict) -> dict:
         return _updated(self.todos.take(todo_id, self._actor(payload)))
+
+    def _give_gm_role(self, todo_id: int, payload: dict) -> dict:
+        return _updated(self.gm_roles.accept(todo_id, self._actor(payload)))
 
     def _ask_finish(self, todo_id: int, payload: dict) -> dict:
         """Finish at once, or ask about the reply and the subtasks left first."""

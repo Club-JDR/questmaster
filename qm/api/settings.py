@@ -63,6 +63,7 @@ def _settings_payload() -> dict:
             "membership_infraction_window_months": (
                 settings_service.get_membership_infraction_window_months()
             ),
+            "gm_role_mode": settings_service.get_gm_role_mode(),
         },
         "limits": {
             "discord_role_limit": DISCORD_ROLE_LIMIT,

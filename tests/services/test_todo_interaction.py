@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import pytest
 
-from core.models import TodoTemplate
+from core.models import DiscordTask, TodoTemplate
 from core.services.discord_outbox import DiscordOutboxService
 from core.services.todo import TodoDraft, TodoOrigin, TodoService
 from core.services.todo_interaction import (
@@ -329,3 +329,17 @@ class TestFinishAndReply:
         assert todo.done_at is not None
         assert todo.steps[0].done is True  # not asked: as they were
         assert todo.reply is None
+
+
+def test_give_the_gm_role_from_the_message(service, todos, ada, db_session):
+    bob = UserFactory(db_session, name="Bob")
+    todo = todos.add_gm_request(bob)
+
+    refused = service.handle(_payload(CLICK, "gm-role", todo.id, bob.id, roles=()))
+    assert (_refusal(refused), todo.done_at) == (MSG_NOT_ADMIN, None)
+
+    answer = service.handle(_payload(CLICK, "gm-role", todo.id, ada))
+    assert (answer["type"], answer["data"]["components"]) == (UPDATE, [])
+    assert todo.done_by_id == ada
+    task = db_session.query(DiscordTask).filter_by(task_type="give_gm_role").one()
+    assert task.payload == {"user_id": bob.id}

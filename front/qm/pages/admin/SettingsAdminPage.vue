@@ -38,6 +38,7 @@ const operational = ref<Operational>({
   profile_refresh_batch_size: 1,
   membership_blocking_severity: 2,
   membership_infraction_window_months: 6,
+  gm_role_mode: "given",
 });
 const overrides = ref<Record<string, string>>({});
 const { saved: markSaved } = useUnsavedGuard(() => [operational.value, overrides.value]);
@@ -59,6 +60,7 @@ const OPERATIONAL_ERRORS: Record<string, string> = {
   profile_refresh_batch_size: "Le nombre de profils rafraîchis par cycle est hors limites.",
   membership_blocking_severity: "Niveau de gravité inconnu.",
   membership_infraction_window_months: "La durée doit être un nombre de mois dans les limites.",
+  gm_role_mode: "Cette façon d'obtenir le rôle MJ n'existe pas.",
 };
 
 const OVERRIDE_ERRORS: Record<string, string> = {
@@ -67,6 +69,7 @@ const OVERRIDE_ERRORS: Record<string, string> = {
   DISCORD_ADMIN_ROLE_ID:
     "L'ID du rôle Admin ne doit contenir que des chiffres et désigner un rôle que vous avez, sinon vous perdriez l'accès.",
   DISCORD_PLAYER_ROLE_ID: "L'ID du rôle Joueur ne doit contenir que des chiffres.",
+  GM_RULES_URL: "Le lien vers les règles des MJ doit commencer par https://.",
   POSTS_CHANNEL_ID: "L'ID du salon des annonces ne doit contenir que des chiffres.",
   ADMIN_CHANNEL_ID: "L'ID du salon admin ne doit contenir que des chiffres.",
   DISCORD_INVITE: "L'invitation Discord doit être un code (PQtFvW9JGE) ou un lien (https://discord.gg/PQtFvW9JGE).",
@@ -128,7 +131,7 @@ async function clearCache(target: string, label: string): Promise<void> {
   <AdminPageHeader title="Paramètres" icon="ph-sliders" />
   <AdminActionStatus :status="outcome" />
   <LoadStatus :state="settings.state.value" :retry="settings.load" loading="Chargement des paramètres…" failed="Impossible de charger les paramètres.">
-    <!-- The operational form's four sections (display, game channels, Discord profiles, memberships), the cache, the overrides. -->
+    <!-- The operational form's five sections (display, game channels, Discord profiles, memberships, GM role), the cache, the overrides. -->
     <template v-if="!settings.data.value" #skeleton>
       <div class="rounded-box border border-base-300 p-4 space-y-4 mb-6">
         <div class="text-base"><span class="skeleton inline-block align-middle h-4 w-24"></span></div>
@@ -179,6 +182,13 @@ async function clearCache(target: string, label: string): Promise<void> {
             <span class="block text-xs mt-1"><span class="skeleton inline-block align-middle h-3 w-24"></span></span>
           </div>
         </div>
+        <div class="divider"></div>
+        <div class="text-base"><span class="skeleton inline-block align-middle h-4 w-20"></span></div>
+        <p class="text-sm">
+          <span class="skeleton inline-block align-middle h-4 w-full"></span><br />
+          <span class="skeleton inline-block align-middle h-4 w-1/3"></span>
+        </p>
+        <div class="max-w-xs"><SkeletonField /></div>
         <div class="flex justify-end"><div class="skeleton h-10 w-28"></div></div>
       </div>
       <!-- The cache box, then the overrides form. -->
@@ -355,6 +365,22 @@ async function clearCache(target: string, label: string): Promise<void> {
             Maximum {{ limits.membership_infraction_window_months_max }} mois.
           </span>
         </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <h2 class="font-semibold text-base">Rôle MJ</h2>
+      <p class="text-sm text-base-content/70">
+        Ce que fait la commande <code>/role-mj</code> sur Discord, pour un membre qui a le rôle joueur·euse. Les admins et
+        les personnes qui ont le droit « Donner le rôle MJ » peuvent toujours le donner.
+      </p>
+      <div class="flex flex-col gap-1 max-w-xs">
+        <label for="gm_role_mode" :class="LABEL">Comment l'obtenir</label>
+        <select id="gm_role_mode" v-model="operational.gm_role_mode" class="select select-bordered w-full">
+          <option value="given">Donné par les admins seulement</option>
+          <option value="request">Sur demande, validée par les admins</option>
+          <option value="self_service">En libre-service</option>
+        </select>
       </div>
       <div class="flex justify-end gap-2">
         <button type="submit" class="btn btn-primary" :disabled="busy">Enregistrer</button>

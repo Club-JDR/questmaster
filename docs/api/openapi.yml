@@ -1346,6 +1346,12 @@ components:
           type: integer
           minimum: 1
           description: How many months back such an infraction bars joining (6 by default)
+        gm_role_mode:
+          type: string
+          enum: [given, request, self_service]
+          description: >-
+            How members get the GM role (`/role-mj`): from the staff only (default), on request
+            (a task of the admins), or at once
       example:
         direct_permissions: false
         role_auto_threshold: 200
@@ -1355,6 +1361,7 @@ components:
         profile_refresh_batch_size: 50
         membership_blocking_severity: 2
         membership_infraction_window_months: 6
+        gm_role_mode: given
 
     Settings:
       type: object
@@ -3937,6 +3944,7 @@ components:
             - replied
             - reply_failed
             - system_created
+            - gm_role_given
         detail:
           type: [string, "null"]
         created_at:
@@ -3958,7 +3966,7 @@ components:
         (once). `links`: where it leads, a QuestMaster path or a full address. `button`: its
         template's button (a link of the same kind), null without one or once it is done.
       required:
-        [id, title, body, source, links, origin_author, button, asked_system, can_reply, status, due_on, created_at, created_by, changed_at, assignee, done_at, done_by, steps, log]
+        [id, title, body, source, links, origin_author, button, asked_system, can_reply, asks_gm_role, status, due_on, created_at, created_by, changed_at, assignee, done_at, done_by, steps, log]
       properties:
         id:
           type: integer
@@ -3970,7 +3978,7 @@ components:
             What QuestMaster quotes, as plain text: the member's message, a report's text, an alert
         source:
           type: string
-          enum: [manual, message, report, system, departure, age, age_request]
+          enum: [manual, message, report, system, departure, age, age_request, gm_role]
         links:
           type: array
           items:
@@ -4003,6 +4011,9 @@ components:
               type: [string, "null"]
         can_reply:
           type: boolean
+        asks_gm_role:
+          type: boolean
+          description: Whether `POST /todos/{todoId}/gm-role/` can give its author the GM role
         status:
           type: string
           enum: [unassigned, taken, done]
@@ -4048,6 +4059,7 @@ components:
         button: null
         asked_system: null
         can_reply: false
+        asks_gm_role: false
         status: unassigned
         due_on: "2026-12-21"
         created_at: "2026-12-19T09:00:00+00:00"
@@ -10159,7 +10171,7 @@ paths:
           name: source
           schema:
             type: string
-            enum: [manual, message, report, system, departure, age, age_request]
+            enum: [manual, message, report, system, departure, age, age_request, gm_role]
         - in: query
           name: done_by
           description: Discord id of who finished them
@@ -10598,6 +10610,34 @@ paths:
                 $ref: "#/components/schemas/Todo"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /todos/{todoId}/gm-role/:
+    parameters:
+      - in: path
+        name: todoId
+        required: true
+        schema:
+          type: integer
+    post:
+      summary: Give the GM role a task asks for
+      description: >-
+        The role is given on Discord within seconds, and the task is finished. 409 `TODO_NO_GM_ROLE`
+        when it asks for none (or its author's account was deleted), `TODO_DONE`. Refused while
+        viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      responses:
+        "200":
+          description: The finished task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Todo"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
