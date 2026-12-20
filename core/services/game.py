@@ -271,7 +271,8 @@ class GameService:
         Unlike :meth:`update`, this performs a direct field assignment of any
         provided column (including ``slug``, ``status``, and Discord identifiers)
         without slug regeneration, draft-only guards, or Discord embed syncing.
-        It mirrors the behaviour of the previous Flask-Admin model editor.
+        Only a change of type follows on Discord, as with :meth:`update`: the
+        channel moves to a category of that type and the role takes its color.
 
         Args:
             game_id: Game ID.
@@ -297,7 +298,12 @@ class GameService:
             # Slug is protected by update_from_dict; the admin may edit it explicitly.
             if "slug" in data:
                 game.slug = data["slug"]
+            old_type = game.type
             game.update_from_dict(data)
+            # An archived game keeps the ids of its channel and role, which are deleted.
+            on_discord = game.status != "archived" and (game.channel or game.role)
+            if game.type != old_type and on_discord:
+                self.outbox.enqueue("sync_game_type", {"game_id": game.id}, game_id=game.id)
             db.session.commit()
             logger.info(f"Game {game.id} updated via admin panel")
             return game
@@ -1861,8 +1867,9 @@ class GameService:
 
         Raises:
             NotFoundError: If the game doesn't exist.
-            ValidationError: If the message is empty, the game has no channel, or the
-                message (with mentions added) exceeds Discord's length limit.
+            ValidationError: If the message is empty, the game has no channel (or is
+                archived, its channel deleted), or the message (with mentions added)
+                exceeds Discord's length limit.
             RateLimitedError: If the sender notified players too often.
             DiscordAPIError: If the Discord request fails.
         """
@@ -1873,7 +1880,8 @@ class GameService:
         cleaned = (message or "").strip()
         if not cleaned:
             raise ValidationError("Notification message is required.", field="message")
-        if not game.channel:
+        # An archived game keeps the id of its channel, which is deleted.
+        if not game.channel or game.status == "archived":
             raise ValidationError("Game has no Discord channel.", field="channel")
 
         content = build_notify_content(game, cleaned)

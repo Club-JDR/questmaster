@@ -95,7 +95,7 @@ Trophy management is split in two:
 ## Game participants (players & spectators)
 
 The full-field game editor (`/admin/games/<id>/edit`, `PATCH /api/v1/admin/games/<id>/`, every
-column written as is, no Discord sync) also manages a game's participants, right below the
+column written as is; on Discord, only a new type follows: the channel changes category, the role color) also manages a game's participants, right below the
 party-size/toggle fields; these apply at once, apart from the form:
 
 - **Ouverte aux spectateur·ices** toggle — same flag as the public game form

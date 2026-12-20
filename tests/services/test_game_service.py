@@ -28,7 +28,7 @@ from core.exceptions import (
     TrophyAwardFailedError,
     ValidationError,
 )
-from core.models import Game, GameEvent, Todo
+from core.models import DiscordTask, Game, GameEvent, Todo
 from core.models.trophy import UserTrophy
 from core.services.game import AlertDetails, GameService
 from core.utils.game_embeds import EmbedDetails
@@ -1731,6 +1731,20 @@ class TestGameServiceDirectPermissions:
 
         mock_discord.send_message.assert_not_called()
 
+    def test_notify_players_refused_once_archived(
+        self, db_session, sample_game, mock_discord, game_service
+    ):
+        """An archived game keeps its channel's id, but the channel is deleted."""
+        sample_game.status = "archived"
+        sample_game.channel = "channel_123"
+        db_session.commit()
+
+        with pytest.raises(ValidationError) as refused:
+            game_service.notify_players(sample_game.slug, "Coucou", user_id=sample_game.gm_id)
+
+        assert refused.value.field == "channel"
+        mock_discord.send_message.assert_not_called()
+
     def test_notify_players_too_long_raises(
         self, db_session, sample_game, mock_discord, game_service
     ):
@@ -1960,6 +1974,51 @@ class TestAdminUpdate:
 
         db_session.refresh(sample_game)
         assert sample_game.gm_id == regular_user.id
+
+    def test_a_new_type_moves_the_channel_and_recolors_the_role(
+        self,
+        db_session,
+        sample_game,
+        game_service,
+        mock_discord,
+        oneshot_channel,
+        campaign_channel,
+        isolated_channel_categories,
+    ):
+        sample_game.status, sample_game.role = "open", "role_123"
+        sample_game.channel = "900000000000000123"
+        db_session.commit()
+        mock_discord.get_channel.return_value = {"parent_id": oneshot_channel.id}
+
+        game_service.admin_update(sample_game.id, {"type": "campaign"})
+        game_service.outbox.drain()
+
+        mock_discord.update_channel_parent.assert_called_once_with(
+            "900000000000000123", campaign_channel.id
+        )
+        mock_discord.update_role_color.assert_called_once_with("role_123", Game.COLORS["campaign"])
+
+    @pytest.mark.parametrize(
+        ("channel", "role", "changes", "queued"),
+        [
+            ("1", None, {"type": "campaign"}, 1),
+            (None, "2", {"type": "campaign"}, 1),
+            (None, None, {"type": "campaign"}, 0),  # nothing on Discord yet
+            ("1", "2", {"type": "oneshot", "length": "4h"}, 0),
+            ("1", "2", {"type": "campaign", "channel": None, "role": None}, 0),
+            ("1", "2", {"type": "campaign", "status": "archived"}, 0),  # deleted there
+        ],
+    )
+    def test_discord_follows_a_new_type_only(
+        self, db_session, sample_game, game_service, channel, role, changes, queued
+    ):
+        sample_game.channel, sample_game.role = channel, role
+        db_session.commit()
+
+        game_service.admin_update(sample_game.id, changes)
+
+        tasks = db_session.query(DiscordTask).filter_by(game_id=sample_game.id)
+        assert [task.task_type for task in tasks] == ["sync_game_type"] * queued
 
     def test_admin_update_rejects_unknown_gm_id(self, db_session, sample_game, game_service):
         """A gm_id with no matching user must raise a friendly ValidationError.

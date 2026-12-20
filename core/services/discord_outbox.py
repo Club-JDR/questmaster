@@ -7,7 +7,7 @@ shortly after, retrying with backoff.
 
 Payloads hold stable identifiers only (game, user, message ids). Executors
 resolve a game's *current* role/channel at drain time, and treat a game that
-vanished meanwhile as "nothing left to do".
+vanished meanwhile, or was archived (its resources deleted), as "nothing left to do".
 
 ``setup_game_resources`` (publish, Phase B) is the one multi-step task: it
 commits a checkpoint after each Discord step (on the game row, or in the task's
@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING
 from config.constants import (
     AGE_BRACKET_MINOR,
     CONTENT_STATUS_PUBLISHED,
+    GAME_STATUS_ARCHIVED,
     GRATITUDE_DELIVERED_TEMPLATE,
     HELPLINE_PERMISSION,
     MEMBERSHIP_ROLE_NAME_TEMPLATE,
@@ -158,10 +159,18 @@ class SetupRetry:
 
 
 def _load_game(payload: dict) -> Game | None:
-    """Reload the task's game, or None (with a log line) if it was deleted."""
+    """Reload the task's game, or None (with a log line) if it was deleted or archived.
+
+    Archiving deletes the game's channel, role and announcement (tasks carrying their ids,
+    which never load the game) but keeps the ids on the row: whatever else is asked of an
+    archived game on Discord (a session's embed, a rename, a new type) has nothing to act on.
+    """
     game = db.session.get(Game, payload["game_id"])
     if game is None:
         logger.info(f"Game {payload['game_id']} no longer exists; nothing to do")
+    elif game.status == GAME_STATUS_ARCHIVED:
+        logger.info(f"Game {game.id} is archived, its Discord resources deleted; nothing to do")
+        return None
     return game
 
 

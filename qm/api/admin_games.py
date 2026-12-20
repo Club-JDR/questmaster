@@ -1,7 +1,7 @@
 """Games administration (admins only, as the admin's games section).
 
 The raw field editor (``GameService.admin_update``: any column, slug, status and
-Discord ids included, no Discord sync), the roster override (an archived game's
+Discord ids included; only a new type follows on Discord), the roster override (an archived game's
 players too, as a record-only correction) and spectator moderation. Everyday
 game actions stay on ``/games/<slug>/…`` (an admin passes their GM-or-admin
 checks): editing through ``PATCH /games/<slug>/``, deletion through
@@ -161,7 +161,9 @@ def get_game(game_id):
 @admin_games_bp.route("/<int:game_id>/", methods=["PATCH"])
 @api_admin_required
 def update_game(game_id):
-    """Overwrite some of a game's columns as is (no slug regeneration, no Discord sync).
+    """Overwrite some of a game's columns as is (no slug regeneration).
+
+    Only a new type follows on Discord.
 
     Args:
         game_id: Game ID.

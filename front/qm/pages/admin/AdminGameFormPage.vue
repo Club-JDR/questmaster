@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * The raw editor of a game (`/admin/games/<id>/edit`, admins only): every
- * column as stored, slug, status and Discord ids included, written as is (no
- * Discord sync); the roster corrected (archived games too: record only) and
+ * column as stored, slug, status and Discord ids included, written as is (on
+ * Discord, only a new type follows); the roster corrected (archived games too: record only) and
  * spectators removed.
  */
 import { computed, ref, watch } from "vue";

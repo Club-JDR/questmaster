@@ -24,10 +24,11 @@ from core.services.discord_outbox import (
     MAX_ATTEMPTS,
     DiscordOutboxService,
 )
+from core.services.game_session import GameSessionService
 from core.services.todo import TodoDraft, TodoService
 from core.utils.game_embeds import EmbedDetails
 from core.utils.timezone import now_utc
-from tests.factories import GameFactory
+from tests.factories import GameFactory, GameSessionFactory
 
 
 @pytest.fixture
@@ -326,6 +327,44 @@ class TestExecutors:
         mock_discord.delete_channel.assert_called_once_with("channel_123")
         mock_discord.delete_role.assert_called_once_with("role_123")
         assert mock_discord.delete_message.call_args.args[0] == "announce_1"
+
+    def test_deleting_a_session_of_an_archived_game_posts_nothing(
+        self, db_session, mock_discord, open_game, game_service
+    ):
+        session = GameSessionFactory(db_session, game_id=open_game.id)
+        game_service.archive(open_game.slug, award_trophies=False)
+        game_service.outbox.drain()
+        service = GameSessionService(outbox=game_service.outbox)
+
+        service.delete(session, notify=True, actor_id=open_game.gm_id)
+        game_service.outbox.drain()
+
+        mock_discord.send_game_embed.assert_not_called()
+        assert {t.status for t in _tasks(open_game)} == {"done"}
+
+    @pytest.mark.parametrize(
+        ("task_type", "payload", "call"),
+        [
+            ("game_embed", {"embed_type": "edit-session", "start": "a"}, "send_game_embed"),
+            ("rename_game_resources", {}, "rename_channel"),
+            ("sync_game_type", {}, "update_role_color"),
+            ("grant_game_access", {"user_id": "u1"}, "add_role_to_user"),
+        ],
+    )
+    def test_an_archived_game_has_nothing_left_on_discord(
+        self, db_session, outbox, mock_discord, open_game, task_type, payload, call
+    ):
+        open_game.status = "archived"  # its channel and role ids kept, both deleted
+        task = outbox.enqueue(
+            task_type, {"game_id": open_game.id, **payload}, game_id=open_game.id
+        )
+        db_session.commit()
+
+        outbox.drain()
+
+        getattr(mock_discord, call).assert_not_called()
+        db_session.refresh(task)
+        assert task.status == "done"
 
     def test_close_refreshes_announcement(self, db_session, mock_discord, open_game, game_service):
         open_game.msg_id = "announce_1"
