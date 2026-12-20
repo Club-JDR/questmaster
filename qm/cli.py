@@ -7,6 +7,8 @@ from flask import current_app
 from flask.cli import with_appcontext
 
 from config.constants import (
+    AGE_BRACKET_LABELS,
+    AGE_BRACKETS_WELCOME,
     ALERT_MESSAGE_MAX_LENGTH,
     ALERT_REASONS,
     INFRACTION_SEVERITY_LABELS,
@@ -284,6 +286,28 @@ SLASH_COMMANDS = [
                 "description": "À faire avant le (JJ/MM/AAAA)",
                 "type": 3,
                 "required": False,
+            },
+        ],
+    },
+    {
+        "name": "accueillir",
+        "description": "Accueillir un membre : rôle joueur et tranche d'âge, sans rien poster",
+        "type": 1,
+        "options": [
+            {
+                "name": "membre",
+                "description": "Son nom, ou son identifiant Discord",
+                "type": 6,
+                "required": True,
+            },
+            {
+                "name": "tranche",
+                "description": "D'après sa présentation (pas d'inscription avant 15 ans)",
+                "type": 3,
+                "required": True,
+                "choices": [
+                    {"name": AGE_BRACKET_LABELS[key], "value": key} for key in AGE_BRACKETS_WELCOME
+                ],
             },
         ],
     },

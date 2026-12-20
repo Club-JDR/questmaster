@@ -101,6 +101,7 @@ services:
       # Not .env's tunnel; no welcome (the fake server has no members' channel).
       - HELLOASSO_RETURN_BASE_URL=http://localhost:8100
       - MEMBERS_CHANNEL_ID=
+      - HELPLINE_CHANNEL_ID=100000000000000037
       # Plain HTTP on localhost: no Secure cookies (named qm_refresh, unprefixed).
       - QM_SESSION_COOKIE_SECURE=0
       - QUESTMASTER_BASE_URL=http://localhost:8100

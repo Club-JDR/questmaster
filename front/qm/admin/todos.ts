@@ -35,6 +35,8 @@ export const SOURCES: Record<Todo["source"], { label: string; icon: string }> = 
   report: { label: "Signalement", icon: "ph-warning-octagon" },
   system: { label: "Alerte QuestMaster", icon: "ph-robot" },
   departure: { label: "Départ du serveur", icon: "ph-sign-out" },
+  age: { label: "Rappel annuel", icon: "ph-cake" },
+  age_request: { label: "Âge à valider", icon: "ph-shield-check" },
 };
 
 /** The words of a task's links (the same as on Discord). */
@@ -43,6 +45,7 @@ export const LINKS: Record<Todo["links"][number]["kind"], string> = {
   channel: "Ouvrir le salon",
   member: "Modérer la personne",
   member_games: "Voir ses parties",
+  member_page: "Ouvrir sa fiche",
   thanks: "Voir les remerciements",
   message: "Voir le message",
   discord_tasks: "Ouvrir les tâches Discord",
@@ -231,6 +234,8 @@ export function todoSearchSchema(counts: TodoCounts | null): SearchSchema {
           { value: "report", label: "signalement" },
           { value: "system", label: "alerte" },
           { value: "departure", label: "départ" },
+          { value: "age", label: "âge" },
+          { value: "age_request", label: "âge-à-valider" },
         ],
       },
       {

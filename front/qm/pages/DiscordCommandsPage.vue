@@ -270,6 +270,23 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
       </DiscordCommand>
 
       <DiscordCommand
+        name="accueillir"
+        args="membre tranche"
+        summary="Accueille un nouveau membre : rôle joueur et tranche d'âge."
+        audience="admin"
+        scope="anywhere"
+        :examples="[
+          '/accueillir membre: @Loulou tranche: 18 ans et plus',
+          '/accueillir membre: 123456789012345678 tranche: 15-17 ans',
+        ]"
+      >
+        Pour les admins et les personnes qui ont le droit « Accueillir les membres ». Le bot ne poste rien :
+        écrivez vous-même votre message de bienvenue. La tranche se lit dans la présentation du membre et reste
+        privée. Pour un·e 15-17 ans, le salon « téléphone rouge » s'ouvre aussi : prévenez la personne en message
+        privé. À ses 18 ans, relancez la commande avec l'autre tranche.
+      </DiscordCommand>
+
+      <DiscordCommand
         name="Ajouter à la todo"
         args="menu d'un message"
         summary="Fait une tâche du message d'un membre."

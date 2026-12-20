@@ -33,7 +33,7 @@ export const RESTRICTIONS = ["all", "16+", "18+"] as const;
 export const FREQUENCIES = ["weekly", "bi-weekly", "monthly", "other"] as const;
 /** The viewer's own games: as GM, as player (`?mine=`). */
 export const MINE = ["player", "gm"] as const;
-/** The viewer's player preferences the games must fit (`?fit=`, set in « Mes préférences »). */
+/** The viewer's player preferences the games must fit (`?fit=`, set on their profile). */
 export const FITS = ["systems", "ambiences", "vtts", "availability"] as const;
 
 export type Status = (typeof STATUSES)[number];

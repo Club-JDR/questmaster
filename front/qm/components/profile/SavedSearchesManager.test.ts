@@ -41,11 +41,11 @@ async function mountIt(): Promise<{ wrapper: ReturnType<typeof mount>; router: R
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: "/preferences/", component: SavedSearchesManager },
+      { path: "/profil/", component: SavedSearchesManager },
       { path: "/annonces/", component: { template: "<p />" } },
     ],
   });
-  await router.push("/preferences/");
+  await router.push("/profil/");
   const wrapper = mount(SavedSearchesManager, { global: { plugins: [router] } });
   await flushPromises();
   return { wrapper, router };

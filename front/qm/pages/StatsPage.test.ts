@@ -63,6 +63,9 @@ function stats(period: string) {
         ],
         total: 12,
       },
+      ages: [{ bracket: "18+", label: "18 ans et plus", n: 7 }],
+      genders: [],
+      experiences: [{ key: "3", label: "Habitué·e", n: 6 }],
     },
   };
 }
@@ -86,6 +89,17 @@ beforeEach(() => {
 });
 
 describe("StatsPage", () => {
+  it("counts what the members say of themselves, a block absent without any answer", async () => {
+    const { wrapper } = await mountAt("/stats/");
+    expect(wrapper.get("[aria-labelledby=ages-title]").text()).toContain("18 ans et plus (sans précision)");
+    expect(wrapper.get("[aria-labelledby=experiences-title]").text()).toContain("Habitué·e");
+    expect(wrapper.find("[aria-labelledby=genders-title]").exists()).toBe(false);
+
+    apiGet.mockImplementation(async () => ({ ...stats("year"), overview: { ...stats("year").overview, ages: [] } }));
+    const { wrapper: empty } = await mountAt("/stats/?period=year");
+    expect(empty.find("[aria-labelledby=ages-title]").exists()).toBe(false);
+  });
+
   it("shows all-time stats by default, without per-game lists", async () => {
     const { wrapper } = await mountAt("/stats/");
     expect(apiGet).toHaveBeenCalledWith("/stats/", {}, { period: "all" });

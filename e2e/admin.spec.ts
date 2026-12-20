@@ -359,10 +359,12 @@ test.describe("as an admin", () => {
 
     await row.getByRole("link", { name: `Éditer ${member.name}` }).click();
     await loaded(page);
+    await expect(page.getByRole("heading", { level: 2, name: "Tranche d'âge" })).toBeVisible();
+    await expectAccessible(page);
     await expect(page.getByLabel("Discord ID")).toHaveValue(member.id);
     await page.getByLabel("Nom", { exact: true }).fill(`${member.name} renommé`);
     await page.getByLabel(/Inactif depuis/).fill("2026-04-01T01:30");
-    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
     await expect(page.getByText("Utilisateur mis à jour.")).toBeVisible();
     await expect(row).toContainText(`${member.name} renommé`);
     await expect(row).toContainText("2026-04-01");

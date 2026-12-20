@@ -107,8 +107,8 @@ const {
     />
     <p v-if="viewer.member && filters.fit.length" class="text-sm text-base-content/70 mt-1">
       <i class="ph ph-heart" aria-hidden="true"></i>
-      Selon vos préférences, à régler dans
-      <RouterLink to="/preferences/" class="link">Mes préférences</RouterLink>.
+      Selon vos préférences, à régler sur
+      <RouterLink to="/profil/?onglet=envies" class="link">votre profil</RouterLink>.
     </p>
 
     <AutoRefreshSwitch

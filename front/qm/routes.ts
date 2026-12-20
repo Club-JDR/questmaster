@@ -77,9 +77,8 @@ export const routes: RouteRecordRaw[] = [
   },
   {
     path: "/preferences/",
-    name: "preferences",
-    component: () => import("./pages/PreferencesPage.vue"),
-    meta: { title: "Mes préférences", requiresAuth: true },
+    // The preferences joined the profile (old bookmarks); its first section was the play wishes.
+    redirect: ({ query }) => ({ path: "/profil/", query: { ...query, onglet: query.onglet ?? "envies" } }),
   },
   {
     path: "/profil/",

@@ -27,6 +27,9 @@ from urllib.parse import urlsplit
 from sqlalchemy.exc import IntegrityError
 
 from config.constants import (
+    AGE_BRACKET_LABELS,
+    AGE_BRACKET_MINOR,
+    AGE_BRACKET_RECHECK,
     ALERT_REASONS,
     FORMER_MEMBER_NAME,
     TODO_BODY_MAX_LENGTH,
@@ -66,6 +69,8 @@ from config.constants import (
     TODO_REPLY_MAX_LENGTH,
     TODO_REPORT_STEP,
     TODO_RETENTION_DAYS,
+    TODO_SOURCE_AGE,
+    TODO_SOURCE_AGE_REQUEST,
     TODO_SOURCE_DEPARTURE,
     TODO_SOURCE_MANUAL,
     TODO_SOURCE_MESSAGE,
@@ -236,6 +241,11 @@ def report_title(reason: str | None) -> str:
 def _departure_link(user_id: str) -> dict:
     """The link to a member's games, which also tells whose departure a task is about."""
     return {"kind": "member_games", "url": f"/admin/users/{user_id}/games"}
+
+
+def _age_request_link(user_id: str) -> dict:
+    """The link to a member's admin page, which also tells whose request a task is about."""
+    return {"kind": "member_page", "url": f"/admin/users/{user_id}/edit"}
 
 
 def _departure_step(game: Game, user_id: str) -> str:
@@ -646,10 +656,104 @@ class TodoService:
         _log(todo, None, TODO_LOG_RETURNED)
         return self._add(todo)
 
+    def add_age_check(self, names: list[str]) -> Todo | None:
+        """Ask the admins whether the members long in 15-17 turned 18 (no commit).
+
+        At most one task a year, and none while the last one is open.
+
+        Args:
+            names: The members, a subtask each.
+
+        Returns:
+            The task, its message queued; None when it is too early for one.
+        """
+        if self.repo.has_age_check_since(now_utc() - AGE_BRACKET_RECHECK):
+            return None
+        body = (
+            "Ces membres sont dans la tranche 15-17 ans depuis plus d'un an. Demandez-leur "
+            "en message privé si c'est toujours le cas, puis lancez `/accueillir` avec leur "
+            "tranche : passer à 18 ans et plus ferme le « téléphone rouge »."
+        )
+        left = len(names) - TODO_MAX_STEPS
+        if left > 0:
+            body += f" Il en reste {left} autre(s), non listé(s) ici."
+        todo = Todo(
+            title="Tranches d'âge à vérifier (15-17 ans)",
+            body=body,
+            source=TODO_SOURCE_AGE,
+            steps=[TodoStep(label=name[:TODO_STEP_MAX_LENGTH]) for name in names[:TODO_MAX_STEPS]],
+        )
+        _log(todo, None, TODO_LOG_CREATED)
+        return self._add(todo)
+
     def _open_departure(self, user_id: str) -> Todo | None:
         """The open task of someone's departure, locked until the commit."""
         link = _departure_link(user_id)
-        return next((todo for todo in self.repo.open_departures() if link in todo.links), None)
+        departures = self.repo.open_from(TODO_SOURCE_DEPARTURE)
+        return next((todo for todo in departures if link in todo.links), None)
+
+    def open_age_request(self, user_id: str) -> Todo | None:
+        """The open task of a member entering or leaving 15-17, locked until the commit.
+
+        Args:
+            user_id: The member.
+
+        Returns:
+            The task, or None.
+        """
+        link = _age_request_link(user_id)
+        requests = self.repo.open_from(TODO_SOURCE_AGE_REQUEST)
+        return next((todo for todo in requests if link in todo.links), None)
+
+    def add_age_request(self, user: User, bracket: str) -> Todo:
+        """Ask the admins to check a member entering or leaving 15-17 (no commit).
+
+        Args:
+            user: The member.
+            bracket: What they say: 15-17, or 18 and over.
+
+        Returns:
+            The task, its message queued.
+        """
+        known = AGE_BRACKET_LABELS.get(user.age_bracket or "", "non renseignée")
+        asked = AGE_BRACKET_LABELS[bracket]
+        if bracket == AGE_BRACKET_MINOR:
+            check = (
+                "Vérifiez d'abord : quelqu'un pourrait se dire mineur·e pour voir qui l'est "
+                "dans le « téléphone rouge ». L'enregistrer lui ouvre ce salon."
+            )
+        else:
+            check = "L'enregistrer lui ferme le « téléphone rouge »."
+        todo = Todo(
+            title=f"Se déclare dans la tranche {asked} : {user.name}"[:TODO_TITLE_MAX_LENGTH],
+            body=(
+                f"Tranche enregistrée : {known}. Rien ne change sans votre accord.\n\n{check}\n\n"
+                f"D'accord : enregistrez « {asked} » sur sa fiche, cette tâche se termine alors "
+                "seule. Sinon, terminez-la sans rien enregistrer."
+            ),
+            source=TODO_SOURCE_AGE_REQUEST,
+            links=[_age_request_link(user.id)],
+            created_by_id=user.id,
+        )
+        _log(todo, user.id, TODO_LOG_CREATED)
+        return self._add(todo)
+
+    def finish_age_request(self, user_id: str, actor_id: str) -> None:
+        """Finish a member's request, if any: the staff recorded their bracket (no commit).
+
+        Args:
+            user_id: The member.
+            actor_id: Who recorded it.
+        """
+        todo = self.open_age_request(user_id)
+        if todo is None:
+            return
+        # A host may run the command before their first login.
+        actor = actor_id if db.session.get(User, actor_id) else None
+        todo.assignee_id = todo.assignee_id or actor
+        todo.done_at, todo.done_by_id = now_utc(), actor
+        _log(todo, actor, TODO_LOG_FINISHED)
+        self._add(todo)
 
     def update(self, todo_id: int, actor_id: str, changes: dict) -> Todo:
         """Change an open task's title or deadline.

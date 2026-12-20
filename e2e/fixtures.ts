@@ -40,7 +40,7 @@ export interface Seed {
   discordGames: Record<"journey" | "failure" | "direct", { slug: string; name: string }>;
   /** The Discord categories their channels go to. */
   discordCategories: { oneshot: string; campaign: string };
-  discordChannels: { posts: string; admin: string };
+  discordChannels: { helpline: string; posts: string; admin: string };
   /** A member with no session, renamed and marked inactive by the users scenario (reset on each seed). */
   member: { id: string; name: string; username: string };
   /** A GM blocked from posting, granted "moderation.manage" and "site.edit" only (reset on each seed). */

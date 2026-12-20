@@ -5,13 +5,18 @@ kudos are the thumbs-up, maybe with a message, table-mates leave each other:
 private, the other members only see how many a member has.
 """
 
+from dataclasses import asdict
+
 from flask import Blueprint, g, jsonify, request
 
 from core.models import Kudos
 from core.permissions import MODERATION_MANAGE
+from core.services.age_bracket import AgeBracketService
 from core.services.kudos import KudosListing, KudosService
 from core.services.profile import ProfileService
+from core.services.profile_facts import ProfileFacts, ProfileFactsService
 from core.web.markdown import render_message_markdown
+from qm.api.age_brackets import age_bracket_json
 from qm.api.auth import api_login_required, load_current_user, not_while_viewing_as, viewing_as
 from qm.api.games import game_card
 from qm.api.pagination import paginated_response, parse_pagination_args
@@ -20,6 +25,7 @@ from qm.api.schemas import (
     kudos_schema,
     kudos_update_schema,
     load_json_body,
+    profile_facts_schema,
 )
 
 profiles_bp = Blueprint("api_profiles", __name__)
@@ -27,6 +33,8 @@ profiles_bp = Blueprint("api_profiles", __name__)
 # Service instances
 profile_service = ProfileService()
 kudos_service = KudosService()
+age_service = AgeBracketService()
+facts_service = ProfileFactsService()
 
 
 def _game_ref(game) -> dict | None:
@@ -89,6 +97,36 @@ def _listing() -> KudosListing:
     return KudosListing(sort=request.args.get("sort") or "date", page=page, per_page=per_page)
 
 
+@profiles_bp.route("/users/me/profile-facts/", methods=["GET"])
+@api_login_required
+def get_my_profile_facts():
+    """Get the caller's gender and experience.
+
+    Returns:
+        JSON ``ProfileFacts``.
+    """
+    return jsonify(asdict(facts_service.get(g.current_user["sub"])))
+
+
+@profiles_bp.route("/users/me/profile-facts/", methods=["PUT"])
+@api_login_required
+@not_while_viewing_as
+def update_my_profile_facts():
+    """Replace the caller's gender and experience, each shown on their profile or not.
+
+    Body: the whole ``ProfileFacts``; null removes one.
+
+    Returns:
+        JSON ``ProfileFacts`` as saved.
+
+    Raises:
+        UnauthorizedError: While viewing the site as the member (``VIEWING_AS``).
+        ValidationError: An unknown gender or level (``details.field``).
+    """
+    facts = ProfileFacts(**load_json_body(profile_facts_schema))
+    return jsonify(asdict(facts_service.update(g.current_user["sub"], facts)))
+
+
 @profiles_bp.route("/users/<user_id>/profile/", methods=["GET"])
 @api_login_required
 def get_profile(user_id):
@@ -101,7 +139,8 @@ def get_profile(user_id):
         user_id: Discord user ID.
 
     Returns:
-        JSON ``MemberProfile``. ``interests.availability`` is the member's own only.
+        JSON ``MemberProfile``. ``interests.availability`` is the member's own only;
+        ``age``, and each of ``facts``, is null when unknown, or not the caller's to see.
 
     Raises:
         NotFoundError: If the member does not exist.
@@ -111,10 +150,13 @@ def get_profile(user_id):
     profile = profile_service.get(user_id, viewer.id, request.args.get("period"))
     user = profile["user"]
     together = profile["together"]
+    age = age_service.seen_by(user, viewer)
     return jsonify(
         {
             "user": {**user.to_public_dict(), "is_gm": bool(getattr(user, "is_gm", False))},
             "former": profile["former"],
+            "age": age_bracket_json(age) if age and age.bracket else None,
+            "facts": asdict(facts_service.seen_by(user, viewer.id)),
             "since": profile["stats"].get("since"),
             "interests": profile["interests"],
             "games": {

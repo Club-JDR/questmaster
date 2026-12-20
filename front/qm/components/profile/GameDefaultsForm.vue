@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * A GM's game-form defaults (« Mes préférences », tab « Mes annonces »): the
+ * A GM's game-form defaults (« Mes annonces par défaut », on their profile): the
  * values a new game form starts with. They never touch existing games, nor an
  * edit or a clone. A field left empty sets no preference (the API clears it).
  */
@@ -35,8 +35,8 @@ interface PreferenceValues {
 
 const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const NONE = "(Aucune préférence)";
-const SAVED = "Préférences mises à jour.";
-const SAVE_FAILED = "Une erreur est survenue pendant l'enregistrement des préférences.";
+const SAVED = "Annonces par défaut mises à jour.";
+const SAVE_FAILED = "Une erreur est survenue pendant l'enregistrement de vos annonces par défaut.";
 
 function toValues(saved: GameDefaults): PreferenceValues {
   return {
@@ -125,8 +125,8 @@ async function save(): Promise<void> {
     @submit.prevent="save"
   >
     <div>
-      <h2 id="game-defaults-title" class="sr-only">
-        <i class="ph ph-crown" aria-hidden="true"></i> Mes annonces (MJ)
+      <h2 id="game-defaults-title" class="text-xl font-black mb-2">
+        <i class="ph ph-crown" aria-hidden="true"></i> Mes annonces par défaut
       </h2>
       <p class="text-sm text-base-content/70">
         Ces valeurs pré-remplissent le formulaire de création d'une nouvelle annonce. Elles n'ont aucun effet
@@ -255,7 +255,7 @@ async function save(): Promise<void> {
     </div>
 
     <button type="submit" class="btn btn-primary btn-block gap-2" :disabled="busy">
-      <i class="ph ph-floppy-disk" aria-hidden="true"></i> Enregistrer mes préférences
+      <i class="ph ph-floppy-disk" aria-hidden="true"></i> Enregistrer mes annonces par défaut
     </button>
   </form>
 </template>

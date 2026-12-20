@@ -1,6 +1,9 @@
 """User repository for user data access."""
 
+from datetime import datetime
 from typing import Optional
+
+from sqlalchemy import func
 
 from config.constants import FORMER_MEMBER_ID, GAME_STATUS_DRAFT
 from core.models import Game, User
@@ -63,6 +66,59 @@ class UserRepository(BaseRepository[User]):
             The name, or None (no such user, or no name).
         """
         return self.session.query(User.name).filter(User.id == user_id).scalar()
+
+    def count_by_age_bracket(self) -> dict[str, int]:
+        """Count the current members of each known age bracket.
+
+        Returns:
+            Members per bracket.
+        """
+        return self._count_by(User.age_bracket)
+
+    def count_by_gender(self) -> dict[str, int]:
+        """Count the current members of each gender given.
+
+        Returns:
+            Members per gender.
+        """
+        return self._count_by(User.gender)
+
+    def count_by_experience(self) -> dict[int, int]:
+        """Count the current members of each level of experience given.
+
+        Returns:
+            Members per level.
+        """
+        return self._count_by(User.experience)
+
+    def _count_by(self, column) -> dict:
+        rows = (
+            self.session.query(column, func.count(User.id))
+            .filter(column.isnot(None), User.not_player_as_of.is_(None))
+            .group_by(column)
+        )
+        return {value: count for value, count in rows}
+
+    def find_names_in_age_bracket(self, bracket: str, before: datetime) -> list[str]:
+        """Find the current members whose age bracket was last confirmed before an instant.
+
+        Args:
+            bracket: The bracket.
+            before: The instant.
+
+        Returns:
+            Their stored names, the longest unconfirmed first.
+        """
+        rows = (
+            self.session.query(User.name)
+            .filter(
+                User.age_bracket == bracket,
+                User.age_bracket_set_at < before,
+                User.not_player_as_of.is_(None),
+            )
+            .order_by(User.age_bracket_set_at, User.id)
+        )
+        return [row[0] for row in rows]
 
     def get_ids_in_live_games(self) -> list[str]:
         """Retrieve IDs of the active GMs and players of the open and closed games.

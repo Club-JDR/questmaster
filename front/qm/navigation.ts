@@ -71,9 +71,12 @@ export function mayPost(user: User | null): boolean {
   return isAllowed(link("Poster une annonce", "/annonce/", { requires: "poster" }), user);
 }
 
-/** Whether the admin menu applies (admins, or a delegated capability). */
+/** Capabilities used on Discord (`/accueillir`): alone, they open no admin page. */
+const WITHOUT_PAGE = ["member.welcome"];
+
+/** Whether the admin menu applies (admins, or a delegated capability with a page). */
 export function showsAdmin(user: User | null): boolean {
-  return user !== null && (user.is_admin || user.permissions.length > 0);
+  return user !== null && (user.is_admin || user.permissions.some((key) => !WITHOUT_PAGE.includes(key)));
 }
 
 /**

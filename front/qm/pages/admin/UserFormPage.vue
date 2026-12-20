@@ -15,6 +15,7 @@ import { useSession } from "@shared/composables/useSession";
 import { useAdminForm } from "../../admin/forms";
 import { canOpen } from "../../admin/sections";
 import { inactiveSinceInput, inactiveSinceValue } from "../../admin/users";
+import AgeBracketCard from "../../components/admin/AgeBracketCard.vue";
 import AdminFormFooter from "../../components/admin/AdminFormFooter.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminSectionLink from "../../components/admin/AdminSectionLink.vue";
@@ -25,6 +26,7 @@ const LIST = "/admin/users/";
 
 const { session } = useSession();
 const moderator = computed(() => canOpen(session.user as Schemas["User"] | null, "moderation.manage"));
+const host = computed(() => canOpen(session.user as Schemas["User"] | null, "member.welcome"));
 const editor = computed(() => canOpen(session.user as Schemas["User"] | null, "users.manage"));
 
 function toForm(user: Schemas["User"] | null) {
@@ -152,4 +154,5 @@ const { id, row, form, busy, error, submit } = useAdminForm({
     </div>
     <AdminFormFooter v-if="editor" :error="error" :busy="busy" :cancel="LIST" />
   </form>
+  <AgeBracketCard v-if="host && row.state.value === 'ready' && id !== null" :key="id" :user-id="id" />
 </template>

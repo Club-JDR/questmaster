@@ -24,6 +24,9 @@ def _club_stats(**breakdown):
         "top_vtts": {"all": [], "oneshot": [], "campaign": []},
         "rythme": {"labels": [], "sessions": [], "parties": [], "by_type": {}},
         "restriction": {"rows": [], "total": 0},
+        "ages": [],
+        "genders": [],
+        "experiences": [],
         "breakdown": {
             "counts": {"oneshot": 5, "campaign": 3, "total": 8},
             "oneshot_games": None,

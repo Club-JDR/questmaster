@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * « Mes recherches » in the preferences: every saved search of the game list,
+ * « Mes recherches » on one's own profile: every saved search of the game list,
  * its filters spelt out as in the search field. Open it, rename it, move it,
  * delete it, or change its filters: that opens the list, whose bar then offers
  * to update it.
@@ -111,7 +111,7 @@ function changeFilters(item: SavedSearch): void {
   <section class="card bg-base-100" aria-labelledby="saved-searches-title">
     <div class="card-body p-4 space-y-3">
       <div>
-        <h2 id="saved-searches-title" class="sr-only">
+        <h2 id="saved-searches-title" class="card-title text-xl font-black">
           <i class="ph ph-bookmark-simple" aria-hidden="true"></i> Mes recherches
         </h2>
         <p class="text-sm text-base-content/70">

@@ -1,16 +1,30 @@
 <script setup lang="ts">
 /**
  * A profile's play wishes: the systems as a player and as the GM (with their
- * note), the ambiences, the VTTs; the availability on one's own profile only.
+ * note), the ambiences, the VTTs; the availability on one's own profile only,
+ * where a button turns the section into its form.
  */
-import { computed } from "vue";
+import { computed, defineAsyncComponent, nextTick, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 
 import type { Schemas } from "@shared/api/client";
 
 import { AMBIENCES } from "../../gameDetails";
 
+// The form stays out of the profile's chunk: loaded when one edits.
+const PlayerPreferencesEditor = defineAsyncComponent(() => import("./PlayerPreferencesEditor.vue"));
+
 const props = defineProps<{ interests: Schemas["MemberProfile"]["interests"]; own: boolean }>();
+const editing = defineModel<boolean>("editing", { default: false });
+const emit = defineEmits<{ saved: [message: string] }>();
+
+// The button and the form take each other's place: the focus follows.
+const title = ref<HTMLElement | null>(null);
+const editButton = ref<HTMLElement | null>(null);
+watch(editing, async (value) => {
+  await nextTick();
+  (value ? title.value : editButton.value)?.focus();
+});
 
 const DAYS = ["", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 
@@ -45,12 +59,17 @@ const nothing = computed(
   <section class="card bg-base-100" aria-labelledby="profile-interests">
     <div class="card-body p-4 sm:p-6">
       <div class="flex flex-wrap items-center gap-3">
-        <h2 id="profile-interests" class="card-title text-xl font-black">Envies de jeu</h2>
-        <RouterLink v-if="own" to="/preferences/" class="btn btn-sm ml-auto">
-          <i class="ph ph-sliders-horizontal" aria-hidden="true"></i> Modifier mes envies de jeu
-        </RouterLink>
+        <h2 id="profile-interests" ref="title" tabindex="-1" class="card-title text-xl font-black">Envies de jeu</h2>
+        <button v-if="own && !editing" ref="editButton" type="button" class="btn btn-sm ml-auto" @click="editing = true">
+          <i class="ph ph-pencil-simple" aria-hidden="true"></i> Modifier mes envies de jeu
+        </button>
       </div>
-      <p v-if="nothing && !own" class="text-base-content/70">Pas encore d'envies de jeu déclarées.</p>
+      <PlayerPreferencesEditor
+        v-if="own && editing"
+        @saved="emit('saved', $event)"
+        @cancel="editing = false"
+      />
+      <p v-else-if="nothing && !own" class="text-base-content/70">Pas encore d'envies de jeu déclarées.</p>
       <template v-else>
         <h3 class="font-bold mt-2">Systèmes</h3>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">

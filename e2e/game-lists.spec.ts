@@ -201,8 +201,8 @@ test.describe("logged-in player", () => {
     await expect(link).toHaveAttribute("aria-current", "true");
     await expectAccessible(page);
 
-    // The preferences list it, spelt out; deleting it there cleans up (the next run starts without one).
-    await page.goto("/preferences/?onglet=recherches");
+    // The profile lists it, spelt out; deleting it there cleans up (the next run starts without one).
+    await page.goto("/profil/?onglet=recherches");
     const row = page.getByRole("listitem").filter({ hasText: /^Mes tables/ });
     await expect(row).toContainText("moi:joueur·euse");
     await expectAccessible(page);

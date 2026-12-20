@@ -18,7 +18,9 @@ export type ProfileSection =
   | "remerciements"
   | "badges"
   | "statistiques"
-  | "entourage";
+  | "entourage"
+  | "recherches"
+  | "annonces";
 
 export interface SectionTab {
   id: ProfileSection;
@@ -36,10 +38,17 @@ export const PROFILE_SECTIONS: readonly SectionTab[] = [
   { id: "entourage", label: "Entourage", icon: "ph-users-three" },
 ];
 
-/** The section a query asks for, the first one when it names none. */
-export function sectionFrom(query: LocationQuery): ProfileSection {
+/** One's own settings, on one's own profile only: nobody else sees them. */
+export function privateSections(isGm: boolean): readonly SectionTab[] {
+  const searches: SectionTab = { id: "recherches", label: "Mes recherches", icon: "ph-bookmark-simple" };
+  const games: SectionTab = { id: "annonces", label: "Mes annonces par défaut", icon: "ph-crown" };
+  return isGm ? [searches, games] : [searches];
+}
+
+/** The section a query asks for among the ones on show, the first one when it names none. */
+export function sectionFrom(query: LocationQuery, tabs: readonly SectionTab[]): ProfileSection {
   const asked = query.onglet;
-  return PROFILE_SECTIONS.find((tab) => tab.id === asked)?.id ?? "parties";
+  return tabs.find((tab) => tab.id === asked)?.id ?? "parties";
 }
 
 /** A section's query: the page's, `onglet` left out for the first one. */

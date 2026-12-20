@@ -5,7 +5,7 @@ It answers what the app calls (``core/client/``) the way Discord does, refusals 
 (roles, channels, messages, pins) and a journal of the bot's requests, so a scenario can
 assert both. ``e2e/discord.ts`` reads them through ``/__fake__/``, which Discord has not:
 
-- ``POST /__fake__/reset``: replace the server's members and channels, forget the rest;
+- ``POST /__fake__/reset``: replace the server's members, channels and roles, forget the rest;
 - ``GET /__fake__/state``: roles, channels, members, messages, slash commands' follow-ups,
   and the journal;
 - ``PUT``/``DELETE /__fake__/members/<id>/roles/<role>``: change a member's roles without
@@ -54,8 +54,8 @@ class FakeDiscord:
         self.reset({})
 
     def reset(self, world: dict) -> None:
-        """Start over from ``{"members": [...], "channels": [...]}``."""
-        self.roles: dict[str, dict] = {}
+        """Start over from ``{"members": [...], "channels": [...], "roles": [...]}``."""
+        self.roles = {r["id"]: dict(r) for r in world.get("roles", [])}
         self.channels = {c["id"]: self._channel(c) for c in world.get("channels", [])}
         self.members = {m["id"]: dict(m) for m in world.get("members", [])}
         self.messages: dict[str, dict] = {}
