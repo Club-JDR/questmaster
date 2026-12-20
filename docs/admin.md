@@ -38,6 +38,7 @@ unlocks a section for a delegated user (— = admins only).
 | Parties | Systèmes | `/admin/systems/` | `system.manage` | CRUD for RPG systems (icon picked from the media library) |
 | Parties | VTTs | `/admin/vtts/` | `vtt.manage` | CRUD for virtual tabletops (icon picked from the media library) |
 | Communauté | À faire | `/admin/todo/` | — | The admins' todo, mirrored in their Discord channel (see [Todo](#todo)) |
+| Communauté | Décisions | `/admin/decisions/` | — | The admins' votes held on Discord, read-only (see [Decisions](#decisions)) |
 | Communauté | Utilisateurs | `/admin/users/` | `users.view` | List users (searched by the API); edit display name, activity status and posting right (`users.manage`); every user action (games, badges, moderation, [view-as](#view-as-user-impersonation)) from the edit page |
 | Communauté | Modération | `/admin/infractions/` | `moderation.manage` | Moderation log (notes, reminders, warnings), searched and filterable by severity; per-user history and new entries ( dates in Paris time) |
 | Communauté | Badges | `/admin/trophies/` | `trophy.manage` | CRUD for trophy **definitions**; a user's badges at `/admin/users/<id>/trophies` |
@@ -219,6 +220,28 @@ deleted once the task is finished.
   task instead.
 - **Kept 12 months** after they are finished, log included. Then only a count stays
   (`TodoRecap`: month, origin, who finished), without titles nor messages.
+
+## Decisions
+
+`/decision` (`DecisionService`, admins only) opens a form on Discord: subject, what is decided, the link of a message
+(optional) and the end of the vote: 3 days later unless changed, from 24 hours to 30 days. The bot posts it in the decisions'
+channel (setting `DECISIONS_CHANNEL_ID`; while it is empty the command is refused), mentioning the admin role.
+
+- **Votes:** Pour, Contre or NSPP, one each, changeable until the end, shown by name. After the end a click changes
+  nothing, even before the job (every minute) closes the vote.
+- **Result**, posted as an answer to the message: « actée » when Pour reaches the majority of Pour + Contre, else
+  « rejetée ». Under 3 votes Pour or Contre (`DECISION_MIN_VOTES`) it is « sans suite »: NSPP never counts.
+- **Rules, in Paramètres › Votes des admins:** the majority (more than half, two thirds by default, three quarters,
+  unanimity), and whether a vote closes once every admin has voted (yes by default). Each decision keeps the rules it
+  was asked with, shown in its message.
+- **Every admin has voted:** the job compares the votes with the number of members holding the admin role. A bot holding
+  it counts as an admin who never votes: the vote then lasts until its end.
+- **Its author alone** may close it early (the votes cast are counted) or cancel it, after a confirmation.
+- **`/admin/decisions/`** lists them all, votes by name included. They are never deleted; a vote stays counted, without
+  its name, once its author's account is deleted.
+- **A message deleted by hand** is posted again at the next vote; once closed, only the result is posted.
+
+The admin role must be mentionable, or the bot hold « Mention everyone ».
 
 ## Channel Categories
 
@@ -565,6 +588,7 @@ default when unset:
 | Cards per page | Number of game cards shown per page on the public card grid |
 | Profiles per refresh | Number of active members whose Discord profile the scheduler refreshes per run |
 | GM role | How `/role-mj` answers a member: [given by the admins, on request, or at once](#giving-the-gm-role) |
+| Admins' votes: majority, early close | What adopts a [decision](#decisions) (default: two thirds), and whether its vote closes once every admin has voted (default: yes) |
 | Membership: blocking severity, period | Joining is refused to a member who received an infraction at least this severe (default: warning) within this many months (default 6) |
 
 The Discord **category** auto-provisioning settings (auto-create threshold and per-type name

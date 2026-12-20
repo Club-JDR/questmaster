@@ -1,22 +1,116 @@
-"""Helpers for building and validating Discord message components (buttons).
+"""Helpers for Discord components: the buttons of messages, the fields of forms.
 
 Admins' messages only take **link-style** buttons: a label and a URL that opens
-when clicked (Discord button style 5), with no interaction to handle. The one **action**
-button ends a campaign's pause: a click comes back, signed, to ``/discord/interactions``
-with its ``custom_id``.
+when clicked (Discord button style 5), with no interaction to handle. A click on an
+**action** button (a campaign's pause, the admins' tasks and decisions) comes back, signed, to
+``/discord/interactions`` with its ``custom_id``.
 """
 
 # Third-party / local imports
 from config.constants import (
     DISCORD_BUTTON_LABEL_MAX,
     DISCORD_BUTTON_STYLE_LINK,
+    DISCORD_BUTTON_STYLE_SECONDARY,
     DISCORD_BUTTON_STYLE_SUCCESS,
     DISCORD_COMPONENT_ACTION_ROW,
     DISCORD_COMPONENT_BUTTON,
+    DISCORD_COMPONENT_LABEL,
+    DISCORD_COMPONENT_TEXT_INPUT,
     DISCORD_MAX_BUTTONS_PER_ROW,
     DISCORD_RESUME_BUTTON_ID,
 )
 from core.exceptions import ValidationError
+
+_TEXT_STYLE_SHORT = 1
+_TEXT_STYLE_PARAGRAPH = 2
+#: A label takes 45 characters.
+_LABEL_LENGTH = 45
+
+
+def clip(text: str, length: int) -> str:
+    """Cut a text too long for Discord, an ellipsis at its end.
+
+    Args:
+        text: The text.
+        length: Characters allowed.
+
+    Returns:
+        The text, cut if needed.
+    """
+    return text if len(text) <= length else text[: length - 1] + "…"
+
+
+def labelled(label: str, component: dict) -> dict:
+    """A form's field under its label.
+
+    Args:
+        label: The label, cut to what Discord allows.
+        component: The field.
+
+    Returns:
+        The component.
+    """
+    return {
+        "type": DISCORD_COMPONENT_LABEL,
+        "label": clip(label, _LABEL_LENGTH),
+        "component": component,
+    }
+
+
+def text_input(
+    custom_id: str, length: int, value: str = "", *, short: bool = False, required: bool = False
+) -> dict:
+    """A form's text field.
+
+    Args:
+        custom_id: Its id.
+        length: Characters allowed.
+        value: What it holds at first.
+        short: A single line.
+        required: Whether the form needs it.
+
+    Returns:
+        The component.
+    """
+    field = {
+        "type": DISCORD_COMPONENT_TEXT_INPUT,
+        "custom_id": custom_id,
+        "style": _TEXT_STYLE_SHORT if short else _TEXT_STYLE_PARAGRAPH,
+        "max_length": length,
+        "required": required,
+    }
+    return {**field, "value": clip(value, length)} if value else field
+
+
+def action_button(custom_id: str, label: str, style: int = DISCORD_BUTTON_STYLE_SECONDARY) -> dict:
+    """A button whose click comes back to QuestMaster.
+
+    Args:
+        custom_id: What the click sends back.
+        label: Its text.
+        style: One of ``DISCORD_BUTTON_STYLE_*``.
+
+    Returns:
+        The component.
+    """
+    return {
+        "type": DISCORD_COMPONENT_BUTTON,
+        "style": style,
+        "label": label,
+        "custom_id": custom_id,
+    }
+
+
+def button_row(buttons: list[dict]) -> dict:
+    """A message's row of buttons.
+
+    Args:
+        buttons: Five at most.
+
+    Returns:
+        The component.
+    """
+    return {"type": DISCORD_COMPONENT_ACTION_ROW, "components": buttons}
 
 
 def clean_link_buttons(buttons: list[dict]) -> list[dict]:
@@ -100,16 +194,7 @@ def build_resume_button_rows() -> list[dict]:
     Returns:
         A Discord ``components`` list with a single action button.
     """
-    return [
-        {
-            "type": DISCORD_COMPONENT_ACTION_ROW,
-            "components": [
-                {
-                    "type": DISCORD_COMPONENT_BUTTON,
-                    "style": DISCORD_BUTTON_STYLE_SUCCESS,
-                    "label": "Reprendre la campagne",
-                    "custom_id": DISCORD_RESUME_BUTTON_ID,
-                }
-            ],
-        }
-    ]
+    button = action_button(
+        DISCORD_RESUME_BUTTON_ID, "Reprendre la campagne", DISCORD_BUTTON_STYLE_SUCCESS
+    )
+    return [button_row([button])]

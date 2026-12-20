@@ -209,6 +209,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "À faire – Admin", requiresAuth: true, admin: { permission: null } },
   },
   {
+    path: "/admin/decisions/",
+    name: "admin-decisions",
+    component: () => import("./pages/admin/DecisionsAdminPage.vue"),
+    meta: { title: "Décisions – Admin", requiresAuth: true, admin: { permission: null } },
+  },
+  {
     path: "/admin/todo/modeles/",
     name: "admin-todo-templates",
     component: () => import("./pages/admin/TodoTemplatesAdminPage.vue"),

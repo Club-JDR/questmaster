@@ -16,6 +16,7 @@ from config.constants import (
 )
 from core.exceptions import NotFoundError, ValidationError
 from core.extensions import cache
+from core.services.decision_interaction import DECISION_COMMAND
 from core.services.todo_interaction import ADD_COMMAND
 
 # Discord application-command definitions (type 1 = CHAT_INPUT, type 3 = MESSAGE, in the
@@ -323,6 +324,11 @@ SLASH_COMMANDS = [
                 "required": False,
             },
         ],
+    },
+    {
+        "name": DECISION_COMMAND,
+        "description": "Demander une décision aux admins : un formulaire, puis un vote (admin)",
+        "type": 1,
     },
     {"name": ADD_COMMAND, "type": 3},
 ]

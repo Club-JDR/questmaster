@@ -13,6 +13,7 @@ import SkeletonField from "@shared/components/SkeletonField.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 
+import { MAJORITY_LABELS } from "../../admin/decisions";
 import { SEVERITIES, SEVERITY_LABELS } from "../../admin/infractions";
 import { adminError, type ActionStatus } from "../../admin/lists";
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
@@ -39,6 +40,8 @@ const operational = ref<Operational>({
   membership_blocking_severity: 2,
   membership_infraction_window_months: 6,
   gm_role_mode: "given",
+  decision_majority: "two_thirds",
+  decision_closes_early: true,
 });
 const overrides = ref<Record<string, string>>({});
 const { saved: markSaved } = useUnsavedGuard(() => [operational.value, overrides.value]);
@@ -61,6 +64,7 @@ const OPERATIONAL_ERRORS: Record<string, string> = {
   membership_blocking_severity: "Niveau de gravité inconnu.",
   membership_infraction_window_months: "La durée doit être un nombre de mois dans les limites.",
   gm_role_mode: "Cette façon d'obtenir le rôle MJ n'existe pas.",
+  decision_majority: "Cette majorité n'existe pas.",
 };
 
 const OVERRIDE_ERRORS: Record<string, string> = {
@@ -72,6 +76,7 @@ const OVERRIDE_ERRORS: Record<string, string> = {
   GM_RULES_URL: "Le lien vers les règles des MJ doit commencer par https://.",
   POSTS_CHANNEL_ID: "L'ID du salon des annonces ne doit contenir que des chiffres.",
   ADMIN_CHANNEL_ID: "L'ID du salon admin ne doit contenir que des chiffres.",
+  DECISIONS_CHANNEL_ID: "L'ID du salon des décisions ne doit contenir que des chiffres.",
   DISCORD_INVITE: "L'invitation Discord doit être un code (PQtFvW9JGE) ou un lien (https://discord.gg/PQtFvW9JGE).",
 };
 
@@ -131,7 +136,7 @@ async function clearCache(target: string, label: string): Promise<void> {
   <AdminPageHeader title="Paramètres" icon="ph-sliders" />
   <AdminActionStatus :status="outcome" />
   <LoadStatus :state="settings.state.value" :retry="settings.load" loading="Chargement des paramètres…" failed="Impossible de charger les paramètres.">
-    <!-- The operational form's five sections (display, game channels, Discord profiles, memberships, GM role), the cache, the overrides. -->
+    <!-- The operational form's six sections (display, game channels, Discord profiles, memberships, GM role, admins' votes), the cache, the overrides. -->
     <template v-if="!settings.data.value" #skeleton>
       <div class="rounded-box border border-base-300 p-4 space-y-4 mb-6">
         <div class="text-base"><span class="skeleton inline-block align-middle h-4 w-24"></span></div>
@@ -382,6 +387,29 @@ async function clearCache(target: string, label: string): Promise<void> {
           <option value="self_service">En libre-service</option>
         </select>
       </div>
+
+      <div class="divider"></div>
+
+      <h2 class="font-semibold text-base">Votes des admins</h2>
+      <p class="text-sm text-base-content/70">
+        Les règles des décisions demandées avec <code>/decision</code> sur Discord. Un vote en cours garde celles de sa
+        création. NSPP ne compte pas, et il faut au moins 3 votes Pour ou Contre.
+      </p>
+      <div class="flex flex-col gap-1 max-w-xs">
+        <label for="decision_majority" :class="LABEL">Majorité pour acter</label>
+        <select id="decision_majority" v-model="operational.decision_majority" class="select select-bordered w-full">
+          <option v-for="(label, majority) in MAJORITY_LABELS" :key="majority" :value="majority">{{ label }}</option>
+        </select>
+      </div>
+      <label class="label cursor-pointer justify-start gap-3">
+        <input
+          id="decision_closes_early"
+          v-model="operational.decision_closes_early"
+          type="checkbox"
+          class="toggle toggle-primary"
+        />
+        <span class="label-text">Clore le vote dès que tous les admins ont voté</span>
+      </label>
       <div class="flex justify-end gap-2">
         <button type="submit" class="btn btn-primary" :disabled="busy">Enregistrer</button>
       </div>

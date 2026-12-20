@@ -480,6 +480,25 @@ def deliver_gratitude_letters(app):
             app.logger.warning(f"[Scheduler] Gratitude delivery failed: {e}")
 
 
+def close_decisions(app):
+    """Every minute: close the admins' votes that are over, their results to be posted.
+
+    Over: at their end, or once every admin has voted if they were asked so.
+
+    Args:
+        app: Flask application instance for context.
+    """
+    from core.services.decision import DecisionService
+
+    with app.app_context():
+        try:
+            closed = DecisionService().close_over()
+            if closed:
+                app.logger.info(f"[Scheduler] Closed {closed} decision(s)")
+        except Exception as e:
+            app.logger.warning(f"[Scheduler] Decisions not closed: {e}")
+
+
 def remind_todos(app):
     """Every morning: recall the admins' tasks near or past their deadline, or left idle.
 
@@ -549,6 +568,7 @@ def _add_frequent_jobs(scheduler: BackgroundScheduler, app) -> None:
         (flush_redirect_hits, {"minutes": REDIRECT_HITS_FLUSH_MINUTES}),
         (sync_membership_payments, {"hours": 1}),
         (deliver_gratitude_letters, {"minutes": 5}),
+        (close_decisions, {"minutes": 1}),
     )
     for func, options in jobs:
         # Passing the function and ``args`` (instead of a ``lambda``) keeps the job's

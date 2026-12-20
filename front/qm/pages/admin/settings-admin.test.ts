@@ -38,6 +38,8 @@ const OPERATIONAL = {
   membership_blocking_severity: 2,
   membership_infraction_window_months: 6,
   gm_role_mode: "given",
+  decision_majority: "two_thirds",
+  decision_closes_early: true,
 };
 const SETTINGS = {
   overrides: [
@@ -115,11 +117,13 @@ describe("the settings", () => {
     const { wrapper } = await mountAdmin(ROUTES, "/admin/settings/");
 
     await wrapper.get("#gm_role_mode").setValue("request");
+    await wrapper.get("#decision_majority").setValue("simple");
+    await wrapper.get("#decision_closes_early").setValue(false);
     await wrapper.get("#operational-form").trigger("submit");
     await flushPromises();
 
     expect(apiSend).toHaveBeenCalledWith("patch", "/settings/", {}, {
-      operational: { ...OPERATIONAL, gm_role_mode: "request" },
+      operational: { ...OPERATIONAL, gm_role_mode: "request", decision_majority: "simple", decision_closes_early: false },
     });
   });
 

@@ -14,11 +14,8 @@ from config.constants import (
     DISCORD_BUTTON_STYLE_SECONDARY,
     DISCORD_BUTTON_STYLE_SUCCESS,
     DISCORD_CHECKBOX_GROUP_MAX,
-    DISCORD_COMPONENT_ACTION_ROW,
     DISCORD_COMPONENT_BUTTON,
     DISCORD_COMPONENT_CHECKBOX_GROUP,
-    DISCORD_COMPONENT_LABEL,
-    DISCORD_COMPONENT_TEXT_INPUT,
     DISCORD_EMBED_DESCRIPTION_MAX,
     EMBED_COLOR_BLUE,
     EMBED_COLOR_DEFAULT,
@@ -44,6 +41,13 @@ from config.constants import (
 )
 from config.settings import Settings
 from core.models import Todo, TodoLog, User
+from core.utils.discord_components import (
+    action_button,
+    button_row,
+    clip,
+    labelled,
+    text_input,
+)
 from core.utils.timezone import now_utc, to_local, to_utc
 
 #: Prefix of the ``custom_id`` of a task's buttons and modals: ``todo:<action>:<id>``.
@@ -66,10 +70,6 @@ REPLY_TEXT_INPUT = "reply-text"
 REPLY_YES = "yes"
 REPLY_GIF = "gif"
 
-_TEXT_STYLE_SHORT = 1
-_TEXT_STYLE_PARAGRAPH = 2
-#: A label takes 45 characters.
-_LABEL_LENGTH = 45
 _STEPS_TEXT_LENGTH = 2000
 #: What a message quotes of each of the last comments.
 _COMMENT_LENGTH = 200
@@ -140,10 +140,6 @@ def today() -> date:
     return to_local(now_utc()).date()
 
 
-def _clip(text: str, length: int) -> str:
-    return text if len(text) <= length else text[: length - 1] + "…"
-
-
 def _deadline(due_on: date) -> str:
     """A deadline as Discord's own relative time, right whenever the message is read."""
     stamp = int(to_utc(datetime.combine(due_on, time(23, 59))).timestamp())
@@ -166,7 +162,7 @@ def _presence(todo: Todo) -> str:
 def _comment_line(comment: TodoLog) -> str:
     author = f"<@{comment.user_id}>" if comment.user_id else FORMER_MEMBER_NAME
     text = " ".join((comment.detail or "").split())
-    return f"💬 {author} : {_clip(text, _COMMENT_LENGTH)}"
+    return f"💬 {author} : {clip(text, _COMMENT_LENGTH)}"
 
 
 def task_button(todo: Todo) -> dict | None:
@@ -233,12 +229,12 @@ def _embed(todo: Todo) -> dict:
         "\n".join(_comment_line(comment) for comment in comments[-_COMMENTS_SHOWN:]),
     ]
     rest = "\n\n".join(block for block in blocks if block)
-    body = _clip(_quote(todo), max(DISCORD_EMBED_DESCRIPTION_MAX - len(rest) - 2, 1))
+    body = clip(_quote(todo), max(DISCORD_EMBED_DESCRIPTION_MAX - len(rest) - 2, 1))
     return {
         "title": todo.title,
         "url": todo_url(todo),
         "color": EMBED_COLOR_RED if overdue else color,
-        "description": _clip(f"{body}\n\n{rest}" if body else rest, DISCORD_EMBED_DESCRIPTION_MAX),
+        "description": clip(f"{body}\n\n{rest}" if body else rest, DISCORD_EMBED_DESCRIPTION_MAX),
     }
 
 
@@ -255,12 +251,7 @@ def _buttons(todo: Todo) -> list[dict]:
         (ACTION_COMMENT, "Commenter", DISCORD_BUTTON_STYLE_SECONDARY, True),
     ]
     buttons = [
-        {
-            "type": DISCORD_COMPONENT_BUTTON,
-            "style": style,
-            "label": label,
-            "custom_id": _custom_id(action, todo),
-        }
+        action_button(_custom_id(action, todo), label, style)
         for action, label, style, shown in actions
         if shown
     ]
@@ -278,14 +269,9 @@ def _buttons(todo: Todo) -> list[dict]:
         link = {"type": DISCORD_COMPONENT_BUTTON, "style": DISCORD_BUTTON_STYLE_LINK}
         rows.append([{**link, "label": own["label"], "url": _absolute(own["url"])}])
     if asks_gm_role(todo):
-        give = {
-            "type": DISCORD_COMPONENT_BUTTON,
-            "style": DISCORD_BUTTON_STYLE_SUCCESS,
-            "label": "Donner le rôle",
-            "custom_id": _custom_id(ACTION_GM_ROLE, todo),
-        }
-        rows.append([give])
-    return [{"type": DISCORD_COMPONENT_ACTION_ROW, "components": row} for row in rows]
+        give = _custom_id(ACTION_GM_ROLE, todo)
+        rows.append([action_button(give, "Donner le rôle", DISCORD_BUTTON_STYLE_SUCCESS)])
+    return [button_row(row) for row in rows]
 
 
 def todo_message(todo: Todo) -> dict:
@@ -384,27 +370,6 @@ def reply_failed_text(todo: Todo) -> str:
     )
 
 
-def _labelled(label: str, component: dict) -> dict:
-    return {
-        "type": DISCORD_COMPONENT_LABEL,
-        "label": _clip(label, _LABEL_LENGTH),
-        "component": component,
-    }
-
-
-def _text_input(custom_id: str, length: int, value: str = "", **options) -> dict:
-    """A text field, of several lines and optional unless said otherwise."""
-    field = {
-        "type": DISCORD_COMPONENT_TEXT_INPUT,
-        "custom_id": custom_id,
-        "style": _TEXT_STYLE_PARAGRAPH,
-        "max_length": length,
-        "required": False,
-        **options,
-    }
-    return {**field, "value": _clip(value, length)} if value else field
-
-
 def _checkboxes(custom_id: str, options: list[dict]) -> dict:
     """Boxes to tick, or not."""
     return {
@@ -427,7 +392,7 @@ def _step_groups(todo: Todo, label: str) -> list[dict]:
             for step in todo.steps[start : start + size]
         ]
         boxes = _checkboxes(f"{STEPS_INPUT}-{start}", options)
-        groups.append(_labelled("Suite" if start else label, boxes))
+        groups.append(labelled("Suite" if start else label, boxes))
     return groups
 
 
@@ -473,10 +438,10 @@ def reply_modal(todo: Todo, text: str | None, gif: str | None) -> dict:
         "title": "Terminer et répondre",
         "components": [
             *(_step_groups(todo, "Il reste des sous-tâches") if left else []),
-            _labelled(f"Prévenir {todo.origin_author}", _checkboxes(REPLY_INPUT, boxes)),
-            _labelled(
+            labelled(f"Prévenir {todo.origin_author}", _checkboxes(REPLY_INPUT, boxes)),
+            labelled(
                 "Message (facultatif)",
-                _text_input(REPLY_TEXT_INPUT, TODO_REPLY_MAX_LENGTH, text or ""),
+                text_input(REPLY_TEXT_INPUT, TODO_REPLY_MAX_LENGTH, text or ""),
             ),
         ],
     }
@@ -499,25 +464,25 @@ def add_modal(custom_id: str, excerpt: str, steps: Iterable[str] = ()) -> dict:
         "custom_id": custom_id,
         "title": "Ajouter à la todo",
         "components": [
-            _labelled(
+            labelled(
                 "Titre",
-                _text_input(
+                text_input(
                     TITLE_INPUT,
                     TODO_TITLE_MAX_LENGTH,
                     first_line,
-                    style=_TEXT_STYLE_SHORT,
+                    short=True,
                     required=True,
                 ),
             ),
-            _labelled(
+            labelled(
                 "Date limite (JJ/MM/AAAA, facultatif)",
-                _text_input(DUE_INPUT, 10, style=_TEXT_STYLE_SHORT),
+                text_input(DUE_INPUT, 10, short=True),
             ),
-            _labelled(
+            labelled(
                 "Sous-tâches, une par ligne",
-                _text_input(STEPS_INPUT, _STEPS_TEXT_LENGTH, "\n".join(steps)),
+                text_input(STEPS_INPUT, _STEPS_TEXT_LENGTH, "\n".join(steps)),
             ),
-            _labelled("Qui s'en occupe ?", _checkboxes(TAKE_INPUT, take)),
+            labelled("Qui s'en occupe ?", _checkboxes(TAKE_INPUT, take)),
         ],
     }
 
@@ -531,9 +496,9 @@ def comment_modal(todo: Todo) -> dict:
     Returns:
         The modal, with its text input.
     """
-    text = _text_input(COMMENT_INPUT, TODO_COMMENT_MAX_LENGTH, required=True)
+    text = text_input(COMMENT_INPUT, TODO_COMMENT_MAX_LENGTH, required=True)
     return {
         "custom_id": _custom_id(ACTION_COMMENT, todo),
         "title": "Commenter",
-        "components": [_labelled("Commentaire, visible par les admins", text)],
+        "components": [labelled("Commentaire, visible par les admins", text)],
     }

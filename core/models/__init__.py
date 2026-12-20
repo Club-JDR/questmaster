@@ -3,6 +3,7 @@
 from .api_refresh_token import ApiRefreshToken
 from .app_log import AppLog
 from .channel import Channel
+from .decision import Decision, DecisionVote
 from .discord_message import DiscordMessage
 from .discord_task import DiscordTask
 from .game import Game
@@ -53,6 +54,8 @@ __all__ = [
     "AppSetting",
     "SpecialEvent",
     "System",
+    "Decision",
+    "DecisionVote",
     "Todo",
     "TodoLog",
     "TodoPicture",

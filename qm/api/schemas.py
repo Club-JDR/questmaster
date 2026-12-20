@@ -712,6 +712,8 @@ class OperationalSettingsSchema(Schema):
     membership_blocking_severity = fields.Integer()
     membership_infraction_window_months = fields.Integer()
     gm_role_mode = fields.String()
+    decision_majority = fields.String()
+    decision_closes_early = fields.Boolean()
 
 
 class SettingsSchema(Schema):

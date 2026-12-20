@@ -1352,6 +1352,15 @@ components:
           description: >-
             How members get the GM role (`/role-mj`): from the staff only (default), on request
             (a task of the admins), or at once
+        decision_majority:
+          type: string
+          enum: [simple, two_thirds, three_quarters, unanimity]
+          description: >-
+            What adopts an admins' decision (`/decision`), among the votes for and against: more than
+            half, two thirds (default), three quarters or all of them. Decisions keep the one they were asked with
+        decision_closes_early:
+          type: boolean
+          description: Whether an admins' vote closes once every admin has voted (true by default)
       example:
         direct_permissions: false
         role_auto_threshold: 200
@@ -1362,6 +1371,8 @@ components:
         membership_blocking_severity: 2
         membership_infraction_window_months: 6
         gm_role_mode: given
+        decision_majority: two_thirds
+        decision_closes_early: true
 
     Settings:
       type: object
@@ -3890,6 +3901,79 @@ components:
         moderated: true
         allow_anonymous: true
         max_letters: 1
+
+    Decision:
+      type: object
+      description: >-
+        A vote of the admins on Discord. `outcome` is null while it is open. `adopted`: the votes for reach
+        `majority` of the votes for and against, 3 at least; `no_quorum`: fewer than 3 of them.
+      required: [id, subject, detail, link, message_url, created_by, created_at, ends_at, closed_at, majority, closes_early, outcome, votes]
+      properties:
+        id:
+          type: integer
+        subject:
+          type: string
+        detail:
+          type: string
+          description: What is decided if it is adopted
+        link:
+          type: [string, "null"]
+          description: The message it comes from, an https address
+        message_url:
+          type: [string, "null"]
+          description: Its own message on Discord, null until it is posted
+        created_by:
+          oneOf:
+            - $ref: "#/components/schemas/PublicUser"
+            - type: "null"
+        created_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        closed_at:
+          type: [string, "null"]
+          format: date-time
+        majority:
+          type: string
+          enum: [simple, two_thirds, three_quarters, unanimity]
+          description: What adopts it, the setting when it was asked
+        closes_early:
+          type: boolean
+          description: Whether it closes once every admin has voted, the setting when it was asked
+        outcome:
+          type: [string, "null"]
+          enum: [adopted, rejected, no_quorum, cancelled, null]
+        votes:
+          type: array
+          items:
+            type: object
+            required: [id, user, choice]
+            properties:
+              id:
+                type: integer
+              user:
+                oneOf:
+                  - $ref: "#/components/schemas/PublicUser"
+                  - type: "null"
+              choice:
+                type: string
+                enum: [for, against, abstain]
+      example:
+        id: 4
+        subject: Ouvrir une table le mardi
+        detail: Une table de plus le mardi soir, à partir de janvier
+        link: null
+        message_url: null
+        created_by: null
+        created_at: "2026-12-20T18:00:00"
+        ends_at: "2026-12-23T18:00:00"
+        closed_at: null
+        majority: two_thirds
+        closes_early: true
+        outcome: null
+        votes: []
 
     TodoStep:
       type: object
@@ -10152,6 +10236,37 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /decisions/:
+    get:
+      summary: The admins' decisions, the latest first (admins only)
+      description: Read-only. They are asked and voted on Discord, with `/decision`.
+      tags: [Todo]
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Paginated decisions
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Decision"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /todos/:
     get:

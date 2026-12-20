@@ -14,7 +14,6 @@ import logging
 import re
 import string
 from typing import Any
-from urllib.parse import urlsplit
 
 from flask import current_app, g, has_app_context
 from sqlalchemy.exc import SQLAlchemyError
@@ -24,6 +23,8 @@ from config.constants import (
     DASHBOARD_AGENDA_LIMIT_DEFAULT,
     DASHBOARD_LIMIT_MAX,
     DASHBOARD_OPEN_LIMIT_DEFAULT,
+    DECISION_MAJORITIES,
+    DECISION_TWO_THIRDS,
     DISCORD_CATEGORY_AUTO_THRESHOLD_DEFAULT,
     DISCORD_CATEGORY_CHANNEL_LIMIT,
     DISCORD_ROLE_AUTO_THRESHOLD_DEFAULT,
@@ -44,6 +45,7 @@ from core.models.user import get_user_roles
 from core.repositories.setting import SettingRepository
 from core.utils.discord_invite import parse_invite_code
 from core.utils.logger import sanitize_log_value
+from core.utils.url import is_https
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +84,21 @@ MEMBERSHIP_INFRACTION_WINDOW_KEY = "membership_infraction_window_months"
 
 # Fully DB-managed: how members get the GM role, one of ``GM_ROLE_MODES``.
 GM_ROLE_MODE_KEY = "gm_role_mode"
+
+# Fully DB-managed rules of the admins' votes: what adopts a decision, one of
+# ``DECISION_MAJORITIES``, and whether a vote closes once every admin has voted.
+DECISION_MAJORITY_KEY = "decision_majority"
+DECISION_CLOSES_EARLY_KEY = "decision_closes_early"
+
+# Yes or no, and choices of the settings page: stored key (and allowed values).
+_BOOLEAN_SETTINGS: dict[str, str] = {
+    "direct_permissions": DIRECT_PERMISSIONS_KEY,
+    "decision_closes_early": DECISION_CLOSES_EARLY_KEY,
+}
+_CHOICE_SETTINGS: dict[str, tuple[str, tuple[str, ...]]] = {
+    "gm_role_mode": (GM_ROLE_MODE_KEY, GM_ROLE_MODES),
+    "decision_majority": (DECISION_MAJORITY_KEY, DECISION_MAJORITIES),
+}
 
 # Bounded integers of the settings page: stored key and inclusive maximum.
 _BOUNDED_SETTINGS: dict[str, tuple[str, int]] = {
@@ -129,6 +146,11 @@ OVERRIDABLE_SETTINGS: list[dict[str, str]] = [
         "group": _GROUP_CHANNELS,
     },
     {
+        "key": "DECISIONS_CHANNEL_ID",
+        "label": "ID du salon des décisions (votes des admins)",
+        "group": _GROUP_CHANNELS,
+    },
+    {
         "key": DISCORD_INVITE_KEY,
         "label": "Invitation Discord (code ou lien)",
         "group": _GROUP_SITE,
@@ -147,15 +169,6 @@ _DISCORD_ID = re.compile(r"\d{1,32}", re.ASCII)
 
 # Key under which the per-request overrides map is memoised on ``flask.g``.
 _G_CACHE_KEY = "_app_setting_overrides"
-
-
-def _is_https(url: str) -> bool:
-    """Whether a text is an https address, and nothing else."""
-    try:
-        parts = urlsplit(url)
-    except ValueError:
-        return False
-    return parts.scheme == "https" and bool(parts.netloc) and not re.search(r"[\s<>]", url)
 
 
 def _is_valid_template(template: str) -> bool:
@@ -268,7 +281,7 @@ class SettingsService:
         cleaned = (value or "").strip()
         if cleaned and key in _DISCORD_ID_KEYS and not _DISCORD_ID.fullmatch(cleaned):
             raise ValidationError("A Discord id is digits only.", field=key)
-        if cleaned and key == GM_RULES_KEY and not _is_https(cleaned):
+        if cleaned and key == GM_RULES_KEY and not is_https(cleaned):
             raise ValidationError("The rules need an https address.", field=key)
         if key != DISCORD_INVITE_KEY or not cleaned:
             return cleaned
@@ -491,16 +504,17 @@ class SettingsService:
         Raises:
             ValidationError: If the setting is unknown or its value invalid.
         """
-        if name == "direct_permissions":
-            return DIRECT_PERMISSIONS_KEY, "true" if value else "false"
+        if name in _BOOLEAN_SETTINGS:
+            return _BOOLEAN_SETTINGS[name], "true" if value else "false"
         if name == "role_auto_threshold":
             return ROLE_AUTO_THRESHOLD_KEY, self._clean_threshold(value)
         if name == "membership_blocking_severity":
             return MEMBERSHIP_BLOCKING_SEVERITY_KEY, self._clean_severity(value)
-        if name == "gm_role_mode":
-            if value not in GM_ROLE_MODES:
-                raise ValidationError("Unknown way to get the GM role.", field=name)
-            return GM_ROLE_MODE_KEY, value
+        if name in _CHOICE_SETTINGS:
+            key, choices = _CHOICE_SETTINGS[name]
+            if value not in choices:
+                raise ValidationError(f"Unknown choice for '{name}'.", field=name)
+            return key, value
         if name not in _BOUNDED_SETTINGS:
             raise ValidationError(f"Unknown setting '{name}'.", field=name)
         key, maximum = _BOUNDED_SETTINGS[name]
@@ -671,6 +685,25 @@ class SettingsService:
         """
         setting = self.repo.get_by_key(GM_ROLE_MODE_KEY)
         return setting.value if setting and setting.value in GM_ROLE_MODES else GM_ROLE_GIVEN
+
+    def get_decision_majority(self) -> str:
+        """Return what adopts an admins' decision.
+
+        Returns:
+            One of :data:`DECISION_MAJORITIES`; two thirds when unset or invalid.
+        """
+        setting = self.repo.get_by_key(DECISION_MAJORITY_KEY)
+        value = setting.value if setting else None
+        return value if value in DECISION_MAJORITIES else DECISION_TWO_THIRDS
+
+    def is_decision_closed_early(self) -> bool:
+        """Return whether an admins' vote closes once every admin has voted.
+
+        Returns:
+            True unless it was turned off.
+        """
+        setting = self.repo.get_by_key(DECISION_CLOSES_EARLY_KEY)
+        return setting is None or setting.value != "false"
 
     def get_membership_blocking_severity(self) -> int:
         """Return the lowest infraction severity that bars a member from joining.

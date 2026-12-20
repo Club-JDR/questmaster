@@ -642,6 +642,7 @@ test.describe("as an admin", () => {
     ],
     users: ({ member }) => [
       "/admin/todo/",
+      "/admin/decisions/",
       "/admin/todo/modeles/",
       "/admin/todo/modeles/new",
       "/admin/users/",
