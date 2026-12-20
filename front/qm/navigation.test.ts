@@ -42,5 +42,6 @@ describe("navigation", () => {
     expect(showsAdmin(user())).toBe(false);
     expect(showsAdmin(user({ is_admin: true }))).toBe(true);
     expect(showsAdmin(user({ permissions: ["vtt.manage"] }))).toBe(true);
+    expect(showsAdmin(user({ permissions: ["member.welcome"] }))).toBe(false);
   });
 });

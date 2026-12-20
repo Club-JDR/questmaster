@@ -107,6 +107,7 @@ own, so a slow job never delays it. Each job calls a service.
 | `deliver_gratitude_letters` | 5 min | Delivers the gratitude campaigns whose delivery time has come (`GratitudeService.deliver_due`) |
 | `remind_todos` | daily, 10:00 Paris | Recalls the admins' tasks near or past their deadline, or left alone (`TodoService.remind_due`) |
 | `end_memberships` | 24 h | Expires the memberships past their season's grace month (role taken back), erases the identity of the seasons ended three years ago (`MembershipService`) |
+| `ask_about_minors` | 24 h | Once a year, gives the admins a task listing the members in 15-17 for over a year (`AgeBracketService`) |
 | `purge_inactive_members` | 24 h | Deletes the data of members inactive for three years (`MemberPurgeService`) |
 
 The daily jobs (but `remind_todos`) start at a random offset and drift by up to an hour, so they never line up.

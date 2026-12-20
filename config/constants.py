@@ -217,6 +217,8 @@ if E2E_DISCORD_URL:
     DISCORD_API_BASE_URL = f"{E2E_DISCORD_URL}/api/v10"
 PLAYER_ROLE_PERMISSION = "563362270661696"
 GM_ROLE_PERMISSION = "2815265163693120"
+# See the channel, write in it and read its history: a 15-17 in the « téléphone rouge ».
+HELPLINE_PERMISSION = "68608"
 # (connect, read) timeout for every outbound Discord/CDN call, so a stalled
 # connection can never pin a gunicorn worker thread forever.
 DISCORD_REQUEST_TIMEOUT = (3.05, 10)
@@ -371,6 +373,42 @@ QUICK_SEARCH_MIN_LENGTH = 2
 QUICK_SEARCH_GAMES = 5
 QUICK_SEARCH_OTHERS = 3
 
+# Members' age brackets (core/services/age_bracket.py): the first two are given by whoever
+# welcomes a member, an adult may give a finer one.
+AGE_BRACKET_MINOR = "15-17"
+AGE_BRACKET_ADULT = "18+"
+AGE_BRACKET_LABELS = {
+    AGE_BRACKET_MINOR: "15-17 ans",
+    AGE_BRACKET_ADULT: "18 ans et plus",
+    "18-24": "18-24 ans",
+    "25-34": "25-34 ans",
+    "35-44": "35-44 ans",
+    "45+": "45 ans et plus",
+}
+AGE_BRACKETS_WELCOME = (AGE_BRACKET_MINOR, AGE_BRACKET_ADULT)
+AGE_BRACKETS_ADULT = tuple(key for key in AGE_BRACKET_LABELS if key != AGE_BRACKET_MINOR)
+# A 15-17 is asked again after this long; the admins' task about it comes as often.
+AGE_BRACKET_RECHECK = timedelta(days=365)
+
+# What a member may say of themselves on their profile (core/services/profile_facts.py).
+GENDER_LABELS = {
+    "woman": "Femme",
+    "man": "Homme",
+    "non_binary": "Non-binaire",
+    "other": "Autre",
+}
+# Experience of tabletop RPGs: a level rather than years, which would have to be updated.
+EXPERIENCE_LABELS = {
+    1: "Débutant·e",
+    2: "Quelques parties",
+    3: "Habitué·e",
+    4: "Expérimenté·e",
+    5: "Vétéran·e",
+}
+# An answer (age bracket, gender, experience) given by fewer members is left out of the club
+# statistics: it would point at someone.
+MEMBER_STATS_MIN = 5
+
 # Member profiles and their kudos (a table-mate's thumbs-up, maybe with a message).
 KUDOS_MESSAGE_MAX_LENGTH = 2000
 KUDOS_REPORT_MAX_LENGTH = 1000
@@ -418,12 +456,16 @@ TODO_SOURCE_MESSAGE = "message"
 TODO_SOURCE_REPORT = "report"
 TODO_SOURCE_SYSTEM = "system"
 TODO_SOURCE_DEPARTURE = "departure"
+TODO_SOURCE_AGE = "age"
+TODO_SOURCE_AGE_REQUEST = "age_request"
 TODO_SOURCES = (
     TODO_SOURCE_MANUAL,
     TODO_SOURCE_MESSAGE,
     TODO_SOURCE_REPORT,
     TODO_SOURCE_SYSTEM,
     TODO_SOURCE_DEPARTURE,
+    TODO_SOURCE_AGE,
+    TODO_SOURCE_AGE_REQUEST,
 )
 # What a task is going through (derived from its assignee and its end).
 # What a task template recognises: a member's message, or a report, by what it is about

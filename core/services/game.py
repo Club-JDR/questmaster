@@ -2032,7 +2032,7 @@ class GameService:
     def new_game_defaults(self, user_id: str) -> dict:
         """The game form's starting values for a new game by this user.
 
-        The user's saved defaults (``/preferences/``) where set and still valid
+        The user's saved defaults (on their profile) where set and still valid
         (a deleted system or VTT is dropped), else the application's.
 
         Args:

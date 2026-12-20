@@ -2,10 +2,12 @@
 /**
  * A member's profile (`/membres/<id>/`, members only), one's own at `/profil/`:
  * a header (roles, figures, the thumbs-up), then sections in a side menu
- * (`?onglet=`, as on the preferences): current games, play wishes, kudos,
- * badges, statistics (`?period=`) and network.
+ * (`?onglet=`): current games, play wishes, kudos,
+ * badges, statistics (`?period=`) and network. One edits one's facts (age,
+ * gender, experience) and play wishes here, and finds one's own settings (saved
+ * searches, a GM's game defaults), for oneself only.
  */
-import { computed, ref, watch } from "vue";
+import { computed, defineAsyncComponent, reactive, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
 import { apiSend, apiGet, type Schemas } from "@shared/api/client";
@@ -25,8 +27,12 @@ import ProfileGames from "../components/profile/ProfileGames.vue";
 import ProfileHeader from "../components/profile/ProfileHeader.vue";
 import ProfileInterests from "../components/profile/ProfileInterests.vue";
 import ProfileNetwork from "../components/profile/ProfileNetwork.vue";
-import { kudosError, PROFILE_SECTIONS, sectionFrom, sectionQuery, type ProfileSection } from "../members";
+import { kudosError, privateSections, PROFILE_SECTIONS, sectionFrom, sectionQuery, type ProfileSection } from "../members";
 import { parsePeriod } from "../periods";
+
+const ProfileFactsDialog = defineAsyncComponent(() => import("../components/profile/ProfileFactsDialog.vue"));
+const SavedSearchesManager = defineAsyncComponent(() => import("../components/profile/SavedSearchesManager.vue"));
+const GameDefaultsEditor = defineAsyncComponent(() => import("../components/profile/GameDefaultsEditor.vue"));
 
 const route = useRoute();
 const { session } = useSession();
@@ -36,7 +42,6 @@ const userId = computed(() =>
   typeof route.params.id === "string" ? route.params.id : (session.user?.id ?? null),
 );
 const period = computed(() => parsePeriod(route.query));
-const section = computed(() => sectionFrom(route.query));
 
 const page = useResource(
   () => apiGet("/users/{userId}/profile/", { userId: userId.value as string }, { period: period.value }),
@@ -46,6 +51,11 @@ watch([userId, period], ([id]) => id && void page.load(), { immediate: true });
 
 const profile = computed(() => page.data.value);
 const own = computed(() => Boolean(profile.value && profile.value.user.id === session.user?.id));
+const settings = computed(() => (own.value ? privateSections(Boolean(session.user?.is_gm)) : []));
+const section = computed(() => sectionFrom(route.query, [...PROFILE_SECTIONS, ...settings.value]));
+/** One's settings already opened: kept while another section is read, their unsaved values with them. */
+const opened = reactive(new Set<ProfileSection>());
+watch(section, (id) => opened.add(id), { immediate: true });
 watch(
   profile,
   (data) => {
@@ -67,6 +77,15 @@ const counts = computed<Partial<Record<ProfileSection, string>>>(() => {
 
 function sectionLink(id: ProfileSection) {
   return { query: sectionQuery(route.query, id) };
+}
+
+// One's own facts, edited on the spot.
+const factsOpen = ref(false);
+const editingWishes = ref(false);
+watch(userId, () => (editingWishes.value = false));
+async function wishesSaved(message: string): Promise<void> {
+  editingWishes.value = false;
+  await changed(message);
 }
 
 // The thumbs-up: left, rewritten or withdrawn from the header.
@@ -152,6 +171,7 @@ async function withdraw(kudos: Schemas["Kudos"]): Promise<void> {
         @give="give"
         @edit="edit"
         @withdraw="withdraw"
+        @edit-facts="factsOpen = true"
       />
       <!-- Always rendered: a live region inserted with its text is often not announced. -->
       <p role="status" class="text-sm text-success-accent empty:hidden mt-3 text-center">{{ status }}</p>
@@ -175,11 +195,40 @@ async function withdraw(kudos: Schemas["Kudos"]): Promise<void> {
                   <span v-if="counts[tab.id]" class="badge badge-sm badge-ghost ml-auto">{{ counts[tab.id] }}</span>
                 </RouterLink>
               </li>
+              <li v-if="settings.length" class="menu-title max-md:hidden">
+                <span><i class="ph ph-lock-simple" aria-hidden="true"></i> Visibles par vous seul·e</span>
+              </li>
+              <li v-for="tab in settings" :key="tab.id">
+                <RouterLink
+                  :to="sectionLink(tab.id)"
+                  replace
+                  class="whitespace-nowrap"
+                  :class="{ 'menu-active': section === tab.id }"
+                  :aria-current="section === tab.id ? 'page' : undefined"
+                >
+                  <i class="ph" :class="tab.icon" aria-hidden="true"></i> {{ tab.label }}
+                </RouterLink>
+              </li>
             </ul>
           </div>
         </nav>
 
         <div class="flex-1 min-w-0 w-full" :aria-busy="page.state.value === 'loading'">
+          <!-- Being edited, it is kept while another section is read: the typed values with it. -->
+          <ProfileInterests
+            v-if="section === 'envies' || (own && editingWishes)"
+            v-show="section === 'envies'"
+            v-model:editing="editingWishes"
+            :interests="profile.interests"
+            :own="own"
+            @saved="wishesSaved"
+          />
+          <template v-for="tab in settings" :key="tab.id">
+            <div v-if="opened.has(tab.id)" v-show="section === tab.id">
+              <SavedSearchesManager v-if="tab.id === 'recherches'" />
+              <GameDefaultsEditor v-else />
+            </div>
+          </template>
           <ProfileGames
             v-if="section === 'parties'"
             :key="profile.user.id"
@@ -187,7 +236,6 @@ async function withdraw(kudos: Schemas["Kudos"]): Promise<void> {
             :name="profile.user.name"
             :own="own"
           />
-          <ProfileInterests v-else-if="section === 'envies'" :interests="profile.interests" :own="own" />
           <template v-else-if="section === 'remerciements'">
             <KudosBoard
               :member-id="profile.user.id"
@@ -216,10 +264,11 @@ async function withdraw(kudos: Schemas["Kudos"]): Promise<void> {
               />
             </div>
           </div>
-          <ProfileNetwork v-else :network="profile.stats.network" :user="profile.user" :own="own" />
+          <ProfileNetwork v-else-if="section === 'entourage'" :network="profile.stats.network" :user="profile.user" :own="own" />
         </div>
       </div>
 
+      <ProfileFactsDialog v-if="own" v-model:open="factsOpen" @saved="changed" />
       <KudosDialog
         v-if="profile.together"
         v-model:open="dialogOpen"

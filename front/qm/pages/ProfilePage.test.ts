@@ -73,6 +73,8 @@ function profile(overrides: Partial<Profile> = {}): Profile {
   return {
     user: { ...person("3", "Camille"), is_gm: false },
     former: false,
+    age: null,
+    facts: { gender: null, gender_shown: false, experience: 4, experience_shown: true },
     since: "2024-03-08T19:30:00+00:00",
     interests: {
       systems: { player: [{ id: 4, name: "Alien", note: "surtout en one-shot" }], gm: [] },
@@ -204,9 +206,81 @@ describe("ProfilePage", () => {
 
     expect(apiGet).toHaveBeenCalledWith("/users/{userId}/profile/", { userId: "1" }, { period: "all" });
     expect(document.title).toBe("QuestMaster - Mon profil");
-    expect(wrapper.get('a[href="/preferences/"]').text()).toContain("Modifier mes envies de jeu");
     expect(wrapper.text()).toContain("Mardi · 20h30 – 00h00");
     expect(wrapper.text()).toContain("« surtout en one-shot »");
+    wrapper.unmount();
+  });
+
+  it("edits one's play wishes in place, kept while another section is read", async () => {
+    answer = profile({ user: { ...person("1", "Lou"), is_gm: true }, together: null });
+    apiGet.mockImplementation(async (path: string) => {
+      if (path === "/users/{userId}/profile/") return answer;
+      if (path === "/users/me/player-preferences/") return { system_ids: [], ambiences: [], vtt_ids: [], availability: [] };
+      return [];
+    });
+    apiSend.mockImplementation(async (_m: string, _p: string, _params: unknown, body: unknown) => body);
+    const { wrapper, router } = await mountAt("/profil/?onglet=envies");
+    const edit = () => wrapper.findAll("button").find((button) => button.text() === "Modifier mes envies de jeu");
+
+    await edit()!.trigger("click");
+    await vi.waitFor(() => expect(wrapper.find("form[aria-labelledby=profile-interests]").exists()).toBe(true));
+    expect(document.activeElement?.id).toBe("profile-interests");
+    await wrapper.get('input[value="epic"]').setValue(true);
+    await router.push("/profil/?onglet=badges");
+    await router.push("/profil/?onglet=envies");
+    await flushPromises();
+    expect((wrapper.get('input[value="epic"]').element as HTMLInputElement).checked).toBe(true);
+
+    await wrapper.get("form[aria-labelledby=profile-interests]").trigger("submit");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith(
+      "put",
+      "/users/me/player-preferences/",
+      {},
+      expect.objectContaining({ ambiences: ["epic"] }),
+    );
+    expect(wrapper.get('[role="status"]').text()).toBe("Envies de jeu mises à jour.");
+    expect(document.activeElement).toBe(edit()!.element);
+    wrapper.unmount();
+  });
+
+  it("keeps one's own settings to oneself, the game defaults for a GM", async () => {
+    const menu = (wrapper: Awaited<ReturnType<typeof mountAt>>["wrapper"]) =>
+      wrapper.get("nav[aria-label='Sections du profil']").findAll("a").map((link) => link.text());
+    const other = await mountAt("/membres/3/?onglet=recherches");
+    expect(menu(other.wrapper)).not.toContain("Mes recherches");
+    expect(other.wrapper.get("a[aria-current=page]").text()).toContain("Parties en cours");
+    other.wrapper.unmount();
+
+    answer = profile({ user: { ...person("1", "Lou"), is_gm: true }, together: null });
+    const { wrapper } = await mountAt("/profil/?onglet=recherches");
+    expect(menu(wrapper).slice(-2)).toEqual(["Mes recherches", "Mes annonces par défaut"]);
+    await vi.waitFor(() => expect(wrapper.find("#saved-searches-title").exists()).toBe(true));
+    wrapper.unmount();
+
+    session.user.is_gm = false;
+    const player = await mountAt("/profil/?onglet=annonces");
+    expect(menu(player.wrapper)).not.toContain("Mes annonces par défaut");
+    expect(player.wrapper.get("a[aria-current=page]").text()).toContain("Parties en cours");
+    player.wrapper.unmount();
+    session.user.is_gm = true;
+  });
+
+  it("shows the facts given, and edits them on one's own profile only", async () => {
+    const label = "Modifier mes infos";
+    const other = await mountAt("/membres/3/");
+    expect(other.wrapper.text()).not.toContain(label);
+    expect(other.wrapper.get("[aria-label=Rôles]").text()).toContain("JDR : Expérimenté·e");
+    other.wrapper.unmount();
+
+    answer = profile({
+      user: { ...person("1", "Lou"), is_gm: true },
+      together: null,
+      facts: { gender: "woman", gender_shown: false, experience: null, experience_shown: false },
+    });
+    const { wrapper } = await mountAt("/profil/");
+    expect(wrapper.text()).toContain(label);
+    expect(wrapper.get("[aria-label=Rôles]").text()).toContain("Femme(non affiché aux membres)");
     wrapper.unmount();
   });
 

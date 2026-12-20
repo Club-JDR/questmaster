@@ -4,7 +4,7 @@
  * member, forgotten when the session ends. A search is the list's URL query
  * string; opening it is following `/annonces/?<query>`.
  *
- * Changing a search's filters happens on the list: « Mes préférences » marks it
+ * Changing a search's filters happens on the list: the profile marks it
  * as `editing` and opens it; the list's bar then offers to update it.
  */
 

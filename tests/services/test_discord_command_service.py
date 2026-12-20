@@ -35,6 +35,7 @@ from core.services.discord_command import (
     MSG_NO_INFRACTIONS,
     MSG_NOT_A_CAMPAIGN,
     MSG_NOT_A_GAME_CHANNEL,
+    MSG_NOT_A_HOST,
     MSG_NOT_A_PLAYER,
     MSG_NOT_ADMIN,
     MSG_NOT_CLOSED,
@@ -60,6 +61,11 @@ from core.services.discord_command import (
     MSG_TODO_CREATED,
     MSG_TODO_INVALID,
     MSG_UNKNOWN_COMMAND,
+    MSG_WELCOME_BOT,
+    MSG_WELCOME_NO_HELPLINE,
+    MSG_WELCOME_NOT_HERE,
+    MSG_WELCOME_NOTHING_POSTED,
+    MSG_WELCOME_SELF,
     DiscordCommandService,
 )
 from core.services.discord_outbox import DiscordOutboxService
@@ -1203,3 +1209,66 @@ class TestPauseCommands:
         ):
             assert command_service._execute(payload) == MSG_NOT_GM
         assert campaign.paused_at is not None
+
+
+class TestWelcome:
+    """``/accueillir``: the member is let in, the caller writes the welcome themselves."""
+
+    HOST_ID = "111111111111111111"
+
+    @staticmethod
+    def _host(allowed=True):
+        host = _make_user(TestWelcome.HOST_ID)
+        host.has_permission.side_effect = lambda key: allowed and key == "member.welcome"
+        return host
+
+    @staticmethod
+    def _run(command_service, target_id, bracket, *, member=True, bot=False):
+        payload = _payload(
+            "accueillir",
+            "000000000000000000",
+            options=[_opt("membre", target_id), _opt("tranche", bracket)],
+        )
+        account = {"id": target_id, "username": "ada", "global_name": "Ada", "bot": bot}
+        payload["data"]["resolved"] = {
+            "users": {target_id: account},
+            "members": {target_id: {"roles": []}} if member else {},
+        }
+        return command_service._execute(payload)
+
+    def test_a_host_lets_an_adult_in(self, db_session, command_service, mock_discord):
+        ada = UserFactory(db_session)
+        _resolve_as(command_service, self._host())
+
+        content = self._run(command_service, ada.id, "18+")
+
+        assert f"<@{ada.id}>" in content
+        assert "18 ans et plus" in content
+        assert MSG_WELCOME_NOTHING_POSTED in content
+        assert "téléphone rouge" not in content
+        assert ada.age_bracket == "18+"
+        mock_discord.send_message.assert_not_called()
+
+    def test_a_minor_s_host_is_told_to_write_in_private(
+        self, test_app, db_session, command_service, monkeypatch
+    ):
+        ada = UserFactory(db_session)
+        _resolve_as(command_service, self._host())
+        monkeypatch.setitem(test_app.config, "HELPLINE_CHANNEL_ID", "777")
+        content = self._run(command_service, ada.id, "15-17")
+        assert "<#777>" in content
+        assert "message privé" in content
+
+        monkeypatch.setitem(test_app.config, "HELPLINE_CHANNEL_ID", None)
+        assert MSG_WELCOME_NO_HELPLINE in self._run(command_service, ada.id, "15-17")
+
+    def test_refusals_record_nothing(self, db_session, command_service):
+        ada = UserFactory(db_session)
+        _resolve_as(command_service, self._host(allowed=False))
+        assert self._run(command_service, ada.id, "18+") == MSG_NOT_A_HOST
+
+        _resolve_as(command_service, self._host())
+        assert self._run(command_service, ada.id, "18+", member=False) == MSG_WELCOME_NOT_HERE
+        assert self._run(command_service, ada.id, "18+", bot=True) == MSG_WELCOME_BOT
+        assert self._run(command_service, self.HOST_ID, "18+") == MSG_WELCOME_SELF
+        assert ada.age_bracket is None

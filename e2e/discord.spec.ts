@@ -632,6 +632,28 @@ test.describe("slash commands", () => {
     expect(agenda.data.content).not.toBe("");
   });
 
+  test("an admin lets a member in: the role, and nothing posted", async () => {
+    const { admin, player, stranger: member } = seed();
+    const welcome = (by: { id: string; name: string }) => {
+      const command = slashCommand("accueillir", by, { membre: member.id, tranche: "18+" });
+      const account = { id: member.id, username: member.name, global_name: member.name };
+      const resolved = { users: { [member.id]: account }, members: { [member.id]: { roles: [] } } };
+      return { ...command, data: { ...(command.data as object), resolved } };
+    };
+    const refused = welcome(player);
+    await interact(refused);
+    expect(await followup(refused.token)).toContain("Seul·es les admins");
+
+    const before = (await discordState()).messages.length;
+    const done = welcome(admin);
+    await interact(done);
+    expect(await followup(done.token)).toContain("Rien n'a été posté");
+    const state = await drain();
+    expect(state.messages.length).toBe(before);
+    const role = state.roles.find((known) => known.name === "E2E Joueur");
+    expect(rolesOf(state, member.id)).toEqual([role?.id]);
+  });
+
   test.describe("in a game's channel", () => {
     test.use({ asGm: true });
 
@@ -850,6 +872,48 @@ test.describe("the admins' todo", () => {
     await loaded(page);
     await expect(card).toContainText("Terminée par Vous");
     await accessibleInBothThemes(page);
+  });
+
+  test("a member saying they are a minor opens nothing until an admin agrees", async ({ page, browser }) => {
+    test.slow(); // six accessibility checks
+    const { player, discordChannels } = seed();
+    const title = `Se déclare dans la tranche 15-17 ans : ${player.name}`;
+    const mayRead = (state: DiscordState) =>
+      state.channels
+        .find((channel) => channel.id === discordChannels.helpline)!
+        .permission_overwrites.some((overwrite) => overwrite.id === player.id);
+
+    await asPlayer(browser, async (own) => {
+      await own.goto("/profil/");
+      await loaded(own);
+      await own.getByRole("button", { name: "Modifier mes infos" }).click();
+      await own.getByLabel("Tranche d'âge", { exact: true }).selectOption({ label: "15-17 ans" });
+      await accessibleInBothThemes(own);
+      await own.getByRole("button", { name: "Enregistrer" }).click();
+      await expect(own.getByText("Les admins vérifieront votre tranche d'âge.")).toBeVisible();
+      await own.getByRole("button", { name: "Modifier mes infos" }).click();
+      await expect(own.getByText("Vous avez indiqué être dans la tranche")).toBeVisible();
+      await accessibleInBothThemes(own);
+    });
+    let state = await drain();
+    expect(mayRead(state)).toBe(false);
+    expect(posted(state, title)).toHaveLength(1);
+
+    // From the task to the member's page, where recording it opens the channel.
+    await page.goto("/admin/todo/");
+    await loaded(page);
+    const card = page.getByRole("article", { name: title });
+    await expect(card).toContainText("Âge à valider");
+    await accessibleInBothThemes(page);
+    await card.getByRole("link", { name: "Ouvrir sa fiche" }).click();
+    await loaded(page);
+    const age = page.getByRole("region", { name: "Tranche d'âge" });
+    await age.getByRole("combobox").selectOption("15-17");
+    await age.getByRole("button").click();
+    await expect(age.getByText("Tranche d'âge enregistrée.")).toBeVisible();
+    state = await drain();
+    expect(mayRead(state)).toBe(true);
+    expect(posted(state, title)).toEqual([]);
   });
 
   test("a member's message becomes a task, and is answered once it is finished", async ({ page }) => {

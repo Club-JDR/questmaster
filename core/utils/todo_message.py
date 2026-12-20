@@ -32,6 +32,8 @@ from config.constants import (
     TODO_LOG_DEPARTED,
     TODO_LOG_RETURNED,
     TODO_REPLY_MAX_LENGTH,
+    TODO_SOURCE_AGE,
+    TODO_SOURCE_AGE_REQUEST,
     TODO_SOURCE_DEPARTURE,
     TODO_SOURCE_MANUAL,
     TODO_SOURCE_MESSAGE,
@@ -77,6 +79,8 @@ _SOURCES = {
     TODO_SOURCE_REPORT: ("Signalement", EMBED_COLOR_YELLOW),
     TODO_SOURCE_SYSTEM: ("Alerte QuestMaster", EMBED_COLOR_YELLOW),
     TODO_SOURCE_DEPARTURE: ("Départ du serveur", EMBED_COLOR_YELLOW),
+    TODO_SOURCE_AGE: ("Rappel annuel", EMBED_COLOR_DEFAULT),
+    TODO_SOURCE_AGE_REQUEST: ("Âge à valider", EMBED_COLOR_YELLOW),
 }
 
 
@@ -85,6 +89,7 @@ _LINKS = {
     "channel": "Ouvrir le salon",
     "member": "Modérer la personne",
     "member_games": "Voir ses parties",
+    "member_page": "Ouvrir sa fiche",
     "thanks": "Voir les remerciements",
     "message": "Voir le message",
     "discord_tasks": "Ouvrir les tâches Discord",

@@ -182,6 +182,9 @@ def _ensure_user(data: dict) -> User:
     if user is None:
         user = User(id=data["id"], name=data["name"], username=data["username"])
         db.session.add(user)
+    user.age_bracket = user.age_bracket_set_at = user.helpline_channel_id = None
+    user.gender = user.experience = None
+    user.age_bracket_shown = user.gender_shown = user.experience_shown = False
     return user
 
 
@@ -365,7 +368,7 @@ def _make_discord_games(system: System) -> dict[str, dict]:
 
 
 def _fake_discord_world() -> dict:
-    """Members and channels of the fake Discord server, as it starts."""
+    """Members, channels and player role of the fake Discord server, as it starts."""
     settings = SettingsService()
     player, gm, admin = (
         settings.get(f"DISCORD_{role}_ROLE_ID") for role in ("PLAYER", "GM", "ADMIN")
@@ -384,11 +387,12 @@ def _fake_discord_world() -> dict:
     ]
     channels = [
         {"id": settings.get(key), "type": DISCORD_CHANNEL_TYPE_TEXT, "name": key.lower()}
-        for key in ("POSTS_CHANNEL_ID", "ADMIN_CHANNEL_ID")
+        for key in ("POSTS_CHANNEL_ID", "ADMIN_CHANNEL_ID", "HELPLINE_CHANNEL_ID")
     ]
     return {
         "members": [{**member, "roles": roles} for member, roles in members],
         "channels": categories + channels,
+        "roles": [{"id": player, "name": "E2E Joueur"}],
     }
 
 
@@ -840,6 +844,7 @@ def e2e_seed(sessions: int) -> None:
                 "discordCategories": DISCORD_CATEGORIES,
                 "discordChannels": {
                     "posts": SettingsService().get("POSTS_CHANNEL_ID"),
+                    "helpline": SettingsService().get("HELPLINE_CHANNEL_ID"),
                     "admin": SettingsService().get("ADMIN_CHANNEL_ID"),
                 },
             }

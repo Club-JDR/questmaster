@@ -69,14 +69,13 @@ const STATUS_LABELS: Record<string, string> = {
 const PAGE_WORDS: Record<string, string> = {
   "/": "accueil agenda",
   "/annonces/": "parties liste",
-  "/profil/": "moi badges trophées remerciements pouces entourage",
+  "/profil/": "moi badges trophées remerciements pouces entourage envies disponibilités âge genre expérience préférences réglages paramètres recherches",
   "/badges/classement/": "trophées leaderboard",
   "/calendrier/": "agenda sessions",
   "/stats/": "chiffres",
   "/systemes/": "jeux",
   "/vtts/": "foundry roll20 plateformes",
   "/aide/commandes-discord/": "bot slash aide",
-  "/preferences/": "réglages paramètres",
 };
 
 interface Page {
@@ -104,10 +103,7 @@ export function pagesFor(user: User | null, siteUrl: string): Page[] {
     }
   }
   if (user) {
-    pages.push(
-      { label: "Mon profil", icon: "ph-user-circle", to: "/profil/" },
-      { label: "Mes préférences", icon: "ph-sliders-horizontal", to: "/preferences/" },
-    );
+    pages.push({ label: "Mon profil", icon: "ph-user-circle", to: "/profil/" });
   }
   return pages;
 }

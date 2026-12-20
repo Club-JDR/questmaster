@@ -9,7 +9,7 @@ from sqlalchemy.orm import joinedload, selectinload
 from config.constants import (
     TODO_DONE,
     TODO_LOG_COMMENTED,
-    TODO_SOURCE_DEPARTURE,
+    TODO_SOURCE_AGE,
     TODO_SOURCE_REPORT,
     TODO_SOURCE_SYSTEM,
     TODO_UNASSIGNED,
@@ -148,19 +148,35 @@ class TodoRepository(BaseRepository[Todo]):
             .first()
         )
 
-    def open_departures(self) -> list[Todo]:
-        """The open tasks about members who left the server, their rows locked until the commit.
+    def open_from(self, source: str) -> list[Todo]:
+        """The open tasks of a source, their rows locked until the commit.
+
+        Args:
+            source: One of ``TODO_SOURCES``.
 
         Returns:
             The tasks, the oldest first.
         """
         return (
             self.session.query(Todo)
-            .filter(Todo.done_at.is_(None), Todo.source == TODO_SOURCE_DEPARTURE)
+            .filter(Todo.done_at.is_(None), Todo.source == source)
             .order_by(Todo.id)
             .with_for_update()
             .all()
         )
+
+    def has_age_check_since(self, since: datetime) -> bool:
+        """Whether the admins have a task about the 15-17, open or made since an instant.
+
+        Args:
+            since: The instant.
+
+        Returns:
+            True if so.
+        """
+        recent = (Todo.created_at >= since) | Todo.done_at.is_(None)
+        query = self.session.query(Todo.id).filter(Todo.source == TODO_SOURCE_AGE, recent)
+        return query.first() is not None
 
     def finished_before(self, limit: datetime) -> list[Todo]:
         """The tasks finished before an instant, their rows locked until the commit.

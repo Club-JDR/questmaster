@@ -593,6 +593,35 @@ back to the tab) and show no error; they try the stream again every half-minute 
 `/api/v1/events/health/` tells whether Redis is followed and how many streams are open.
 A visitor who stops the automatic refresh (WCAG 2.2.2) gets no live update either.
 
+## Welcoming a member
+
+`/accueillir <membre> <tranche>` (`AgeBracketService.welcome`), for the admins and the holders of `member.welcome`
+(the hosts): creates the account, records the age bracket and gives the player role through the outbox. The bot posts
+nothing: the host writes a personal message.
+
+- **Brackets:** 15-17, or 18 and over, read from the presentation; never an age or a birth date. An adult may give a
+  finer one on their own profile and show it there (off by default).
+- **15-17:** the « téléphone rouge » channel (setting `HELPLINE_CHANNEL_ID`) opens to them: see, write, read the
+  history. They are told in private, since the others read that channel. Their bracket can never be shown. The staff changes
+  it with the command again, or on the member's admin page. Becoming 18 and over closes the channel.
+- **Members update theirs** on their own profile. Entering 15-17, or leaving it at 18, changes nothing by
+  itself: the « téléphone rouge » would tell anyone claiming to be 15-17 who the minors are. The admins get a task
+  « Âge à valider »; recording the bracket (member's admin page, or the command) opens or closes the channel and finishes
+  the task. To refuse, finish it without recording anything. Meanwhile the member cannot change their bracket.
+- **Who sees it:** the member, the admins, and the holders of `member.welcome` (15-17 or 18 and over only). It is in no
+  log, outbox payload, export or `User` answer: one task, `sync_member_access`, serves every bracket.
+- **Once a year** a todo task lists the members in 15-17 for over a year without a confirmation; giving them 15-17 again
+  confirms it.
+- **Club statistics** count the current members per bracket, those under 5 members left out.
+
+On the same dialog (« Modifier mes infos », own profile) a member may give their **gender** and their **experience** of
+tabletop RPGs (five levels). Both are optional, each has its own switch to show it on the profile (off by default), and
+nobody else reads one that is not shown, admins included (`ProfileFactsService`). The club statistics count them, an
+answer given by fewer than 5 members left out.
+
+**On Discord**, the bot needs « Gérer les rôles », its own role above the player role, and the right to edit the
+« téléphone rouge » channel's permissions. Without it the task fails and the admins are alerted.
+
 ## Inactive members
 
 A daily job deletes the data of the members inactive for **three years**, as the privacy page says. Activity is

@@ -185,7 +185,7 @@ export const POST_TOUR: TourStep[] = [
     target: "nav-user",
     optional: true,
     title: "Gagner du temps",
-    text: "« Mes préférences », dans votre menu, pré-remplit ce formulaire (système, VTT, description type…) pour vos prochaines annonces.",
+    text: "« Mes annonces par défaut », sur votre profil, pré-remplit ce formulaire (système, VTT, description type…) pour vos prochaines annonces.",
   },
   {
     target: "post-basics",

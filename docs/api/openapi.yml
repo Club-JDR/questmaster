@@ -2868,11 +2868,45 @@ components:
           sessions: {oneshot: [15, 18], campaign: [5, 6]}
           parties: {oneshot: [10, 12], campaign: [2, 3]}
 
+    MemberAnswers:
+      type: array
+      description: Current members per answer; one given by fewer than 5 members is left out
+      items:
+        type: object
+        required: [key, label, n]
+        properties:
+          key:
+            type: string
+            description: The gender, or the level of experience
+          label:
+            type: string
+          n:
+            type: integer
+      example: [{key: "3", label: Habitué·e, n: 41}]
+
     StatsOverview:
       type: object
       description: The `/stats/` page figures besides the session breakdown.
-      required: [catalogue, play, type, role, top_systems, top_vtts, rythme, restriction]
+      required: [catalogue, play, type, role, top_systems, top_vtts, rythme, restriction, ages, genders, experiences]
       properties:
+        ages:
+          type: array
+          description: Current members per age bracket; one with fewer than 5 members is left out
+          items:
+            type: object
+            required: [bracket, label, n]
+            properties:
+              bracket:
+                type: string
+                enum: [15-17, "18+", 18-24, 25-34, 35-44, "45+"]
+              label:
+                type: string
+              n:
+                type: integer
+        genders:
+          $ref: "#/components/schemas/MemberAnswers"
+        experiences:
+          $ref: "#/components/schemas/MemberAnswers"
         catalogue:
           type: object
           description: Games and sessions of the period; members, systems, VTTs and badges are totals
@@ -2970,6 +3004,9 @@ components:
             - {value: 16+, label: 16 ans et +, n: 24, pct: 20}
             - {value: 18+, label: 18 ans et +, n: 6, pct: 5}
           total: 120
+        ages: [{bracket: "18+", label: 18 ans et plus, n: 84}]
+        genders: [{key: woman, label: Femme, n: 32}]
+        experiences: [{key: "3", label: Habitué·e, n: 41}]
 
     StatsResponse:
       type: object
@@ -3031,6 +3068,9 @@ components:
               sessions: {oneshot: [15], campaign: [5]}
               parties: {oneshot: [10], campaign: [2]}
           restriction: {rows: [], total: 0}
+          ages: []
+          genders: []
+          experiences: []
 
     SessionWrite:
       description: >-
@@ -3930,7 +3970,7 @@ components:
             What QuestMaster quotes, as plain text: the member's message, a report's text, an alert
         source:
           type: string
-          enum: [manual, message, report, system, departure]
+          enum: [manual, message, report, system, departure, age, age_request]
         links:
           type: array
           items:
@@ -3939,7 +3979,7 @@ components:
             properties:
               kind:
                 type: string
-                enum: [game, channel, member, member_games, thanks, message, discord_tasks, system]
+                enum: [game, channel, member, member_games, member_page, thanks, message, discord_tasks, system]
               url:
                 type: string
         origin_author:
@@ -4344,13 +4384,81 @@ components:
           type: [string, "null"]
       example: {id: 4, name: Alien, note: surtout en one-shot}
 
+    AgeBracket:
+      type: object
+      description: >-
+        A member's age bracket, never an exact age. `bracket`: null when unknown; a holder of
+        `member.welcome` only gets 15-17 or 18+, unless the member shows it.
+      required: [bracket, shown, set_at, pending]
+      properties:
+        bracket:
+          type: [string, "null"]
+          enum: [15-17, "18+", 18-24, 25-34, 35-44, "45+", null]
+        shown:
+          type: boolean
+          description: The member shows it on their profile (never a 15-17)
+        set_at:
+          type: [string, "null"]
+          format: date-time
+          description: When it was last given or confirmed
+        pending:
+          type: boolean
+          description: >-
+            One's own only: they said they are 15-17, or no longer, and the admins have not
+            answered yet
+      example: {bracket: 25-34, shown: false, set_at: "2026-12-20T10:00:00+00:00", pending: false}
+
+    ProfileFacts:
+      type: object
+      description: >-
+        What a member says of themselves, both optional. Private, for the admins too: to
+        others, one not shown is null.
+      required: [gender, gender_shown, experience, experience_shown]
+      properties:
+        gender:
+          type: [string, "null"]
+          enum: [woman, man, non_binary, other, null]
+        gender_shown:
+          type: boolean
+          description: The profile shows it (never one not given)
+        experience:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 5
+          description: Experience of tabletop RPGs, from 1 (beginner) to 5 (veteran)
+        experience_shown:
+          type: boolean
+      example: {gender: woman, gender_shown: false, experience: 3, experience_shown: true}
+
+    AgeBracketInput:
+      type: object
+      required: [bracket]
+      properties:
+        bracket:
+          type: string
+          enum: [15-17, "18+"]
+      example: {bracket: "18+"}
+
+    OwnAgeBracketInput:
+      type: object
+      required: [bracket, shown]
+      properties:
+        bracket:
+          type: [string, "null"]
+          enum: [15-17, "18+", 18-24, 25-34, 35-44, "45+", null]
+          description: Null only while it is unknown. Entering or leaving 15-17 asks the admins
+        shown:
+          type: boolean
+      example: {bracket: 25-34, shown: true}
+
     MemberProfile:
       type: object
       description: >-
         What the dashboard shows of a member (no agenda), for the members. `together` is
-        null on one's own profile; `interests.availability` is the member's own only.
+        null on one's own profile; `interests.availability` is the member's own only; `age`
+        and each of `facts` are null when unknown, or not the viewer's to see.
       required:
-        [user, former, since, interests, games, badges, kudos, stats, together, can_moderate]
+        [user, former, age, facts, since, interests, games, badges, kudos, stats, together, can_moderate]
       properties:
         user:
           allOf:
@@ -4363,6 +4471,12 @@ components:
         former:
           type: boolean
           description: The member left the club (lost the player role)
+        age:
+          oneOf:
+            - $ref: "#/components/schemas/AgeBracket"
+            - type: "null"
+        facts:
+          $ref: "#/components/schemas/ProfileFacts"
         since:
           type: [string, "null"]
           format: date-time
@@ -4453,6 +4567,7 @@ components:
       example:
         user: {id: "234567890123456789", name: Jadow, avatar: /static/img/avatar.webp, is_gm: true}
         former: false
+        age: null
         since: "2024-03-08T19:30:00+00:00"
         interests:
           systems: {player: [{id: 4, name: Alien, note: null}], gm: []}
@@ -6351,6 +6466,128 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
+
+  /users/me/age-bracket/:
+    get:
+      summary: My age bracket
+      tags: [Users]
+      responses:
+        "200":
+          description: The bracket, in full
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgeBracket"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    put:
+      summary: Change my age bracket, and show it or not
+      description: >-
+        Entering 15-17, or leaving it (`18+` only), is not recorded: the admins get a task, the
+        answer is `pending`, and any change is refused until they answer (403
+        `AGE_BRACKET_PENDING`).
+        Refused while viewing as a member (403 `VIEWING_AS`).
+      tags: [Users]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OwnAgeBracketInput"
+      responses:
+        "200":
+          description: The bracket as saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgeBracket"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /users/me/profile-facts/:
+    get:
+      summary: My gender and experience
+      tags: [Users]
+      responses:
+        "200":
+          description: The facts, in full
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileFacts"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    put:
+      summary: Replace my gender and experience, each shown or not
+      description: Null removes one. Refused while viewing as a member (403 `VIEWING_AS`).
+      tags: [Users]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileFacts"
+      responses:
+        "200":
+          description: The facts as saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileFacts"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /users/{userId}/age-bracket/:
+    parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: string
+    get:
+      summary: A member's age bracket (`member.welcome`)
+      description: 15-17 or 18+ only, unless the caller is an admin or the member shows it.
+      tags: [Users]
+      responses:
+        "200":
+          description: The bracket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgeBracket"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      summary: Record or confirm a member's age bracket (`member.welcome`)
+      description: >-
+        15-17 opens the « téléphone rouge » channel to them on Discord, 18+ closes it (a finer
+        bracket they gave is kept). Not one's own (403 `OWN_AGE_BRACKET`).
+      tags: [Users]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgeBracketInput"
+      responses:
+        "200":
+          description: The bracket as saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgeBracket"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /users/me/hints/:
     get:
@@ -9922,7 +10159,7 @@ paths:
           name: source
           schema:
             type: string
-            enum: [manual, message, report, system, departure]
+            enum: [manual, message, report, system, departure, age, age_request]
         - in: query
           name: done_by
           description: Discord id of who finished them

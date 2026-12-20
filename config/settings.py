@@ -97,6 +97,8 @@ class Settings:
     ADMIN_CHANNEL_ID = os.environ.get("ADMIN_CHANNEL_ID")
     # Where new members are welcomed (core/services/discord_outbox.py, welcome_member).
     MEMBERS_CHANNEL_ID = os.environ.get("MEMBERS_CHANNEL_ID")
+    # The « téléphone rouge », opened to the 15-17 (core/services/age_bracket.py).
+    HELPLINE_CHANNEL_ID = os.environ.get("HELPLINE_CHANNEL_ID")
     SQLALCHEMY_DATABASE_URI = f"""postgresql+psycopg://{os.environ.get("POSTGRES_USER")}:{os.environ.get("POSTGRES_PASSWORD")}@{os.environ.get("POSTGRES_HOST")}:5432/{os.environ.get("POSTGRES_DB")}"""
     # pool_pre_ping: check a pooled connection is still alive before reusing it,
     # so a Postgres restart or idle-connection timeout surfaces as one extra

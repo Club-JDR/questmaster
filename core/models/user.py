@@ -224,6 +224,16 @@ class User(db.Model, SerializableMixin):
             description, complement), keyed by field name. Only whitelisted
             fields (see ``core.utils.game_form_defaults``) are honored when
             resolving form values; unknown keys are ignored, not errors.
+        age_bracket: One of ``AGE_BRACKET_LABELS`` (None: unknown). Private, and not
+            serialised: read through ``AgeBracketService`` only.
+        age_bracket_set_at: When it was last given or confirmed.
+        age_bracket_shown: Whether an adult shows it on their profile.
+        helpline_channel_id: The « téléphone rouge » channel opened to them, if any.
+        gender: One of ``GENDER_LABELS`` (None: not given). Like ``experience``, theirs
+            alone unless shown, and not serialised: read through ``ProfileFactsService``.
+        gender_shown: Whether their profile shows it.
+        experience: Level of ``EXPERIENCE_LABELS`` (None: not given).
+        experience_shown: Whether their profile shows it.
         games_gm: Games where this user is the GM.
         trophies: User trophy associations.
     """
@@ -234,7 +244,18 @@ class User(db.Model, SerializableMixin):
     # the role flags are unknown (all off), not that the member lost their roles.
     roles_known = False
 
-    _exclude_fields = ["saved_searches", "player_preferences"]
+    _exclude_fields = [
+        "saved_searches",
+        "player_preferences",
+        "age_bracket",
+        "age_bracket_set_at",
+        "age_bracket_shown",
+        "helpline_channel_id",
+        "gender",
+        "gender_shown",
+        "experience",
+        "experience_shown",
+    ]
     _relationship_fields = ["games_gm", "trophies"]
 
     id = db.Column(db.String(), primary_key=True)
@@ -252,6 +273,16 @@ class User(db.Model, SerializableMixin):
     seen_hints = db.Column(MutableDict.as_mutable(JSONB))
     saved_searches = db.Column(JSONB)
     player_preferences = db.Column(JSONB)
+    age_bracket = db.Column(db.String(8), nullable=True)
+    age_bracket_set_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    age_bracket_shown = db.Column(
+        db.Boolean, nullable=False, default=False, server_default="false"
+    )
+    helpline_channel_id = db.Column(db.String(), nullable=True)
+    gender = db.Column(db.String(16), nullable=True)
+    gender_shown = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
+    experience = db.Column(db.SmallInteger, nullable=True)
+    experience_shown = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
     games_gm = db.relationship("Game", back_populates="gm")
     trophies = db.relationship("UserTrophy", back_populates="user", cascade="all, delete-orphan")
 

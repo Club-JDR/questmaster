@@ -114,6 +114,11 @@ OVERRIDABLE_SETTINGS: list[dict[str, str]] = [
         "group": _GROUP_CHANNELS,
     },
     {
+        "key": "HELPLINE_CHANNEL_ID",
+        "label": "ID du salon « téléphone rouge » (15-17 ans)",
+        "group": _GROUP_CHANNELS,
+    },
+    {
         "key": DISCORD_INVITE_KEY,
         "label": "Invitation Discord (code ou lien)",
         "group": _GROUP_SITE,

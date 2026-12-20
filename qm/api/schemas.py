@@ -261,6 +261,28 @@ class PlayerPreferencesSchema(Schema):
     availability = fields.List(fields.Nested(AvailabilityWindowSchema), load_default=list)
 
 
+class AgeBracketSchema(Schema):
+    """Body of ``PUT /users/<id>/age-bracket/`` (the bracket is checked by the service)."""
+
+    bracket = fields.String(required=True)
+
+
+class OwnAgeBracketSchema(Schema):
+    """Body of ``PUT /users/me/age-bracket/`` (the bracket is checked by the service)."""
+
+    bracket = fields.String(required=True, allow_none=True)
+    shown = fields.Boolean(required=True)
+
+
+class ProfileFactsSchema(Schema):
+    """Body of ``PUT /users/me/profile-facts/`` (the values are checked by the service)."""
+
+    gender = fields.String(required=True, allow_none=True)
+    gender_shown = fields.Boolean(required=True)
+    experience = fields.Integer(required=True, allow_none=True, strict=True)
+    experience_shown = fields.Boolean(required=True)
+
+
 class KudosSchema(Schema):
     """Body of ``POST /users/<id>/kudos/`` (the message is checked by the service)."""
 
@@ -1027,6 +1049,9 @@ saved_search_schema = SavedSearchSchema()
 saved_search_update_schema = SavedSearchUpdateSchema()
 saved_search_order_schema = SavedSearchOrderSchema()
 player_preferences_schema = PlayerPreferencesSchema()
+age_bracket_schema = AgeBracketSchema()
+own_age_bracket_schema = OwnAgeBracketSchema()
+profile_facts_schema = ProfileFactsSchema()
 kudos_schema = KudosSchema()
 kudos_update_schema = KudosUpdateSchema()
 kudos_report_schema = KudosReportSchema()

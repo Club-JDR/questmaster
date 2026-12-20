@@ -1668,6 +1668,215 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/me/age-bracket/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My age bracket */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The bracket, in full */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AgeBracket"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        /**
+         * Change my age bracket, and show it or not
+         * @description Entering 15-17, or leaving it (`18+` only), is not recorded: the admins get a task, the answer is `pending`, and any change is refused until they answer (403 `AGE_BRACKET_PENDING`). Refused while viewing as a member (403 `VIEWING_AS`).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OwnAgeBracketInput"];
+                };
+            };
+            responses: {
+                /** @description The bracket as saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AgeBracket"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me/profile-facts/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My gender and experience */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The facts, in full */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProfileFacts"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        /**
+         * Replace my gender and experience, each shown or not
+         * @description Null removes one. Refused while viewing as a member (403 `VIEWING_AS`).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProfileFacts"];
+                };
+            };
+            responses: {
+                /** @description The facts as saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProfileFacts"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{userId}/age-bracket/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A member's age bracket (`member.welcome`)
+         * @description 15-17 or 18+ only, unless the caller is an admin or the member shows it.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The bracket */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AgeBracket"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        /**
+         * Record or confirm a member's age bracket (`member.welcome`)
+         * @description 15-17 opens the « téléphone rouge » channel to them on Discord, 18+ closes it (a finer bracket they gave is kept). Not one's own (403 `OWN_AGE_BRACKET`).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AgeBracketInput"];
+                };
+            };
+            responses: {
+                /** @description The bracket as saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AgeBracket"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/me/hints/": {
         parameters: {
             query?: never;
@@ -7517,7 +7726,7 @@ export interface paths {
             parameters: {
                 query?: {
                     view?: "open" | "unassigned" | "mine" | "done";
-                    source?: "manual" | "message" | "report" | "system" | "departure";
+                    source?: "manual" | "message" | "report" | "system" | "departure" | "age" | "age_request";
                     /** @description Discord id of who finished them */
                     done_by?: string;
                     /** @description Text of the title, the detail, a comment or a person's name */
@@ -11505,6 +11714,22 @@ export interface components {
             };
         };
         /**
+         * @description Current members per answer; one given by fewer than 5 members is left out
+         * @example [
+         *       {
+         *         "key": "3",
+         *         "label": "Habitué·e",
+         *         "n": 41
+         *       }
+         *     ]
+         */
+        MemberAnswers: {
+            /** @description The gender, or the level of experience */
+            key: string;
+            label: string;
+            n: number;
+        }[];
+        /**
          * @description The `/stats/` page figures besides the session breakdown.
          * @example {
          *       "catalogue": {
@@ -11625,10 +11850,40 @@ export interface components {
          *           }
          *         ],
          *         "total": 120
-         *       }
+         *       },
+         *       "ages": [
+         *         {
+         *           "bracket": "18+",
+         *           "label": "18 ans et plus",
+         *           "n": 84
+         *         }
+         *       ],
+         *       "genders": [
+         *         {
+         *           "key": "woman",
+         *           "label": "Femme",
+         *           "n": 32
+         *         }
+         *       ],
+         *       "experiences": [
+         *         {
+         *           "key": "3",
+         *           "label": "Habitué·e",
+         *           "n": 41
+         *         }
+         *       ]
          *     }
          */
         StatsOverview: {
+            /** @description Current members per age bracket; one with fewer than 5 members is left out */
+            ages: {
+                /** @enum {string} */
+                bracket: "15-17" | "18+" | "18-24" | "25-34" | "35-44" | "45+";
+                label: string;
+                n: number;
+            }[];
+            genders: components["schemas"]["MemberAnswers"];
+            experiences: components["schemas"]["MemberAnswers"];
             /** @description Games and sessions of the period; members, systems, VTTs and badges are totals */
             catalogue: {
                 games: number;
@@ -11760,7 +12015,10 @@ export interface components {
          *         "restriction": {
          *           "rows": [],
          *           "total": 0
-         *         }
+         *         },
+         *         "ages": [],
+         *         "genders": [],
+         *         "experiences": []
          *       }
          *     }
          */
@@ -12479,10 +12737,10 @@ export interface components {
             /** @description What QuestMaster quotes, as plain text: the member's message, a report's text, an alert */
             body: string | null;
             /** @enum {string} */
-            source: "manual" | "message" | "report" | "system" | "departure";
+            source: "manual" | "message" | "report" | "system" | "departure" | "age" | "age_request";
             links: {
                 /** @enum {string} */
-                kind: "game" | "channel" | "member" | "member_games" | "thanks" | "message" | "discord_tasks" | "system";
+                kind: "game" | "channel" | "member" | "member_games" | "member_page" | "thanks" | "message" | "discord_tasks" | "system";
                 url: string;
             }[];
             origin_author: string | null;
@@ -12766,7 +13024,70 @@ export interface components {
             note: string | null;
         };
         /**
-         * @description What the dashboard shows of a member (no agenda), for the members. `together` is null on one's own profile; `interests.availability` is the member's own only.
+         * @description A member's age bracket, never an exact age. `bracket`: null when unknown; a holder of `member.welcome` only gets 15-17 or 18+, unless the member shows it.
+         * @example {
+         *       "bracket": "25-34",
+         *       "shown": false,
+         *       "set_at": "2026-12-20T10:00:00+00:00",
+         *       "pending": false
+         *     }
+         */
+        AgeBracket: {
+            /** @enum {string|null} */
+            bracket: "15-17" | "18+" | "18-24" | "25-34" | "35-44" | "45+" | null;
+            /** @description The member shows it on their profile (never a 15-17) */
+            shown: boolean;
+            /**
+             * Format: date-time
+             * @description When it was last given or confirmed
+             */
+            set_at: string | null;
+            /** @description One's own only: they said they are 15-17, or no longer, and the admins have not answered yet */
+            pending: boolean;
+        };
+        /**
+         * @description What a member says of themselves, both optional. Private, for the admins too: to others, one not shown is null.
+         * @example {
+         *       "gender": "woman",
+         *       "gender_shown": false,
+         *       "experience": 3,
+         *       "experience_shown": true
+         *     }
+         */
+        ProfileFacts: {
+            /** @enum {string|null} */
+            gender: "woman" | "man" | "non_binary" | "other" | null;
+            /** @description The profile shows it (never one not given) */
+            gender_shown: boolean;
+            /** @description Experience of tabletop RPGs, from 1 (beginner) to 5 (veteran) */
+            experience: number | null;
+            experience_shown: boolean;
+        };
+        /**
+         * @example {
+         *       "bracket": "18+"
+         *     }
+         */
+        AgeBracketInput: {
+            /** @enum {string} */
+            bracket: "15-17" | "18+";
+        };
+        /**
+         * @example {
+         *       "bracket": "25-34",
+         *       "shown": true
+         *     }
+         */
+        OwnAgeBracketInput: {
+            /**
+             * @description Null only while it is unknown. Entering or leaving 15-17 asks the admins
+             * @enum {string|null}
+             */
+            bracket: "15-17" | "18+" | "18-24" | "25-34" | "35-44" | "45+" | null;
+            shown: boolean;
+        };
+        /**
+         * @description What the dashboard shows of a member (no agenda), for the members. `together` is null on one's own profile; `interests.availability` is the member's own only; `age` and each of `facts` are null when unknown, or not the viewer's to see.
          * @example {
          *       "user": {
          *         "id": "234567890123456789",
@@ -12775,6 +13096,7 @@ export interface components {
          *         "is_gm": true
          *       },
          *       "former": false,
+         *       "age": null,
          *       "since": "2024-03-08T19:30:00+00:00",
          *       "interests": {
          *         "systems": {
@@ -12883,6 +13205,8 @@ export interface components {
             };
             /** @description The member left the club (lost the player role) */
             former: boolean;
+            age: components["schemas"]["AgeBracket"] | null;
+            facts: components["schemas"]["ProfileFacts"];
             /**
              * Format: date-time
              * @description Their first session

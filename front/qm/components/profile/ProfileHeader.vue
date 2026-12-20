@@ -1,13 +1,16 @@
 <script setup lang="ts">
 /**
  * A profile's header: avatar, name, roles, since when, a few all-time figures
- * (DaisyUI `stats`), and what the viewer may do: edit their wishes on their
- * own profile, leave (or change) a thumbs-up on a table-mate's.
+ * (DaisyUI `stats`), and what the viewer may do: change what
+ * they say of themselves on their own profile, leave (or change) a thumbs-up on a table-mate's.
  */
 import { computed } from "vue";
 
 import type { Schemas } from "@shared/api/client";
 import { formatDate } from "@shared/format";
+
+import { AGE_LABELS } from "../../ageBracket";
+import { EXPERIENCE_LEVELS, GENDER_LABELS } from "../../profileFacts";
 
 type Profile = Schemas["MemberProfile"];
 
@@ -16,9 +19,23 @@ const emit = defineEmits<{
   give: [];
   edit: [kudos: Schemas["Kudos"]];
   withdraw: [kudos: Schemas["Kudos"]];
+  editFacts: [];
 }>();
 
 const since = computed(() => (props.profile.since ? formatDate(props.profile.since, "monthYear") : null));
+/** What the member says of themselves, as far as the viewer may read it. */
+const facts = computed(() => {
+  const { age, facts: said } = props.profile;
+  return [
+    { icon: "ph-cake", label: age?.bracket && AGE_LABELS[age.bracket], shown: Boolean(age?.shown) },
+    { icon: "ph-user", label: said.gender && GENDER_LABELS[said.gender], shown: said.gender_shown },
+    {
+      icon: "ph-star",
+      label: said.experience && `JDR : ${EXPERIENCE_LEVELS[said.experience]}`,
+      shown: said.experience_shown,
+    },
+  ].filter((fact) => fact.label);
+});
 const currentGames = computed(() => props.profile.games.player.length + props.profile.games.gm.length);
 const tiles = computed(() => [
   { icon: "ph-dice-five", value: currentGames.value, label: "Annonces en cours" },
@@ -55,8 +72,15 @@ const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
               <i class="ph ph-user" aria-hidden="true"></i> Joueur·euse
             </li>
             <li v-if="since" class="badge badge-ghost">Membre depuis {{ since }}</li>
+            <li v-for="fact in facts" :key="fact.icon" class="badge badge-ghost gap-1">
+              <i class="ph" :class="fact.shown ? fact.icon : 'ph-lock-simple'" aria-hidden="true"></i>
+              {{ fact.label }}<span v-if="!fact.shown">(non affiché aux membres)</span>
+            </li>
             <li v-if="profile.former" class="badge badge-neutral">Ancien membre</li>
           </ul>
+          <button v-if="own" type="button" class="btn btn-sm" aria-haspopup="dialog" @click="emit('editFacts')">
+            <i class="ph ph-pencil-simple" aria-hidden="true"></i> Modifier mes infos
+          </button>
           <p v-if="together && together.games" class="text-sm text-base-content/70">
             Vous avez joué ensemble : {{ plural(together.games, "annonce") }},
             {{ plural(together.sessions, "session") }}.

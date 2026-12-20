@@ -14,6 +14,8 @@ from datetime import date, datetime, timedelta
 from flask import Flask
 
 from config.constants import (
+    AGE_BRACKET_LABELS,
+    AGE_BRACKET_MINOR,
     ALERT_MESSAGE_MAX_LENGTH,
     DISCORD_MESSAGE_MAX_LENGTH,
     DISCORD_RESUME_BUTTON_ID,
@@ -32,15 +34,19 @@ from core.exceptions import (
     QuestMasterError,
     RateLimitedError,
     SessionConflictError,
+    UnauthorizedError,
     ValidationError,
 )
 from core.models import Game, Infraction, User
+from core.permissions import MEMBER_WELCOME
+from core.services.age_bracket import AgeBracketService
 from core.services.discord import DiscordService
 from core.services.game import AlertDetails, GameService
 from core.services.game_pause import GamePauseService
 from core.services.game_session import GameSessionService, SessionChange
 from core.services.moderation import ModerationService
 from core.services.rate_limit import ALERT_LIMIT, RateLimitService
+from core.services.setting import SettingsService
 from core.services.todo import TodoDraft, TodoReport, TodoService, report_title
 from core.services.user import UserService
 from core.utils.scheduling import resolve_session_end
@@ -136,6 +142,21 @@ MSG_RESUMED = "La campagne reprend : le salon en est informé dans quelques seco
 MSG_NOT_PAUSED = "Cette campagne n'est pas en pause."
 MSG_NOT_A_CAMPAIGN = "Seule une campagne peut être mise en pause."
 MSG_PAUSE_DATE_PAST = "La date de reprise doit être dans le futur."
+MSG_NOT_A_HOST = (
+    "Seul·es les admins et les personnes qui accueillent peuvent faire cette opération."
+)
+MSG_WELCOME_NOT_HERE = (
+    "Cette personne n'est pas (ou plus) sur le serveur. Rien n'a été enregistré."
+)
+MSG_WELCOME_BOT = "C'est un bot : rien n'a été enregistré."
+MSG_WELCOME_SELF = "Vous ne pouvez pas vous accueillir vous-même."
+MSG_WELCOME_NOTHING_POSTED = (
+    "Rien n'a été posté : à vous de lui souhaiter la bienvenue, avec vos mots."
+)
+MSG_WELCOME_NO_HELPLINE = (
+    "⚠️ Le salon « téléphone rouge » n'est pas réglé (Administration › Paramètres) : il ne "
+    "lui est pas ouvert. Réglez-le, puis relancez la commande."
+)
 
 # Input formats documented in the slash-command option descriptions
 SLASH_DATE_FORMAT = "%d/%m/%Y %H:%M"
@@ -164,7 +185,7 @@ class DiscordCommandService:
     INLINE_COMMANDS = {"info", "badges", "mon-agenda"}
 
     # Commands that also work outside a game channel (game becomes None)
-    CHANNEL_OPTIONAL_COMMANDS = {"signaler", "avertir", "infractions", "todo"}
+    CHANNEL_OPTIONAL_COMMANDS = {"signaler", "avertir", "infractions", "todo", "accueillir"}
 
     # Buttons of the bot's messages, by ``custom_id``: the command each one runs
     BUTTON_COMMANDS = {DISCORD_RESUME_BUTTON_ID: "reprendre"}
@@ -178,6 +199,7 @@ class DiscordCommandService:
         moderation_service=None,
         todo_service=None,
         pause_service=None,
+        age_service=None,
     ):
         self.games = game_service or GameService()
         self.sessions = session_service or GameSessionService()
@@ -186,6 +208,7 @@ class DiscordCommandService:
         self.moderation = moderation_service or ModerationService()
         self.todos = todo_service or TodoService()
         self.pauses = pause_service or GamePauseService()
+        self.ages = age_service or AgeBracketService()
         self.rate_limits = RateLimitService()
 
     # -------------------------------------------------------------------------
@@ -292,6 +315,7 @@ class DiscordCommandService:
             "avertir": self._handle_warn,
             "infractions": self._handle_infractions,
             "todo": self._handle_todo,
+            "accueillir": self._handle_welcome,
         }
         data = payload.get("data", {})
         name = data.get("name") or self.BUTTON_COMMANDS.get(data.get("custom_id"))
@@ -584,7 +608,6 @@ class DiscordCommandService:
         panel, covering all three roles a member can hold on a game (MJ,
         joueur·euse, spectateur·ice).
         """
-        from core.services.setting import SettingsService
         from core.services.stats import StatsService
 
         member = payload.get("member") or {}
@@ -718,6 +741,60 @@ class DiscordCommandService:
         except ValidationError:
             return MSG_TODO_INVALID
         return MSG_TODO_CREATED
+
+    def _handle_welcome(self, game: Game | None, user: User, payload: dict) -> str:
+        """``/accueillir <membre> <tranche>`` — let a new member in, in any channel.
+
+        For the admins and the holders of ``member.welcome``. Nothing is posted: the reply
+        says what is done, and leaves the welcome itself to the caller.
+
+        Args:
+            game: Unused (kept for the shared handler signature).
+            user: Invoking user (roles refreshed).
+            payload: The interaction payload from Discord.
+
+        Returns:
+            French reply text for the ephemeral follow-up.
+        """
+        if not user.has_permission(MEMBER_WELCOME):
+            return MSG_NOT_A_HOST
+        target_id = str(self._option(payload, "membre") or "")
+        resolved = payload["data"].get("resolved") or {}
+        # A pasted id may be anyone's: only the server's members are in there.
+        if target_id not in (resolved.get("members") or {}):
+            return MSG_WELCOME_NOT_HERE
+        account = (resolved.get("users") or {}).get(target_id) or {}
+        if account.get("bot"):
+            return MSG_WELCOME_BOT
+        bracket = self._option(payload, "tranche")
+        self.users.get_or_create(
+            target_id,
+            name=account.get("global_name") or account.get("username") or USER_PLACEHOLDER_NAME,
+            username=account.get("username"),
+        )
+        try:
+            self.ages.welcome(target_id, bracket, user.id)
+        except UnauthorizedError:
+            return MSG_WELCOME_SELF
+        return self._welcome_reply(target_id, bracket)
+
+    @staticmethod
+    def _welcome_reply(target_id: str, bracket: str) -> str:
+        """What ``/accueillir`` did, and what is left to its caller."""
+        lines = [
+            f"<@{target_id}> reçoit le rôle joueur·euse dans quelques secondes. "
+            f"Tranche d'âge enregistrée : {AGE_BRACKET_LABELS[bracket]}."
+        ]
+        if bracket == AGE_BRACKET_MINOR:
+            channel_id = SettingsService().get("HELPLINE_CHANNEL_ID")
+            lines.append(
+                f"Le « téléphone rouge » (<#{channel_id}>) lui est ouvert. Dites-le-lui en "
+                "**message privé** : les autres mineur·es lisent ce salon."
+                if channel_id
+                else MSG_WELCOME_NO_HELPLINE
+            )
+        lines.append(MSG_WELCOME_NOTHING_POSTED)
+        return "\n".join(lines)
 
     @staticmethod
     def _parse_day(raw: str | None) -> date | None:

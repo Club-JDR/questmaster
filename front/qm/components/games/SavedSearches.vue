@@ -3,7 +3,7 @@
  * "Mes recherches", under the game list's search (members): each saved search
  * is a link to the list with its filters (marked when it is the one shown),
  * deletable; the current search can be saved under a name, its query offered.
- * A search opened from « Mes préférences » to change its filters gets an
+ * A search opened from one's profile to change its filters gets an
  * « Mettre à jour » with the list's current filters.
  */
 import { computed, nextTick, ref } from "vue";

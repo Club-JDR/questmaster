@@ -7,7 +7,7 @@ would, then replies ephemerally in Discord.
 
 ## Available commands
 
-All commands except `/badges`, `/mon-agenda`, `/signaler` and the admin commands are scoped to
+All commands except `/badges`, `/mon-agenda`, `/signaler`, `/accueillir` and the admin commands are scoped to
 the **game's Discord channel** (the game is resolved from the channel the command is run in).
 Dates use the `JJ/MM/AAAA HH:MM` format; durations use `3h` / `2h30` forms.
 
@@ -31,6 +31,7 @@ Dates use the `JJ/MM/AAAA HH:MM` format; durations use `3h` / `2h30` forms.
 | `/avertir <membre> <raison> [gravite] [article] [lien]` | Record a moderation infraction against a member (same as the admin "Modération" page); nothing is posted publicly and the member is not notified; works in any channel | admins |
 | `/infractions <membre>` | List a member's infractions, newest first (mirrors the historical Mee6 `!infractions`); works in any channel | admins |
 | `/todo <titre> [date_limite]` | Add a task to the admins' [todo](admin.md#todo); `date_limite` is a day (`JJ/MM/AAAA`); works in any channel | admins |
+| `/accueillir <membre> <tranche>` | Let a new member in: account, player role and [age bracket](admin.md#welcoming-a-member) (15-17, or 18 and over). **Nothing is posted**: whoever runs it writes the welcome themselves. A 15-17 also gets the « téléphone rouge » channel, which they are to be told in private. Run again, it changes the bracket; works in any channel | admins, holders of `member.welcome` |
 | **Ajouter à la todo** (a message's menu, **Applications**) | Make a task of a member's message, through a form; works in any channel. Discord shows it to everyone; only admins get the form (the server's **Integrations** settings can restrict it) | admins |
 
 Bot replies are **ephemeral** (only the invoking user sees them); the side effects (the admins'
@@ -118,8 +119,8 @@ reachable over HTTPS.
 
 - Every request is rejected (`401`) unless the Ed25519 signature over
   `timestamp + raw_body` verifies against `DISCORD_PUBLIC_KEY`.
-- The bot trusts only the signed `member.user.id`; it never accepts a user ID as a command
-  argument.
+- The bot trusts only the signed `member.user.id` for who calls; `/accueillir` takes its member only
+  if Discord lists them among the server's (`resolved.members`).
 - The endpoint is signature-protected.
 - Mutating commands enforce the same authorization rules as the API; unauthorized
   callers get an ephemeral refusal and no action is taken.

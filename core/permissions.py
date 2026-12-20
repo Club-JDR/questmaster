@@ -45,6 +45,7 @@ SITE_PUBLISH = "site.publish"
 MEDIA_UPLOAD = "media.upload"
 MEMBERSHIP_VIEW = "membership.view"
 MEMBERSHIP_MANAGE = "membership.manage"
+MEMBER_WELCOME = "member.welcome"
 
 PERMISSIONS: list[Permission] = [
     Permission(USERS_VIEW, "Consulter les utilisateurs", "admin.list_users"),
@@ -67,6 +68,9 @@ PERMISSIONS: list[Permission] = [
     Permission(MEDIA_UPLOAD, "Gérer la médiathèque", "admin.list_media"),
     Permission(MEMBERSHIP_VIEW, "Consulter les adhésions", "admin.list_memberships"),
     Permission(MEMBERSHIP_MANAGE, "Gérer les adhésions et les formules", "admin.list_memberships"),
+    Permission(
+        MEMBER_WELCOME, "Accueillir les membres (rôle joueur, tranche d'âge)", "admin.list_users"
+    ),
 ]
 
 PERMISSION_KEYS: frozenset[str] = frozenset(p.key for p in PERMISSIONS)

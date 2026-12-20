@@ -23,7 +23,9 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from config.constants import (
+    AGE_BRACKET_MINOR,
     GRATITUDE_DELIVERED_TEMPLATE,
+    HELPLINE_PERMISSION,
     MEMBERSHIP_ROLE_NAME_TEMPLATE,
     MEMBERSHIP_SEASON_END_REMINDER,
     MEMBERSHIP_SEASON_OPEN_TEMPLATE,
@@ -38,7 +40,7 @@ from config.constants import (
 from config.settings import Settings
 from core.client.picture import download_picture
 from core.exceptions import DiscordAPIError, NotFoundError, ValidationError
-from core.extensions import db
+from core.extensions import cache, db
 from core.models import (
     DiscordTask,
     Game,
@@ -378,6 +380,33 @@ def _welcome_member(discord: DiscordService, payload: dict) -> None:
         allowed_mentions={"parse": [], "users": [membership.user_id]},
     )
     logger.info(f"Membership {membership.id} welcomed in channel {channel_id}")
+
+
+def _sync_member_access(discord: DiscordService, payload: dict) -> None:
+    """Give a welcomed member the player role; open or close the « téléphone rouge ».
+
+    The channel follows their current age bracket. The same task serves every bracket and
+    its log lines never tell which: neither the task list nor the logs give it away.
+    """
+    from core.services.setting import SettingsService
+
+    user = db.session.get(User, payload["user_id"])
+    if user is None:
+        logger.info(f"User {payload['user_id']} no longer exists; nothing to do")
+        return
+    settings = SettingsService()
+    if payload["player_role"]:
+        discord.add_role_to_user(user.id, settings.get("DISCORD_PLAYER_ROLE_ID"))
+        cache.delete(f"user_roles_{user.id}")  # they may log in at once
+    channel_id = None
+    if user.age_bracket == AGE_BRACKET_MINOR:
+        channel_id = settings.get("HELPLINE_CHANNEL_ID") or None
+    if user.helpline_channel_id and user.helpline_channel_id != channel_id:
+        _ignore_missing(discord.delete_channel_permission, user.helpline_channel_id, user.id)
+    if channel_id:
+        discord.set_channel_permission(channel_id, user.id, HELPLINE_PERMISSION)
+    user.helpline_channel_id = channel_id
+    logger.info(f"Discord access of user {user.id} up to date")
 
 
 def _revoke_membership_role(discord: DiscordService, payload: dict) -> None:
@@ -738,6 +767,7 @@ TASK_REGISTRY: dict[str, Callable[..., None]] = {
     "create_membership_role": _create_membership_role,
     "grant_membership_role": _grant_membership_role,
     "welcome_member": _welcome_member,
+    "sync_member_access": _sync_member_access,
     "revoke_membership_role": _revoke_membership_role,
     "announce_membership_season": _announce_membership_season,
     GRATITUDE_DELIVERY_TASK: _announce_gratitude_delivery,
@@ -853,6 +883,18 @@ class DiscordOutboxService:
         """
         payload = {"game_id": game.id, "user_id": user_id}
         return self.enqueue("revoke_game_access", payload, game_id=game.id)
+
+    def enqueue_member_access(self, user_id: str, *, player_role: bool) -> DiscordTask:
+        """Enqueue the update of what a member may see on Discord, after their age bracket.
+
+        Args:
+            user_id: The member.
+            player_role: Also give them the player role (their welcome).
+
+        Returns:
+            The pending task.
+        """
+        return self.enqueue("sync_member_access", {"user_id": user_id, "player_role": player_role})
 
     def enqueue_game_setup(self, game: Game, *, setup: bool, announce: bool) -> DiscordTask:
         """Enqueue a publish's Discord work as one resumable task.

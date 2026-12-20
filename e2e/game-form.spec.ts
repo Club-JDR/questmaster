@@ -29,6 +29,15 @@ function uniqueName(): string {
   return `E2E Annonce ${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
 }
 
+/** No violation in either theme, an open dialog included: a reload would close it. */
+async function accessibleInBothThemes(page: Page): Promise<void> {
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
+    await expectAccessible(page);
+  }
+}
+
 test.describe("as a GM", () => {
   test.use({ asGm: true });
 
@@ -204,30 +213,54 @@ test.describe("as a GM", () => {
   });
 
   test("saves preferences that prefill a new game", async ({ page }) => {
-    await page.goto("/preferences/");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mes préférences");
-    await page.getByRole("navigation", { name: "Sections des préférences" }).getByRole("link", { name: "Mes annonces (MJ)" }).click();
+    await page.goto("/profil/");
+    await page.getByRole("navigation", { name: "Sections du profil" }).getByRole("link", { name: "Mes annonces par défaut" }).click();
     await expect(page).toHaveURL(/onglet=annonces/);
     await loaded(page);
     await expectAccessible(page);
     await page.getByLabel("Nombre de joueur·euses").fill("6");
-    await page.getByRole("button", { name: "Enregistrer mes préférences" }).click();
-    await expect(page.getByText("Préférences mises à jour.")).toBeVisible();
+    await page.getByRole("button", { name: "Enregistrer mes annonces par défaut" }).click();
+    await expect(page.getByText("Annonces par défaut mises à jour.")).toBeVisible();
 
     await page.goto("/annonce/");
     await loaded(page);
     await expect(page.getByLabel("Nombre de joueurs")).toHaveValue("6");
   });
 
-  test("preferences are accessible in the dark theme", async ({ page }) => {
+  test("their own settings are accessible in the dark theme", async ({ page }) => {
     await useTheme(page, "dark");
-    await page.goto("/preferences/");
+    await page.goto("/profil/?onglet=recherches");
+    await expect(page.getByRole("heading", { name: "Mes recherches" })).toBeVisible();
     await loaded(page);
     await expectAccessible(page);
+    // The old address.
     await page.goto("/preferences/?onglet=annonces");
+    await expect(page).toHaveURL("/profil/?onglet=annonces");
     await loaded(page);
     await expect(page.locator(".CodeMirror").first()).toBeVisible();
     await expectAccessible(page);
+  });
+
+  test("gives their age bracket, gender and experience on their profile, shown only if they say so", async ({ page }) => {
+    await page.goto("/profil/");
+    await loaded(page);
+    await page.getByRole("button", { name: "Modifier mes infos" }).click();
+    const dialog = page.getByRole("dialog", { name: "Mes infos" });
+    await dialog.getByLabel("Tranche d'âge", { exact: true }).selectOption({ label: "25-34 ans" });
+    await dialog.getByLabel("Genre", { exact: true }).selectOption({ label: "Femme" });
+    const experience = dialog.getByRole("slider", { name: "Expérience en JDR" });
+    await experience.focus();
+    for (let level = 0; level < 4; level++) await page.keyboard.press("ArrowRight");
+    await expect(experience).toHaveAttribute("aria-valuetext", "Expérimenté·e");
+    await dialog.getByLabel("Afficher mon expérience sur mon profil").check();
+    await accessibleInBothThemes(page);
+    await dialog.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Infos mises à jour.")).toBeVisible();
+    const facts = page.getByRole("list", { name: "Rôles" });
+    await expect(facts).toContainText("25-34 ans(non affiché aux membres)");
+    await expect(facts).toContainText("Femme(non affiché aux membres)");
+    await expect(facts.getByRole("listitem").filter({ hasText: "JDR : Expérimenté·e" })).not.toContainText("non affiché");
+    await accessibleInBothThemes(page);
   });
 });
 
@@ -239,23 +272,26 @@ test.describe("as a player", () => {
     await expect(page.getByRole("alert")).toContainText("Vous devez être MJ pour poster une annonce.");
   });
 
-  test("saves what they like to play, then finds the games that fit", async ({ page }) => {
-    await page.goto("/preferences/");
+  test("saves what they like to play on their profile, then finds the games that fit", async ({ page }) => {
+    // The old address of the form.
+    await page.goto("/preferences/?onglet=envies");
+    await expect(page).toHaveURL("/profil/?onglet=envies");
     await loaded(page);
-    await expect(page.getByRole("link", { name: "Mes annonces (MJ)" })).toHaveCount(0);
-    await expectAccessible(page);
+    await expect(page.getByRole("link", { name: "Mes annonces par défaut" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Modifier mes envies de jeu" }).click();
     await page.getByRole("button", { name: "Ajouter un créneau le samedi" }).click();
     await expect(page.getByLabel("Samedi, créneau 1 : à partir de")).toHaveValue("20:00");
+    await accessibleInBothThemes(page);
     await page.getByRole("button", { name: "Enregistrer mes envies de jeu" }).click();
     await expect(page.getByText("Envies de jeu mises à jour.")).toBeVisible();
+    await expect(page.getByText("Samedi · 20h00 – 00h00")).toBeVisible();
 
     await page.goto("/annonces/");
     await loaded(page);
     await page.getByRole("button", { name: "Dans mes dispos" }).click();
     await expect(page).toHaveURL(/fit=availability/);
-    await expect(page.getByText("Selon vos préférences")).toBeVisible();
-    await page.goto("/preferences/");
-    await loaded(page);
+    await page.getByText("Selon vos préférences").getByRole("link", { name: "votre profil" }).click();
+    await page.getByRole("button", { name: "Modifier mes envies de jeu" }).click();
     await page.getByRole("button", { name: "Retirer le créneau 1 du samedi" }).click();
     await page.getByRole("button", { name: "Enregistrer mes envies de jeu" }).click();
     await expect(page.getByText("Envies de jeu mises à jour.")).toBeVisible();

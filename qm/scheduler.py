@@ -514,6 +514,22 @@ def prune_todos(app):
             app.logger.warning(f"[Scheduler] Todo pruning failed: {e}")
 
 
+def ask_about_minors(app):
+    """Daily: once a year, a todo task lists the members in 15-17 for over a year.
+
+    Args:
+        app: Flask application instance for context.
+    """
+    from core.services.age_bracket import AgeBracketService
+
+    with app.app_context():
+        try:
+            if AgeBracketService().ask_about_minors():
+                app.logger.info("[Scheduler] Yearly age bracket check given to the admins")
+        except Exception as e:
+            app.logger.warning(f"[Scheduler] Age bracket check failed: {e}")
+
+
 def _add_frequent_jobs(scheduler: BackgroundScheduler, app) -> None:
     """Schedule the short jobs, each on its own interval.
 
@@ -570,6 +586,7 @@ def _add_long_jobs(scheduler: BackgroundScheduler, app) -> None:
         (prune_api_refresh_tokens, 24),
         (purge_inactive_members, 24),
         (end_memberships, 24),
+        (ask_about_minors, 24),
     )
     for func, hours in jobs:
         scheduler.add_job(

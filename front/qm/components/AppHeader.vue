@@ -114,11 +114,6 @@ async function leave(): Promise<void> {
               ><i class="ph ph-user-circle" aria-hidden="true"></i> Mon profil</RouterLink
             >
           </li>
-          <li>
-            <RouterLink id="preferencesLink" to="/preferences/"
-              ><i class="ph ph-sliders-horizontal" aria-hidden="true"></i> Mes préférences</RouterLink
-            >
-          </li>
           <li><button type="button" @click="leave">Me déconnecter</button></li>
         </ul>
       </div>
