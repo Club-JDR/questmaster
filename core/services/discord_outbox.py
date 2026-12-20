@@ -42,6 +42,7 @@ from core.client.picture import download_picture
 from core.exceptions import DiscordAPIError, NotFoundError, ValidationError
 from core.extensions import cache, db
 from core.models import (
+    Decision,
     DiscordTask,
     Game,
     GratitudeCampaign,
@@ -55,6 +56,7 @@ from core.models.discord_task import FAILED_TASKS_ALERT_TASK, SETUP_GAME_RESOURC
 from core.repositories.base import Pagination
 from core.repositories.discord_task import DiscordTaskRepository
 from core.repositories.list_filters import DiscordTaskFilters
+from core.utils.decision_message import decision_message, result_message
 from core.utils.discord_components import build_resume_button_rows
 from core.utils.game_embeds import (
     EmbedDetails,
@@ -783,6 +785,73 @@ def _keep_todo_pictures(_discord: DiscordService, payload: dict) -> None:
             todo.pictures.remove(picture)
 
 
+#: Posts or edits a decision's message, as the decision is when it runs.
+SYNC_DECISION_TASK = "sync_decision_message"
+#: Answers that message with the result.
+ANNOUNCE_DECISION_TASK = "announce_decision"
+
+
+def _post_decision(discord: DiscordService, decision: Decision) -> None:
+    """Post an open decision, mentioning the admins (the drain commits its message's id)."""
+    from core.services.setting import SettingsService
+
+    settings = SettingsService()
+    channel_id = settings.get("DECISIONS_CHANNEL_ID")
+    if decision.outcome is not None or not channel_id:
+        logger.info(f"Decision {decision.id} is over or has no channel; not posted")
+        return
+    role_id = settings.get("DISCORD_ADMIN_ROLE_ID")
+    sent = discord.create_message(
+        channel_id,
+        content=f"<@&{role_id}> Une décision à prendre." if role_id else None,
+        allowed_mentions={"parse": [], "roles": [role_id] if role_id else []},
+        **decision_message(decision),
+    )
+    decision.channel_id, decision.message_id = channel_id, sent["id"]
+    logger.info(f"Decision {decision.id} posted as message {decision.message_id}")
+
+
+def _sync_decision_message(discord: DiscordService, payload: dict) -> None:
+    """Bring a decision's message up to date: posted, or edited."""
+    decision = db.session.get(Decision, payload["decision_id"])
+    if decision is None:
+        return
+    if decision.message_id:
+        try:
+            discord.update_message(
+                decision.message_id, decision.channel_id, **decision_message(decision)
+            )
+            return
+        except DiscordAPIError as e:
+            if e.status_code != 404:
+                raise
+            logger.info(f"Message of decision {decision.id} was deleted by hand")
+    _post_decision(discord, decision)
+
+
+def _announce_decision(discord: DiscordService, payload: dict) -> None:
+    """Answer a closed decision's message with its result; posted alone if it was deleted."""
+    from core.services.setting import SettingsService
+
+    decision = db.session.get(Decision, payload["decision_id"])
+    if decision is None or decision.outcome is None:
+        return
+    channel_id = decision.channel_id or SettingsService().get("DECISIONS_CHANNEL_ID")
+    if not channel_id:
+        logger.warning(f"No decisions' channel; result of decision {decision.id} not posted")
+        return
+    message = {"allowed_mentions": {"parse": []}, **result_message(decision)}
+    if decision.message_id:
+        try:
+            discord.create_message(channel_id, reply_to=decision.message_id, **message)
+            return
+        except DiscordAPIError as e:
+            if e.status_code != 400:  # Discord's answer when the message is deleted
+                raise
+            logger.info(f"Message of decision {decision.id} can't be answered: {e}")
+    discord.create_message(channel_id, **message)
+
+
 #: Executors: ``(discord, payload)``, plus a ``checkpoint`` for the resumable ones.
 TASK_REGISTRY: dict[str, Callable[..., None]] = {
     "grant_game_access": _grant_game_access,
@@ -809,6 +878,8 @@ TASK_REGISTRY: dict[str, Callable[..., None]] = {
     MARK_TODO_ORIGIN_TASK: _mark_todo_origin,
     REPLY_TODO_TASK: _reply_todo,
     KEEP_TODO_PICTURES_TASK: _keep_todo_pictures,
+    SYNC_DECISION_TASK: _sync_decision_message,
+    ANNOUNCE_DECISION_TASK: _announce_decision,
     SETUP_GAME_RESOURCES_TASK: _setup_game_resources,
     FAILED_TASKS_ALERT_TASK: _alert_failed_tasks,
 }

@@ -39,6 +39,7 @@ Entry points at the repository root: `wsgi_qm.py` (gunicorn, the `back` containe
 | `stats.py`, `leaderboards.py` | `/stats/`, `/calendar/events/`, `/leaderboards/` | Read-only figures, calendar, badge leaderboards |
 | `reference_data.py` | `/systems/`, `/vtts/`, `/special-events/` | Reference data (read and admin) |
 | `trophies.py`, `moderation.py` | `/trophies/`, `/infractions/` | Badges and moderation (admin) |
+| `decisions.py` | `/decisions/` | The admins' votes, read-only (admins only) |
 | `todo_templates.py` | `/todo-templates/` | The templates of the admins' common tasks (admins only) |
 | `todos.py` | `/todos/` | The admins' todo (admins only), each one's usual reply (`reply/`) |
 | `memberships.py` | `/memberships/`, `/membership-tiers/`, `/webhooks/helloasso/` | Joining (the member's overview, checkout, return), the HelloAsso webhook (no login; re-reads the checkout), tiers, the season's list, manual entries and corrections, CSV export (admin) |
@@ -105,6 +106,7 @@ own, so a slow job never delays it. Each job calls a service.
 | `prune_app_logs`, `prune_discord_tasks`, `prune_api_refresh_tokens`, `prune_todos` | 24 h | Retention of logs, finished Discord tasks, expired refresh tokens, the admins' tasks finished 12 months ago (counted in a recap) |
 | `sync_membership_payments` | 1 h | Re-reads the HelloAsso checkouts still unconfirmed (a lost webhook) |
 | `deliver_gratitude_letters` | 5 min | Delivers the gratitude campaigns whose delivery time has come (`GratitudeService.deliver_due`) |
+| `close_decisions` | 1 min | Closes the admins' votes that are over, at their end or once every admin has voted, and queues their result (`DecisionService.close_over`) |
 | `remind_todos` | daily, 10:00 Paris | Recalls the admins' tasks near or past their deadline, or left alone (`TodoService.remind_due`) |
 | `end_memberships` | 24 h | Expires the memberships past their season's grace month (role taken back), erases the identity of the seasons ended three years ago (`MembershipService`) |
 | `ask_about_minors` | 24 h | Once a year, gives the admins a task listing the members in 15-17 for over a year (`AgeBracketService`) |

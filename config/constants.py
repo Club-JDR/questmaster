@@ -297,6 +297,7 @@ DISCORD_CHECKBOX_GROUP_MAX = 10  # Discord cap: options of a checkbox group.
 DISCORD_BUTTON_STYLE_PRIMARY = 1
 DISCORD_BUTTON_STYLE_SECONDARY = 2
 DISCORD_BUTTON_STYLE_SUCCESS = 3
+DISCORD_BUTTON_STYLE_DANGER = 4
 DISCORD_BUTTON_STYLE_LINK = 5  # Button style: link (opens a URL, no interaction).
 DISCORD_EMBED_DESCRIPTION_MAX = 4096  # Discord cap: characters in an embed's description.
 # ``custom_id`` of the button ending a campaign's pause, under its message.
@@ -691,3 +692,39 @@ LIVE_EVENTS_HEARTBEAT_SECONDS = 20
 LIVE_EVENTS_RETRY_MS = (3_000, 15_000)
 # Open streams per `events` process (one per tab); more are refused (503).
 LIVE_EVENTS_MAX_STREAMS = 1_000
+
+# The admins' decisions (/decision): votes, and what they lead to
+DECISION_SUBJECT_MAX_LENGTH = 120
+DECISION_DETAIL_MAX_LENGTH = 1000
+DECISION_LINK_MAX_LENGTH = 300
+# The end proposed, the shortest and the longest vote
+DECISION_DEFAULT_DAYS = 3
+DECISION_MIN_HOURS = 24
+DECISION_MAX_DAYS = 30
+# Votes for or against under which nothing is decided
+DECISION_MIN_VOTES = 3
+# What adopts a decision, among the votes for and against (a setting, kept by each decision)
+DECISION_SIMPLE = "simple"
+DECISION_TWO_THIRDS = "two_thirds"
+DECISION_THREE_QUARTERS = "three_quarters"
+DECISION_UNANIMITY = "unanimity"
+DECISION_MAJORITIES = (
+    DECISION_SIMPLE,
+    DECISION_TWO_THIRDS,
+    DECISION_THREE_QUARTERS,
+    DECISION_UNANIMITY,
+)
+DECISION_FOR = "for"
+DECISION_AGAINST = "against"
+DECISION_ABSTAIN = "abstain"
+DECISION_CHOICES = (DECISION_FOR, DECISION_AGAINST, DECISION_ABSTAIN)
+DECISION_ADOPTED = "adopted"
+DECISION_REJECTED = "rejected"
+DECISION_NO_QUORUM = "no_quorum"
+DECISION_CANCELLED = "cancelled"
+DECISION_OUTCOMES = (
+    DECISION_ADOPTED,
+    DECISION_REJECTED,
+    DECISION_NO_QUORUM,
+    DECISION_CANCELLED,
+)

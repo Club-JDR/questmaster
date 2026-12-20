@@ -39,6 +39,7 @@ from core.extensions import cache, db
 from core.models import (
     AppSetting,
     Channel,
+    Decision,
     DiscordTask,
     Game,
     GameEvent,
@@ -171,7 +172,7 @@ BADGES = (  # (user, badge, quantity): who ranks where on the global leaderboard
 # The GM's sessions (the game page scenarios logged in as the GM).
 GM_SESSIONS = 56
 # The admin's sessions (the admin scenarios).
-ADMIN_SESSIONS = 58
+ADMIN_SESSIONS = 72
 # Prefix of the output line Playwright reads (app logs may share stdout).
 OUTPUT_PREFIX = "E2E_SESSION="
 # Long enough for a CI run; the seed is re-run before each suite anyway.
@@ -388,7 +389,12 @@ def _fake_discord_world() -> dict:
     ]
     channels = [
         {"id": settings.get(key), "type": DISCORD_CHANNEL_TYPE_TEXT, "name": key.lower()}
-        for key in ("POSTS_CHANNEL_ID", "ADMIN_CHANNEL_ID", "HELPLINE_CHANNEL_ID")
+        for key in (
+            "POSTS_CHANNEL_ID",
+            "ADMIN_CHANNEL_ID",
+            "HELPLINE_CHANNEL_ID",
+            "DECISIONS_CHANNEL_ID",
+        )
     ]
     return {
         "members": [{**member, "roles": roles} for member, roles in members],
@@ -627,6 +633,9 @@ def _delete_admin_rows() -> None:
         db.session.query(model).filter(model.title.startswith(ADMIN_ROW_PREFIX)).delete(
             synchronize_session=False
         )
+    db.session.query(Decision).filter_by(created_by_id=ADMIN["id"]).delete(
+        synchronize_session=False
+    )
     # The admins' tasks, the reports included.
     fixtures = (PLAYER["id"], GM["id"], ADMIN["id"])
     db.session.query(Todo).filter(Todo.created_by_id.in_(fixtures)).delete(
@@ -853,6 +862,7 @@ def e2e_seed(sessions: int) -> None:
                     "posts": SettingsService().get("POSTS_CHANNEL_ID"),
                     "helpline": SettingsService().get("HELPLINE_CHANNEL_ID"),
                     "admin": SettingsService().get("ADMIN_CHANNEL_ID"),
+                    "decisions": SettingsService().get("DECISIONS_CHANNEL_ID"),
                 },
             }
         )

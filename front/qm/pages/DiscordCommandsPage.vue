@@ -283,6 +283,20 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
       </DiscordCommand>
 
       <DiscordCommand
+        name="decision"
+        summary="Demande une décision aux admins, par un vote."
+        audience="admin"
+        scope="anywhere"
+        :examples="['/decision']"
+      >
+        Un formulaire demande le sujet, ce qui est décidé, le lien d'un message et la fin du vote (3 jours par
+        défaut, entre 24 heures et 30 jours). Le vote est posté dans le salon des décisions : Pour, Contre ou NSPP, à
+        changer jusqu'à la fin ; les noms sont visibles. La majorité demandée (2/3 par défaut) et la clôture dès que
+        tous les admins ont voté se règlent dans l'administration ; il faut au moins 3 votes Pour ou Contre. Vous
+        seul·e pouvez clore votre vote plus tôt ou l'annuler.
+      </DiscordCommand>
+
+      <DiscordCommand
         name="accueillir"
         args="membre tranche"
         summary="Accueille un nouveau membre : rôle joueur et tranche d'âge."

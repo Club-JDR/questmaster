@@ -961,6 +961,62 @@ test.describe("the admins' todo", () => {
     expect(posted(state, title)).toEqual([]);
   });
 
+  test("an admin asks for a decision, the admins vote, the result is posted and listed", async ({ page }) => {
+    test.slow(); // two accessibility checks
+    const { admin, player, gm, volunteer, discordChannels } = seed();
+    const subject = "E2E Admin Aller à la convention";
+    const inChannel = (state: DiscordState) =>
+      state.messages.filter((message) => message.channel_id === discordChannels.decisions);
+    const command = (by: { id: string; name: string }, roles: string[]) => {
+      const sent = slashCommand("decision", by);
+      return { ...sent, member: { ...(sent.member as object), roles } };
+    };
+    const click = async (customId: string, by: { id: string; name: string }) =>
+      (await interact(component(customId, by, ADMIN))).json();
+
+    const refused = await (await interact(command(player, []))).json();
+    expect(refused).toMatchObject({ type: 4, data: { flags: 64 } });
+    const form = await (await interact(command(admin, ADMIN.roles))).json();
+    expect(form.type).toBe(9);
+    const typed: Record<string, string> = { subject, detail: "Le club tient un stand." };
+    const inputs = form.data.components.map(({ component: field }: { component: { custom_id: string } }) => ({
+      ...field,
+      ...(typed[field.custom_id] ? { value: typed[field.custom_id] } : {}),
+    }));
+    const asked = await (await interact(component(form.data.custom_id, admin, { ...ADMIN, inputs }))).json();
+    expect(asked.data.content).toContain(discordChannels.decisions);
+
+    const [question] = inChannel(await drain());
+    expect(question.content).toContain(`<@&${ADMIN.roles[0]}>`);
+    expect(question.embeds![0].title).toBe(subject);
+    expect(question.embeds![0].description).toContain("au moins 2/3 des votes");
+    const button = (label: string) =>
+      question.components!.flatMap((row) => row.components).find((each) => each.label === label)!.custom_id!;
+    await click(button("Pour"), admin);
+    await click(button("Pour"), gm);
+    await click(button("Pour"), volunteer);
+    const changed = await click(button("Contre"), volunteer);
+    expect(changed.type).toBe(7);
+    expect(changed.data.embeds[0].description).toContain(`**Contre (1)** : <@${volunteer.id}>`);
+
+    // Its author alone closes it, once confirmed.
+    expect((await click(button("Clore maintenant"), gm)).data.content).toContain("Seule la personne");
+    const confirm = await click(button("Clore maintenant"), admin);
+    expect((await click(confirm.data.components[0].components[0].custom_id, admin)).data.content).toContain("Vote clos");
+    const [closed, result] = inChannel(await drain());
+    expect(closed.id).toBe(question.id);
+    expect(closed.components).toEqual([]);
+    expect(result.message_reference?.message_id).toBe(question.id);
+    expect(result.embeds![0].title).toBe(`Décision actée : ${subject}`);
+
+    await page.goto("/admin/decisions/");
+    await loaded(page);
+    const card = page.getByRole("article", { name: subject });
+    await expect(card).toContainText("Actée");
+    await expect(card).toContainText(volunteer.name);
+    await accessibleInBothThemes(page);
+  });
+
   test("a member's message becomes a task, and is answered once it is finished", async ({ page }) => {
     test.slow(); // four accessibility checks
     const { admin, player, discordChannels } = seed();

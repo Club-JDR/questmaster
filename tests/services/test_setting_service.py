@@ -94,6 +94,23 @@ class TestSettingsService:
             service.update(operational={"gm_role_mode": "free"})
         assert error.value.field == "gm_role_mode"
 
+    def test_the_rules_of_the_admins_votes(self, db_session):
+        service = SettingsService()
+        assert (service.get_decision_majority(), service.is_decision_closed_early()) == (
+            "two_thirds",
+            True,
+        )
+        service.update(
+            operational={"decision_majority": "unanimity", "decision_closes_early": False}
+        )
+        assert (service.get_decision_majority(), service.is_decision_closed_early()) == (
+            "unanimity",
+            False,
+        )
+        with pytest.raises(ValidationError) as error:
+            service.update(operational={"decision_majority": "half"})
+        assert error.value.field == "decision_majority"
+
     def test_discord_invite_is_stored_as_a_code(self, db_session):
         """A pasted invite link is reduced to its code."""
         service = SettingsService()

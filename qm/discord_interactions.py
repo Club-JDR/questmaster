@@ -4,12 +4,13 @@ Discord signs each interaction with the application's Ed25519 key and POSTs
 it here. The signature is the authentication: no OAuth, JWT, or session is
 involved. Read-only commands answer inline; mutating commands return a
 deferred ack and follow up from a background thread, and so does the button ending
-a campaign's pause. The buttons and forms of the admins' tasks answer inline, and so
-does « Ajouter à la todo » on a message.
+a campaign's pause. The buttons and forms of the admins' tasks and decisions answer inline,
+and so do « Ajouter à la todo » on a message and ``/decision``, which open a form.
 """
 
 from flask import Blueprint, current_app, jsonify, request
 
+from core.services.decision_interaction import DecisionInteractionService
 from core.services.discord_command import DiscordCommandService
 from core.services.todo_interaction import TodoInteractionService
 
@@ -25,7 +26,8 @@ DEFERRED_CHANNEL_MESSAGE = 5
 EPHEMERAL = 64
 
 command_service = DiscordCommandService()
-todo_interactions = TodoInteractionService()
+#: Who answers inline, buttons and forms included.
+inline_services = (TodoInteractionService(), DecisionInteractionService())
 
 
 def _verify_signature() -> bool:
@@ -67,7 +69,7 @@ def interactions():
     Returns:
         JSON interaction response: PONG for the handshake, an inline message
         for read-only commands, a deferred ephemeral ack for mutating ones and the
-        resume button, or what a task's button or form leads to.
+        resume button, or what a task's or a decision's button or form leads to.
     """
     if not _verify_signature():
         return "invalid request signature", 401
@@ -78,8 +80,9 @@ def interactions():
     if interaction_type == PING:
         return jsonify({"type": PONG})
 
-    if todo_interactions.handles(payload):
-        return jsonify(todo_interactions.handle(payload))
+    for service in inline_services:
+        if service.handles(payload):
+            return jsonify(service.handle(payload))
 
     if interaction_type == APPLICATION_COMMAND:
         if command_service.is_inline(payload):

@@ -17,7 +17,10 @@ The utils layer lives in `core/utils/` and provides **helper functions** shared 
 | `scheduling` | Time-window overlap checks |
 | `stats_period` | Statistics periods (`month`, `year`, `all`): `validate_period` for user input, `resolve_period` to the Europe/Paris calendar window and chart granularity |
 | `timezone` | The UTC ↔ Europe/Paris boundary (`to_utc`, `to_local`, wall-clock parsing); `format_local` (Paris time, French names), `format_human` (Discord's « Sam 19/12 - 14h00 ») |
-| `discord_components` | Validate and build Discord link buttons |
+| `discord_components` | Validate and build Discord buttons and forms' fields |
+| `discord_interaction` | Read a click or a form sent by Discord, word the answer (private message, form, message updated) |
+| `decision_message`, `todo_message` | What Discord shows of an admins' vote, of an admin task |
+| `url` | `is_https`: check an address someone typed |
 | `discord_invite` | Discord invite codes and links (`parse_invite_code`, `invite_url`) |
 
 ## Web helpers (`core/web/`)

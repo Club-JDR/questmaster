@@ -7711,6 +7711,51 @@ export interface paths {
         };
         trace?: never;
     };
+    "/decisions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The admins' decisions, the latest first (admins only)
+         * @description Read-only. They are asked and voted on Discord, with `/decision`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    per_page?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Paginated decisions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaginatedResponse"] & {
+                            items?: components["schemas"]["Decision"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/todos/": {
         parameters: {
             query?: never;
@@ -10164,7 +10209,9 @@ export interface components {
          *       "profile_refresh_batch_size": 50,
          *       "membership_blocking_severity": 2,
          *       "membership_infraction_window_months": 6,
-         *       "gm_role_mode": "given"
+         *       "gm_role_mode": "given",
+         *       "decision_majority": "two_thirds",
+         *       "decision_closes_early": true
          *     }
          */
         OperationalSettings: {
@@ -10188,6 +10235,13 @@ export interface components {
              * @enum {string}
              */
             gm_role_mode?: "given" | "request" | "self_service";
+            /**
+             * @description What adopts an admins' decision (`/decision`), among the votes for and against: more than half, two thirds (default), three quarters or all of them. Decisions keep the one they were asked with
+             * @enum {string}
+             */
+            decision_majority?: "simple" | "two_thirds" | "three_quarters" | "unanimity";
+            /** @description Whether an admins' vote closes once every admin has voted (true by default) */
+            decision_closes_early?: boolean;
         };
         /**
          * @example {
@@ -12700,6 +12754,56 @@ export interface components {
             /** @default true */
             allow_anonymous: boolean;
             max_letters?: number | null;
+        };
+        /**
+         * @description A vote of the admins on Discord. `outcome` is null while it is open. `adopted`: the votes for reach `majority` of the votes for and against, 3 at least; `no_quorum`: fewer than 3 of them.
+         * @example {
+         *       "id": 4,
+         *       "subject": "Ouvrir une table le mardi",
+         *       "detail": "Une table de plus le mardi soir, à partir de janvier",
+         *       "link": null,
+         *       "message_url": null,
+         *       "created_by": null,
+         *       "created_at": "2026-12-20T18:00:00",
+         *       "ends_at": "2026-12-23T18:00:00",
+         *       "closed_at": null,
+         *       "majority": "two_thirds",
+         *       "closes_early": true,
+         *       "outcome": null,
+         *       "votes": []
+         *     }
+         */
+        Decision: {
+            id: number;
+            subject: string;
+            /** @description What is decided if it is adopted */
+            detail: string;
+            /** @description The message it comes from, an https address */
+            link: string | null;
+            /** @description Its own message on Discord, null until it is posted */
+            message_url: string | null;
+            created_by: components["schemas"]["PublicUser"] | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            /** Format: date-time */
+            closed_at: string | null;
+            /**
+             * @description What adopts it, the setting when it was asked
+             * @enum {string}
+             */
+            majority: "simple" | "two_thirds" | "three_quarters" | "unanimity";
+            /** @description Whether it closes once every admin has voted, the setting when it was asked */
+            closes_early: boolean;
+            /** @enum {string|null} */
+            outcome: "adopted" | "rejected" | "no_quorum" | "cancelled" | null;
+            votes: {
+                id: number;
+                user: components["schemas"]["PublicUser"] | null;
+                /** @enum {string} */
+                choice: "for" | "against" | "abstain";
+            }[];
         };
         /**
          * @description A subtask of an admin task

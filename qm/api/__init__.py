@@ -13,6 +13,7 @@ from qm.api.age_brackets import age_brackets_bp
 from qm.api.audit import audit_bp
 from qm.api.auth import auth_bp
 from qm.api.dashboard import dashboard_bp
+from qm.api.decisions import decisions_bp
 from qm.api.discord_admin import discord_admin_bp
 from qm.api.discord_messages import discord_messages_bp
 from qm.api.game_page import game_page_bp
@@ -69,6 +70,7 @@ SUB_BLUEPRINTS = (
     search_bp,
     memberships_bp,
     todos_bp,
+    decisions_bp,
     todo_templates_bp,
 )
 

@@ -42,6 +42,12 @@
           "permission": null
         },
         {
+          "label": "Décisions",
+          "icon": "ph-gavel",
+          "href": "/admin/decisions/",
+          "permission": null
+        },
+        {
           "label": "Utilisateurs",
           "icon": "ph-users",
           "href": "/admin/users/",
