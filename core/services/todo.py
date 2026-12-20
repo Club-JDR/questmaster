@@ -76,6 +76,7 @@ from config.constants import (
     TODO_SOURCE_GM_ROLE,
     TODO_SOURCE_MANUAL,
     TODO_SOURCE_MESSAGE,
+    TODO_SOURCE_NEWS,
     TODO_SOURCE_REPORT,
     TODO_SOURCE_SYSTEM,
     TODO_STEP_MAX_LENGTH,
@@ -89,6 +90,7 @@ from core.extensions import db
 from core.models import (
     Game,
     Media,
+    Post,
     Todo,
     TodoLog,
     TodoPicture,
@@ -121,6 +123,15 @@ from core.utils.todo_detection import first_url, guess_system, normalize
 from core.utils.todo_message import asks_gm_role, can_reply, today
 
 logger = logging.getLogger(__name__)
+
+#: What is left to do on the monthly news' draft.
+_NEWS_STEPS = (
+    "Raconter les temps forts du mois, et relire le texte",
+    "Choisir la couverture, et vérifier son texte alternatif",
+    "Adapter le chapeau, le titre SEO, l'expression clé et la méta-description",
+    "Corriger ce que signale l'analyse SEO",
+    "Publier l'article",
+)
 
 
 @dataclass(frozen=True)
@@ -802,6 +813,28 @@ class TodoService:
             created_by_id=user.id,
         )
         _log(todo, user.id, TODO_LOG_CREATED)
+        return self._add(todo)
+
+    def add_news_review(self, post: Post) -> Todo:
+        """Ask the admins to proofread the monthly news' draft (no commit).
+
+        Args:
+            post: The draft, its id known.
+
+        Returns:
+            The task, its message queued.
+        """
+        todo = Todo(
+            title=f"Relire : {post.title}"[:TODO_TITLE_MAX_LENGTH],
+            body=(
+                "Le brouillon des actualités du mois est prêt. Il n'est jamais publié tout seul : "
+                "relisez-le, complétez-le, puis publiez-le."
+            ),
+            source=TODO_SOURCE_NEWS,
+            button={"label": "Ouvrir le brouillon", "url": f"/admin/site/posts/{post.id}/edit"},
+            steps=[TodoStep(label=label) for label in _NEWS_STEPS],
+        )
+        _log(todo, None, TODO_LOG_CREATED)
         return self._add(todo)
 
     def finish_gm_request(self, todo: Todo, actor_id: str) -> None:

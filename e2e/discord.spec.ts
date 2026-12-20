@@ -1017,6 +1017,63 @@ test.describe("the admins' todo", () => {
     await accessibleInBothThemes(page);
   });
 
+  test("an article made from a template is announced once it is online, and only once", async ({ page }) => {
+    const { discordChannels } = seed();
+    const name = "E2E Admin Convention";
+    const announced = (state: DiscordState) =>
+      state.messages.filter((message) => message.channel_id === discordChannels.news && message.embeds?.[0]?.title?.startsWith(name));
+    const save = () => page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+
+    await page.goto("/admin/site/templates/new");
+    await loaded(page);
+    await page.getByLabel("Nom du modèle").fill(name);
+    await page.locator("#title").fill(`${name} {moi}`);
+    await page.locator("#excerpt").fill("Le club y était en {mois} {annee}.");
+    await page.getByLabel(/Annoncer sur Discord/).check();
+    await save();
+    await expect(page.getByText("{moi} n'est pas un repère connu (le titre)")).toBeVisible();
+    await page.locator("#title").fill(`${name} {annee}`);
+    await save();
+    await expect(page.getByText("Modèle créé.")).toBeVisible();
+
+    await page.goto("/admin/site/posts/new");
+    await loaded(page);
+    await page.getByLabel("Modèle", { exact: true }).selectOption({ label: name });
+    const month = page.getByLabel("Mois raconté");
+    await month.selectOption({ index: 12 });
+    const year = (await month.inputValue()).slice(0, 4);
+    await page.getByRole("button", { name: "Remplir l'article" }).click();
+    await expect(page.locator("#title")).toHaveValue(`${name} ${year}`);
+    await expect(page.locator("#announce")).toBeChecked();
+    await save();
+    await expect(page.getByText("Actualité créée.")).toBeVisible();
+    expect(announced(await runJob("announce_posts"))).toEqual([]); // a draft stays quiet
+
+    await page.getByLabel("Statut").selectOption({ label: "Publié" });
+    await save();
+    await expect(page.getByText("Actualité enregistrée.")).toBeVisible();
+    const [message, ...others] = announced(await runJob("announce_posts"));
+    expect(others).toEqual([]);
+    expect(message.embeds![0].url).toContain("/actualites/e2e-admin-convention-");
+    expect(message.embeds![0].description).toContain(year);
+    expect(announced(await runJob("announce_posts"))).toHaveLength(1);
+
+    await page.reload();
+    await expect(page.getByText("Annoncé sur Discord le")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Enregistrer comme modèle" })).toBeVisible();
+    await accessibleInBothThemes(page);
+
+    // Gone again: an empty article left online would be the public site's latest (e2e/site/).
+    const title = `${name} ${year}`;
+    await page.goto("/admin/site/posts/");
+    await loaded(page);
+    await page.getByRole("combobox", { name: "Rechercher dans la liste" }).fill(title);
+    await page.getByRole("button", { name: "Rechercher" }).click();
+    await page.getByRole("button", { name: `Supprimer ${title}` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
+    await expect(page.getByText("Actualité supprimée.")).toBeVisible();
+  });
+
   test("a member's message becomes a task, and is answered once it is finished", async ({ page }) => {
     test.slow(); // four accessibility checks
     const { admin, player, discordChannels } = seed();

@@ -47,7 +47,7 @@ unlocks a section for a delegated user (— = admins only).
 | Discord | Messages Discord | `/admin/discord/` | `discord.send` | Manage postable channels; compose, send, edit and delete Discord messages (see below) |
 | Discord | Tâches Discord | `/admin/discord/tasks/` | `discord_task.manage` | The Discord outbox queue: pending, failed, done and cancelled tasks (`?status=`); retry or cancel one (see below) |
 | Site | Pages | `/admin/site/pages/` | `site.edit` | Public site pages (one level of sub-pages), with redirections at `/admin/site/redirects/` (see [Public site content](#public-site-content)) |
-| Site | Actualités | `/admin/site/posts/` | `site.edit` | Public site news articles |
+| Site | Actualités | `/admin/site/posts/` | `site.edit` | Public site news articles, with their templates at `/admin/site/templates/` (see [Article templates](#article-templates-and-the-monthly-news)) |
 | Site | Médiathèque | `/admin/media/` | `media.upload` | Upload, describe and delete images and PDFs used by the site, systems and VTTs ( `POST /api/v1/media/`, multipart) |
 | Site | Charte graphique | `/admin/charte/` | `site.edit` | Read-only Club JDR design system reference: palette, fonts, live light/dark theme samples, measured contrast pairs, frosted surfaces, logos (reads `/brand/tokens.json`) |
 | Système | Permissions | `/admin/permissions/` | — | Grant/revoke granular admin capabilities to Discord roles or users (RBAC, see below) |
@@ -522,6 +522,26 @@ lives in [`ContentService`](architecture/services.md#core.services.ContentServic
   site at `MEDIA_BASE_URL`. A media referenced by a page, post, system or VTT cannot be
   deleted. Only this route accepts bodies above `MAX_CONTENT_LENGTH`
   (`MEDIA_MAX_UPLOAD_BYTES`).
+
+### Article templates and the monthly news
+
+`/admin/site/templates/` (`PostTemplateService`, `site.edit`) keeps what an article may start from: title, excerpt,
+content, images and SEO texts. A new article proposes them: the chosen template, filled for a month, replaces the form's
+values and nothing is saved yet. « Enregistrer comme modèle » makes a template from a saved article. An article is a copy:
+changing a template never changes it.
+
+- **Placeholders:** `{mois}` and `{annee}` in every text; `{parties_du_mois}`, `{evenements}` and `{chiffres_du_mois}` in
+  the content alone, built from the sessions of published games, no member named. An unknown one is refused when
+  the template is saved. For the current month, only what is already played counts.
+- **Monthly news:** one template at most is the monthly one. On the 1st at 9:00 (Paris), it gives a draft about the month
+  before, and the admins a task to proofread it. The job runs daily and catches up until the 7th if the scheduler was
+  down; a draft deleted since does not come back. It is never published by itself. The draft has no SEO score until it
+  is saved from its form, which computes it.
+
+**Announcement on Discord** (`PostAnnouncementService`): an article whose box « Annoncer sur Discord » is ticked is posted
+once online (title, excerpt, cover, link), within the minute, a scheduled one at its date. It goes to the article's channel,
+among the [postable ones](#postable-channels), or to the default one (setting `NEWS_CHANNEL_ID`); without either,
+publishing is refused. Only once: publishing it again, or changing it, posts and edits nothing.
 
 ## Permissions (RBAC)
 

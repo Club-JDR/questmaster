@@ -78,6 +78,7 @@ const TASK_TYPE_LABELS: Record<string, string> = {
   keep_todo_pictures: "Copie des images d'une demande de système",
   sync_decision_message: "Message d'un vote des admins",
   announce_decision: "Résultat d'un vote des admins",
+  announce_post: "Annonce d'une actualité du site",
 };
 const EMBED_TYPE_LABELS: Record<string, string> = {
   annonce: "mise à jour de l'annonce",

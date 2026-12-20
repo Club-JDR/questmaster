@@ -98,6 +98,24 @@ class PostRepository(BaseRepository[Post]):
         query = self._published_query(now).order_by(Post.published_at.desc(), Post.id.desc())
         return paginate_query(query, page, per_page)
 
+    def due_for_announcement(self, now: datetime) -> list[Post]:
+        """The articles online to announce on Discord, their rows locked until the commit.
+
+        Args:
+            now: Reference time; posts scheduled after it are left out.
+
+        Returns:
+            The posts, the oldest first.
+        """
+        return (
+            self._published_query(now)
+            .filter(Post.announce.is_(True), Post.announced_at.is_(None))
+            .order_by(Post.published_at, Post.id)
+            .with_for_update()
+            .populate_existing()
+            .all()
+        )
+
     def get_published_by_slug(self, slug: str, now: datetime) -> Post | None:
         """Find a publicly visible post by its slug.
 

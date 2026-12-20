@@ -6286,6 +6286,254 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/site/announce-channels/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where an article may be announced on Discord (`site.edit`) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The channels */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteAnnounceChannels"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site/post-templates/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The news articles' templates, by name (`site.edit`) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The templates */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SitePostTemplate"][];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /** Add a template (`site.edit`) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SitePostTemplateInput"];
+                };
+            };
+            responses: {
+                /** @description The template */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SitePostTemplate"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site/post-templates/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** A template, as written (`site.edit`) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The template */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SitePostTemplate"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        /**
+         * Replace a template (`site.edit`)
+         * @description The articles made from it stay as they are.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SitePostTemplateInput"];
+                };
+            };
+            responses: {
+                /** @description The template */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SitePostTemplate"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        post?: never;
+        /**
+         * Delete a template (`site.edit`)
+         * @description The articles made from it stay as they are.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site/post-templates/{id}/filled/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * Fill a template for a month (`site.edit`)
+         * @description Nothing is saved: the form starts from the answer. Published games only, no member's name.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description The month the article is about */
+                    month: string;
+                };
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The article's fields */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SitePostFilled"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/site/posts/{postId}/": {
         parameters: {
             query?: never;
@@ -7771,7 +8019,7 @@ export interface paths {
             parameters: {
                 query?: {
                     view?: "open" | "unassigned" | "mine" | "done";
-                    source?: "manual" | "message" | "report" | "system" | "departure" | "age" | "age_request" | "gm_role";
+                    source?: "manual" | "message" | "report" | "system" | "departure" | "age" | "age_request" | "gm_role" | "news";
                     /** @description Discord id of who finished them */
                     done_by?: string;
                     /** @description Text of the title, the detail, a comment or a person's name */
@@ -10750,6 +10998,9 @@ export interface components {
          *       "status": "published",
          *       "published_at": "2026-10-20T08:00:00+00:00",
          *       "cover_media_id": 42,
+         *       "announce": true,
+         *       "announce_channel_id": null,
+         *       "announced_at": "2026-10-20T08:01:00+00:00",
          *       "author_id": "234567890123456789",
          *       "created_at": "2026-10-19T21:00:00",
          *       "updated_at": "2026-10-20T07:55:00",
@@ -10782,6 +11033,15 @@ export interface components {
              */
             published_at: string | null;
             cover_media_id: number | null;
+            /** @description Announced on Discord once online */
+            announce: boolean;
+            /** @description Where (null: the default channel, `NEWS_CHANNEL_ID`) */
+            announce_channel_id: string | null;
+            /**
+             * Format: date-time
+             * @description When it was: an article is announced once
+             */
+            announced_at: string | null;
             author_id?: string | null;
             /** Format: date-time */
             created_at?: string;
@@ -10808,7 +11068,7 @@ export interface components {
             public_url?: string | null;
         };
         /**
-         * @description Body of `POST /site/posts/` and `PUT /site/posts/{postId}/` (a whole article). A published article without a date is dated now; an offset-less date is Europe/Paris wall clock. Same publish rule as pages.
+         * @description Body of `POST /site/posts/` and `PUT /site/posts/{postId}/` (a whole article). A published article without a date is dated now; an offset-less date is Europe/Paris wall clock. Same publish rule as pages. An article to announce on Discord is not published while there is no channel for it (`ANNOUNCE_NO_CHANNEL`).
          * @example {
          *       "title": "Soirée Halloween 2026",
          *       "excerpt": "Une nuit de one-shots horrifiques.",
@@ -10832,6 +11092,13 @@ export interface components {
             /** Format: date-time */
             published_at?: string | null;
             cover_media_id?: number | null;
+            /**
+             * @description Announce it on Discord once online
+             * @default false
+             */
+            announce: boolean;
+            /** @description One of `/site/announce-channels/` (null: the default one) */
+            announce_channel_id?: string | null;
             seo_title?: string | null;
             meta_description?: string | null;
             focus_keyphrase?: string | null;
@@ -10841,6 +11108,105 @@ export interface components {
             seo_score?: number | null;
             /** @description An image of the media library */
             og_image_media_id?: number | null;
+        };
+        /**
+         * @description Where an article may be announced on Discord
+         * @example {
+         *       "has_default": true,
+         *       "channels": [
+         *         {
+         *           "channel_id": "1200000000000000000",
+         *           "label": "annonces"
+         *         }
+         *       ]
+         *     }
+         */
+        SiteAnnounceChannels: {
+            /** @description Whether the `NEWS_CHANNEL_ID` setting gives a channel */
+            has_default: boolean;
+            channels: components["schemas"]["PostChannel"][];
+        };
+        /**
+         * @description What a news article starts from. `{mois}` and `{annee}` stand for the month in every text; `{parties_du_mois}`, `{evenements}` and `{chiffres_du_mois}`, in `body_md` alone, for what was played. Another placeholder is refused (`UNKNOWN_PLACEHOLDER`, `details.field` and `details.placeholder`). `monthly`: the draft of the monthly news is made from it; the template that was monthly no longer is.
+         * @example {
+         *       "name": "Actualités du mois",
+         *       "title": "Jeu de rôle en {mois} {annee}",
+         *       "body_md": "{parties_du_mois}",
+         *       "announce": true,
+         *       "monthly": true
+         *     }
+         */
+        SitePostTemplateInput: {
+            /** @description Unique */
+            name: string;
+            title: string;
+            excerpt?: string | null;
+            body_md?: string;
+            cover_media_id?: number | null;
+            seo_title?: string | null;
+            meta_description?: string | null;
+            focus_keyphrase?: string | null;
+            og_image_media_id?: number | null;
+            /** @default false */
+            announce: boolean;
+            /** @default false */
+            monthly: boolean;
+        };
+        /**
+         * @description What a news article starts from (see `SitePostTemplateInput`)
+         * @example {
+         *       "id": 1,
+         *       "name": "Actualités du mois",
+         *       "title": "Jeu de rôle en {mois} {annee}",
+         *       "excerpt": null,
+         *       "body_md": "{parties_du_mois}",
+         *       "cover_media_id": null,
+         *       "seo_title": null,
+         *       "meta_description": null,
+         *       "focus_keyphrase": "jeu de rôle en {mois} {annee}",
+         *       "og_image_media_id": null,
+         *       "announce": true,
+         *       "monthly": true
+         *     }
+         */
+        SitePostTemplate: {
+            id: number;
+            name: string;
+            title: string;
+            excerpt: string | null;
+            body_md: string;
+            cover_media_id: number | null;
+            seo_title: string | null;
+            meta_description: string | null;
+            focus_keyphrase: string | null;
+            og_image_media_id: number | null;
+            announce: boolean;
+            monthly: boolean;
+        };
+        /**
+         * @description What an article made from a template starts with, its placeholders replaced
+         * @example {
+         *       "title": "Jeu de rôle en novembre 2026",
+         *       "excerpt": null,
+         *       "body_md": "### One-shots",
+         *       "cover_media_id": null,
+         *       "seo_title": null,
+         *       "meta_description": null,
+         *       "focus_keyphrase": "jeu de rôle en novembre 2026",
+         *       "og_image_media_id": null,
+         *       "announce": true
+         *     }
+         */
+        SitePostFilled: {
+            title: string;
+            excerpt: string | null;
+            body_md: string;
+            cover_media_id: number | null;
+            seo_title: string | null;
+            meta_description: string | null;
+            focus_keyphrase: string | null;
+            og_image_media_id: number | null;
+            announce: boolean;
         };
         /**
          * @description Another page or article, named for the editor
@@ -12894,7 +13260,7 @@ export interface components {
             /** @description What QuestMaster quotes, as plain text: the member's message, a report's text, an alert */
             body: string | null;
             /** @enum {string} */
-            source: "manual" | "message" | "report" | "system" | "departure" | "age" | "age_request" | "gm_role";
+            source: "manual" | "message" | "report" | "system" | "departure" | "age" | "age_request" | "gm_role" | "news";
             links: {
                 /** @enum {string} */
                 kind: "game" | "channel" | "member" | "member_games" | "member_page" | "thanks" | "message" | "discord_tasks" | "system";

@@ -32,6 +32,8 @@ export interface AdminFormOptions<T, F, I extends number | string = number> {
   errors: Record<string, string>;
   /** The route's `:id` as the row's id (default: a number). */
   parseId?: (raw: string) => I;
+  /** Words a refusal `errors` cannot (a code with details); null leaves it to them. */
+  worded?: (failure: unknown) => string | null;
   /** The message for any other refusal (default: the data is invalid). */
   failed?: string;
 }
@@ -91,7 +93,9 @@ export function useAdminForm<T, F, I extends number | string = number>(
         await router.push(options.list);
       },
       (failure) => {
-        error.value = adminError(failure, options.errors, options.failed ?? "Les informations saisies sont invalides.");
+        error.value =
+          options.worded?.(failure) ??
+          adminError(failure, options.errors, options.failed ?? "Les informations saisies sont invalides.");
       },
     );
   }

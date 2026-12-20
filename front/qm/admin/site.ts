@@ -93,6 +93,9 @@ export interface ContentForm {
   /** `datetime-local`, Paris wall clock (the API reads it so). */
   publishedAt: string;
   coverMediaId: number | null;
+  announce: boolean;
+  /** Where, blank for the default channel. */
+  announceChannelId: string;
 }
 
 /**
@@ -121,6 +124,8 @@ export function toContentForm(content: SitePage | SitePost | null): ContentForm 
     excerpt: post?.excerpt ?? "",
     publishedAt: post?.published_at ? toParisInput(fromNaiveUtc(post.published_at)) : "",
     coverMediaId: post?.cover_media_id ?? null,
+    announce: post?.announce ?? false,
+    announceChannelId: post?.announce_channel_id ?? "",
   };
 }
 
@@ -158,6 +163,8 @@ export function postBody(form: ContentForm, seoScore: number): Schemas["SitePost
     excerpt: form.excerpt.trim() || null,
     published_at: form.publishedAt || null,
     cover_media_id: form.coverMediaId,
+    announce: form.announce,
+    announce_channel_id: form.announceChannelId || null,
   };
 }
 
@@ -216,6 +223,7 @@ export const CONTENT_FIELD_ERRORS: Record<string, string> = {
   target_url: "La destination doit être un chemin (/…) ou une URL http(s).",
   status_code: "Code de redirection non pris en charge.",
   parent_id: "La page parente choisie n'existe pas.",
+  announce_channel_id: "Ce salon n'est plus dans la liste des salons où publier : choisissez-en un autre.",
 };
 
 /** Wordings by refusal code (`_CODE_MESSAGES`), before the field's. */
@@ -226,5 +234,6 @@ export const CONTENT_CODE_ERRORS: Record<string, string> = {
   TAKEN: "Une redirection existe déjà pour cette adresse.",
   PARENT_NESTED: "Une sous-page ne peut pas être page parente : un seul niveau est possible.",
   HAS_CHILDREN: "Cette page a des sous-pages : déplacez-les ou supprimez-les d'abord.",
+  ANNOUNCE_NO_CHANNEL: "Choisissez le salon de l'annonce sur Discord : aucun salon par défaut n'est réglé.",
   PUBLISH_REQUIRED: "Ce contenu est en ligne : seul·e une personne pouvant publier le contenu du site peut le modifier.",
 };

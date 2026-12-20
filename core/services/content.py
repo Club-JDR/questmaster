@@ -36,10 +36,12 @@ from core.repositories.page import PageRepository
 from core.repositories.post import PostRepository
 from core.repositories.redirect import RedirectRepository
 from core.services.media import MediaService
+from core.services.post_announcement import PostAnnouncementService
 from core.services.redirect_hits import RedirectHitService
 from core.services.showcase import ShowcaseService
 from core.utils.logger import sanitize_log_value
 from core.utils.timezone import now_utc
+from core.utils.url import post_path
 
 logger = logging.getLogger(__name__)
 
@@ -81,18 +83,6 @@ def _redirect_key(url: str) -> str | None:
     if parts.netloc and parts.netloc.lower() != urlsplit(Settings.SITE_BASE_URL).netloc.lower():
         return None
     return parts.path.rstrip("/") or "/"
-
-
-def post_path(slug: str) -> str:
-    """Public path of a news article.
-
-    Args:
-        slug: Post slug.
-
-    Returns:
-        Site-relative path (``/actualites/<slug>/``).
-    """
-    return f"/actualites/{slug}/"
 
 
 @dataclass(frozen=True)
@@ -162,6 +152,7 @@ class ContentService:
         self.redirects = redirect_repository or RedirectRepository()
         self.media = media_service or MediaService()
         self.hits = RedirectHitService(self.redirects)
+        self.announcements = PostAnnouncementService(self.posts)
 
     # ------------------------------------------------------------------
     # Cache
@@ -825,12 +816,12 @@ class ContentService:
             )
         return post
 
-    def _clean_post(self, data: dict, post_id: int | None) -> dict:
-        """Validate post fields (common fields, slug, excerpt, date, cover)."""
+    def _clean_post(self, data: dict, post: Post | None) -> dict:
+        """Validate post fields (common fields, slug, excerpt, date, cover, announcement)."""
         values = self._clean_common(data)
         slug = self._make_slug(_text(data, "slug"), values["title"])
         other = self.posts.get_by_slug(slug)
-        if other is not None and other.id != post_id:
+        if other is not None and (post is None or other.id != post.id):
             raise ValidationError("Slug already used.", field="slug", code="SLUG_TAKEN")
         published_at = data.get("published_at")
         if published_at is not None and not isinstance(published_at, datetime):
@@ -842,8 +833,31 @@ class ContentService:
             excerpt=_text(data, "excerpt"),
             published_at=published_at,
             cover_media_id=self._check_media(data.get("cover_media_id"), "cover_media_id"),
+            **self.announcements.clean(
+                data, post, online=values["status"] == CONTENT_STATUS_PUBLISHED
+            ),
         )
         return values
+
+    def add_draft(self, data: dict) -> Post:
+        """Add a draft nobody wrote yet, at the first free address (no commit).
+
+        Args:
+            data: Field values (see :meth:`create_post`); the slug comes from the title.
+
+        Returns:
+            The draft, without author.
+
+        Raises:
+            ValidationError: If a field is invalid.
+        """
+        base = self._make_slug(None, data["title"])
+        slug, number = base, 1
+        while self.posts.get_by_slug(slug) is not None:
+            number += 1
+            slug = f"{base}-{number}"
+        values = self._clean_post({**data, "slug": slug, "status": CONTENT_STATUS_DRAFT}, None)
+        return self.posts.add(Post(**values))
 
     def create_post(self, data: dict, author_id: str | None, can_publish: bool = True) -> Post:
         """Create a news article.
@@ -852,7 +866,8 @@ class ContentService:
 
         Args:
             data: Field values (title, slug, excerpt, body_md, status,
-                published_at as an aware datetime, cover and SEO fields).
+                published_at as an aware datetime, cover, SEO fields, ``announce`` and
+                ``announce_channel_id``).
             author_id: Discord ID of the author.
             can_publish: Whether the author may set a status other than draft.
 
@@ -892,7 +907,7 @@ class ContentService:
         post = self.get_post(post_id)
         self._ensure_may_edit(post, can_publish)
         data = self._keep_status_unless_publisher(data, post.status, can_publish)
-        values = self._clean_post(data, post_id)
+        values = self._clean_post(data, post)
         if post.status == CONTENT_STATUS_PUBLISHED:
             self._redirect_moved_content(post_path(post.slug), post_path(values["slug"]))
         for key, value in values.items():

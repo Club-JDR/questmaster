@@ -12,6 +12,8 @@ Pages and articles are written as a whole (``PUT``): the service validates
 every field together (slug from the title, parent rules, SEO).
 """
 
+from datetime import datetime
+
 from flask import Blueprint, current_app, g, jsonify, request
 
 from config.constants import (
@@ -20,11 +22,14 @@ from config.constants import (
     CONTENT_STATUS_PUBLISHED,
     CONTENT_STATUSES,
 )
+from core.exceptions import ValidationError
 from core.models import Page, Post, Redirect
 from core.permissions import SITE_EDIT, SITE_PUBLISH
 from core.repositories.list_filters import ContentFilters
 from core.services.content import ContentService, SeoDraft, post_path
 from core.services.home_content import HomeContentService
+from core.services.post_announcement import PostAnnouncementService
+from core.services.post_template import PostTemplateService
 from core.utils.preview import make_preview_token
 from qm.api.auth import api_permission_required
 from qm.api.pagination import paginated_response, parse_pagination_args
@@ -33,6 +38,7 @@ from qm.api.schemas import (
     load_json_body,
     page_schema,
     post_schema,
+    post_template_schema,
     redirect_schema,
     site_home_schema,
 )
@@ -41,6 +47,8 @@ site_bp = Blueprint("api_site", __name__, url_prefix="/site")
 
 content_service = ContentService()
 home_content_service = HomeContentService()
+post_template_service = PostTemplateService()
+post_announcement_service = PostAnnouncementService()
 
 
 def _can_publish() -> bool:
@@ -435,6 +443,127 @@ def delete_post(post_id):
     """
     content_service.delete_post(post_id)
     return "", 204
+
+
+@site_bp.route("/announce-channels/", methods=["GET"])
+@api_permission_required(SITE_EDIT)
+def list_announce_channels():
+    """List where an article may be announced on Discord.
+
+    Returns:
+        JSON ``{"has_default": bool, "channels": [...]}``.
+    """
+    return jsonify(post_announcement_service.channels())
+
+
+# ---------------------------------------------------------------------------
+# Templates of the articles
+# ---------------------------------------------------------------------------
+
+
+@site_bp.route("/post-templates/", methods=["GET"])
+@api_permission_required(SITE_EDIT)
+def list_post_templates():
+    """List the articles' templates.
+
+    Returns:
+        JSON list, by name.
+    """
+    return jsonify([template.to_dict() for template in post_template_service.get_all()])
+
+
+@site_bp.route("/post-templates/", methods=["POST"])
+@api_permission_required(SITE_EDIT)
+def create_post_template():
+    """Create a template.
+
+    Returns:
+        Tuple of (JSON template, 201).
+
+    Raises:
+        ValidationError: If a field is invalid, or a placeholder unknown.
+    """
+    template = post_template_service.create(load_json_body(post_template_schema))
+    return jsonify(template.to_dict()), 201
+
+
+@site_bp.route("/post-templates/<int:template_id>/", methods=["GET"])
+@api_permission_required(SITE_EDIT)
+def get_post_template(template_id):
+    """Get a template, as written.
+
+    Args:
+        template_id: Template ID.
+
+    Returns:
+        JSON template.
+
+    Raises:
+        NotFoundError: If the template does not exist.
+    """
+    return jsonify(post_template_service.get(template_id).to_dict())
+
+
+@site_bp.route("/post-templates/<int:template_id>/", methods=["PUT"])
+@api_permission_required(SITE_EDIT)
+def update_post_template(template_id):
+    """Replace a template; the articles made from it stay as they are.
+
+    Args:
+        template_id: Template ID.
+
+    Returns:
+        JSON template.
+
+    Raises:
+        NotFoundError: If the template does not exist.
+        ValidationError: Same rules as creating.
+    """
+    data = load_json_body(post_template_schema)
+    return jsonify(post_template_service.update(template_id, data).to_dict())
+
+
+@site_bp.route("/post-templates/<int:template_id>/", methods=["DELETE"])
+@api_permission_required(SITE_EDIT)
+def delete_post_template(template_id):
+    """Delete a template; the articles made from it stay as they are.
+
+    Args:
+        template_id: Template ID.
+
+    Returns:
+        Empty 204 response.
+
+    Raises:
+        NotFoundError: If the template does not exist.
+    """
+    post_template_service.delete(template_id)
+    return "", 204
+
+
+@site_bp.route("/post-templates/<int:template_id>/filled/", methods=["GET"])
+@api_permission_required(SITE_EDIT)
+def fill_post_template(template_id):
+    """Fill a template for a month; nothing is saved.
+
+    Query parameters:
+        month: The month the article is about, ``YYYY-MM`` (required).
+
+    Args:
+        template_id: Template ID.
+
+    Returns:
+        JSON of the fields an article starts with.
+
+    Raises:
+        NotFoundError: If the template does not exist.
+        ValidationError: If the month is missing or invalid.
+    """
+    try:
+        month = datetime.strptime(text_arg("month") or "", "%Y-%m").date()
+    except ValueError as e:
+        raise ValidationError("A month is YYYY-MM.", field="month") from e
+    return jsonify(post_template_service.fill(template_id, month))
 
 
 # ---------------------------------------------------------------------------

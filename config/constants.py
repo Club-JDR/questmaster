@@ -112,6 +112,24 @@ CONTENT_KIND_POST = "post"
 CONTENT_SLUG_MAX_LENGTH = 80
 # The public site's news list: articles per page.
 SITE_POSTS_PER_PAGE = 12
+# Templates of the news articles: what stands for the month (in every text), and what is built
+# from its games (in the content alone)
+POST_TEMPLATE_NAME_MAX_LENGTH = 80
+POST_TEMPLATE_WORD_MONTH = "mois"
+POST_TEMPLATE_WORD_YEAR = "annee"
+POST_TEMPLATE_WORDS = (POST_TEMPLATE_WORD_MONTH, POST_TEMPLATE_WORD_YEAR)
+POST_TEMPLATE_BLOCK_GAMES = "parties_du_mois"
+POST_TEMPLATE_BLOCK_EVENTS = "evenements"
+POST_TEMPLATE_BLOCK_FIGURES = "chiffres_du_mois"
+POST_TEMPLATE_BLOCKS = (
+    POST_TEMPLATE_BLOCK_GAMES,
+    POST_TEMPLATE_BLOCK_EVENTS,
+    POST_TEMPLATE_BLOCK_FIGURES,
+)
+# The monthly news: drafted on the 1st, at this hour in Paris; a few days later at worst, if
+# the scheduler was down
+MONTHLY_NEWS_HOUR = 9
+MONTHLY_NEWS_LAST_DAY = 7
 # First path segments the public site already routes: a page slug must not
 # shadow them (pages are served at /<slug>/).
 SITE_RESERVED_SLUGS = frozenset(
@@ -467,6 +485,7 @@ TODO_SOURCE_DEPARTURE = "departure"
 TODO_SOURCE_AGE = "age"
 TODO_SOURCE_AGE_REQUEST = "age_request"
 TODO_SOURCE_GM_ROLE = "gm_role"
+TODO_SOURCE_NEWS = "news"
 TODO_SOURCES = (
     TODO_SOURCE_MANUAL,
     TODO_SOURCE_MESSAGE,
@@ -476,6 +495,7 @@ TODO_SOURCES = (
     TODO_SOURCE_AGE,
     TODO_SOURCE_AGE_REQUEST,
     TODO_SOURCE_GM_ROLE,
+    TODO_SOURCE_NEWS,
 )
 # What a task is going through (derived from its assignee and its end).
 # What a task template recognises: a member's message, or a report, by what it is about

@@ -10,6 +10,8 @@ import SiteContentFormPage from "./SiteContentFormPage.vue";
 import SiteHomePage from "./SiteHomePage.vue";
 import SitePagesAdminPage from "./SitePagesAdminPage.vue";
 import SitePostsAdminPage from "./SitePostsAdminPage.vue";
+import SitePostTemplateFormPage from "./SitePostTemplateFormPage.vue";
+import SitePostTemplatesAdminPage from "./SitePostTemplatesAdminPage.vue";
 import SiteRedirectsAdminPage from "./SiteRedirectsAdminPage.vue";
 import { confirmDelete, mountAdmin } from "./testing";
 
@@ -54,6 +56,9 @@ const ROUTES: RouteRecordRaw[] = [
   { path: "/admin/site/posts/", component: SitePostsAdminPage, meta: { admin: SITE } },
   { path: "/admin/site/posts/new", component: SiteContentFormPage, meta: { admin: SITE } },
   { path: "/admin/site/posts/:id(\\d+)/edit", component: SiteContentFormPage, meta: { admin: SITE } },
+  { path: "/admin/site/templates/", component: SitePostTemplatesAdminPage, meta: { admin: SITE } },
+  { path: "/admin/site/templates/new", component: SitePostTemplateFormPage, meta: { admin: SITE } },
+  { path: "/admin/site/templates/:id(\\d+)/edit", component: SitePostTemplateFormPage, meta: { admin: SITE } },
   { path: "/admin/site/redirects/", component: SiteRedirectsAdminPage, meta: { admin: SITE } },
 ];
 
@@ -96,6 +101,9 @@ const POST = {
   status: "published",
   published_at: "2026-09-01T07:00:00+00:00",
   cover_media_id: null,
+  announce: false,
+  announce_channel_id: null,
+  announced_at: null,
   author: { id: "9", name: "Notsag", avatar: "/n.webp" },
   updated_by: null,
   seo_score: null,
@@ -103,6 +111,22 @@ const POST = {
   preview_url: "https://club-jdr.fr/apercu/p/",
   public_url: "https://club-jdr.fr/actualites/rentree/",
 };
+
+const TEMPLATE = {
+  id: 5,
+  name: "Actualités du mois",
+  title: "Jeu de rôle en {mois} {annee}",
+  excerpt: "Le mois de {mois}.",
+  body_md: "{parties_du_mois}",
+  cover_media_id: null,
+  seo_title: null,
+  meta_description: null,
+  focus_keyphrase: "jeu de rôle en {mois}",
+  og_image_media_id: null,
+  announce: true,
+  monthly: true,
+};
+const CHANNELS = { has_default: true, channels: [{ label: "Communication", channel_id: "77" }] };
 
 const HOME = {
   hero_label: "hero_label",
@@ -141,6 +165,11 @@ beforeEach(() => {
         total: 1,
         per_page: 25,
       };
+    if (path === "/site/announce-channels/") return CHANNELS;
+    if (path === "/site/post-templates/") return [TEMPLATE];
+    if (path === "/site/post-templates/{id}/") return TEMPLATE;
+    if (path === "/site/post-templates/{id}/filled/")
+      return { ...TEMPLATE, title: "Jeu de rôle en novembre 2026", body_md: "### One-shots" };
     if (path === "/media/images/") return [];
     if (path === "/site/seo-check/") return { slug: [], seo_title: [], focus_keyphrase: [] };
     throw new Error(`unexpected ${path}`);
@@ -272,6 +301,104 @@ describe("the site articles", () => {
       { postId: 3 },
       expect.objectContaining({ excerpt: "On reprend.", published_at: "2026-09-01T09:00", cover_media_id: null }),
     );
+  });
+});
+
+describe("an article's announcement on Discord", () => {
+  it("is unticked, and goes to the default channel or the one chosen", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/site/posts/3/edit");
+    expect((wrapper.get("#announce").element as HTMLInputElement).checked).toBe(false);
+    expect(wrapper.find("#announce_channel_id").exists()).toBe(false);
+    await wrapper.get("#announce").setValue(true);
+    expect(wrapper.get("#announce_channel_id").text()).toContain("Salon par défaut");
+    await wrapper.get("#announce_channel_id").setValue("77");
+    await wrapper.get("#content-form").trigger("submit");
+    await flushPromises();
+    expect(apiSend.mock.calls[0]![3]).toMatchObject({ announce: true, announce_channel_id: "77" });
+  });
+
+  it("only tells when it was made, once done", async () => {
+    const base = apiGet.getMockImplementation()!;
+    apiGet.mockImplementation(async (path: string) =>
+      path === "/site/posts/{postId}/" ? { ...POST, announce: true, announced_at: "2026-09-01T07:01:00+00:00" } : base(path),
+    );
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/site/posts/3/edit");
+    expect(wrapper.text()).toContain("Annoncé sur Discord le mardi 01/09/2026 à 09:01");
+    expect(wrapper.find("#announce").exists()).toBe(false);
+  });
+
+  it("asks for a channel without a default one, and words the refusal", async () => {
+    const base = apiGet.getMockImplementation()!;
+    apiGet.mockImplementation(async (path: string) =>
+      path === "/site/announce-channels/" ? { ...CHANNELS, has_default: false } : base(path),
+    );
+    apiSend.mockRejectedValue(new ApiError(400, "ANNOUNCE_NO_CHANNEL", "x", { field: "announce" }));
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/site/posts/3/edit");
+    await wrapper.get("#announce").setValue(true);
+    expect(wrapper.get("#announce_channel_id").attributes("required")).toBeDefined();
+    await wrapper.get("#content-form").trigger("submit");
+    await flushPromises();
+    expect(wrapper.text()).toContain("aucun salon par défaut n'est réglé");
+  });
+});
+
+describe("the articles' templates", () => {
+  it("fills a new article for the month before, nothing saved", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-20T10:00:00Z"), toFake: ["Date"] });
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/site/posts/new");
+    vi.useRealTimers();
+    await wrapper.get("#template").setValue(5);
+    expect((wrapper.get("#template-month").element as HTMLSelectElement).value).toBe("2026-11");
+    await wrapper.get("#template").element.closest("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    await flushPromises();
+    expect(apiGet).toHaveBeenCalledWith("/site/post-templates/{id}/filled/", { id: 5 }, { month: "2026-11" });
+    expect((wrapper.get("#title").element as HTMLInputElement).value).toBe("Jeu de rôle en novembre 2026");
+    expect((wrapper.get("#body_md").element as HTMLTextAreaElement).value).toBe("### One-shots");
+    expect((wrapper.get("#announce").element as HTMLInputElement).checked).toBe(true);
+    expect((wrapper.get("#status").element as HTMLSelectElement).value).toBe("draft");
+    expect(wrapper.text()).toContain("Rien n'est enregistré");
+    expect(apiSend).not.toHaveBeenCalled();
+  });
+
+  it("are not proposed on a saved article, which can become one", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/site/posts/3/edit");
+    expect(wrapper.find("#template").exists()).toBe(false);
+    expect(wrapper.get('a[href="/admin/site/templates/new?article=3"]').text()).toBe("Enregistrer comme modèle");
+  });
+
+  it("makes one from an article, its name to choose", async () => {
+    const { wrapper, router } = await mountAdmin(ROUTES, "/admin/site/templates/new?article=3");
+    expect((wrapper.get("#name").element as HTMLInputElement).value).toBe("");
+    expect((wrapper.get("#title").element as HTMLInputElement).value).toBe("La rentrée");
+    await wrapper.get("#name").setValue("Rentrée");
+    await wrapper.get("#name").element.closest("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith(
+      "post",
+      "/site/post-templates/",
+      {},
+      expect.objectContaining({ name: "Rentrée", title: "La rentrée", body_md: "## Bonjour", announce: false, monthly: false }),
+    );
+    expect(router.currentRoute.value.path).toBe("/admin/site/templates/");
+  });
+
+  it.each([
+    ["body_md", "{moi}", "{moi} n'est pas un repère connu (le contenu)"],
+    ["title", "{evenements}", "{evenements} ne va que dans le contenu"],
+  ])("words a placeholder refused in %s", async (field, placeholder, said) => {
+    apiSend.mockRejectedValue(new ApiError(400, "UNKNOWN_PLACEHOLDER", "x", { field, placeholder }));
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/site/templates/5/edit");
+    await wrapper.get("#name").element.closest("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    await flushPromises();
+    expect(wrapper.text()).toContain(said);
+  });
+
+  it("lists them, the monthly one marked, and deletes one", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/site/templates/");
+    expect(wrapper.get("tbody tr").text()).toContain("Brouillon automatique chaque mois");
+    await confirmDelete(wrapper, "Actualités du mois");
+    expect(apiSend).toHaveBeenCalledWith("delete", "/site/post-templates/{id}/", { id: 5 });
+    expect(wrapper.text()).toContain("Les actualités déjà créées ne changent pas.");
   });
 });
 

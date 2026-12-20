@@ -1,11 +1,13 @@
 """GameSession repository for session data access."""
 
+from collections.abc import Collection
 from datetime import datetime
 
 from sqlalchemy.orm import joinedload
 
-from config.constants import GAME_STATUS_ARCHIVED, GAME_STATUS_DRAFT
+from config.constants import FORMER_MEMBER_ID, GAME_STATUS_ARCHIVED, GAME_STATUS_DRAFT
 from core.models import Game, GameSession
+from core.models.game import players_table
 from core.repositories.base import BaseRepository
 
 
@@ -29,6 +31,52 @@ class GameSessionRepository(BaseRepository[GameSession]):
             .options(joinedload(GameSession.game))
             .filter(GameSession.start >= start, GameSession.start < end)
             .all()
+        )
+
+    def find_played(self, start: datetime, end: datetime) -> list[GameSession]:
+        """Find the published games' sessions that start within a range, to tell what was played.
+
+        Args:
+            start: Range start datetime (inclusive).
+            end: Range end datetime (exclusive).
+
+        Returns:
+            The sessions, their game loaded with its system and event.
+        """
+        game = joinedload(GameSession.game)
+        return (
+            self.session.query(GameSession)
+            .join(GameSession.game)
+            .options(
+                game.joinedload(Game.system),
+                game.joinedload(Game.special_event),
+            )
+            .filter(
+                GameSession.start >= start,
+                GameSession.start < end,
+                Game.status != GAME_STATUS_DRAFT,
+            )
+            .order_by(GameSession.start, GameSession.id)
+            .all()
+        )
+
+    def count_players(self, game_ids: Collection[int]) -> int:
+        """Count who is registered in some games, each once (without loading them).
+
+        Args:
+            game_ids: The games.
+
+        Returns:
+            How many, the placeholder of the deleted accounts left out.
+        """
+        return (
+            self.session.query(players_table.c.player_id)
+            .filter(
+                players_table.c.game_id.in_(game_ids),
+                players_table.c.player_id != FORMER_MEMBER_ID,
+            )
+            .distinct()
+            .count()
         )
 
     def find_due_for_reminder(self, start: datetime, end: datetime) -> list[GameSession]:
