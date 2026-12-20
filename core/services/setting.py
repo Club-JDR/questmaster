@@ -151,6 +151,11 @@ OVERRIDABLE_SETTINGS: list[dict[str, str]] = [
         "group": _GROUP_CHANNELS,
     },
     {
+        "key": "NEWS_CHANNEL_ID",
+        "label": "ID du salon où annoncer les actualités du site",
+        "group": _GROUP_CHANNELS,
+    },
+    {
         "key": DISCORD_INVITE_KEY,
         "label": "Invitation Discord (code ou lien)",
         "group": _GROUP_SITE,

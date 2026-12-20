@@ -11,9 +11,11 @@ from qm.scheduler import (
     MISSING_PROFILE_REFRESH_SECONDS,
     OUTBOX_DRAIN_FREQUENCY_SECONDS,
     REDIRECT_HITS_FLUSH_MINUTES,
+    announce_posts,
     check_inactive_users,
     close_decisions,
     deliver_gratitude_letters,
+    draft_monthly_news,
     drain_discord_outbox,
     end_memberships,
     flush_redirect_hits,
@@ -405,9 +407,10 @@ class TestStartScheduler:
         assert jobs["refresh_missing_profiles"]["seconds"] == MISSING_PROFILE_REFRESH_SECONDS
         assert jobs["reconcile_game_access"]["hours"] == 24
         assert jobs["flush_redirect_hits"]["minutes"] == REDIRECT_HITS_FLUSH_MINUTES
-        todos = jobs["remind_todos"]
-        assert (todos["trigger"], todos["hour"]) == ("cron", 10)
-        assert str(todos["timezone"]) == "Europe/Paris"
+        assert jobs["announce_posts"]["minutes"] == 1
+        for name, hour in (("draft_monthly_news", 9), ("remind_todos", 10)):
+            assert (jobs[name]["trigger"], jobs[name]["hour"]) == ("cron", hour)
+            assert str(jobs[name]["timezone"]) == "Europe/Paris"
 
 
 class TestFlushRedirectHits:
@@ -498,6 +501,20 @@ SERVICE_JOBS = [
         "Closed 1 decision(s)",
     ),
     (
+        announce_posts,
+        "core.services.post_announcement.PostAnnouncementService",
+        "announce_due",
+        2,
+        "Queued 2 article announcement(s)",
+    ),
+    (
+        draft_monthly_news,
+        "core.services.post_template.PostTemplateService",
+        "draft_monthly_news",
+        object(),
+        "Monthly news drafted",
+    ),
+    (
         resume_paused_games,
         "core.services.game_pause.GamePauseService",
         "resume_due",
@@ -541,6 +558,16 @@ class TestServiceJobs:
             (remind_todos, "core.services.todo.TodoService", "remind_due"),
             (prune_todos, "core.services.todo.TodoService", "prune"),
             (close_decisions, "core.services.decision.DecisionService", "close_over"),
+            (
+                announce_posts,
+                "core.services.post_announcement.PostAnnouncementService",
+                "announce_due",
+            ),
+            (
+                draft_monthly_news,
+                "core.services.post_template.PostTemplateService",
+                "draft_monthly_news",
+            ),
             (resume_paused_games, "core.services.game_pause.GamePauseService", "resume_due"),
         ],
     )

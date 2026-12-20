@@ -18,6 +18,7 @@ from .membership import Membership, MembershipTier, Payment
 from .page import Page
 from .permission_grant import PermissionGrant
 from .post import Post
+from .post_template import PostTemplate
 from .redirect import Redirect
 from .seo import SeoMixin
 from .setting import AppSetting
@@ -49,6 +50,7 @@ __all__ = [
     "Page",
     "PermissionGrant",
     "Post",
+    "PostTemplate",
     "Redirect",
     "SeoMixin",
     "AppSetting",

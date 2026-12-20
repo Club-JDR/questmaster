@@ -27,6 +27,9 @@ class Post(db.Model, SerializableMixin, SeoMixin):
         status: ``draft`` or ``published``.
         published_at: Publication date (future date = scheduled).
         cover_media_id: Optional cover image (FK to ``media``).
+        announce: Whether it is to be announced on Discord, once online.
+        announce_channel_id: Where (None: the ``NEWS_CHANNEL_ID`` setting).
+        announced_at: When it was: an article is announced once.
         author_id: Discord ID of the author (FK to ``user``).
         created_at: Creation timestamp.
         updated_at: Last modification timestamp.
@@ -56,6 +59,9 @@ class Post(db.Model, SerializableMixin, SeoMixin):
     cover_media_id = db.Column(
         db.Integer, db.ForeignKey("media.id", ondelete="SET NULL"), nullable=True
     )
+    announce = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    announce_channel_id = db.Column(db.String(), nullable=True)
+    announced_at = db.Column(db.DateTime(timezone=True), nullable=True)
     author_id = db.Column(
         db.String(), db.ForeignKey("user.id", ondelete="SET NULL"), nullable=True
     )

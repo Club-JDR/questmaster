@@ -20,7 +20,9 @@ The utils layer lives in `core/utils/` and provides **helper functions** shared 
 | `discord_components` | Validate and build Discord buttons and forms' fields |
 | `discord_interaction` | Read a click or a form sent by Discord, word the answer (private message, form, message updated) |
 | `decision_message`, `todo_message` | What Discord shows of an admins' vote, of an admin task |
-| `url` | `is_https`: check an address someone typed |
+| `post_message` | What Discord shows of an article of the public site |
+| `post_placeholders` | The placeholders of the article templates, and the month's games, events and figures in Markdown |
+| `url` | `is_https`: check an address someone typed; `post_path`: an article's address on the site |
 | `discord_invite` | Discord invite codes and links (`parse_invite_code`, `invite_url`) |
 
 ## Web helpers (`core/web/`)

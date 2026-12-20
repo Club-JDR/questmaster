@@ -93,7 +93,7 @@ export function sessionSoon(slug: string): void {
 }
 
 /** Run a scheduler job now (the stack has no scheduler), then the tasks it queued. */
-export async function runJob(name: "send_session_reminders" | "remind_todos"): Promise<DiscordState> {
+export async function runJob(name: "send_session_reminders" | "remind_todos" | "announce_posts"): Promise<DiscordState> {
   flask(`e2e-run-job ${name}`);
   return drain();
 }

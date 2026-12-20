@@ -1,7 +1,19 @@
-"""Check the addresses people type."""
+"""Check the addresses people type, and build the site's."""
 
 import re
 from urllib.parse import urlsplit
+
+
+def post_path(slug: str) -> str:
+    """Public path of a news article.
+
+    Args:
+        slug: Post slug.
+
+    Returns:
+        Site-relative path (``/actualites/<slug>/``).
+    """
+    return f"/actualites/{slug}/"
 
 
 def is_https(url: str) -> bool:

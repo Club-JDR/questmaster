@@ -66,6 +66,9 @@ watch(deletion.status, (status) => {
     <RouterLink to="/admin/site/redirects/" class="btn btn-ghost btn-sm gap-1">
       <i class="ph ph-arrow-bend-up-right" aria-hidden="true"></i> Redirections
     </RouterLink>
+    <RouterLink to="/admin/site/templates/" class="btn btn-ghost btn-sm gap-1">
+      <i class="ph ph-stack" aria-hidden="true"></i> Modèles
+    </RouterLink>
     <RouterLink to="/admin/site/posts/new" class="btn btn-primary btn-sm gap-1">
       <i class="ph ph-plus" aria-hidden="true"></i> Nouvelle actualité
     </RouterLink>

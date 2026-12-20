@@ -896,6 +896,27 @@ class PageSchema(_ContentSchema):
     parent_id = fields.Integer(allow_none=True, load_default=None)
 
 
+class PostTemplateSchema(Schema):
+    """Body of ``POST /site/post-templates/`` and ``PUT`` (the values are the service's check)."""
+
+    class Meta:
+        """Ignore unknown keys (``id``)."""
+
+        unknown = EXCLUDE
+
+    name = fields.String(required=True)
+    title = fields.String(required=True, validate=validate.Length(max=255))
+    excerpt = fields.String(allow_none=True, load_default=None)
+    body_md = fields.String(load_default="")
+    cover_media_id = fields.Integer(allow_none=True, load_default=None)
+    seo_title = fields.String(allow_none=True, load_default=None)
+    meta_description = fields.String(allow_none=True, load_default=None)
+    focus_keyphrase = fields.String(allow_none=True, load_default=None)
+    og_image_media_id = fields.Integer(allow_none=True, load_default=None)
+    announce = fields.Boolean(load_default=False)
+    monthly = fields.Boolean(load_default=False)
+
+
 class PostSchema(_ContentSchema):
     """Body of ``POST /site/posts/`` and ``PUT /site/posts/<id>/``.
 
@@ -906,6 +927,8 @@ class PostSchema(_ContentSchema):
     excerpt = TrimmedString(allow_none=True, load_default=None)
     published_at = fields.DateTime(allow_none=True, load_default=None)
     cover_media_id = fields.Integer(allow_none=True, load_default=None)
+    announce = fields.Boolean(load_default=False)
+    announce_channel_id = TrimmedString(allow_none=True, load_default=None)
 
     @post_load
     def _utc_published_at(self, data, **kwargs):
@@ -1036,6 +1059,7 @@ admin_user_schema = AdminUserSchema()
 admin_game_schema = AdminGameSchema()
 page_schema = PageSchema()
 post_schema = PostSchema()
+post_template_schema = PostTemplateSchema()
 redirect_schema = RedirectSchema()
 site_home_schema = SiteHomeSchema()
 media_description_schema = MediaDescriptionSchema()

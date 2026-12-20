@@ -55,6 +55,7 @@ from core.models import (
     Payment,
     PermissionGrant,
     Post,
+    PostTemplate,
     Redirect,
     SpecialEvent,
     System,
@@ -172,7 +173,7 @@ BADGES = (  # (user, badge, quantity): who ranks where on the global leaderboard
 # The GM's sessions (the game page scenarios logged in as the GM).
 GM_SESSIONS = 56
 # The admin's sessions (the admin scenarios).
-ADMIN_SESSIONS = 72
+ADMIN_SESSIONS = 76
 # Prefix of the output line Playwright reads (app logs may share stdout).
 OUTPUT_PREFIX = "E2E_SESSION="
 # Long enough for a CI run; the seed is re-run before each suite anyway.
@@ -394,6 +395,7 @@ def _fake_discord_world() -> dict:
             "ADMIN_CHANNEL_ID",
             "HELPLINE_CHANNEL_ID",
             "DECISIONS_CHANNEL_ID",
+            "NEWS_CHANNEL_ID",
         )
     ]
     return {
@@ -625,7 +627,7 @@ def _delete_admin_rows() -> None:
     db.session.query(UserTrophy).filter(UserTrophy.trophy_id.in_(badges.scalar_subquery())).delete(
         synchronize_session=False
     )
-    for model in (System, Vtt, SpecialEvent, Trophy):
+    for model in (System, Vtt, SpecialEvent, Trophy, PostTemplate):
         db.session.query(model).filter(model.name.startswith(ADMIN_ROW_PREFIX)).delete(
             synchronize_session=False
         )
@@ -692,7 +694,7 @@ def e2e_end_retry_delays() -> None:
 
 
 # The scheduler's jobs a scenario may run at once (the E2E stack has no scheduler).
-E2E_JOBS = ("send_session_reminders", "remind_todos")
+E2E_JOBS = ("send_session_reminders", "remind_todos", "announce_posts")
 # How far ahead a session is moved by ``e2e-session-soon``: inside the reminder horizon.
 SOON = timedelta(hours=2)
 
@@ -863,6 +865,7 @@ def e2e_seed(sessions: int) -> None:
                     "helpline": SettingsService().get("HELPLINE_CHANNEL_ID"),
                     "admin": SettingsService().get("ADMIN_CHANNEL_ID"),
                     "decisions": SettingsService().get("DECISIONS_CHANNEL_ID"),
+                    "news": SettingsService().get("NEWS_CHANNEL_ID"),
                 },
             }
         )

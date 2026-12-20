@@ -107,6 +107,8 @@ own, so a slow job never delays it. Each job calls a service.
 | `sync_membership_payments` | 1 h | Re-reads the HelloAsso checkouts still unconfirmed (a lost webhook) |
 | `deliver_gratitude_letters` | 5 min | Delivers the gratitude campaigns whose delivery time has come (`GratitudeService.deliver_due`) |
 | `close_decisions` | 1 min | Closes the admins' votes that are over, at their end or once every admin has voted, and queues their result (`DecisionService.close_over`) |
+| `announce_posts` | 1 min | Queues the Discord announcement of the site's articles now online whose box is ticked, once each (`PostAnnouncementService.announce_due`) |
+| `draft_monthly_news` | Daily, 9:00 (Paris) | From the 1st to the 7th, once: drafts the site's news of the month before, and asks the admins to proofread it (`PostTemplateService.draft_monthly_news`) |
 | `remind_todos` | daily, 10:00 Paris | Recalls the admins' tasks near or past their deadline, or left alone (`TodoService.remind_due`) |
 | `end_memberships` | 24 h | Expires the memberships past their season's grace month (role taken back), erases the identity of the seasons ended three years ago (`MembershipService`) |
 | `ask_about_minors` | 24 h | Once a year, gives the admins a task listing the members in 15-17 for over a year (`AgeBracketService`) |

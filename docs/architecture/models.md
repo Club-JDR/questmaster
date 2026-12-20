@@ -48,6 +48,7 @@ Models define:
 | `Payment` | One payment of a membership: a HelloAsso checkout (checkout intent and order ids) or a manual entry (cash, cheque, transfer), amount, donation, state |
 | `Page` | An editable page of the public site, optionally a sub-page of another (one level), listed in the site menu or not |
 | `Post` | A news article ("actualité") of the public site, with an excerpt and a cover image |
+| `PostTemplate` | What a news article may start from, with placeholders; the monthly one gives a draft each month |
 | `Media` | A file of the admin media library: a re-encoded WebP image (with resized variants) or a PDF |
 | `Redirect` | A 301/302 redirection from an old public-site path to a new URL (created automatically when a page or post moves), with how often it was served (`hits`, `last_hit_at`) |
 | `SeoMixin` | SEO and social-sharing fields shared by `Page` and `Post` (title, meta description, focus keyphrase, `noindex`, sharing image, score) |

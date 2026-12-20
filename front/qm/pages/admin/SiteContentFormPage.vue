@@ -18,6 +18,7 @@ import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
 
 import { adminError, type ActionStatus } from "../../admin/lists";
+import { fromFilled, type SitePostFilled, TEMPLATES_PATH } from "../../admin/postTemplates";
 import { canOpen } from "../../admin/sections";
 import { analyze, META_MAX, scoreOf, SEO_TITLE_MAX } from "../../admin/seoAnalyzer";
 import {
@@ -43,6 +44,8 @@ import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import MediaPicker from "../../components/admin/MediaPicker.vue";
 import PageSpeedAudit from "../../components/admin/PageSpeedAudit.vue";
+import PostAnnouncement from "../../components/admin/PostAnnouncement.vue";
+import PostTemplateStart from "../../components/admin/PostTemplateStart.vue";
 import MarkdownEditor from "../../components/forms/MarkdownEditor.vue";
 import { flashOnNextPage } from "../../flash";
 import { useUnsavedGuard } from "../../unsaved";
@@ -90,6 +93,11 @@ watch(page.data, (loaded) => {
   markSaved();
 });
 
+const announcedAt = computed(() => (content.value && isPost.value ? (content.value as SitePost).announced_at : null));
+/** A template replaces what the form holds but the address, the status and the date. */
+function fillWith(filled: SitePostFilled): void {
+  form.value = { ...form.value, ...fromFilled(filled) };
+}
 const asPage = computed(() => (content.value && !isPost.value ? (content.value as SitePage) : null));
 const title = computed(() => content.value?.title ?? (isPost.value ? "Nouvelle actualité" : "Nouvelle page"));
 const pathPrefix = computed(() => {
@@ -249,6 +257,9 @@ async function submit(): Promise<void> {
     <a v-if="content?.public_url" :href="content.public_url" target="_blank" rel="noopener" class="btn btn-sm gap-1">
       <i class="ph ph-arrow-square-out" aria-hidden="true"></i> Voir en ligne <span class="sr-only">(nouvel onglet)</span>
     </a>
+    <RouterLink v-if="isPost && content" :to="`${TEMPLATES_PATH}new?article=${content.id}`" class="btn btn-sm gap-1">
+      <i class="ph ph-stack" aria-hidden="true"></i> Enregistrer comme modèle
+    </RouterLink>
   </div>
   <LoadStatus :state="page.state.value" :retry="page.load" :not-found="isPost ? 'Actualité introuvable.' : 'Page introuvable.'" failed="Impossible de charger le contenu.">
     <!-- The text card (title, address, Markdown body) beside the publication and SEO cards. -->
@@ -320,6 +331,7 @@ async function submit(): Promise<void> {
         >Ce contenu est en ligne : seules les personnes ayant le droit « Publier le contenu du site » peuvent le modifier.</span
       >
     </div>
+    <PostTemplateStart v-if="isPost && contentId === null" @filled="fillWith" />
     <form id="content-form" class="grid gap-4 xl:grid-cols-3" @submit.prevent="submit">
       <div class="card bg-base-100 xl:col-span-2">
         <div class="card-body space-y-3">
@@ -393,6 +405,11 @@ async function submit(): Promise<void> {
                 <input id="published_at" v-model="form.publishedAt" type="datetime-local" class="input input-bordered w-full" />
               </div>
               <MediaPicker id="cover_media_id" v-model="form.coverMediaId" label="Image de couverture" />
+              <PostAnnouncement
+                v-model:announce="form.announce"
+                v-model:channel-id="form.announceChannelId"
+                :announced-at="announcedAt"
+              />
             </template>
             <template v-else>
               <div class="flex flex-col gap-1">

@@ -35,6 +35,7 @@ from config.constants import (
     TODO_SOURCE_GM_ROLE,
     TODO_SOURCE_MANUAL,
     TODO_SOURCE_MESSAGE,
+    TODO_SOURCE_NEWS,
     TODO_SOURCE_REPORT,
     TODO_SOURCE_SYSTEM,
     TODO_TITLE_MAX_LENGTH,
@@ -84,6 +85,7 @@ _SOURCES = {
     TODO_SOURCE_AGE: ("Rappel annuel", EMBED_COLOR_DEFAULT),
     TODO_SOURCE_AGE_REQUEST: ("Âge à valider", EMBED_COLOR_YELLOW),
     TODO_SOURCE_GM_ROLE: ("Demande du rôle MJ", EMBED_COLOR_BLUE),
+    TODO_SOURCE_NEWS: ("Actualités du mois", EMBED_COLOR_BLUE),
 }
 
 

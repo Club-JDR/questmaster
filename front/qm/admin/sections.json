@@ -126,7 +126,10 @@
           "label": "Actualités",
           "icon": "ph-newspaper",
           "href": "/admin/site/posts/",
-          "permission": "site.edit"
+          "permission": "site.edit",
+          "activeOn": [
+            "/admin/site/templates/"
+          ]
         },
         {
           "label": "Médiathèque",

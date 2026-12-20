@@ -634,11 +634,15 @@ test.describe("as an admin", () => {
     site: () => [
       "/admin/site/home/",
       "/admin/site/pages/",
-      "/admin/site/posts/",
-      "/admin/site/posts/new",
       "/admin/site/redirects/",
       "/admin/media/",
       "/admin/charte/",
+    ],
+    "site articles": () => [
+      "/admin/site/posts/",
+      "/admin/site/posts/new",
+      "/admin/site/templates/",
+      "/admin/site/templates/new",
     ],
     users: ({ member }) => [
       "/admin/todo/",

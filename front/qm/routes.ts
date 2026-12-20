@@ -18,6 +18,7 @@ const TrophyFormPage = () => import("./pages/admin/TrophyFormPage.vue");
 const CategoryFormPage = () => import("./pages/admin/CategoryFormPage.vue");
 const DiscordMessageFormPage = () => import("./pages/admin/DiscordMessageFormPage.vue");
 const SiteContentFormPage = () => import("./pages/admin/SiteContentFormPage.vue");
+const SitePostTemplateFormPage = () => import("./pages/admin/SitePostTemplateFormPage.vue");
 
 export const routes: RouteRecordRaw[] = [
   {
@@ -479,6 +480,24 @@ export const routes: RouteRecordRaw[] = [
     name: "admin-edit-site-post",
     component: SiteContentFormPage,
     meta: { title: "Actualité – Admin", requiresAuth: true, admin: { permission: "site.edit" } },
+  },
+  {
+    path: "/admin/site/templates/",
+    name: "admin-site-post-templates",
+    component: () => import("./pages/admin/SitePostTemplatesAdminPage.vue"),
+    meta: { title: "Modèles d'actualités – Admin", requiresAuth: true, admin: { permission: "site.edit" } },
+  },
+  {
+    path: "/admin/site/templates/new",
+    name: "admin-new-site-post-template",
+    component: SitePostTemplateFormPage,
+    meta: { title: "Nouveau modèle d'actualité – Admin", requiresAuth: true, admin: { permission: "site.edit" } },
+  },
+  {
+    path: String.raw`/admin/site/templates/:id(\d+)/edit`,
+    name: "admin-edit-site-post-template",
+    component: SitePostTemplateFormPage,
+    meta: { title: "Modèle d'actualité – Admin", requiresAuth: true, admin: { permission: "site.edit" } },
   },
   {
     path: "/admin/site/redirects/",

@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from apscheduler.executors.pool import ThreadPoolExecutor
 from apscheduler.schedulers.background import BackgroundScheduler
 
-from config.constants import TODO_REMINDER_HOUR
+from config.constants import MONTHLY_NEWS_HOUR, TODO_REMINDER_HOUR
 from core.services.user import UserService
 from core.utils.timezone import APP_TIMEZONE
 
@@ -499,6 +499,39 @@ def close_decisions(app):
             app.logger.warning(f"[Scheduler] Decisions not closed: {e}")
 
 
+def announce_posts(app):
+    """Every minute: announce on Discord the site's articles now online, for those ticked.
+
+    Args:
+        app: Flask application instance for context.
+    """
+    from core.services.post_announcement import PostAnnouncementService
+
+    with app.app_context():
+        try:
+            announced = PostAnnouncementService().announce_due()
+            if announced:
+                app.logger.info(f"[Scheduler] Queued {announced} article announcement(s)")
+        except Exception as e:
+            app.logger.warning(f"[Scheduler] Articles not announced: {e}")
+
+
+def draft_monthly_news(app):
+    """Every morning: on the 1st, draft the news of the month before, to be proofread.
+
+    Args:
+        app: Flask application instance for context.
+    """
+    from core.services.post_template import PostTemplateService
+
+    with app.app_context():
+        try:
+            if PostTemplateService().draft_monthly_news():
+                app.logger.info("[Scheduler] Monthly news drafted")
+        except Exception as e:
+            app.logger.warning(f"[Scheduler] Monthly news not drafted: {e}")
+
+
 def remind_todos(app):
     """Every morning: recall the admins' tasks near or past their deadline, or left idle.
 
@@ -569,6 +602,7 @@ def _add_frequent_jobs(scheduler: BackgroundScheduler, app) -> None:
         (sync_membership_payments, {"hours": 1}),
         (deliver_gratitude_letters, {"minutes": 5}),
         (close_decisions, {"minutes": 1}),
+        (announce_posts, {"minutes": 1}),
     )
     for func, options in jobs:
         # Passing the function and ``args`` (instead of a ``lambda``) keeps the job's
@@ -629,16 +663,20 @@ def _add_morning_jobs(scheduler: BackgroundScheduler, app) -> None:
         scheduler: Scheduler to add them to.
         app: Flask application instance.
     """
-    scheduler.add_job(
-        func=remind_todos,
-        args=[app],
-        trigger="cron",
-        hour=TODO_REMINDER_HOUR,
-        timezone=APP_TIMEZONE,
-        id=remind_todos.__name__,
-        name=remind_todos.__name__,
-        replace_existing=True,
-    )
+    for func, hour in (
+        (draft_monthly_news, MONTHLY_NEWS_HOUR),
+        (remind_todos, TODO_REMINDER_HOUR),
+    ):
+        scheduler.add_job(
+            func=func,
+            args=[app],
+            trigger="cron",
+            hour=hour,
+            timezone=APP_TIMEZONE,
+            id=func.__name__,
+            name=func.__name__,
+            replace_existing=True,
+        )
 
 
 def start_scheduler(app):

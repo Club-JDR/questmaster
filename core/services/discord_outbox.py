@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING
 
 from config.constants import (
     AGE_BRACKET_MINOR,
+    CONTENT_STATUS_PUBLISHED,
     GRATITUDE_DELIVERED_TEMPLATE,
     HELPLINE_PERMISSION,
     MEMBERSHIP_ROLE_NAME_TEMPLATE,
@@ -48,6 +49,7 @@ from core.models import (
     GratitudeCampaign,
     Membership,
     MembershipTier,
+    Post,
     Todo,
     TodoLog,
     User,
@@ -65,6 +67,7 @@ from core.utils.game_embeds import (
     build_pause_over_embed,
     build_resume_embed,
 )
+from core.utils.post_message import post_message
 from core.utils.timezone import now_utc
 from core.utils.todo_message import (
     reminder_text,
@@ -852,6 +855,25 @@ def _announce_decision(discord: DiscordService, payload: dict) -> None:
     discord.create_message(channel_id, **message)
 
 
+#: Announces an article of the public site.
+ANNOUNCE_POST_TASK = "announce_post"
+
+
+def _announce_post(discord: DiscordService, payload: dict) -> None:
+    """Announce an article, unless it was deleted or taken offline since."""
+    from core.services.setting import SettingsService
+
+    post = db.session.get(Post, payload["post_id"])
+    if post is None or post.status != CONTENT_STATUS_PUBLISHED:
+        return
+    channel_id = post.announce_channel_id or SettingsService().get("NEWS_CHANNEL_ID")
+    if not channel_id:
+        logger.warning(f"No channel to announce post {post.id} in")
+        return
+    discord.create_message(channel_id, allowed_mentions={"parse": []}, **post_message(post))
+    logger.info(f"Post {post.id} announced in channel {channel_id}")
+
+
 #: Executors: ``(discord, payload)``, plus a ``checkpoint`` for the resumable ones.
 TASK_REGISTRY: dict[str, Callable[..., None]] = {
     "grant_game_access": _grant_game_access,
@@ -880,6 +902,7 @@ TASK_REGISTRY: dict[str, Callable[..., None]] = {
     KEEP_TODO_PICTURES_TASK: _keep_todo_pictures,
     SYNC_DECISION_TASK: _sync_decision_message,
     ANNOUNCE_DECISION_TASK: _announce_decision,
+    ANNOUNCE_POST_TASK: _announce_post,
     SETUP_GAME_RESOURCES_TASK: _setup_game_resources,
     FAILED_TASKS_ALERT_TASK: _alert_failed_tasks,
 }

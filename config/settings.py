@@ -101,6 +101,8 @@ class Settings:
     HELPLINE_CHANNEL_ID = os.environ.get("HELPLINE_CHANNEL_ID")
     # Where the admins vote (/decision is refused when unset).
     DECISIONS_CHANNEL_ID = os.environ.get("DECISIONS_CHANNEL_ID")
+    # Where the site's articles are announced, unless an article says otherwise.
+    NEWS_CHANNEL_ID = os.environ.get("NEWS_CHANNEL_ID")
     # The GMs' rules, linked in the answers of /role-mj (no link when unset).
     GM_RULES_URL = os.environ.get("GM_RULES_URL")
     SQLALCHEMY_DATABASE_URI = f"""postgresql+psycopg://{os.environ.get("POSTGRES_USER")}:{os.environ.get("POSTGRES_PASSWORD")}@{os.environ.get("POSTGRES_HOST")}:5432/{os.environ.get("POSTGRES_DB")}"""

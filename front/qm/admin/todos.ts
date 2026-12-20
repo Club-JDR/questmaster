@@ -38,6 +38,7 @@ export const SOURCES: Record<Todo["source"], { label: string; icon: string }> = 
   age: { label: "Rappel annuel", icon: "ph-cake" },
   age_request: { label: "Âge à valider", icon: "ph-shield-check" },
   gm_role: { label: "Demande du rôle MJ", icon: "ph-crown" },
+  news: { label: "Actualités du mois", icon: "ph-newspaper" },
 };
 
 /** The words of a task's links (the same as on Discord). */
@@ -241,6 +242,7 @@ export function todoSearchSchema(counts: TodoCounts | null): SearchSchema {
           { value: "age", label: "âge" },
           { value: "age_request", label: "âge-à-valider" },
           { value: "gm_role", label: "rôle-mj" },
+          { value: "news", label: "actualités" },
         ],
       },
       {
