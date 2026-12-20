@@ -562,6 +562,21 @@ test.describe("as an admin", () => {
     await expect(page).toHaveURL(/\/admin\/games\/$/);
   });
 
+  test("finds the games left without a session, and the long pauses", async ({ page }) => {
+    await page.goto("/admin/games/");
+    await loaded(page);
+    await page.getByRole("button", { name: "En pause depuis 3 mois" }).click();
+    await expect(page).toHaveURL(/q=pause/);
+    await loaded(page);
+    await page.goto("/admin/games/?q=inactive:>=0");
+    await loaded(page);
+    await expect(page.getByRole("columnheader", { name: "Dernière session" })).toBeVisible();
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
+      await expectAccessible(page);
+    }
+  });
+
   test("adds a post channel, offers it to the composer, and removes it", async ({ page }) => {
     const label = uniqueName("Salon");
     const channelId = `1000000000${Date.now().toString().slice(-8)}`;

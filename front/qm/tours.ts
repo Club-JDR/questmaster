@@ -174,7 +174,7 @@ export const MANAGE_TOUR: TourStep[] = [
   {
     target: "manage-panel",
     title: "Gérer l'annonce",
-    text: "Notifier les inscrit·es, cloner l'annonce, proposer un one-shot à la place d'une session de campagne annulée, archiver la partie terminée.",
+    text: "Notifier les inscrit·es, mettre une campagne en pause, cloner l'annonce, proposer un one-shot à la place d'une session de campagne annulée, archiver la partie terminée.",
     warning: "Archiver supprime le salon et le rôle Discord de la partie.",
   },
 ];

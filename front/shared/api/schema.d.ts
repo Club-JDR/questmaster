@@ -832,6 +832,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/games/{slug}/pause/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause a campaign (GM of the game or admin)
+         * @description No session reminder goes out while it is paused, and its channel is told so, with a button to resume it. `until` is the day it resumes by itself (9 a.m. in Paris); without it, the pause lasts until `POST /games/{slug}/resume/`. On a paused campaign, changes that day. `INVALID_STATUS` for a draft or an archived game, `NOT_A_CAMPAIGN` for a one-shot, `INVALID_PAUSE_DATE` for a day that is not to come.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: components["parameters"]["Slug"];
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        until?: string | null;
+                    };
+                };
+            };
+            responses: {
+                200: components["responses"]["GameDetail"];
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/games/{slug}/resume/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume a paused campaign (GM of the game or admin)
+         * @description Its channel is told so. No-op when it is not paused.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: components["parameters"]["Slug"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["GameDetail"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/games/{slug}/archive/": {
         parameters: {
             query?: never;
@@ -5352,6 +5430,14 @@ export interface paths {
                     gm?: string;
                     /** @description Whether the badges were awarded */
                     trophies?: boolean;
+                    /** @description Open and closed games, not paused, without a session for at least this many days (a planned session counts) */
+                    idle_min?: number;
+                    /** @description The same, for at most this many days */
+                    idle_max?: number;
+                    /** @description Campaigns paused for at least this many days */
+                    paused_min?: number;
+                    /** @description Campaigns paused for at most this many days */
+                    paused_max?: number;
                 };
                 header?: never;
                 path?: never;
@@ -5376,6 +5462,52 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/games/broadcast/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write the same message in the channels of several games (admin)
+         * @description Each game's GM is mentioned, its players on demand. The messages leave through the Discord outbox. `MESSAGE_TOO_LONG` (with `details.overflow`) if one game's would be too long with its mentions; nothing is then sent.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["GameBroadcast"];
+                };
+            };
+            responses: {
+                /** @description Queued */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GameBroadcastReport"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                429: components["responses"]["RateLimited"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -7385,7 +7517,7 @@ export interface paths {
             parameters: {
                 query?: {
                     view?: "open" | "unassigned" | "mine" | "done";
-                    source?: "manual" | "message" | "report" | "system";
+                    source?: "manual" | "message" | "report" | "system" | "departure";
                     /** @description Discord id of who finished them */
                     done_by?: string;
                     /** @description Text of the title, the detail, a comment or a person's name */
@@ -8955,6 +9087,8 @@ export interface components {
          *       "msg_id": "1180000000000000002",
          *       "role": null,
          *       "trophies_awarded": false,
+         *       "paused_at": null,
+         *       "paused_until": null,
          *       "player_ids": [
          *         "234567890123456789"
          *       ]
@@ -9013,6 +9147,16 @@ export interface components {
             /** @description Discord player role id (role mode only) */
             role?: string | null;
             trophies_awarded?: boolean;
+            /**
+             * Format: date-time
+             * @description Since when the campaign is paused (no reminders); null when it is not
+             */
+            paused_at?: string | null;
+            /**
+             * Format: date
+             * @description The day a paused campaign resumes by itself (9 a.m. in Paris); null without one
+             */
+            paused_until?: string | null;
             /** @description Only in list responses (detail responses embed `players`) */
             player_ids?: string[];
         };
@@ -9057,6 +9201,8 @@ export interface components {
          *       "msg_id": "1180000000000000002",
          *       "role": null,
          *       "trophies_awarded": false,
+         *       "paused_at": null,
+         *       "paused_until": null,
          *       "player_ids": [
          *         "234567890123456789"
          *       ],
@@ -9303,6 +9449,8 @@ export interface components {
          *       "msg_id": "1180000000000000002",
          *       "role": null,
          *       "trophies_awarded": false,
+         *       "paused_at": null,
+         *       "paused_until": null,
          *       "player_ids": [
          *         "234567890123456789"
          *       ],
@@ -9403,6 +9551,39 @@ export interface components {
          */
         GameMessage: {
             message: string;
+        };
+        /**
+         * @description An admin's message to the channels of several games
+         * @example {
+         *       "game_ids": [
+         *         5,
+         *         8
+         *       ],
+         *       "message": "Cette partie est-elle toujours en cours ?",
+         *       "mention_players": false
+         *     }
+         */
+        GameBroadcast: {
+            game_ids: number[];
+            /** @description Up to 2000 characters with the mentions, the game's name and its link */
+            message: string;
+            /**
+             * @description Whether the players are mentioned, after the GM
+             * @default false
+             */
+            mention_players: boolean;
+        };
+        /**
+         * @example {
+         *       "queued": 2,
+         *       "skipped": 0
+         *     }
+         */
+        GameBroadcastReport: {
+            /** @description Channels the message is on its way to */
+            queued: number;
+            /** @description Games left out (no channel, or neither open nor closed) */
+            skipped: number;
         };
         /**
          * @description A report to the admins, with what it is about (its template, person and session)
@@ -10050,7 +10231,7 @@ export interface components {
             viewer: components["schemas"]["Game"][];
         };
         /**
-         * @description A game of the admin list, with its GM
+         * @description A game of the admin list, with its GM and its last session
          * @example {
          *       "id": 5,
          *       "slug": "la-nuit",
@@ -10080,6 +10261,11 @@ export interface components {
          *     }
          */
         AdminGameRow: components["schemas"]["Game"] & {
+            /**
+             * Format: date-time
+             * @description End of its last session, planned ones included
+             */
+            last_session_at: string | null;
             gm: components["schemas"]["PublicUser"] | null;
         };
         /** @description A game for the raw editor, its GM and players in full */
@@ -12219,7 +12405,7 @@ export interface components {
             done: boolean;
         };
         /**
-         * @description A line of a task's log. `user`: null for QuestMaster (a reminder, `alerted`, `reply_failed`) or a deleted account. `detail`: a comment's text, a subtask's label, the deadline (`due_set`), how many subtasks were left (`finished`, null for none), the reminder's reason (`soon`, `late`, `idle`), how many Discord tasks failed (`alerted`), the new system's name (`system_created`).
+         * @description A line of a task's log. `user`: null for QuestMaster (a reminder, `alerted`, `departed`, `returned`, `reply_failed`) or a deleted account. `detail`: a comment's text, a subtask's label, the deadline (`due_set`), how many subtasks were left (`finished`, null for none), the reminder's reason (`soon`, `late`, `idle`), how many Discord tasks failed (`alerted`), the new system's name (`system_created`).
          * @example {
          *       "id": 88,
          *       "user": {
@@ -12236,7 +12422,7 @@ export interface components {
             id: number;
             user: components["schemas"]["PublicUser"] | null;
             /** @enum {string} */
-            action: "created" | "reported" | "alerted" | "edited" | "taken" | "released" | "finished" | "reopened" | "commented" | "step_added" | "step_removed" | "step_checked" | "step_unchecked" | "due_set" | "due_removed" | "reminded" | "replied" | "reply_failed" | "system_created";
+            action: "created" | "reported" | "alerted" | "departed" | "returned" | "edited" | "taken" | "released" | "finished" | "reopened" | "commented" | "step_added" | "step_removed" | "step_checked" | "step_unchecked" | "due_set" | "due_removed" | "reminded" | "replied" | "reply_failed" | "system_created";
             detail: string | null;
             /** Format: date-time */
             created_at: string;
@@ -12293,10 +12479,10 @@ export interface components {
             /** @description What QuestMaster quotes, as plain text: the member's message, a report's text, an alert */
             body: string | null;
             /** @enum {string} */
-            source: "manual" | "message" | "report" | "system";
+            source: "manual" | "message" | "report" | "system" | "departure";
             links: {
                 /** @enum {string} */
-                kind: "game" | "channel" | "member" | "thanks" | "message" | "discord_tasks" | "system";
+                kind: "game" | "channel" | "member" | "member_games" | "thanks" | "message" | "discord_tasks" | "system";
                 url: string;
             }[];
             origin_author: string | null;

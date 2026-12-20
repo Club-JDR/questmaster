@@ -44,6 +44,8 @@ class TestAuthorization:
             ("post", "/games/x/publish/"),
             ("post", "/games/x/close/"),
             ("post", "/games/x/reopen/"),
+            ("post", "/games/x/pause/"),
+            ("post", "/games/x/resume/"),
             ("post", "/games/x/archive/"),
             ("post", "/games/x/register/"),
             ("post", "/games/x/unregister/"),
@@ -109,6 +111,52 @@ class TestLifecycle:
 
         assert response.status_code == 400
         assert response.get_json()["code"] == "INVALID_STATUS"
+
+    def test_pause_then_resume(self, api_client, auth_headers_gm, game, db_session):
+        game.type = "campaign"
+        db_session.commit()
+        url = f"/api/v1/games/{game.slug}"
+
+        response = api_client.post(
+            f"{url}/pause/", json={"until": "2099-01-10"}, headers=auth_headers_gm
+        )
+        assert response.status_code == 200
+        data = response.get_json()
+        assert data["paused_until"] == "2099-01-10"
+        assert data["paused_at"] is not None
+        assert data["status"] == "open"
+
+        response = api_client.post(f"{url}/pause/", headers=auth_headers_gm)
+        assert response.get_json()["paused_until"] is None
+
+        response = api_client.post(f"{url}/resume/", headers=auth_headers_gm)
+        assert response.get_json()["paused_at"] is None
+
+    @pytest.mark.parametrize(
+        ("kind", "body", "code"),
+        [
+            ("oneshot", None, "NOT_A_CAMPAIGN"),
+            ("campaign", {"until": "2020-01-10"}, "INVALID_PAUSE_DATE"),
+            ("campaign", {"until": "10/01/2099"}, "VALIDATION_ERROR"),
+        ],
+    )
+    def test_pause_refusals(self, api_client, auth_headers_gm, game, db_session, kind, body, code):
+        game.type = kind
+        db_session.commit()
+
+        response = api_client.post(
+            f"/api/v1/games/{game.slug}/pause/", json=body, headers=auth_headers_gm
+        )
+
+        assert response.status_code == 400
+        assert response.get_json()["code"] == code
+
+    @pytest.mark.parametrize("action", ["pause", "resume"])
+    def test_only_the_gm_may_pause(self, api_client, auth_headers_user, game, action):
+        response = api_client.post(
+            f"/api/v1/games/{game.slug}/{action}/", headers=auth_headers_user
+        )
+        assert response.status_code == 403
 
     def test_archive_without_trophies(self, api_client, auth_headers_gm, game, db_session):
         response = api_client.post(

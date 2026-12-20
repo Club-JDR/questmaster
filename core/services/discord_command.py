@@ -1,9 +1,10 @@
 """Discord slash-command dispatch service.
 
 Executes QuestMaster actions requested through Discord HTTP interactions
-(slash commands), reusing the existing services so no business logic is
-duplicated. The caller's identity comes from the Ed25519-signed interaction
-payload; the game is resolved from the channel the command was run in.
+(slash commands, and the button ending a campaign's pause), reusing the existing
+services so no business logic is duplicated. The caller's identity comes from the
+Ed25519-signed interaction payload; the game is resolved from the channel the command
+was run in.
 """
 
 import logging
@@ -15,6 +16,7 @@ from flask import Flask
 from config.constants import (
     ALERT_MESSAGE_MAX_LENGTH,
     DISCORD_MESSAGE_MAX_LENGTH,
+    DISCORD_RESUME_BUTTON_ID,
     GAME_STATUS_LABELS,
     INFRACTION_SEVERITY_NOTE,
     INFRACTION_SEVERITY_REMINDER,
@@ -35,6 +37,7 @@ from core.exceptions import (
 from core.models import Game, Infraction, User
 from core.services.discord import DiscordService
 from core.services.game import AlertDetails, GameService
+from core.services.game_pause import GamePauseService
 from core.services.game_session import GameSessionService, SessionChange
 from core.services.moderation import ModerationService
 from core.services.rate_limit import ALERT_LIMIT, RateLimitService
@@ -128,6 +131,11 @@ MSG_TODO_INVALID = (
     f"Il faut un titre de {TODO_TITLE_MAX_LENGTH} caractères au maximum. "
     "La tâche n'a pas été créée."
 )
+MSG_PAUSED = "Campagne en pause : le salon en est informé dans quelques secondes."
+MSG_RESUMED = "La campagne reprend : le salon en est informé dans quelques secondes."
+MSG_NOT_PAUSED = "Cette campagne n'est pas en pause."
+MSG_NOT_A_CAMPAIGN = "Seule une campagne peut être mise en pause."
+MSG_PAUSE_DATE_PAST = "La date de reprise doit être dans le futur."
 
 # Input formats documented in the slash-command option descriptions
 SLASH_DATE_FORMAT = "%d/%m/%Y %H:%M"
@@ -158,6 +166,9 @@ class DiscordCommandService:
     # Commands that also work outside a game channel (game becomes None)
     CHANNEL_OPTIONAL_COMMANDS = {"signaler", "avertir", "infractions", "todo"}
 
+    # Buttons of the bot's messages, by ``custom_id``: the command each one runs
+    BUTTON_COMMANDS = {DISCORD_RESUME_BUTTON_ID: "reprendre"}
+
     def __init__(
         self,
         game_service=None,
@@ -166,6 +177,7 @@ class DiscordCommandService:
         user_service=None,
         moderation_service=None,
         todo_service=None,
+        pause_service=None,
     ):
         self.games = game_service or GameService()
         self.sessions = session_service or GameSessionService()
@@ -173,6 +185,7 @@ class DiscordCommandService:
         self.users = user_service or UserService()
         self.moderation = moderation_service or ModerationService()
         self.todos = todo_service or TodoService()
+        self.pauses = pause_service or GamePauseService()
         self.rate_limits = RateLimitService()
 
     # -------------------------------------------------------------------------
@@ -189,6 +202,17 @@ class DiscordCommandService:
             True for fast read-only commands (no deferred ack needed).
         """
         return payload.get("data", {}).get("name") in self.INLINE_COMMANDS
+
+    def is_button(self, payload: dict) -> bool:
+        """Tell whether a clicked button runs a command.
+
+        Args:
+            payload: The interaction payload from Discord.
+
+        Returns:
+            True for a button of ``BUTTON_COMMANDS``.
+        """
+        return payload.get("data", {}).get("custom_id") in self.BUTTON_COMMANDS
 
     def handle_inline(self, payload: dict) -> str:
         """Execute an inline (read-only) command and return its message text.
@@ -263,11 +287,14 @@ class DiscordCommandService:
             "ouvrir": self._handle_open,
             "fermer": self._handle_close,
             "publier": self._handle_publish,
+            "pause": self._handle_pause,
+            "reprendre": self._handle_resume,
             "avertir": self._handle_warn,
             "infractions": self._handle_infractions,
             "todo": self._handle_todo,
         }
-        name = payload.get("data", {}).get("name")
+        data = payload.get("data", {})
+        name = data.get("name") or self.BUTTON_COMMANDS.get(data.get("custom_id"))
         handler = handlers.get(name)
         if handler is None:
             return MSG_UNKNOWN_COMMAND
@@ -505,6 +532,34 @@ class DiscordCommandService:
                 return MSG_REGISTRATIONS_CLOSED
             return MSG_GAME_FULL if exc.field == "party_size" else MSG_ALREADY_PUBLISHED
         return MSG_GAME_PUBLISHED
+
+    def _handle_pause(self, game: Game, user: User, payload: dict) -> str:
+        """``/pause [jusquau]`` — pause the campaign, or change its return day."""
+        if not self._is_gm_or_admin(game, user):
+            return MSG_NOT_GM
+        try:
+            until = self._parse_day(self._option(payload, "jusquau"))
+            self.pauses.pause(game.slug, until, user_id=user.id)
+        except _CommandInputError as exc:
+            return exc.message
+        except ValidationError as exc:
+            messages = {
+                "NOT_A_CAMPAIGN": MSG_NOT_A_CAMPAIGN,
+                "INVALID_PAUSE_DATE": MSG_PAUSE_DATE_PAST,
+            }
+            if exc.code not in messages:
+                raise
+            return messages[exc.code]
+        return MSG_PAUSED
+
+    def _handle_resume(self, game: Game, user: User, payload: dict) -> str:
+        """``/reprendre``, or the button under the pause's message — resume the campaign."""
+        if not self._is_gm_or_admin(game, user):
+            return MSG_NOT_GM
+        if game.paused_at is None:
+            return MSG_NOT_PAUSED
+        self.pauses.resume(game.slug, user_id=user.id)
+        return MSG_RESUMED
 
     def _handle_badges(self, payload: dict) -> str:
         """``/badges [membre]`` — list a member's trophies (caller by default)."""
@@ -907,4 +962,7 @@ class DiscordCommandService:
             else "Prochaine session : aucune"
         )
         lines.append(f"Statut : {GAME_STATUS_LABELS.get(game.status, game.status)}")
+        if game.paused_at:
+            until = f" jusqu'au {game.paused_until:%d/%m/%Y}" if game.paused_until else ""
+            lines.append(f"Campagne en pause{until}")
         return "\n".join(lines)

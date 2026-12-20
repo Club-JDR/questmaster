@@ -23,7 +23,7 @@ from config.constants import (
 )
 from config.settings import Settings
 from core.models import Game
-from core.utils.timezone import format_human
+from core.utils.timezone import format_human, now_utc
 
 
 @dataclass(frozen=True)
@@ -85,6 +85,22 @@ def build_notify_content(game, message: str) -> str:
     """
     game_url = f"{Settings.QUESTMASTER_BASE_URL}/annonces/{game.slug}/"
     return f"{player_mentions(game)}\n📣 **{game.name}**\n{message}\n🔗 {game_url}".strip()
+
+
+def build_broadcast_content(game, message: str, mention_players: bool = False) -> str:
+    """Build the content of an admin's message to a game's channel.
+
+    Args:
+        game: Game instance.
+        message: Free-text message written by the admin.
+        mention_players: Whether the players are mentioned after the GM.
+
+    Returns:
+        The full message content to send, ready for the Discord API.
+    """
+    mentions = f"<@{game.gm_id}> {player_mentions(game) if mention_players else ''}".strip()
+    game_url = f"{Settings.QUESTMASTER_BASE_URL}/annonces/{game.slug}/"
+    return f"{mentions}\n📣 **{game.name}**\n{message}\n🔗 {game_url}"
 
 
 def _build_restriction_message(game) -> str:
@@ -303,6 +319,71 @@ def build_session_reminder_embed(game, start=None, end=None, **_) -> tuple[dict,
         ),
     }
     return embed, game.channel
+
+
+def build_pause_embed(game) -> dict:
+    """Build the embed telling a game's channel that the campaign is paused.
+
+    Args:
+        game: Paused game.
+
+    Returns:
+        The embed.
+    """
+    title = "Campagne en pause"
+    back = "Aucune date de reprise n'est fixée : votre MJ la relancera."
+    if game.paused_until:
+        day = f"{game.paused_until:%d/%m/%Y}"
+        title += f" jusqu'au {day}"
+        back = f"Elle reprendra d'elle-même le **{day}**, ou avant si votre MJ la relance."
+    return {
+        "title": title,
+        "color": EMBED_COLOR_YELLOW,
+        "description": (
+            f"{player_mentions(game)}\n{back}\n"
+            "D'ici là, aucun rappel de session ne sera envoyé.\n\n"
+            "MJ : le bouton ci-dessous ou `/reprendre` met fin à la pause."
+        ),
+    }
+
+
+def build_pause_over_embed() -> dict:
+    """Build what a pause's message becomes once the campaign has resumed.
+
+    Returns:
+        The embed.
+    """
+    return {
+        "title": "Pause terminée",
+        "color": EMBED_COLOR_DEFAULT,
+        "description": "La campagne a repris.",
+    }
+
+
+def build_resume_embed(game) -> dict:
+    """Build the embed telling a game's channel that the campaign resumes.
+
+    Args:
+        game: Game whose pause is over.
+
+    Returns:
+        The embed, with the next session if there is one.
+    """
+    game_url = f"{Settings.QUESTMASTER_BASE_URL}/annonces/{game.slug}"
+    upcoming = [session.start for session in game.sessions if session.start >= now_utc()]
+    following = (
+        f"Prochaine session : **{format_human(min(upcoming))}**."
+        if upcoming
+        else "Aucune session n'est encore programmée."
+    )
+    return {
+        "title": "La campagne reprend",
+        "color": EMBED_COLOR_GREEN,
+        "description": (
+            f"{player_mentions(game)}\nLa pause est terminée. {following}\n\n"
+            f"Retrouvez tous les détails sur [l'annonce QuestMaster]({game_url})."
+        ),
+    }
 
 
 def build_edit_session_embed(game, start=None, old_start=None, **_) -> tuple[dict, str]:

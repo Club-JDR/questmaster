@@ -24,6 +24,8 @@ Dates use the `JJ/MM/AAAA HH:MM` format; durations use `3h` / `2h30` forms.
 | `/ouvrir` | Reopen a closed game to registrations | GM, admins |
 | `/fermer` | Close an open game to registrations | GM, admins |
 | `/publier` | Publish the channel's announcement if it isn't published yet (e.g. after a silent publish, once reopened with `/ouvrir`; pure drafts have no channel and are published from the website) | GM, admins |
+| `/pause [jusquau]` | Pause the channel's campaign: no session reminders, and a message in the channel with a **Reprendre la campagne** button. `jusquau` (`JJ/MM/AAAA`) is the day it resumes by itself, at 9 a.m.; run it again to change that day. One-shots are refused | GM, admins |
+| `/reprendre` | Resume the paused campaign (same as the message's button) | GM, admins |
 | `/badges [membre]` | Show a member's trophies (the caller's by default); works in any channel | anyone |
 | `/mon-agenda` | Show the caller's upcoming sessions (MJ, joueur·euse, spectateur·ice), same data as the website's "Mon agenda" panel; works in any channel | anyone |
 | `/avertir <membre> <raison> [gravite] [article] [lien]` | Record a moderation infraction against a member (same as the admin "Modération" page); nothing is posted publicly and the member is not notified; works in any channel | admins |
@@ -49,6 +51,9 @@ The bot uses Discord's **HTTP Interactions** model — no long-lived gateway pro
 3. Read-only commands (`/info`) are answered inline in the HTTP response. Mutating commands
    return a **deferred acknowledgement** within Discord's 3-second window, run in a background
    thread (with a Flask app context), and deliver the outcome as a follow-up message.
+   The **Reprendre la campagne** button under a pause's message (interaction type 3, `custom_id`
+   `game:resume`) takes the same path and runs `/reprendre`: everyone in the channel sees it,
+   only the GM and the admins may use it.
 4. `DiscordCommandService` (`core/services/discord_command.py`) resolves the invoking user
    (`UserService.get_or_create` + `refresh_roles()`) and the game
    (`GameRepository.get_by_channel`), enforces the same GM/admin/participant rules as the web

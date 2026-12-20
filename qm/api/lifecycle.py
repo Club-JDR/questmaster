@@ -1,6 +1,6 @@
-"""Game lifecycle endpoints: publish, close, reopen, archive, trophy corrections.
+"""Game lifecycle endpoints: publish, close, reopen, pause, archive, trophy corrections.
 
-Thin controllers over ``GameService``: the GM of the game or an admin only
+Thin controllers over ``GameService`` and ``GamePauseService``: the GM of the game or an admin only
 (an admin only for the after-the-fact trophy award/revoke, as in the admin).
 Every response is the updated game with its relationships.
 """
@@ -8,14 +8,16 @@ Every response is the updated game with its relationships.
 from flask import Blueprint, g, jsonify
 
 from core.services.game import GameService
+from core.services.game_pause import GamePauseService
 from qm.api.access import ensure_game_editor
 from qm.api.auth import api_admin_required, api_login_required, load_current_user
 from qm.api.games import game_detail
-from qm.api.schemas import archive_schema, load_json_body, publish_schema
+from qm.api.schemas import archive_schema, load_json_body, pause_schema, publish_schema
 
 lifecycle_bp = Blueprint("api_lifecycle", __name__)
 
 game_service = GameService()
+pause_service = GamePauseService()
 
 
 def _require_game_editor(slug: str):
@@ -126,6 +128,49 @@ def reopen_game(slug):
     """
     _game, user = _require_game_editor(slug)
     game_service.reopen(slug, user_id=user.id)
+    return _game_response(slug)
+
+
+@lifecycle_bp.route("/games/<slug>/pause/", methods=["POST"])
+@api_login_required
+def pause_game(slug):
+    """Pause a campaign, or change the return day of a paused one.
+
+    Body (optional): ``{"until": "2027-01-10"}``, the day it resumes by itself.
+
+    Args:
+        slug: Game slug.
+
+    Returns:
+        The game, HTTP 200.
+
+    Raises:
+        UnauthorizedError: If the caller is neither the GM nor an admin.
+        ValidationError: ``INVALID_STATUS`` for a draft or an archived game,
+            ``NOT_A_CAMPAIGN``, or ``INVALID_PAUSE_DATE`` for a day not to come.
+    """
+    _game, user = _require_game_editor(slug)
+    options = load_json_body(pause_schema, optional=True)
+    pause_service.pause(slug, options["until"], user_id=user.id)
+    return _game_response(slug)
+
+
+@lifecycle_bp.route("/games/<slug>/resume/", methods=["POST"])
+@api_login_required
+def resume_game(slug):
+    """Resume a paused campaign (no-op when it is not paused).
+
+    Args:
+        slug: Game slug.
+
+    Returns:
+        The game, HTTP 200.
+
+    Raises:
+        UnauthorizedError: If the caller is neither the GM nor an admin.
+    """
+    _game, user = _require_game_editor(slug)
+    pause_service.resume(slug, user_id=user.id)
     return _game_response(slug)
 
 

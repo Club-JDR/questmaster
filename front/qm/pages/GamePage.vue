@@ -25,6 +25,7 @@ import { useLiveUpdates } from "@shared/composables/useLiveUpdates";
 import { useOptimistic } from "@shared/composables/useOptimistic";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
+import { formatDate } from "@shared/format";
 
 import AutoRefreshSwitch from "../components/AutoRefreshSwitch.vue";
 import StaleToast from "../components/StaleToast.vue";
@@ -39,6 +40,7 @@ import GameHero from "../components/game/GameHero.vue";
 import GameRoster from "../components/game/GameRoster.vue";
 import GameSessions from "../components/game/GameSessions.vue";
 import MessageDialog from "../components/game/MessageDialog.vue";
+import PauseDialog from "../components/game/PauseDialog.vue";
 import { flashOnNextPage } from "../flash";
 import {
   actionError,
@@ -519,6 +521,24 @@ function setRegistrations(open: boolean): void {
   );
 }
 
+const pauseOpen = ref(false);
+async function pause(until: string | null): Promise<void> {
+  const ok = await act(
+    () => apiSend("post", "/games/{slug}/pause/", params.value, { until }),
+    until ? `Campagne en pause jusqu'au ${formatDate(until, "numeric")}.` : "Campagne en pause.",
+    "Impossible de mettre cette campagne en pause.",
+    { errorIn: dialogError },
+  );
+  if (ok) pauseOpen.value = false;
+}
+function resume(): void {
+  void act(
+    () => apiSend("post", "/games/{slug}/resume/", params.value),
+    "La campagne a repris.",
+    "Impossible de reprendre cette campagne.",
+  );
+}
+
 const archiveOpen = ref(false);
 async function archive(awardTrophies: boolean): Promise<void> {
   const name = game.value?.name ?? "";
@@ -605,7 +625,7 @@ function removeSession(sessionId: number): Promise<boolean> {
   );
 }
 
-const dialogs = { alert: alertOpen, notify: notifyOpen, archive: archiveOpen };
+const dialogs = { alert: alertOpen, notify: notifyOpen, pause: pauseOpen, archive: archiveOpen };
 function show(name: keyof typeof dialogs): void {
   dialogError.value = "";
   dialogs[name].value = true;
@@ -800,6 +820,25 @@ async function carryOver(ids: string[]): Promise<void> {
           <i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> Publier sur Discord
         </button>
       </div>
+      <div v-if="game.paused_at" id="pauseBanner" class="alert alert-info mb-4">
+        <i class="ph ph-pause-circle text-lg" aria-hidden="true"></i>
+        <!-- The buttons go under the text when there is no room beside it. -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span>
+            Campagne en pause<template v-if="game.paused_until">
+              jusqu'au {{ formatDate(game.paused_until) }}</template
+            >.
+          </span>
+          <div v-if="canManage && !editing" class="flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm btn-ghost" :disabled="busy" @click="show('pause')">
+              {{ game.paused_until ? "Changer la date" : "Fixer une date" }}
+            </button>
+            <button type="button" class="btn btn-sm btn-neutral gap-1" :disabled="busy" @click="resume">
+              <i class="ph ph-play" aria-hidden="true"></i> Reprendre
+            </button>
+          </div>
+        </div>
+      </div>
       <div v-if="canManage && !editing && seemsFinished(game)" class="alert alert-warning mb-4">
         <i class="ph ph-flag-checkered text-lg" aria-hidden="true"></i>
         <span>Toutes les sessions sont passées : partie terminée ?</span>
@@ -907,6 +946,8 @@ async function carryOver(ids: string[]): Promise<void> {
             @unfollow="follow(false)"
             @alert="show('alert')"
             @notify="show('notify')"
+            @pause="show('pause')"
+            @resume="resume"
             @archive="show('archive')"
             @retry-setup="retrySetup"
           />
@@ -941,6 +982,13 @@ async function carryOver(ids: string[]): Promise<void> {
           :busy="busy"
           :error="dialogError"
           @submit="notify"
+        />
+        <PauseDialog
+          v-model:open="pauseOpen"
+          :game="game"
+          :busy="busy"
+          :error="dialogError"
+          @submit="pause"
         />
         <ArchiveDialog
           v-model:open="archiveOpen"

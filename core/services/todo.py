@@ -36,6 +36,7 @@ from config.constants import (
     TODO_LOG_ALERTED,
     TODO_LOG_COMMENTED,
     TODO_LOG_CREATED,
+    TODO_LOG_DEPARTED,
     TODO_LOG_DUE_REMOVED,
     TODO_LOG_DUE_SET,
     TODO_LOG_EDITED,
@@ -45,6 +46,7 @@ from config.constants import (
     TODO_LOG_REOPENED,
     TODO_LOG_REPLIED,
     TODO_LOG_REPORTED,
+    TODO_LOG_RETURNED,
     TODO_LOG_STEP_ADDED,
     TODO_LOG_STEP_CHECKED,
     TODO_LOG_STEP_REMOVED,
@@ -64,6 +66,7 @@ from config.constants import (
     TODO_REPLY_MAX_LENGTH,
     TODO_REPORT_STEP,
     TODO_RETENTION_DAYS,
+    TODO_SOURCE_DEPARTURE,
     TODO_SOURCE_MANUAL,
     TODO_SOURCE_MESSAGE,
     TODO_SOURCE_REPORT,
@@ -77,6 +80,7 @@ from config.constants import (
 from core.exceptions import NotFoundError, TodoStateError, ValidationError
 from core.extensions import db
 from core.models import (
+    Game,
     Media,
     Todo,
     TodoLog,
@@ -227,6 +231,21 @@ def report_title(reason: str | None) -> str:
     """
     label = ALERT_REASONS.get(reason or "")
     return f"Signalement : {label}" if label else "Signalement"
+
+
+def _departure_link(user_id: str) -> dict:
+    """The link to a member's games, which also tells whose departure a task is about."""
+    return {"kind": "member_games", "url": f"/admin/users/{user_id}/games"}
+
+
+def _departure_step(game: Game, user_id: str) -> str:
+    """What is to be done of a game whose GM, or a player, left the server."""
+    todo = "archiver, ou trouver un·e MJ" if game.gm_id == user_id else "libérer la place"
+    if game.paused_at:
+        todo += " (en pause)"
+    room = TODO_STEP_MAX_LENGTH - len(todo) - len("«  » : ")
+    name = game.name if len(game.name) <= room else game.name[: room - 1] + "…"
+    return f"« {name} » : {todo}"
 
 
 def todo_status(todo: Todo) -> str:
@@ -580,6 +599,57 @@ class TodoService:
         todo.body = body
         _log(todo, None, TODO_LOG_ALERTED, str(count))
         return self._add(todo)
+
+    def add_departure(self, user_id: str, name: str, games: list[Game]) -> Todo:
+        """Tell the admins that someone with games under way left the server (no commit).
+
+        One open task per person: leaving again after a return is added to its log.
+
+        Args:
+            user_id: Who left.
+            name: Their name.
+            games: The open and closed games they run or play in.
+
+        Returns:
+            The task, its message queued.
+        """
+        todo = self._open_departure(user_id)
+        if todo is None:
+            runs = any(game.gm_id == user_id for game in games)
+            title = f"Départ du serveur ({'MJ' if runs else 'joueur·euse'}) : {name}"
+            left = len(games) - TODO_MAX_STEPS
+            todo = Todo(
+                title=title[:TODO_TITLE_MAX_LENGTH],
+                body=f"Et {left} autre(s) partie(s)." if left > 0 else None,
+                source=TODO_SOURCE_DEPARTURE,
+                links=[_departure_link(user_id)],
+                steps=[
+                    TodoStep(label=_departure_step(game, user_id))
+                    for game in games[:TODO_MAX_STEPS]
+                ],
+            )
+        _log(todo, None, TODO_LOG_DEPARTED)
+        return self._add(todo)
+
+    def add_return(self, user_id: str) -> Todo | None:
+        """Note on the open task of someone's departure that they are back (no commit).
+
+        Args:
+            user_id: Who is back.
+
+        Returns:
+            The task, its message queued; None without one.
+        """
+        todo = self._open_departure(user_id)
+        if todo is None:
+            return None
+        _log(todo, None, TODO_LOG_RETURNED)
+        return self._add(todo)
+
+    def _open_departure(self, user_id: str) -> Todo | None:
+        """The open task of someone's departure, locked until the commit."""
+        link = _departure_link(user_id)
+        return next((todo for todo in self.repo.open_departures() if link in todo.links), None)
 
     def update(self, todo_id: int, actor_id: str, changes: dict) -> Todo:
         """Change an open task's title or deadline.

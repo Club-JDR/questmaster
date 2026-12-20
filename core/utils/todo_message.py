@@ -29,7 +29,10 @@ from config.constants import (
     TODO_BUTTON_TASK,
     TODO_COMMENT_MAX_LENGTH,
     TODO_LOG_COMMENTED,
+    TODO_LOG_DEPARTED,
+    TODO_LOG_RETURNED,
     TODO_REPLY_MAX_LENGTH,
+    TODO_SOURCE_DEPARTURE,
     TODO_SOURCE_MANUAL,
     TODO_SOURCE_MESSAGE,
     TODO_SOURCE_REPORT,
@@ -73,6 +76,7 @@ _SOURCES = {
     TODO_SOURCE_MESSAGE: ("Message Discord", EMBED_COLOR_BLUE),
     TODO_SOURCE_REPORT: ("Signalement", EMBED_COLOR_YELLOW),
     TODO_SOURCE_SYSTEM: ("Alerte QuestMaster", EMBED_COLOR_YELLOW),
+    TODO_SOURCE_DEPARTURE: ("Départ du serveur", EMBED_COLOR_YELLOW),
 }
 
 
@@ -80,6 +84,7 @@ _LINKS = {
     "game": "Voir l'annonce",
     "channel": "Ouvrir le salon",
     "member": "Modérer la personne",
+    "member_games": "Voir ses parties",
     "thanks": "Voir les remerciements",
     "message": "Voir le message",
     "discord_tasks": "Ouvrir les tâches Discord",
@@ -143,6 +148,13 @@ def _state(todo: Todo) -> str:
     return f"Prise par <@{todo.assignee_id}>" if todo.assignee_id else "À prendre"
 
 
+def _presence(todo: Todo) -> str:
+    """For a departure's task: whether the person has come back since."""
+    moves = [e.action for e in todo.logs if e.action in (TODO_LOG_DEPARTED, TODO_LOG_RETURNED)]
+    back = bool(moves) and moves[-1] == TODO_LOG_RETURNED
+    return "↩️ **De retour sur le serveur.**" if back else ""
+
+
 def _comment_line(comment: TodoLog) -> str:
     author = f"<@{comment.user_id}>" if comment.user_id else FORMER_MEMBER_NAME
     text = " ".join((comment.detail or "").split())
@@ -189,6 +201,7 @@ def _embed(todo: Todo) -> dict:
     button = task_button(todo)
     shown_links = [link for link in todo.links if not button or link["url"] != button["url"]]
     blocks = [
+        _presence(todo),
         f"**Date limite :** {_deadline(todo.due_on)}" if todo.due_on else "",
         "\n".join(f"{'☑' if step.done else '☐'} {step.label}" for step in todo.steps),
         f"{_state(todo)} · {source}{author}",

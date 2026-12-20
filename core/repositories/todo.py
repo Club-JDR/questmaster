@@ -9,6 +9,7 @@ from sqlalchemy.orm import joinedload, selectinload
 from config.constants import (
     TODO_DONE,
     TODO_LOG_COMMENTED,
+    TODO_SOURCE_DEPARTURE,
     TODO_SOURCE_REPORT,
     TODO_SOURCE_SYSTEM,
     TODO_UNASSIGNED,
@@ -145,6 +146,20 @@ class TodoRepository(BaseRepository[Todo]):
             .order_by(Todo.id)
             .with_for_update()
             .first()
+        )
+
+    def open_departures(self) -> list[Todo]:
+        """The open tasks about members who left the server, their rows locked until the commit.
+
+        Returns:
+            The tasks, the oldest first.
+        """
+        return (
+            self.session.query(Todo)
+            .filter(Todo.done_at.is_(None), Todo.source == TODO_SOURCE_DEPARTURE)
+            .order_by(Todo.id)
+            .with_for_update()
+            .all()
         )
 
     def finished_before(self, limit: datetime) -> list[Todo]:

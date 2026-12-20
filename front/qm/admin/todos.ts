@@ -34,6 +34,7 @@ export const SOURCES: Record<Todo["source"], { label: string; icon: string }> = 
   message: { label: "Message Discord", icon: "ph-chat-text" },
   report: { label: "Signalement", icon: "ph-warning-octagon" },
   system: { label: "Alerte QuestMaster", icon: "ph-robot" },
+  departure: { label: "Départ du serveur", icon: "ph-sign-out" },
 };
 
 /** The words of a task's links (the same as on Discord). */
@@ -41,6 +42,7 @@ export const LINKS: Record<Todo["links"][number]["kind"], string> = {
   game: "Voir l'annonce",
   channel: "Ouvrir le salon",
   member: "Modérer la personne",
+  member_games: "Voir ses parties",
   thanks: "Voir les remerciements",
   message: "Voir le message",
   discord_tasks: "Ouvrir les tâches Discord",
@@ -117,6 +119,10 @@ export function logText({ action, detail }: TodoLogEntry): string {
       return "a fait un signalement, la tâche est créée";
     case "alerted":
       return `signale ${left} tâche${left > 1 ? "s" : ""} Discord en échec`;
+    case "departed":
+      return "signale que cette personne a quitté le serveur";
+    case "returned":
+      return "signale que cette personne est revenue sur le serveur";
     case "replied":
       return "a répondu au membre";
     case "reply_failed":
@@ -154,7 +160,7 @@ export function logText({ action, detail }: TodoLogEntry): string {
   }
 }
 
-const BY_QUESTMASTER = ["reminded", "alerted", "reply_failed"];
+const BY_QUESTMASTER = ["reminded", "alerted", "departed", "returned", "reply_failed"];
 
 /** Who a log line is about: QuestMaster acts by itself too, an account may be deleted. */
 export function logAuthor(entry: TodoLogEntry): string {
@@ -224,6 +230,7 @@ export function todoSearchSchema(counts: TodoCounts | null): SearchSchema {
           { value: "message", label: "message" },
           { value: "report", label: "signalement" },
           { value: "system", label: "alerte" },
+          { value: "departure", label: "départ" },
         ],
       },
       {

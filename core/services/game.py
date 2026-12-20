@@ -46,6 +46,7 @@ from core.models import Game, GameViewer, User
 from core.repositories.base import Pagination
 from core.repositories.game import GameRepository
 from core.repositories.game_viewer import GameViewerRepository
+from core.services.game_pause import GamePauseService
 from core.services.game_session import GameSessionService, SessionChange
 from core.services.player_preferences import PlayerPreferenceService
 from core.services.rate_limit import (
@@ -208,8 +209,8 @@ class GameService:
         Args:
             page: Page number (1-based).
             per_page: Items per page.
-            filters: Text, statuses, badges awarded, type, public, system, VTT and
-                GM name (see ``GameRepository.paginate_admin``).
+            filters: Text, statuses, badges awarded, type, public, system, VTT,
+                GM name, days without a session and days paused (see ``GameRepository.paginate_admin``).
 
         Returns:
             Pagination result of Game instances ordered by date (newest first).
@@ -1151,6 +1152,7 @@ class GameService:
         # actually been awarded, so a partial failure never lies about what
         # happened.
         game.trophies_awarded = False
+        GamePauseService.clear(game)
         self._enqueue_discord_cleanup(game)
         log_game_event(EVENT_ACTION_ARCHIVE, game.id, "L'annonce a été archivée.", user_id=user_id)
         db.session.commit()

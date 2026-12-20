@@ -8,6 +8,7 @@ import {
   calendarLinks,
   emptySlots,
   nextSessionDefaults,
+  firstReturnDay,
   seemsFinished,
   sessionBadge,
   sessionNudge,
@@ -38,7 +39,15 @@ describe("sessionNudge", () => {
     const game = { status: "closed" as const, length: "3 sessions", sessions: [session("x")] };
     expect(sessionNudge(game)).toBe("1/3 sessions renseignées — pensez à planifier la suite !");
     expect(sessionNudge({ ...game, status: "archived" })).toBeNull();
+    expect(sessionNudge({ ...game, paused_at: "2026-12-19T10:00:00Z" })).toBeNull();
     expect(sessionNudge({ ...game, length: "1 session" })).toBeNull();
+  });
+});
+
+describe("firstReturnDay", () => {
+  it("is tomorrow on the club's clock", () => {
+    expect(firstReturnDay(new Date("2026-12-31T22:59:00Z"))).toBe("2027-01-01");
+    expect(firstReturnDay(new Date("2026-12-31T23:00:00Z"))).toBe("2027-01-02");
   });
 });
 
@@ -53,6 +62,7 @@ describe("seemsFinished", () => {
     expect(seemsFinished({ ...game, length: "10+ sessions" }, now)).toBe(false);
     expect(seemsFinished({ ...game, sessions: [session("2026-12-30T20:00:00Z")] }, now)).toBe(false);
     expect(seemsFinished({ ...game, status: "archived" }, now)).toBe(false);
+    expect(seemsFinished({ ...game, paused_at: "2026-12-19T10:00:00Z" }, now)).toBe(false);
   });
 });
 

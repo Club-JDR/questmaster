@@ -165,6 +165,15 @@ export function messageCommand(name: string, user: { id: string; name: string },
   };
 }
 
+/** A click on a button of the bot's, by its `custom_id`; its token finds its follow-up. */
+export function buttonClick(
+  customId: string,
+  user: { id: string; name: string },
+  channelId: string,
+): { token: string; type: number } & Record<string, unknown> {
+  return { ...slashCommand("", user, {}, channelId), type: 3, data: { component_type: 2, custom_id: customId } };
+}
+
 /** A slash command run by a member, in a channel; its token finds its follow-up. */
 export function slashCommand(
   name: string,

@@ -7,6 +7,7 @@
  * It works on games, members and categories made for it, reset on each seed (`qm/e2e.py`).
  */
 import {
+  buttonClick,
   component,
   discordState,
   drain,
@@ -493,6 +494,28 @@ test.describe("an admin", () => {
     expect((await discordState()).channels.map((channel) => channel.id)).toContain(category!.id);
   });
 
+  test("writes in the channels of the games found", async ({ page }) => {
+    test.slow();
+    const { discordGames, gm } = seed();
+    const { slug } = discordGames.direct;
+    const channel = channelOf(await discordState(), slug);
+    await page.goto(`/admin/games/?q=${slug}`);
+    await loaded(page);
+    await page.getByRole("button", { name: "Écrire dans les salons" }).click();
+    const dialog = page.getByRole("dialog", { name: "Écrire dans les salons" });
+    await expect(dialog.getByRole("button", { name: "Envoyer dans 1 salon" })).toBeEnabled();
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
+      await expectAccessible(page);
+    }
+    await dialog.getByLabel("Message").fill("E2E Cette partie est-elle en cours ?");
+    await dialog.getByRole("button", { name: "Envoyer dans 1 salon" }).click();
+    await expect(page.getByText("Message en cours d'envoi dans 1 salon.")).toBeVisible();
+    const sent = (await drain()).messages.filter((message) => message.channel_id === channel.id).at(-1);
+    expect(sent?.content).toContain("E2E Cette partie est-elle en cours ?");
+    expect(sent?.content).toContain(`<@${gm.id}>`);
+  });
+
   test("sends a message, edits it and deletes it", async ({ page }) => {
     const { posts } = seed().discordChannels;
     const label = "E2E Admin Salon Discord";
@@ -631,6 +654,56 @@ test.describe("slash commands", () => {
       await openGame(page, slug);
       const sessions = page.getByRole("region", { name: "Sessions" });
       await expect(sessions).toContainText("samedi 14/03/2099 20:30 — 22:30 (2h)");
+    });
+
+    test("its GM pauses the campaign and resumes it, from Discord then from the page", async ({ page }) => {
+      test.slow(); // three `flask` commands, six accessibility checks
+      const { discordGames, gm, player } = seed();
+      const { slug } = discordGames.direct;
+      const channel = channelOf(await discordState(), slug);
+
+      const paused = slashCommand("pause", gm, { jusquau: "31/01/2099" }, channel.id);
+      await interact(paused);
+      expect(await followup(paused.token)).toContain("Campagne en pause");
+      let state = await drain();
+      expect(titles(state, channel.id).at(-1)).toBe("Campagne en pause jusqu'au 31/01/2099");
+      const told = state.messages.filter((message) => message.channel_id === channel.id).at(-1);
+      expect(told?.components?.[0]?.components[0]?.label).toBe("Reprendre la campagne");
+
+      await openGame(page, slug);
+      const banner = page.getByText("Campagne en pause jusqu'au 31 janvier 2099.");
+      await expect(banner).toBeVisible();
+      for (const theme of ["dark", "light"]) {
+        await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
+        await expectAccessible(page);
+        await page.getByRole("button", { name: "Changer la date" }).click();
+        const dialog = page.getByRole("dialog", { name: "Modifier la pause" });
+        await expect(dialog.getByLabel("Reprise le")).toHaveValue("2099-01-31");
+        await expectAccessible(page);
+        await dialog.getByRole("button", { name: "Annuler" }).click();
+      }
+
+      const refused = buttonClick("game:resume", player, channel.id);
+      await interact(refused);
+      expect(await followup(refused.token)).toBe("Seul·e le·a MJ de l'annonce peut faire cette opération.");
+      const resumed = buttonClick("game:resume", gm, channel.id);
+      expect((await (await interact(resumed)).json()).type).toBe(5);
+      expect(await followup(resumed.token)).toContain("La campagne reprend");
+      state = await drain();
+      expect(titles(state, channel.id).slice(-2)).toEqual(["Pause terminée", "La campagne reprend"]);
+
+      await openGame(page, slug);
+      await expect(page.getByText(/^\s*Campagne en pause/)).toHaveCount(0); // not the closed dialog's title
+      await page.getByRole("button", { name: "Gérer l'annonce" }).click();
+      await expectAccessible(page);
+      await page.getByRole("button", { name: "Mettre en pause" }).click();
+      const dialog = page.getByRole("dialog", { name: "Mettre la campagne en pause" });
+      await dialog.getByRole("button", { name: "Mettre en pause" }).click();
+      await status(page, "Campagne en pause.");
+      await page.getByRole("button", { name: "Reprendre", exact: true }).click();
+      await status(page, "La campagne a repris.");
+      await expect(page.getByRole("button", { name: "Reprendre", exact: true })).toHaveCount(0);
+      await drain();
     });
   });
 });

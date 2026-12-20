@@ -204,6 +204,10 @@ EVENT_ACTIONS = (
     EVENT_ACTION_ALERT,
 )
 
+# A paused campaign resumes by itself on its return day, from this hour in Paris (its
+# players are mentioned: not at midnight).
+PAUSE_END_HOUR = 9
+
 # Discord
 DISCORD_API_BASE_URL = "https://discord.com/api/v10"
 # The E2E stack's fake Discord (e2e/fake_discord/). Only honored with QM_E2E=1, so a
@@ -264,6 +268,8 @@ CATEGORY_NAME_TEMPLATES = {
 }
 
 # Discord hard cap: characters per message (newlines included).
+# Games an admin may write to at once (BroadcastDialog.vue has the same number).
+GAME_BROADCAST_MAX = 200
 DISCORD_MESSAGE_MAX_LENGTH = 2000
 # A report goes in an embed (4096) that also says who, where and which game.
 ALERT_MESSAGE_MAX_LENGTH = 3500
@@ -291,6 +297,8 @@ DISCORD_BUTTON_STYLE_SECONDARY = 2
 DISCORD_BUTTON_STYLE_SUCCESS = 3
 DISCORD_BUTTON_STYLE_LINK = 5  # Button style: link (opens a URL, no interaction).
 DISCORD_EMBED_DESCRIPTION_MAX = 4096  # Discord cap: characters in an embed's description.
+# ``custom_id`` of the button ending a campaign's pause, under its message.
+DISCORD_RESUME_BUTTON_ID = "game:resume"
 DISCORD_MAX_BUTTONS_PER_ROW = 5  # Discord cap: buttons per action row.
 DISCORD_BUTTON_LABEL_MAX = 80  # Discord cap: characters in a button label.
 DISCORD_EMBED_LIMIT = 10  # Discord cap: embeds per message.
@@ -409,7 +417,14 @@ TODO_SOURCE_MANUAL = "manual"
 TODO_SOURCE_MESSAGE = "message"
 TODO_SOURCE_REPORT = "report"
 TODO_SOURCE_SYSTEM = "system"
-TODO_SOURCES = (TODO_SOURCE_MANUAL, TODO_SOURCE_MESSAGE, TODO_SOURCE_REPORT, TODO_SOURCE_SYSTEM)
+TODO_SOURCE_DEPARTURE = "departure"
+TODO_SOURCES = (
+    TODO_SOURCE_MANUAL,
+    TODO_SOURCE_MESSAGE,
+    TODO_SOURCE_REPORT,
+    TODO_SOURCE_SYSTEM,
+    TODO_SOURCE_DEPARTURE,
+)
 # What a task is going through (derived from its assignee and its end).
 # What a task template recognises: a member's message, or a report, by what it is about
 TODO_ORIGIN_MESSAGE = "message"
@@ -453,6 +468,8 @@ TODO_VIEWS = (TODO_VIEW_OPEN, TODO_UNASSIGNED, TODO_VIEW_MINE, TODO_DONE)
 TODO_LOG_CREATED = "created"
 TODO_LOG_REPORTED = "reported"
 TODO_LOG_ALERTED = "alerted"
+TODO_LOG_DEPARTED = "departed"
+TODO_LOG_RETURNED = "returned"
 TODO_LOG_EDITED = "edited"
 TODO_LOG_TAKEN = "taken"
 TODO_LOG_RELEASED = "released"
@@ -473,6 +490,8 @@ TODO_ACTIONS = (
     TODO_LOG_CREATED,
     TODO_LOG_REPORTED,
     TODO_LOG_ALERTED,
+    TODO_LOG_DEPARTED,
+    TODO_LOG_RETURNED,
     TODO_LOG_EDITED,
     TODO_LOG_TAKEN,
     TODO_LOG_RELEASED,

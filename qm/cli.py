@@ -178,6 +178,24 @@ SLASH_COMMANDS = [
         "type": 1,
     },
     {
+        "name": "pause",
+        "description": "Mettre la campagne en pause, sans rappels (MJ)",
+        "type": 1,
+        "options": [
+            {
+                "name": "jusquau",
+                "description": "Date de reprise (JJ/MM/AAAA) — défaut : jusqu'à /reprendre",
+                "type": 3,
+                "required": False,
+            },
+        ],
+    },
+    {
+        "name": "reprendre",
+        "description": "Reprendre la campagne en pause (MJ)",
+        "type": 1,
+    },
+    {
         "name": "badges",
         "description": "Afficher les badges d'un membre",
         "type": 1,

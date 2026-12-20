@@ -170,7 +170,7 @@ BADGES = (  # (user, badge, quantity): who ranks where on the global leaderboard
 # The GM's sessions (the game page scenarios logged in as the GM).
 GM_SESSIONS = 56
 # The admin's sessions (the admin scenarios).
-ADMIN_SESSIONS = 54
+ADMIN_SESSIONS = 58
 # Prefix of the output line Playwright reads (app logs may share stdout).
 OUTPUT_PREFIX = "E2E_SESSION="
 # Long enough for a CI run; the seed is re-run before each suite anyway.

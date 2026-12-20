@@ -1,18 +1,124 @@
 """Tests for the games administration endpoints (``/admin/games/``, admin only)."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from core.services.game import GameService
 from core.services.permission import PermissionService
 from tests.constants import TEST_REGULAR_USER_ID
-from tests.factories import GameFactory, UserFactory
+from tests.factories import GameFactory, GameSessionFactory, UserFactory
 
 
 @pytest.fixture
 def game(db_session, gm_user, default_system):
     return GameFactory(db_session, gm_id=gm_user.id, system_id=default_system.id, status="draft")
+
+
+class TestDormantGames:
+    """``idle_*`` (no session, not paused) and ``paused_*``, in days."""
+
+    @pytest.fixture
+    def make(self, db_session, gm_user, default_system):
+        now = datetime.now(timezone.utc)
+
+        def _make(age, sessions=(), **overrides):
+            fields = {"status": "closed", "type": "campaign", **overrides}
+            game = GameFactory(
+                db_session,
+                gm_id=gm_user.id,
+                system_id=default_system.id,
+                date=now - timedelta(days=age),
+                **fields,
+            )
+            for days in sessions:
+                end = now - timedelta(days=days)
+                GameSessionFactory(
+                    db_session, game_id=game.id, start=end - timedelta(hours=3), end=end
+                )
+            db_session.expire(game)
+            return game
+
+        return _make
+
+    @staticmethod
+    def _found(admin_api, query, games):
+        client, headers = admin_api
+        response = client.get(f"/api/v1/admin/games/?per_page=100&{query}", headers=headers)
+        assert response.status_code == 200
+        listed = {row["id"] for row in response.get_json()["items"]}
+        return [name for name, game in games.items() if game.id in listed]
+
+    def test_idle_counts_from_the_last_session(self, admin_api, make):
+        games = {
+            "idle": make(200, [150, 90]),
+            "open": make(90, status="open"),
+            "recent": make(200, [90, 10]),
+            "planned": make(200, [90, -5]),
+            "not_begun": make(-5),
+            "archived": make(200, [90], status="archived"),
+            "draft": make(200, status="draft"),
+            "paused": make(200, [90], paused_at=datetime.now(timezone.utc)),
+        }
+        assert self._found(admin_api, "idle_min=61", games) == ["idle", "open"]
+        assert self._found(admin_api, "idle_min=61&idle_max=89", games) == []
+        assert self._found(admin_api, "idle_min=90&idle_max=90", games) == ["idle", "open"]
+
+    def test_paused_counts_from_the_start_of_the_pause(self, admin_api, make):
+        now = datetime.now(timezone.utc)
+        games = {
+            "long": make(300, paused_at=now - timedelta(days=100)),
+            "short": make(300, paused_at=now - timedelta(days=10)),
+            "running": make(300),
+        }
+        assert self._found(admin_api, "paused_min=91", games) == ["long"]
+        assert self._found(admin_api, "paused_max=30", games) == ["short"]
+
+    def test_rows_carry_the_end_of_the_last_session(self, admin_api, make):
+        client, headers = admin_api
+        game, empty = make(50, [40, 20]), make(50)
+        for each, expected in ((game, max(s.end for s in game.sessions)), (empty, None)):
+            url = f"/api/v1/admin/games/?search={each.slug}"
+            row = client.get(url, headers=headers).get_json()["items"][0]
+            last = row["last_session_at"]
+            assert (datetime.fromisoformat(last) if last else None) == expected
+
+    def test_a_number_of_days_is_checked(self, admin_api):
+        client, headers = admin_api
+        response = client.get("/api/v1/admin/games/?idle_min=-3", headers=headers)
+        assert response.status_code == 400
+
+
+class TestBroadcast:
+    URL = "/api/v1/admin/games/broadcast/"
+
+    def test_queues_the_messages(self, admin_api, db_session, game):
+        client, headers = admin_api
+        game.status, game.channel = "open", "1160000000000000000"
+        db_session.flush()
+        body = {"game_ids": [game.id, 0], "message": "Toujours en cours ?"}
+
+        response = client.post(self.URL, json=body, headers=headers)
+
+        assert response.status_code == 200
+        assert response.get_json() == {"queued": 1, "skipped": 1}
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            {"game_ids": [], "message": "x"},
+            {"game_ids": list(range(201)), "message": "x"},
+            {"game_ids": [1], "message": "  "},
+            {"message": "x"},
+        ],
+    )
+    def test_refuses_an_invalid_body(self, admin_api, body):
+        client, headers = admin_api
+        assert client.post(self.URL, json=body, headers=headers).status_code == 400
+
+    def test_is_for_admins(self, api_client, player_headers):
+        body = {"game_ids": [1], "message": "x"}
+        assert api_client.post(self.URL, json=body, headers=player_headers).status_code == 403
 
 
 class TestAdminGames:

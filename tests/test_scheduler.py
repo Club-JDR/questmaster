@@ -27,6 +27,7 @@ from qm.scheduler import (
     refresh_missing_profiles,
     refresh_user_profiles,
     remind_todos,
+    resume_paused_games,
     send_session_reminders,
     start_scheduler,
     sync_membership_payments,
@@ -63,6 +64,7 @@ class TestRefreshUserProfiles:
         """Each sampled active user is fetched with force_refresh=True."""
         mock_service = mock_service_cls.return_value
         mock_service.get_active_user_ids.return_value = [USER_ID]
+        mock_service.get_ids_in_live_games.return_value = []
         mock_service.get_user_profile.return_value = {"name": "Active", "avatar": DEFAULT_AVATAR}
 
         refresh_user_profiles(test_app, batch_size=100)
@@ -75,6 +77,7 @@ class TestRefreshUserProfiles:
         """When get_user_profile returns not_found, the user is marked inactive."""
         mock_service = mock_service_cls.return_value
         mock_service.get_active_user_ids.return_value = [USER_ID]
+        mock_service.get_ids_in_live_games.return_value = []
         mock_service.get_user_profile.return_value = _not_found_profile()
 
         refresh_user_profiles(test_app, batch_size=100)
@@ -88,6 +91,7 @@ class TestRefreshUserProfiles:
         profile = {"name": "NewName", "avatar": "/new/avatar.png", "username": "newname"}
         mock_service = mock_service_cls.return_value
         mock_service.get_active_user_ids.return_value = [USER_ID]
+        mock_service.get_ids_in_live_games.return_value = []
         mock_service.get_user_profile.return_value = profile
 
         refresh_user_profiles(test_app, batch_size=100)
@@ -100,6 +104,7 @@ class TestRefreshUserProfiles:
         """A non-404 fetch error neither persists nor marks the user inactive."""
         mock_service = mock_service_cls.return_value
         mock_service.get_active_user_ids.return_value = [USER_ID]
+        mock_service.get_ids_in_live_games.return_value = []
         mock_service.get_user_profile.return_value = _error_profile()
 
         refresh_user_profiles(test_app, batch_size=100)
@@ -115,6 +120,7 @@ class TestRefreshUserProfiles:
         """With no explicit batch_size, the admin-configured value is used."""
         mock_service = mock_service_cls.return_value
         mock_service.get_active_user_ids.return_value = [USER_ID]
+        mock_service.get_ids_in_live_games.return_value = []
         mock_service.get_user_profile.return_value = {"name": "Active", "avatar": DEFAULT_AVATAR}
         mock_settings_cls.return_value.get_profile_refresh_batch_size.return_value = 5
 
@@ -131,6 +137,24 @@ class TestRefreshUserProfiles:
         refresh_user_profiles(test_app, batch_size=100)
 
         mock_service.get_user_profile.assert_not_called()
+
+    @patch("qm.scheduler.UserService")
+    def test_half_of_a_batch_goes_to_the_games_people_in_turn(self, mock_service_cls, test_app):
+        mock_service = mock_service_cls.return_value
+        playing = ["1", "2", "3", "4", "5"]
+        mock_service.get_active_user_ids.return_value = [*playing, *map(str, range(10, 30))]
+        mock_service.get_ids_in_live_games.return_value = playing
+        mock_service.get_user_profile.return_value = {"name": "A", "avatar": DEFAULT_AVATAR}
+        test_app.extensions["profile_refresh_queue"].last = None
+
+        runs = []
+        for _ in range(2):
+            mock_service.get_user_profile.reset_mock()
+            refresh_user_profiles(test_app, batch_size=6)
+            runs.append([call.args[0] for call in mock_service.get_user_profile.call_args_list])
+
+        assert [run[:3] for run in runs] == [["1", "2", "3"], ["4", "5", "1"]]
+        assert [len(set(run)) for run in runs] == [6, 6]
 
 
 class TestRefreshMissingProfiles:
@@ -374,7 +398,7 @@ class TestStartScheduler:
         assert jobs["drain_discord_outbox"]["executor"] == "outbox"
         assert jobs["deliver_gratitude_letters"]["minutes"] == 5
         assert jobs["drain_discord_outbox"]["seconds"] == OUTBOX_DRAIN_FREQUENCY_SECONDS
-        assert {"prune_discord_tasks", "prune_todos"} <= set(jobs)
+        assert {"prune_discord_tasks", "prune_todos", "resume_paused_games"} <= set(jobs)
         assert jobs["purge_inactive_members"]["hours"] == 24
         assert jobs["refresh_missing_profiles"]["seconds"] == MISSING_PROFILE_REFRESH_SECONDS
         assert jobs["reconcile_game_access"]["hours"] == 24
@@ -464,6 +488,13 @@ SERVICE_JOBS = [
         "Queued 2 todo reminder(s)",
     ),
     (prune_todos, "core.services.todo.TodoService", "prune", 3, "Pruned 3 finished todo(s)"),
+    (
+        resume_paused_games,
+        "core.services.game_pause.GamePauseService",
+        "resume_due",
+        1,
+        "Resumed 1 paused campaign(s)",
+    ),
 ]
 
 
@@ -500,6 +531,7 @@ class TestServiceJobs:
             (deliver_gratitude_letters, "core.services.gratitude.GratitudeService", "deliver_due"),
             (remind_todos, "core.services.todo.TodoService", "remind_due"),
             (prune_todos, "core.services.todo.TodoService", "prune"),
+            (resume_paused_games, "core.services.game_pause.GamePauseService", "resume_due"),
         ],
     )
     def test_nothing_done_logs_nothing(self, test_app, job, service, method):

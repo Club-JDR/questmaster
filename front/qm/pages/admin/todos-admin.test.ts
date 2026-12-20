@@ -117,6 +117,9 @@ describe("the words of a task", () => {
     expect(logText(entry("due_set", "2027-12-21"))).toContain("21 décembre 2027");
     expect(logText(entry("reminded", "late"))).toContain("dépassée");
     expect(logText(entry("alerted", "3"))).toBe("signale 3 tâches Discord en échec");
+    expect(logText(entry("departed"))).toContain("quitté le serveur");
+    expect(logText(entry("returned"))).toContain("revenue sur le serveur");
+    expect(logAuthor({ ...entry("departed"), user: null })).toBe("QuestMaster");
     expect(logAuthor({ ...entry("reply_failed"), user: null })).toBe("QuestMaster");
     expect(logAuthor({ ...entry("reported"), user: null })).toBe("Ancien membre");
   });

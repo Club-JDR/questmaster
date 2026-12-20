@@ -35,7 +35,8 @@ class GameSessionRepository(BaseRepository[GameSession]):
         """Find sessions starting within a window that still need a reminder.
 
         Draft games are excluded since they were never actually published,
-        and archived games are excluded since the game is already over.
+        and archived games are excluded since the game is already over. A paused
+        campaign's sessions wait for it to resume.
 
         Args:
             start: Window start datetime (typically "now"), inclusive.
@@ -54,6 +55,7 @@ class GameSessionRepository(BaseRepository[GameSession]):
                 GameSession.start >= start,
                 GameSession.start <= end,
                 Game.status.notin_([GAME_STATUS_DRAFT, GAME_STATUS_ARCHIVED]),
+                Game.paused_at.is_(None),
             )
             .order_by(GameSession.start)
             .all()

@@ -1,19 +1,20 @@
 """Helpers for building and validating Discord message components (buttons).
 
-Only **link-style** buttons are supported for now: a button with a label and a
-URL that opens the URL when clicked (Discord button style 5). Link buttons need no
-interaction handling, so they work over the plain REST API without a gateway
-connection — unlike action buttons, which would require a Discord interactions
-endpoint.
+Admins' messages only take **link-style** buttons: a label and a URL that opens
+when clicked (Discord button style 5), with no interaction to handle. The one **action**
+button ends a campaign's pause: a click comes back, signed, to ``/discord/interactions``
+with its ``custom_id``.
 """
 
 # Third-party / local imports
 from config.constants import (
     DISCORD_BUTTON_LABEL_MAX,
     DISCORD_BUTTON_STYLE_LINK,
+    DISCORD_BUTTON_STYLE_SUCCESS,
     DISCORD_COMPONENT_ACTION_ROW,
     DISCORD_COMPONENT_BUTTON,
     DISCORD_MAX_BUTTONS_PER_ROW,
+    DISCORD_RESUME_BUTTON_ID,
 )
 from core.exceptions import ValidationError
 
@@ -88,6 +89,27 @@ def build_link_button_rows(buttons: list[dict]) -> list[dict]:
                     "url": button["url"],
                 }
                 for button in buttons
+            ],
+        }
+    ]
+
+
+def build_resume_button_rows() -> list[dict]:
+    """Build the row under a pause's message: the button that resumes the campaign.
+
+    Returns:
+        A Discord ``components`` list with a single action button.
+    """
+    return [
+        {
+            "type": DISCORD_COMPONENT_ACTION_ROW,
+            "components": [
+                {
+                    "type": DISCORD_COMPONENT_BUTTON,
+                    "style": DISCORD_BUTTON_STYLE_SUCCESS,
+                    "label": "Reprendre la campagne",
+                    "custom_id": DISCORD_RESUME_BUTTON_ID,
+                }
             ],
         }
     ]
