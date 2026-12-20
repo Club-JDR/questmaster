@@ -51,15 +51,15 @@ const s = computed(() => (count.value > 1 ? "s" : ""));
     icon-class=""
   >
     <div class="py-4 space-y-3">
-      <div class="alert alert-error text-sm">
+      <div role="note" class="alert alert-warning text-sm">
         <i class="ph ph-warning" aria-hidden="true"></i>
-        <span class="font-bold">Action définitive et irréversible.</span>
+        <span v-if="draft"><strong>Définitif :</strong> le brouillon ne pourra pas être récupéré.</span>
+        <span v-else>
+          <strong>Définitif :</strong> le salon et le rôle de la partie seront supprimés. En cas de doute, utilisez
+          « Signaler ».
+        </span>
       </div>
       <template v-if="!draft">
-        <div class="alert alert-warning text-sm">
-          <i class="ph ph-info" aria-hidden="true"></i>
-          <span>Le salon et le rôle seront supprimés. En cas de doute, utilisez « Signaler ».</span>
-        </div>
         <label
           class="flex items-center gap-3 p-2 rounded-lg"
           :class="noBadges ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-base-200'"

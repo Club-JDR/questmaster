@@ -15,6 +15,7 @@ import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
 import { toParisInput } from "@shared/format";
 
+import { GAME_STATUS_LABELS, GAME_TYPE_LABELS } from "../../admin/adminGames";
 import { canOpen } from "../../admin/sections";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 
@@ -91,9 +92,9 @@ const title = computed(() => {
               </template>
               <template v-else>—</template>
             </td>
-            <td><span class="badge badge-outline badge-sm">{{ game.type }}</span></td>
+            <td><span class="badge badge-outline badge-sm">{{ GAME_TYPE_LABELS[game.type] }}</span></td>
             <td class="whitespace-nowrap text-sm">{{ toParisInput(game.date).replace("T", " ") }}</td>
-            <td><span class="badge badge-sm">{{ game.status }}</span></td>
+            <td><span class="badge badge-sm">{{ GAME_STATUS_LABELS[game.status] }}</span></td>
             <td v-if="canOpen(user, null)" class="text-right">
               <a
                 :href="`/admin/games/${game.id}/edit`"

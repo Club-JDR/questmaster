@@ -12,6 +12,18 @@ type Write = Schemas["AdminGameWrite"];
 // The stored values (config/constants.py), shown as is: this is the raw editor.
 export const GAME_TYPES = ["oneshot", "campaign"] as const;
 export const GAME_STATUSES = ["draft", "open", "closed", "archived"] as const;
+
+/** A game's type and status as the admin lists show them, worded like their search (`statut:complète`). */
+export const GAME_TYPE_LABELS: Record<(typeof GAME_TYPES)[number], string> = {
+  oneshot: "One-shot",
+  campaign: "Campagne",
+};
+export const GAME_STATUS_LABELS: Record<(typeof GAME_STATUSES)[number], string> = {
+  draft: "Brouillon",
+  open: "Ouverte",
+  closed: "Complète",
+  archived: "Archivée",
+};
 export const XP_LEVELS = ["all", "beginners", "seasoned"] as const;
 export const CHARACTERS = ["with_gm", "self", "pregen", "choice"] as const;
 export const FREQUENCIES = ["weekly", "bi-weekly", "monthly", "other"] as const;

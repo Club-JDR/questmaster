@@ -145,6 +145,15 @@ describe("the games list", () => {
     expect(row).toMatch(/12.*2026/);
   });
 
+  it("words a game's type and status as their search does, never the stored value", async () => {
+    listOf({ ...GAME, type: "campaign", status: "closed" });
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/games/");
+    const row = wrapper.get("tbody tr").text();
+    expect(row).toContain("Campagne");
+    expect(row).toContain("Complète");
+    expect(row).not.toMatch(/\b(campaign|closed)\b/);
+  });
+
   describe("a message to the channels", () => {
     const live = (id: number, name: string, over = {}) => ({ ...GAME, id, slug: `g${id}`, name, status: "closed", ...over });
 

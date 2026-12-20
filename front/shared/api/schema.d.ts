@@ -13300,7 +13300,7 @@ export interface components {
             viewers: components["schemas"]["PublicUser"][];
         };
         /**
-         * @description Body of `PATCH /admin/games/{gameId}/`: any subset of the game's columns, written as is (no slug regeneration, no Discord sync). `classification` and `ambience` are the stored shapes; an offset-less `date` is Europe/Paris wall clock.
+         * @description Body of `PATCH /admin/games/{gameId}/`: any subset of the game's columns, written as is (no slug regeneration). Only a new `type` follows on Discord: the game's channel moves to a category of that type and its role takes its color. `classification` and `ambience` are the stored shapes; an offset-less `date` is Europe/Paris wall clock.
          * @example {
          *       "status": "closed",
          *       "channel": "1160000000000000000"

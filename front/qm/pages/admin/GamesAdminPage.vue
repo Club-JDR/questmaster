@@ -21,7 +21,7 @@ import { useResource } from "@shared/composables/useResource";
 import { formatDate, toParisInput } from "@shared/format";
 import type { SearchField, SearchSchema } from "@shared/search/query";
 
-import { TROPHY_ERRORS } from "../../admin/adminGames";
+import { GAME_STATUS_LABELS, GAME_TYPE_LABELS, TROPHY_ERRORS } from "../../admin/adminGames";
 import { ADMIN_PAGE_SIZE, useDeletion, type ActionStatus } from "../../admin/lists";
 import { boundsParams, compactQuery, flagParam, pickedOf, useAdminSearch, valueParam, yesNoField } from "../../admin/search";
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
@@ -200,11 +200,11 @@ function when(game: Row): string {
               }}</RouterLink>
               <template v-else>—</template>
             </td>
-            <td><span class="badge badge-outline badge-sm">{{ game.type }}</span></td>
+            <td><span class="badge badge-outline badge-sm">{{ GAME_TYPE_LABELS[game.type] }}</span></td>
             <td class="whitespace-nowrap text-sm">{{ when(game) }}</td>
             <td class="whitespace-nowrap text-sm">{{ game.last_session_at ? formatDate(game.last_session_at, "short") : "—" }}</td>
             <td>
-              <span class="badge badge-sm">{{ game.status }}</span>
+              <span class="badge badge-sm">{{ GAME_STATUS_LABELS[game.status] }}</span>
               <span v-if="game.paused_at" class="text-xs text-base-content/70 block whitespace-nowrap">
                 en pause depuis le {{ formatDate(game.paused_at, "short") }}
               </span>
