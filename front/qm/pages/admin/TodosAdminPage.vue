@@ -170,6 +170,12 @@ const reopen = (todo: Todo) =>
     () => apiSend("post", "/todos/{todoId}/reopen/", params(todo)),
     `« ${todo.title} » est rouverte, de retour dans le salon des admins.`,
   );
+const giveGmRole = (todo: Todo) =>
+  act(
+    todo,
+    () => apiSend("post", "/todos/{todoId}/gm-role/", params(todo)),
+    `${todo.created_by?.name} reçoit le rôle MJ dans quelques secondes. La tâche est terminée.`,
+  );
 async function tick(todo: Todo, stepId: number, done: boolean, refused: () => void): Promise<void> {
   const saved = await act(
     todo,
@@ -281,6 +287,7 @@ const cardEvents = (todo: Todo) => ({
   onRelease: () => release(todo),
   onFinish: () => finish(todo),
   onReopen: () => reopen(todo),
+  onGiveGmRole: () => giveGmRole(todo),
   onEdit: () => openForm(todo),
   onTick: (stepId: number, done: boolean, refused: () => void) => tick(todo, stepId, done, refused),
   onRemoveStep: (stepId: number) => removeStep(todo, stepId),

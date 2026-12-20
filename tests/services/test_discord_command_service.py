@@ -30,6 +30,12 @@ from core.services.discord_command import (
     MSG_GAME_OPENED_OK,
     MSG_GAME_PUBLISHED,
     MSG_GM_CANNOT_REGISTER,
+    MSG_GM_ROLE_ASKED,
+    MSG_GM_ROLE_BOT,
+    MSG_GM_ROLE_GIVEN,
+    MSG_GM_ROLE_NOT_HERE,
+    MSG_GM_ROLE_REFUSED,
+    MSG_GM_ROLE_REFUSED_FOR,
     MSG_NO_AGENDA,
     MSG_NO_BADGES,
     MSG_NO_INFRACTIONS,
@@ -71,6 +77,7 @@ from core.services.discord_command import (
 from core.services.discord_outbox import DiscordOutboxService
 from core.services.game import GameService
 from core.services.game_session import GameSessionService
+from core.services.setting import SettingsService
 from core.services.user import UserService
 from core.utils.timezone import format_human, to_utc
 from tests.factories import GameFactory, GameSessionFactory, UserFactory
@@ -1272,3 +1279,78 @@ class TestWelcome:
         assert self._run(command_service, ada.id, "18+", bot=True) == MSG_WELCOME_BOT
         assert self._run(command_service, self.HOST_ID, "18+") == MSG_WELCOME_SELF
         assert ada.age_bracket is None
+
+
+class TestGmRole:
+    """``/role-mj``: for oneself, or for a member; the rules are linked when they are set."""
+
+    RULES = "https://club-jdr.fr/regles-mj/"
+
+    @pytest.fixture(autouse=True)
+    def world(self, test_app, monkeypatch):
+        monkeypatch.setitem(test_app.config, "DISCORD_PLAYER_ROLE_ID", "42")
+        monkeypatch.setitem(test_app.config, "DISCORD_GM_ROLE_ID", "43")
+        monkeypatch.setitem(test_app.config, "GM_RULES_URL", self.RULES)
+
+    @staticmethod
+    def _caller(command_service, db_session, *, allowed=False):
+        caller = UserFactory(db_session)
+        caller.is_admin, caller.permissions = False, {"gm_role.grant"} if allowed else set()
+        caller.refresh_roles = Mock()  # keeps these permissions
+        _resolve_as(command_service, caller)
+        return caller
+
+    @staticmethod
+    def _run(command_service, *, roles=("42",), target=None, here=True, bot=False):
+        options = [_opt("membre", target)] if target else []
+        payload = _payload("role-mj", "000000000000000000", options=options)
+        payload["member"]["roles"] = list(roles)
+        if target:
+            payload["data"]["resolved"] = {
+                "users": {target: {"id": target, "username": "ada", "bot": bot}},
+                "members": {target: {"roles": list(roles)}} if here else {},
+            }
+        return command_service._execute(payload)
+
+    def test_for_oneself_as_the_setting_says(self, db_session, command_service):
+        self._caller(command_service, db_session)
+        refused = MSG_GM_ROLE_REFUSED["GM_ROLE_GIVEN_ONLY"]
+        assert self._run(command_service) == refused
+
+        SettingsService().update(operational={"gm_role_mode": "request"})
+        asked = self._run(command_service)
+        assert MSG_GM_ROLE_ASKED in asked and self.RULES in asked
+        assert self._run(command_service) == MSG_GM_ROLE_REFUSED["GM_ROLE_PENDING"]
+
+        SettingsService().update(operational={"gm_role_mode": "self_service"})
+        assert MSG_GM_ROLE_GIVEN in self._run(command_service)
+        assert self._run(command_service, roles=()) == MSG_GM_ROLE_REFUSED["NOT_A_PLAYER"]
+
+    def test_for_a_member(self, test_app, db_session, command_service, monkeypatch):
+        ada = UserFactory(db_session)
+        self._caller(command_service, db_session, allowed=True)
+        given = self._run(command_service, target=ada.id)
+        assert f"<@{ada.id}> reçoit le rôle MJ" in given and self.RULES in given
+
+        monkeypatch.setitem(test_app.config, "GM_RULES_URL", None)
+        assert "règles" not in self._run(command_service, target=ada.id)
+
+    def test_refusals_for_a_member(self, db_session, command_service):
+        ada = UserFactory(db_session)
+        self._caller(command_service, db_session)
+        refused = MSG_GM_ROLE_REFUSED_FOR["GM_ROLE_NOT_GRANTER"]
+        assert self._run(command_service, target=ada.id) == refused
+        # Only the caller's account is looked up: nobody creates someone else's.
+        command_service.users.get_or_create.assert_called_once()
+
+        self._caller(command_service, db_session, allowed=True)
+        assert self._run(command_service, target=ada.id, here=False) == MSG_GM_ROLE_NOT_HERE
+        assert self._run(command_service, target=ada.id, bot=True) == MSG_GM_ROLE_BOT
+        for roles, code in (((), "NOT_A_PLAYER"), (("42", "43"), "ALREADY_GM")):
+            content = self._run(command_service, target=ada.id, roles=roles)
+            assert content == MSG_GM_ROLE_REFUSED_FOR[code]
+
+    def test_naming_oneself_is_asking(self, db_session, command_service):
+        caller = self._caller(command_service, db_session)
+        refused = MSG_GM_ROLE_REFUSED["GM_ROLE_GIVEN_ONLY"]
+        assert self._run(command_service, target=caller.id) == refused

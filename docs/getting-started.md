@@ -47,6 +47,7 @@ POSTS_CHANNEL_ID=""
 ADMIN_CHANNEL_ID=""
 MEMBERS_CHANNEL_ID=""  # where new members are welcomed (no welcome when unset)
 HELPLINE_CHANNEL_ID=""  # the « téléphone rouge », opened to the 15-17 by /accueillir
+GM_RULES_URL=""  # https address of the GMs' rules, linked by /role-mj (no link when unset)
 UNITTEST_CHANNEL_ID=""
 # Memberships (HelloAsso): joining stays closed without the three credentials.
 HELLOASSO_CLIENT_ID=""

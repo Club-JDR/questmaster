@@ -916,6 +916,51 @@ test.describe("the admins' todo", () => {
     expect(posted(state, title)).toEqual([]);
   });
 
+  test("a member asks for the GM role, an admin gives it from the task", async ({ page }) => {
+    test.slow(); // four accessibility checks
+    const { stranger: member } = seed();
+    const roleId = (name: string) => discordState().then((s) => s.roles.find((role) => role.name === name)!.id);
+    const [playerRole, gmRole] = [await roleId("E2E Joueur"), await roleId("E2E MJ")];
+    const ask = async () => {
+      const command = slashCommand("role-mj", member);
+      const who = { ...(command.member as object), roles: [playerRole] };
+      expect((await (await interact({ ...command, member: who })).json()).type).toBe(5);
+      let content: string | undefined;
+      await expect
+        .poll(async () => {
+          content = (await discordState()).followups.find((sent) => sent.token === command.token)?.content;
+          return content;
+        })
+        .toBeDefined();
+      return content;
+    };
+    expect(await ask()).toContain("donné par les admins");
+
+    await page.goto("/admin/settings/");
+    await loaded(page);
+    await page.getByLabel("Comment l'obtenir").selectOption("request");
+    await page.locator("#operational-form").getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Paramètres mis à jour.")).toBeVisible();
+    await accessibleInBothThemes(page);
+
+    expect(await ask()).toContain("transmise aux admins");
+    const title = `Demande le rôle MJ : ${member.name}`;
+    let state = await drain();
+    expect(posted(state, title)[0].components![1].components[0].label).toBe("Donner le rôle");
+    expect(rolesOf(state, member.id)).not.toContain(gmRole);
+
+    await page.goto("/admin/todo/");
+    await loaded(page);
+    const card = page.getByRole("article", { name: title });
+    await expect(card).toContainText("Demande du rôle MJ");
+    await accessibleInBothThemes(page);
+    await card.getByRole("button", { name: "Donner le rôle" }).click();
+    await expect(page.getByText(`${member.name} reçoit le rôle MJ`)).toBeVisible();
+    state = await drain();
+    expect(rolesOf(state, member.id)).toContain(gmRole);
+    expect(posted(state, title)).toEqual([]);
+  });
+
   test("a member's message becomes a task, and is answered once it is finished", async ({ page }) => {
     test.slow(); // four accessibility checks
     const { admin, player, discordChannels } = seed();

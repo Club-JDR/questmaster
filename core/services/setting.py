@@ -14,6 +14,7 @@ import logging
 import re
 import string
 from typing import Any
+from urllib.parse import urlsplit
 
 from flask import current_app, g, has_app_context
 from sqlalchemy.exc import SQLAlchemyError
@@ -28,6 +29,8 @@ from config.constants import (
     DISCORD_ROLE_AUTO_THRESHOLD_DEFAULT,
     GAMES_PER_PAGE,
     GAMES_PER_PAGE_MAX,
+    GM_ROLE_GIVEN,
+    GM_ROLE_MODES,
     INFRACTION_SEVERITY_LABELS,
     MEMBERSHIP_BLOCKING_SEVERITY_DEFAULT,
     MEMBERSHIP_INFRACTION_WINDOW_MONTHS_DEFAULT,
@@ -77,6 +80,9 @@ CATEGORY_NAME_TEMPLATES_KEY = "discord_category_name_templates"
 MEMBERSHIP_BLOCKING_SEVERITY_KEY = "membership_blocking_severity"
 MEMBERSHIP_INFRACTION_WINDOW_KEY = "membership_infraction_window_months"
 
+# Fully DB-managed: how members get the GM role, one of ``GM_ROLE_MODES``.
+GM_ROLE_MODE_KEY = "gm_role_mode"
+
 # Bounded integers of the settings page: stored key and inclusive maximum.
 _BOUNDED_SETTINGS: dict[str, tuple[str, int]] = {
     "dashboard_agenda_limit": (DASHBOARD_AGENDA_LIMIT_KEY, DASHBOARD_LIMIT_MAX),
@@ -98,6 +104,9 @@ _GROUP_SITE = "Site public"
 # Stored as an invite code, whether a code or a link was typed.
 DISCORD_INVITE_KEY = "DISCORD_INVITE"
 
+# An https address: a page, or a Discord channel or message.
+GM_RULES_KEY = "GM_RULES_URL"
+
 # Keys an admin may override from the database, with display metadata for the
 # admin UI. The ``group`` field is only used to organise the settings page.
 OVERRIDABLE_SETTINGS: list[dict[str, str]] = [
@@ -106,6 +115,7 @@ OVERRIDABLE_SETTINGS: list[dict[str, str]] = [
     {"key": "DISCORD_GM_ROLE_ID", "label": "ID du rôle MJ", "group": _GROUP_ROLES},
     {"key": "DISCORD_ADMIN_ROLE_ID", "label": "ID du rôle Admin", "group": _GROUP_ROLES},
     {"key": "DISCORD_PLAYER_ROLE_ID", "label": "ID du rôle Joueur", "group": _GROUP_ROLES},
+    {"key": GM_RULES_KEY, "label": "Lien vers les règles des MJ", "group": _GROUP_ROLES},
     {"key": "POSTS_CHANNEL_ID", "label": "ID du salon des annonces", "group": _GROUP_CHANNELS},
     {"key": "ADMIN_CHANNEL_ID", "label": "ID du salon admin", "group": _GROUP_CHANNELS},
     {
@@ -137,6 +147,15 @@ _DISCORD_ID = re.compile(r"\d{1,32}", re.ASCII)
 
 # Key under which the per-request overrides map is memoised on ``flask.g``.
 _G_CACHE_KEY = "_app_setting_overrides"
+
+
+def _is_https(url: str) -> bool:
+    """Whether a text is an https address, and nothing else."""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    return parts.scheme == "https" and bool(parts.netloc) and not re.search(r"[\s<>]", url)
 
 
 def _is_valid_template(template: str) -> bool:
@@ -243,12 +262,14 @@ class SettingsService:
             The value to store, empty to clear the override.
 
         Raises:
-            ValidationError: If a Discord id is not digits only, or the Discord
-                invite is neither a code nor a link.
+            ValidationError: If a Discord id is not digits only, the GMs' rules have no
+                https address, or the Discord invite is neither a code nor a link.
         """
         cleaned = (value or "").strip()
         if cleaned and key in _DISCORD_ID_KEYS and not _DISCORD_ID.fullmatch(cleaned):
             raise ValidationError("A Discord id is digits only.", field=key)
+        if cleaned and key == GM_RULES_KEY and not _is_https(cleaned):
+            raise ValidationError("The rules need an https address.", field=key)
         if key != DISCORD_INVITE_KEY or not cleaned:
             return cleaned
         code = parse_invite_code(cleaned)
@@ -476,6 +497,10 @@ class SettingsService:
             return ROLE_AUTO_THRESHOLD_KEY, self._clean_threshold(value)
         if name == "membership_blocking_severity":
             return MEMBERSHIP_BLOCKING_SEVERITY_KEY, self._clean_severity(value)
+        if name == "gm_role_mode":
+            if value not in GM_ROLE_MODES:
+                raise ValidationError("Unknown way to get the GM role.", field=name)
+            return GM_ROLE_MODE_KEY, value
         if name not in _BOUNDED_SETTINGS:
             raise ValidationError(f"Unknown setting '{name}'.", field=name)
         key, maximum = _BOUNDED_SETTINGS[name]
@@ -637,6 +662,15 @@ class SettingsService:
         if parsed not in INFRACTION_SEVERITY_LABELS:
             raise ValidationError("Unknown severity.", field="membership_blocking_severity")
         return str(parsed)
+
+    def get_gm_role_mode(self) -> str:
+        """Return how members get the GM role.
+
+        Returns:
+            One of :data:`GM_ROLE_MODES`; from the staff only when unset or invalid.
+        """
+        setting = self.repo.get_by_key(GM_ROLE_MODE_KEY)
+        return setting.value if setting and setting.value in GM_ROLE_MODES else GM_ROLE_GIVEN
 
     def get_membership_blocking_severity(self) -> int:
         """Return the lowest infraction severity that bars a member from joining.

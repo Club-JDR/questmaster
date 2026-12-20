@@ -38,12 +38,13 @@ from core.exceptions import (
     ValidationError,
 )
 from core.models import Game, Infraction, User
-from core.permissions import MEMBER_WELCOME
+from core.permissions import GM_ROLE_GRANT, MEMBER_WELCOME
 from core.services.age_bracket import AgeBracketService
 from core.services.discord import DiscordService
 from core.services.game import AlertDetails, GameService
 from core.services.game_pause import GamePauseService
 from core.services.game_session import GameSessionService, SessionChange
+from core.services.gm_role import GmRoleService
 from core.services.moderation import ModerationService
 from core.services.rate_limit import ALERT_LIMIT, RateLimitService
 from core.services.setting import SettingsService
@@ -157,6 +158,27 @@ MSG_WELCOME_NO_HELPLINE = (
     "⚠️ Le salon « téléphone rouge » n'est pas réglé (Administration › Paramètres) : il ne "
     "lui est pas ouvert. Réglez-le, puis relancez la commande."
 )
+MSG_GM_ROLE_GIVEN = "Vous recevez le rôle MJ dans quelques secondes."
+MSG_GM_ROLE_ASKED = (
+    "Votre demande est transmise aux admins. Si elle est acceptée, le rôle MJ apparaîtra sur "
+    "votre profil Discord."
+)
+MSG_GM_ROLE_BOT = "C'est un bot : le rôle n'a pas été donné."
+MSG_GM_ROLE_NOT_HERE = "Cette personne n'est pas (ou plus) sur le serveur."
+MSG_GM_ROLE_REFUSED = {
+    "NOT_A_PLAYER": "Il faut d'abord le rôle joueur·euse : demandez-le aux admins.",
+    "ALREADY_GM": "Vous avez déjà le rôle MJ.",
+    "GM_ROLE_GIVEN_ONLY": "Le rôle MJ est donné par les admins : demandez-le-leur.",
+    "GM_ROLE_PENDING": "Votre demande est déjà transmise : les admins vont y répondre.",
+}
+MSG_GM_ROLE_REFUSED_FOR = {
+    "GM_ROLE_NOT_GRANTER": (
+        "Seul·es les admins et les personnes qui en ont le droit peuvent donner le rôle MJ. "
+        "Pour vous-même, lancez `/role-mj` sans membre."
+    ),
+    "NOT_A_PLAYER": "Cette personne n'a pas le rôle joueur·euse : donnez-le-lui d'abord.",
+    "ALREADY_GM": "Cette personne a déjà le rôle MJ.",
+}
 
 # Input formats documented in the slash-command option descriptions
 SLASH_DATE_FORMAT = "%d/%m/%Y %H:%M"
@@ -185,7 +207,14 @@ class DiscordCommandService:
     INLINE_COMMANDS = {"info", "badges", "mon-agenda"}
 
     # Commands that also work outside a game channel (game becomes None)
-    CHANNEL_OPTIONAL_COMMANDS = {"signaler", "avertir", "infractions", "todo", "accueillir"}
+    CHANNEL_OPTIONAL_COMMANDS = {
+        "signaler",
+        "avertir",
+        "infractions",
+        "todo",
+        "accueillir",
+        "role-mj",
+    }
 
     # Buttons of the bot's messages, by ``custom_id``: the command each one runs
     BUTTON_COMMANDS = {DISCORD_RESUME_BUTTON_ID: "reprendre"}
@@ -200,6 +229,7 @@ class DiscordCommandService:
         todo_service=None,
         pause_service=None,
         age_service=None,
+        gm_role_service=None,
     ):
         self.games = game_service or GameService()
         self.sessions = session_service or GameSessionService()
@@ -209,6 +239,7 @@ class DiscordCommandService:
         self.todos = todo_service or TodoService()
         self.pauses = pause_service or GamePauseService()
         self.ages = age_service or AgeBracketService()
+        self.gm_roles = gm_role_service or GmRoleService()
         self.rate_limits = RateLimitService()
 
     # -------------------------------------------------------------------------
@@ -316,6 +347,7 @@ class DiscordCommandService:
             "infractions": self._handle_infractions,
             "todo": self._handle_todo,
             "accueillir": self._handle_welcome,
+            "role-mj": self._handle_gm_role,
         }
         data = payload.get("data", {})
         name = data.get("name") or self.BUTTON_COMMANDS.get(data.get("custom_id"))
@@ -758,20 +790,13 @@ class DiscordCommandService:
         """
         if not user.has_permission(MEMBER_WELCOME):
             return MSG_NOT_A_HOST
-        target_id = str(self._option(payload, "membre") or "")
-        resolved = payload["data"].get("resolved") or {}
-        # A pasted id may be anyone's: only the server's members are in there.
-        if target_id not in (resolved.get("members") or {}):
+        target_id, member, account = self._named_member(payload)
+        if member is None:
             return MSG_WELCOME_NOT_HERE
-        account = (resolved.get("users") or {}).get(target_id) or {}
         if account.get("bot"):
             return MSG_WELCOME_BOT
         bracket = self._option(payload, "tranche")
-        self.users.get_or_create(
-            target_id,
-            name=account.get("global_name") or account.get("username") or USER_PLACEHOLDER_NAME,
-            username=account.get("username"),
-        )
+        self._ensure_account(target_id, account)
         try:
             self.ages.welcome(target_id, bracket, user.id)
         except UnauthorizedError:
@@ -795,6 +820,48 @@ class DiscordCommandService:
             )
         lines.append(MSG_WELCOME_NOTHING_POSTED)
         return "\n".join(lines)
+
+    def _handle_gm_role(self, game: Game | None, user: User, payload: dict) -> str:
+        """``/role-mj [membre]`` — ask for the GM role, or give it to a member, in any channel.
+
+        Args:
+            game: Unused (kept for the shared handler signature).
+            user: Invoking user (permissions refreshed).
+            payload: The interaction payload from Discord.
+
+        Returns:
+            French reply text for the ephemeral follow-up, with the GMs' rules once the role
+            is given or asked for.
+        """
+        target_id, member, account = self._named_member(payload)
+        if target_id in ("", user.id):
+            roles = (payload.get("member") or {}).get("roles") or []
+            try:
+                given = self.gm_roles.ask(user, roles)
+            except UnauthorizedError as exc:
+                return MSG_GM_ROLE_REFUSED[exc.code]
+            return self._with_gm_rules(MSG_GM_ROLE_GIVEN if given else MSG_GM_ROLE_ASKED)
+        if not user.has_permission(GM_ROLE_GRANT):  # before their account is created
+            return MSG_GM_ROLE_REFUSED_FOR["GM_ROLE_NOT_GRANTER"]
+        if member is None:
+            return MSG_GM_ROLE_NOT_HERE
+        if account.get("bot"):
+            return MSG_GM_ROLE_BOT
+        self._ensure_account(target_id, account)
+        try:
+            self.gm_roles.give(target_id, member.get("roles") or [], user)
+        except UnauthorizedError as exc:
+            return MSG_GM_ROLE_REFUSED_FOR[exc.code]
+        return self._with_gm_rules(
+            f"<@{target_id}> reçoit le rôle MJ dans quelques secondes. Rien n'a été posté : "
+            "à vous de le lui dire."
+        )
+
+    @staticmethod
+    def _with_gm_rules(reply: str) -> str:
+        """A reply, followed by the link to the GMs' rules when it is set."""
+        url = SettingsService().get("GM_RULES_URL")
+        return f"{reply}\nLes règles des MJ : {url}" if url else reply
 
     @staticmethod
     def _parse_day(raw: str | None) -> date | None:
@@ -864,6 +931,30 @@ class DiscordCommandService:
         self.users.record_activity(user, commit=True)
         user.refresh_roles()
         return user
+
+    def _named_member(self, payload: dict) -> tuple[str, dict | None, dict]:
+        """The ``membre`` option, with what Discord says of them.
+
+        Args:
+            payload: The interaction payload from Discord.
+
+        Returns:
+            Their id (empty without the option), themselves as a member of the server with
+            their current roles (None: they are not one, a pasted id may be anyone's) and
+            their Discord account.
+        """
+        target_id = str(self._option(payload, "membre") or "")
+        resolved = payload["data"].get("resolved") or {}
+        member = (resolved.get("members") or {}).get(target_id)
+        return target_id, member, (resolved.get("users") or {}).get(target_id) or {}
+
+    def _ensure_account(self, user_id: str, account: dict) -> None:
+        """Create a member's QuestMaster account if needed, from their Discord one."""
+        self.users.get_or_create(
+            user_id,
+            name=account.get("global_name") or account.get("username") or USER_PLACEHOLDER_NAME,
+            username=account.get("username"),
+        )
 
     def _resolve_target_member(self, payload: dict) -> User:
         """Get-or-create the user targeted by a ``membre`` command option.

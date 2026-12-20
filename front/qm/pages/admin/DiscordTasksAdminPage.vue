@@ -68,6 +68,7 @@ const TASK_TYPE_LABELS: Record<string, string> = {
   welcome_member: "Bienvenue à un·e adhérent·e",
   revoke_membership_role: "Retrait du rôle d'adhérent·e",
   sync_member_access: "Accès Discord d'un membre",
+  give_gm_role: "Attribution du rôle MJ",
   announce_membership_season: "Annonce de la saison d'adhésion",
   announce_gratitude_delivery: "Annonce des lettres de gratitude",
   sync_todo_message: "Message d'une tâche des admins",

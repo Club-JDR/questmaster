@@ -409,6 +409,13 @@ EXPERIENCE_LABELS = {
 # statistics: it would point at someone.
 MEMBER_STATS_MIN = 5
 
+# How members get the GM role (core/services/gm_role.py): from the staff only, by asking
+# for it (a task of the admins), or by themselves, at once.
+GM_ROLE_GIVEN = "given"
+GM_ROLE_REQUEST = "request"
+GM_ROLE_SELF_SERVICE = "self_service"
+GM_ROLE_MODES = (GM_ROLE_GIVEN, GM_ROLE_REQUEST, GM_ROLE_SELF_SERVICE)
+
 # Member profiles and their kudos (a table-mate's thumbs-up, maybe with a message).
 KUDOS_MESSAGE_MAX_LENGTH = 2000
 KUDOS_REPORT_MAX_LENGTH = 1000
@@ -458,6 +465,7 @@ TODO_SOURCE_SYSTEM = "system"
 TODO_SOURCE_DEPARTURE = "departure"
 TODO_SOURCE_AGE = "age"
 TODO_SOURCE_AGE_REQUEST = "age_request"
+TODO_SOURCE_GM_ROLE = "gm_role"
 TODO_SOURCES = (
     TODO_SOURCE_MANUAL,
     TODO_SOURCE_MESSAGE,
@@ -466,6 +474,7 @@ TODO_SOURCES = (
     TODO_SOURCE_DEPARTURE,
     TODO_SOURCE_AGE,
     TODO_SOURCE_AGE_REQUEST,
+    TODO_SOURCE_GM_ROLE,
 )
 # What a task is going through (derived from its assignee and its end).
 # What a task template recognises: a member's message, or a report, by what it is about
@@ -528,6 +537,7 @@ TODO_LOG_REMINDED = "reminded"
 TODO_LOG_REPLIED = "replied"
 TODO_LOG_SYSTEM_CREATED = "system_created"
 TODO_LOG_REPLY_FAILED = "reply_failed"
+TODO_LOG_GM_ROLE_GIVEN = "gm_role_given"
 TODO_ACTIONS = (
     TODO_LOG_CREATED,
     TODO_LOG_REPORTED,
@@ -550,6 +560,7 @@ TODO_ACTIONS = (
     TODO_LOG_REPLIED,
     TODO_LOG_REPLY_FAILED,
     TODO_LOG_SYSTEM_CREATED,
+    TODO_LOG_GM_ROLE_GIVEN,
 )
 # Reminders go out once a day, at this hour in Paris: this many days before the deadline,
 # then once past it; without a deadline, after this many days with no change, again and again.

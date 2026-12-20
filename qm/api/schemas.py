@@ -711,6 +711,7 @@ class OperationalSettingsSchema(Schema):
     profile_refresh_batch_size = fields.Integer()
     membership_blocking_severity = fields.Integer()
     membership_infraction_window_months = fields.Integer()
+    gm_role_mode = fields.String()
 
 
 class SettingsSchema(Schema):

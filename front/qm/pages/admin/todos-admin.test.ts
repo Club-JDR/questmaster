@@ -47,6 +47,7 @@ const TASK: Todo = {
   button: null,
   asked_system: null,
   can_reply: false,
+  asks_gm_role: false,
   status: "unassigned",
   due_on: "2099-01-15",
   created_at: "2027-12-05T21:30:00+00:00",
@@ -344,6 +345,19 @@ describe("the admins' todo", () => {
     const report = wrapper.get('[data-todo="8"]');
     expect(report.findAll(`a[href="${member.url}"]`).map((link) => link.text())).toEqual(["Sanctionner"]);
     expect(wrapper.get('[data-todo="9"] a[href="https://exemple.org/"]').text()).toBe("Charte");
+  });
+
+  it("gives the GM role a member asks for", async () => {
+    const asking: Todo = { ...TASK, source: "gm_role", steps: [], asks_gm_role: true };
+    serve([asking, { ...TASK, id: 8 }]);
+    const wrapper = await mountPage();
+    expect(wrapper.findAll("button").filter((each) => each.text() === "Donner le rôle")).toHaveLength(1);
+
+    await click(wrapper, "Donner le rôle");
+
+    expect(apiSend).toHaveBeenCalledWith("post", "/todos/{todoId}/gm-role/", { todoId: 7 });
+    expect(wrapper.text()).toContain("Bob reçoit le rôle MJ");
+    expect(logText(entry("gm_role_given"))).toBe("a donné le rôle MJ");
   });
 
   it("unfolds the task a Discord message links to, shown apart when not listed", async () => {

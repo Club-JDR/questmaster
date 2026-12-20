@@ -33,6 +33,7 @@ from config.constants import (
     DISCORD_CHANNEL_TYPE_TEXT,
     E2E_DISCORD_URL,
     EVENT_ACTION_CREATE,
+    GM_ROLE_GIVEN,
 )
 from core.extensions import cache, db
 from core.models import (
@@ -368,7 +369,7 @@ def _make_discord_games(system: System) -> dict[str, dict]:
 
 
 def _fake_discord_world() -> dict:
-    """Members, channels and player role of the fake Discord server, as it starts."""
+    """Members, channels, player and GM roles of the fake Discord server, as it starts."""
     settings = SettingsService()
     player, gm, admin = (
         settings.get(f"DISCORD_{role}_ROLE_ID") for role in ("PLAYER", "GM", "ADMIN")
@@ -392,8 +393,13 @@ def _fake_discord_world() -> dict:
     return {
         "members": [{**member, "roles": roles} for member, roles in members],
         "channels": categories + channels,
-        "roles": [{"id": player, "name": "E2E Joueur"}],
+        "roles": [{"id": player, "name": "E2E Joueur"}, {"id": gm, "name": "E2E MJ"}],
     }
+
+
+def _reset_gm_role_mode() -> None:
+    """The GM role given by the admins only, as by default."""
+    SettingsService().update(operational={"gm_role_mode": GM_ROLE_GIVEN})
 
 
 def _reset_fake_discord() -> None:
@@ -730,6 +736,7 @@ def _reset_data() -> tuple[SpecialEvent, System, DiscordTask, dict, list]:
     _ensure_user(ADMIN)
     _reset_volunteer()
     _reset_member()
+    _reset_gm_role_mode()
     db.session.flush()
     _ensure_badges()
     event, system = _ensure_event_game()

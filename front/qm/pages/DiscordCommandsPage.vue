@@ -25,7 +25,7 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
       <i class="ph ph-info" aria-hidden="true"></i>
       <span
         >Les commandes doivent être lancées <strong>dans le salon de la partie</strong> concernée
-        (sauf <code>/badges</code>, <code>/signaler</code>, <code>/mon-agenda</code> et les
+        (sauf <code>/badges</code>, <code>/signaler</code>, <code>/mon-agenda</code>, <code>/role-mj</code> et les
         commandes d'administration, utilisables partout). Les dates s'écrivent au format
         <code>JJ/MM/AAAA HH:MM</code> (ex. <code>31/12/2026 20:30</code>) et les durées sous la
         forme <code>3h</code> ou <code>2h30</code>.</span
@@ -86,6 +86,19 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
         Fonctionne dans n'importe quel salon. Liste vos sessions à venir — MJ, joueur·euse et
         spectateur·ice (parties suivies) confondues, mêmes données que le panneau « Mon agenda » du
         site.
+      </DiscordCommand>
+
+      <DiscordCommand
+        name="role-mj"
+        args="[membre]"
+        summary="Demande le rôle MJ, nécessaire pour proposer des parties."
+        audience="player"
+        scope="anywhere"
+        :examples="['/role-mj', '/role-mj membre: @Loulou']"
+      >
+        Il faut déjà avoir le rôle joueur·euse. Selon le réglage du club, vous recevez le rôle tout de suite, les
+        admins reçoivent votre demande, ou le bot vous invite à leur écrire. Avec un membre, la commande lui donne
+        le rôle : c'est réservé aux admins et aux personnes qui ont le droit « Donner le rôle MJ ».
       </DiscordCommand>
     </section>
 

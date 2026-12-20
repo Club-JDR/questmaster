@@ -28,6 +28,7 @@ const emit = defineEmits<{
   release: [];
   finish: [];
   reopen: [];
+  giveGmRole: [];
   edit: [];
   /** `refused` puts the box back. */
   tick: [stepId: number, done: boolean, refused: () => void];
@@ -109,6 +110,11 @@ function tick(stepId: number, event: Event): void {
       <p v-if="todo.button">
         <RouterLink v-if="todo.button.url.startsWith('/')" :to="todo.button.url" class="btn btn-sm">{{ todo.button.label }}</RouterLink>
         <a v-else :href="todo.button.url" class="btn btn-sm">{{ todo.button.label }}</a>
+      </p>
+      <p v-if="todo.asks_gm_role">
+        <button type="button" class="btn btn-sm" :aria-describedby="`${id}-title`" :disabled="busy" @click="emit('giveGmRole')">
+          Donner le rôle
+        </button>
       </p>
       <p v-if="lastComment && !unfolded && !done" class="text-sm break-words">
         <i class="ph ph-chat-circle" aria-hidden="true"></i>

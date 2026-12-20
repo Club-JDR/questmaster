@@ -409,6 +409,38 @@ def _sync_member_access(discord: DiscordService, payload: dict) -> None:
     logger.info(f"Discord access of user {user.id} up to date")
 
 
+#: Task type giving a member the GM role.
+GIVE_GM_ROLE_TASK = "give_gm_role"
+
+
+def _give_gm_role(discord: DiscordService, payload: dict) -> None:
+    """Give a member the GM role, unless they left the server or lost the player role meanwhile.
+
+    The roles are read live, not from the cache: a request may wait days for an admin's
+    « Donner le rôle », and the GM role always needs the player role.
+    """
+    from core.services.setting import SettingsService
+
+    user_id = payload["user_id"]
+    settings = SettingsService()
+    role_id = settings.get("DISCORD_GM_ROLE_ID")
+    if not role_id:
+        raise LookupError("No GM role is configured")
+    try:
+        roles = discord.get_user(user_id).get("roles") or []
+        if settings.get("DISCORD_PLAYER_ROLE_ID") not in roles:
+            logger.warning(f"User {user_id} no longer has the player role; no GM role given")
+            return
+        discord.add_role_to_user(user_id, role_id)
+    except DiscordAPIError as e:
+        if not e.member_gone:
+            raise
+        logger.info(f"User {user_id} left the server; no GM role to give")
+        return
+    cache.delete(f"user_roles_{user_id}")  # they may post a game at once
+    logger.info(f"GM role added to user {user_id}")
+
+
 def _revoke_membership_role(discord: DiscordService, payload: dict) -> None:
     """Take a season's members role back from a membership no longer active."""
     membership = db.session.get(Membership, payload["membership_id"])
@@ -768,6 +800,7 @@ TASK_REGISTRY: dict[str, Callable[..., None]] = {
     "grant_membership_role": _grant_membership_role,
     "welcome_member": _welcome_member,
     "sync_member_access": _sync_member_access,
+    GIVE_GM_ROLE_TASK: _give_gm_role,
     "revoke_membership_role": _revoke_membership_role,
     "announce_membership_season": _announce_membership_season,
     GRATITUDE_DELIVERY_TASK: _announce_gratitude_delivery,

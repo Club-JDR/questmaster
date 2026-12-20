@@ -15,7 +15,7 @@ describe("DiscordCommandsPage", () => {
     ]);
     const names = (index: number) =>
       sections[index]!.findAll("[data-command]").map((row) => row.attributes("data-command"));
-    expect(names(0)).toEqual(["info", "signaler", "badges", "mon-agenda"]);
+    expect(names(0)).toEqual(["info", "signaler", "badges", "mon-agenda", "role-mj"]);
     expect(names(2)).toEqual(["avertir", "infractions", "todo", "accueillir", "Ajouter à la todo"]);
   });
 

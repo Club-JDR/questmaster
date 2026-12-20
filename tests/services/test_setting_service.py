@@ -75,6 +75,25 @@ class TestSettingsService:
         # Empty value was not stored.
         assert db_session.get(AppSetting, "DISCORD_PLAYER_ROLE_ID") is None
 
+    def test_the_gms_rules_have_an_https_address(self, db_session):
+        service = SettingsService()
+        service.set("GM_RULES_URL", " https://discord.com/channels/1/2 ")
+        assert service.get("GM_RULES_URL") == "https://discord.com/channels/1/2"
+        for value in ("http://a.fr", "club-jdr.fr/mj", "https://", "https://a.fr x", "#mj"):
+            with pytest.raises(ValidationError) as error:
+                service.set("GM_RULES_URL", value)
+            assert error.value.field == "GM_RULES_URL"
+
+    def test_how_to_get_the_gm_role(self, db_session):
+        """From the staff only unless set; an unknown way is refused."""
+        service = SettingsService()
+        assert service.get_gm_role_mode() == "given"
+        service.update(operational={"gm_role_mode": "request"})
+        assert service.get_gm_role_mode() == "request"
+        with pytest.raises(ValidationError) as error:
+            service.update(operational={"gm_role_mode": "free"})
+        assert error.value.field == "gm_role_mode"
+
     def test_discord_invite_is_stored_as_a_code(self, db_session):
         """A pasted invite link is reduced to its code."""
         service = SettingsService()
