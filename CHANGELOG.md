@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.1.0](https://github.com/Club-JDR/questmaster/compare/v2.0.2...v2.1.0) (2026-12-20)
+
+
+### Features
+
+* **admin:** the admins' todo, mirrored on Discord, with templates for common requests ([#268](https://github.com/Club-JDR/questmaster/issues/268)) ([e6d678e](https://github.com/Club-JDR/questmaster/commit/e6d678e95254462ced777b4a20ecba686d50ec88))
+* **games:** optional candidate limit on games with selection, closing registrations once reached ([d2868e9](https://github.com/Club-JDR/questmaster/commit/d2868e9aae5a64e98f29b132ce346f8bff40b6ca))
+* **games:** pause a campaign, and follow up the forgotten ones in the admin ([#269](https://github.com/Club-JDR/questmaster/issues/269)) ([a64666e](https://github.com/Club-JDR/questmaster/commit/a64666e9151c7f8b7f825fa18c9bbaf39f7531b2))
+* **site:** donation link and association text on the public site, set in the admin settings ([549ada6](https://github.com/Club-JDR/questmaster/commit/549ada669eb98371ebc772285b91bf812252149f))
+* **site:** the home page's texts are edited in the admin, with a preview (Site &gt; Accueil) ([4fb488c](https://github.com/Club-JDR/questmaster/commit/4fb488cb81d11c8aadd3209b1979f27030ac65cd))
+
+
+### Bug Fixes
+
+* **front:** the game search spells every filter out; ready-made searches replace the query, the rest are filters that add up ([#262](https://github.com/Club-JDR/questmaster/issues/262)) ([80abcab](https://github.com/Club-JDR/questmaster/commit/80abcab87d62a3855c842214c99366ae9f3f9ccc))
+* **kudos:** a kudos message takes up to 2000 characters, a gratitude letter up to 5000 ([#260](https://github.com/Club-JDR/questmaster/issues/260)) ([7bf96d2](https://github.com/Club-JDR/questmaster/commit/7bf96d2c13d64584421f1169ca8645235a2ab4c2))
+* **site:** Sonar findings on the home page editor (nested ternary, static notice, rendered-link exclusion follows its code) ([8005bf7](https://github.com/Club-JDR/questmaster/commit/8005bf7a0fb641c8a05bbf0dff9de625ad4fb9cf))
+
 ## [2.0.2](https://github.com/Club-JDR/questmaster/compare/v2.0.1...v2.0.2) (2026-12-13)
 
 
