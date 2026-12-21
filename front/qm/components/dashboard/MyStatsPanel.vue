@@ -12,10 +12,11 @@ import { RouterLink, useRoute } from "vue-router";
 
 import type { Schemas } from "@shared/api/client";
 import ModalDialog from "@shared/components/ModalDialog.vue";
+import ViewSwitch from "@shared/components/ViewSwitch.vue";
 
 import { memberPath } from "../../members";
 import { PERIODS, type Period } from "../../periods";
-import { C_BLUE, C_GREEN, RYTHME_CAPTIONS, type Basis } from "../stats/charts";
+import { BASES, C_BLUE, C_GREEN, RYTHME_CAPTIONS, type Basis } from "../stats/charts";
 import RankedList from "../stats/RankedList.vue";
 import StatsDonut from "../stats/StatsDonut.vue";
 import StatsRythme from "../stats/StatsRythme.vue";
@@ -36,11 +37,6 @@ const props = withDefaults(
 const route = useRoute();
 const heading = computed(() => (props.owner ? "Statistiques" : "Mes statistiques"));
 const scope = computed(() => (props.owner ? "son activité" : "votre activité"));
-
-const BASES: { key: Basis; label: string }[] = [
-  { key: "parties", label: "Par annonce" },
-  { key: "sessions", label: "Par session" },
-];
 
 const basis = ref<Basis>("parties");
 const people = ref<"gms" | "players">("gms");
@@ -63,9 +59,9 @@ const tiles = computed(() => [
   { icon: "ph-calendar-check", value: props.stats.sessions_count, label: "Sessions" },
 ]);
 
-function periodLink(key: Period) {
-  return { query: { ...route.query, period: key } };
-}
+const periodLinks = computed(() =>
+  PERIODS.map((p) => ({ ...p, to: { query: { ...route.query, period: p.key } } })),
+);
 
 const dialog = computed(() =>
   people.value === "gms"
@@ -97,19 +93,9 @@ function showPeople(which: "gms" | "players"): void {
     >
       <i class="ph ph-chart-pie-slice" aria-hidden="true"></i> {{ heading }}
     </h2>
-    <nav class="flex justify-center mb-1" aria-label="Période des statistiques">
-      <div class="join">
-        <RouterLink
-          v-for="p in PERIODS"
-          :key="p.key"
-          :to="periodLink(p.key)"
-          class="join-item btn btn-xs"
-          :class="{ 'btn-primary': p.key === period }"
-          :aria-current="p.key === period ? 'page' : undefined"
-          >{{ p.label }}</RouterLink
-        >
-      </div>
-    </nav>
+    <div class="flex justify-center mb-1">
+      <ViewSwitch :model-value="period" label="Période des statistiques" :items="periodLinks" compact />
+    </div>
     <p class="text-center text-xs text-base-content/70 mb-2">
       Sur l'ensemble de {{ scope }}, {{ stats.period.description }}
     </p>
@@ -133,19 +119,7 @@ function showPeople(which: "gms" | "players"): void {
       </div>
 
       <div class="flex justify-center">
-        <div class="join" role="group" aria-label="Base de calcul des ratios">
-          <button
-            v-for="option in BASES"
-            :key="option.key"
-            type="button"
-            class="join-item btn btn-xs"
-            :class="{ 'btn-primary btn-active': basis === option.key }"
-            :aria-pressed="basis === option.key"
-            @click="basis = option.key"
-          >
-            {{ option.label }}
-          </button>
-        </div>
+        <ViewSwitch v-model="basis" label="Base de calcul des ratios" :items="BASES" compact />
       </div>
 
       <div class="grid grid-cols-2 gap-2">

@@ -12,6 +12,7 @@ import LoadStatus from "@shared/components/LoadStatus.vue";
 
 import { FROST_SURFACES, loadDesignTokens, percent, ratio, type DesignTokens, type ThemeTokens } from "../../admin/brand";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
+import CharteComponents from "../../components/admin/CharteComponents.vue";
 
 const state = ref<"loading" | "ready">("loading");
 const tokens = ref<DesignTokens | null>(null);
@@ -26,6 +27,7 @@ const SECTIONS = [
   ["typographie", "Typographie"],
   ["themes", "Thèmes"],
   ["surfaces", "Surfaces givrées"],
+  ["composants", "Composants"],
   ["contrastes", "Contrastes"],
   ["logos", "Logos"],
 ] as const;
@@ -345,6 +347,8 @@ function frostPair(theme: ThemeTokens, fg: string, surface: string) {
         </ul>
       </div>
     </section>
+
+    <CharteComponents />
 
     <section id="contrastes" class="mb-10" aria-labelledby="contrastes-title">
       <h2 id="contrastes-title" class="text-xl font-bold mb-1">Contrastes</h2>

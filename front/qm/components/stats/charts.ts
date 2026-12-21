@@ -25,6 +25,12 @@ export const RYTHME_CAPTIONS: Record<string, string> = {
 /** Basis of the ratios and activity bars: per game ("parties") or per session. */
 export type Basis = "parties" | "sessions";
 
+/** The bases offered by the statistics' view switch. */
+export const BASES: { key: Basis; label: string }[] = [
+  { key: "parties", label: "Par annonce" },
+  { key: "sessions", label: "Par session" },
+];
+
 /**
  * A `conic-gradient` of consecutive slices.
  *

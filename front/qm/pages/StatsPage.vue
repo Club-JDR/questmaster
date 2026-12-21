@@ -9,9 +9,11 @@ import { useRoute } from "vue-router";
 
 import { apiGet, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import ViewSwitch from "@shared/components/ViewSwitch.vue";
 import { useResource } from "@shared/composables/useResource";
 
 import {
+  BASES,
   C_BLUE,
   C_GREEN,
   RESTRICTION_COLORS,
@@ -42,6 +44,7 @@ const stats = useResource(() => apiGet("/stats/", {}, { period: period.value }),
 watch(period, () => void stats.load(), { immediate: true });
 
 const basis = ref<Basis>("parties");
+const periodLinks = PERIODS.map((p) => ({ ...p, to: { query: { period: p.key } } }));
 const topType = ref<(typeof TOP_TYPES)[number]["key"]>("all");
 
 const overview = computed(() => stats.data.value?.overview ?? null);
@@ -129,19 +132,9 @@ const gameLists = computed(() => {
     <i class="ph ph-chart-line" aria-hidden="true"></i> Statistiques
   </h1>
 
-  <nav class="flex justify-center mb-2" aria-label="Période des statistiques">
-    <div class="join">
-      <RouterLink
-        v-for="p in PERIODS"
-        :key="p.key"
-        :to="{ query: { period: p.key } }"
-        class="join-item btn btn-sm"
-        :class="{ 'btn-primary': p.key === period }"
-        :aria-current="p.key === period ? 'page' : undefined"
-        >{{ p.label }}</RouterLink
-      >
-    </div>
-  </nav>
+  <div class="flex justify-center mb-2">
+    <ViewSwitch :model-value="period" label="Période des statistiques" :items="periodLinks" />
+  </div>
 
   <p class="text-center text-sm mb-3">
     <RouterLink to="/stats/reseau/" class="link"
@@ -176,22 +169,7 @@ const gameLists = computed(() => {
     <div v-else class="mb-6"></div>
 
     <div class="flex justify-center mb-4">
-      <div class="join" role="group" aria-label="Base de calcul des ratios">
-        <button
-          v-for="option in [
-            { key: 'parties', label: 'Par annonce' },
-            { key: 'sessions', label: 'Par session' },
-          ] as const"
-          :key="option.key"
-          type="button"
-          class="join-item btn btn-sm"
-          :class="{ 'btn-primary btn-active': basis === option.key }"
-          :aria-pressed="basis === option.key"
-          @click="basis = option.key"
-        >
-          {{ option.label }}
-        </button>
-      </div>
+      <ViewSwitch v-model="basis" label="Base de calcul des ratios" :items="BASES" />
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">

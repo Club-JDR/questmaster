@@ -233,9 +233,9 @@ describe("DashboardPage", () => {
 
     const role = () => wrapper.get("[role='img'][aria-label^='MJ']").attributes("aria-label");
     expect(role()).toBe("MJ 33%, Joueur 67%");
-    const bySession = wrapper.findAll("button").find((b) => b.text() === "Par session")!;
-    await bySession.trigger("click");
-    expect(bySession.attributes("aria-pressed")).toBe("true");
+    const bySession = wrapper.get<HTMLInputElement>("fieldset input[value='sessions']");
+    await bySession.setValue();
+    expect(bySession.element.checked).toBe(true);
     expect(role()).toBe("MJ 30%, Joueur 70%");
   });
 
