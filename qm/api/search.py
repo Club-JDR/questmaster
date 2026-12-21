@@ -49,6 +49,10 @@ def _quick_search_json(result: QuickSearchResult) -> dict:
             {"id": trophy.id, "name": trophy.name, "icon": trophy.icon}
             for trophy in result.trophies
         ],
+        "help": [
+            {"slug": article.slug, "title": article.title, "category": article.category}
+            for article in result.help
+        ],
     }
 
 

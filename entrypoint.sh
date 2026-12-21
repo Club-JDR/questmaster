@@ -3,6 +3,7 @@ set -e
 export FLASK_APP=wsgi_qm:create_app
 flask db upgrade
 flask seed-trophies
+flask sync-help-guide
 # GUNICORN_MAX_REQUESTS: requests before a worker is recycled (0 = never; the
 # E2E stack sets 0, a recycle mid-suite stalls requests past the test timeouts).
 # The wide jitter spreads the workers' restarts apart. No --preload: create_app()

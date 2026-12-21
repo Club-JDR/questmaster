@@ -3,6 +3,8 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
+from core.models import HelpArticle
+from core.services.help import article_search_texts
 from core.services.quick_search import QuickSearchService
 from tests.factories import (
     GameFactory,
@@ -85,3 +87,28 @@ class TestQuickSearchService:
 
         assert drafter not in result.gms
         assert nobody not in result.gms
+
+    def test_help_articles_come_from_the_help_search(self, db_session):
+        term = _term()
+        published = HelpArticle(
+            slug=f"aide-{term.lower()}",
+            source="faq",
+            title=f"Que faire de {term} ?",
+            summary="S",
+            category="C",
+            published=True,
+        )
+        draft = HelpArticle(
+            slug=f"brouillon-{term.lower()}",
+            source="faq",
+            title=f"Brouillon {term}",
+            summary="S",
+            category="C",
+            published=False,
+        )
+        for article in (published, draft):
+            article_search_texts(article)
+            db_session.add(article)
+        db_session.flush()
+
+        assert [a.id for a in QuickSearchService().search(term, None).help] == [published.id]

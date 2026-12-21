@@ -47,6 +47,7 @@ MEMBERSHIP_VIEW = "membership.view"
 MEMBERSHIP_MANAGE = "membership.manage"
 MEMBER_WELCOME = "member.welcome"
 GM_ROLE_GRANT = "gm_role.grant"
+HELP_MANAGE = "help.manage"
 
 PERMISSIONS: list[Permission] = [
     Permission(USERS_VIEW, "Consulter les utilisateurs", "admin.list_users"),
@@ -73,6 +74,7 @@ PERMISSIONS: list[Permission] = [
         MEMBER_WELCOME, "Accueillir les membres (rôle joueur, tranche d'âge)", "admin.list_users"
     ),
     Permission(GM_ROLE_GRANT, "Donner le rôle MJ", "admin.list_users"),
+    Permission(HELP_MANAGE, "Gérer l'aide (FAQ, réglages de la recherche)", "admin.list_help"),
 ]
 
 PERMISSION_KEYS: frozenset[str] = frozenset(p.key for p in PERMISSIONS)

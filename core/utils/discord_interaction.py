@@ -16,12 +16,15 @@ _MODAL = 9
 _EPHEMERAL = 64
 
 
-def private_answer(message: str, components: list[dict] | None = None) -> dict:
+def private_answer(
+    message: str, components: list[dict] | None = None, embeds: list[dict] | None = None
+) -> dict:
     """A message only the person who acted sees.
 
     Args:
         message: Its text.
         components: Its buttons, if any.
+        embeds: Its embeds, if any.
 
     Returns:
         The interaction response.
@@ -29,6 +32,8 @@ def private_answer(message: str, components: list[dict] | None = None) -> dict:
     data: dict = {"content": message, "flags": _EPHEMERAL}
     if components:
         data["components"] = components
+    if embeds:
+        data["embeds"] = embeds
     return {"type": _CHANNEL_MESSAGE, "data": data}
 
 

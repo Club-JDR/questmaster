@@ -13,7 +13,9 @@ from qm import create_app
 
 # Authenticated by something else than a Bearer token (Discord, the refresh cookie, a signature),
 # or trusting nothing it is sent (HelloAsso's webhook only names a checkout, re-read through its API).
+# The help centre is public: « Cette réponse vous a-t-elle aidé ? » counts anyone, limited by address.
 PUBLIC_WRITES = {
+    "/api/v1/help/x/feedback/",
     "/api/v1/auth/refresh/",
     "/api/v1/auth/logout/",
     "/api/v1/auth/view-as/stop/",

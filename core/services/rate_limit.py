@@ -53,6 +53,10 @@ PAYMENT_LIMIT = RateLimit("payment", 10, timedelta(minutes=10))
 #: HelloAsso notifications, per client address: the webhook is public and each call
 #: reads HelloAsso back, where HelloAsso itself sends a few a day.
 PAYMENT_WEBHOOK_LIMIT = RateLimit("payment-webhook", 60, timedelta(minutes=1))
+#: Answers to « Cette réponse vous a-t-elle aidé ? », per client address (public).
+HELP_FEEDBACK_LIMIT = RateLimit("help-feedback", 20, timedelta(minutes=10))
+#: Unanswered help searches recorded, per client address (public): beyond, not recorded.
+HELP_UNANSWERED_LIMIT = RateLimit("help-unanswered", 30, timedelta(minutes=10))
 
 
 class RateLimitService:

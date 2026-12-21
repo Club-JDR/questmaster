@@ -132,6 +132,12 @@
           ]
         },
         {
+          "label": "Aide",
+          "icon": "ph-lifebuoy",
+          "href": "/admin/aide/",
+          "permission": "help.manage"
+        },
+        {
           "label": "Médiathèque",
           "icon": "ph-images",
           "href": "/admin/media/",

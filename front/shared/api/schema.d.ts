@@ -9591,6 +9591,579 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/help/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The help centre
+         * @description Public. Every published article (the FAQ's drafts left out), and those put forward.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The articles */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HelpIndex"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/help/search/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the help centre
+         * @description Public. French full text on the texts without accents, any word matching, the title and other wordings weighing most, the club's synonyms added. Under 2 characters, nothing. With `record=1` (the help centre's search, once typing stopped), a question nothing answers is kept for the admins, without who asked it.
+         */
+        get: {
+            parameters: {
+                query: {
+                    q: string;
+                    record?: "1";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The articles found, best first (10 at most) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HelpSearchHit"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/help/{slug}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        /** A published article of the help centre */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The article */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HelpArticle"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/help/{slug}/feedback/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer « Cette réponse vous a-t-elle aidé ? »
+         * @description Public, without a name; 20 answers per 10 minutes per client address.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        helpful: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Counted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["BadRequest"];
+                404: components["responses"]["NotFound"];
+                429: components["responses"]["RateLimited"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/help-articles/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every article of the help centre, drafts included (`help.manage`) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The articles, FAQ first, by position */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HelpArticleAdmin"][];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /**
+         * Write an article of the FAQ (`help.manage`)
+         * @description At the FAQ's end. 400 `VALIDATION_ERROR` with `details.field` (`title`, `summary`, `category` required; `link_path` a QuestMaster path; `related` known slugs, 6 at most), or `SLUG_TAKEN`. A published article shown on Discord brings the FAQ channel up to date. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["HelpArticleInput"];
+                };
+            };
+            responses: {
+                /** @description The article */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HelpArticleAdmin"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/help-articles/order/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put the FAQ's articles in a new order (`help.manage`)
+         * @description Every FAQ article's id, once each (else 400). The Discord channel follows it.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        ids: number[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Every article, in the new order */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HelpArticleAdmin"][];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/help-articles/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** An article of the help centre (`help.manage`) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The article */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HelpArticleAdmin"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Delete an article of the FAQ (`help.manage`)
+         * @description A guide article is removed with its file (400 `HELP_GUIDE_READ_ONLY`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Change an article (`help.manage`)
+         * @description Any field of an FAQ article (refusals as for `POST /help-articles/`); only `extra_wordings` and `featured` of a guide article, its text sent being refused with 400 `HELP_GUIDE_READ_ONLY`.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["HelpArticleInput"];
+                };
+            };
+            responses: {
+                /** @description The article */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HelpArticleAdmin"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        trace?: never;
+    };
+    "/help-settings/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The search settings shared by every article (`help.manage`) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The settings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HelpSettings"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        /**
+         * Replace the club's synonyms (`help.manage`)
+         * @description Applies at once. 400 when longer than 4,000 characters.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["HelpSettings"];
+                };
+            };
+            responses: {
+                /** @description The settings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HelpSettings"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/help-settings/try/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Try a question (`help.manage`)
+         * @description What the search finds, drafts included, with each article's rank. Nothing is recorded.
+         */
+        get: {
+            parameters: {
+                query: {
+                    q: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The articles found, best first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HelpTryHit"][];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/help-unanswered/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The questions the search found nothing for (`help.manage`)
+         * @description Without who asked them; forgotten 180 days after they were last asked.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The most asked first (100 at most) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HelpUnanswered"][];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/help-unanswered/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a question from the list, once dealt with (`help.manage`) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -12737,7 +13310,14 @@ export interface components {
          *         }
          *       ],
          *       "events": [],
-         *       "trophies": []
+         *       "trophies": [],
+         *       "help": [
+         *         {
+         *           "slug": "trouver-une-partie",
+         *           "title": "Comment trouver une partie ?",
+         *           "category": "Trouver une partie"
+         *         }
+         *       ]
          *     }
          */
         QuickSearch: {
@@ -12771,6 +13351,12 @@ export interface components {
                 id: number;
                 name: string;
                 icon: string | null;
+            }[];
+            /** @description Published articles of the help centre answering the term (3 at most) */
+            help: {
+                slug: string;
+                title: string;
+                category: string;
             }[];
         };
         /**
@@ -13323,6 +13909,214 @@ export interface components {
             button_url?: string | null;
             /** @default true */
             enabled: boolean;
+        };
+        /**
+         * @description An article of the help centre in a list. `source`: `faq` (written by the admins) or `guide` (QuestMaster's user guide). The audience sorts and labels, it hides nothing.
+         * @example {
+         *       "slug": "s-inscrire-a-une-partie",
+         *       "source": "guide",
+         *       "title": "Comment s'inscrire à une partie ?",
+         *       "summary_html": "<p>Avec le bouton <strong>S'inscrire</strong> de sa fiche.</p>",
+         *       "category": "Jouer",
+         *       "audience": "player",
+         *       "link_path": "/annonces/"
+         *     }
+         */
+        HelpArticleSummary: {
+            slug: string;
+            /** @enum {string} */
+            source: "faq" | "guide";
+            /** @description The question it answers */
+            title: string;
+            /** @description The short answer, rendered from Markdown */
+            summary_html: string;
+            category: string;
+            /** @enum {string} */
+            audience: "all" | "player" | "gm";
+            /** @description The QuestMaster page where it is done */
+            link_path: string | null;
+        };
+        /**
+         * @example {
+         *       "articles": [],
+         *       "featured": [
+         *         "s-inscrire-a-une-partie"
+         *       ]
+         *     }
+         */
+        HelpIndex: {
+            /** @description Every published article, FAQ first, by position */
+            articles: components["schemas"]["HelpArticleSummary"][];
+            /** @description Slugs of the articles put forward when nothing is typed */
+            featured: string[];
+        };
+        /**
+         * @example {
+         *       "slug": "s-inscrire-a-une-partie",
+         *       "source": "guide",
+         *       "title": "Comment s'inscrire à une partie ?",
+         *       "summary_html": "<p>Avec le bouton <strong>S'inscrire</strong>.</p>",
+         *       "category": "Jouer",
+         *       "audience": "player",
+         *       "link_path": "/annonces/",
+         *       "rank": 0.6079
+         *     }
+         */
+        HelpSearchHit: components["schemas"]["HelpArticleSummary"] & {
+            /** @description How well it matches (higher is better) */
+            rank: number;
+        };
+        /**
+         * @example {
+         *       "id": 3,
+         *       "published": false,
+         *       "slug": "joueur-absent",
+         *       "source": "faq",
+         *       "title": "Un joueur ne vient pas, que faire ?",
+         *       "summary_html": "<p>Écrivez-lui d'abord.</p>",
+         *       "category": "Mener une partie",
+         *       "audience": "gm",
+         *       "link_path": null,
+         *       "rank": 0.9
+         *     }
+         */
+        HelpTryHit: components["schemas"]["HelpSearchHit"] & {
+            id: number;
+            published: boolean;
+        };
+        /**
+         * @example {
+         *       "slug": "s-inscrire-a-une-partie",
+         *       "source": "guide",
+         *       "title": "Comment s'inscrire à une partie ?",
+         *       "summary_html": "<p>Avec le bouton <strong>S'inscrire</strong>.</p>",
+         *       "category": "Jouer",
+         *       "audience": "player",
+         *       "link_path": "/annonces/",
+         *       "body_html": "<p>Lisez l'annonce avant.</p>",
+         *       "updated_at": "2026-12-20T21:00:00+00:00",
+         *       "related": []
+         *     }
+         */
+        HelpArticle: components["schemas"]["HelpArticleSummary"] & {
+            /** @description The detail, rendered from Markdown (a channel's mention links to Discord) */
+            body_html: string;
+            /** Format: date-time */
+            updated_at: string;
+            related: components["schemas"]["HelpArticleSummary"][];
+        };
+        /**
+         * @description An article whole, for `help.manage`. A guide article's texts come from its file: only `extra_wordings` and `featured` change here.
+         * @example {
+         *       "id": 3,
+         *       "slug": "joueur-absent",
+         *       "source": "faq",
+         *       "title": "Un joueur ne vient pas, que faire ?",
+         *       "summary": "Écrivez-lui d'abord.",
+         *       "body_md": "Sans réponse, `/signaler`.",
+         *       "category": "Mener une partie",
+         *       "audience": "gm",
+         *       "link_path": null,
+         *       "related": [],
+         *       "wordings": [
+         *         "lapin",
+         *         "no-show"
+         *       ],
+         *       "extra_wordings": [],
+         *       "featured": false,
+         *       "position": 4,
+         *       "published": true,
+         *       "discord": true,
+         *       "helpful": 3,
+         *       "unhelpful": 1,
+         *       "updated_at": "2026-12-20T21:00:00+00:00"
+         *     }
+         */
+        HelpArticleAdmin: {
+            id: number;
+            slug: string;
+            /** @enum {string} */
+            source: "faq" | "guide";
+            title: string;
+            /** @description The short answer (Markdown), shown in the Discord channel */
+            summary: string;
+            /** @description The detail (Markdown), behind « Réponse » on Discord */
+            body_md: string;
+            category: string;
+            /** @enum {string} */
+            audience: "all" | "player" | "gm";
+            link_path: string | null;
+            related: string[];
+            /** @description Other wordings of the question (a guide article's come from its file) */
+            wordings: string[];
+            /** @description Those the admins add, kept by a deploy */
+            extra_wordings: string[];
+            featured: boolean;
+            position: number;
+            published: boolean;
+            /** @description Shown in the Discord FAQ channel (FAQ only) */
+            discord: boolean;
+            /** @description « Oui » answers to « Cette réponse vous a-t-elle aidé ? » */
+            helpful: number;
+            unhelpful: number;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /**
+         * @description An FAQ article's fields (a `PATCH` sends those that change). `slug` empty: made from the title. For a guide article, only `extra_wordings` and `featured`.
+         * @example {
+         *       "title": "Un joueur ne vient pas, que faire ?",
+         *       "summary": "Écrivez-lui d'abord.",
+         *       "category": "Mener une partie",
+         *       "audience": "gm",
+         *       "published": true,
+         *       "discord": true
+         *     }
+         */
+        HelpArticleInput: {
+            slug?: string | null;
+            title?: string;
+            summary?: string;
+            body_md?: string | null;
+            category?: string;
+            /** @enum {string} */
+            audience?: "all" | "player" | "gm";
+            link_path?: string | null;
+            related?: string[];
+            wordings?: string[];
+            extra_wordings?: string[];
+            featured?: boolean;
+            published?: boolean;
+            discord?: boolean;
+        };
+        /**
+         * @example {
+         *       "synonyms": "MJ, meneur, meneuse\nOS, one-shot"
+         *     }
+         */
+        HelpSettings: {
+            /** @description The club's synonyms, one group per line, commas between */
+            synonyms: string;
+        };
+        /**
+         * @description A question the search found nothing for, without who asked it
+         * @example {
+         *       "id": 1,
+         *       "query": "ou est le pub",
+         *       "example": "Où est le Pub ?",
+         *       "count": 4,
+         *       "last_at": "2026-12-20T21:00:00+00:00"
+         *     }
+         */
+        HelpUnanswered: {
+            id: number;
+            /** @description Its words, without accents nor case */
+            query: string;
+            /** @description The last wording typed */
+            example: string;
+            count: number;
+            /** Format: date-time */
+            last_at: string;
         };
         /**
          * @description A template of a common request (see `TodoTemplateInput`)

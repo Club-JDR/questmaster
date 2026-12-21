@@ -20,7 +20,7 @@ const user = (overrides: Partial<Schemas["User"]> = {}): Schemas["User"] => ({
 });
 
 const HALLOWEEN = { id: 7, name: "Halloween", emoji: "🎃", color: 0xff8000, active: true };
-const NO_HITS: Schemas["QuickSearch"] = { games: [], gms: [], members: [], systems: [], events: [], trophies: [] };
+const NO_HITS: Schemas["QuickSearch"] = { games: [], gms: [], members: [], systems: [], events: [], trophies: [], help: [] };
 
 function context(overrides: Partial<PaletteContext> = {}): PaletteContext {
   const viewer = overrides.user ?? null;
@@ -83,9 +83,10 @@ describe("the quick search, a word", () => {
     systems: [{ id: 4, name: "Alien" }],
     events: [{ id: 3, name: "Nuit Alien", emoji: null, color: null, active: false }],
     trophies: [{ id: 5, name: "Alien vaincu", icon: null }],
+    help: [{ slug: "jouer-alien", title: "Comment jouer à Alien ?", category: "Jouer" }],
   };
 
-  it("searches the list, then names games, events, systems, GMs, members and badges", () => {
+  it("searches the list, then names games, events, systems, GMs, members, badges and help", () => {
     const items = paletteItems("alien", context({ hits, caret: 5 }));
 
     expect(items[0]).toMatchObject({ label: "Chercher « alien » dans les annonces", action: { to: "/annonces/?name=alien" } });
@@ -97,8 +98,10 @@ describe("the quick search, a word", () => {
         "/annonces/?gm=Alien+Fan",
         "/membres/12/",
         "/badges/classement/",
+        "/aide/jouer-alien/",
       ]),
     );
+    expect(items.find((item) => item.group === "Aide")).toMatchObject({ label: "Comment jouer à Alien ?", sub: "Jouer" });
     expect(items.find((item) => item.label === "Station Hadley")).toMatchObject({ hint: "Complète", sub: "Alien · MJ Alex" });
   });
 

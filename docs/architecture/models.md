@@ -43,6 +43,9 @@ Models define:
 | `TodoRecap` | How many tasks an admin finished in a month, by origin: what stays of the tasks deleted after 12 months |
 | `Decision` | A vote of the admins on Discord: subject, what is decided, end, outcome, and its message |
 | `DecisionVote` | An admin's vote (for, against, abstain), one each per decision |
+| `HelpArticle` | An article of the help centre: from the FAQ (the admins') or the guide (`qm/help/`), its texts, audience, other wordings (the guide's and the admins'), related articles, order, published, sent to Discord, what the search reads, the « helped » counts |
+| `HelpUnansweredSearch` | A search that found nothing: the question as compared, an example, how often, when last |
+| `HelpDiscordMessage` | A message the bot keeps in the FAQ channel, by position, with a digest of what it shows |
 | `MembershipTier` | What joining costs for a season: label, price, text (Markdown), internal-rules link, open or closed, the season's Discord role |
 | `Membership` | A member's membership of a season: status (pending, active, expired, cancelled, refunded), payer identity, when the rules were accepted, activation and end |
 | `Payment` | One payment of a membership: a HelloAsso checkout (checkout intent and order ids) or a manual entry (cash, cheque, transfer), amount, donation, state |

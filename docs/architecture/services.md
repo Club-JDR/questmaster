@@ -63,12 +63,16 @@ These modules are imported by their path (`from core.services.rate_limit import 
 | `player_preferences` | `PlayerPreferenceService` | A member's player preferences (systems as player interests, ambiences, VTTs, availability windows) and the games list's "fits me" filter they make (`fit_filter`) |
 | `profile_facts` | `ProfileFactsService` | What members say of themselves, optional and private unless shown: gender, experience of tabletop RPGs; the club's counts |
 | `profile` | `ProfileService` | A member's profile for the other members: interests, current games, badges, how many kudos, statistics and network, and what the viewer shares with them; composes the services that own each part |
-| `quick_search` | `QuickSearchService` | The header's quick search: one term against games, GMs, members (logged in only), systems, events and badges |
+| `quick_search` | `QuickSearchService` | The header's quick search: one term against games, GMs, members (logged in only), systems, events, badges and help articles |
 | `rate_limit` | `RateLimitService` | Fixed-window limits counted in Redis, shared by every worker (auth endpoints, alerts, GM notifications, Discord setup retries); without Redis nothing is limited |
 | `redirect_hits` | `RedirectHitService` | Counts each served redirection in Redis (`record`, best effort) and adds the counts to `Redirect.hits` (`flush`, scheduler) |
 | `saved_search` | `SavedSearchService` | A member's named, ordered searches of the games list (stored on the user) |
 | `scheduler_heartbeat` | `SchedulerHeartbeatService` | The scheduler's heartbeat in Redis: each outbox drain `beat()`s, the API reads `health()` (`/health/scheduler/`: `ok`, `stale` after 2 minutes, `missing`, `error`) |
 | `decision` | `DecisionService` | The admins' votes: ask, vote, close or cancel (their author), close those whose end has come (`close_due`) or that every admin voted on (`close_complete`), list |
+| `help` | `HelpService` | The help centre: read, search (for `/aide/`, the quick search and `/aide`), unanswered searches and « helped » counts (rate-limited), the FAQ's articles (write, order, delete), the search settings; the FAQ channel's sync is queued in the outbox |
+| `help_guide` | `HelpGuideService` | The guide's files (`qm/help/`): check them, copy them to the table (`flask sync-help-guide`) |
+| `help_discord` | — | `sync_help_faq`, the outbox task keeping the FAQ channel's messages |
+| `help_interaction` | `HelpInteractionService` | `/aide` and the FAQ channel's « Réponse » buttons, answered inline |
 | `post_template` | `PostTemplateService` | The site's article templates: edit, fill for a month, draft the monthly news |
 | `post_announcement` | `PostAnnouncementService` | An article's announcement on Discord: its channel, and those now due |
 | `decision_interaction` | `DecisionInteractionService` | `/decision`, its form and its message's buttons (admin role checked on each), answered inline |

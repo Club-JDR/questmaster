@@ -3469,7 +3469,7 @@ components:
 
     QuickSearch:
       type: object
-      required: [games, gms, members, systems, events, trophies]
+      required: [games, gms, members, systems, events, trophies, help]
       properties:
         games:
           type: array
@@ -3548,6 +3548,19 @@ components:
               icon:
                 type: string
                 nullable: true
+        help:
+          type: array
+          description: Published articles of the help centre answering the term (3 at most)
+          items:
+            type: object
+            required: [slug, title, category]
+            properties:
+              slug:
+                type: string
+              title:
+                type: string
+              category:
+                type: string
       example:
         games:
           - slug: station-hadley-par-alex
@@ -3561,6 +3574,7 @@ components:
         systems: [{id: 4, name: Alien}]
         events: []
         trophies: []
+        help: [{slug: trouver-une-partie, title: "Comment trouver une partie ?", category: Trouver une partie}]
 
     Preferences:
       type: object
@@ -4322,6 +4336,317 @@ components:
         button_label: Créer le système
         button_url: "/admin/systems/new?tache={tache}"
         enabled: true
+
+    HelpArticleSummary:
+      type: object
+      description: >-
+        An article of the help centre in a list. `source`: `faq` (written by the admins) or `guide`
+        (QuestMaster's user guide). The audience sorts and labels, it hides nothing.
+      required: [slug, source, title, summary_html, category, audience, link_path]
+      properties:
+        slug:
+          type: string
+        source:
+          type: string
+          enum: [faq, guide]
+        title:
+          type: string
+          description: The question it answers
+        summary_html:
+          type: string
+          description: The short answer, rendered from Markdown
+        category:
+          type: string
+        audience:
+          type: string
+          enum: [all, player, gm]
+        link_path:
+          type: [string, "null"]
+          description: The QuestMaster page where it is done
+      example:
+        slug: s-inscrire-a-une-partie
+        source: guide
+        title: Comment s'inscrire à une partie ?
+        summary_html: "<p>Avec le bouton <strong>S'inscrire</strong> de sa fiche.</p>"
+        category: Jouer
+        audience: player
+        link_path: /annonces/
+
+    HelpIndex:
+      type: object
+      required: [articles, featured]
+      properties:
+        articles:
+          type: array
+          description: Every published article, FAQ first, by position
+          items:
+            $ref: "#/components/schemas/HelpArticleSummary"
+        featured:
+          type: array
+          description: Slugs of the articles put forward when nothing is typed
+          items:
+            type: string
+      example:
+        articles: []
+        featured: [s-inscrire-a-une-partie]
+
+    HelpSearchHit:
+      allOf:
+        - $ref: "#/components/schemas/HelpArticleSummary"
+        - type: object
+          required: [rank]
+          properties:
+            rank:
+              type: number
+              description: How well it matches (higher is better)
+      example:
+        slug: s-inscrire-a-une-partie
+        source: guide
+        title: Comment s'inscrire à une partie ?
+        summary_html: "<p>Avec le bouton <strong>S'inscrire</strong>.</p>"
+        category: Jouer
+        audience: player
+        link_path: /annonces/
+        rank: 0.6079
+
+    HelpTryHit:
+      allOf:
+        - $ref: "#/components/schemas/HelpSearchHit"
+        - type: object
+          required: [id, published]
+          properties:
+            id:
+              type: integer
+            published:
+              type: boolean
+      example:
+        id: 3
+        published: false
+        slug: joueur-absent
+        source: faq
+        title: Un joueur ne vient pas, que faire ?
+        summary_html: "<p>Écrivez-lui d'abord.</p>"
+        category: Mener une partie
+        audience: gm
+        link_path: null
+        rank: 0.9
+
+    HelpArticle:
+      allOf:
+        - $ref: "#/components/schemas/HelpArticleSummary"
+        - type: object
+          required: [body_html, updated_at, related]
+          properties:
+            body_html:
+              type: string
+              description: The detail, rendered from Markdown (a channel's mention links to Discord)
+            updated_at:
+              type: string
+              format: date-time
+            related:
+              type: array
+              items:
+                $ref: "#/components/schemas/HelpArticleSummary"
+      example:
+        slug: s-inscrire-a-une-partie
+        source: guide
+        title: Comment s'inscrire à une partie ?
+        summary_html: "<p>Avec le bouton <strong>S'inscrire</strong>.</p>"
+        category: Jouer
+        audience: player
+        link_path: /annonces/
+        body_html: "<p>Lisez l'annonce avant.</p>"
+        updated_at: "2026-12-20T21:00:00+00:00"
+        related: []
+
+    HelpArticleAdmin:
+      type: object
+      description: >-
+        An article whole, for `help.manage`. A guide article's texts come from its file: only
+        `extra_wordings` and `featured` change here.
+      required:
+        - id
+        - slug
+        - source
+        - title
+        - summary
+        - body_md
+        - category
+        - audience
+        - link_path
+        - related
+        - wordings
+        - extra_wordings
+        - featured
+        - position
+        - published
+        - discord
+        - helpful
+        - unhelpful
+        - updated_at
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+          maxLength: 80
+        source:
+          type: string
+          enum: [faq, guide]
+        title:
+          type: string
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 500
+          description: The short answer (Markdown), shown in the Discord channel
+        body_md:
+          type: string
+          maxLength: 4000
+          description: The detail (Markdown), behind « Réponse » on Discord
+        category:
+          type: string
+          maxLength: 60
+        audience:
+          type: string
+          enum: [all, player, gm]
+        link_path:
+          type: [string, "null"]
+        related:
+          type: array
+          maxItems: 6
+          items:
+            type: string
+        wordings:
+          type: array
+          description: Other wordings of the question (a guide article's come from its file)
+          items:
+            type: string
+        extra_wordings:
+          type: array
+          description: Those the admins add, kept by a deploy
+          items:
+            type: string
+        featured:
+          type: boolean
+        position:
+          type: integer
+        published:
+          type: boolean
+        discord:
+          type: boolean
+          description: Shown in the Discord FAQ channel (FAQ only)
+        helpful:
+          type: integer
+          description: « Oui » answers to « Cette réponse vous a-t-elle aidé ? »
+        unhelpful:
+          type: integer
+        updated_at:
+          type: string
+          format: date-time
+      example:
+        id: 3
+        slug: joueur-absent
+        source: faq
+        title: Un joueur ne vient pas, que faire ?
+        summary: Écrivez-lui d'abord.
+        body_md: Sans réponse, `/signaler`.
+        category: Mener une partie
+        audience: gm
+        link_path: null
+        related: []
+        wordings: [lapin, no-show]
+        extra_wordings: []
+        featured: false
+        position: 4
+        published: true
+        discord: true
+        helpful: 3
+        unhelpful: 1
+        updated_at: "2026-12-20T21:00:00+00:00"
+
+    HelpArticleInput:
+      type: object
+      description: >-
+        An FAQ article's fields (a `PATCH` sends those that change). `slug` empty: made from the
+        title. For a guide article, only `extra_wordings` and `featured`.
+      properties:
+        slug:
+          type: [string, "null"]
+        title:
+          type: string
+        summary:
+          type: string
+        body_md:
+          type: [string, "null"]
+        category:
+          type: string
+        audience:
+          type: string
+          enum: [all, player, gm]
+        link_path:
+          type: [string, "null"]
+        related:
+          type: array
+          items:
+            type: string
+        wordings:
+          type: array
+          items:
+            type: string
+        extra_wordings:
+          type: array
+          items:
+            type: string
+        featured:
+          type: boolean
+        published:
+          type: boolean
+        discord:
+          type: boolean
+      example:
+        title: Un joueur ne vient pas, que faire ?
+        summary: Écrivez-lui d'abord.
+        category: Mener une partie
+        audience: gm
+        published: true
+        discord: true
+
+    HelpSettings:
+      type: object
+      required: [synonyms]
+      properties:
+        synonyms:
+          type: string
+          maxLength: 4000
+          description: The club's synonyms, one group per line, commas between
+      example:
+        synonyms: "MJ, meneur, meneuse\nOS, one-shot"
+
+    HelpUnanswered:
+      type: object
+      description: A question the search found nothing for, without who asked it
+      required: [id, query, example, count, last_at]
+      properties:
+        id:
+          type: integer
+        query:
+          type: string
+          description: Its words, without accents nor case
+        example:
+          type: string
+          description: The last wording typed
+        count:
+          type: integer
+        last_at:
+          type: string
+          format: date-time
+      example:
+        id: 1
+        query: ou est le pub
+        example: Où est le Pub ?
+        count: 4
+        last_at: "2026-12-20T21:00:00+00:00"
 
     TodoTemplate:
       type: object
@@ -11560,6 +11885,334 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Letter"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /help/:
+    get:
+      summary: The help centre
+      description: Public. Every published article (the FAQ's drafts left out), and those put forward.
+      tags: [Help]
+      security: [{}, {bearerAuth: []}]
+      responses:
+        "200":
+          description: The articles
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpIndex"
+
+  /help/search/:
+    get:
+      summary: Search the help centre
+      description: >-
+        Public. French full text on the texts without accents, any word matching, the title and other
+        wordings weighing most, the club's synonyms added. Under 2 characters, nothing. With
+        `record=1` (the help centre's search, once typing stopped), a question nothing answers is
+        kept for the admins, without who asked it.
+      tags: [Help]
+      security: [{}, {bearerAuth: []}]
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: record
+          schema:
+            type: string
+            enum: ["1"]
+      responses:
+        "200":
+          description: The articles found, best first (10 at most)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HelpSearchHit"
+
+  /help/{slug}/:
+    parameters:
+      - in: path
+        name: slug
+        required: true
+        schema:
+          type: string
+    get:
+      summary: A published article of the help centre
+      tags: [Help]
+      security: [{}, {bearerAuth: []}]
+      responses:
+        "200":
+          description: The article
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpArticle"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /help/{slug}/feedback/:
+    parameters:
+      - in: path
+        name: slug
+        required: true
+        schema:
+          type: string
+    post:
+      summary: Answer « Cette réponse vous a-t-elle aidé ? »
+      description: Public, without a name; 20 answers per 10 minutes per client address.
+      tags: [Help]
+      security: [{}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [helpful]
+              properties:
+                helpful:
+                  type: boolean
+              example:
+                helpful: true
+      responses:
+        "204":
+          description: Counted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /help-articles/:
+    get:
+      summary: Every article of the help centre, drafts included (`help.manage`)
+      tags: [Help]
+      responses:
+        "200":
+          description: The articles, FAQ first, by position
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HelpArticleAdmin"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Write an article of the FAQ (`help.manage`)
+      description: >-
+        At the FAQ's end. 400 `VALIDATION_ERROR` with `details.field` (`title`, `summary`, `category`
+        required; `link_path` a QuestMaster path; `related` known slugs, 6 at most), or `SLUG_TAKEN`.
+        A published article shown on Discord brings the FAQ channel up to date. Refused while viewing
+        the site as a member (403 `VIEWING_AS`).
+      tags: [Help]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelpArticleInput"
+      responses:
+        "201":
+          description: The article
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpArticleAdmin"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /help-articles/order/:
+    put:
+      summary: Put the FAQ's articles in a new order (`help.manage`)
+      description: Every FAQ article's id, once each (else 400). The Discord channel follows it.
+      tags: [Help]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              properties:
+                ids:
+                  type: array
+                  items:
+                    type: integer
+              example:
+                ids: [3, 1, 2]
+      responses:
+        "200":
+          description: Every article, in the new order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HelpArticleAdmin"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /help-articles/{id}/:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+    get:
+      summary: An article of the help centre (`help.manage`)
+      tags: [Help]
+      responses:
+        "200":
+          description: The article
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpArticleAdmin"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      summary: Change an article (`help.manage`)
+      description: >-
+        Any field of an FAQ article (refusals as for `POST /help-articles/`); only `extra_wordings`
+        and `featured` of a guide article, its text sent being refused with 400
+        `HELP_GUIDE_READ_ONLY`.
+      tags: [Help]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelpArticleInput"
+      responses:
+        "200":
+          description: The article
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpArticleAdmin"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      summary: Delete an article of the FAQ (`help.manage`)
+      description: A guide article is removed with its file (400 `HELP_GUIDE_READ_ONLY`).
+      tags: [Help]
+      responses:
+        "204":
+          description: Deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /help-settings/:
+    get:
+      summary: The search settings shared by every article (`help.manage`)
+      tags: [Help]
+      responses:
+        "200":
+          description: The settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpSettings"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    put:
+      summary: Replace the club's synonyms (`help.manage`)
+      description: Applies at once. 400 when longer than 4,000 characters.
+      tags: [Help]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelpSettings"
+      responses:
+        "200":
+          description: The settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /help-settings/try/:
+    get:
+      summary: Try a question (`help.manage`)
+      description: What the search finds, drafts included, with each article's rank. Nothing is recorded.
+      tags: [Help]
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The articles found, best first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HelpTryHit"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /help-unanswered/:
+    get:
+      summary: The questions the search found nothing for (`help.manage`)
+      description: Without who asked them; forgotten 180 days after they were last asked.
+      tags: [Help]
+      responses:
+        "200":
+          description: The most asked first (100 at most)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HelpUnanswered"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /help-unanswered/{id}/:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+    delete:
+      summary: Remove a question from the list, once dealt with (`help.manage`)
+      tags: [Help]
+      responses:
+        "204":
+          description: Removed
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
