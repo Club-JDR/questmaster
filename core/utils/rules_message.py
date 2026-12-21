@@ -1,12 +1,15 @@
 """What Discord shows of the club's rules: the channel's messages, and an article in full.
 
 Each published document takes one message or more: its title and version first, then each
-article's short version (or its full text when it has none). « Détail » shows the full text in
-a message only the reader sees.
+article's short version (or its full text when it has none), and its sanctions table when it has
+one. « Détail » shows the full text in
+a message only the reader sees; « J'accepte », under the document's last message, records that the
+reader accepts it (no QuestMaster login nor player role needed: a newcomer accepts on arrival).
 """
 
 from config.constants import (
     DISCORD_BUTTON_LABEL_MAX,
+    DISCORD_BUTTON_STYLE_SUCCESS,
     DISCORD_EMBED_LIMIT,
     DISCORD_MAX_BUTTONS_PER_ROW,
     EMBED_COLOR_BLUE,
@@ -15,6 +18,8 @@ from config.constants import (
     RULES_NAMES,
     RULES_NUMBERING,
     RULES_PATHS,
+    SANCTION_LEVELS,
+    SANCTIONS_SCALE,
 )
 from config.settings import Settings
 from core.models import RuleVersion
@@ -24,10 +29,15 @@ from core.utils.timezone import format_local
 
 #: Prefix of the ``custom_id`` of « Détail »: ``rules:<article id>``.
 RULES_PREFIX = "rules"
+#: Prefix of the ``custom_id`` of « J'accepte »: ``rules-accept:<document>``.
+RULES_ACCEPT_PREFIX = "rules-accept"
+_ACCEPT_LABELS = {RULES_GM: "J'accepte le règlement des MJ"}
+_ACCEPT_LABEL = "J'accepte le règlement"
 _COLORS = {RULES_GM: EMBED_COLOR_BLUE}
 #: Discord's caps: an embed's title and text, a message's embeds' text, its rows of buttons.
 _TITLE_LENGTH = 256
 _TEXT_LENGTH = 4096
+_FIELD_LENGTH = 1024
 _MESSAGE_TEXT = 5500
 _ROWS = 5
 
@@ -85,6 +95,20 @@ def article_label(document: str, number: int) -> str:
     return f"{RULES_NUMBERING[document]}{number}"
 
 
+def article_name(document: str, number: int, article: dict) -> str:
+    """An article's number and title, as an infraction names it.
+
+    Args:
+        document: Which rules.
+        number: Its rank, from 1.
+        article: Its snapshot.
+
+    Returns:
+        « Article 1 – Arrivée et présentation ».
+    """
+    return f"{article_label(document, number)} – {article['title']}"
+
+
 def article_heading(document: str, number: int, article: dict) -> str:
     """An article's heading: its emoji, its number and its title.
 
@@ -97,14 +121,65 @@ def article_heading(document: str, number: int, article: dict) -> str:
         « 🚪 Article 1 – Arrivée et présentation ».
     """
     emoji = f"{article['emoji']} " if article.get("emoji") else ""
-    return f"{emoji}{article_label(document, number)} – {article['title']}"
+    return f"{emoji}{article_name(document, number, article)}"
+
+
+def sanction_name(step: dict) -> str:
+    """A sanction of a breach, with its detail.
+
+    Args:
+        step: Its ``level`` and ``detail``.
+
+    Returns:
+        « Rappel à l'ordre », « Retrait du rôle Joueur·euses + avertissement ».
+    """
+    return f"{SANCTION_LEVELS[step['level']]} {step['detail']}".strip()
+
+
+def time_name(occurrence: int) -> str:
+    """The how-manieth time, in French.
+
+    Args:
+        occurrence: From 1.
+
+    Returns:
+        « 1re fois », « 2e fois ».
+    """
+    return f"{occurrence}{'re' if occurrence == 1 else 'e'} fois"
+
+
+def breach_line(breach: dict) -> str:
+    """A breach and its successive sanctions, on one line.
+
+    Args:
+        breach: Its ``label`` and ``steps``.
+
+    Returns:
+        « Débat houleux : Rappel à l'ordre → Avertissement → Ban ».
+    """
+    return f"{breach['label']} : " + " → ".join(sanction_name(s) for s in breach["steps"])
+
+
+def _sanctions_fields(article: dict) -> list[dict]:
+    """An article's sanctions table as an embed's field (none when it has no table)."""
+    breaches = article.get("breaches") or []
+    if not breaches:
+        return []
+    value = "\n".join(f"• {breach_line(breach)}" for breach in breaches)
+    return [{"name": "Sanctions", "value": clip(value, _FIELD_LENGTH), "inline": False}]
 
 
 def _header(version: RuleVersion) -> dict:
     day = format_local(version.published_at, "%d/%m/%Y")
+    sanctions = (
+        f" Sous un article, ses sanctions, de la première fois aux suivantes. {SANCTIONS_SCALE}"
+        if any(article.get("breaches") for article in version.articles)
+        else ""
+    )
     text = (
         f"Version {version.number}, en vigueur depuis le {day}. Les boutons **Détail** affichent "
-        f"le texte complet, qui fait foi, et que vous seul·e voyez. Tout le règlement : "
+        f"le texte complet, qui fait foi, et que vous seul·e voyez. Le bouton **J'accepte**, en "
+        f"bas, enregistre que vous l'acceptez.{sanctions} Tout le règlement : "
         f"{rules_url(version.document)}"
     )
     return {
@@ -119,6 +194,7 @@ def _article_embed(version: RuleVersion, number: int, article: dict) -> dict:
     return {
         "title": clip(article_heading(version.document, number, article), _TITLE_LENGTH),
         "description": clip(text, _TEXT_LENGTH),
+        "fields": _sanctions_fields(article),
         "color": _COLORS.get(version.document, EMBED_COLOR_DEFAULT),
     }
 
@@ -128,8 +204,22 @@ def _detail_button(version: RuleVersion, number: int, article: dict) -> dict:
     return action_button(f"{RULES_PREFIX}:{article['id']}", label)
 
 
+def accept_button(document: str) -> dict:
+    """« J'accepte », under a document's last message.
+
+    Args:
+        document: Which rules.
+
+    Returns:
+        The button.
+    """
+    label = _ACCEPT_LABELS.get(document, _ACCEPT_LABEL)
+    return action_button(f"{RULES_ACCEPT_PREFIX}:{document}", label, DISCORD_BUTTON_STYLE_SUCCESS)
+
+
 def _size(embed: dict) -> int:
-    return len(embed["title"]) + len(embed["description"])
+    fields = sum(len(f["name"]) + len(f["value"]) for f in embed.get("fields", []))
+    return len(embed["title"]) + len(embed["description"]) + fields
 
 
 def rules_messages(version: RuleVersion) -> list[dict]:
@@ -159,7 +249,7 @@ def rules_messages(version: RuleVersion) -> list[dict]:
         if detail:
             current["_buttons"].append(_detail_button(version, number, article))
     step = DISCORD_MAX_BUTTONS_PER_ROW
-    return [
+    shown = [
         {
             "content": "",
             "embeds": m["embeds"],
@@ -169,6 +259,9 @@ def rules_messages(version: RuleVersion) -> list[dict]:
         }
         for m in messages
     ]
+    # Ten embeds a message leave two rows of « Détail » at most: room for « J'accepte ».
+    shown[-1]["components"].append(button_row([accept_button(version.document)]))
+    return shown
 
 
 def detail_embed(document: str, number: int, article: dict) -> dict:
@@ -180,11 +273,12 @@ def detail_embed(document: str, number: int, article: dict) -> dict:
         article: Its snapshot.
 
     Returns:
-        The embed, linked to the article on the public page.
+        The embed, linked to the article on the public page, with its sanctions table.
     """
     return {
         "title": clip(article_heading(document, number, article), _TITLE_LENGTH),
         "url": rules_url(document, number),
         "description": clip(mention_channels(article["body_md"]), _TEXT_LENGTH),
+        "fields": _sanctions_fields(article),
         "color": _COLORS.get(document, EMBED_COLOR_DEFAULT),
     }

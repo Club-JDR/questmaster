@@ -31,8 +31,10 @@ import { formatShortDateTime } from "@shared/format";
 
 import GameFormFields from "../components/forms/GameFormFields.vue";
 import ImageUrlField from "../components/forms/ImageUrlField.vue";
+import RulesAcceptDialog from "../components/RulesAcceptDialog.vue";
 import { flashOnNextPage } from "../flash";
 import { draftKey, useGameDraft } from "../gameDraft";
+import { mustAccept } from "../rules";
 import { POST_TOUR } from "../tours";
 import {
   FORM_TITLES,
@@ -267,6 +269,13 @@ async function save(action: GameFormAction, allowPastDate = false): Promise<void
     pastDateOpen.value = true;
     return;
   }
+  // One's own announcement: the GMs' rules first (an admin's publish for a GM is worded by the API).
+  const ownGame = !loaded.value?.game || loaded.value.game.gm_id === session.user?.id;
+  if (publishing && ownGame && mustAccept(session.user, "gm")) {
+    afterRules = () => void save(action, allowPastDate);
+    rulesOpen.value = true;
+    return;
+  }
   await run(
     async () => {
       error.value = null;
@@ -286,6 +295,14 @@ async function save(action: GameFormAction, allowPastDate = false): Promise<void
 function onSubmit(event: Event): void {
   const submitter = (event as SubmitEvent).submitter as HTMLButtonElement | null;
   void save((submitter?.value as GameFormAction | undefined) || "draft");
+}
+
+const rulesOpen = ref(false);
+let afterRules: (() => void) | null = null;
+function rulesAccepted(): void {
+  const action = afterRules;
+  afterRules = null;
+  action?.();
 }
 
 function confirmPastDate(): void {
@@ -478,5 +495,6 @@ async function changeDate(): Promise<void> {
         </button>
       </div>
     </ModalDialog>
+    <RulesAcceptDialog v-model:open="rulesOpen" document="gm" @accepted="rulesAccepted" />
   </div>
 </template>

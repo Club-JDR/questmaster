@@ -58,6 +58,7 @@ from core.models import (
     Post,
     PostTemplate,
     Redirect,
+    RuleAcceptance,
     RuleArticle,
     RuleVersion,
     SpecialEvent,
@@ -534,7 +535,14 @@ def _ensure_site_content() -> None:
 
 def _ensure_rules() -> None:
     """Both rules published once, from the draft the migration imports (e2e/rules.spec.ts), and
-    searched in the help centre as a publication makes them."""
+    searched in the help centre as a publication makes them.
+
+    The seeded members accept them, as the members there when the rules came in.
+    """
+    seeded = [PLAYER["id"], GM["id"], ADMIN["id"], MEMBER["id"], VOLUNTEER["id"]]
+    db.session.query(RuleAcceptance).filter(RuleAcceptance.user_id.in_(seeded)).delete(
+        synchronize_session=False
+    )
     for document in RULES_DOCUMENTS:
         version = (
             db.session.query(RuleVersion)
@@ -545,6 +553,10 @@ def _ensure_rules() -> None:
         if version is None:
             version = _publish_rules_draft(document)
         index_rules(version)
+        db.session.add_all(
+            RuleAcceptance(user_id=user_id, document=document, version_number=version.number)
+            for user_id in seeded
+        )
 
 
 def _publish_rules_draft(document: str) -> RuleVersion:

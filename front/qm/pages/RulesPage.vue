@@ -4,18 +4,23 @@
  * yet. The version in force, its articles numbered, each with its short version (if it has
  * one) and its full text, which prevails. An article's anchor is its number (`#article-3`,
  * `#article-mj-3`), which the Discord channel's « Détail » links to. The public site shows the
- * same pages (`club-jdr.fr/reglement/`), their canonical address.
+ * same pages (`club-jdr.fr/reglement/`), their canonical address. A logged-in member accepts
+ * the rules here (a GM the GMs'). Under an article, its sanctions table, folded.
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, watch, watchEffect } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, watchEffect } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
 import { apiGet } from "@shared/api/client";
 import { frontConfig } from "@shared/config";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
+import { useSession } from "@shared/composables/useSession";
 import { formatDate } from "@shared/format";
 
-import { RULES, rulesDocumentOf } from "../rules";
+import SanctionsTable from "../components/SanctionsTable.vue";
+import { actionError } from "../gameDetails";
+import { acceptRules, mustAccept, RULES, rulesDocumentOf } from "../rules";
 
 const route = useRoute();
 const document = computed(() => rulesDocumentOf(route));
@@ -44,6 +49,33 @@ watchEffect(() => {
 });
 onMounted(() => globalThis.document.head.append(canonical));
 onBeforeUnmount(() => canonical.remove());
+
+// Accepting: the general rules for every member, the GMs' for the GMs.
+const { session } = useSession();
+const concerned = computed(() => !!session.user && (document.value === "general" || session.user.is_gm));
+const toAccept = computed(() => concerned.value && mustAccept(session.user, document.value));
+const { busy, run } = useAction();
+const acceptError = ref("");
+const justAccepted = ref(false);
+watch(document, () => {
+  acceptError.value = "";
+  justAccepted.value = false;
+});
+function accept(): void {
+  void run(
+    async () => {
+      acceptError.value = "";
+      await acceptRules(document.value);
+      justAccepted.value = true;
+    },
+    (failure) => {
+      acceptError.value = actionError(failure, "Impossible d'enregistrer votre acceptation. Réessayez.", {
+        VIEWING_AS: "On n'accepte pas le règlement au nom d'un·e membre en l'incarnant.",
+      });
+    },
+  );
+}
+
 
 const heading = (article: { emoji: string; label: string; title: string }) =>
   `${article.emoji ? `${article.emoji} ` : ""}${article.label} – ${article.title}`;
@@ -83,6 +115,21 @@ const heading = (article: { emoji: string; label: string; title: string }) =>
       {{ formatDate(page.data.value.published_at, "long") }}. Le texte complet
       de chaque article fait foi.
     </p>
+    <div v-if="concerned" class="card bg-base-100 max-w-2xl mx-auto mb-4">
+      <div class="card-body p-4 flex-row flex-wrap items-center justify-center gap-3 text-center">
+        <template v-if="toAccept">
+          <p>Vous n'avez pas encore accepté ce règlement.</p>
+          <button type="button" class="btn btn-primary btn-sm" :disabled="busy" @click="accept">
+            <i class="ph ph-check" aria-hidden="true"></i> J'accepte ce règlement
+          </button>
+        </template>
+        <p v-else role="status">
+          <i class="ph ph-check-circle text-success-accent" aria-hidden="true"></i>
+          {{ justAccepted ? "C'est noté : vous acceptez ce règlement." : "Vous avez accepté ce règlement." }}
+        </p>
+        <p v-if="acceptError" role="alert" class="w-full text-sm text-error-accent">{{ acceptError }}</p>
+      </div>
+    </div>
 
     <div class="flex flex-col md:flex-row gap-4 items-start">
       <nav class="w-full md:w-72 shrink-0 md:self-stretch" aria-labelledby="rules-contents">
@@ -122,6 +169,7 @@ const heading = (article: { emoji: string; label: string; title: string }) =>
               v-html="article.body_html"
             ></div>
             <!-- eslint-enable vue/no-v-html -->
+            <SanctionsTable v-if="article.breaches.length" :breaches="article.breaches" :label="article.label" />
           </div>
         </section>
       </div>

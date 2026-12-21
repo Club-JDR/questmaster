@@ -29,7 +29,7 @@ Dates use the `JJ/MM/AAAA HH:MM` format; durations use `3h` / `2h30` forms.
 | `/reprendre` | Resume the paused campaign (same as the message's button) | GM, admins |
 | `/badges [membre]` | Show a member's trophies (the caller's by default); works in any channel | anyone |
 | `/mon-agenda` | Show the caller's upcoming sessions (MJ, joueur·euse, spectateur·ice), same data as the website's "Mon agenda" panel; works in any channel | anyone |
-| `/avertir <membre> <raison> [gravite] [article] [lien]` | Record a moderation infraction against a member (same as the admin "Modération" page); nothing is posted publicly and the member is not notified; works in any channel | admins |
+| `/avertir <membre> <raison> [gravite] [article] [lien]` | Record a moderation infraction against a member (same as the admin "Modération" page); `article` offers the articles of the rules in force while it is typed (autocompletion), and under each the breaches of its sanctions table: with the member already chosen, each says the sanction the table plans for them (« → 2e fois : Avertissement »), and the reply repeats it with the warnings they had (only an admin is shown that sanction while typing); nothing is posted publicly and the member is not notified; works in any channel. Hidden from members without the Administrator permission (`default_member_permissions`), like `/infractions`; the server's **Integrations** settings can open both to the admin role | admins |
 | `/infractions <membre>` | List a member's infractions, newest first (mirrors the historical Mee6 `!infractions`); works in any channel | admins |
 | `/todo <titre> [date_limite]` | Add a task to the admins' [todo](admin.md#todo); `date_limite` is a day (`JJ/MM/AAAA`); works in any channel | admins |
 | `/decision` | Ask the admins to [decide by a vote](admin.md#decisions), through a form; works in any channel | admins |
@@ -82,7 +82,9 @@ cancelling asks for a confirmation only its author sees.
 (`core/services/help_interaction.py`), answered inline and seen by the asker only; an article unpublished since
 answers that it is gone. The rules channel's **Détail** buttons (`rules:<article id>`) go to
 `RulesInteractionService` (`core/services/rules_interaction.py`) the same way: the full text of the version in
-force, seen by the reader only.
+force, seen by the reader only. So do its **J'accepte** buttons (`rules-accept:<document>`), which record that the
+reader accepts the version in force; a reader without an account (a newcomer, before `/accueillir`) gets one on the
+spot, named from the click, without waiting on Discord for their profile.
 
 ## Setup
 

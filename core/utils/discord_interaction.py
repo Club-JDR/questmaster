@@ -7,11 +7,13 @@ form, or the clicked message updated.
 # Discord interaction request types, then the type of a message command.
 APPLICATION_COMMAND = 2
 MESSAGE_COMPONENT = 3
+AUTOCOMPLETE = 4
 MODAL_SUBMIT = 5
 MESSAGE_COMMAND = 3
 # Response types, and the flag of a message only its recipient sees.
 _CHANNEL_MESSAGE = 4
 _UPDATE_MESSAGE = 7
+_AUTOCOMPLETE_RESULT = 8
 _MODAL = 9
 _EPHEMERAL = 64
 
@@ -47,6 +49,31 @@ def update_answer(data: dict) -> dict:
         The interaction response.
     """
     return {"type": _UPDATE_MESSAGE, "data": data}
+
+
+def choices_answer(choices: list[dict]) -> dict:
+    """What Discord offers while an option is typed.
+
+    Args:
+        choices: Each ``{"name": shown, "value": sent}``, at most 25.
+
+    Returns:
+        The interaction response.
+    """
+    return {"type": _AUTOCOMPLETE_RESULT, "data": {"choices": choices}}
+
+
+def focused_option(payload: dict) -> dict | None:
+    """The option being typed in a command, for its autocompletion.
+
+    Args:
+        payload: The interaction from Discord.
+
+    Returns:
+        The option (``name``, ``value`` typed so far), or None.
+    """
+    options = (payload.get("data") or {}).get("options") or []
+    return next((option for option in options if option.get("focused")), None)
 
 
 def modal_answer(form: dict) -> dict:

@@ -11,6 +11,7 @@ from core.services.game import GameService
 from core.services.gratitude import GratitudeService
 from core.services.kudos import KudosService
 from core.services.player_preferences import PlayerPreferenceService
+from core.services.rules import RulesService
 from core.services.user import UserService
 from qm.api.access import ensure_gm
 from qm.api.auth import api_login_required, api_permission_required, load_current_user
@@ -32,6 +33,7 @@ game_service = GameService()
 player_preference_service = PlayerPreferenceService()
 kudos_service = KudosService()
 gratitude_service = GratitudeService()
+rules_service = RulesService()
 
 
 @users_bp.route("/users/me/", methods=["GET"])
@@ -46,7 +48,8 @@ def get_current_user():
     Returns:
         JSON user object, with ``impersonator`` (``{"id", "name"}`` or null) and
         ``unseen_kudos`` (kudos and letters whose toast is still to show) and
-        ``gratitude_campaigns`` (the campaigns open for writing, for the bands).
+        ``gratitude_campaigns`` (the campaigns open for writing, for the bands) and
+        ``rules_to_accept`` (the rules to accept before registering or publishing).
     """
     actor = g.current_user.get("act")
     impersonator = {"id": actor["sub"], "name": actor["name"]} if actor else None
@@ -57,6 +60,7 @@ def get_current_user():
             "impersonator": impersonator,
             "unseen_kudos": kudos_service.count_unseen(g.current_user["sub"]),
             "gratitude_campaigns": [campaign_ref(c) for c in gratitude_service.open_now()],
+            "rules_to_accept": rules_service.to_accept(g.current_user["sub"]),
         }
     )
 

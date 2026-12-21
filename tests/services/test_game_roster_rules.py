@@ -50,6 +50,28 @@ class TestRegisterSelf:
 
         assert regular_user in game.players
 
+    def test_the_rules_are_accepted_first(
+        self, db_session, sample_game, regular_user, game_service, published_rules
+    ):
+        _publish(db_session, sample_game)
+        with pytest.raises(ValidationError) as exc:
+            game_service.register_self(sample_game.slug, regular_user.id)
+        assert exc.value.code == "RULES_NOT_ACCEPTED"
+
+        published_rules.accept(regular_user.id, "general")
+        game = game_service.register_self(sample_game.slug, regular_user.id)
+
+        assert regular_user in game.players
+
+    def test_a_gm_adds_a_player_who_has_not_accepted(
+        self, db_session, sample_game, regular_user, game_service, published_rules, player_roles
+    ):
+        _publish(db_session, sample_game)
+
+        game = game_service.add_player(sample_game.slug, regular_user.id)
+
+        assert regular_user in game.players
+
     def test_gm_cannot_register(self, db_session, sample_game, game_service):
         _publish(db_session, sample_game)
         with pytest.raises(ValidationError) as exc:

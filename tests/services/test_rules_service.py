@@ -16,14 +16,21 @@ from core.models import (
     RuleVersion,
     User,
 )
+from core.models.user import ProfileLookup, restore_profile_lookups, set_profile_lookup
 from core.services.discord_outbox import DiscordOutboxService
 from core.services.help import HelpService
 from core.services.help_rules import rules_slug
 from core.services.rules import RulesService
 from core.services.rules_discord import SYNC_RULES_TASK, sync_rules
-from core.services.rules_interaction import MSG_GONE, RulesInteractionService
+from core.services.rules_interaction import (
+    MSG_ACCEPTED,
+    MSG_ALREADY_ACCEPTED,
+    MSG_GONE,
+    MSG_NOT_PUBLISHED,
+    RulesInteractionService,
+)
 from core.utils.help_message import answer_embed
-from core.utils.rules_message import article_heading, rules_messages
+from core.utils.rules_message import accept_button, article_heading, rules_messages
 
 CHANNEL = "930000000000000001"
 RULES_DRAFT_MIGRATION = "b8d4f1a6c2e7_import_the_rules_draft.py"
@@ -291,6 +298,48 @@ def test_detail_shows_the_published_text_to_the_reader_alone(service):
     assert embed["url"].endswith("/reglement/#article-1")
 
 
+def _typing(value, command="avertir", option="article") -> dict:
+    return {
+        "type": 4,
+        "data": {
+            "name": command,
+            "options": [
+                {"name": "membre", "type": 6, "value": "42"},
+                {"name": option, "type": 4, "value": value, "focused": True},
+            ],
+        },
+    }
+
+
+def test_avertir_is_offered_the_articles_in_force(service):
+    respect = service.create("general", _article(title="Respect"))
+    service.create("general", _article(title="Ponctualité"))
+    service.publish("general", None)
+    gm_respect = service.create("gm", _article(title="Respect des joueurs"))
+    service.publish("gm", None)
+    service.create("general", _article(title="Pas encore publié"))
+    interactions = RulesInteractionService(service)
+
+    assert interactions.handles(_typing(""))
+    assert not interactions.handles(_typing("", command="aide"))
+    assert not interactions.handles(_typing("", option="raison"))
+    answer = interactions.handle(_typing(""))
+    assert answer["type"] == 8
+    assert [c["name"] for c in answer["data"]["choices"]] == [
+        "Article 1 – Respect",
+        "Article 2 – Ponctualité",
+        "Article MJ1 – Respect des joueurs",
+    ]
+    choices = interactions.handle(_typing("respect"))["data"]["choices"]
+    assert [c["value"] for c in choices] == [str(respect.id), str(gm_respect.id)]
+    assert interactions.handle(_typing("mj 1"))["data"]["choices"][0]["value"] == str(
+        gm_respect.id
+    )
+    assert interactions.handle(_typing("PONCTUALITE"))["data"]["choices"][0]["name"].endswith(
+        "Ponctualité"
+    )
+
+
 # -- The imported draft ------------------------------------------------------------------
 
 
@@ -305,3 +354,89 @@ def test_the_rules_draft_passes_the_admins_checks():
         assert RulesService._values(data) == data, title
         assert "!alerte" not in summary + body, title
     assert [r[0] for r in module.RULES].count("general") == 9
+
+
+# -- Acceptance ------------------------------------------------------------------------
+
+
+def test_an_acceptance_lasts_until_a_version_asks_again(service, db_session):
+    member = User(id="930000000000000101", name="Nouvelle")
+    db_session.add(member)
+    db_session.flush()
+    assert service.has_accepted(member.id, "general")  # nothing published yet
+
+    article = service.create("general", _article())
+    service.publish("general", None)  # the first version always asks
+    assert service.to_accept(member.id) == ["general"]
+    assert service.accept(member.id, "general")[1] is True
+    assert service.accept(member.id, "general")[1] is False  # already
+    assert service.to_accept(member.id) == []
+
+    service.update(article.id, {"title": "Coquille corrigée"})
+    service.publish("general", None)
+    assert service.has_accepted(member.id, "general")
+
+    service.update(article.id, {"body_md": "Une vraie règle nouvelle."})
+    service.publish("general", None, ask_acceptance=True)
+    assert not service.has_accepted(member.id, "general")
+    version, new = service.accept(member.id, "general")
+    assert (version.number, new) == (3, True)
+    assert service.has_accepted(member.id, "general")
+
+
+def test_unpublished_rules_cannot_be_accepted(service):
+    with pytest.raises(NotFoundError):
+        service.accept("930000000000000101", "gm")
+
+
+def test_each_document_ends_with_its_accept_button():
+    articles = [{"id": 7, "emoji": "", "title": "Contact", "summary": "Bref.", "body_md": "Tout."}]
+    [message] = rules_messages(_version(articles, document="gm"))
+    details, accept = message["components"]
+    assert details["components"][0]["custom_id"] == "rules:7"
+    assert accept["components"] == [accept_button("gm")]
+    assert accept["components"][0]["custom_id"] == "rules-accept:gm"
+    assert accept["components"][0]["label"] == "J'accepte le règlement des MJ"
+
+    many = [
+        {"id": i, "emoji": "", "title": f"Article {i}", "summary": "Bref.", "body_md": "x"}
+        for i in range(25)
+    ]
+    *firsts, last = rules_messages(_version(many))
+    assert all(len(m["components"]) <= 2 for m in firsts)  # ten embeds a message
+    assert last["components"][-1]["components"] == [accept_button("general")]
+
+
+def _accept_click(document="general", user_id="930000000000000102") -> dict:
+    return {
+        "type": 3,
+        "member": {"user": {"id": user_id, "username": "nouvelle", "global_name": "Nouvelle"}},
+        "data": {"custom_id": f"rules-accept:{document}"},
+    }
+
+
+def test_a_newcomer_accepts_the_rules_on_discord(service, db_session):
+    service.create("general", _article())
+    service.publish("general", None)
+    interactions = RulesInteractionService(service)
+    assert interactions.handles(_accept_click())
+
+    # As in a request: cached profiles only, and no lookup of the new account.
+    lookups = set_profile_lookup(ProfileLookup.CACHED)
+    try:
+        with patch("core.services.user.UserService.sync_profile") as sync_profile:
+            answer = interactions.handle(_accept_click())["data"]
+    finally:
+        restore_profile_lookups(lookups)
+    sync_profile.assert_not_called()  # Discord waits for the answer
+    assert answer["flags"] == 64
+    assert answer["content"] == MSG_ACCEPTED.format(number=1, name="Règlement du Club JDR")
+    stored = db_session.query(User.name).filter_by(id="930000000000000102").scalar()
+    assert stored == "Nouvelle"
+    assert service.has_accepted("930000000000000102", "general")
+
+    assert interactions.handle(_accept_click())["data"]["content"] == (
+        MSG_ALREADY_ACCEPTED.format(name="Règlement du Club JDR")
+    )
+    assert interactions.handle(_accept_click("gm"))["data"]["content"] == MSG_NOT_PUBLISHED
+    assert interactions.handle(_accept_click("other"))["data"]["content"] == MSG_NOT_PUBLISHED

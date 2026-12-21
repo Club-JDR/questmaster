@@ -3,7 +3,10 @@
  * A document of the club's rules (`/reglement/`, `/reglement/mj/`): the version in force, as
  * QuestMaster's `/reglement/` shows it, of which this page is the reference (canonical). Its
  * anchors (`#article-3`, `#article-mj-3`) are QuestMaster's; « Détail » on Discord leads there.
+ * Under an article, its sanctions table, folded.
  */
+import { timeName } from "@shared/sanctions";
+
 import type { Site } from "~/composables/usePublicApi";
 
 type RulesDocument = Site["RulesPage"]["document"];
@@ -28,6 +31,10 @@ if (error.value) await answerMissing(error.value);
 useSiteSeo(() => ({ title: rules.value?.name, description: DESCRIPTIONS[props.document] }));
 
 const followLink = useProseLinks();
+/** As many columns as the article's longest row of sanctions. */
+const times = (article: Site["RulesArticlePublished"]) =>
+  Math.max(...article.breaches.map((breach) => breach.steps.length));
+
 const heading = (article: Site["RulesArticlePublished"]) =>
   `${article.emoji ? `${article.emoji} ` : ""}${article.label} – ${article.title}`;
 </script>
@@ -81,6 +88,29 @@ const heading = (article: Site["RulesArticlePublished"]) =>
               <h2 :id="article.anchor">{{ heading(article) }}</h2>
               <!-- eslint-disable-next-line vue/no-v-html -- sanitized by the API -->
               <div v-html="article.body_html" />
+              <details v-if="article.breaches.length" class="sanctions">
+                <summary>Sanctions ({{ article.breaches.length }} manquement{{ article.breaches.length > 1 ? "s" : "" }})</summary>
+                <!-- Focusable: a keyboard scrolls the table when it is wider than a phone. -->
+                <div class="tableau-defile" tabindex="0" role="region" :aria-label="`Sanctions de l'${article.label}`">
+                  <table>
+                    <caption class="sr-only">Sanctions de l'{{ article.label }}</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Manquement</th>
+                        <th v-for="time in times(article)" :key="time" scope="col">{{ timeName(time) }}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="breach in article.breaches" :key="breach.id">
+                        <th scope="row">{{ breach.label }}</th>
+                        <td v-for="time in times(article)" :key="time" :class="breach.steps[time - 1] ? `sanction-${breach.steps[time - 1]!.level}` : ''">
+                          {{ breach.steps[time - 1]?.name ?? "" }}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </details>
             </section>
           </div>
         </div>

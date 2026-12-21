@@ -60,6 +60,7 @@ function article(id: number, changes: Partial<RuleArticle> = {}): RuleArticle {
     title: `Article ${id}`,
     summary: "",
     body_md: "Le texte.",
+    breaches: [],
     updated_at: "2026-12-21T10:00:00+00:00",
     ...changes,
   };
@@ -137,8 +138,24 @@ it("lists the draft numbered, moves an article and publishes after a confirmatio
     "post",
     "/rule-documents/{document}/publish/",
     { document: "general" },
+    { ask_acceptance: false },
   );
   expect(wrapper.text()).toContain("Version 3 publiée");
+});
+
+it("asks the members to accept a new version again when told to", async () => {
+  const { wrapper } = await mountAdmin(ROUTES, "/admin/reglement/");
+  await wrapper.findAll("button").find((b) => b.text() === "Publier")!.trigger("click");
+  await flushPromises();
+  await wrapper.get('dialog input[type="checkbox"]').setValue(true);
+  apiSend.mockClear();
+  await confirmPublish(wrapper);
+  expect(apiSend).toHaveBeenCalledWith(
+    "post",
+    "/rule-documents/{document}/publish/",
+    { document: "general" },
+    { ask_acceptance: true },
+  );
 });
 
 it("words a publication refused for want of change", async () => {
@@ -211,9 +228,51 @@ it("writes an article of the GM rules", async () => {
       title: "Responsabilités",
       summary: "",
       body_md: "Le MJ veille.",
+      breaches: [],
     },
   );
   expect(router.currentRoute.value.path).toBe("/admin/reglement/mj/");
+});
+
+it("writes an article's sanctions table, a blank sanction closing up", async () => {
+  const { wrapper } = await mountAdmin(ROUTES, "/admin/reglement/mj/new");
+  await wrapper.get("#title").setValue("Comportement");
+  await wrapper.get("#body").setValue("Restez poli.");
+  const add = wrapper.findAll("button").find((b) => b.text() === "Ajouter un manquement")!;
+  await add.trigger("click");
+  await wrapper.get("#breach-0").setValue(" Débat houleux ");
+  const levels = wrapper.findAll("fieldset fieldset select");
+  await levels[0]!.setValue("reminder");
+  await levels[2]!.setValue("role");
+  await wrapper.get('[aria-label="Manquement 1, précision de la sanction la 3e fois"]').setValue(" + avertissement ");
+  await add.trigger("click");
+  await wrapper.get('[aria-label="Retirer le manquement 2"]').trigger("click");
+  await wrapper.get("form.card-body").trigger("submit");
+  await flushPromises();
+  expect(apiSend.mock.calls[0]?.[3]).toMatchObject({
+    breaches: [
+      {
+        id: null,
+        label: "Débat houleux",
+        steps: [
+          { level: "reminder", detail: "" },
+          { level: "role", detail: "+ avertissement" },
+        ],
+      },
+    ],
+  });
+});
+
+it("keeps a breach's id when the article is changed", async () => {
+  const breach = { id: "b1", label: "Débat", steps: [{ level: "ban" as const, detail: "" }] };
+  apiGet.mockImplementation(async (path: string) =>
+    path === "/rule-articles/{id}/" ? article(1, { breaches: [breach] }) : DRAFT,
+  );
+  const { wrapper } = await mountAdmin(ROUTES, "/admin/reglement/1/edit");
+  expect(wrapper.get<HTMLInputElement>("#breach-0").element.value).toBe("Débat");
+  await wrapper.get("form.card-body").trigger("submit");
+  await flushPromises();
+  expect(apiSend.mock.calls[0]?.[3]).toMatchObject({ breaches: [breach] });
 });
 
 it("changes an article and words a refused field", async () => {

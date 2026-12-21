@@ -41,6 +41,7 @@ import GameRoster from "../components/game/GameRoster.vue";
 import GameSessions from "../components/game/GameSessions.vue";
 import MessageDialog from "../components/game/MessageDialog.vue";
 import PauseDialog from "../components/game/PauseDialog.vue";
+import RulesAcceptDialog from "../components/RulesAcceptDialog.vue";
 import { flashOnNextPage } from "../flash";
 import {
   actionError,
@@ -52,6 +53,7 @@ import {
   type GamePage,
 } from "../gameDetails";
 import { useGameEditor } from "../gameEditor";
+import { mustAccept, type RulesDocument } from "../rules";
 import { gameKey, loadGame } from "../gamePage";
 import { INVALID_DATES, type SessionBody } from "../sessionForm";
 import { GAME_TOUR, MANAGE_TOUR } from "../tours";
@@ -403,8 +405,27 @@ function asPerson(user: NonNullable<typeof me.value>): Schemas["PublicUser"] {
   return { id: user.id, name: user.name, avatar: user.avatar };
 }
 
+// The rules to accept first: the general ones to register, the GMs' to publish one's game.
+const rulesDocument = ref<RulesDocument>("general");
+const rulesOpen = ref(false);
+let afterRules: (() => void) | null = null;
+function withRules(document: RulesDocument, action: () => void): void {
+  if (!mustAccept(me.value, document)) return action();
+  rulesDocument.value = document;
+  afterRules = action;
+  rulesOpen.value = true;
+}
+function rulesAccepted(): void {
+  const action = afterRules;
+  afterRules = null;
+  action?.();
+}
+
 const registering = ref(false);
-async function register(): Promise<void> {
+function register(): void {
+  withRules("general", () => void signUp());
+}
+async function signUp(): Promise<void> {
   const user = me.value;
   if (!user || busy.value) return;
   registering.value = true;
@@ -496,11 +517,15 @@ function notifyError(error: unknown): string {
 }
 
 function publish(): void {
-  void act(
-    () => apiSend("post", "/games/{slug}/publish/", params.value, {}),
-    PUBLISHED,
-    "Impossible de publier cette annonce.",
-  );
+  const send = () =>
+    void act(
+      () => apiSend("post", "/games/{slug}/publish/", params.value, {}),
+      PUBLISHED,
+      "Impossible de publier cette annonce.",
+    );
+  // An admin publishing someone's game cannot accept for them: the API words it.
+  if (isGm.value) withRules("gm", send);
+  else send();
 }
 
 function retrySetup(): void {
@@ -1007,6 +1032,7 @@ async function carryOver(ids: string[]): Promise<void> {
         />
       </template>
     </template>
+    <RulesAcceptDialog v-model:open="rulesOpen" :document="rulesDocument" @accepted="rulesAccepted" />
     <StaleToast :stale="page.stale.value" />
   </div>
 </template>

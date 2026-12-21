@@ -24,6 +24,8 @@ from config.constants import (
     EVENT_ACTION_REGISTER,
     EVENT_ACTION_UNREGISTER,
     MAX_SLUG_LENGTH,
+    RULES_GENERAL,
+    RULES_GM,
 )
 from core.exceptions import (
     DuplicateRegistrationError,
@@ -55,6 +57,7 @@ from core.services.rate_limit import (
     SETUP_RETRY_LIMIT,
     RateLimitService,
 )
+from core.services.rules import RulesService
 from core.services.todo import TodoReport, TodoService, discord_link, report_title
 from core.services.trophy import TrophyService
 from core.services.user import UserService
@@ -134,6 +137,7 @@ class GameService:
         # and the user-composed messages still call Discord inline.
         self.outbox = outbox or DiscordOutboxService(discord_service=self.discord)
         self.todos = TodoService(outbox=self.outbox)
+        self.rules = RulesService(outbox=self.outbox)
 
     def list_all(self) -> list[Game]:
         """List all games ordered by date (most recent first).
@@ -819,6 +823,11 @@ class GameService:
         """
         self._ensure_can_post_games(game.gm)
 
+        if not self.rules.has_accepted(game.gm_id, RULES_GM):
+            raise ValidationError(
+                "The GM has not accepted the GMs' rules.", code="GM_RULES_NOT_ACCEPTED"
+            )
+
         if game.msg_id:
             raise ValidationError("Game is already published.", field="status")
 
@@ -871,8 +880,9 @@ class GameService:
             NotFoundError: If game doesn't exist.
             ValidationError: If the game is already published, full, or its
                 previous publish is still being set up on Discord (code
-                ``PUBLISH_PENDING``), or if its registrations are closed (code
-                ``REGISTRATIONS_CLOSED``).
+                ``PUBLISH_PENDING``), if its registrations are closed (code
+                ``REGISTRATIONS_CLOSED``), or if its GM has not accepted the GMs' rules
+                (code ``GM_RULES_NOT_ACCEPTED``).
             GamePostingBlockedError: If the game's GM is blocked from posting.
             PastDateError: If the game's start date is in the past and
                 ``allow_past_date`` is False.
@@ -1721,7 +1731,7 @@ class GameService:
         """Register the caller to a game (a player signing up on their own).
 
         The rules of a self-registration, shared by the website and the API:
-        only a published, not archived game; never its own GM; capacity and
+        the club's rules accepted; only a published, not archived game; never its own GM; capacity and
         status are bypassed when the GM picks the players (``party_selection``),
         except the closed status of a game with an applicant limit;
         the schedule-conflict check always applies.
@@ -1735,7 +1745,8 @@ class GameService:
 
         Raises:
             NotFoundError: If the game or user doesn't exist.
-            ValidationError: Code ``GM_CANNOT_REGISTER`` for the game's own GM.
+            ValidationError: Code ``GM_CANNOT_REGISTER`` for the game's own GM,
+                ``RULES_NOT_ACCEPTED`` before the club's rules are accepted.
             GameClosedError: If the game is a draft or archived, or closed (unless
                 ``party_selection`` without an applicant limit).
             GameFullError: If the game is full (unless ``party_selection``).
@@ -1751,6 +1762,10 @@ class GameService:
             )
         if game.status in ("draft", "archived"):
             raise GameClosedError("Game is not open for registration.", game_id=game.id)
+        if not self.rules.has_accepted(user_id, RULES_GENERAL):
+            raise ValidationError(
+                "Accept the club's rules before registering.", code="RULES_NOT_ACCEPTED"
+            )
         return self.register_player(slug, user_id, force=game.party_selection)
 
     def add_player(self, slug: str, user_id: str, allow_archived: bool = False) -> Game:

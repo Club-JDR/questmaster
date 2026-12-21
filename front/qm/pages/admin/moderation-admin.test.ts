@@ -42,19 +42,45 @@ const INFRACTION = {
   admin: { id: "1", name: "Notsag", avatar: "/n.webp" },
   severity: 2,
   rule_article: "Art. 4",
+  cited_article: null as null | Record<string, unknown>,
   message_link: "https://discord.com/channels/1/2/3",
   reason: "Propos déplacés",
   // 20:30 UTC is 21:30 in Paris (winter).
   created_at: "2026-11-20T20:30:00+00:00",
 };
+// The general rules in force; the GM's never published.
+const RULES = {
+  document: "general",
+  name: "Règlement du Club",
+  number: 2,
+  published_at: "2026-12-21T10:00:00+00:00",
+  articles: [
+    {
+      id: 11,
+      anchor: "article-1",
+      label: "Article 1",
+      emoji: "🤝",
+      title: "Respect",
+      body_html: "",
+      breaches: [{ id: "b1", label: "Débat houleux", steps: [{ level: "reminder", name: "Rappel à l'ordre" }] }],
+    },
+    { id: 12, anchor: "article-2", label: "Article 2", emoji: "⏰", title: "Ponctualité", body_html: "", breaches: [] },
+  ],
+};
 
 beforeEach(() => {
-  apiGet.mockImplementation(async (path: string) => {
+  apiGet.mockImplementation(async (path: string, params?: Record<string, unknown>) => {
     if (path === "/infractions/") return { items: [INFRACTION], page: 1, pages: 1, total: 1, per_page: 25 };
     if (path === "/users/{userId}/") return ALICE;
     if (path === "/users/{userId}/infractions/") return [INFRACTION];
     if (path === "/infractions/{infractionId}/") return INFRACTION;
     if (path === "/users/search/") return [];
+    if (path === "/users/{userId}/sanction-plan/")
+      return { occurrence: 2, sanction: { level: "warning", name: "Avertissement" }, warnings: 1 };
+    if (path === "/rules/{document}/") {
+      if (params?.document === "general") return RULES;
+      throw new ApiError(404, "NOT_FOUND", "These rules are not published.");
+    }
     throw new Error(`unexpected ${path}`);
   });
   apiSend.mockResolvedValue(INFRACTION);
@@ -71,6 +97,7 @@ describe("the moderation log", () => {
     const row = wrapper.get("tbody tr");
     expect(row.text()).toContain("2026-11-20 21:30");
     expect(row.text()).toContain("Avertissement");
+    expect(row.text()).toContain("Art. 4");
     expect(row.get("a").attributes("href")).toBe(`/admin/infractions/user/${ALICE.id}`);
   });
 
@@ -95,6 +122,9 @@ describe("a member's history", () => {
     expect((wrapper.get("#severity").element as HTMLSelectElement).value).toBe("1");
 
     await wrapper.get("#reason").setValue("  Spam ");
+    const options = wrapper.findAll("#rule_article_id option").map((option) => option.text());
+    expect(options).toEqual(["Aucun", "Article 1 – Respect", "Article 2 – Ponctualité"]);
+    await wrapper.get("#rule_article_id").setValue("12");
     await wrapper.get("#created_at").setValue("2026-11-01T10:00");
     await wrapper.get("#new-infraction").trigger("submit");
     await flushPromises();
@@ -102,12 +132,30 @@ describe("a member's history", () => {
     expect(apiSend).toHaveBeenCalledWith("post", "/users/{userId}/infractions/", { userId: ALICE.id }, {
       reason: "Spam",
       severity: 1,
-      rule_article: null,
+      rule_article_id: 12,
+      rule_breach_id: null,
       message_link: null,
       created_at: "2026-11-01T10:00",
     });
     expect(wrapper.text()).toContain("Infraction enregistrée.");
     expect((wrapper.get("#reason").element as HTMLTextAreaElement).value).toBe("");
+  });
+
+  it("names the breach, and says what the table plans for the member", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, `/admin/infractions/user/${ALICE.id}`);
+    expect(wrapper.find("#rule_breach_id").exists()).toBe(false);
+    await wrapper.get("#rule_article_id").setValue("11");
+    await wrapper.get("#rule_breach_id").setValue("b1");
+    await flushPromises();
+    expect(apiGet).toHaveBeenCalledWith("/users/{userId}/sanction-plan/", { userId: ALICE.id }, { article_id: 11, breach_id: "b1" });
+    expect(wrapper.get('[role="status"]').text()).toBe(
+      "C'est la 2e fois pour ce manquement : le tableau prévoit Avertissement. Avertissements déjà reçus : 1.",
+    );
+    await wrapper.get("#rule_article_id").setValue("12");
+    await flushPromises();
+    expect(wrapper.find("#rule_breach_id").exists()).toBe(false);
+    await wrapper.get("#rule_article_id").setValue("11");
+    expect((wrapper.get("#rule_breach_id").element as HTMLSelectElement).selectedIndex).toBe(0);
   });
 
   it("words a refused field", async () => {
@@ -140,12 +188,48 @@ describe("the infraction form", () => {
     expect(apiSend).toHaveBeenCalledWith("patch", "/infractions/{infractionId}/", { infractionId: 7 }, {
       reason: "Propos déplacés",
       severity: 0,
-      rule_article: "Art. 4",
+      rule_article_id: null,
+      rule_breach_id: null,
       message_link: "https://discord.com/channels/1/2/3",
       created_at: "2026-11-20T21:30",
     });
     expect(router.currentRoute.value.path).toBe(`/admin/infractions/user/${ALICE.id}`);
     expect(takePendingFlashes()).toEqual([{ category: "success", message: "Infraction mise à jour." }]);
+  });
+
+  it("shows the text typed before the rules were in QuestMaster", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/infractions/7/edit");
+    expect((wrapper.get("#rule_article_id").element as HTMLSelectElement).selectedIndex).toBe(0);
+    expect(wrapper.get("#rule_article_hint").text()).toContain("« Art. 4 »");
+  });
+
+  it("keeps offering an article as it read in an older version", async () => {
+    const cited = {
+      id: 11,
+      document: "general",
+      label: "Article 3",
+      emoji: "🤝",
+      title: "Respect",
+      version: 1,
+      breach: { id: "old", label: "Insulte" },
+    };
+    apiGet.mockImplementation(async (path: string, params?: Record<string, unknown>) => {
+      if (path === "/infractions/{infractionId}/") return { ...INFRACTION, rule_article: null, cited_article: cited };
+      if (path === "/rules/{document}/" && params?.document === "general") return RULES;
+      throw new ApiError(404, "NOT_FOUND", "x");
+    });
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/infractions/7/edit");
+    const select = wrapper.get("#rule_article_id");
+    expect((select.element as HTMLSelectElement).value).toBe("11");
+    expect(select.findAll("option").map((option) => option.text())).toContain("Article 3 – Respect (version 1)");
+    expect(wrapper.find("#rule_article_hint").exists()).toBe(false);
+
+    const breaches = wrapper.findAll("#rule_breach_id option").map((option) => option.text());
+    expect(breaches).toEqual(["Aucun en particulier", "Insulte (version 1)", "Débat houleux"]);
+
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(apiSend.mock.calls[0]?.[3]).toMatchObject({ rule_article_id: 11, rule_breach_id: "old" });
   });
 });
 

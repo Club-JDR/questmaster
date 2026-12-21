@@ -21,6 +21,8 @@ class RuleArticle(db.Model, SerializableMixin):
         title: Its title, without its number.
         summary: The short version shown in the channel (optional: else the full text).
         body_md: The full text (Markdown), which prevails.
+        breaches: Its sanctions table: each breach of it (``id``, ``label``) and its successive
+            sanctions (``steps``: ``level`` of ``SANCTION_LEVELS``, ``detail``).
         updated_at: Last change.
     """
 
@@ -36,13 +38,14 @@ class RuleArticle(db.Model, SerializableMixin):
     title = db.Column(db.String(), nullable=False)
     summary = db.Column(db.Text(), nullable=False, server_default="")
     body_md = db.Column(db.Text(), nullable=False)
+    breaches = db.Column(db.JSON, nullable=False, default=list, server_default="[]")
     updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_utcnow)
 
     def snapshot(self) -> dict:
         """What a version keeps of the article.
 
         Returns:
-            Its id, emoji, title, short version and full text.
+            Its id, emoji, title, short version, full text and sanctions table.
         """
         return {
             "id": self.id,
@@ -50,6 +53,7 @@ class RuleArticle(db.Model, SerializableMixin):
             "title": self.title,
             "summary": self.summary,
             "body_md": self.body_md,
+            "breaches": self.breaches,
         }
 
     def __repr__(self):
@@ -66,6 +70,7 @@ class RuleVersion(db.Model, SerializableMixin):
         articles: Each article's ``RuleArticle.snapshot()``, in order (its number is its rank).
         published_at: When.
         published_by_id: Who (kept null once their account is deleted).
+        asks_acceptance: Whether members accept it again (the first version always asks).
     """
 
     __tablename__ = "rule_version"
@@ -82,9 +87,45 @@ class RuleVersion(db.Model, SerializableMixin):
     published_by_id = db.Column(
         db.String(), db.ForeignKey("user.id", ondelete="SET NULL"), nullable=True
     )
+    asks_acceptance = db.Column(db.Boolean, nullable=False, server_default=db.true())
 
     def __repr__(self):
         return f"<RuleVersion {self.document} {self.number}>"
+
+
+class RuleAcceptance(db.Model, SerializableMixin):
+    """A member accepting a version of the rules (on QuestMaster or on Discord).
+
+    The members there when the rules came into QuestMaster were deemed to accept version 1.
+
+    Attributes:
+        id: Primary key.
+        user_id: Who.
+        document: Which rules.
+        version_number: The version accepted: it covers the later ones that do not ask again.
+        accepted_at: When.
+    """
+
+    __tablename__ = "rule_acceptance"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "user_id", "document", "version_number", name="uq_rule_acceptance_version"
+        ),
+    )
+
+    _exclude_fields = []
+    _relationship_fields = []
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.String(), db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    document = db.Column(db.String(10), nullable=False)
+    version_number = db.Column(db.Integer, nullable=False)
+    accepted_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_utcnow)
+
+    def __repr__(self):
+        return f"<RuleAcceptance {self.user_id} {self.document} {self.version_number}>"
 
 
 class RulesDiscordMessage(db.Model, SerializableMixin):

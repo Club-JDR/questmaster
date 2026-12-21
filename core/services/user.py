@@ -79,7 +79,11 @@ class UserService:
         return user
 
     def get_or_create(
-        self, user_id: str, name: str = USER_PLACEHOLDER_NAME, username: str | None = None
+        self,
+        user_id: str,
+        name: str = USER_PLACEHOLDER_NAME,
+        username: str | None = None,
+        fetch_profile: bool = True,
     ) -> tuple[User, bool]:
         """Get an existing user or create a new one.
 
@@ -87,6 +91,8 @@ class UserService:
             user_id: Discord user ID.
             name: Display name for new users. Defaults to USER_PLACEHOLDER_NAME.
             username: Stable Discord username (optional).
+            fetch_profile: Load a new user's Discord profile now. False where Discord waits for
+                the answer (a button's click): the name given stands until their login.
 
         Returns:
             Tuple of (User, created) where created is True if the user was new.
@@ -98,7 +104,8 @@ class UserService:
         self.repo.add(user)
         db.session.commit()
         user.init_on_load()
-        self.sync_profile(user)
+        if fetch_profile:
+            self.sync_profile(user)
         return user, True
 
     def get_all(self) -> list[User]:

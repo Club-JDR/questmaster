@@ -22,6 +22,8 @@ from config.constants import (
     GAME_STATUS_LABELS,
     INFRACTION_SEVERITY_NOTE,
     INFRACTION_SEVERITY_REMINDER,
+    RULES_GENERAL,
+    RULES_GM,
     TODO_TITLE_MAX_LENGTH,
     USER_PLACEHOLDER_NAME,
 )
@@ -50,6 +52,7 @@ from core.services.rate_limit import ALERT_LIMIT, RateLimitService
 from core.services.setting import SettingsService
 from core.services.todo import TodoDraft, TodoReport, TodoService, report_title
 from core.services.user import UserService
+from core.utils.rules_message import article_name, rules_url, sanction_name, time_name
 from core.utils.scheduling import resolve_session_end
 from core.utils.timezone import format_human, format_local, now_utc, to_utc
 
@@ -120,6 +123,9 @@ MSG_REGISTRATIONS_CLOSED = (
     "Les inscriptions sont fermées : ouvrez-les avec `/ouvrir` avant de publier."
 )
 MSG_PUBLISH_PENDING = "La publication de cette annonce est déjà en cours."
+MSG_GM_RULES_NOT_ACCEPTED = (
+    "Le ou la MJ de la partie doit d'abord accepter le règlement des MJ : {url}"
+)
 MSG_PAST_DATE = (
     "La date de la partie est dans le passé. Modifiez la date ou publiez "
     "depuis le site pour confirmer."
@@ -131,6 +137,14 @@ MSG_NO_INFRACTIONS = "Aucune infraction pour ce membre."
 MSG_EMPTY_REASON = "La raison de l'infraction est vide."
 MSG_BAD_MESSAGE_LINK = (
     "Le lien doit être une adresse https://. L'infraction n'a pas été enregistrée."
+)
+MSG_UNKNOWN_ARTICLE = (
+    "Cet article n'est pas dans le règlement en vigueur : choisissez-en un dans la liste "
+    "proposée. L'infraction n'a pas été enregistrée."
+)
+MSG_SANCTION_PLANNED = (
+    "Tableau des sanctions : c'est la {time} pour ce manquement, il prévoit **{sanction}**. "
+    "Avertissements reçus avant celui-ci : {warnings}."
 )
 MSG_TODO_CREATED = "Tâche créée : elle arrive dans le salon des admins."
 MSG_BAD_DAY_FORMAT = "Format de date invalide. Utilisez JJ/MM/AAAA."
@@ -151,6 +165,10 @@ MSG_WELCOME_NOT_HERE = (
 )
 MSG_WELCOME_BOT = "C'est un bot : rien n'a été enregistré."
 MSG_WELCOME_SELF = "Vous ne pouvez pas vous accueillir vous-même."
+MSG_WELCOME_RULES_TO_ACCEPT = (
+    "<@{member}> n'a pas encore accepté le règlement : le bouton « J'accepte le règlement » est "
+    "sous le règlement, dans {channel}. Sans cela, pas d'inscription aux parties."
+)
 MSG_WELCOME_NOTHING_POSTED = (
     "Rien n'a été posté : à vous de lui souhaiter la bienvenue, avec vos mots."
 )
@@ -241,6 +259,7 @@ class DiscordCommandService:
         self.ages = age_service or AgeBracketService()
         self.gm_roles = gm_role_service or GmRoleService()
         self.rate_limits = RateLimitService()
+        self.rules = self.games.rules
 
     # -------------------------------------------------------------------------
     # Entry points (called by the interactions blueprint)
@@ -586,6 +605,8 @@ class DiscordCommandService:
                 return MSG_PUBLISH_PENDING
             if exc.code == "REGISTRATIONS_CLOSED":
                 return MSG_REGISTRATIONS_CLOSED
+            if exc.code == "GM_RULES_NOT_ACCEPTED":
+                return MSG_GM_RULES_NOT_ACCEPTED.format(url=rules_url(RULES_GM))
             return MSG_GAME_FULL if exc.field == "party_size" else MSG_ALREADY_PUBLISHED
         return MSG_GAME_PUBLISHED
 
@@ -696,26 +717,61 @@ class DiscordCommandService:
             return MSG_NOT_ADMIN
         target = self._resolve_target_member(payload)
         severity = int(self._option(payload, "gravite", INFRACTION_SEVERITY_REMINDER))
+        article_id, breach_id = self._cited(payload)
         try:
+            plan = (
+                self.moderation.planned_sanction(target.id, article_id, breach_id)
+                if breach_id
+                else None
+            )
             infraction = self.moderation.create(
                 target.id,
                 {
                     "reason": self._option(payload, "raison", ""),
                     "severity": severity,
-                    "rule_article": self._option(payload, "article"),
+                    "rule_article_id": article_id,
+                    "rule_breach_id": breach_id,
                     "message_link": self._option(payload, "lien"),
                     "admin_id": user.id,
                 },
             )
         except ValidationError as exc:
-            messages = {"reason": MSG_EMPTY_REASON, "message_link": MSG_BAD_MESSAGE_LINK}
+            messages = {
+                "reason": MSG_EMPTY_REASON,
+                "message_link": MSG_BAD_MESSAGE_LINK,
+                "rule_article_id": MSG_UNKNOWN_ARTICLE,
+                "rule_breach_id": MSG_UNKNOWN_ARTICLE,
+            }
             return messages.get(exc.field, MSG_GENERIC_ERROR)
         total = len(self.moderation.list_for_user(target.id))
         kind = "Note" if infraction.severity == INFRACTION_SEVERITY_NOTE else "Infraction"
-        return (
+        reply = (
             f"{kind} enregistrée pour <@{target.id}> — "
             f"{infraction.severity_label} ({total} au total)."
         )
+        if plan is None:
+            return reply
+        planned = MSG_SANCTION_PLANNED.format(
+            time=time_name(plan.occurrence),
+            sanction=sanction_name(plan.step),
+            warnings=plan.warnings,
+        )
+        return f"{reply}\n{planned}"
+
+    def _cited(self, payload: dict) -> tuple[int | None, str | None]:
+        """``/avertir``'s ``article``: an article's id, or ``<article id>:<breach id>``.
+
+        Args:
+            payload: The interaction.
+
+        Returns:
+            The article (0 for a text typed that is none) and the breach, or None.
+        """
+        raw = str(self._option(payload, "article") or "")
+        if not raw:
+            return None, None
+        article, _, breach = raw.partition(":")
+        return (int(article) if article.isdigit() else 0), (breach or None)
 
     def _handle_infractions(self, game: Game | None, user: User, payload: dict) -> str:
         """``/infractions <membre>`` — list a member's infractions (admin-only).
@@ -801,11 +857,16 @@ class DiscordCommandService:
             self.ages.welcome(target_id, bracket, user.id)
         except UnauthorizedError:
             return MSG_WELCOME_SELF
-        return self._welcome_reply(target_id, bracket)
+        lines = self._welcome_reply(target_id, bracket)
+        if not self.rules.has_accepted(target_id, RULES_GENERAL):
+            channel_id = SettingsService().get("RULES_CHANNEL_ID")
+            channel = f"<#{channel_id}>" if channel_id else "le salon du règlement"
+            lines.insert(-1, MSG_WELCOME_RULES_TO_ACCEPT.format(member=target_id, channel=channel))
+        return "\n".join(lines)
 
     @staticmethod
-    def _welcome_reply(target_id: str, bracket: str) -> str:
-        """What ``/accueillir`` did, and what is left to its caller."""
+    def _welcome_reply(target_id: str, bracket: str) -> list[str]:
+        """What ``/accueillir`` did, and what is left to its caller, line by line."""
         lines = [
             f"<@{target_id}> reçoit le rôle joueur·euse dans quelques secondes. "
             f"Tranche d'âge enregistrée : {AGE_BRACKET_LABELS[bracket]}."
@@ -819,7 +880,7 @@ class DiscordCommandService:
                 else MSG_WELCOME_NO_HELPLINE
             )
         lines.append(MSG_WELCOME_NOTHING_POSTED)
-        return "\n".join(lines)
+        return lines
 
     def _handle_gm_role(self, game: Game | None, user: User, payload: dict) -> str:
         """``/role-mj [membre]`` — ask for the GM role, or give it to a member, in any channel.
@@ -895,7 +956,13 @@ class DiscordCommandService:
             optional parts omitted when absent.
         """
         parts = [format_local(infraction.created_at, "%d/%m/%Y"), infraction.severity_label]
-        if infraction.rule_article:
+        cited = ModerationService.cited_article(infraction)
+        breach = ModerationService.cited_breach(infraction)
+        if cited:
+            parts.append(article_name(cited.document, cited.number, cited.article))
+        if breach:
+            parts.append(breach["label"])
+        elif infraction.rule_article:
             parts.append(infraction.rule_article)
         parts.append(infraction.reason)
         if infraction.admin_id:

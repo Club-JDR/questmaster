@@ -532,6 +532,31 @@ class HelpOrderSchema(Schema):
     ids = fields.List(fields.Integer(), required=True)
 
 
+class RuleSanctionSchema(Schema):
+    """A sanction of a breach: its level and an optional detail."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    level = fields.String(required=True)
+    detail = fields.String(allow_none=True)
+
+
+class RuleBreachSchema(Schema):
+    """A breach of an article, and its successive sanctions (``id`` for one already there)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    id = fields.String(allow_none=True)
+    label = fields.String(required=True)
+    steps = fields.List(fields.Nested(RuleSanctionSchema), required=True)
+
+
 class RuleArticleSchema(Schema):
     """Body of ``POST``/``PATCH`` of a rules article (the values are the service's check)."""
 
@@ -544,6 +569,7 @@ class RuleArticleSchema(Schema):
     title = fields.String()
     summary = fields.String(allow_none=True)
     body_md = fields.String()
+    breaches = fields.List(fields.Nested(RuleBreachSchema))
 
 
 class RulesOrderSchema(Schema):
@@ -555,6 +581,17 @@ class RulesOrderSchema(Schema):
         unknown = EXCLUDE
 
     ids = fields.List(fields.Integer(), required=True)
+
+
+class RulesPublishSchema(Schema):
+    """Body of ``POST /rule-documents/<document>/publish/`` (optional)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    ask_acceptance = fields.Boolean(load_default=False)
 
 
 class HelpSettingsSchema(Schema):
@@ -711,7 +748,8 @@ class InfractionSchema(Schema):
         load_default=INFRACTION_SEVERITY_REMINDER,
         validate=validate.OneOf(list(INFRACTION_SEVERITY_LABELS)),
     )
-    rule_article = TrimmedString(allow_none=True)
+    rule_article_id = fields.Integer(allow_none=True)
+    rule_breach_id = fields.String(allow_none=True)
     message_link = TrimmedString(allow_none=True, validate=validate.URL(schemes={"https"}))
     created_at = fields.DateTime(allow_none=True)
 
@@ -1172,6 +1210,7 @@ todo_template_schema = TodoTemplateSchema()
 help_article_schema = HelpArticleSchema()
 help_order_schema = HelpOrderSchema()
 rule_article_schema = RuleArticleSchema()
+rules_publish_schema = RulesPublishSchema()
 rules_order_schema = RulesOrderSchema()
 help_settings_schema = HelpSettingsSchema()
 help_feedback_schema = HelpFeedbackSchema()

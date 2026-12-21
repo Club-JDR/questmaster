@@ -4,7 +4,7 @@
  * put in order, then published as the next version, which the public page and the Discord
  * rules channel show. Nothing reaches them before « Publier ».
  */
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
 import { apiGet, apiSend, ApiError } from "@shared/api/client";
@@ -65,6 +65,12 @@ async function move(article: RuleArticle, step: -1 | 1): Promise<void> {
 }
 
 const confirming = ref(false);
+/** Whether the members accept the new version again (the first one always asks). */
+const askAgain = ref(false);
+watch(confirming, (open) => {
+  if (open) askAgain.value = false;
+});
+const firstVersion = computed(() => !draft.data.value?.version);
 
 const PUBLISH_ERRORS: Record<string, string> = {
   RULES_EMPTY: "Le règlement n'a aucun article à publier.",
@@ -76,7 +82,12 @@ async function publish(): Promise<void> {
   await run(
     async () => {
       actionStatus.value = null;
-      const done = await apiSend("post", "/rule-documents/{document}/publish/", { document: document.value });
+      const done = await apiSend(
+        "post",
+        "/rule-documents/{document}/publish/",
+        { document: document.value },
+        { ask_acceptance: askAgain.value },
+      );
       await draft.refresh();
       actionStatus.value = {
         ok: true,
@@ -232,6 +243,21 @@ async function publish(): Promise<void> {
       La page publique montre aussitôt la nouvelle version, et le salon Discord du règlement est mis à jour dans la
       minute.
     </p>
+    <p v-if="firstVersion" class="text-sm text-left">
+      Première version : chacun·e l'accepte avant sa prochaine
+      {{ document === "gm" ? "annonce publiée" : "inscription à une partie" }} (sauf les membres déjà là à l'arrivée du
+      règlement dans QuestMaster).
+    </p>
+    <label v-else class="label cursor-pointer justify-start gap-3 whitespace-normal text-left">
+      <input v-model="askAgain" type="checkbox" class="checkbox checkbox-sm" />
+      <span>
+        Demander une nouvelle acceptation
+        <span class="block text-xs text-base-content/70">
+          Pour un vrai changement de règle : chacun·e accepte de nouveau avant sa prochaine
+          {{ document === "gm" ? "annonce publiée" : "inscription" }}. Inutile pour une correction de forme.
+        </span>
+      </span>
+    </label>
     <div class="modal-action">
       <button type="button" class="btn btn-ghost" @click="confirming = false">Annuler</button>
       <button type="button" class="btn btn-primary" @click="publish">Publier</button>

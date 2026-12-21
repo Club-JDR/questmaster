@@ -7,6 +7,7 @@ import { ApiError } from "@shared/api/client";
 import { clearCache } from "@shared/resourceCache";
 
 import { takePendingFlashes } from "../flash";
+import { resetAcceptedRules } from "../rules";
 import GamePage from "./GamePage.vue";
 
 const apiGet = vi.fn();
@@ -117,9 +118,9 @@ function respond() {
   });
 }
 
-function login(user: { id: string; is_gm?: boolean; is_admin?: boolean }) {
+function login(user: { id: string; is_gm?: boolean; is_admin?: boolean; rules_to_accept?: string[] }) {
   session.status = "authenticated";
-  session.user = { name: "Moi", avatar: "/m.webp", is_gm: false, is_admin: false, ...user };
+  session.user = { name: "Moi", avatar: "/m.webp", is_gm: false, is_admin: false, rules_to_accept: [], ...user };
 }
 
 type Wrapper = Awaited<ReturnType<typeof mountAt>>["wrapper"];
@@ -157,6 +158,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  resetAcceptedRules();
   document.body.innerHTML = "";
 });
 
@@ -198,6 +200,27 @@ describe("GamePage", () => {
     expect(apiSend).toHaveBeenCalledWith("post", "/games/{slug}/register/", { slug: "la-nuit" });
     expect(wrapper.find('[role="status"]').text()).toContain("Vous êtes inscrit·e.");
     expect(wrapper.find("#signup-btn").exists()).toBe(false);
+  });
+
+  it("has the club's rules accepted before a first sign-up", async () => {
+    vi.useFakeTimers();
+    login({ id: "77", rules_to_accept: ["general"] });
+    const { wrapper } = await mountAt();
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    await wrapper.get("#signup-btn").trigger("click");
+    await flushPromises();
+    expect(apiSend).not.toHaveBeenCalled();
+    const dialog = wrapper.get("dialog[open]");
+    expect(dialog.text()).toContain("Avant de vous inscrire à une partie");
+    expect(dialog.get("a").attributes("href")).toBe("/reglement/");
+
+    await button(wrapper, "J'accepte le règlement").trigger("click");
+    await flushPromises();
+    expect(apiSend.mock.calls.map((call) => call[1])).toEqual([
+      "/rules/{document}/acceptance/",
+      "/games/{slug}/register/",
+    ]);
   });
 
   it("sends a double-clicked sign-up once", async () => {
@@ -449,6 +472,17 @@ describe("GamePage", () => {
     await flushPromises();
     expect(apiSend).toHaveBeenCalledWith("post", "/games/{slug}/publish/", { slug: "la-nuit" }, {});
     wrapper.unmount();
+
+    // The GM accepts the GMs' rules first; an admin publishing for them is not asked.
+    apiSend.mockClear();
+    clearCache();
+    login({ id: GM.id, is_gm: true, rules_to_accept: ["gm"] });
+    const gm = await mountAt();
+    await gm.wrapper.get("#publishButton").trigger("click");
+    await flushPromises();
+    expect(apiSend).not.toHaveBeenCalled();
+    expect(gm.wrapper.get("dialog[open]").text()).toContain("Avant de publier une annonce");
+    gm.wrapper.unmount();
 
     for (const hidden of [gamePage(), gamePage({ msg_id: null, status: "closed" })]) {
       clearCache();

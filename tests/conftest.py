@@ -21,7 +21,7 @@ from contextlib import contextmanager
 from unittest.mock import patch
 
 import pytest
-from sqlalchemy import event
+from sqlalchemy import event, text
 
 from core.client.discord import Discord
 from core.client.profile_refresh_queue import take_turn
@@ -141,6 +141,9 @@ def db_session(test_app):
         db.session.remove()
         FlaskSQLAlchemySession.get_bind = lambda self, *args, **kwargs: connection
         db.session.session_factory.kw.update({"join_transaction_mode": "create_savepoint"})
+        # No rules in force, whatever the dev database holds: they would ask every test member
+        # to accept them before registering (``published_rules`` publishes some).
+        connection.execute(text("DELETE FROM rule_version"))
 
         yield db.session
 
@@ -301,3 +304,25 @@ def mock_discord_lookups(test_app):
         patch("core.models.user.get_user_profile", side_effect=fake_get_user_profile),
     ):
         yield role_map
+
+
+@pytest.fixture
+def published_rules(db_session):
+    """The general rules in force: « Respect » then « Ponctualité », version 1 (GM rules unpublished).
+
+    Returns:
+        The ``RulesService`` that published them, its outbox's Discord mocked.
+    """
+    from unittest.mock import Mock
+
+    from core.models import RuleArticle, RuleVersion
+    from core.services.discord_outbox import DiscordOutboxService
+    from core.services.rules import RulesService
+
+    for model in (RuleVersion, RuleArticle):
+        db_session.query(model).delete()
+    rules = RulesService(outbox=DiscordOutboxService(discord_service=Mock()))
+    for title in ("Respect", "Ponctualité"):
+        rules.create("general", {"emoji": "🤝", "title": title, "body_md": f"{title}."})
+    rules.publish("general", None)
+    return rules

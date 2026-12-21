@@ -24,4 +24,6 @@ Il faut le rôle MJ (demandez-le avec `/role-mj` sur Discord). Le formulaire dem
 - **Ouvrir sans publier** : le salon et le rôle sont créés, les inscriptions ouvertes, sans annonce sur Discord.
 - **Publier sur Discord** : tout cela, et l'annonce est postée dans le salon des annonces.
 
+Avant votre première annonce ouverte ou publiée, on vous demande d'accepter le [règlement des MJ](/reglement/mj/) : au moment de publier, depuis sa page, ou avec son bouton dans le salon du règlement sur Discord.
+
 Ensuite, la page de la partie se modifie en place avec « Édition » ; Discord suit. La visite guidée du formulaire est dans le menu Aide.

@@ -17,7 +17,11 @@ class Infraction(db.Model, SerializableMixin):
     Attributes:
         id: Primary key.
         user_id: Discord ID of the warned user, kept once their account is deleted.
-        rule_article: The rule/article violated.
+        rule_article: The article breached, as typed before the rules were in QuestMaster
+            (kept read-only for the old infractions).
+        rule_version_id: The version of the rules in force when the article was chosen.
+        rule_article_id: The article breached, an id of ``rule_version.articles``.
+        rule_breach_id: How, a breach of that article's sanctions table (optional).
         severity: Integer severity (0 = note, 1 = reminder, 2 = warning).
         message_link: Optional link to the Discord moderation post.
         reason: Free-text detail describing the infraction.
@@ -25,17 +29,24 @@ class Infraction(db.Model, SerializableMixin):
         created_at: When the infraction was issued (admin-editable to backfill).
         user: The warned user (None once deleted).
         admin: The admin who issued the infraction.
+        rule_version: The version that holds the article breached, as it then read.
     """
 
     __tablename__ = "infraction"
 
     _exclude_fields = []
-    _relationship_fields = ["user", "admin"]
+    _relationship_fields = ["user", "admin", "rule_version"]
 
     id = db.Column(db.Integer, primary_key=True)
     # Not a foreign key: the infraction outlives the account (see core/services/member_purge.py).
     user_id = db.Column(db.String(), nullable=False, index=True)
     rule_article = db.Column(db.String(), nullable=True)
+    rule_version_id = db.Column(
+        db.Integer, db.ForeignKey("rule_version.id", ondelete="SET NULL"), nullable=True
+    )
+    # Not a foreign key: the draft's article may be deleted, the version keeps it.
+    rule_article_id = db.Column(db.Integer, nullable=True)
+    rule_breach_id = db.Column(db.String(16), nullable=True)
     severity = db.Column(
         db.Integer, nullable=False, default=INFRACTION_SEVERITY_REMINDER, server_default="1"
     )
@@ -54,6 +65,7 @@ class Infraction(db.Model, SerializableMixin):
         viewonly=True,
     )
     admin = db.relationship("User", foreign_keys=[admin_id])
+    rule_version = db.relationship("RuleVersion")
 
     __table_args__ = (db.Index("ix_infraction_created_at", "created_at"),)
 

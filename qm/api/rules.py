@@ -6,10 +6,20 @@ from config.constants import RULES_NAMES, RULES_PATHS
 from core.models import RuleArticle, RuleVersion
 from core.permissions import RULES_MANAGE
 from core.services.rules import RulesDraft, RulesService
-from core.utils.rules_message import article_label, rules_anchor
-from qm.api.auth import api_login_optional, api_permission_required, not_while_viewing_as
+from core.utils.rules_message import article_label, rules_anchor, sanction_name
+from qm.api.auth import (
+    api_login_optional,
+    api_login_required,
+    api_permission_required,
+    not_while_viewing_as,
+)
 from qm.api.help import markdown_html
-from qm.api.schemas import load_json_body, rule_article_schema, rules_order_schema
+from qm.api.schemas import (
+    load_json_body,
+    rule_article_schema,
+    rules_order_schema,
+    rules_publish_schema,
+)
 
 rules_bp = Blueprint("api_rules", __name__)
 
@@ -21,6 +31,25 @@ def _version_json(version: RuleVersion | None) -> dict | None:
     if version is None:
         return None
     return {"number": version.number, "published_at": version.published_at.isoformat()}
+
+
+@rules_bp.route("/rules/<document>/acceptance/", methods=["POST"])
+@api_login_required
+@not_while_viewing_as
+def accept_rules(document):
+    """The caller accepts a document's version in force.
+
+    Args:
+        document: ``general`` or ``gm``.
+
+    Returns:
+        JSON ``RulesAcceptance``: the version accepted, and whether it was already.
+
+    Raises:
+        NotFoundError: If the document is unknown or was never published.
+    """
+    version, new = rules_service.accept(g.current_user["sub"], document)
+    return jsonify({"document": document, "number": version.number, "already": not new})
 
 
 def _article_json(article: RuleArticle) -> dict:
@@ -38,6 +67,20 @@ def _draft_json(draft: RulesDraft) -> dict:
         "changes": draft.changes,
         "articles": [_article_json(a) for a in draft.articles],
     }
+
+
+def _breaches_json(article: dict) -> list[dict]:
+    """An article's sanctions table, as a page shows it (``RuleBreachPublished``)."""
+    return [
+        {
+            "id": breach["id"],
+            "label": breach["label"],
+            "steps": [
+                {"level": step["level"], "name": sanction_name(step)} for step in breach["steps"]
+            ],
+        }
+        for breach in article.get("breaches", [])
+    ]
 
 
 def rules_page_json(document: str, base_url: str = "") -> dict:
@@ -63,6 +106,7 @@ def rules_page_json(document: str, base_url: str = "") -> dict:
                 "emoji": article["emoji"],
                 "title": article["title"],
                 "body_html": markdown_html(article["body_md"], base_url),
+                "breaches": _breaches_json(article),
             }
             for number, article in enumerate(version.articles, start=1)
         ],
@@ -160,7 +204,9 @@ def publish_rules(document):
         ValidationError: If the draft is empty (``RULES_EMPTY``) or unchanged
             (``RULES_UNCHANGED``).
     """
-    return jsonify(_draft_json(rules_service.publish(document, g.api_user.id)))
+    body = load_json_body(rules_publish_schema, optional=True)
+    draft = rules_service.publish(document, g.api_user.id, body["ask_acceptance"])
+    return jsonify(_draft_json(draft))
 
 
 @rules_bp.route("/rule-articles/<int:article_id>/", methods=["GET"])
