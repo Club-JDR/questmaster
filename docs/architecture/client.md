@@ -15,6 +15,7 @@ Clients:
 | `Discord` | Low-level Discord REST API client with retry logic and rate-limit handling |
 | `discord_oauth` | Discord OAuth2 for the server-side login (authorization code exchange, the member's identity); called by `ApiAuthService` only |
 | `helloasso` (imported by path) | HelloAsso API v5: OAuth2 client-credentials token (cached), creates and reads checkout intents; raises `PaymentProviderError`, HelloAsso's own errors kept on it. Called by `MembershipService` only |
+| `picture` | `download_picture`: a picture an admin chose by its address, to attach to a Discord message; https to public addresses only, no redirection, an image type, 10 MB and 20 s at most |
 | `ProfileRefreshQueue` | Redis set of the users a request found missing from the profile cache; the scheduler refreshes them first (requests never call Discord) |
 
 ## API Reference

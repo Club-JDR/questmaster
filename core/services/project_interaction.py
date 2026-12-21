@@ -9,7 +9,6 @@ interaction from the roles Discord signs, without a call to Discord.
 """
 
 import logging
-from datetime import date, datetime
 
 from config.constants import PROJECT_ANSWERS
 from core.exceptions import NotFoundError, ProjectStateError, ValidationError
@@ -21,9 +20,10 @@ from core.utils.discord_interaction import (
     APPLICATION_COMMAND,
     MESSAGE_COMPONENT,
     MODAL_SUBMIT,
-    form_inputs,
     form_text,
+    form_values,
     modal_answer,
+    parse_day,
     private_answer,
     update_answer,
 )
@@ -64,24 +64,6 @@ MSG_PROJECT_ENDED = "Le projet est terminé ou abandonné : votre réponse n'a p
 
 def _known(project) -> dict:
     return private_answer(f"Ce post est déjà [un projet suivi]({project_url(project)}).")
-
-
-def _picked(payload: dict, custom_id: str) -> list[str]:
-    """What was picked in a list, or ticked in a group of boxes, of a sent form."""
-    return next(
-        (f.get("values") or [] for f in form_inputs(payload) if f.get("custom_id") == custom_id),
-        [],
-    )
-
-
-def _day(raw: str | None) -> date | None:
-    """A ``JJ/MM/AAAA`` day, None when empty.
-
-    Raises:
-        ValueError: If it is not one.
-    """
-    cleaned = (raw or "").strip()
-    return datetime.strptime(cleaned, "%d/%m/%Y").date() if cleaned else None
 
 
 class ProjectInteractionService:
@@ -170,13 +152,13 @@ class ProjectInteractionService:
         """Start the project a sent form describes."""
         actor_id = interaction_actor_id(self.users, payload)
         try:
-            kind_id = int(next(iter(_picked(payload, KIND_INPUT)), "0")) or None
+            kind_id = int(next(iter(form_values(payload, KIND_INPUT)), "0")) or None
             draft = ProjectDraft(
                 title=form_text(payload, TITLE_INPUT),
                 kind_id=kind_id,
-                due_on=_day(form_text(payload, DUE_INPUT)),
+                due_on=parse_day(form_text(payload, DUE_INPUT)),
                 opening=form_text(payload, OPENING_INPUT),
-                lead_id=actor_id if LEAD_ME in _picked(payload, LEAD_INPUT) else None,
+                lead_id=actor_id if LEAD_ME in form_values(payload, LEAD_INPUT) else None,
                 post=post_id,
             )
         except ValueError:

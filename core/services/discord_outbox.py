@@ -418,9 +418,8 @@ def _sync_member_access(discord: DiscordService, payload: dict) -> None:
         logger.info(f"User {payload['user_id']} no longer exists; nothing to do")
         return
     settings = SettingsService()
-    if payload["player_role"]:
-        discord.add_role_to_user(user.id, settings.get("DISCORD_PLAYER_ROLE_ID"))
-        cache.delete(f"user_roles_{user.id}")  # they may log in at once
+    if payload["player_role"] and not _give_player_role(discord, user.id, settings):
+        return
     channel_id = None
     if user.age_bracket == AGE_BRACKET_MINOR:
         channel_id = settings.get("HELPLINE_CHANNEL_ID") or None
@@ -430,6 +429,34 @@ def _sync_member_access(discord: DiscordService, payload: dict) -> None:
         discord.set_channel_permission(channel_id, user.id, HELPLINE_PERMISSION)
     user.helpline_channel_id = channel_id
     logger.info(f"Discord access of user {user.id} up to date")
+
+
+def _give_player_role(discord: DiscordService, user_id: str, settings) -> bool:
+    """Give a welcomed member the player role.
+
+    Args:
+        discord: The Discord service.
+        user_id: The member.
+        settings: The settings, for the player role.
+
+    Returns:
+        False if they left the server meanwhile: nothing more to do for them.
+
+    Raises:
+        LookupError: If no player role is configured.
+    """
+    role_id = settings.get("DISCORD_PLAYER_ROLE_ID")
+    if not role_id:
+        raise LookupError("No player role is configured")
+    try:
+        discord.add_role_to_user(user_id, role_id)
+    except DiscordAPIError as e:
+        if not e.member_gone:
+            raise
+        logger.info(f"User {user_id} left the server; no access to give")
+        return False
+    cache.delete(f"user_roles_{user_id}")  # they may log in at once
+    return True
 
 
 #: Task type giving a member the GM role.

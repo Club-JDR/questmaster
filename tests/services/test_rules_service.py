@@ -385,6 +385,21 @@ def test_an_acceptance_lasts_until_a_version_asks_again(service, db_session):
     assert service.has_accepted(member.id, "general")
 
 
+def test_a_double_click_on_accept_records_one_acceptance(service, db_session):
+    member = User(id="930000000000000102", name="Pressée")
+    db_session.add(member)
+    db_session.flush()
+    service.create("general", _article())
+    service.publish("general", None)
+    service.accept(member.id, "general")
+
+    # The second click read « not accepted yet » before the first one was committed.
+    with patch.object(service.acceptances, "last_number", return_value=None):
+        version, new = service.accept(member.id, "general")
+
+    assert (version.number, new) == (1, False)
+
+
 def test_unpublished_rules_cannot_be_accepted(service):
     with pytest.raises(NotFoundError):
         service.accept("930000000000000101", "gm")

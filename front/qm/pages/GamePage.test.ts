@@ -631,6 +631,18 @@ describe("GamePage", () => {
     expect(wrapper.find("#pauseBanner").exists()).toBe(false);
   });
 
+  it("words a resume refused while viewing as the GM", async () => {
+    login({ id: GM.id, is_gm: true });
+    current = gamePage({ paused_at: "2031-12-06T10:00:00+00:00", paused_until: null });
+    const { wrapper } = await mountAt();
+    apiSend.mockRejectedValueOnce(new ApiError(403, "VIEWING_AS", "x"));
+
+    await button(wrapper, "Reprendre").trigger("click");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Quittez l'incarnation pour changer le statut de cette annonce.");
+  });
+
   it("tells a visitor about the pause, without its buttons, and pauses no one-shot", async () => {
     current = gamePage({ paused_at: "2031-12-06T10:00:00+00:00", paused_until: null });
     const visitor = await mountAt();

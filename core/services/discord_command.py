@@ -52,6 +52,7 @@ from core.services.rate_limit import ALERT_LIMIT, RateLimitService
 from core.services.setting import SettingsService
 from core.services.todo import TodoDraft, TodoReport, TodoService, report_title
 from core.services.user import UserService
+from core.utils.discord_interaction import parse_day
 from core.utils.rules_message import article_name, rules_url, sanction_name, time_name
 from core.utils.scheduling import resolve_session_end
 from core.utils.timezone import format_human, format_local, now_utc, to_utc
@@ -200,7 +201,6 @@ MSG_GM_ROLE_REFUSED_FOR = {
 
 # Input formats documented in the slash-command option descriptions
 SLASH_DATE_FORMAT = "%d/%m/%Y %H:%M"
-SLASH_DAY_FORMAT = "%d/%m/%Y"
 
 # Duration option forms: "3h", "2h30", "2", "2.5" (comma accepted as decimal separator)
 
@@ -937,10 +937,8 @@ class DiscordCommandService:
         Raises:
             _CommandInputError: If the value doesn't match the format.
         """
-        if not raw:
-            return None
         try:
-            return datetime.strptime(raw.strip(), SLASH_DAY_FORMAT).date()
+            return parse_day(raw)
         except ValueError:
             raise _CommandInputError(MSG_BAD_DAY_FORMAT) from None
 

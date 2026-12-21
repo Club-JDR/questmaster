@@ -11,6 +11,15 @@ from core.client.picture import Picture, download_picture
 URL = "https://exemple.org/dragon.gif"
 
 
+def _resolving(*ips):
+    return [(2, 1, 6, "", (ip, 443)) for ip in ips]
+
+
+@pytest.fixture(autouse=True)
+def public_dns(monkeypatch):
+    monkeypatch.setattr(picture.socket, "getaddrinfo", lambda *a, **k: _resolving("93.184.215.14"))
+
+
 def _download(status=200, kind="image/gif", chunks=(b"GIF", b"89a"), error=None):
     response = MagicMock(status_code=status, headers={"Content-Type": kind})
     response.__enter__.return_value = response
@@ -46,3 +55,43 @@ def test_too_large_or_too_slow_is_given_up(monkeypatch):
     monkeypatch.setattr(picture, "MAX_BYTES", 100)
     monkeypatch.setattr(picture, "MAX_SECONDS", -1)
     assert _download() is None
+
+
+@pytest.mark.parametrize(
+    "ips",
+    [
+        ("127.0.0.1",),
+        ("10.0.0.5",),
+        ("169.254.169.254",),
+        ("::1",),
+        ("fe80::1%eth0",),
+        ("93.184.215.14", "192.168.1.1"),
+    ],
+)
+def test_an_address_off_the_internet_is_refused(monkeypatch, ips):
+    monkeypatch.setattr(picture.socket, "getaddrinfo", lambda *a, **k: _resolving(*ips))
+    with patch.object(picture.requests, "get") as get:
+        assert download_picture(URL) is None
+    get.assert_not_called()
+
+
+@pytest.mark.parametrize("url", ["http://exemple.org/dragon.gif", "https:///dragon.gif"])
+def test_only_https_with_a_host_is_fetched(url):
+    with patch.object(picture.requests, "get") as get:
+        assert download_picture(url) is None
+    get.assert_not_called()
+
+
+def test_an_unknown_host_is_refused(monkeypatch):
+    def unknown(*args, **kwargs):
+        raise picture.socket.gaierror("unknown")
+
+    monkeypatch.setattr(picture.socket, "getaddrinfo", unknown)
+    assert download_picture(URL) is None
+
+
+def test_the_e2e_fake_discord_is_let_through(monkeypatch):
+    monkeypatch.setattr(picture, "E2E_DISCORD_URL", "http://discord:8200")
+    assert picture._public_host("http://discord:8200/cdn/picture.png")
+    assert not picture._public_host("http://discord:8200.evil.org/cdn/picture.png")
+    assert not picture._public_host("http://10.0.0.5/cdn/picture.png")

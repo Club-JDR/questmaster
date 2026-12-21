@@ -11,7 +11,7 @@ from flask import Blueprint, g, jsonify, request
 
 from config.constants import TODO_SOURCES, TODO_VIEW_OPEN, TODO_VIEWS
 from core.exceptions import ValidationError
-from core.models import Todo, TodoLog, User
+from core.models import Todo, TodoLog
 from core.repositories.todo import TodoFilters
 from core.services.gm_role import GmRoleService
 from core.services.todo import (
@@ -25,6 +25,7 @@ from core.services.todo import (
 from core.utils.todo_message import asks_gm_role, can_reply, task_button
 from qm.api.auth import api_admin_required, not_while_viewing_as
 from qm.api.pagination import paginated_response, parse_pagination_args
+from qm.api.people import person_json
 from qm.api.query_args import search_arg, text_arg
 from qm.api.schemas import (
     load_json_body,
@@ -45,14 +46,10 @@ todo_service = TodoService()
 gm_role_service = GmRoleService()
 
 
-def _person(user: User | None) -> dict | None:
-    return user.to_public_dict() if user else None
-
-
 def _log_json(entry: TodoLog) -> dict:
     return {
         "id": entry.id,
-        "user": _person(entry.user),
+        "user": person_json(entry.user),
         "action": entry.action,
         "detail": entry.detail,
         "created_at": entry.created_at.isoformat(),
@@ -82,11 +79,11 @@ def todo_json(todo: Todo) -> dict:
         "status": todo_status(todo),
         "due_on": todo.due_on.isoformat() if todo.due_on else None,
         "created_at": todo.created_at.isoformat(),
-        "created_by": _person(todo.created_by),
+        "created_by": person_json(todo.created_by),
         "changed_at": todo.changed_at.isoformat(),
-        "assignee": _person(todo.assignee),
+        "assignee": person_json(todo.assignee),
         "done_at": todo.done_at.isoformat() if todo.done_at else None,
-        "done_by": _person(todo.done_by),
+        "done_by": person_json(todo.done_by),
         "steps": [{"id": step.id, "label": step.label, "done": step.done} for step in todo.steps],
         "log": [_log_json(entry) for entry in todo.logs],
     }

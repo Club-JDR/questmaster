@@ -688,7 +688,7 @@ export interface paths {
         put?: never;
         /**
          * Publish a draft (GM of the game or admin)
-         * @description Opens the game and creates its first session at once; its Discord channel (and role in role mode) and the announcement, unless `silent` (opens the game as `closed`, no announcement), are created asynchronously: the response has `discord_sync: pending` and `channel`/`msg_id` fill in once the setup is done. A silently published game can be published again to post its announcement, once reopened (`REGISTRATIONS_CLOSED`, 400). A start date already past needs `allow_past_date` (otherwise `PAST_DATE`, 409). A GM blocked from posting gets `GAME_POSTING_BLOCKED` (403); a publish still being set up answers `PUBLISH_PENDING` (400); a GM who has not accepted the GMs' rules `GM_RULES_NOT_ACCEPTED` (400).
+         * @description Opens the game and creates its first session at once; its Discord channel (and role in role mode) and the announcement, unless `silent` (opens the game as `closed`, no announcement), are created asynchronously: the response has `discord_sync: pending` and `channel`/`msg_id` fill in once the setup is done. A silently published game can be published again to post its announcement, once reopened (`REGISTRATIONS_CLOSED`, 400). A start date already past needs `allow_past_date` (otherwise `PAST_DATE`, 409). A GM blocked from posting gets `GAME_POSTING_BLOCKED` (403); a publish still being set up answers `PUBLISH_PENDING` (400); a GM who has not accepted the GMs' rules `GM_RULES_NOT_ACCEPTED` (400). Refused while an admin views the site as the GM (403 `VIEWING_AS`).
          */
         post: {
             parameters: {
@@ -734,7 +734,7 @@ export interface paths {
         put?: never;
         /**
          * Try a game's failed Discord setup again (GM of the game or admin)
-         * @description One attempt, resuming where the setup stopped: poll until `discord_sync` is no longer `pending`. Limited, as `discord_retry` of `GET /games/{slug}/page/` tells: `SETUP_NOT_FAILED` when there is nothing to retry, `SETUP_RETRIES_EXHAUSTED`, `SETUP_RETRY_TOO_SOON` (`details.retry_after`, seconds), `INVALID_STATUS` for a draft or an archived game; `GAME_POSTING_BLOCKED` (403) for a blocked GM.
+         * @description One attempt, resuming where the setup stopped: poll until `discord_sync` is no longer `pending`. Limited, as `discord_retry` of `GET /games/{slug}/page/` tells: `SETUP_NOT_FAILED` when there is nothing to retry, `SETUP_RETRIES_EXHAUSTED`, `SETUP_RETRY_TOO_SOON` (`details.retry_after`, seconds), `INVALID_STATUS` for a draft or an archived game; `GAME_POSTING_BLOCKED` (403) for a blocked GM. Refused while an admin views the site as the GM (403 `VIEWING_AS`).
          */
         post: {
             parameters: {
@@ -771,7 +771,7 @@ export interface paths {
         put?: never;
         /**
          * Close a game to registrations (GM of the game or admin)
-         * @description No-op when already closed; `INVALID_STATUS` for a draft or an archived game.
+         * @description No-op when already closed; `INVALID_STATUS` for a draft or an archived game. Refused while an admin views the site as the GM (403 `VIEWING_AS`).
          */
         post: {
             parameters: {
@@ -807,7 +807,7 @@ export interface paths {
         put?: never;
         /**
          * Reopen a game to registrations (GM of the game or admin)
-         * @description No-op when already open; `INVALID_STATUS` for a draft or an archived game.
+         * @description No-op when already open; `INVALID_STATUS` for a draft or an archived game. Refused while an admin views the site as the GM (403 `VIEWING_AS`).
          */
         post: {
             parameters: {
@@ -843,7 +843,7 @@ export interface paths {
         put?: never;
         /**
          * Pause a campaign (GM of the game or admin)
-         * @description No session reminder goes out while it is paused, and its channel is told so, with a button to resume it. `until` is the day it resumes by itself (9 a.m. in Paris); without it, the pause lasts until `POST /games/{slug}/resume/`. On a paused campaign, changes that day. `INVALID_STATUS` for a draft or an archived game, `NOT_A_CAMPAIGN` for a one-shot, `INVALID_PAUSE_DATE` for a day that is not to come.
+         * @description No session reminder goes out while it is paused, and its channel is told so, with a button to resume it. `until` is the day it resumes by itself (9 a.m. in Paris); without it, the pause lasts until `POST /games/{slug}/resume/`. On a paused campaign, changes that day. `INVALID_STATUS` for a draft or an archived game, `NOT_A_CAMPAIGN` for a one-shot, `INVALID_PAUSE_DATE` for a day that is not to come. Refused while an admin views the site as the GM (403 `VIEWING_AS`).
          */
         post: {
             parameters: {
@@ -886,7 +886,7 @@ export interface paths {
         put?: never;
         /**
          * Resume a paused campaign (GM of the game or admin)
-         * @description Its channel is told so. No-op when it is not paused.
+         * @description Its channel is told so. No-op when it is not paused. Refused while an admin views the site as the GM (403 `VIEWING_AS`).
          */
         post: {
             parameters: {
@@ -921,7 +921,7 @@ export interface paths {
         put?: never;
         /**
          * Archive a game (GM of the game or admin)
-         * @description Removes its Discord resources and, with `award_trophies` (default), awards the participants' trophies; never for a draft or a game that had no session. `trophies_awarded` in the response tells what happened. Idempotent.
+         * @description Removes its Discord resources and, with `award_trophies` (default), awards the participants' trophies; never for a draft or a game that had no session. `trophies_awarded` in the response tells what happened. Idempotent. Refused while an admin views the site as the GM (403 `VIEWING_AS`).
          */
         post: {
             parameters: {

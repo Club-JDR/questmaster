@@ -10,15 +10,20 @@ and the help centre's ``/aide`` and « Réponse », and the rules' « Détail »
 offered while ``/avertir``'s ``article`` is typed, which only read.
 """
 
+import logging
+
 from flask import Blueprint, current_app, jsonify, request
 
+from core.extensions import db
 from core.services.decision_interaction import DecisionInteractionService
 from core.services.discord_command import DiscordCommandService
 from core.services.help_interaction import HelpInteractionService
 from core.services.project_interaction import ProjectInteractionService
 from core.services.rules_interaction import RulesInteractionService
 from core.services.todo_interaction import TodoInteractionService
+from core.utils.discord_interaction import AUTOCOMPLETE, choices_answer, private_answer
 
+logger = logging.getLogger(__name__)
 discord_bp = Blueprint("discord_interactions", __name__)
 
 # Discord interaction request/response type enums
@@ -29,6 +34,7 @@ PONG = 1
 CHANNEL_MESSAGE = 4
 DEFERRED_CHANNEL_MESSAGE = 5
 EPHEMERAL = 64
+MSG_INLINE_FAILED = "Une erreur est survenue, réessayez dans un instant."
 
 command_service = DiscordCommandService()
 #: Who answers inline, buttons and forms included.
@@ -67,6 +73,26 @@ def _verify_signature() -> bool:
         return False
 
 
+def _answer_inline(service, payload: dict) -> dict:
+    """A service's inline answer, or a message only the sender sees if it fails.
+
+    Args:
+        service: The service that handles the interaction.
+        payload: The interaction from Discord.
+
+    Returns:
+        The interaction response.
+    """
+    try:
+        return service.handle(payload)
+    except Exception:  # noqa: BLE001 — Discord's boundary: any failure gets a readable answer
+        db.session.rollback()
+        logger.exception(f"Discord interaction failed in {type(service).__name__}")
+        if payload.get("type") == AUTOCOMPLETE:
+            return choices_answer([])
+        return private_answer(MSG_INLINE_FAILED)
+
+
 def _defer(payload: dict):
     """Run a command in the background; Discord shows its sender a waiting reply."""
     command_service.dispatch_async(current_app._get_current_object(), payload)
@@ -93,7 +119,7 @@ def interactions():
 
     for service in inline_services:
         if service.handles(payload):
-            return jsonify(service.handle(payload))
+            return jsonify(_answer_inline(service, payload))
 
     if interaction_type == APPLICATION_COMMAND:
         if command_service.is_inline(payload):

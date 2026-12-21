@@ -1,7 +1,8 @@
 """Game lifecycle endpoints: publish, close, reopen, pause, archive, trophy corrections.
 
 Thin controllers over ``GameService`` and ``GamePauseService``: the GM of the game or an admin only
-(an admin only for the after-the-fact trophy award/revoke, as in the admin).
+(an admin only for the after-the-fact trophy award/revoke, as in the admin). Refused in an admin's
+view-as session: the game's log would credit the GM.
 Every response is the updated game with its relationships.
 """
 
@@ -10,7 +11,12 @@ from flask import Blueprint, g, jsonify
 from core.services.game import GameService
 from core.services.game_pause import GamePauseService
 from qm.api.access import ensure_game_editor
-from qm.api.auth import api_admin_required, api_login_required, load_current_user
+from qm.api.auth import (
+    api_admin_required,
+    api_login_required,
+    load_current_user,
+    not_while_viewing_as,
+)
 from qm.api.games import game_detail
 from qm.api.schemas import archive_schema, load_json_body, pause_schema, publish_schema
 
@@ -34,6 +40,7 @@ def _game_response(slug: str):
 
 @lifecycle_bp.route("/games/<slug>/publish/", methods=["POST"])
 @api_login_required
+@not_while_viewing_as
 def publish_game(slug):
     """Publish a game; its Discord channel/role and announcement follow asynchronously.
 
@@ -70,6 +77,7 @@ def publish_game(slug):
 
 @lifecycle_bp.route("/games/<slug>/discord-setup/retry/", methods=["POST"])
 @api_login_required
+@not_while_viewing_as
 def retry_discord_setup(slug):
     """Try a failed Discord setup again, once (limited: see the page's ``discord_retry``).
 
@@ -93,6 +101,7 @@ def retry_discord_setup(slug):
 
 @lifecycle_bp.route("/games/<slug>/close/", methods=["POST"])
 @api_login_required
+@not_while_viewing_as
 def close_game(slug):
     """Close a published game to new registrations (no-op when already closed).
 
@@ -113,6 +122,7 @@ def close_game(slug):
 
 @lifecycle_bp.route("/games/<slug>/reopen/", methods=["POST"])
 @api_login_required
+@not_while_viewing_as
 def reopen_game(slug):
     """Reopen a closed game to registrations (no-op when already open).
 
@@ -133,6 +143,7 @@ def reopen_game(slug):
 
 @lifecycle_bp.route("/games/<slug>/pause/", methods=["POST"])
 @api_login_required
+@not_while_viewing_as
 def pause_game(slug):
     """Pause a campaign, or change the return day of a paused one.
 
@@ -157,6 +168,7 @@ def pause_game(slug):
 
 @lifecycle_bp.route("/games/<slug>/resume/", methods=["POST"])
 @api_login_required
+@not_while_viewing_as
 def resume_game(slug):
     """Resume a paused campaign (no-op when it is not paused).
 
@@ -176,6 +188,7 @@ def resume_game(slug):
 
 @lifecycle_bp.route("/games/<slug>/archive/", methods=["POST"])
 @api_login_required
+@not_while_viewing_as
 def archive_game(slug):
     """Archive a game, clean up its Discord resources and award its trophies.
 

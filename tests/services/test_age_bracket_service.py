@@ -76,6 +76,24 @@ class TestWelcome:
         discord.add_role_to_user.assert_called_once()
         discord.set_channel_permission.assert_not_called()
 
+    def test_a_member_who_left_meanwhile_ends_the_task(self, db_session, service, discord, ada):
+        discord.add_role_to_user.side_effect = DiscordAPIError("x", 404, {"code": 10007})
+        service.welcome(ada.id, "15-17", HOST_ID)
+        service.outbox.drain()
+
+        discord.set_channel_permission.assert_not_called()
+        assert db_session.query(DiscordTask).one().status == "done"
+
+    def test_without_a_player_role_nothing_is_sent(
+        self, test_app, db_session, service, discord, ada, monkeypatch
+    ):
+        monkeypatch.setitem(test_app.config, "DISCORD_PLAYER_ROLE_ID", None)
+        service.welcome(ada.id, "18+", HOST_ID)
+        service.outbox.drain()
+
+        discord.add_role_to_user.assert_not_called()
+        assert "No player role" in db_session.query(DiscordTask).one().last_error
+
     def test_neither_the_task_nor_the_logs_give_the_bracket(
         self, db_session, service, ada, caplog
     ):

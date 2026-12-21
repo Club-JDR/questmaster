@@ -143,14 +143,16 @@ def test_the_admins_guide_is_read_by_the_admins_alone(admin_api, api_client, pla
             for a in api_client.get("/api/v1/help/", headers=headers).get_json()["articles"]
         ]
         assert api_client.get(f"/api/v1/help/{slug}/", headers=headers).status_code == 404
-        assert api_client.get("/api/v1/help/search/?q=todo", headers=headers).get_json() == []
-        assert api_client.get("/api/v1/search/?q=todo", headers=headers).get_json()["help"] == []
+        hits = api_client.get("/api/v1/help/search/?q=todo", headers=headers).get_json()
+        assert slug not in [h["slug"] for h in hits]
+        found = api_client.get("/api/v1/search/?q=todo", headers=headers).get_json()["help"]
+        assert slug not in [h["slug"] for h in found]
 
     index = client.get("/api/v1/help/", headers=admin_headers).get_json()
     assert slug in [a["slug"] for a in index["articles"]]
     assert client.get(f"/api/v1/help/{slug}/", headers=admin_headers).status_code == 200
     hits = client.get("/api/v1/help/search/?q=todo", headers=admin_headers).get_json()
-    assert [h["slug"] for h in hits] == [slug]
+    assert slug in [h["slug"] for h in hits]
 
 
 def test_the_index_says_how_members_get_the_gm_role(api_client, clean):

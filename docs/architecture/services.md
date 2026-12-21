@@ -78,9 +78,10 @@ These modules are imported by their path (`from core.services.rate_limit import 
 | `help_guide` | `HelpGuideService` | The guide's files (`qm/help/`): check them, copy them to the table (`flask sync-help-guide`) |
 | `help_discord` | — | `sync_help_faq`, the outbox task keeping the FAQ channel's messages |
 | `help_interaction` | `HelpInteractionService` | `/aide` and the FAQ channel's « Réponse » buttons, answered inline |
-| `rules` | `RulesService` | The rules: write the draft (add, change, order, remove), publish it as the next version (the channel's sync queued in the outbox), read the version in force |
+| `rules` | `RulesService` | The rules: write the draft (add, change, order, remove), publish it as the next version (the channel's sync queued in the outbox), read the version in force, record a member's acceptance |
+| `admin_waiting` | `AdminWaitingService` | What waits for an admin: the counts of the admin dashboard and of the menus' badges, each for those who may open its section |
 | `rules_discord` | — | `sync_rules`, the outbox task keeping the rules channel's messages |
-| `rules_interaction` | `RulesInteractionService` | The rules channel's « Détail » buttons, answered inline |
+| `rules_interaction` | `RulesInteractionService` | The rules channel's « Détail » and « J'accepte » buttons, and the articles offered while `/avertir`'s `article` is typed (the planned sanction to admins only), answered inline |
 | `discord_kept_channel` | `KeptChannel` | A channel whose messages the bot keeps by position, edited in place (the FAQ's, the rules') |
 | `help_rules` | — | `index_rules`: the published rules' articles copied to the help centre at each publication, searched with the rest |
 | `post_template` | `PostTemplateService` | The site's article templates: edit, fill for a month, draft the monthly news |

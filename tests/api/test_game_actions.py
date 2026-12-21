@@ -11,6 +11,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from core.models import GameEvent, GameSession, GameViewer
+from tests.api.conftest import make_jwt_token
 from tests.constants import TEST_ADMIN_USER_ID, TEST_GM_USER_ID, TEST_REGULAR_USER_ID
 from tests.factories import GameFactory, GameSessionFactory
 
@@ -150,6 +151,29 @@ class TestLifecycle:
 
         assert response.status_code == 400
         assert response.get_json()["code"] == code
+
+    @pytest.mark.parametrize(
+        "action",
+        ["publish", "discord-setup/retry", "close", "reopen", "pause", "resume", "archive"],
+    )
+    def test_refused_while_viewing_as_the_gm(
+        self, test_app, api_client, admin_user, game, db_session, action
+    ):
+        game.type = "campaign"
+        db_session.commit()
+        token = make_jwt_token(
+            test_app, TEST_GM_USER_ID, act={"sub": admin_user.id, "name": admin_user.name}
+        )
+
+        response = api_client.post(
+            f"/api/v1/games/{game.slug}/{action}/",
+            json={},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert (response.status_code, response.get_json()["code"]) == (403, "VIEWING_AS")
+        db_session.refresh(game)
+        assert (game.status, game.paused_at) == ("open", None)
 
     @pytest.mark.parametrize("action", ["pause", "resume"])
     def test_only_the_gm_may_pause(self, api_client, auth_headers_user, game, action):

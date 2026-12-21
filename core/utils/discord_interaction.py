@@ -4,6 +4,11 @@ The answer to an interaction is the HTTP response itself: a message only its sen
 form, or the clicked message updated.
 """
 
+from datetime import date, datetime
+
+#: How a day is typed in a command's option or a form: ``JJ/MM/AAAA``.
+DAY_FORMAT = "%d/%m/%Y"
+
 # Discord interaction request types, then the type of a message command.
 APPLICATION_COMMAND = 2
 MESSAGE_COMPONENT = 3
@@ -98,6 +103,36 @@ def form_inputs(payload: dict) -> list[dict]:
         The inputs.
     """
     return [row.get("component") or {} for row in payload["data"].get("components") or []]
+
+
+def form_values(payload: dict, custom_id: str) -> list[str]:
+    """What was picked in a list, or ticked in a group of boxes, of a sent form.
+
+    Args:
+        payload: The interaction from Discord.
+        custom_id: The list or the group.
+
+    Returns:
+        The values, none if nothing was picked.
+    """
+    fields = form_inputs(payload)
+    return next((f.get("values") or [] for f in fields if f.get("custom_id") == custom_id), [])
+
+
+def parse_day(raw: str | None) -> date | None:
+    """A ``JJ/MM/AAAA`` day typed in a form or an option.
+
+    Args:
+        raw: What was typed, or None.
+
+    Returns:
+        The day, None when empty.
+
+    Raises:
+        ValueError: If it is not one.
+    """
+    cleaned = (raw or "").strip()
+    return datetime.strptime(cleaned, DAY_FORMAT).date() if cleaned else None
 
 
 def form_text(payload: dict, custom_id: str) -> str | None:

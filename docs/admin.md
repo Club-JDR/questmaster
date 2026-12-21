@@ -132,8 +132,9 @@ individual capabilities (RBAC grants) cannot start one, no matter what they're g
   admin and a player; otherwise the view-as session is revoked (`NOT_AN_ADMIN`).
   An admin cannot write as the member what would read as the member's own words or act:
   kudos (leave, rewrite, withdraw, report), gratitude letters, a game page's report
-  (« Signaler ») and the GM's message to the players, and a membership checkout
-  (403 `VIEWING_AS`);
+  (« Signaler ») and the GM's message to the players, a game's lifecycle (publish, retry its
+  Discord setup, close, reopen, pause, resume, archive: the game's log would credit the GM),
+  and a membership checkout (403 `VIEWING_AS`);
   dismissing their toasts is accepted but not recorded.
 - **Logging out** while impersonating ends the whole session (`POST /api/v1/auth/logout/`),
   rather than restoring the admin.
