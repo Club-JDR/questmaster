@@ -11,6 +11,7 @@ import { useRoute } from "vue-router";
 
 import { apiGet, apiSend } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import ViewSwitch from "@shared/components/ViewSwitch.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 
@@ -51,6 +52,13 @@ const tabs = computed(() => [
 ]);
 /** The tab shown (the address's `source`), the FAQ by default. */
 const source = computed(() => tabs.value.find((tab) => tab.source === route.query.source)?.source ?? "faq");
+const tabLinks = computed(() =>
+  tabs.value.map((tab) => ({
+    key: tab.source,
+    label: articles.data.value ? `${tab.title}\u00a0(${tab.count})` : tab.title,
+    to: tab.source === "faq" ? "/admin/aide/" : { path: "/admin/aide/", query: { source: tab.source } },
+  })),
+);
 const shown = computed(() => readOnly.value.find((section) => section.source === source.value));
 
 const deletion = useDeletion(
@@ -122,21 +130,7 @@ const feedback = (article: HelpArticleAdmin) => `${article.helpful} oui, ${artic
       <i class="ph ph-plus" aria-hidden="true"></i> Nouvelle question
     </RouterLink>
   </AdminPageHeader>
-  <nav aria-label="Sources de l'aide" class="flex justify-center mb-4">
-    <!-- As the rules' tabs; inactive at /80: daisyUI's own tint fails contrast on the page's background. -->
-    <div class="tabs tabs-box">
-      <RouterLink
-        v-for="tab in tabs"
-        :key="tab.source"
-        :to="tab.source === 'faq' ? '/admin/aide/' : { path: '/admin/aide/', query: { source: tab.source } }"
-        class="tab"
-        :class="tab.source === source ? 'tab-active' : 'text-base-content/80'"
-        :aria-current="tab.source === source ? 'page' : undefined"
-      >
-        {{ tab.title }}<template v-if="articles.data.value">&nbsp;({{ tab.count }})</template>
-      </RouterLink>
-    </div>
-  </nav>
+  <ViewSwitch :model-value="source" label="Sources de l'aide" :items="tabLinks" class="mb-4" />
   <p v-if="source === 'faq'" class="mb-3">
     Les questions écrites ici, pour tout le monde, les MJ ou les admins. Celles publiées et cochées « Discord » sont tenues
     à jour par le bot dans le salon de la FAQ, dans cet ordre.

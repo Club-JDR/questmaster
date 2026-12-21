@@ -8,11 +8,12 @@
  * the rules here (a GM the GMs'). Under an article, its sanctions table, folded.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, watchEffect } from "vue";
-import { RouterLink, useRoute } from "vue-router";
+import { useRoute } from "vue-router";
 
 import { apiGet } from "@shared/api/client";
 import { frontConfig } from "@shared/config";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import ViewSwitch from "@shared/components/ViewSwitch.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
@@ -24,6 +25,11 @@ import { acceptRules, mustAccept, RULES, rulesDocumentOf } from "../rules";
 
 const route = useRoute();
 const document = computed(() => rulesDocumentOf(route));
+const documents = Object.entries(RULES).map(([key, rules]) => ({
+  key: key as keyof typeof RULES,
+  label: rules.tab,
+  to: rules.path,
+}));
 
 const page = useResource(
   () => apiGet("/rules/{document}/", { document: document.value }),
@@ -85,21 +91,9 @@ const heading = (article: { emoji: string; label: string; title: string }) =>
   <h1 class="text-center font-black text-2xl my-4">
     <i class="ph ph-scroll" aria-hidden="true"></i> {{ RULES[document].name }}
   </h1>
-  <nav aria-label="Règlements" class="flex justify-center mb-4">
-    <!-- Inactive tab at /80: daisyUI's own tint fails contrast on the page's background. -->
-    <div class="tabs tabs-box">
-      <RouterLink
-        v-for="(rules, key) in RULES"
-        :key="key"
-        :to="rules.path"
-        class="tab"
-        :class="key === document ? 'tab-active' : 'text-base-content/80'"
-        :aria-current="key === document ? 'page' : undefined"
-      >
-        {{ rules.tab }}
-      </RouterLink>
-    </div>
-  </nav>
+  <div class="flex justify-center mb-4">
+    <ViewSwitch :model-value="document" label="Règlements" :items="documents" />
+  </div>
   <LoadStatus
     :state="page.state.value"
     :skeleton="page.data.value ? undefined : 'card'"

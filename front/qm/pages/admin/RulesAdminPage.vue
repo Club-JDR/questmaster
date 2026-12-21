@@ -10,6 +10,7 @@ import { RouterLink, useRoute } from "vue-router";
 import { apiGet, apiSend, ApiError } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
+import ViewSwitch from "@shared/components/ViewSwitch.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 import { formatDate } from "@shared/format";
@@ -23,6 +24,11 @@ import { RULE_LIMITS, RULES, rulesDocumentOf, type RuleArticle } from "../../rul
 
 const route = useRoute();
 const document = computed(() => rulesDocumentOf(route));
+const documents = Object.entries(RULES).map(([key, rules]) => ({
+  key: key as keyof typeof RULES,
+  label: rules.name,
+  to: rules.admin,
+}));
 const draft = useResource(() => apiGet("/rule-documents/{document}/", { document: document.value }), {
   immediate: false,
   key: () => `rules draft ${document.value}`,
@@ -119,18 +125,7 @@ async function publish(): Promise<void> {
     </RouterLink>
   </AdminPageHeader>
 
-  <nav aria-label="Règlements" class="flex flex-wrap gap-2 mb-3">
-    <RouterLink
-      v-for="(rules, key) in RULES"
-      :key="key"
-      :to="rules.admin"
-      class="btn btn-sm"
-      :class="key === document ? 'btn-neutral' : 'btn-ghost'"
-      :aria-current="key === document ? 'page' : undefined"
-    >
-      {{ rules.name }}
-    </RouterLink>
-  </nav>
+  <ViewSwitch :model-value="document" label="Règlements" :items="documents" class="mb-4" />
 
   <p class="mb-3">
     Les articles s'écrivent ici en brouillon : la page publique et le salon Discord du règlement ne changent qu'à

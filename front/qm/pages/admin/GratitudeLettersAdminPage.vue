@@ -12,6 +12,7 @@ import { RouterLink, useRoute, useRouter } from "vue-router";
 import { apiGet, apiSend } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
+import ViewSwitch from "@shared/components/ViewSwitch.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 
@@ -45,6 +46,7 @@ const tabLabel = (value: LetterStatus | null) => (value ? LETTER_STATUS_LABELS[v
 function tabLink(value: LetterStatus | null) {
   return { query: value ? { status: value } : {} };
 }
+const statusLinks = STATUSES.map((value) => ({ key: value ?? "all", label: tabLabel(value), to: tabLink(value) }));
 
 const campaign = useResource(() => apiGet("/gratitude/campaigns/{campaignId}/", { campaignId: campaignId.value }));
 const letters = useResource(() =>
@@ -156,13 +158,14 @@ const STATUS_BADGES: Record<LetterStatus, string> = {
       </div>
     </div>
 
-    <!-- Buttons as the pager's: daisyUI's inactive tabs are below the /70 contrast floor. -->
-    <nav v-if="campaign.data.value.moderated" aria-label="Lettres par statut" class="flex flex-wrap gap-2 mb-3">
-      <template v-for="value in STATUSES" :key="value ?? 'all'">
-        <span v-if="status === value" class="btn btn-sm btn-active" aria-current="page">{{ tabLabel(value) }}</span>
-        <RouterLink v-else :to="tabLink(value)" replace class="btn btn-sm">{{ tabLabel(value) }}</RouterLink>
-      </template>
-    </nav>
+    <ViewSwitch
+      v-if="campaign.data.value.moderated"
+      :model-value="status ?? 'all'"
+      label="Lettres par statut"
+      :items="statusLinks"
+      replace
+      class="mb-4"
+    />
 
     <LoadStatus :state="letters.state.value" :retry="letters.load" :skeleton="letters.data.value ? undefined : 'lines'" failed="Impossible de charger les lettres." />
     <ul v-if="letters.data.value" class="space-y-3">

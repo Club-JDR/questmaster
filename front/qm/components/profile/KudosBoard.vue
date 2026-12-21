@@ -6,7 +6,9 @@
  * (`moderation.manage`) reads a member's received kudos, to delete one.
  */
 import { computed, ref } from "vue";
-import { RouterLink, useRoute } from "vue-router";
+import { useRoute } from "vue-router";
+
+import ViewSwitch from "@shared/components/ViewSwitch.vue";
 
 import { KUDOS_SORTS, type KudosSort, type KudosTab, kudosTabFrom } from "../../members";
 import KudosList from "./KudosList.vue";
@@ -27,6 +29,7 @@ const TABS: { id: KudosTab; label: string }[] = [
   { id: "recus", label: "Reçus" },
   { id: "envoyes", label: "Envoyés" },
 ];
+const tabLinks = computed(() => TABS.map((item) => ({ key: item.id, label: item.label, to: tabLink(item.id) })));
 function tabLink(id: KudosTab) {
   const { liste: _dropped, ...rest } = route.query;
   return { query: id === "recus" ? rest : { ...rest, liste: id } };
@@ -59,19 +62,13 @@ const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
       <template v-if="listed">
         <div class="flex flex-wrap items-center justify-between gap-3 mt-2">
-          <nav v-if="own" aria-label="Remerciements reçus ou envoyés" class="tabs tabs-box">
-            <RouterLink
-              v-for="item in TABS"
-              :key="item.id"
-              :to="tabLink(item.id)"
-              replace
-              class="tab"
-              :class="{ 'tab-active': tab === item.id }"
-              :aria-current="tab === item.id ? 'page' : undefined"
-            >
-              {{ item.label }}
-            </RouterLink>
-          </nav>
+          <ViewSwitch
+            v-if="own"
+            :model-value="tab"
+            label="Remerciements reçus ou envoyés"
+            :items="tabLinks"
+            replace
+          />
           <label class="flex items-center gap-2 text-sm">
             Trier
             <select v-model="sort" class="select select-sm select-bordered w-auto">

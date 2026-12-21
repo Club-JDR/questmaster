@@ -133,10 +133,9 @@ describe("StatsPage", () => {
     const donut = () => wrapper.get('[role="img"][aria-label^="OS"]').attributes("aria-label");
     expect(donut()).toBe("OS 75%, Campagne 25%");
 
-    await wrapper.findAll("button").find((b) => b.text() === "Par session")!.trigger("click");
+    await wrapper.get("fieldset input[value='sessions']").setValue();
     expect(donut()).toBe("OS 60%, Campagne 40%");
-    const pressed = wrapper.get('[aria-pressed="true"]');
-    expect(pressed.text()).toBe("Par session");
+    expect(wrapper.get("fieldset label:has(input:checked)").text()).toBe("Par session");
   });
 
   it("filters the top 10 by game type", async () => {

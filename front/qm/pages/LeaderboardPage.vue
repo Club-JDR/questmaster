@@ -10,12 +10,17 @@ import { useRoute, useRouter } from "vue-router";
 import { apiGet, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import SkeletonTable from "@shared/components/SkeletonTable.vue";
+import ViewSwitch from "@shared/components/ViewSwitch.vue";
 import { isLoadError, useResource } from "@shared/composables/useResource";
 
 import LeaderboardTable from "../components/LeaderboardTable.vue";
 import StaleToast from "../components/StaleToast.vue";
 
 type Mode = "global" | "events";
+const MODES: { key: Mode; label: string }[] = [
+  { key: "global", label: "Global" },
+  { key: "events", label: "Événements" },
+];
 
 const route = useRoute();
 const router = useRouter();
@@ -65,26 +70,7 @@ const swatch = (color: number | null) =>
   </h1>
 
   <div class="flex justify-center mb-4">
-    <div class="join" role="group" aria-label="Portée du classement">
-      <button
-        type="button"
-        class="join-item btn btn-sm"
-        :class="{ 'btn-primary btn-active': mode === 'global' }"
-        :aria-pressed="mode === 'global'"
-        @click="mode = 'global'"
-      >
-        Global
-      </button>
-      <button
-        type="button"
-        class="join-item btn btn-sm"
-        :class="{ 'btn-primary btn-active': mode === 'events' }"
-        :aria-pressed="mode === 'events'"
-        @click="mode = 'events'"
-      >
-        Événements
-      </button>
-    </div>
+    <ViewSwitch v-model="mode" label="Portée du classement" :items="MODES" />
   </div>
 
   <LoadStatus

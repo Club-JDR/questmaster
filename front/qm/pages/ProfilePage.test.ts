@@ -319,7 +319,7 @@ describe("ProfilePage", () => {
     await router.push("/profil/?onglet=remerciements&liste=envoyes");
     await flushPromises();
     expect(apiGet).toHaveBeenCalledWith("/users/me/kudos/sent/", {}, { sort: "game", page: 1, per_page: 20 });
-    expect(wrapper.get('a[aria-current="page"].tab').text()).toBe("Envoyés");
+    expect(wrapper.get('a[aria-current="page"].view-switch-item').text()).toBe("Envoyés");
     await wrapper.get('button[aria-label="Modifier le pouce laissé à Camille pour La Nuit des Langoliers"]').trigger("click");
     await flushPromises();
     const rewrite = wrapper.findAll("#remerciements form").find((form) => form.text().includes("Enregistrer"))!;

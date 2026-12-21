@@ -11,6 +11,7 @@ import { RouterLink, useRoute } from "vue-router";
 
 import { apiGet } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import ViewSwitch from "@shared/components/ViewSwitch.vue";
 import { useResource } from "@shared/composables/useResource";
 
 import StaleToast from "../components/StaleToast.vue";
@@ -32,6 +33,12 @@ const guide = computed<HelpGuide>(() => {
   const asked = route.query.guide;
   return guides.value.find((g) => g.key === asked)?.key ?? "faq";
 });
+const guideLinks = computed(() =>
+  guides.value.map((item) => ({
+    ...item,
+    to: item.key === "faq" ? "/aide/" : { path: "/aide/", query: { guide: item.key } },
+  })),
+);
 const groups = computed(() =>
   groupArticles((index.data.value?.articles ?? []).filter((a) => guideOf(a.audience) === guide.value)),
 );
@@ -138,21 +145,9 @@ const count = computed(() => {
         </ul>
       </section>
 
-      <nav v-if="guides.length > 1" aria-label="Guides" class="flex justify-center">
-        <!-- As the rules' tabs; inactive at /80: daisyUI's own tint fails contrast on the page's background. -->
-        <div class="tabs tabs-box">
-          <RouterLink
-            v-for="item in guides"
-            :key="item.key"
-            :to="item.key === 'faq' ? '/aide/' : { path: '/aide/', query: { guide: item.key } }"
-            class="tab gap-1"
-            :class="guide === item.key ? 'tab-active' : 'text-base-content/80'"
-            :aria-current="guide === item.key ? 'page' : undefined"
-          >
-            <i class="ph" :class="item.icon" aria-hidden="true"></i> {{ item.label }}
-          </RouterLink>
-        </div>
-      </nav>
+      <div v-if="guides.length > 1" class="flex justify-center">
+        <ViewSwitch :model-value="guide" label="Guides" :items="guideLinks" />
+      </div>
 
       <section
         v-for="group in groups"
