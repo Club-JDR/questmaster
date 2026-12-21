@@ -17,7 +17,8 @@ over `ContentService` and `ShowcaseService`; the admin CMS is `/api/v1/site/`):
 | `pages/<slug>/`, `pages/<parent>/<slug>/` | editable pages (+ table of contents, sub-pages) |
 | `preview/<token>/` | signed admin preview of any page or article |
 | `redirect/?path=` | moved URLs, asked on a 404 (each answer counts a hit, in Redis, stored by the scheduler) |
-| `sitemap/` | `/sitemap.xml` |
+| `rules/<document>/` | `/reglement/` and `/reglement/mj/`: the club's rules as QuestMaster's `/reglement/` shows them (the site's pages are their canonical address) |
+| `sitemap/` | `/sitemap.xml` (the rules published first) |
 
 Markdown arrives rendered and sanitized (`body_html`), media with absolute URLs
 (`PublicImage`). The site never touches the database or Redis. The reverse proxy serves
@@ -44,7 +45,7 @@ answering a page, at most every 5 s (1 s timeout), and drops every cached page w
 
 ## Pages and head
 
-- `app/pages/`: `index`, `actualites/` (12 a page, `?page=`: own canonical, `prev`/`next`),
+- `app/pages/`: `index`, `reglement/` and `reglement/mj` (`RulesView`, two tabs), `actualites/` (12 a page, `?page=`: own canonical, `prev`/`next`),
   `actualites/[slug]`, `apercu/[token]` and `apercu/accueil/[token]` (noindex, `no-store`, banner) and the catch-all
   `[...path]` (pages, then redirections, then 404).
   `public/img/`: the site's own images; `/brand/` comes from `assets/public/brand/`.

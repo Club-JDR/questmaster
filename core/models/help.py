@@ -15,12 +15,13 @@ class HelpArticle(db.Model, SerializableMixin):
     """An answer of the help centre: one of the club's FAQ, or a page of the user guide.
 
     A guide article is copied from its file at each deploy: its texts are read-only here. The
-    admins' search settings (``extra_wordings``, ``featured``) are kept apart, for both sources.
+    admins' search settings (``extra_wordings``, ``featured``) are kept apart, for every source.
 
     Attributes:
         id: Primary key.
         slug: Its address, ``/aide/<slug>/``.
-        source: ``faq`` (written in QuestMaster) or ``guide`` (a file of the repository).
+        source: ``faq`` (written in QuestMaster), ``guide`` (a file of the repository) or
+            ``rules`` (an article of the published rules, copied at each publication).
         title: The question it answers.
         summary: The short answer (Markdown), shown in the Discord channel.
         body_md: The detail (Markdown), behind « Réponse » on Discord.

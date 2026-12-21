@@ -2,7 +2,8 @@
 /**
  * One slash command of the Discord help page: a row that unfolds into its
  * description (the default slot) and its examples. The border and badge give
- * who may use it; the scope badge, where.
+ * who may use it; the scope badge, where. Its anchor, `#commande-<name>`, is where a command
+ * written in a text links to (core/utils/command_links.py).
  */
 import { computed } from "vue";
 
@@ -52,7 +53,8 @@ const audience = computed(() => AUDIENCES[props.audience]);
 <template>
   <!-- `border` opts out of the frosted surfaces' 1px rim, which would hide the coloured bar. -->
   <details
-    class="collapse collapse-arrow bg-base-100 border border-[var(--frost-rim)] border-s-4"
+    :id="inMenu ? undefined : `commande-${name}`"
+    class="collapse collapse-arrow bg-base-100 border border-[var(--frost-rim)] border-s-4 scroll-mt-24"
     :class="audience.border"
     :data-command="name"
   >

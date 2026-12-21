@@ -19,9 +19,11 @@ from config.constants import (
     EMBED_COLOR_GREEN,
     EMBED_COLOR_RED,
     EMBED_COLOR_YELLOW,
+    HELP_SOURCE_RULES,
 )
 from config.settings import Settings
 from core.models import HelpArticle
+from core.utils.discord_channels import mention_channels
 from core.utils.discord_components import action_button, button_row, clip
 
 #: Prefix of the ``custom_id`` of « Réponse »: ``help:<article id>``.
@@ -55,6 +57,20 @@ def help_url(slug: str | None = None) -> str:
     return f"{Settings.QUESTMASTER_BASE_URL}/aide/{f'{slug}/' if slug else ''}"
 
 
+def article_url(article: HelpArticle) -> str:
+    """Where an article is read: its page of the help centre, or its place in the rules.
+
+    Args:
+        article: The article.
+
+    Returns:
+        The full address on QuestMaster.
+    """
+    if article.source == HELP_SOURCE_RULES:
+        return f"{Settings.QUESTMASTER_BASE_URL}{article.link_path}"
+    return help_url(article.slug)
+
+
 def digest(message: dict) -> str:
     """A fingerprint of what a message shows, to edit only those that changed.
 
@@ -70,7 +86,7 @@ def digest(message: dict) -> str:
 def _embed(article: HelpArticle, color: int, category: str | None) -> dict:
     embed = {
         "title": clip(article.title, _TITLE_LENGTH),
-        "description": article.summary,
+        "description": clip(mention_channels(article.summary), 4096),
         "color": color,
     }
     if category:
@@ -203,15 +219,18 @@ def answer_embed(article: HelpArticle) -> dict:
     Returns:
         The embed (its text fits: the detail takes 4,000 characters at most).
     """
-    parts = [article.summary, article.body_md]
-    if article.link_path:
+    if article.source == HELP_SOURCE_RULES:  # the full text alone, which prevails
+        parts = [article.body_md, f"[Lire dans le règlement]({article_url(article)})"]
+    else:
+        parts = [article.summary, article.body_md]
+    if article.link_path and article.source != HELP_SOURCE_RULES:
         parts.append(
             f"[Le faire sur QuestMaster]({Settings.QUESTMASTER_BASE_URL}{article.link_path})"
         )
-    text = "\n\n".join(part for part in parts if part)
+    text = mention_channels("\n\n".join(part for part in parts if part))
     return {
         "title": clip(article.title, _TITLE_LENGTH),
-        "url": help_url(article.slug),
+        "url": article_url(article),
         "description": clip(text, 4096),
         "color": EMBED_COLOR_DEFAULT,
     }
@@ -230,7 +249,7 @@ def search_answer(question: str, articles: list[HelpArticle]) -> dict:
     best, others = articles[0], articles[1:]
     embeds = [answer_embed(best)]
     if others:
-        lines = [f"- [{clip(a.title, 150)}]({help_url(a.slug)})" for a in others]
+        lines = [f"- [{clip(a.title, 150)}]({article_url(a)})" for a in others]
         embeds.append(
             {
                 "title": "Voir aussi",

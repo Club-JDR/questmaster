@@ -22,6 +22,9 @@ The utils layer lives in `core/utils/` and provides **helper functions** shared 
 | `decision_message`, `todo_message` | What Discord shows of an admins' vote, of an admin task |
 | `help_message` | What Discord shows of the help centre: the FAQ channel's messages, an answer, `/aide`'s results |
 | `help_text` | What the search reads of an article, a question's words, the club's synonyms, a guide file's header |
+| `rules_message` | What Discord shows of the rules: the channel's messages, an article in full |
+| `command_links` | Slash commands written as code in a page's HTML (`/signaler`) linked to their help, `#commande-<name>`, with a tooltip |
+| `discord_channels` | Channels named in a text as `<#id|Label>`: `<#id>` for Discord (`mention_channels`), a link labelled for a page (`link_channels`) |
 | `post_message` | What Discord shows of an article of the public site |
 | `post_placeholders` | The placeholders of the article templates, and the month's games, events and figures in Markdown |
 | `url` | `is_https`: check an address someone typed; `post_path`: an article's address on the site |

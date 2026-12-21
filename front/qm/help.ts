@@ -1,5 +1,5 @@
 /**
- * The help centre (`/aide/`): the club's FAQ and QuestMaster's user guide, one search for both.
+ * The help centre (`/aide/`): the club's FAQ, QuestMaster's user guide and the rules, one search for all.
  * The words of its sources and audiences, and its articles grouped as the pages show them.
  */
 
@@ -10,6 +10,7 @@ export type HelpSummary = Schemas["HelpArticleSummary"];
 export const SOURCE_LABELS: Record<HelpSummary["source"], string> = {
   faq: "Vie du club",
   guide: "Utiliser QuestMaster",
+  rules: "Règlement",
 };
 
 /** The audience sorts and labels, it hides nothing; « Tout le monde » shows no badge. */
@@ -27,6 +28,11 @@ export function helpPath(slug: string): string {
   return `/aide/${slug}/`;
 }
 
+/** Where an article is read: its page, or its place in the rules for an article of the rules. */
+export function articlePath(article: Pick<HelpSummary, "slug" | "source" | "link_path">): string {
+  return article.source === "rules" && article.link_path ? article.link_path : helpPath(article.slug);
+}
+
 export interface HelpGroup {
   source: HelpSummary["source"];
   label: string;
@@ -34,7 +40,8 @@ export interface HelpGroup {
 }
 
 /**
- * The articles by source (FAQ first), then by category in the order of their first article.
+ * The articles by source (FAQ first), then by category in the order of their first article. The
+ * rules' articles are left out: they have their own page, and come up only in searches.
  *
  * @param articles - The published articles, in the API's order.
  * @returns One group per source holding articles.

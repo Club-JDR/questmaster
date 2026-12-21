@@ -31,6 +31,7 @@ from qm.api.profiles import profiles_bp
 from qm.api.public_site import public_site_bp
 from qm.api.reference_data import reference_data_bp
 from qm.api.registrations import registrations_bp
+from qm.api.rules import rules_bp
 from qm.api.search import search_bp
 from qm.api.sessions import sessions_bp
 from qm.api.settings import settings_bp
@@ -74,6 +75,7 @@ SUB_BLUEPRINTS = (
     decisions_bp,
     todo_templates_bp,
     help_bp,
+    rules_bp,
 )
 
 

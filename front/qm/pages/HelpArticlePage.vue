@@ -14,6 +14,7 @@ import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 
 import StaleToast from "../components/StaleToast.vue";
+import HelpSearchBox from "../components/help/HelpSearchBox.vue";
 import { AUDIENCE_LABELS, helpPath, SOURCE_LABELS } from "../help";
 
 const route = useRoute();
@@ -50,22 +51,31 @@ async function answer(helpful: boolean): Promise<void> {
   await run(
     async () => {
       failure.value = "";
-      await apiSend("post", "/help/{slug}/feedback/", { slug: slug.value }, { helpful });
+      await apiSend(
+        "post",
+        "/help/{slug}/feedback/",
+        { slug: slug.value },
+        { helpful },
+      );
       answered.value = helpful;
     },
     () => {
-      failure.value = "Votre réponse n'a pas pu être enregistrée. Réessayez plus tard.";
+      failure.value =
+        "Votre réponse n'a pas pu être enregistrée. Réessayez plus tard.";
     },
   );
 }
 </script>
 
 <template>
-  <div class="max-w-3xl mx-auto space-y-4">
+  <div class="space-y-4">
+    <HelpSearchBox />
     <nav aria-label="Fil d'Ariane" class="breadcrumbs text-sm">
       <ul>
         <li><RouterLink to="/aide/">Centre d'aide</RouterLink></li>
-        <li v-if="page.data.value" aria-current="page">{{ page.data.value.category }}</li>
+        <li v-if="page.data.value" aria-current="page">
+          {{ page.data.value.category }}
+        </li>
       </ul>
     </nav>
 
@@ -81,25 +91,40 @@ async function answer(helpful: boolean): Promise<void> {
     >
       <template v-if="page.state.value === 'not-found'" #actions>
         <RouterLink to="/aide/" class="btn btn-primary">
-          <i class="ph-bold ph-lifebuoy" aria-hidden="true"></i> Chercher dans l'aide
+          <i class="ph-bold ph-lifebuoy" aria-hidden="true"></i> Chercher dans
+          l'aide
         </RouterLink>
       </template>
     </LoadStatus>
 
-    <template v-if="page.data.value">
-      <article class="card bg-base-100">
+    <div
+      v-if="page.data.value"
+      class="flex flex-col lg:flex-row gap-4 items-start"
+    >
+      <article class="card bg-base-100 w-full lg:flex-1 min-w-0">
         <div class="card-body p-4 sm:p-6 gap-4">
           <header class="space-y-2">
-            <h1 class="text-2xl font-black leading-tight">{{ page.data.value.title }}</h1>
+            <h1 class="text-2xl font-black leading-tight">
+              {{ page.data.value.title }}
+            </h1>
             <p class="flex flex-wrap gap-2 text-sm text-base-content/70">
-              <span>{{ SOURCE_LABELS[page.data.value.source] }} · {{ page.data.value.category }}</span>
-              <span v-if="page.data.value.audience !== 'all'" class="badge badge-outline badge-sm">
+              <span
+                >{{ SOURCE_LABELS[page.data.value.source] }} ·
+                {{ page.data.value.category }}</span
+              >
+              <span
+                v-if="page.data.value.audience !== 'all'"
+                class="badge badge-outline badge-sm"
+              >
                 {{ AUDIENCE_LABELS[page.data.value.audience] }}
               </span>
             </p>
           </header>
           <!-- eslint-disable vue/no-v-html -- sanitized by the API (core/web/markdown.py) -->
-          <div class="prose max-w-none font-semibold" v-html="page.data.value.summary_html"></div>
+          <div
+            class="prose max-w-none font-semibold"
+            v-html="page.data.value.summary_html"
+          ></div>
           <div
             v-if="page.data.value.body_html"
             class="prose max-w-none leading-relaxed"
@@ -107,44 +132,84 @@ async function answer(helpful: boolean): Promise<void> {
           ></div>
           <!-- eslint-enable vue/no-v-html -->
           <p v-if="page.data.value.link_path">
-            <RouterLink :to="page.data.value.link_path" class="btn btn-primary btn-sm">
-              <i class="ph-bold ph-arrow-right" aria-hidden="true"></i> Y aller
+            <RouterLink
+              :to="page.data.value.link_path"
+              class="btn btn-primary btn-sm"
+            >
+              <i class="ph-bold ph-arrow-right" aria-hidden="true"></i>
+              {{ page.data.value.source === "rules" ? "Lire dans le règlement" : "Y aller" }}
             </RouterLink>
           </p>
         </div>
       </article>
 
-      <section class="card bg-base-100" aria-labelledby="help-feedback-heading">
-        <div class="card-body p-4 sm:p-6 gap-3">
-          <h2 id="help-feedback-heading" class="font-bold">Cette réponse vous a-t-elle aidé ?</h2>
-          <div v-if="answered === null" class="flex flex-wrap gap-2">
-            <button type="button" class="btn btn-sm" :disabled="busy" @click="answer(true)">
-              <i class="ph ph-thumbs-up" aria-hidden="true"></i> Oui
-            </button>
-            <button type="button" class="btn btn-sm" :disabled="busy" @click="answer(false)">
-              <i class="ph ph-thumbs-down" aria-hidden="true"></i> Non
-            </button>
+      <aside
+        class="w-full lg:w-80 shrink-0 space-y-4"
+        aria-label="Autour de cette réponse"
+      >
+        <section
+          class="card bg-base-100"
+          aria-labelledby="help-feedback-heading"
+        >
+          <div class="card-body p-4 sm:p-6 gap-3">
+            <h2 id="help-feedback-heading" class="font-bold">
+              Cette réponse vous a-t-elle aidé ?
+            </h2>
+            <div v-if="answered === null" class="flex flex-wrap gap-2">
+              <button
+                type="button"
+                class="btn btn-sm"
+                :disabled="busy"
+                @click="answer(true)"
+              >
+                <i class="ph ph-thumbs-up" aria-hidden="true"></i> Oui
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm"
+                :disabled="busy"
+                @click="answer(false)"
+              >
+                <i class="ph ph-thumbs-down" aria-hidden="true"></i> Non
+              </button>
+            </div>
+            <p role="status" class="text-sm">
+              <template v-if="answered === true"
+                >Merci pour votre réponse !</template
+              >
+              <template v-else-if="answered === false">
+                Merci : les admins en tiennent compte pour améliorer l'aide. Une
+                question précise ? Tapez
+                <code>/aide</code> sur Discord, ou demandez à la communauté.
+              </template>
+            </p>
+            <div v-if="failure" role="alert" class="alert alert-error text-sm">
+              {{ failure }}
+            </div>
           </div>
-          <p role="status" class="text-sm">
-            <template v-if="answered === true">Merci pour votre réponse !</template>
-            <template v-else-if="answered === false">
-              Merci : les admins en tiennent compte pour améliorer l'aide. Une question précise ? Tapez
-              <code>/aide</code> sur Discord, ou demandez à la communauté.
-            </template>
-          </p>
-          <div v-if="failure" role="alert" class="alert alert-error text-sm">{{ failure }}</div>
-        </div>
-      </section>
+        </section>
 
-      <section v-if="page.data.value.related.length" aria-labelledby="help-related-heading" class="space-y-2">
-        <h2 id="help-related-heading" class="font-bold text-xl">Voir aussi</h2>
-        <ul class="list-disc pl-6 space-y-1">
-          <li v-for="related in page.data.value.related" :key="related.slug">
-            <RouterLink :to="helpPath(related.slug)" class="link">{{ related.title }}</RouterLink>
-          </li>
-        </ul>
-      </section>
-    </template>
+        <section
+          v-if="page.data.value.related.length"
+          class="card bg-base-100"
+          aria-labelledby="help-related-heading"
+        >
+          <div class="card-body p-4 sm:p-6 gap-2">
+            <h2 id="help-related-heading" class="font-bold">Voir aussi</h2>
+            <ul class="list-disc pl-6 space-y-1">
+              <li
+                v-for="related in page.data.value.related"
+                :key="related.slug"
+              >
+                <RouterLink :to="helpPath(related.slug)" class="link">{{
+                  related.title
+                }}</RouterLink>
+              </li>
+            </ul>
+          </div>
+        </section>
+      </aside>
+    </div>
     <StaleToast :stale="page.stale.value" />
   </div>
 </template>

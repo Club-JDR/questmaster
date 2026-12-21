@@ -28,8 +28,8 @@ export function lines(text: string): string[] {
     .filter(Boolean);
 }
 
-/** The FAQ's articles with one moved up (-1) or down (+1): their ids, in the new order. */
-export function moved(articles: readonly HelpArticleAdmin[], id: number, step: -1 | 1): number[] {
+/** Rows (the FAQ's, the rules' articles) with one moved up (-1) or down (+1): their ids, in the new order. */
+export function moved(articles: readonly { id: number }[], id: number, step: -1 | 1): number[] {
   const ids = articles.map((article) => article.id);
   const from = ids.indexOf(id);
   const to = from + step;

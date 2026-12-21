@@ -121,6 +121,25 @@ test("a sub-page opens from the menu, breadcrumb to its parent", async ({ page, 
   await expectAccessible(page);
 });
 
+test("the club's rules, as on QuestMaster: two tabs, each article at its number", async ({ page, request }) => {
+  const rules = await request.get("/_api/public/rules/general/");
+  test.skip(!rules.ok(), "the rules are not published in this database");
+  const response = await page.goto("/reglement/");
+  expect(response?.status()).toBe(200);
+  await expectHeading(page, "Règlement du Club JDR");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/reglement\/$/);
+  await expect(page.getByText(/Version \d+, en vigueur depuis le/)).toBeVisible();
+  await expect(page.locator("#article-1")).toContainText("Article 1");
+  await expect(page.getByRole("link", { name: "Règlement du Club" })).toHaveAttribute("aria-current", "page");
+  await expectAccessible(page);
+
+  await page.getByRole("link", { name: "Règlement des MJ" }).click();
+  await expect(page).toHaveURL(/\/reglement\/mj\/$/);
+  await expectHeading(page, "Règlement des MJ");
+  await expect(page.locator("#article-mj-1")).toContainText("Article MJ1");
+  await expectAccessible(page);
+});
+
 test("a path without its trailing slash is redirected", async ({ request }) => {
   const response = await request.get("/actualites", { maxRedirects: 0 });
   expect(response.status()).toBe(301);

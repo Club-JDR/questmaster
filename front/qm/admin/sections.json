@@ -138,6 +138,12 @@
           "permission": "help.manage"
         },
         {
+          "label": "Règlement",
+          "icon": "ph-scroll",
+          "href": "/admin/reglement/",
+          "permission": "rules.manage"
+        },
+        {
           "label": "Médiathèque",
           "icon": "ph-images",
           "href": "/admin/media/",

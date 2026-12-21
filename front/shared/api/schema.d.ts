@@ -7470,6 +7470,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/rules/{document}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document: "general" | "gm";
+            };
+            cookie?: never;
+        };
+        /**
+         * The club's rules as their version in force has them
+         * @description The same page as `/rules/{document}/`, shown at `/reglement/` and `/reglement/mj/` on the site, which is its reference (canonical); its commands link to their help on QuestMaster.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    document: "general" | "gm";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The rules */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RulesPage"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/sitemap/": {
         parameters: {
             query?: never;
@@ -7477,7 +7521,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the indexable published pages and articles */
+        /** List the indexable published pages and articles, and the rules published */
         get: {
             parameters: {
                 query?: never;
@@ -10162,6 +10206,331 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/rules/{document}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document: "general" | "gm";
+            };
+            cookie?: never;
+        };
+        /** The rules as their version in force has them (public) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    document: "general" | "gm";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The rules */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RulesPage"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rule-documents/{document}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document: "general" | "gm";
+            };
+            cookie?: never;
+        };
+        /** The rules' draft and their version in force (`rules.manage`) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    document: "general" | "gm";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The draft */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RulesDraft"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rule-documents/{document}/articles/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document: "general" | "gm";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an article at the end of the draft (`rules.manage`)
+         * @description 400 `RULES_FULL` past 30 articles.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    document: "general" | "gm";
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RuleArticleInput"];
+                };
+            };
+            responses: {
+                /** @description The article */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RuleArticle"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rule-documents/{document}/order/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document: "general" | "gm";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Put the draft's articles in a new order (`rules.manage`) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    document: "general" | "gm";
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Every article's id, once each */
+                        ids: number[];
+                    };
+                };
+            };
+            responses: {
+                /** @description The draft, in the new order */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RulesDraft"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rule-documents/{document}/publish/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document: "general" | "gm";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish the draft as the next version (`rules.manage`)
+         * @description The public page shows it at once; the Discord rules channel is updated through the outbox. 400 `RULES_EMPTY` without an article, `RULES_UNCHANGED` when nothing changed.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    document: "general" | "gm";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The draft, now in force */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RulesDraft"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rule-articles/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** An article of the draft (`rules.manage`) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The article */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RuleArticle"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Remove an article from the draft (`rules.manage`)
+         * @description The versions published keep it.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Change an article of the draft (`rules.manage`) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RuleArticleInput"];
+                };
+            };
+            responses: {
+                /** @description The article */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RuleArticle"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
         trace?: never;
     };
 }
@@ -13911,7 +14280,7 @@ export interface components {
             enabled: boolean;
         };
         /**
-         * @description An article of the help centre in a list. `source`: `faq` (written by the admins) or `guide` (QuestMaster's user guide). The audience sorts and labels, it hides nothing.
+         * @description An article of the help centre in a list. `source`: `faq` (written by the admins), `guide` (QuestMaster's user guide) or `rules` (an article of the published rules, `link_path` leading to it). The audience sorts and labels, it hides nothing.
          * @example {
          *       "slug": "s-inscrire-a-une-partie",
          *       "source": "guide",
@@ -13925,7 +14294,7 @@ export interface components {
         HelpArticleSummary: {
             slug: string;
             /** @enum {string} */
-            source: "faq" | "guide";
+            source: "faq" | "guide" | "rules";
             /** @description The question it answers */
             title: string;
             /** @description The short answer, rendered from Markdown */
@@ -14006,7 +14375,7 @@ export interface components {
             related: components["schemas"]["HelpArticleSummary"][];
         };
         /**
-         * @description An article whole, for `help.manage`. A guide article's texts come from its file: only `extra_wordings` and `featured` change here.
+         * @description An article whole, for `help.manage`. A guide article's texts come from its file, a rules article's from the published rules: only `extra_wordings` and `featured` change here.
          * @example {
          *       "id": 3,
          *       "slug": "joueur-absent",
@@ -14036,7 +14405,7 @@ export interface components {
             id: number;
             slug: string;
             /** @enum {string} */
-            source: "faq" | "guide";
+            source: "faq" | "guide" | "rules";
             title: string;
             /** @description The short answer (Markdown), shown in the Discord channel */
             summary: string;
@@ -14117,6 +14486,122 @@ export interface components {
             count: number;
             /** Format: date-time */
             last_at: string;
+        };
+        /**
+         * @description An article of the version in force, as the public page shows it
+         * @example {
+         *       "id": 7,
+         *       "anchor": "article-7",
+         *       "label": "Article 7",
+         *       "emoji": "📨",
+         *       "title": "Contact avec les Admins",
+         *       "body_html": "<p>En cas d'urgence…</p>"
+         *     }
+         */
+        RulesArticlePublished: {
+            /** @description Stable across versions (the anchor follows the number) */
+            id: number;
+            /** @description Its place on the page, by its number (`article-3`, `article-mj-3`) */
+            anchor: string;
+            /** @description Its number, « Article 3 » or « Article MJ3 » */
+            label: string;
+            emoji: string;
+            title: string;
+            /** @description The full text, rendered (the short version is the Discord channel's): the channels it names link to them, its commands to their help */
+            body_html: string;
+        };
+        /**
+         * @description A document as its version in force has it (public)
+         * @example {
+         *       "document": "general",
+         *       "name": "Règlement du Club JDR",
+         *       "number": 2,
+         *       "published_at": "2026-12-21T10:00:00+00:00",
+         *       "articles": []
+         *     }
+         */
+        RulesPage: {
+            /** @enum {string} */
+            document: "general" | "gm";
+            name: string;
+            /** @description The version's number */
+            number: number;
+            /** Format: date-time */
+            published_at: string;
+            articles: components["schemas"]["RulesArticlePublished"][];
+        };
+        /**
+         * @description An article of the draft, for `rules.manage`
+         * @example {
+         *       "id": 7,
+         *       "document": "general",
+         *       "position": 6,
+         *       "emoji": "📨",
+         *       "title": "Contact avec les Admins",
+         *       "summary": "Urgence : `/signaler`.",
+         *       "body_md": "En cas d'urgence…",
+         *       "updated_at": "2026-12-21T10:00:00+00:00"
+         *     }
+         */
+        RuleArticle: {
+            id: number;
+            /** @enum {string} */
+            document: "general" | "gm";
+            position: number;
+            emoji: string;
+            title: string;
+            /** @description The short version shown in the Discord channel (empty, the full text instead) */
+            summary: string;
+            body_md: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /**
+         * @description An article's fields; `title` and `body_md` are required at creation, a PATCH sends those that change. A refused field is a 400 naming it in `details.field`.
+         * @example {
+         *       "title": "Contact avec les Admins",
+         *       "body_md": "En cas d'urgence…"
+         *     }
+         */
+        RuleArticleInput: {
+            emoji?: string | null;
+            title?: string;
+            summary?: string | null;
+            body_md?: string;
+        };
+        /**
+         * @example {
+         *       "number": 1,
+         *       "published_at": "2026-12-21T10:00:00+00:00"
+         *     }
+         */
+        RulesVersionInfo: {
+            number: number;
+            /** Format: date-time */
+            published_at: string;
+        };
+        /**
+         * @description A document for its admins, its draft and its version in force
+         * @example {
+         *       "document": "general",
+         *       "name": "Règlement du Club JDR",
+         *       "path": "/reglement/",
+         *       "version": null,
+         *       "changes": 9,
+         *       "articles": []
+         *     }
+         */
+        RulesDraft: {
+            /** @enum {string} */
+            document: "general" | "gm";
+            name: string;
+            /** @description Its public page on QuestMaster */
+            path: string;
+            /** @description The version in force, null before the first publication */
+            version: components["schemas"]["RulesVersionInfo"] | null;
+            /** @description Articles a publication would change (moved, changed, added or removed) */
+            changes: number;
+            articles: components["schemas"]["RuleArticle"][];
         };
         /**
          * @description A template of a common request (see `TodoTemplateInput`)

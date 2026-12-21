@@ -2,7 +2,7 @@
 /** An article of the help centre in a list: its question as a link, its short answer under it. */
 import { RouterLink } from "vue-router";
 
-import { AUDIENCE_LABELS, helpPath, SOURCE_LABELS, type HelpSummary } from "../../help";
+import { articlePath, AUDIENCE_LABELS, SOURCE_LABELS, type HelpSummary } from "../../help";
 
 defineProps<{
   article: HelpSummary;
@@ -15,7 +15,7 @@ defineProps<{
   <article class="card bg-base-100">
     <div class="card-body p-4 gap-2">
       <h3 class="font-bold text-lg leading-snug">
-        <RouterLink :to="helpPath(article.slug)" class="link link-hover">{{ article.title }}</RouterLink>
+        <RouterLink :to="articlePath(article)" class="link link-hover">{{ article.title }}</RouterLink>
       </h3>
       <p class="flex flex-wrap gap-2 text-sm text-base-content/70">
         <span v-if="withSource">{{ SOURCE_LABELS[article.source] }} ·</span>

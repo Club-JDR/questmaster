@@ -27,6 +27,7 @@
             ["link", "Poster une annonce (MJ)", "/annonce/?visite=1", false],
             ["separator"],
             ["link", "Centre d'aide", "/aide/", true],
+            ["link", "Règlement", "/reglement/", true],
             ["link", "Commandes Discord", "/aide/commandes-discord/", true]
           ]
         }
@@ -61,6 +62,7 @@
             ["link", "Poster une annonce (MJ)", "/annonce/?visite=1", false],
             ["separator"],
             ["link", "Centre d'aide", "/aide/", true],
+            ["link", "Règlement", "/reglement/", true],
             ["link", "Commandes Discord", "/aide/commandes-discord/", true]
           ]
         }
@@ -95,6 +97,7 @@
             ["link", "Poster une annonce (MJ)", "/annonce/?visite=1", true],
             ["separator"],
             ["link", "Centre d'aide", "/aide/", true],
+            ["link", "Règlement", "/reglement/", true],
             ["link", "Commandes Discord", "/aide/commandes-discord/", true]
           ]
         }
@@ -129,6 +132,7 @@
             ["link", "Poster une annonce (MJ)", "/annonce/?visite=1", false],
             ["separator"],
             ["link", "Centre d'aide", "/aide/", true],
+            ["link", "Règlement", "/reglement/", true],
             ["link", "Commandes Discord", "/aide/commandes-discord/", true]
           ]
         }

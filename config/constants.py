@@ -753,7 +753,8 @@ DECISION_OUTCOMES = (
 # qm/help/, copied at each deploy by `flask sync-help-guide`).
 HELP_SOURCE_FAQ = "faq"
 HELP_SOURCE_GUIDE = "guide"
-HELP_SOURCES = (HELP_SOURCE_FAQ, HELP_SOURCE_GUIDE)
+HELP_SOURCE_RULES = "rules"  # The published rules' articles, copied at each publication.
+HELP_SOURCES = (HELP_SOURCE_FAQ, HELP_SOURCE_GUIDE, HELP_SOURCE_RULES)
 # Who an article is mostly for: it sorts and labels, it hides nothing.
 HELP_AUDIENCE_ALL = "all"
 HELP_AUDIENCE_PLAYER = "player"
@@ -782,3 +783,18 @@ QUICK_SEARCH_HELP = 3
 HELP_UNANSWERED_RETENTION_DAYS = 180
 # Slugs the help centre's own pages take (front /aide/…, API /help/…).
 HELP_RESERVED_SLUGS = frozenset({"commandes-discord", "search"})
+
+# The club's rules (R2): two documents of numbered articles, published as versions.
+RULES_GENERAL = "general"
+RULES_GM = "gm"
+RULES_DOCUMENTS = (RULES_GENERAL, RULES_GM)
+RULES_NAMES = {RULES_GENERAL: "Règlement du Club JDR", RULES_GM: "Règlement des MJ"}
+#: What comes before an article's number: « Article 3 », « Article MJ3 ».
+RULES_NUMBERING = {RULES_GENERAL: "Article ", RULES_GM: "Article MJ"}
+#: The public pages, on QuestMaster.
+RULES_PATHS = {RULES_GENERAL: "/reglement/", RULES_GM: "/reglement/mj/"}
+RULE_EMOJI_MAX_LENGTH = 16
+RULE_TITLE_MAX_LENGTH = 150
+RULE_SUMMARY_MAX_LENGTH = 1000
+RULE_BODY_MAX_LENGTH = 4000  # Shown whole in an embed by « Détail ».
+RULES_MAX_ARTICLES = 30

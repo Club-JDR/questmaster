@@ -73,6 +73,11 @@ These modules are imported by their path (`from core.services.rate_limit import 
 | `help_guide` | `HelpGuideService` | The guide's files (`qm/help/`): check them, copy them to the table (`flask sync-help-guide`) |
 | `help_discord` | — | `sync_help_faq`, the outbox task keeping the FAQ channel's messages |
 | `help_interaction` | `HelpInteractionService` | `/aide` and the FAQ channel's « Réponse » buttons, answered inline |
+| `rules` | `RulesService` | The rules: write the draft (add, change, order, remove), publish it as the next version (the channel's sync queued in the outbox), read the version in force |
+| `rules_discord` | — | `sync_rules`, the outbox task keeping the rules channel's messages |
+| `rules_interaction` | `RulesInteractionService` | The rules channel's « Détail » buttons, answered inline |
+| `discord_kept_channel` | `KeptChannel` | A channel whose messages the bot keeps by position, edited in place (the FAQ's, the rules') |
+| `help_rules` | — | `index_rules`: the published rules' articles copied to the help centre at each publication, searched with the rest |
 | `post_template` | `PostTemplateService` | The site's article templates: edit, fill for a month, draft the monthly news |
 | `post_announcement` | `PostAnnouncementService` | An article's announcement on Discord: its channel, and those now due |
 | `decision_interaction` | `DecisionInteractionService` | `/decision`, its form and its message's buttons (admin role checked on each), answered inline |

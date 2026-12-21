@@ -2,9 +2,26 @@
 /**
  * The Discord slash commands reference (`/aide/commandes-discord/`). Public and
  * static. Every command registered by `flask sync-discord-commands`
- * (`SLASH_COMMANDS` in qm/cli.py) has its row here: a Python test checks it.
+ * (`SLASH_COMMANDS` in qm/cli.py) has its row here: a Python test checks it. A command written
+ * in a text of the help centre or the rules links to `#commande-<name>`, which opens its row.
  */
+import { onMounted, watch } from "vue";
+import { useRoute } from "vue-router";
+
 import DiscordCommand from "../components/help/DiscordCommand.vue";
+
+const route = useRoute();
+
+function reveal(hash: string): void {
+  if (!hash.startsWith("#commande-")) return;
+  const row = document.getElementById(hash.slice(1));
+  if (row?.tagName !== "DETAILS") return;
+  (row as HTMLDetailsElement).open = true;
+  row.scrollIntoView();
+  row.querySelector("summary")?.focus();
+}
+onMounted(() => reveal(route.hash));
+watch(() => route.hash, reveal);
 </script>
 
 <template>
@@ -12,7 +29,7 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
     <i class="ph ph-discord-logo" aria-hidden="true"></i> Commandes Discord
   </h1>
 
-  <div class="max-w-3xl mx-auto space-y-6">
+  <div class="space-y-6">
     <p>
       QuestMaster propose des <strong>commandes slash</strong> utilisables directement dans le salon
       Discord de votre partie. Elles effectuent les mêmes actions que les boutons de la page de

@@ -210,3 +210,22 @@
     }
   }
 }
+
+/* A slash command written in a help or rules text (`/signaler`), linked to its help on
+   QuestMaster with a tooltip (core/utils/command_links.py adds the markup to the API's HTML,
+   which no Tailwind build scans: hence the classes listed here). Highlighted by a tint of the
+   theme's primary behind the code, the text keeping its own colour (contrast unchanged). */
+@source inline("tooltip sr-only");
+.command-link {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.command-link code {
+  background-color: color-mix(in oklab, var(--color-primary) 22%, transparent);
+  border-radius: 0.25rem;
+  padding: 0.05em 0.3em;
+}
+.command-link:hover code,
+.command-link:focus-visible code {
+  background-color: color-mix(in oklab, var(--color-primary) 38%, transparent);
+}
