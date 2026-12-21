@@ -117,6 +117,7 @@ from core.services.discord_outbox import (
     DiscordOutboxService,
 )
 from core.services.media import MediaService
+from core.services.project import ProjectService
 from core.services.setting import SettingsService
 from core.services.system import SystemService
 from core.services.todo_template import TodoTemplateService, button_of
@@ -156,7 +157,8 @@ class TodoOrigin:
 class TodoDraft:
     """A task as an admin writes it: what, by when, in which steps, and who does it.
 
-    ``template_id`` is the template its subtasks were proposed from, if any.
+    ``template_id`` is the template its subtasks were proposed from, if any; ``project_id``
+    the admins' project it serves.
     """
 
     title: str | None
@@ -165,6 +167,7 @@ class TodoDraft:
     take: bool = False
     origin: TodoOrigin | None = None
     template_id: int | None = None
+    project_id: int | None = None
 
 
 @dataclass(frozen=True)
@@ -521,6 +524,8 @@ class TodoService:
                 subtasks (``TODO_TOO_MANY_STEPS``).
             TodoStateError: ``TODO_MESSAGE_KNOWN``: its message already is a task
                 (``details.id``).
+            NotFoundError: Its project does not exist.
+            ProjectStateError: ``PROJECT_CLOSED``: its project has ended.
         """
         labels = [label for label in draft.steps if label.strip()]
         if len(labels) > TODO_MAX_STEPS:
@@ -537,6 +542,8 @@ class TodoService:
         )
         if draft.origin:
             self._set_origin(todo, draft.origin)
+        if draft.project_id is not None:
+            ProjectService(outbox=self.outbox).link_task(todo, draft.project_id, actor_id)
         _log(todo, actor_id, TODO_LOG_CREATED)
         if draft.take:
             todo.assignee_id = actor_id

@@ -1451,6 +1451,13 @@ components:
         decision_closes_early:
           type: boolean
           description: Whether an admins' vote closes once every admin has voted (true by default)
+        project_reminder_hour:
+          type: integer
+          minimum: 0
+          maximum: 23
+          description: >-
+            The hour, in Paris, the bot writes the admins' projects' reminders in their posts (10
+            by default)
       example:
         direct_permissions: false
         role_auto_threshold: 200
@@ -1463,6 +1470,7 @@ components:
         gm_role_mode: given
         decision_majority: two_thirds
         decision_closes_early: true
+        project_reminder_hour: 10
 
     Settings:
       type: object
@@ -4294,7 +4302,7 @@ components:
             properties:
               kind:
                 type: string
-                enum: [game, channel, member, member_games, member_page, thanks, message, discord_tasks, system, moderation]
+                enum: [game, channel, member, member_games, member_page, thanks, message, discord_tasks, system, moderation, project]
               url:
                 type: string
         origin_author:
@@ -5111,20 +5119,23 @@ components:
       type: object
       description: >-
         What waits for the caller in the admin sections they may open, each count null where the
-        caller may not open its section (the todo and the decisions are the admins'). `todos_mine`:
+        caller may not open its section (the todo, the decisions and the projects are the admins'). `todos_mine`:
         open tasks assigned to the caller; `todos_unassigned`: open tasks assigned to nobody;
-        `decisions_to_vote`: open decisions the caller has not voted on; `letters_to_moderate`:
+        `decisions_to_vote`: open decisions the caller has not voted on; `projects_to_answer`: open
+        projects whose validation the caller has not answered; `letters_to_moderate`:
         gratitude letters waiting in moderated campaigns not delivered yet (`gratitude.manage`);
         `discord_tasks_failed`: failed outbox tasks (`discord_task.manage`); `infractions_recent`:
         infractions of the last 7 days (`moderation.manage`).
       required:
-        [todos_mine, todos_unassigned, decisions_to_vote, letters_to_moderate, discord_tasks_failed, infractions_recent]
+        [todos_mine, todos_unassigned, decisions_to_vote, projects_to_answer, letters_to_moderate, discord_tasks_failed, infractions_recent]
       properties:
         todos_mine:
           type: [integer, "null"]
         todos_unassigned:
           type: [integer, "null"]
         decisions_to_vote:
+          type: [integer, "null"]
+        projects_to_answer:
           type: [integer, "null"]
         letters_to_moderate:
           type: [integer, "null"]
@@ -5136,6 +5147,7 @@ components:
         todos_mine: 2
         todos_unassigned: 1
         decisions_to_vote: 1
+        projects_to_answer: 0
         letters_to_moderate: null
         discord_tasks_failed: 0
         infractions_recent: 3
@@ -5212,11 +5224,475 @@ components:
           type: boolean
           default: false
           description: Whether the caller takes it
+        project_id:
+          type: [integer, "null"]
+          description: >-
+            The open admins' project it serves: the task links to it, its log names the task
+            (404 for none, 409 `PROJECT_CLOSED` once ended)
       example:
         title: Archiver les salons des campagnes finies
         due_on: "2026-12-21"
         steps: [Lister les campagnes finies]
         take: true
+
+    ProjectKind:
+      type: object
+      description: A type of project, a tag of the projects' forum
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+      example: {id: 2, name: Partenariat}
+
+    ProjectKindInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 20
+      example: {name: Partenariat}
+
+    ProjectLogEntry:
+      type: object
+      description: >-
+        A line of a project's log. `user`: null for a deleted account. `detail`: the new title
+        (`edited`), type (`kind_set`), deadline (`due_set`), idle period in days (`idle_set`),
+        person in charge's Discord id (`lead_set`) or status (`status_set`); the summary
+        (`finished`) or the
+        reason (`dropped`); a milestone's title (`milestone_*`, `reminded_soon`, `reminded_late`), the
+        idle period (`reminded_idle`), a validation's day (`validation_asked`, `reminded_validation`),
+        the answer given (`validation_answered`), the conclusion (`validation_closed`), a task
+        made for it in the todo (`task_added`, its title). The
+        `reminded_*` lines are QuestMaster's (`user` null).
+      required: [id, user, action, detail, created_at]
+      properties:
+        id:
+          type: integer
+        user:
+          oneOf:
+            - $ref: "#/components/schemas/PublicUser"
+            - type: "null"
+        action:
+          type: string
+          enum:
+            - created
+            - imported
+            - edited
+            - kind_set
+            - due_set
+            - due_removed
+            - idle_set
+            - lead_set
+            - lead_removed
+            - status_set
+            - finished
+            - dropped
+            - reopened
+            - interested
+            - uninterested
+            - milestone_added
+            - milestone_changed
+            - milestone_removed
+            - milestone_done
+            - milestone_undone
+            - reminded_soon
+            - reminded_late
+            - reminded_idle
+            - reminded_validation
+            - validation_asked
+            - validation_answered
+            - validation_closed
+            - task_added
+        detail:
+          type: [string, "null"]
+        created_at:
+          type: string
+          format: date-time
+      example:
+        id: 12
+        user: {id: "234567890123456789", name: Jadow, avatar: /static/img/avatar.webp}
+        action: lead_set
+        detail: "234567890123456789"
+        created_at: "2026-12-21T09:30:00+00:00"
+
+    Project:
+      type: object
+      description: >-
+        A project of the admins, followed in its post of the projects' forum. `idle_days`: how
+        long nobody may write in its post before the bot asks how it goes. `end_note`: the
+        summary when done, the reason when abandoned. `post_url`: its post, null before the bot
+        made it. `last_message_at`: when someone (not a bot) last wrote in its post, as the morning's
+        check read it (null: not read yet). `milestones`: by day. `log`: the oldest entry first.
+      required:
+        [id, title, kind, status, lead, interested, due_on, idle_days, opening, end_note, created_by, created_at, ended_at, post_url, last_message_at, milestones, validations, tasks, log]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        kind:
+          $ref: "#/components/schemas/ProjectKind"
+        status:
+          type: string
+          enum: [idea, active, paused, done, dropped]
+        lead:
+          oneOf:
+            - $ref: "#/components/schemas/PublicUser"
+            - type: "null"
+        interested:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicUser"
+        due_on:
+          type: [string, "null"]
+          format: date
+        idle_days:
+          type: integer
+        opening:
+          type: [string, "null"]
+          description: The post's first message, as written
+        end_note:
+          type: [string, "null"]
+        created_by:
+          oneOf:
+            - $ref: "#/components/schemas/PublicUser"
+            - type: "null"
+        created_at:
+          type: string
+          format: date-time
+        ended_at:
+          type: [string, "null"]
+          format: date-time
+        post_url:
+          type: [string, "null"]
+        last_message_at:
+          type: [string, "null"]
+          format: date-time
+        milestones:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectMilestone"
+        validations:
+          type: array
+          description: The oldest first; one at most is open (`closed_at` null)
+          items:
+            $ref: "#/components/schemas/ProjectValidation"
+        tasks:
+          type: array
+          description: The tasks of the todo made for it, the oldest first
+          items:
+            $ref: "#/components/schemas/ProjectTask"
+        log:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectLogEntry"
+      example:
+        id: 4
+        title: Convention de printemps
+        kind: {id: 1, name: Événement}
+        status: active
+        lead: {id: "234567890123456789", name: Jadow, avatar: /static/img/avatar.webp}
+        interested: []
+        due_on: "2027-04-12"
+        idle_days: 21
+        opening: Une journée de jeu à la médiathèque.
+        end_note: null
+        created_by: {id: "234567890123456789", name: Jadow, avatar: /static/img/avatar.webp}
+        created_at: "2026-12-21T09:30:00+00:00"
+        ended_at: null
+        post_url: https://discord.com/channels/1/2
+        last_message_at: "2026-12-20T18:02:00+00:00"
+        milestones: []
+        validations: []
+        tasks: []
+        log: []
+
+    ProjectMilestone:
+      type: object
+      description: >-
+        A step of a project. `lead`: its own person in charge, whom its reminders call (null: the
+        project's). `done_at`: when it was checked.
+      required: [id, title, due_on, lead, done_at]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        due_on:
+          type: string
+          format: date
+        lead:
+          oneOf:
+            - $ref: "#/components/schemas/PublicUser"
+            - type: "null"
+        done_at:
+          type: [string, "null"]
+          format: date-time
+      example: {id: 3, title: Réserver la salle, due_on: "2027-03-01", lead: null, done_at: null}
+
+    ProjectMilestoneInput:
+      type: object
+      description: >-
+        A milestone: `title` and `due_on` required to add one; to change one, a field left out
+        stays as it is. `done` checks it, or unchecks it.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        due_on:
+          type: string
+          format: date
+        lead_id:
+          type: [string, "null"]
+          description: "Discord id of an admin from `GET /projects/admins/`; null: the project's"
+        done:
+          type: boolean
+      example: {title: Réserver la salle, due_on: "2027-03-01"}
+
+    ProjectValidation:
+      type: object
+      description: >-
+        A recap of a project the admins are asked to agree with. Nothing is computed: the
+        project's lead (any admin without one) closes it with its `conclusion`. `due_on` is a
+        marker, never a close. `answers`: each admin's, changeable while it is open.
+      required: [id, recap, due_on, asked_by, created_at, closed_at, closed_by, conclusion, answers]
+      properties:
+        id:
+          type: integer
+        recap:
+          type: string
+        due_on:
+          type: string
+          format: date
+        asked_by:
+          oneOf:
+            - $ref: "#/components/schemas/PublicUser"
+            - type: "null"
+        created_at:
+          type: string
+          format: date-time
+        closed_at:
+          type: [string, "null"]
+          format: date-time
+        closed_by:
+          oneOf:
+            - $ref: "#/components/schemas/PublicUser"
+            - type: "null"
+        conclusion:
+          type: [string, "null"]
+        answers:
+          type: array
+          items:
+            type: object
+            required: [user, choice, comment, answered_at]
+            properties:
+              user:
+                oneOf:
+                  - $ref: "#/components/schemas/PublicUser"
+                  - type: "null"
+              choice:
+                type: string
+                enum: [agree, disagree, no_opinion]
+              comment:
+                type: [string, "null"]
+              answered_at:
+                type: string
+                format: date-time
+      example:
+        id: 2
+        recap: Une journée le 12 avril, 8 tables.
+        due_on: "2027-01-15"
+        asked_by: {id: "234567890123456789", name: Jadow, avatar: /static/img/avatar.webp}
+        created_at: "2027-01-10T09:30:00+00:00"
+        closed_at: null
+        closed_by: null
+        conclusion: null
+        answers:
+          - user: {id: "234567890123456789", name: Jadow, avatar: /static/img/avatar.webp}
+            choice: agree
+            comment: null
+            answered_at: "2027-01-10T10:00:00+00:00"
+
+    ProjectTask:
+      type: object
+      description: A task of the todo made for a project, where it stands and who has or did it
+      required: [id, title, status, assignee, done_by]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        status:
+          type: string
+          enum: [unassigned, taken, done]
+        assignee:
+          oneOf:
+            - $ref: "#/components/schemas/PublicUser"
+            - type: "null"
+        done_by:
+          oneOf:
+            - $ref: "#/components/schemas/PublicUser"
+            - type: "null"
+      example:
+        id: 12
+        title: Demander le devis de la salle
+        status: taken
+        assignee: {id: "234567890123456789", name: Jadow, avatar: /static/img/avatar.webp}
+        done_by: null
+
+    ProjectFigures:
+      description: The projects' figures of a year, in all or for one type
+      type: object
+      required: [opened, finished, dropped, median_days, milestones_due, milestones_met]
+      properties:
+        opened:
+          type: integer
+          description: Projects created that year
+        finished:
+          type: integer
+          description: Projects finished that year, whenever created
+        dropped:
+          type: integer
+        median_days:
+          type: [integer, "null"]
+          description: Median days from creation to end of the projects finished that year (null - none)
+        milestones_due:
+          type: integer
+          description: Milestones whose day falls that year and has passed, or checked already
+        milestones_met:
+          type: integer
+          description: Those of them checked by their day (in Paris)
+      example: {opened: 14, finished: 8, dropped: 3, median_days: 74, milestones_due: 28, milestones_met: 20}
+
+    ProjectStats:
+      type: object
+      description: >-
+        The projects' figures of a calendar year (in Paris), in all and per type, in the types'
+        order. A project counts as opened the year it was created and as finished or abandoned the
+        year it ended. No ranking of the admins.
+      required: [year, years, total, kinds]
+      properties:
+        year:
+          type: integer
+        years:
+          type: array
+          description: The years there are figures for, the current one first
+          items:
+            type: integer
+        total:
+          $ref: "#/components/schemas/ProjectFigures"
+        kinds:
+          type: array
+          items:
+            allOf:
+              - $ref: "#/components/schemas/ProjectFigures"
+              - type: object
+                required: [kind]
+                properties:
+                  kind:
+                    $ref: "#/components/schemas/ProjectKind"
+      example:
+        year: 2026
+        years: [2026, 2025]
+        total: {opened: 3, finished: 2, dropped: 0, median_days: 40, milestones_due: 5, milestones_met: 4}
+        kinds:
+          - kind: {id: 1, name: Événement}
+            opened: 3
+            finished: 2
+            dropped: 0
+            median_days: 40
+            milestones_due: 5
+            milestones_met: 4
+
+    ProjectCounts:
+      type: object
+      description: >-
+        How many projects each list holds (`mine`: open ones the caller leads or follows;
+        `to_answer`: open ones whose validation the caller has not answered), and whether the
+        projects' forum is set (none: no project can start).
+      required: [open, mine, to_answer, closed, forum_set]
+      properties:
+        open:
+          type: integer
+        mine:
+          type: integer
+        to_answer:
+          type: integer
+        closed:
+          type: integer
+        forum_set:
+          type: boolean
+      example: {open: 5, mine: 2, to_answer: 1, closed: 8, forum_set: true}
+
+    ProjectInput:
+      type: object
+      description: >-
+        A new project, or with `post` a post of the projects' forum brought in (its id or link):
+        the bot then keeps it instead of opening one.
+      required: [title, kind_id]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        kind_id:
+          type: integer
+        due_on:
+          type: [string, "null"]
+          format: date
+        opening:
+          type: [string, "null"]
+          maxLength: 1800
+        idle_days:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 365
+          description: 21 when left out
+        lead_id:
+          type: [string, "null"]
+          description: Discord id of an admin from `GET /projects/admins/`
+        post:
+          type: [string, "null"]
+      example: {title: Convention de printemps, kind_id: 1, due_on: "2027-04-12", lead_id: "234567890123456789"}
+
+    ProjectUpdate:
+      type: object
+      description: >-
+        What to change of an open project; a field left out stays as it is. `status`: an open
+        one only (ending goes through `finish` or `drop`).
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        kind_id:
+          type: integer
+        due_on:
+          type: [string, "null"]
+          format: date
+        idle_days:
+          type: integer
+          minimum: 1
+          maximum: 365
+        lead_id:
+          type: [string, "null"]
+        status:
+          type: string
+          enum: [idea, active, paused]
+      example: {status: paused}
+
+    ProjectEnd:
+      type: object
+      properties:
+        note:
+          type: [string, "null"]
+          maxLength: 500
+      example: {note: Partenariat signé pour un an.}
 
     Letter:
       type: object
@@ -11369,7 +11845,8 @@ paths:
     post:
       summary: Create a task, posted in the admins' Discord channel
       description: >-
-        20 subtasks at most (400 `TODO_TOO_MANY_STEPS`). Refused while viewing the site as a member (403 `VIEWING_AS`).
+        20 subtasks at most (400 `TODO_TOO_MANY_STEPS`). A `project_id` unknown: 404; ended: 409
+        `PROJECT_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
       tags: [Todo]
       requestBody:
         required: true
@@ -11388,6 +11865,10 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /admin/waiting/:
     get:
@@ -12020,6 +12501,635 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /projects/:
+    get:
+      summary: The admins' projects (admins only)
+      description: >-
+        Open ones: ideas, then in progress, then paused, by deadline (none last), the oldest first. Ended ones: the latest to end first. `mine`: open ones the caller leads or follows; `to_answer`: open ones whose validation the caller has not answered.
+      tags: [Todo]
+      parameters:
+        - in: query
+          name: view
+          schema:
+            type: string
+            enum: [open, mine, to_answer, closed]
+            default: open
+        - in: query
+          name: kind
+          description: A type's id
+          schema:
+            type: integer
+        - in: query
+          name: search
+          description: Text of the title or a person's name
+          schema:
+            type: string
+        - in: query
+          name: page
+          schema:
+            type: integer
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Paginated projects
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PaginatedResponse"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Project"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Start a project; the bot opens its post in the projects' forum
+      description: >-
+        With `post`, the bot keeps that post instead: 400 `PROJECT_BAD_POST` for no Discord id or link, 409 `PROJECT_POST_KNOWN` (`details.id`) when a project has it. 400 `PROJECT_LEAD_NOT_ADMIN` for a lead who is no admin; 409 `PROJECT_NO_FORUM` while the forum is not set. Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectInput"
+      responses:
+        "201":
+          description: The project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /projects/counts/:
+    get:
+      summary: How many projects each list holds, and whether the forum is set
+      tags: [Todo]
+      responses:
+        "200":
+          description: The counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectCounts"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /projects/stats/:
+    get:
+      summary: The projects' figures of a year, in all and by type
+      description: 400 for a year without figures (`details.field` `year`).
+      tags: [Todo]
+      parameters:
+        - in: query
+          name: year
+          schema:
+            type: integer
+          description: The calendar year (the current one by default)
+      responses:
+        "200":
+          description: The figures
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectStats"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /projects/admins/:
+    get:
+      summary: Who may be in charge of a project, by name
+      description: >-
+        The members QuestMaster saw with the admin role when it last read their roles.
+      tags: [Todo]
+      responses:
+        "200":
+          description: The admins
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublicUser"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /projects/{projectId}/:
+    parameters:
+      - in: path
+        name: projectId
+        required: true
+        schema:
+          type: integer
+    get:
+      summary: A project, open or ended
+      tags: [Todo]
+      responses:
+        "200":
+          description: The project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      summary: Change an open project
+      description: >-
+        409 `PROJECT_CLOSED` once ended; 400 `PROJECT_LEAD_NOT_ADMIN`. A new title, type or status reaches its post. Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectUpdate"
+      responses:
+        "200":
+          description: The project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /projects/{projectId}/finish/:
+    parameters:
+      - in: path
+        name: projectId
+        required: true
+        schema:
+          type: integer
+    post:
+      summary: Mark a project done, with a summary if any
+      description: >-
+        The bot says so in its post and archives it. 409 `PROJECT_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectEnd"
+      responses:
+        "200":
+          description: The project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /projects/{projectId}/drop/:
+    parameters:
+      - in: path
+        name: projectId
+        required: true
+        schema:
+          type: integer
+    post:
+      summary: Abandon a project, saying why
+      description: >-
+        `note` is required (400, `details.field`). The bot says so in its post and archives it. 409 `PROJECT_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectEnd"
+      responses:
+        "200":
+          description: The project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /projects/{projectId}/reopen/:
+    parameters:
+      - in: path
+        name: projectId
+        required: true
+        schema:
+          type: integer
+    post:
+      summary: Reopen an ended project, in progress
+      description: >-
+        409 `PROJECT_NOT_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      responses:
+        "200":
+          description: The project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /projects/{projectId}/interest/:
+    parameters:
+      - in: path
+        name: projectId
+        required: true
+        schema:
+          type: integer
+    put:
+      summary: Follow an open project, or no longer
+      description: >-
+        409 `PROJECT_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [interested]
+              properties:
+                interested:
+                  type: boolean
+            example: {interested: true}
+      responses:
+        "200":
+          description: The project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /projects/{projectId}/milestones/:
+    parameters:
+      - in: path
+        name: projectId
+        required: true
+        schema:
+          type: integer
+    post:
+      summary: Add a milestone to an open project
+      description: >-
+        400 for no title or no day, `PROJECT_LEAD_NOT_ADMIN`; 409 `PROJECT_CLOSED`,
+        `PROJECT_TOO_MANY_MILESTONES` (`details.limit`, 30). Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectMilestoneInput"
+      responses:
+        "201":
+          description: The project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /projects/{projectId}/milestones/{milestoneId}/:
+    parameters:
+      - in: path
+        name: projectId
+        required: true
+        schema:
+          type: integer
+      - in: path
+        name: milestoneId
+        required: true
+        schema:
+          type: integer
+    patch:
+      summary: Change a milestone of an open project, or check it
+      description: >-
+        A new day lets it be recalled again. Refusals as for adding one. Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectMilestoneInput"
+      responses:
+        "200":
+          description: The project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      summary: Remove a milestone of an open project
+      description: >-
+        409 `PROJECT_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      responses:
+        "200":
+          description: The project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /projects/{projectId}/validations/:
+    parameters:
+      - in: path
+        name: projectId
+        required: true
+        schema:
+          type: integer
+    post:
+      summary: Ask the admins to answer a recap of an open project
+      description: >-
+        The bot posts it in the project's post with the answers' buttons, calling the admin role.
+        400 for no recap or a day past; 409 `PROJECT_CLOSED`, `PROJECT_VALIDATION_OPEN` (`details.id`). Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recap, due_on]
+              properties:
+                recap:
+                  type: string
+                  minLength: 1
+                  maxLength: 1500
+                due_on:
+                  type: string
+                  format: date
+            example: {recap: Une journée le 12 avril, 8 tables., due_on: "2027-01-15"}
+      responses:
+        "201":
+          description: The project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /projects/{projectId}/validations/{validationId}/answer/:
+    parameters:
+      - in: path
+        name: projectId
+        required: true
+        schema:
+          type: integer
+      - in: path
+        name: validationId
+        required: true
+        schema:
+          type: integer
+    put:
+      summary: Answer an open validation, or change one's answer
+      description: >-
+        `comment`: null or left out removes it (a button on Discord keeps it). 409
+        `PROJECT_VALIDATION_CLOSED`, `PROJECT_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [choice]
+              properties:
+                choice:
+                  type: string
+                  enum: [agree, disagree, no_opinion]
+                comment:
+                  type: [string, "null"]
+                  maxLength: 500
+            example: {choice: disagree, comment: Trop tôt.}
+      responses:
+        "200":
+          description: The project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /projects/{projectId}/validations/{validationId}/close/:
+    parameters:
+      - in: path
+        name: projectId
+        required: true
+        schema:
+          type: integer
+      - in: path
+        name: validationId
+        required: true
+        schema:
+          type: integer
+    post:
+      summary: Close a validation with its conclusion, written in the project's post
+      description: >-
+        By the project's lead, or any admin when it has none (403 `PROJECT_NOT_LEAD`). 400 for no
+        conclusion; 409 `PROJECT_VALIDATION_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [conclusion]
+              properties:
+                conclusion:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+            example: {conclusion: "Adopté : le 12 avril."}
+      responses:
+        "200":
+          description: The project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /project-kinds/:
+    get:
+      summary: The types of project, by name
+      tags: [Todo]
+      responses:
+        "200":
+          description: The types
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProjectKind"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Add a type; its tag is made on the projects' forum
+      description: >-
+        400 `PROJECT_KIND_TAKEN` for a name another type has (case ignored); 409 `PROJECT_TOO_MANY_KINDS` (`details.limit`) past the forum's room for tags. Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectKindInput"
+      responses:
+        "201":
+          description: The type
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectKind"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /project-kinds/{kindId}/:
+    parameters:
+      - in: path
+        name: kindId
+        required: true
+        schema:
+          type: integer
+    patch:
+      summary: Rename a type; its tag follows
+      description: >-
+        400 `PROJECT_KIND_TAKEN`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectKindInput"
+      responses:
+        "200":
+          description: The type
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectKind"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      summary: Delete a type no project has, and its tag
+      description: >-
+        409 `PROJECT_KIND_USED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+      tags: [Todo]
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /gratitude/campaigns/:
     get:

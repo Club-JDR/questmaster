@@ -38,6 +38,7 @@ from config.constants import (
     MEMBERSHIP_INFRACTION_WINDOW_MONTHS_MAX,
     PROFILE_REFRESH_BATCH_SIZE_DEFAULT,
     PROFILE_REFRESH_BATCH_SIZE_MAX,
+    PROJECT_REMINDER_HOUR_DEFAULT,
 )
 from core.exceptions import ValidationError
 from core.extensions import db
@@ -89,6 +90,9 @@ GM_ROLE_MODE_KEY = "gm_role_mode"
 # ``DECISION_MAJORITIES``, and whether a vote closes once every admin has voted.
 DECISION_MAJORITY_KEY = "decision_majority"
 DECISION_CLOSES_EARLY_KEY = "decision_closes_early"
+
+# Fully DB-managed: the hour, in Paris, the admins' projects are recalled in their posts.
+PROJECT_REMINDER_HOUR_KEY = "project_reminder_hour"
 
 # Yes or no, and choices of the settings page: stored key (and allowed values).
 _BOOLEAN_SETTINGS: dict[str, str] = {
@@ -173,6 +177,11 @@ OVERRIDABLE_SETTINGS: list[dict[str, str]] = [
     {
         "key": "MODERATION_POST_PREFIX",
         "label": "Début du titre des posts de modération (suivi du nom de la personne)",
+        "group": _GROUP_CHANNELS,
+    },
+    {
+        "key": "PROJECTS_FORUM_ID",
+        "label": "ID du forum des projets des admins (un post par projet)",
         "group": _GROUP_CHANNELS,
     },
     {
@@ -535,6 +544,8 @@ class SettingsService:
             return ROLE_AUTO_THRESHOLD_KEY, self._clean_threshold(value)
         if name == "membership_blocking_severity":
             return MEMBERSHIP_BLOCKING_SEVERITY_KEY, self._clean_severity(value)
+        if name == "project_reminder_hour":
+            return PROJECT_REMINDER_HOUR_KEY, self._clean_hour(value, name)
         if name in _CHOICE_SETTINGS:
             key, choices = _CHOICE_SETTINGS[name]
             if value not in choices:
@@ -729,6 +740,25 @@ class SettingsService:
         """
         setting = self.repo.get_by_key(DECISION_CLOSES_EARLY_KEY)
         return setting is None or setting.value != "false"
+
+    def get_project_reminder_hour(self) -> int:
+        """Return the hour, in Paris, the admins' projects are recalled in their posts.
+
+        Returns:
+            0 to 23; :data:`PROJECT_REMINDER_HOUR_DEFAULT` when unset or invalid.
+        """
+        setting = self.repo.get_by_key(PROJECT_REMINDER_HOUR_KEY)
+        value = setting.value if setting else ""
+        return int(value) if value.isdigit() and int(value) < 24 else PROJECT_REMINDER_HOUR_DEFAULT
+
+    @staticmethod
+    def _clean_hour(value, field: str) -> str:
+        """Return an hour of the day to store; ``ValidationError`` unless 0 to 23."""
+        if isinstance(value, bool) or not isinstance(value, int | str) or not str(value).isdigit():
+            raise ValidationError("Value must be an hour, 0 to 23.", field=field)
+        if int(value) > 23:
+            raise ValidationError("Value must be an hour, 0 to 23.", field=field)
+        return str(int(value))
 
     def get_membership_blocking_severity(self) -> int:
         """Return the lowest infraction severity that bars a member from joining.

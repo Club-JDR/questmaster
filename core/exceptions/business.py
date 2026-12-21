@@ -219,6 +219,21 @@ class TodoStateError(QuestMasterError):
         super().__init__(message, **kwargs)
 
 
+class ProjectStateError(QuestMasterError):
+    """An admin project, or its type, is not in the state this action needs.
+
+    Codes: ``PROJECT_CLOSED``, ``PROJECT_NOT_CLOSED``, ``PROJECT_POST_KNOWN``
+    (``details["id"]``: the project of that post), ``PROJECT_KIND_USED``,
+    ``PROJECT_TOO_MANY_KINDS`` (``details["limit"]``), ``PROJECT_NO_FORUM``.
+    """
+
+    http_status = 409
+
+    def __init__(self, message: str, **kwargs):
+        kwargs.setdefault("code", "PROJECT_STATE_ERROR")
+        super().__init__(message, **kwargs)
+
+
 class MembershipError(QuestMasterError):
     """Joining cannot go ahead (closed season, already a member, not eligible).
 

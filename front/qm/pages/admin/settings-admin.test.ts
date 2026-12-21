@@ -40,6 +40,7 @@ const OPERATIONAL = {
   gm_role_mode: "given",
   decision_majority: "two_thirds",
   decision_closes_early: true,
+  project_reminder_hour: 10,
 };
 const SETTINGS = {
   overrides: [
@@ -113,17 +114,24 @@ describe("the settings", () => {
     });
   });
 
-  it("saves how members get the GM role", async () => {
+  it("saves how members get the GM role, the votes' rules and the projects' reminder hour", async () => {
     const { wrapper } = await mountAdmin(ROUTES, "/admin/settings/");
 
     await wrapper.get("#gm_role_mode").setValue("request");
     await wrapper.get("#decision_majority").setValue("simple");
     await wrapper.get("#decision_closes_early").setValue(false);
+    await wrapper.get("#project_reminder_hour").setValue("7");
     await wrapper.get("#operational-form").trigger("submit");
     await flushPromises();
 
     expect(apiSend).toHaveBeenCalledWith("patch", "/settings/", {}, {
-      operational: { ...OPERATIONAL, gm_role_mode: "request", decision_majority: "simple", decision_closes_early: false },
+      operational: {
+        ...OPERATIONAL,
+        gm_role_mode: "request",
+        decision_majority: "simple",
+        decision_closes_early: false,
+        project_reminder_hour: 7,
+      },
     });
   });
 

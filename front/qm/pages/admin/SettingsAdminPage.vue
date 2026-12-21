@@ -42,6 +42,7 @@ const operational = ref<Operational>({
   gm_role_mode: "given",
   decision_majority: "two_thirds",
   decision_closes_early: true,
+  project_reminder_hour: 10,
 });
 const overrides = ref<Record<string, string>>({});
 const { saved: markSaved } = useUnsavedGuard(() => [operational.value, overrides.value]);
@@ -65,7 +66,9 @@ const OPERATIONAL_ERRORS: Record<string, string> = {
   membership_infraction_window_months: "La durée doit être un nombre de mois dans les limites.",
   gm_role_mode: "Cette façon d'obtenir le rôle MJ n'existe pas.",
   decision_majority: "Cette majorité n'existe pas.",
+  project_reminder_hour: "L'heure des rappels doit être entre 0 et 23 h.",
 };
+const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 
 const OVERRIDE_ERRORS: Record<string, string> = {
   DISCORD_GUILD_ID: "L'ID du serveur ne doit contenir que des chiffres.",
@@ -79,6 +82,7 @@ const OVERRIDE_ERRORS: Record<string, string> = {
   DECISIONS_CHANNEL_ID: "L'ID du salon des décisions ne doit contenir que des chiffres.",
   NEWS_CHANNEL_ID: "L'ID du salon des actualités ne doit contenir que des chiffres.",
   MODERATION_FORUM_ID: "L'ID du forum de modération ne doit contenir que des chiffres.",
+  PROJECTS_FORUM_ID: "L'ID du forum des projets ne doit contenir que des chiffres.",
   DISCORD_INVITE: "L'invitation Discord doit être un code (PQtFvW9JGE) ou un lien (https://discord.gg/PQtFvW9JGE).",
 };
 
@@ -412,6 +416,24 @@ async function clearCache(target: string, label: string): Promise<void> {
         />
         <span class="label-text">Clore le vote dès que tous les admins ont voté</span>
       </label>
+
+      <div class="divider"></div>
+
+      <h2 class="font-semibold text-base">Projets des admins</h2>
+      <p class="text-sm text-base-content/70">
+        Une fois par jour, le bot rappelle dans le post de chaque projet ses jalons proches ou dépassés, et demande si un
+        projet sans message depuis sa période de sommeil continue. Un projet en pause n'a pas de rappel.
+      </p>
+      <div class="flex flex-col gap-1 max-w-xs">
+        <label for="project_reminder_hour" :class="LABEL">Heure des rappels (Paris)</label>
+        <select
+          id="project_reminder_hour"
+          v-model.number="operational.project_reminder_hour"
+          class="select select-bordered w-full"
+        >
+          <option v-for="hour in HOURS" :key="hour" :value="hour">{{ hour }} h</option>
+        </select>
+      </div>
       <div class="flex justify-end gap-2">
         <button type="submit" class="btn btn-primary" :disabled="busy">Enregistrer</button>
       </div>

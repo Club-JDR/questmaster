@@ -234,6 +234,8 @@ class User(db.Model, SerializableMixin):
         gender_shown: Whether their profile shows it.
         experience: Level of ``EXPERIENCE_LABELS`` (None: not given).
         experience_shown: Whether their profile shows it.
+        admin_seen: Whether they held the admin role when their roles were last read (a
+            login, a renewal, an admins' button on Discord). Not serialised.
         games_gm: Games where this user is the GM.
         trophies: User trophy associations.
     """
@@ -255,6 +257,7 @@ class User(db.Model, SerializableMixin):
         "gender_shown",
         "experience",
         "experience_shown",
+        "admin_seen",
     ]
     _relationship_fields = ["games_gm", "trophies"]
 
@@ -283,6 +286,9 @@ class User(db.Model, SerializableMixin):
     gender_shown = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
     experience = db.Column(db.SmallInteger, nullable=True)
     experience_shown = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
+    # Whether they held the admin role when QuestMaster last saw their roles (a login, a
+    # renewal, an admins' button on Discord): who the projects offer as admins.
+    admin_seen = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
     games_gm = db.relationship("Game", back_populates="gm")
     trophies = db.relationship("UserTrophy", back_populates="user", cascade="all, delete-orphan")
 
@@ -395,8 +401,11 @@ class User(db.Model, SerializableMixin):
             self.is_admin = settings.get("DISCORD_ADMIN_ROLE_ID") in roles
             self.is_player = settings.get("DISCORD_PLAYER_ROLE_ID") in roles
             self.roles_known = True
+            self.admin_seen = self.is_admin
         except Exception as exc:
             self.roles_known = isinstance(exc, DiscordAPIError) and exc.member_gone
+            if self.roles_known:  # gone from the server
+                self.admin_seen = False
             if not self.roles_known:
                 logger.warning(f"[refresh_roles] Role lookup failed for user {self.id}: {exc}")
             self.is_gm = False

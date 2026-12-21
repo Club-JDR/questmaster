@@ -10,6 +10,7 @@ from core.repositories.decision import DecisionRepository
 from core.repositories.discord_task import DiscordTaskRepository
 from core.repositories.gratitude import GratitudeLetterRepository
 from core.repositories.infraction import InfractionRepository
+from core.repositories.project import ProjectRepository
 from core.repositories.todo import TodoRepository
 from core.utils.timezone import now_utc
 
@@ -24,6 +25,7 @@ class AdminWaiting:
         todos_mine: Open todo tasks assigned to the user.
         todos_unassigned: Open todo tasks assigned to nobody.
         decisions_to_vote: Open decisions the user has not voted on.
+        projects_to_answer: Open projects whose validation the user has not answered.
         letters_to_moderate: Gratitude letters neither approved nor rejected.
         discord_tasks_failed: Failed tasks of the Discord outbox.
         infractions_recent: Infractions issued over the last ``RECENT_INFRACTION_DAYS`` days.
@@ -32,6 +34,7 @@ class AdminWaiting:
     todos_mine: int | None = None
     todos_unassigned: int | None = None
     decisions_to_vote: int | None = None
+    projects_to_answer: int | None = None
     letters_to_moderate: int | None = None
     discord_tasks_failed: int | None = None
     infractions_recent: int | None = None
@@ -43,6 +46,7 @@ class AdminWaitingService:
     def __init__(self):
         self.todos = TodoRepository()
         self.decisions = DecisionRepository()
+        self.projects = ProjectRepository()
         self.letters = GratitudeLetterRepository()
         self.tasks = DiscordTaskRepository()
         self.infractions = InfractionRepository()
@@ -50,7 +54,7 @@ class AdminWaitingService:
     def waiting(self, user: User) -> AdminWaiting:
         """What waits for a user in the admin sections they may open.
 
-        The todo and the decisions are the admins' (no capability opens them);
+        The todo, the decisions and the projects are the admins' (no capability opens them);
         the rest follows the section's capability.
 
         Args:
@@ -66,6 +70,7 @@ class AdminWaitingService:
             counts["todos_mine"] = todos[TODO_VIEW_MINE]
             counts["todos_unassigned"] = todos[TODO_UNASSIGNED]
             counts["decisions_to_vote"] = self.decisions.count_unvoted(user.id, now)
+            counts["projects_to_answer"] = self.projects.count_awaiting(user.id)
         if user.has_permission(GRATITUDE_MANAGE):
             counts["letters_to_moderate"] = self.letters.count_to_moderate()
         if user.has_permission(DISCORD_TASK_MANAGE):

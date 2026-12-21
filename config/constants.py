@@ -311,6 +311,8 @@ DISCORD_COMPONENT_BUTTON = 2  # Component type: button.
 DISCORD_COMPONENT_TEXT_INPUT = 4  # Component type: text input (modals).
 DISCORD_COMPONENT_LABEL = 18  # Component type: label wrapping a modal's input.
 DISCORD_COMPONENT_CHECKBOX_GROUP = 22  # Component type: checkboxes (modals).
+DISCORD_COMPONENT_STRING_SELECT = 3  # Component type: a list to pick from (messages, modals).
+DISCORD_FORUM_TAGS_MAX = 20  # Discord cap: tags a forum offers.
 DISCORD_CHECKBOX_GROUP_MAX = 10  # Discord cap: options of a checkbox group.
 DISCORD_BUTTON_STYLE_PRIMARY = 1
 DISCORD_BUTTON_STYLE_SECONDARY = 2
@@ -595,6 +597,126 @@ TODO_REMINDER_IDLE_DAYS = 7
 TODO_REMINDER_SOON = "soon"
 TODO_REMINDER_LATE = "late"
 TODO_REMINDER_IDLE = "idle"
+
+# The admins' projects: one per post of their projects' forum (``PROJECTS_FORUM_ID``).
+PROJECT_TITLE_MAX_LENGTH = 100  # A post's title takes 100 characters.
+PROJECT_OPENING_MAX_LENGTH = 1800
+PROJECT_NOTE_MAX_LENGTH = 500
+PROJECT_KIND_MAX_LENGTH = 20  # A forum tag's name takes 20 characters.
+# Each type and each status is a tag of the forum, which offers 20 at most.
+PROJECT_IDLE_DAYS_DEFAULT = 21
+PROJECT_IDLE_DAYS_MAX = 365
+# A project's milestones: each has a day, and its own person in charge if any.
+PROJECT_MILESTONES_MAX = 30
+PROJECT_MILESTONE_TITLE_MAX_LENGTH = 100
+# How many days before its day a milestone is recalled (then once the day after it passes).
+PROJECT_MILESTONE_SOON_DAYS = 2
+# The hour, in Paris, the reminders go out until an admin sets another one.
+PROJECT_REMINDER_HOUR_DEFAULT = 10
+# How many of a post's last messages the idle check reads.
+PROJECT_IDLE_READ_LIMIT = 50
+# A validation: a recap the admins answer, one open at a time per project, closed by its lead.
+PROJECT_RECAP_MAX_LENGTH = 1500
+PROJECT_COMMENT_MAX_LENGTH = 500
+PROJECT_CONCLUSION_MAX_LENGTH = 500
+PROJECT_AGREE = "agree"
+PROJECT_DISAGREE = "disagree"
+PROJECT_NO_OPINION = "no_opinion"
+PROJECT_ANSWER_LABELS = {
+    PROJECT_AGREE: "D'accord",
+    PROJECT_DISAGREE: "Pas d'accord",
+    PROJECT_NO_OPINION: "Sans avis",
+}
+PROJECT_ANSWERS = tuple(PROJECT_ANSWER_LABELS)
+# Where a project stands: the first three are open, the last two closed.
+PROJECT_IDEA = "idea"
+PROJECT_ACTIVE = "active"
+PROJECT_PAUSED = "paused"
+PROJECT_DONE = "done"
+PROJECT_DROPPED = "dropped"
+PROJECT_STATUS_LABELS = {
+    PROJECT_IDEA: "Idée",
+    PROJECT_ACTIVE: "En cours",
+    PROJECT_PAUSED: "En pause",
+    PROJECT_DONE: "Terminé",
+    PROJECT_DROPPED: "Abandonné",
+}
+PROJECT_STATUSES = tuple(PROJECT_STATUS_LABELS)
+PROJECT_OPEN_STATUSES = (PROJECT_IDEA, PROJECT_ACTIVE, PROJECT_PAUSED)
+PROJECT_CLOSED_STATUSES = (PROJECT_DONE, PROJECT_DROPPED)
+PROJECT_MAX_KINDS = DISCORD_FORUM_TAGS_MAX - len(PROJECT_STATUSES)
+# The lists of the admin page.
+PROJECT_VIEW_OPEN = "open"
+PROJECT_VIEW_MINE = "mine"
+PROJECT_VIEW_CLOSED = "closed"
+# The open validations the admin looking has not answered.
+PROJECT_VIEW_TO_ANSWER = "to_answer"
+PROJECT_VIEWS = (
+    PROJECT_VIEW_OPEN,
+    PROJECT_VIEW_MINE,
+    PROJECT_VIEW_TO_ANSWER,
+    PROJECT_VIEW_CLOSED,
+)
+# A project's log.
+PROJECT_LOG_CREATED = "created"
+PROJECT_LOG_IMPORTED = "imported"
+PROJECT_LOG_EDITED = "edited"
+PROJECT_LOG_KIND_SET = "kind_set"
+PROJECT_LOG_DUE_SET = "due_set"
+PROJECT_LOG_DUE_REMOVED = "due_removed"
+PROJECT_LOG_IDLE_SET = "idle_set"
+PROJECT_LOG_LEAD_SET = "lead_set"
+PROJECT_LOG_LEAD_REMOVED = "lead_removed"
+PROJECT_LOG_STATUS_SET = "status_set"
+PROJECT_LOG_FINISHED = "finished"
+PROJECT_LOG_DROPPED = "dropped"
+PROJECT_LOG_REOPENED = "reopened"
+PROJECT_LOG_INTERESTED = "interested"
+PROJECT_LOG_UNINTERESTED = "uninterested"
+PROJECT_LOG_MILESTONE_ADDED = "milestone_added"
+PROJECT_LOG_MILESTONE_CHANGED = "milestone_changed"
+PROJECT_LOG_MILESTONE_REMOVED = "milestone_removed"
+PROJECT_LOG_MILESTONE_DONE = "milestone_done"
+PROJECT_LOG_MILESTONE_UNDONE = "milestone_undone"
+# By QuestMaster: a milestone near or past its day, a post left idle.
+PROJECT_LOG_REMINDED_SOON = "reminded_soon"
+PROJECT_LOG_REMINDED_LATE = "reminded_late"
+PROJECT_LOG_REMINDED_IDLE = "reminded_idle"
+PROJECT_LOG_REMINDED_VALIDATION = "reminded_validation"
+PROJECT_LOG_VALIDATION_ASKED = "validation_asked"
+PROJECT_LOG_VALIDATION_ANSWERED = "validation_answered"
+PROJECT_LOG_VALIDATION_CLOSED = "validation_closed"
+PROJECT_LOG_TASK_ADDED = "task_added"
+PROJECT_ACTIONS = (
+    PROJECT_LOG_CREATED,
+    PROJECT_LOG_IMPORTED,
+    PROJECT_LOG_EDITED,
+    PROJECT_LOG_KIND_SET,
+    PROJECT_LOG_DUE_SET,
+    PROJECT_LOG_DUE_REMOVED,
+    PROJECT_LOG_IDLE_SET,
+    PROJECT_LOG_LEAD_SET,
+    PROJECT_LOG_LEAD_REMOVED,
+    PROJECT_LOG_STATUS_SET,
+    PROJECT_LOG_FINISHED,
+    PROJECT_LOG_DROPPED,
+    PROJECT_LOG_REOPENED,
+    PROJECT_LOG_INTERESTED,
+    PROJECT_LOG_UNINTERESTED,
+    PROJECT_LOG_MILESTONE_ADDED,
+    PROJECT_LOG_MILESTONE_CHANGED,
+    PROJECT_LOG_MILESTONE_REMOVED,
+    PROJECT_LOG_MILESTONE_DONE,
+    PROJECT_LOG_MILESTONE_UNDONE,
+    PROJECT_LOG_REMINDED_SOON,
+    PROJECT_LOG_REMINDED_LATE,
+    PROJECT_LOG_REMINDED_IDLE,
+    PROJECT_LOG_REMINDED_VALIDATION,
+    PROJECT_LOG_VALIDATION_ASKED,
+    PROJECT_LOG_VALIDATION_ANSWERED,
+    PROJECT_LOG_VALIDATION_CLOSED,
+    PROJECT_LOG_TASK_ADDED,
+)
 # Posted in the members' channel when a campaign's letters are delivered.
 GRATITUDE_DELIVERED_TEMPLATE = (
     "{emoji}**{name}** : les lettres sont distribuées ! {letters} pour {members}. "

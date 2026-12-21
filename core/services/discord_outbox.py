@@ -59,6 +59,20 @@ from core.repositories.base import Pagination
 from core.repositories.discord_task import DiscordTaskRepository
 from core.repositories.list_filters import DiscordTaskFilters
 from core.services.help_discord import SYNC_HELP_FAQ_TASK, sync_help_faq
+from core.services.project_discord import (
+    ANNOUNCE_PROJECT_STATUS_TASK,
+    REMIND_PROJECT_TASK,
+    REMOVE_PROJECT_TAG_TASK,
+    SYNC_PROJECT_KIND_TASK,
+    SYNC_PROJECT_POST_TASK,
+    SYNC_PROJECT_VALIDATION_TASK,
+    announce_project_status,
+    remind_project,
+    remove_project_tag,
+    sync_project_kind,
+    sync_project_post,
+    sync_project_validation,
+)
 from core.services.rules_discord import SYNC_RULES_TASK, sync_rules
 from core.utils.decision_message import decision_message, result_message
 from core.utils.discord_components import build_resume_button_rows
@@ -936,6 +950,12 @@ TASK_REGISTRY: dict[str, Callable[..., None]] = {
     ANNOUNCE_DECISION_TASK: _announce_decision,
     ANNOUNCE_POST_TASK: _announce_post,
     SYNC_HELP_FAQ_TASK: sync_help_faq,
+    SYNC_PROJECT_POST_TASK: sync_project_post,
+    ANNOUNCE_PROJECT_STATUS_TASK: announce_project_status,
+    SYNC_PROJECT_KIND_TASK: sync_project_kind,
+    REMOVE_PROJECT_TAG_TASK: remove_project_tag,
+    REMIND_PROJECT_TASK: remind_project,
+    SYNC_PROJECT_VALIDATION_TASK: sync_project_validation,
     SYNC_RULES_TASK: sync_rules,
     SETUP_GAME_RESOURCES_TASK: _setup_game_resources,
     FAILED_TASKS_ALERT_TASK: _alert_failed_tasks,

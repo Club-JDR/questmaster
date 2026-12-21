@@ -95,6 +95,12 @@ export const WAITING_ITEMS: WaitingItem[] = [
     to: "/admin/decisions/",
   },
   {
+    key: "projects_to_answer",
+    label: "Projets à valider",
+    icon: "ph-kanban",
+    to: { path: "/admin/projets/", query: { q: "état:à-valider" } },
+  },
+  {
     key: "letters_to_moderate",
     label: "Lettres de gratitude à modérer",
     icon: "ph-envelope-simple",

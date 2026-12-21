@@ -475,10 +475,11 @@ class TodoUpdateSchema(Schema):
 
 
 class TodoSchema(TodoUpdateSchema):
-    """Body of ``POST /todos/``: with its subtasks, and whether the author takes it."""
+    """Body of ``POST /todos/``: with its subtasks, whether the author takes it, its project."""
 
     steps = fields.List(fields.String(), load_default=list)
     take = fields.Boolean(load_default=False)
+    project_id = fields.Integer(allow_none=True, load_default=None)
 
 
 class TodoTemplateSchema(Schema):
@@ -720,6 +721,121 @@ class TodoStepUpdateSchema(Schema):
     done = fields.Boolean(required=True)
 
 
+class ProjectUpdateSchema(Schema):
+    """Body of ``PATCH /projects/<id>/`` (the values are the service's check)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    title = fields.String(allow_none=True)
+    kind_id = fields.Integer(allow_none=True)
+    due_on = fields.Date(allow_none=True)
+    idle_days = fields.Integer(allow_none=True)
+    lead_id = fields.String(allow_none=True)
+    status = fields.String(allow_none=True)
+
+
+class ProjectSchema(Schema):
+    """Body of ``POST /projects/``: a new project, or a post of the forum brought in."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    title = fields.String(required=True, allow_none=True)
+    kind_id = fields.Integer(required=True, allow_none=True)
+    due_on = fields.Date(allow_none=True, load_default=None)
+    opening = fields.String(allow_none=True, load_default=None)
+    idle_days = fields.Integer(allow_none=True, load_default=None)
+    lead_id = fields.String(allow_none=True, load_default=None)
+    post = fields.String(allow_none=True, load_default=None)
+
+
+class ProjectMilestoneSchema(Schema):
+    """Body of ``POST /projects/<id>/milestones/`` and ``PATCH …/milestones/<id>/``."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    title = fields.String(allow_none=True)
+    due_on = fields.Date(allow_none=True)
+    lead_id = fields.String(allow_none=True, load_default=None)
+    done = fields.Boolean()
+
+
+class ProjectValidationSchema(Schema):
+    """Body of ``POST /projects/<id>/validations/``."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    recap = fields.String(allow_none=True, load_default=None)
+    due_on = fields.Date(allow_none=True, load_default=None)
+
+
+class ProjectAnswerSchema(Schema):
+    """Body of ``PUT /projects/<id>/validations/<id>/answer/``."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    choice = fields.String(required=True)
+    comment = fields.String(allow_none=True, load_default=None)
+
+
+class ProjectConclusionSchema(Schema):
+    """Body of ``POST /projects/<id>/validations/<id>/close/``."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    conclusion = fields.String(allow_none=True, load_default=None)
+
+
+class ProjectEndSchema(Schema):
+    """Body of ``POST /projects/<id>/finish/`` and ``/drop/``: a summary, or why."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    note = fields.String(allow_none=True, load_default=None)
+
+
+class ProjectInterestSchema(Schema):
+    """Body of ``PUT /projects/<id>/interest/``."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    interested = fields.Boolean(required=True)
+
+
+class ProjectKindSchema(Schema):
+    """Body of ``POST /project-kinds/`` and ``PATCH /project-kinds/<id>/``."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    name = fields.String(required=True, allow_none=True)
+
+
 class TrophySchema(Schema):
     """A badge definition (``POST /trophies/`` full body, ``PATCH`` partial)."""
 
@@ -846,6 +962,7 @@ class OperationalSettingsSchema(Schema):
     gm_role_mode = fields.String()
     decision_majority = fields.String()
     decision_closes_early = fields.Boolean()
+    project_reminder_hour = fields.Integer()
 
 
 class SettingsSchema(Schema):
@@ -1218,6 +1335,15 @@ gratitude_campaign_schema = GratitudeCampaignSchema()
 letter_schema = LetterSchema()
 letter_update_schema = LetterUpdateSchema()
 todo_schema = TodoSchema()
+project_schema = ProjectSchema()
+project_update_schema = ProjectUpdateSchema()
+project_end_schema = ProjectEndSchema()
+project_milestone_schema = ProjectMilestoneSchema()
+project_validation_schema = ProjectValidationSchema()
+project_answer_schema = ProjectAnswerSchema()
+project_conclusion_schema = ProjectConclusionSchema()
+project_interest_schema = ProjectInterestSchema()
+project_kind_schema = ProjectKindSchema()
 todo_update_schema = TodoUpdateSchema()
 todo_template_schema = TodoTemplateSchema()
 help_article_schema = HelpArticleSchema()

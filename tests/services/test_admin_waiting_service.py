@@ -1,11 +1,22 @@
 """Tests for AdminWaitingService: what waits for an admin, by the sections they may open."""
 
 from dataclasses import asdict
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 
-from core.models import Decision, DecisionVote, DiscordTask, GratitudeCampaign, Kudos, Todo
+from core.models import (
+    Decision,
+    DecisionVote,
+    DiscordTask,
+    GratitudeCampaign,
+    Kudos,
+    Project,
+    ProjectKind,
+    ProjectValidation,
+    ProjectValidationAnswer,
+    Todo,
+)
 from core.services.admin_waiting import AdminWaiting, AdminWaitingService
 from core.utils.timezone import now_utc
 from tests.factories import InfractionFactory, UserFactory
@@ -103,6 +114,30 @@ def test_counts_the_open_decisions_i_have_not_voted_on(db_session, service):
     db_session.flush()
 
     assert service.waiting(admin).decisions_to_vote == 2
+
+
+def test_counts_the_open_projects_whose_validation_i_have_not_answered(db_session, service):
+    admin = _user(db_session, admin=True)
+    db_session.query(Project).delete()
+
+    def project(status="active", answered=False, closed=False):
+        validation = ProjectValidation(
+            recap="Ok ?", due_on=date(2027, 1, 1), closed_at=now_utc() if closed else None
+        )
+        if answered:
+            validation.answers.append(ProjectValidationAnswer(user_id=admin.id, choice="agree"))
+        made = Project(title="P", kind=ProjectKind(name=f"K{id(validation)}"), status=status)
+        made.validations.append(validation)
+        db_session.add(made)
+
+    project()
+    project(status="paused")
+    project(answered=True)
+    project(closed=True)
+    project(status="done")
+    db_session.flush()
+
+    assert service.waiting(admin).projects_to_answer == 2
 
 
 def test_counts_the_letters_waiting_in_moderated_campaigns_not_delivered(db_session, service):

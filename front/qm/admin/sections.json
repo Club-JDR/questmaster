@@ -21,6 +21,13 @@
           "permission": null
         },
         {
+          "label": "Projets",
+          "icon": "ph-kanban",
+          "href": "/admin/projets/",
+          "waiting": ["projects_to_answer"],
+          "permission": null
+        },
+        {
           "label": "Modération",
           "icon": "ph-warning-octagon",
           "href": "/admin/infractions/",

@@ -20,6 +20,7 @@ from core.exceptions import NotFoundError, ValidationError
 from core.extensions import cache
 from core.services.decision_interaction import DECISION_COMMAND
 from core.services.help_interaction import HELP_COMMAND, HELP_QUESTION_OPTION
+from core.services.project_interaction import PROJECT_COMMAND
 from core.services.todo_interaction import ADD_COMMAND
 
 # Discord application-command definitions (type 1 = CHAT_INPUT, type 3 = MESSAGE, in the
@@ -334,6 +335,11 @@ SLASH_COMMANDS = [
     {
         "name": DECISION_COMMAND,
         "description": "Demander une décision aux admins : un formulaire, puis un vote (admin)",
+        "type": 1,
+    },
+    {
+        "name": PROJECT_COMMAND,
+        "description": "Suivre un projet des admins : un nouveau, ou le post du forum où l'on est (admin)",
         "type": 1,
     },
     {

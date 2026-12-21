@@ -549,6 +549,23 @@ def remind_todos(app):
             app.logger.warning(f"[Scheduler] Todo reminders failed: {e}")
 
 
+def remind_projects(app):
+    """Hourly: at the hour the admins set, recall the projects' milestones and idle posts.
+
+    Args:
+        app: Flask application instance for context.
+    """
+    from core.services.project_reminder import ProjectReminderService
+
+    with app.app_context():
+        try:
+            reminded = ProjectReminderService().remind_if_due()
+            if reminded:
+                app.logger.info(f"[Scheduler] Queued {reminded} project reminder(s)")
+        except Exception as e:
+            app.logger.warning(f"[Scheduler] Project reminders failed: {e}")
+
+
 def prune_todos(app):
     """Daily: delete the admins' tasks finished over a year ago, counted in the recap.
 
@@ -677,6 +694,17 @@ def _add_morning_jobs(scheduler: BackgroundScheduler, app) -> None:
             name=func.__name__,
             replace_existing=True,
         )
+    # Its hour is a setting: it runs every hour and acts only at that one.
+    scheduler.add_job(
+        func=remind_projects,
+        args=[app],
+        trigger="cron",
+        minute=0,
+        timezone=APP_TIMEZONE,
+        id="remind_projects",
+        name="remind_projects",
+        replace_existing=True,
+    )
 
 
 def start_scheduler(app):

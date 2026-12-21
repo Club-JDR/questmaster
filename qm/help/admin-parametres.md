@@ -1,6 +1,6 @@
 ---
 title: Que règlent les paramètres ?
-summary: **Paramètres** (`/admin/settings/`, admins seulement) règle l'affichage, les permissions des salons de partie, les profils Discord, l'adhésion, le rôle MJ et les votes des admins, et remplace certains identifiants Discord. À manier avec prudence.
+summary: **Paramètres** (`/admin/settings/`, admins seulement) règle l'affichage, les permissions des salons de partie, les profils Discord, l'adhésion, le rôle MJ, les votes des admins et l'heure des rappels des projets, et remplace certains identifiants Discord. À manier avec prudence.
 category: Administrer QuestMaster
 audience: admin
 link: /admin/settings/
@@ -22,6 +22,7 @@ related:
 - **Adhésions** : la gravité d'infraction qui bloque l'adhésion, et pendant combien de mois.
 - **Rôle MJ** : donné par les admins, sur demande, ou en libre-service.
 - **Votes des admins** : la majorité qui adopte une décision, et la clôture dès que tous ont voté.
+- **Projets des admins** : l'heure à laquelle le bot envoie les rappels des projets dans leurs posts (10 h par défaut).
 
 **Les identifiants Discord** (serveur, rôles, salons), l'invitation du site et le lien du règlement des MJ peuvent être remplacés ici. La valeur en vigueur est affichée sous chaque champ ; videz-le pour revenir à celle du serveur. Une erreur peut casser QuestMaster : vérifiez l'identifiant avant d'enregistrer.
 

@@ -8,6 +8,7 @@ KEYS = {
     "todos_mine",
     "todos_unassigned",
     "decisions_to_vote",
+    "projects_to_answer",
     "letters_to_moderate",
     "discord_tasks_failed",
     "infractions_recent",

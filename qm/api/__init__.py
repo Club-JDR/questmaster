@@ -29,6 +29,7 @@ from qm.api.memberships import memberships_bp
 from qm.api.moderation import moderation_bp
 from qm.api.permissions import permissions_bp
 from qm.api.profiles import profiles_bp
+from qm.api.projects import projects_bp
 from qm.api.public_site import public_site_bp
 from qm.api.reference_data import reference_data_bp
 from qm.api.registrations import registrations_bp
@@ -75,6 +76,7 @@ SUB_BLUEPRINTS = (
     memberships_bp,
     todos_bp,
     decisions_bp,
+    projects_bp,
     todo_templates_bp,
     help_bp,
     rules_bp,

@@ -10,8 +10,23 @@ from PIL import Image
 
 from config.constants import EMBED_COLOR_RED, TODO_REPORT_STEP
 from core.client.picture import Picture
-from core.exceptions import DiscordAPIError, NotFoundError, TodoStateError, ValidationError
-from core.models import DiscordTask, System, Todo, TodoPicture, TodoRecap, TodoTemplate
+from core.exceptions import (
+    DiscordAPIError,
+    NotFoundError,
+    ProjectStateError,
+    TodoStateError,
+    ValidationError,
+)
+from core.models import (
+    DiscordTask,
+    Project,
+    ProjectKind,
+    System,
+    Todo,
+    TodoPicture,
+    TodoRecap,
+    TodoTemplate,
+)
 from core.repositories.todo import TodoFilters
 from core.services.discord_outbox import DiscordOutboxService
 from core.services.todo import (
@@ -806,3 +821,37 @@ class TestModerationPost:
         with pytest.raises(TodoStateError) as done:
             service.open_moderation_post(todo.id, ada)
         assert (_code(no_forum), _code(done)) == ("TODO_NO_FORUM", "TODO_DONE")
+
+
+class TestProjectTasks:
+    """A task made for one of the admins' projects."""
+
+    @pytest.fixture
+    def project(self, db_session, service):
+        made = Project(title="Convention", kind=ProjectKind(name="Essai des tâches"))
+        db_session.add(made)
+        db_session.flush()
+        return made
+
+    def test_linked_to_its_project_and_logged_there(self, service, mock_discord, project, ada):
+        todo = service.create(TodoDraft("Demander le devis", project_id=project.id), ada)
+        service.outbox.drain()
+
+        assert todo.project_id == project.id
+        assert project.tasks == [todo]
+        assert {"kind": "project", "url": f"/admin/projets/?projet={project.id}"} in todo.links
+        assert (project.logs[-1].action, project.logs[-1].detail) == (
+            "task_added",
+            "Demander le devis",
+        )
+        embed = mock_discord.create_message.call_args.kwargs["embeds"][0]
+        assert f"/admin/projets/?projet={project.id})" in embed["description"]
+        assert "[Voir le projet](" in embed["description"]
+
+    def test_refused_for_an_ended_or_unknown_project(self, service, project, ada):
+        project.status = "done"
+        with pytest.raises(ProjectStateError) as error:
+            service.create(TodoDraft("x", project_id=project.id), ada)
+        assert _code(error) == "PROJECT_CLOSED"
+        with pytest.raises(NotFoundError):
+            service.create(TodoDraft("x", project_id=project.id + 1000), ada)

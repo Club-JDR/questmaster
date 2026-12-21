@@ -8142,7 +8142,7 @@ export interface paths {
         put?: never;
         /**
          * Create a task, posted in the admins' Discord channel
-         * @description 20 subtasks at most (400 `TODO_TOO_MANY_STEPS`). Refused while viewing the site as a member (403 `VIEWING_AS`).
+         * @description 20 subtasks at most (400 `TODO_TOO_MANY_STEPS`). A `project_id` unknown: 404; ended: 409 `PROJECT_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
          */
         post: {
             parameters: {
@@ -8168,6 +8168,8 @@ export interface paths {
                 };
                 400: components["responses"]["BadRequest"];
                 403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
             };
         };
         delete?: never;
@@ -9166,6 +9168,950 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["TodoTemplate"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        trace?: never;
+    };
+    "/projects/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The admins' projects (admins only)
+         * @description Open ones: ideas, then in progress, then paused, by deadline (none last), the oldest first. Ended ones: the latest to end first. `mine`: open ones the caller leads or follows; `to_answer`: open ones whose validation the caller has not answered.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    view?: "open" | "mine" | "to_answer" | "closed";
+                    /** @description A type's id */
+                    kind?: number;
+                    /** @description Text of the title or a person's name */
+                    search?: string;
+                    page?: number;
+                    per_page?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Paginated projects */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaginatedResponse"] & {
+                            items?: components["schemas"]["Project"][];
+                        };
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /**
+         * Start a project; the bot opens its post in the projects' forum
+         * @description With `post`, the bot keeps that post instead: 400 `PROJECT_BAD_POST` for no Discord id or link, 409 `PROJECT_POST_KNOWN` (`details.id`) when a project has it. 400 `PROJECT_LEAD_NOT_ADMIN` for a lead who is no admin; 409 `PROJECT_NO_FORUM` while the forum is not set. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProjectInput"];
+                };
+            };
+            responses: {
+                /** @description The project */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/counts/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many projects each list holds, and whether the forum is set */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectCounts"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/stats/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The projects' figures of a year, in all and by type
+         * @description 400 for a year without figures (`details.field` `year`).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The calendar year (the current one by default) */
+                    year?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The figures */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectStats"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/admins/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who may be in charge of a project, by name
+         * @description The members QuestMaster saw with the admin role when it last read their roles.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The admins */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicUser"][];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: number;
+            };
+            cookie?: never;
+        };
+        /** A project, open or ended */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The project */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change an open project
+         * @description 409 `PROJECT_CLOSED` once ended; 400 `PROJECT_LEAD_NOT_ADMIN`. A new title, type or status reaches its post. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProjectUpdate"];
+                };
+            };
+            responses: {
+                /** @description The project */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        trace?: never;
+    };
+    "/projects/{projectId}/finish/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a project done, with a summary if any
+         * @description The bot says so in its post and archives it. 409 `PROJECT_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ProjectEnd"];
+                };
+            };
+            responses: {
+                /** @description The project */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/drop/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Abandon a project, saying why
+         * @description `note` is required (400, `details.field`). The bot says so in its post and archives it. 409 `PROJECT_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProjectEnd"];
+                };
+            };
+            responses: {
+                /** @description The project */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/reopen/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen an ended project, in progress
+         * @description 409 `PROJECT_NOT_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The project */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/interest/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Follow an open project, or no longer
+         * @description 409 `PROJECT_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "interested": true
+                     *     }
+                     */
+                    "application/json": {
+                        interested: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description The project */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/milestones/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a milestone to an open project
+         * @description 400 for no title or no day, `PROJECT_LEAD_NOT_ADMIN`; 409 `PROJECT_CLOSED`, `PROJECT_TOO_MANY_MILESTONES` (`details.limit`, 30). Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProjectMilestoneInput"];
+                };
+            };
+            responses: {
+                /** @description The project */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/milestones/{milestoneId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: number;
+                milestoneId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a milestone of an open project
+         * @description 409 `PROJECT_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: number;
+                    milestoneId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The project */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Change a milestone of an open project, or check it
+         * @description A new day lets it be recalled again. Refusals as for adding one. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: number;
+                    milestoneId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProjectMilestoneInput"];
+                };
+            };
+            responses: {
+                /** @description The project */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        trace?: never;
+    };
+    "/projects/{projectId}/validations/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the admins to answer a recap of an open project
+         * @description The bot posts it in the project's post with the answers' buttons, calling the admin role. 400 for no recap or a day past; 409 `PROJECT_CLOSED`, `PROJECT_VALIDATION_OPEN` (`details.id`). Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "recap": "Une journée le 12 avril",
+                     *       "8 tables.": null,
+                     *       "due_on": "2027-01-15"
+                     *     }
+                     */
+                    "application/json": {
+                        recap: string;
+                        /** Format: date */
+                        due_on: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The project */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/validations/{validationId}/answer/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: number;
+                validationId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Answer an open validation, or change one's answer
+         * @description `comment`: null or left out removes it (a button on Discord keeps it). 409 `PROJECT_VALIDATION_CLOSED`, `PROJECT_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: number;
+                    validationId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "choice": "disagree",
+                     *       "comment": "Trop tôt."
+                     *     }
+                     */
+                    "application/json": {
+                        /** @enum {string} */
+                        choice: "agree" | "disagree" | "no_opinion";
+                        comment?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description The project */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/validations/{validationId}/close/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: number;
+                validationId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a validation with its conclusion, written in the project's post
+         * @description By the project's lead, or any admin when it has none (403 `PROJECT_NOT_LEAD`). 400 for no conclusion; 409 `PROJECT_VALIDATION_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: number;
+                    validationId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "conclusion": "Adopté : le 12 avril."
+                     *     }
+                     */
+                    "application/json": {
+                        conclusion: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The project */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/project-kinds/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The types of project, by name */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The types */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectKind"][];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /**
+         * Add a type; its tag is made on the projects' forum
+         * @description 400 `PROJECT_KIND_TAKEN` for a name another type has (case ignored); 409 `PROJECT_TOO_MANY_KINDS` (`details.limit`) past the forum's room for tags. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProjectKindInput"];
+                };
+            };
+            responses: {
+                /** @description The type */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectKind"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/project-kinds/{kindId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kindId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a type no project has, and its tag
+         * @description 409 `PROJECT_KIND_USED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    kindId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Rename a type; its tag follows
+         * @description 400 `PROJECT_KIND_TAKEN`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    kindId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProjectKindInput"];
+                };
+            };
+            responses: {
+                /** @description The type */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectKind"];
                     };
                 };
                 400: components["responses"]["BadRequest"];
@@ -11668,7 +12614,8 @@ export interface components {
          *       "membership_infraction_window_months": 6,
          *       "gm_role_mode": "given",
          *       "decision_majority": "two_thirds",
-         *       "decision_closes_early": true
+         *       "decision_closes_early": true,
+         *       "project_reminder_hour": 10
          *     }
          */
         OperationalSettings: {
@@ -11699,6 +12646,8 @@ export interface components {
             decision_majority?: "simple" | "two_thirds" | "three_quarters" | "unanimity";
             /** @description Whether an admins' vote closes once every admin has voted (true by default) */
             decision_closes_early?: boolean;
+            /** @description The hour, in Paris, the bot writes the admins' projects' reminders in their posts (10 by default) */
+            project_reminder_hour?: number;
         };
         /**
          * @example {
@@ -14490,7 +15439,7 @@ export interface components {
             source: "manual" | "message" | "report" | "system" | "departure" | "age" | "age_request" | "gm_role" | "news";
             links: {
                 /** @enum {string} */
-                kind: "game" | "channel" | "member" | "member_games" | "member_page" | "thanks" | "message" | "discord_tasks" | "system" | "moderation";
+                kind: "game" | "channel" | "member" | "member_games" | "member_page" | "thanks" | "message" | "discord_tasks" | "system" | "moderation" | "project";
                 url: string;
             }[];
             origin_author: string | null;
@@ -15036,11 +15985,12 @@ export interface components {
             gif: string | null;
         };
         /**
-         * @description What waits for the caller in the admin sections they may open, each count null where the caller may not open its section (the todo and the decisions are the admins'). `todos_mine`: open tasks assigned to the caller; `todos_unassigned`: open tasks assigned to nobody; `decisions_to_vote`: open decisions the caller has not voted on; `letters_to_moderate`: gratitude letters waiting in moderated campaigns not delivered yet (`gratitude.manage`); `discord_tasks_failed`: failed outbox tasks (`discord_task.manage`); `infractions_recent`: infractions of the last 7 days (`moderation.manage`).
+         * @description What waits for the caller in the admin sections they may open, each count null where the caller may not open its section (the todo, the decisions and the projects are the admins'). `todos_mine`: open tasks assigned to the caller; `todos_unassigned`: open tasks assigned to nobody; `decisions_to_vote`: open decisions the caller has not voted on; `projects_to_answer`: open projects whose validation the caller has not answered; `letters_to_moderate`: gratitude letters waiting in moderated campaigns not delivered yet (`gratitude.manage`); `discord_tasks_failed`: failed outbox tasks (`discord_task.manage`); `infractions_recent`: infractions of the last 7 days (`moderation.manage`).
          * @example {
          *       "todos_mine": 2,
          *       "todos_unassigned": 1,
          *       "decisions_to_vote": 1,
+         *       "projects_to_answer": 0,
          *       "letters_to_moderate": null,
          *       "discord_tasks_failed": 0,
          *       "infractions_recent": 3
@@ -15050,6 +16000,7 @@ export interface components {
             todos_mine: number | null;
             todos_unassigned: number | null;
             decisions_to_vote: number | null;
+            projects_to_answer: number | null;
             letters_to_moderate: number | null;
             discord_tasks_failed: number | null;
             infractions_recent: number | null;
@@ -15117,6 +16068,347 @@ export interface components {
              * @default false
              */
             take: boolean;
+            /** @description The open admins' project it serves: the task links to it, its log names the task (404 for none, 409 `PROJECT_CLOSED` once ended) */
+            project_id?: number | null;
+        };
+        /**
+         * @description A type of project, a tag of the projects' forum
+         * @example {
+         *       "id": 2,
+         *       "name": "Partenariat"
+         *     }
+         */
+        ProjectKind: {
+            id: number;
+            name: string;
+        };
+        /**
+         * @example {
+         *       "name": "Partenariat"
+         *     }
+         */
+        ProjectKindInput: {
+            name: string;
+        };
+        /**
+         * @description A line of a project's log. `user`: null for a deleted account. `detail`: the new title (`edited`), type (`kind_set`), deadline (`due_set`), idle period in days (`idle_set`), person in charge's Discord id (`lead_set`) or status (`status_set`); the summary (`finished`) or the reason (`dropped`); a milestone's title (`milestone_*`, `reminded_soon`, `reminded_late`), the idle period (`reminded_idle`), a validation's day (`validation_asked`, `reminded_validation`), the answer given (`validation_answered`), the conclusion (`validation_closed`), a task made for it in the todo (`task_added`, its title). The `reminded_*` lines are QuestMaster's (`user` null).
+         * @example {
+         *       "id": 12,
+         *       "user": {
+         *         "id": "234567890123456789",
+         *         "name": "Jadow",
+         *         "avatar": "/static/img/avatar.webp"
+         *       },
+         *       "action": "lead_set",
+         *       "detail": "234567890123456789",
+         *       "created_at": "2026-12-21T09:30:00+00:00"
+         *     }
+         */
+        ProjectLogEntry: {
+            id: number;
+            user: components["schemas"]["PublicUser"] | null;
+            /** @enum {string} */
+            action: "created" | "imported" | "edited" | "kind_set" | "due_set" | "due_removed" | "idle_set" | "lead_set" | "lead_removed" | "status_set" | "finished" | "dropped" | "reopened" | "interested" | "uninterested" | "milestone_added" | "milestone_changed" | "milestone_removed" | "milestone_done" | "milestone_undone" | "reminded_soon" | "reminded_late" | "reminded_idle" | "reminded_validation" | "validation_asked" | "validation_answered" | "validation_closed" | "task_added";
+            detail: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        /**
+         * @description A project of the admins, followed in its post of the projects' forum. `idle_days`: how long nobody may write in its post before the bot asks how it goes. `end_note`: the summary when done, the reason when abandoned. `post_url`: its post, null before the bot made it. `last_message_at`: when someone (not a bot) last wrote in its post, as the morning's check read it (null: not read yet). `milestones`: by day. `log`: the oldest entry first.
+         * @example {
+         *       "id": 4,
+         *       "title": "Convention de printemps",
+         *       "kind": {
+         *         "id": 1,
+         *         "name": "Événement"
+         *       },
+         *       "status": "active",
+         *       "lead": {
+         *         "id": "234567890123456789",
+         *         "name": "Jadow",
+         *         "avatar": "/static/img/avatar.webp"
+         *       },
+         *       "interested": [],
+         *       "due_on": "2027-04-12",
+         *       "idle_days": 21,
+         *       "opening": "Une journée de jeu à la médiathèque.",
+         *       "end_note": null,
+         *       "created_by": {
+         *         "id": "234567890123456789",
+         *         "name": "Jadow",
+         *         "avatar": "/static/img/avatar.webp"
+         *       },
+         *       "created_at": "2026-12-21T09:30:00+00:00",
+         *       "ended_at": null,
+         *       "post_url": "https://discord.com/channels/1/2",
+         *       "last_message_at": "2026-12-20T18:02:00+00:00",
+         *       "milestones": [],
+         *       "validations": [],
+         *       "tasks": [],
+         *       "log": []
+         *     }
+         */
+        Project: {
+            id: number;
+            title: string;
+            kind: components["schemas"]["ProjectKind"];
+            /** @enum {string} */
+            status: "idea" | "active" | "paused" | "done" | "dropped";
+            lead: components["schemas"]["PublicUser"] | null;
+            interested: components["schemas"]["PublicUser"][];
+            /** Format: date */
+            due_on: string | null;
+            idle_days: number;
+            /** @description The post's first message, as written */
+            opening: string | null;
+            end_note: string | null;
+            created_by: components["schemas"]["PublicUser"] | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            ended_at: string | null;
+            post_url: string | null;
+            /** Format: date-time */
+            last_message_at: string | null;
+            milestones: components["schemas"]["ProjectMilestone"][];
+            /** @description The oldest first; one at most is open (`closed_at` null) */
+            validations: components["schemas"]["ProjectValidation"][];
+            /** @description The tasks of the todo made for it, the oldest first */
+            tasks: components["schemas"]["ProjectTask"][];
+            log: components["schemas"]["ProjectLogEntry"][];
+        };
+        /**
+         * @description A step of a project. `lead`: its own person in charge, whom its reminders call (null: the project's). `done_at`: when it was checked.
+         * @example {
+         *       "id": 3,
+         *       "title": "Réserver la salle",
+         *       "due_on": "2027-03-01",
+         *       "lead": null,
+         *       "done_at": null
+         *     }
+         */
+        ProjectMilestone: {
+            id: number;
+            title: string;
+            /** Format: date */
+            due_on: string;
+            lead: components["schemas"]["PublicUser"] | null;
+            /** Format: date-time */
+            done_at: string | null;
+        };
+        /**
+         * @description A milestone: `title` and `due_on` required to add one; to change one, a field left out stays as it is. `done` checks it, or unchecks it.
+         * @example {
+         *       "title": "Réserver la salle",
+         *       "due_on": "2027-03-01"
+         *     }
+         */
+        ProjectMilestoneInput: {
+            title?: string;
+            /** Format: date */
+            due_on?: string;
+            /** @description Discord id of an admin from `GET /projects/admins/`; null: the project's */
+            lead_id?: string | null;
+            done?: boolean;
+        };
+        /**
+         * @description A recap of a project the admins are asked to agree with. Nothing is computed: the project's lead (any admin without one) closes it with its `conclusion`. `due_on` is a marker, never a close. `answers`: each admin's, changeable while it is open.
+         * @example {
+         *       "id": 2,
+         *       "recap": "Une journée le 12 avril, 8 tables.",
+         *       "due_on": "2027-01-15",
+         *       "asked_by": {
+         *         "id": "234567890123456789",
+         *         "name": "Jadow",
+         *         "avatar": "/static/img/avatar.webp"
+         *       },
+         *       "created_at": "2027-01-10T09:30:00+00:00",
+         *       "closed_at": null,
+         *       "closed_by": null,
+         *       "conclusion": null,
+         *       "answers": [
+         *         {
+         *           "user": {
+         *             "id": "234567890123456789",
+         *             "name": "Jadow",
+         *             "avatar": "/static/img/avatar.webp"
+         *           },
+         *           "choice": "agree",
+         *           "comment": null,
+         *           "answered_at": "2027-01-10T10:00:00+00:00"
+         *         }
+         *       ]
+         *     }
+         */
+        ProjectValidation: {
+            id: number;
+            recap: string;
+            /** Format: date */
+            due_on: string;
+            asked_by: components["schemas"]["PublicUser"] | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            closed_at: string | null;
+            closed_by: components["schemas"]["PublicUser"] | null;
+            conclusion: string | null;
+            answers: {
+                user: components["schemas"]["PublicUser"] | null;
+                /** @enum {string} */
+                choice: "agree" | "disagree" | "no_opinion";
+                comment: string | null;
+                /** Format: date-time */
+                answered_at: string;
+            }[];
+        };
+        /**
+         * @description A task of the todo made for a project, where it stands and who has or did it
+         * @example {
+         *       "id": 12,
+         *       "title": "Demander le devis de la salle",
+         *       "status": "taken",
+         *       "assignee": {
+         *         "id": "234567890123456789",
+         *         "name": "Jadow",
+         *         "avatar": "/static/img/avatar.webp"
+         *       },
+         *       "done_by": null
+         *     }
+         */
+        ProjectTask: {
+            id: number;
+            title: string;
+            /** @enum {string} */
+            status: "unassigned" | "taken" | "done";
+            assignee: components["schemas"]["PublicUser"] | null;
+            done_by: components["schemas"]["PublicUser"] | null;
+        };
+        /**
+         * @description The projects' figures of a year, in all or for one type
+         * @example {
+         *       "opened": 14,
+         *       "finished": 8,
+         *       "dropped": 3,
+         *       "median_days": 74,
+         *       "milestones_due": 28,
+         *       "milestones_met": 20
+         *     }
+         */
+        ProjectFigures: {
+            /** @description Projects created that year */
+            opened: number;
+            /** @description Projects finished that year, whenever created */
+            finished: number;
+            dropped: number;
+            /** @description Median days from creation to end of the projects finished that year (null - none) */
+            median_days: number | null;
+            /** @description Milestones whose day falls that year and has passed, or checked already */
+            milestones_due: number;
+            /** @description Those of them checked by their day (in Paris) */
+            milestones_met: number;
+        };
+        /**
+         * @description The projects' figures of a calendar year (in Paris), in all and per type, in the types' order. A project counts as opened the year it was created and as finished or abandoned the year it ended. No ranking of the admins.
+         * @example {
+         *       "year": 2026,
+         *       "years": [
+         *         2026,
+         *         2025
+         *       ],
+         *       "total": {
+         *         "opened": 3,
+         *         "finished": 2,
+         *         "dropped": 0,
+         *         "median_days": 40,
+         *         "milestones_due": 5,
+         *         "milestones_met": 4
+         *       },
+         *       "kinds": [
+         *         {
+         *           "kind": {
+         *             "id": 1,
+         *             "name": "Événement"
+         *           },
+         *           "opened": 3,
+         *           "finished": 2,
+         *           "dropped": 0,
+         *           "median_days": 40,
+         *           "milestones_due": 5,
+         *           "milestones_met": 4
+         *         }
+         *       ]
+         *     }
+         */
+        ProjectStats: {
+            year: number;
+            /** @description The years there are figures for, the current one first */
+            years: number[];
+            total: components["schemas"]["ProjectFigures"];
+            kinds: (components["schemas"]["ProjectFigures"] & {
+                kind: components["schemas"]["ProjectKind"];
+            })[];
+        };
+        /**
+         * @description How many projects each list holds (`mine`: open ones the caller leads or follows; `to_answer`: open ones whose validation the caller has not answered), and whether the projects' forum is set (none: no project can start).
+         * @example {
+         *       "open": 5,
+         *       "mine": 2,
+         *       "to_answer": 1,
+         *       "closed": 8,
+         *       "forum_set": true
+         *     }
+         */
+        ProjectCounts: {
+            open: number;
+            mine: number;
+            to_answer: number;
+            closed: number;
+            forum_set: boolean;
+        };
+        /**
+         * @description A new project, or with `post` a post of the projects' forum brought in (its id or link): the bot then keeps it instead of opening one.
+         * @example {
+         *       "title": "Convention de printemps",
+         *       "kind_id": 1,
+         *       "due_on": "2027-04-12",
+         *       "lead_id": "234567890123456789"
+         *     }
+         */
+        ProjectInput: {
+            title: string;
+            kind_id: number;
+            /** Format: date */
+            due_on?: string | null;
+            opening?: string | null;
+            /** @description 21 when left out */
+            idle_days?: number | null;
+            /** @description Discord id of an admin from `GET /projects/admins/` */
+            lead_id?: string | null;
+            post?: string | null;
+        };
+        /**
+         * @description What to change of an open project; a field left out stays as it is. `status`: an open one only (ending goes through `finish` or `drop`).
+         * @example {
+         *       "status": "paused"
+         *     }
+         */
+        ProjectUpdate: {
+            title?: string;
+            kind_id?: number;
+            /** Format: date */
+            due_on?: string | null;
+            idle_days?: number;
+            lead_id?: string | null;
+            /** @enum {string} */
+            status?: "idea" | "active" | "paused";
+        };
+        /**
+         * @example {
+         *       "note": "Partenariat signé pour un an."
+         *     }
+         */
+        ProjectEnd: {
+            note?: string | null;
         };
         /**
          * @description A gratitude letter. `giver` is null to its receiver when anonymous (named to the moderators). `status`: its moderation (`approved` in a campaign without moderation). `reported`: its receiver reported it (always false to its writer).

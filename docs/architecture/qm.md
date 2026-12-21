@@ -42,6 +42,7 @@ Entry points at the repository root: `wsgi_qm.py` (gunicorn, the `back` containe
 | `help.py` | `/help/`, `/help-articles/`, `/help-settings/`, `/help-unanswered/` | The help centre (public: list, search, article, « helped »), its articles, search settings and unanswered searches (`help.manage`) |
 | `rules.py` | `/rules/<document>/`, `/rule-documents/<document>/`, `/rule-articles/` | The rules in force (public), their draft and its publication (`rules.manage`) |
 | `decisions.py` | `/decisions/` | The admins' votes, read-only (admins only) |
+| `projects.py` | `/projects/`, `/project-kinds/` | The admins' projects and their types (admins only) |
 | `todo_templates.py` | `/todo-templates/` | The templates of the admins' common tasks (admins only) |
 | `todos.py` | `/todos/` | The admins' todo (admins only), each one's usual reply (`reply/`) |
 | `memberships.py` | `/memberships/`, `/membership-tiers/`, `/webhooks/helloasso/` | Joining (the member's overview, checkout, return), the HelloAsso webhook (no login; re-reads the checkout), tiers, the season's list, manual entries and corrections, CSV export (admin) |
@@ -108,6 +109,7 @@ own, so a slow job never delays it. Each job calls a service.
 | `prune_app_logs`, `prune_discord_tasks`, `prune_api_refresh_tokens`, `prune_todos` | 24 h | Retention of logs, finished Discord tasks, expired refresh tokens, the admins' tasks finished 12 months ago (counted in a recap) |
 | `sync_membership_payments` | 1 h | Re-reads the HelloAsso checkouts still unconfirmed (a lost webhook) |
 | `deliver_gratitude_letters` | 5 min | Delivers the gratitude campaigns whose delivery time has come (`GratitudeService.deliver_due`) |
+| `remind_projects` | 1 h | At the hour set in the settings, writes the admins' projects' reminders in their posts (`ProjectReminderService.remind_if_due`) |
 | `close_decisions` | 1 min | Closes the admins' votes that are over, at their end or once every admin has voted, and queues their result (`DecisionService.close_over`) |
 | `announce_posts` | 1 min | Queues the Discord announcement of the site's articles now online whose box is ticked, once each (`PostAnnouncementService.announce_due`) |
 | `draft_monthly_news` | Daily, 9:00 (Paris) | From the 1st to the 7th, once: drafts the site's news of the month before, and asks the admins to proofread it (`PostTemplateService.draft_monthly_news`) |

@@ -111,6 +111,18 @@ class TestSettingsService:
             service.update(operational={"decision_majority": "half"})
         assert error.value.field == "decision_majority"
 
+    def test_the_hour_of_the_projects_reminders(self, db_session):
+        service = SettingsService()
+        assert service.get_project_reminder_hour() == 10
+        service.update(operational={"project_reminder_hour": 0})
+        assert service.get_project_reminder_hour() == 0
+        service.update(operational={"project_reminder_hour": "18"})
+        assert service.get_project_reminder_hour() == 18
+        for wrong in (24, -1, "9h", True, None):
+            with pytest.raises(ValidationError) as error:
+                service.update(operational={"project_reminder_hour": wrong})
+            assert error.value.field == "project_reminder_hour"
+
     def test_discord_invite_is_stored_as_a_code(self, db_session):
         """A pasted invite link is reduced to its code."""
         service = SettingsService()
