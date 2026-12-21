@@ -532,6 +532,19 @@ class HelpOrderSchema(Schema):
     ids = fields.List(fields.Integer(), required=True)
 
 
+class HelpBulkSchema(Schema):
+    """Body of ``POST /help-articles/bulk/``: FAQ articles, published and/or put forward or not."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    ids = fields.List(fields.Integer(), required=True)
+    published = fields.Boolean()
+    featured = fields.Boolean()
+
+
 class RuleSanctionSchema(Schema):
     """A sanction of a breach: its level and an optional detail."""
 
@@ -1209,6 +1222,7 @@ todo_update_schema = TodoUpdateSchema()
 todo_template_schema = TodoTemplateSchema()
 help_article_schema = HelpArticleSchema()
 help_order_schema = HelpOrderSchema()
+help_bulk_schema = HelpBulkSchema()
 rule_article_schema = RuleArticleSchema()
 rules_publish_schema = RulesPublishSchema()
 rules_order_schema = RulesOrderSchema()

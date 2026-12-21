@@ -5,7 +5,7 @@ from datetime import datetime
 
 from sqlalchemy import func, literal_column
 
-from config.constants import HELP_SOURCE_FAQ, HELP_SOURCE_GUIDE
+from config.constants import HELP_AUDIENCE_ADMIN, HELP_SOURCE_FAQ, HELP_SOURCE_GUIDE
 from core.models import HelpArticle, HelpDiscordMessage, HelpUnansweredSearch
 from core.repositories.base import BaseRepository
 
@@ -51,11 +51,14 @@ class HelpArticleRepository(BaseRepository[HelpArticle]):
             return []
         return self.session.query(HelpArticle).filter(HelpArticle.slug.in_(slugs)).all()
 
-    def get_all_ordered(self, published_only: bool = False) -> list[HelpArticle]:
+    def get_all_ordered(
+        self, published_only: bool = False, with_admin: bool = True
+    ) -> list[HelpArticle]:
         """Every article, FAQ first, then by category and position.
 
         Args:
             published_only: Leave out the FAQ's drafts.
+            with_admin: Keep the admins' guide.
 
         Returns:
             The articles.
@@ -63,6 +66,8 @@ class HelpArticleRepository(BaseRepository[HelpArticle]):
         query = self.session.query(HelpArticle)
         if published_only:
             query = query.filter(HelpArticle.published.is_(True))
+        if not with_admin:
+            query = query.filter(HelpArticle.audience != HELP_AUDIENCE_ADMIN)
         return query.order_by(
             HelpArticle.source, HelpArticle.position, HelpArticle.category, HelpArticle.id
         ).all()
@@ -81,7 +86,7 @@ class HelpArticleRepository(BaseRepository[HelpArticle]):
         """The FAQ's articles shown in the Discord channel.
 
         Returns:
-            The published ones marked so, in their order.
+            The published ones marked so, in their order; never the admins'.
         """
         return (
             self.session.query(HelpArticle)
@@ -89,23 +94,27 @@ class HelpArticleRepository(BaseRepository[HelpArticle]):
                 HelpArticle.source == HELP_SOURCE_FAQ,
                 HelpArticle.published.is_(True),
                 HelpArticle.discord.is_(True),
+                HelpArticle.audience != HELP_AUDIENCE_ADMIN,
             )
             .order_by(HelpArticle.position, HelpArticle.id)
             .all()
         )
 
-    def get_featured(self) -> list[HelpArticle]:
+    def get_featured(self, with_admin: bool = True) -> list[HelpArticle]:
         """The articles put forward when nothing is typed.
+
+        Args:
+            with_admin: Keep the admins' guide.
 
         Returns:
             The published ones marked so, FAQ first.
         """
-        return (
-            self.session.query(HelpArticle)
-            .filter(HelpArticle.featured.is_(True), HelpArticle.published.is_(True))
-            .order_by(HelpArticle.source, HelpArticle.position, HelpArticle.id)
-            .all()
+        query = self.session.query(HelpArticle).filter(
+            HelpArticle.featured.is_(True), HelpArticle.published.is_(True)
         )
+        if not with_admin:
+            query = query.filter(HelpArticle.audience != HELP_AUDIENCE_ADMIN)
+        return query.order_by(HelpArticle.source, HelpArticle.position, HelpArticle.id).all()
 
     def next_position(self, source: str) -> int:
         """The position after a source's last article.
@@ -124,7 +133,7 @@ class HelpArticleRepository(BaseRepository[HelpArticle]):
         return 0 if top is None else top + 1
 
     def search(
-        self, query: str, limit: int, published_only: bool = True
+        self, query: str, limit: int, published_only: bool = True, with_admin: bool = True
     ) -> list[tuple[HelpArticle, float]]:
         """Articles matching a text search query, best first.
 
@@ -132,6 +141,7 @@ class HelpArticleRepository(BaseRepository[HelpArticle]):
             query: A ``to_tsquery`` expression of plain words (``mj | meneur:*``).
             limit: The most articles.
             published_only: Leave out the FAQ's drafts.
+            with_admin: Keep the admins' guide.
 
         Returns:
             Each article with its rank.
@@ -142,6 +152,8 @@ class HelpArticleRepository(BaseRepository[HelpArticle]):
         rows = self.session.query(HelpArticle, rank).filter(vector.op("@@")(tsquery))
         if published_only:
             rows = rows.filter(HelpArticle.published.is_(True))
+        if not with_admin:
+            rows = rows.filter(HelpArticle.audience != HELP_AUDIENCE_ADMIN)
         rows = rows.order_by(rank.desc(), HelpArticle.source, HelpArticle.position)
         return [(article, float(score)) for article, score in rows.limit(limit).all()]
 

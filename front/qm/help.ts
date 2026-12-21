@@ -13,11 +13,15 @@ export const SOURCE_LABELS: Record<HelpSummary["source"], string> = {
   rules: "Règlement",
 };
 
-/** The audience sorts and labels, it hides nothing; « Tout le monde » shows no badge. */
+/**
+ * The audience sorts and labels; « Tout le monde » shows no badge. The admins' guide is sent to the
+ * admins alone (the API leaves it out for the others).
+ */
 export const AUDIENCE_LABELS: Record<HelpSummary["audience"], string> = {
   all: "Tout le monde",
   player: "Joueur·euses",
   gm: "MJ",
+  admin: "Admins",
 };
 
 /** Shortest question searched (the API finds nothing under it). */
@@ -31,6 +35,22 @@ export function helpPath(slug: string): string {
 /** Where an article is read: its page, or its place in the rules for an article of the rules. */
 export function articlePath(article: Pick<HelpSummary, "slug" | "source" | "link_path">): string {
   return article.source === "rules" && article.link_path ? article.link_path : helpPath(article.slug);
+}
+
+/** The three guides of `/aide/`, each read whole: the members' FAQ, the GMs' guide, the admins'. */
+export type HelpGuide = "faq" | "mj" | "admin";
+
+export const GUIDES: readonly { key: HelpGuide; label: string; icon: string }[] = [
+  { key: "faq", label: "FAQ", icon: "ph-users-three" },
+  { key: "mj", label: "Guide des MJ", icon: "ph-crown" },
+  { key: "admin", label: "Guide des admins", icon: "ph-shield-star" },
+];
+
+/** The guide an article is read in, by its audience. */
+export function guideOf(audience: HelpSummary["audience"]): HelpGuide {
+  if (audience === "gm") return "mj";
+  if (audience === "admin") return "admin";
+  return "faq";
 }
 
 export interface HelpGroup {

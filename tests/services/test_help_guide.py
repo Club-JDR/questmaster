@@ -79,6 +79,9 @@ def test_errors():
     assert guide_errors([_file()], {"s-inscrire"}) == [
         "s-inscrire: another article (FAQ, rules) has this slug"
     ]
+    assert guide_errors([_file("reglement-mj-4")], set()) == [
+        "reglement-mj-4: its name is kept for the rules' articles"
+    ]
     assert guide_errors([_file("commandes-discord")], set()) == [
         "commandes-discord: its name is a page of the help centre"
     ]
@@ -172,3 +175,10 @@ def test_the_faq_draft_passes_the_admins_checks():
         assert draft._plain(summary, body, category) == search_text(summary, body, category)
         assert "!alerte" not in body + summary, slug
     assert len(draft.FAQ) == len(slugs - {f.slug for f in read_guide(HELP_GUIDE_DIR)})
+
+
+def test_a_guide_file_can_be_the_admins():
+    assert (
+        guide_errors([_file(text=GOOD.replace("audience: player", "audience: admin"))], set())
+        == []
+    )

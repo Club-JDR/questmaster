@@ -55,7 +55,7 @@ class QuickSearchService:
             term: What was typed (trimmed; shorter than ``QUICK_SEARCH_MIN_LENGTH``
                 matches nothing).
             viewer: The logged-in member, or None: drafts are their own only,
-                members (their profile) need a login.
+                members (their profile) need a login, the admins' guide an admin.
 
         Returns:
             Up to ``QUICK_SEARCH_GAMES`` games, ``QUICK_SEARCH_HELP`` help articles (by the help
@@ -75,5 +75,12 @@ class QuickSearchService:
             systems=self.systems.find_matching(term, QUICK_SEARCH_OTHERS),
             events=self.events.find_matching(term, QUICK_SEARCH_OTHERS),
             trophies=self.trophies.find_matching(term, QUICK_SEARCH_OTHERS),
-            help=[hit.article for hit in self.help.search(term, limit=QUICK_SEARCH_HELP)],
+            help=[
+                hit.article
+                for hit in self.help.search(
+                    term,
+                    limit=QUICK_SEARCH_HELP,
+                    with_admin=HelpService.user_reads_admin_guide(viewer),
+                )
+            ],
         )

@@ -4,6 +4,8 @@ import { createMemoryHistory, createRouter } from "vue-router";
 
 import { ApiError } from "@shared/api/client";
 
+import { clearCache } from "@shared/resourceCache";
+
 import { groupArticles, type HelpSummary } from "../help";
 import HelpArticlePage from "./HelpArticlePage.vue";
 import HelpPage from "./HelpPage.vue";
@@ -34,6 +36,7 @@ const ARTICLES = [
   summary("b", { category: "Le Club" }),
   summary("c", { source: "guide", category: "Mener", audience: "gm" }),
 ];
+let articles: HelpSummary[] = ARTICLES;
 
 async function mountAt(url: string) {
   const router = createRouter({
@@ -52,9 +55,11 @@ async function mountAt(url: string) {
 }
 
 beforeEach(() => {
+  clearCache();
+  articles = ARTICLES;
   apiSend.mockReset().mockResolvedValue(undefined);
   apiGet.mockReset().mockImplementation(async (path: string, params?: { slug?: string }) => {
-    if (path === "/help/") return { articles: ARTICLES, featured: ["c"] };
+    if (path === "/help/") return { articles, featured: ["c"], gm_role_mode: "given" };
     if (path === "/help/search/") return [{ ...summary("b"), rank: 0.5 }];
     if (path === "/help/{slug}/") {
       if (params?.slug === "gone") throw new ApiError(404, "NOT_FOUND", "nope");
@@ -93,6 +98,26 @@ describe("HelpPage", () => {
       "Le Club",
     ]);
     expect(wrapper.find('a[href="/aide/commandes-discord/"]').exists()).toBe(true);
+  });
+
+  it("lists one guide at a time: the FAQ first, the GMs' a link away", async () => {
+    const { wrapper } = await mountAt("/aide/");
+    const guides = wrapper.get('nav[aria-label="Guides"]').findAll("a");
+    expect(guides.map((a) => a.text())).toEqual(["FAQ", "Guide des MJ"]);
+    expect(guides[0]!.attributes("aria-current")).toBe("page");
+    expect(wrapper.find('[aria-labelledby="help-guide-heading"]').exists()).toBe(false);
+
+    const gm = await mountAt("/aide/?guide=mj");
+    expect(gm.wrapper.find('[aria-labelledby="help-faq-heading"]').exists()).toBe(false);
+    expect(gm.wrapper.get('[aria-labelledby="help-guide-heading"]').text()).toContain("Question c");
+  });
+
+  it("offers the admins' guide when the API sends it", async () => {
+    articles = [...ARTICLES, summary("d", { audience: "admin", category: "Modération" })];
+    const { wrapper } = await mountAt("/aide/?guide=admin");
+    const guides = wrapper.get('nav[aria-label="Guides"]').findAll("a");
+    expect(guides.map((a) => a.text())).toEqual(["FAQ", "Guide des MJ", "Guide des admins"]);
+    expect(wrapper.get('[aria-labelledby="help-faq-heading"]').text()).toContain("Modération");
   });
 
   it("searches once typing stops, keeping the question in the address", async () => {

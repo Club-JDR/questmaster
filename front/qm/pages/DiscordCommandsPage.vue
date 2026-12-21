@@ -1,16 +1,46 @@
 <script setup lang="ts">
 /**
- * The Discord slash commands reference (`/aide/commandes-discord/`). Public and
- * static. Every command registered by `flask sync-discord-commands`
- * (`SLASH_COMMANDS` in qm/cli.py) has its row here: a Python test checks it. A command written
- * in a text of the help centre or the rules links to `#commande-<name>`, which opens its row.
+ * The Discord slash commands reference (`/aide/commandes-discord/`). Public. Every command
+ * registered by `flask sync-discord-commands` (`SLASH_COMMANDS` in qm/cli.py) has its row here: a
+ * Python test checks it. A command written in a text of the help centre or the rules links to
+ * `#commande-<name>`, which opens its row.
+ *
+ * Shown by role, not a safeguard (Discord and the bot check): players and visitors read the
+ * players' commands, GMs the GMs' too, the staff all. `/role-mj` sits with the players' commands
+ * when members may ask for or take the role (`gm_role_mode` from `GET /help/`), and its `membre`
+ * form, given by the staff, with the admins'.
  */
-import { onMounted, watch } from "vue";
+import { computed, nextTick, onMounted, watch } from "vue";
 import { useRoute } from "vue-router";
 
+import { apiGet, type Schemas } from "@shared/api/client";
+import { useSession } from "@shared/composables/useSession";
+import { useResource } from "@shared/composables/useResource";
+
 import DiscordCommand from "../components/help/DiscordCommand.vue";
+import { showsAdmin } from "../navigation";
 
 const route = useRoute();
+const { session } = useSession();
+const user = computed(() => session.user as Schemas["User"] | null);
+
+/** The staff: the admin menu's readers, or those who welcome members (`/accueillir`). */
+const staff = computed(
+  () => showsAdmin(user.value) || Boolean(user.value?.permissions.includes("member.welcome")),
+);
+const gm = computed(() => staff.value || user.value?.is_gm === true);
+
+const index = useResource(() => apiGet("/help/"), { key: () => "help index" });
+/** How members get the GM role; « given » (staff only) until known. */
+const gmRoleMode = computed(() => index.data.value?.gm_role_mode ?? "given");
+const membersAsk = computed(() => gmRoleMode.value !== "given");
+
+/** The commands this reader sees that work in any channel, for the note. */
+const anywhere = computed(() => {
+  const names = ["/aide", "/badges", "/signaler", "/mon-agenda"];
+  if (membersAsk.value || staff.value) names.push("/role-mj");
+  return names;
+});
 
 function reveal(hash: string): void {
   if (!hash.startsWith("#commande-")) return;
@@ -22,6 +52,8 @@ function reveal(hash: string): void {
 }
 onMounted(() => reveal(route.hash));
 watch(() => route.hash, reveal);
+// A row shown once the mode is known (`/role-mj`) opens then.
+watch(gmRoleMode, () => nextTick(() => reveal(route.hash)));
 </script>
 
 <template>
@@ -42,8 +74,10 @@ watch(() => route.hash, reveal);
       <i class="ph ph-info" aria-hidden="true"></i>
       <span
         >Les commandes doivent être lancées <strong>dans le salon de la partie</strong> concernée
-        (sauf <code>/aide</code>, <code>/badges</code>, <code>/signaler</code>, <code>/mon-agenda</code>, <code>/role-mj</code> et les
-        commandes d'administration, utilisables partout). Les dates s'écrivent au format
+        (sauf <template v-for="(name, i) in anywhere" :key="name"
+          ><template v-if="i">{{ i === anywhere.length - 1 && !staff ? " et " : ", " }}</template
+          ><code>{{ name }}</code></template
+        ><template v-if="staff"> et les commandes d'administration</template>, utilisables partout). Les dates s'écrivent au format
         <code>JJ/MM/AAAA HH:MM</code> (ex. <code>31/12/2026 20:30</code>) et les durées sous la
         forme <code>3h</code> ou <code>2h30</code>.</span
       >
@@ -119,20 +153,24 @@ watch(() => route.hash, reveal);
       </DiscordCommand>
 
       <DiscordCommand
+        v-if="membersAsk"
         name="role-mj"
-        args="[membre]"
-        summary="Demande le rôle MJ, nécessaire pour proposer des parties."
+        :summary="
+          gmRoleMode === 'self_service'
+            ? 'Prend le rôle MJ, nécessaire pour proposer des parties.'
+            : 'Demande le rôle MJ, nécessaire pour proposer des parties.'
+        "
         audience="player"
         scope="anywhere"
-        :examples="['/role-mj', '/role-mj membre: @Loulou']"
+        :examples="['/role-mj']"
       >
-        Il faut déjà avoir le rôle joueur·euse. Selon le réglage du club, vous recevez le rôle tout de suite, les
-        admins reçoivent votre demande, ou le bot vous invite à leur écrire. Avec un membre, la commande lui donne
-        le rôle : c'est réservé aux admins et aux personnes qui ont le droit « Donner le rôle MJ ».
+        Il faut déjà avoir le rôle joueur·euse.
+        <template v-if="gmRoleMode === 'self_service'">Vous recevez le rôle tout de suite.</template>
+        <template v-else>Les admins reçoivent votre demande et vous répondent.</template>
       </DiscordCommand>
     </section>
 
-    <section aria-labelledby="gms-heading" class="space-y-2">
+    <section v-if="gm" aria-labelledby="gms-heading" class="space-y-2">
       <h2 id="gms-heading" class="font-bold text-xl mt-8">
         <i class="ph ph-crown" aria-hidden="true"></i> Pour les MJs
       </h2>
@@ -261,7 +299,7 @@ watch(() => route.hash, reveal);
       </DiscordCommand>
     </section>
 
-    <section aria-labelledby="admins-heading" class="space-y-2">
+    <section v-if="staff" aria-labelledby="admins-heading" class="space-y-2">
       <h2 id="admins-heading" class="font-bold text-xl mt-8">
         <i class="ph ph-shield-star" aria-hidden="true"></i> Pour les admins
       </h2>
@@ -344,6 +382,24 @@ watch(() => route.hash, reveal);
       </DiscordCommand>
 
       <DiscordCommand
+        name="role-mj"
+        args="membre"
+        summary="Donne le rôle MJ à un membre."
+        audience="admin"
+        scope="anywhere"
+        :anchor="membersAsk ? 'commande-role-mj-membre' : undefined"
+        :examples="['/role-mj membre: @Loulou', '/role-mj membre: 123456789012345678']"
+      >
+        Pour les admins et les personnes qui ont le droit « Donner le rôle MJ ». Le membre doit déjà avoir le rôle
+        joueur·euse.
+        <template v-if="membersAsk">Les membres peuvent aussi le demander eux-mêmes, d'après le réglage du club.</template>
+        <template v-else
+          >D'après le réglage du club, seul le staff donne le rôle : un membre qui lance <code>/role-mj</code> est
+          invité à écrire aux admins.</template
+        >
+      </DiscordCommand>
+
+      <DiscordCommand
         name="Ajouter à la todo"
         args="menu d'un message"
         summary="Fait une tâche du message d'un membre."
@@ -360,8 +416,9 @@ watch(() => route.hash, reveal);
 
     <p>
       Si une commande est lancée dans un salon qui n'est pas associé à une partie, le bot répond «
-      Ce salon n'est pas associé à une partie. ». Les commandes réservées aux MJ ou aux admins sont
-      refusées poliment aux autres membres — aucune action n'est effectuée.
+      Ce salon n'est pas associé à une partie. ». Cette page ne montre que les commandes de votre rôle ; les
+      commandes réservées aux MJ ou aux admins sont refusées poliment aux autres membres — aucune action
+      n'est effectuée.
     </p>
   </div>
 </template>

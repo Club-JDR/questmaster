@@ -263,13 +263,14 @@ def test_the_published_rules_are_searched_in_the_help_centre(service):
     assert (gm.article.audience, gm.article.summary) == ("gm", "Le MJ veille.")
     assert gm.article.link_path == "/reglement/mj/#article-mj-1"
 
-    help_service.update(hit.article.id, {"extra_wordings": ["en retard"]})
+    help_service.update(hit.article.id, {"extra_wordings": ["en retard"], "featured": True})
     service.delete(gone.id)
     service.update(kept.id, {"title": "Être à l'heure"})
     service.publish("general", None)
     assert not rules_hits("prévenez")  # removed with its article
     [hit] = rules_hits("en retard")  # the admins' wordings kept
     assert hit.article.title == "Article 1 – Être à l'heure"
+    assert hit.article.featured is True  # and put forward still
     with pytest.raises(ValidationError):
         help_service.update(hit.article.id, {"title": "Autre"})
     with pytest.raises(ValidationError):

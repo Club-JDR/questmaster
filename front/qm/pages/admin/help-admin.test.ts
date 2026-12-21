@@ -80,18 +80,39 @@ it("moves an FAQ article", () => {
   expect(moved(ARTICLES.slice(0, 2), 1, -1)).toEqual([1, 2]);
 });
 
-it("lists the FAQ and the guide, and puts the FAQ in order", async () => {
+it("lists the FAQ, a tab away from the guide, and puts the FAQ in order", async () => {
   const { wrapper } = await mountAdmin(ROUTES, "/admin/aide/");
   const faq = wrapper.get('[aria-labelledby="faq-heading"]').text();
   expect(faq).toContain("Brouillon");
   expect(faq).toContain("Sur Discord");
   expect(faq).toContain("1 oui, 3 non");
-  expect(wrapper.get('[aria-labelledby="guide-heading"]').text()).toContain("Guide");
+  const tabs = wrapper.get('nav[aria-label="Sources de l\'aide"]').findAll("a");
+  expect(tabs.map((tab) => tab.text())).toEqual(["FAQ du Club\u00a0(2)", "Guide de QuestMaster\u00a0(1)", "Règlement\u00a0(0)"]);
+  expect(tabs[0]!.attributes("aria-current")).toBe("page");
+  expect(wrapper.find('[aria-labelledby="guide-heading"]').exists()).toBe(false);
 
   await wrapper.get('[aria-label="Descendre Question 1"]').trigger("click");
   await flushPromises();
   expect(apiSend).toHaveBeenCalledExactlyOnceWith("put", "/help-articles/order/", {}, { ids: [2, 1] });
   expect(wrapper.text()).toContain("« Question 1 » déplacée.");
+});
+
+it("publishes and puts forward the FAQ articles ticked, at once", async () => {
+  const { wrapper } = await mountAdmin(ROUTES, "/admin/aide/");
+  const publish = wrapper.findAll("button").find((b) => b.text() === "Publier")!;
+  expect(publish.attributes("disabled")).toBeDefined();
+  await wrapper.get('[aria-label="Cocher toutes les questions"]').setValue(true);
+  await wrapper.findAll("button").find((b) => b.text() === "Mettre en avant")!.trigger("click");
+  await flushPromises();
+  expect(apiSend).toHaveBeenCalledExactlyOnceWith("post", "/help-articles/bulk/", {}, { ids: [1, 2], featured: true });
+  expect(wrapper.text()).toContain("2 question(s) mise(s) en avant.");
+  expect(wrapper.text()).toContain("0 cochée(s)");
+});
+
+it("shows the guide's articles on their tab", async () => {
+  const { wrapper } = await mountAdmin(ROUTES, "/admin/aide/?source=guide");
+  expect(wrapper.find('[aria-labelledby="faq-heading"]').exists()).toBe(false);
+  expect(wrapper.get('[aria-labelledby="guide-heading"]').text()).toContain("Guide");
 });
 
 it("writes an FAQ article", async () => {

@@ -21,4 +21,4 @@ Chaque session planifiée est inscrite au calendrier, comptée dans les statisti
 - **Déplacer** : modifiez sa ligne ; le salon reçoit la nouvelle date.
 - **Supprimer** : depuis sa ligne, pour une session annulée.
 
-Sur Discord, `/ajouter-session`, `/editer-session` et `/supprimer-session` font la même chose dans le salon de la partie. Gardez les sessions justes : les badges en dépendent à l'archivage.
+Sur Discord, `/ajouter-session`, `/editer-session` et `/supprimer-session` font la même chose dans le salon de la partie. Ajoutez chaque session jouée, pas seulement la première : c'est l'une des rares choses que le club demande aux MJ, car les statistiques du club et ses nouvelles en sont tirées, et les badges en dépendent à l'archivage.
