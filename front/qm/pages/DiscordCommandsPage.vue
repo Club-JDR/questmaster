@@ -25,7 +25,7 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
       <i class="ph ph-info" aria-hidden="true"></i>
       <span
         >Les commandes doivent être lancées <strong>dans le salon de la partie</strong> concernée
-        (sauf <code>/badges</code>, <code>/signaler</code>, <code>/mon-agenda</code>, <code>/role-mj</code> et les
+        (sauf <code>/aide</code>, <code>/badges</code>, <code>/signaler</code>, <code>/mon-agenda</code>, <code>/role-mj</code> et les
         commandes d'administration, utilisables partout). Les dates s'écrivent au format
         <code>JJ/MM/AAAA HH:MM</code> (ex. <code>31/12/2026 20:30</code>) et les durées sous la
         forme <code>3h</code> ou <code>2h30</code>.</span
@@ -63,6 +63,19 @@ import DiscordCommand from "../components/help/DiscordCommand.vue";
         l'annonce. Le motif reprend ses modèles (problème avec le MJ, absence, retards…) ; la
         personne doit être le·a MJ ou un·e joueur·euse de la partie, la session l'une des siennes.
         Ailleurs, votre nom, votre message, le motif et la personne sont transmis aux admins.
+      </DiscordCommand>
+
+      <DiscordCommand
+        name="aide"
+        args="question"
+        summary="Cherche une réponse dans l'aide du Club : la FAQ et le guide de QuestMaster."
+        audience="player"
+        scope="anywhere"
+        :examples="['/aide question: comment s\'inscrire à une partie']"
+      >
+        Utilisable partout. Le bot vous montre la meilleure réponse, en entier, et quelques autres à lire sur
+        <RouterLink to="/aide/">l'aide de QuestMaster</RouterLink>. Une question sans réponse est transmise aux
+        admins, sans votre nom, pour compléter l'aide.
       </DiscordCommand>
 
       <DiscordCommand

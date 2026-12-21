@@ -9,6 +9,7 @@ QuestMaster exposes Flask CLI commands for common setup tasks. They are register
 | `flask seed-trophies` | Seed the database with the default set of trophies |
 | `flask setup-test-db` | Initialize and seed a test database (skips if already initialized) |
 | `flask sync-discord-commands` | Register/update the guild's Discord slash commands (see [Discord Bot](../discord-bot.md)) |
+| `flask sync-help-guide [--check]` | Copy the user guide (`qm/help/*.md`) to the help centre's table, run at each start of `back`; `--check` only reports the files' errors |
 | `flask clear-cache [target]` | Clear cached `Flask-Caching` data — the whole backend by default, or a single named target |
 | `flask drain-discord-outbox [--batch-size N]` | Run the due [Discord outbox](../admin.md#discord-tasks) tasks once (for a process without the scheduler) |
 | `flask reconcile-game-access` | Compare live games' players with Discord now and queue the missing channel grants (the daily job's check; run the outbox after it) |

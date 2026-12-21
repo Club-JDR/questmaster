@@ -5,8 +5,8 @@
  *   filters of the game list, a few pages and actions.
  * - A word: the games by name, then the events, systems and GMs of that name as
  *   filters of the list (`GET /search/`), members (their profile), badges (the
- *   leaderboard; their edit page for who manages them), pages, actions and admin
- *   sections.
+ *   leaderboard; their edit page for who manages them), the help centre's
+ *   answers, pages, actions and admin sections.
  * - `clé:valeur`: the game list's filters, completed as in its own search;
  *   Enter opens the list with them. A filter here starts a new search.
  */
@@ -75,6 +75,7 @@ const PAGE_WORDS: Record<string, string> = {
   "/stats/": "chiffres",
   "/systemes/": "jeux",
   "/vtts/": "foundry roll20 plateformes",
+  "/aide/": "faq questions guide mode emploi",
   "/aide/commandes-discord/": "bot slash aide",
 };
 
@@ -291,7 +292,15 @@ function hitItems(hits: Schemas["QuickSearch"], user: User | null): PaletteItem[
       to: manages ? `/admin/trophies/${trophy.id}/edit` : "/badges/classement/",
     },
   }));
-  return [...games, ...filters, ...members, ...badges];
+  const help = hits.help.map((article) => ({
+    id: `help-${article.slug}`,
+    group: "Aide",
+    label: article.title,
+    sub: article.category,
+    icon: "ph-lifebuoy",
+    action: { kind: "go" as const, to: `/aide/${article.slug}/` },
+  }));
+  return [...games, ...filters, ...members, ...badges, ...help];
 }
 
 function namedItems(word: string, ctx: PaletteContext): PaletteItem[] {

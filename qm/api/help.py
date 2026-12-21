@@ -1,0 +1,315 @@
+"""The help centre: read and searched by anyone (``/help/``), kept by ``help.manage``."""
+
+import re
+
+from flask import Blueprint, g, jsonify, request
+
+from core.models import HelpArticle
+from core.permissions import HELP_MANAGE
+from core.services.help import HelpHit, HelpService
+from core.services.setting import SettingsService
+from core.web.markdown import render_markdown
+from qm.api.auth import api_login_optional, api_permission_required, not_while_viewing_as
+from qm.api.schemas import (
+    help_article_schema,
+    help_feedback_schema,
+    help_order_schema,
+    help_settings_schema,
+    load_json_body,
+)
+
+help_bp = Blueprint("api_help", __name__)
+
+help_service = HelpService()
+
+#: A Discord channel's mention, as the FAQ writes it for the channel (``<#id>``).
+_CHANNEL_MENTION = re.compile(r"<#(\d{1,32})>")
+
+
+def _markdown(text: str) -> str:
+    """An article's Markdown as HTML; a channel's mention becomes a link to it on Discord."""
+    guild = SettingsService().get("DISCORD_GUILD_ID") or "@me"
+    linked = _CHANNEL_MENTION.sub(
+        lambda m: f"[salon Discord](https://discord.com/channels/{guild}/{m[1]})", text or ""
+    )
+    return str(render_markdown(linked))
+
+
+def _summary_json(article: HelpArticle) -> dict:
+    """An article in a list (the ``HelpArticleSummary`` schema)."""
+    return {
+        "slug": article.slug,
+        "source": article.source,
+        "title": article.title,
+        "summary_html": _markdown(article.summary),
+        "category": article.category,
+        "audience": article.audience,
+        "link_path": article.link_path,
+    }
+
+
+def _hit_json(hit: HelpHit) -> dict:
+    return {**_summary_json(hit.article), "rank": round(hit.rank, 4)}
+
+
+def _admin_json(article: HelpArticle) -> dict:
+    """An article whole, for its admins (the ``HelpArticleAdmin`` schema)."""
+    return article.to_dict()
+
+
+@help_bp.route("/help/", methods=["GET"])
+@api_login_optional
+def help_index():
+    """The help centre: every published article, and those put forward.
+
+    Returns:
+        JSON ``HelpIndex``.
+    """
+    return jsonify(
+        {
+            "articles": [_summary_json(a) for a in help_service.list_published()],
+            "featured": [a.slug for a in help_service.featured()],
+        }
+    )
+
+
+@help_bp.route("/help/search/", methods=["GET"])
+@api_login_optional
+def help_search():
+    """The articles answering a question, best first.
+
+    Query parameters:
+        q: The question (2 characters at least, else nothing).
+        record: ``1`` to keep the question for the admins when nothing answers it (the
+            help centre's search, once typing stopped).
+
+    Returns:
+        JSON array of ``HelpSearchHit``.
+    """
+    question = request.args.get("q", "")
+    hits = help_service.search(question)
+    if not hits and request.args.get("record") == "1":
+        help_service.record_unanswered(question, address=request.remote_addr)
+    return jsonify([_hit_json(hit) for hit in hits])
+
+
+@help_bp.route("/help/<slug>/", methods=["GET"])
+@api_login_optional
+def help_article(slug):
+    """A published article, with its related ones.
+
+    Args:
+        slug: Its address.
+
+    Returns:
+        JSON ``HelpArticle``.
+
+    Raises:
+        NotFoundError: If there is none, or it is a draft.
+    """
+    article = help_service.get_published(slug)
+    return jsonify(
+        {
+            **_summary_json(article),
+            "body_html": _markdown(article.body_md),
+            "updated_at": article.updated_at.isoformat(),
+            "related": [_summary_json(a) for a in help_service.related(article)],
+        }
+    )
+
+
+@help_bp.route("/help/<slug>/feedback/", methods=["POST"])
+@api_login_optional
+def help_feedback(slug):
+    """Answer « Cette réponse vous a-t-elle aidé ? », without a name.
+
+    Args:
+        slug: The article.
+
+    Returns:
+        Empty 204 response.
+
+    Raises:
+        NotFoundError: If there is no such published article.
+        RateLimitedError: If the client answered too often.
+    """
+    data = load_json_body(help_feedback_schema)
+    help_service.give_feedback(slug, data["helpful"], request.remote_addr)
+    return "", 204
+
+
+@help_bp.route("/help-articles/", methods=["GET"])
+@api_permission_required(HELP_MANAGE)
+def list_help_articles():
+    """Every article, drafts included.
+
+    Returns:
+        JSON array of ``HelpArticleAdmin``, FAQ first, by position.
+    """
+    return jsonify([_admin_json(a) for a in help_service.list_all()])
+
+
+@help_bp.route("/help-articles/", methods=["POST"])
+@api_permission_required(HELP_MANAGE)
+@not_while_viewing_as
+def create_help_article():
+    """Write an article of the FAQ, at its end.
+
+    Returns:
+        Tuple of (JSON ``HelpArticleAdmin``, 201).
+
+    Raises:
+        ValidationError: If a field is refused, or the address taken (``SLUG_TAKEN``).
+    """
+    data = load_json_body(help_article_schema)
+    return jsonify(_admin_json(help_service.create(data))), 201
+
+
+@help_bp.route("/help-articles/order/", methods=["PUT"])
+@api_permission_required(HELP_MANAGE)
+@not_while_viewing_as
+def reorder_help_articles():
+    """Put the FAQ's articles in a new order.
+
+    Returns:
+        JSON array of ``HelpArticleAdmin``, in the new order.
+
+    Raises:
+        ValidationError: If the ids are not exactly the FAQ's.
+    """
+    data = load_json_body(help_order_schema)
+    return jsonify([_admin_json(a) for a in help_service.reorder(data["ids"])])
+
+
+@help_bp.route("/help-articles/<int:article_id>/", methods=["GET"])
+@api_permission_required(HELP_MANAGE)
+def get_help_article(article_id):
+    """An article, draft or not.
+
+    Args:
+        article_id: The article.
+
+    Returns:
+        JSON ``HelpArticleAdmin``.
+
+    Raises:
+        NotFoundError: If it does not exist.
+    """
+    return jsonify(_admin_json(help_service.get(article_id)))
+
+
+@help_bp.route("/help-articles/<int:article_id>/", methods=["PATCH"])
+@api_permission_required(HELP_MANAGE)
+@not_while_viewing_as
+def update_help_article(article_id):
+    """Change an article: any field of the FAQ's, the search settings of the guide's.
+
+    Args:
+        article_id: The article.
+
+    Returns:
+        JSON ``HelpArticleAdmin``.
+
+    Raises:
+        NotFoundError: If it does not exist.
+        ValidationError: If a field is refused (``HELP_GUIDE_READ_ONLY`` for a guide's text).
+    """
+    data = load_json_body(help_article_schema, partial=True)
+    return jsonify(_admin_json(help_service.update(article_id, data)))
+
+
+@help_bp.route("/help-articles/<int:article_id>/", methods=["DELETE"])
+@api_permission_required(HELP_MANAGE)
+@not_while_viewing_as
+def delete_help_article(article_id):
+    """Delete an article of the FAQ.
+
+    Args:
+        article_id: The article.
+
+    Returns:
+        Empty 204 response.
+
+    Raises:
+        NotFoundError: If it does not exist.
+        ValidationError: If it is a guide article (``HELP_GUIDE_READ_ONLY``).
+    """
+    help_service.delete(article_id)
+    return "", 204
+
+
+@help_bp.route("/help-settings/", methods=["GET"])
+@api_permission_required(HELP_MANAGE)
+def get_help_settings():
+    """The search settings shared by every article.
+
+    Returns:
+        JSON ``HelpSettings``.
+    """
+    return jsonify({"synonyms": help_service.synonyms_text()})
+
+
+@help_bp.route("/help-settings/", methods=["PUT"])
+@api_permission_required(HELP_MANAGE)
+@not_while_viewing_as
+def update_help_settings():
+    """Replace the club's synonyms (one group per line, commas between).
+
+    Returns:
+        JSON ``HelpSettings``.
+
+    Raises:
+        ValidationError: If the text is too long.
+    """
+    data = load_json_body(help_settings_schema)
+    return jsonify({"synonyms": help_service.set_synonyms(data["synonyms"], g.api_user.id)})
+
+
+@help_bp.route("/help-settings/try/", methods=["GET"])
+@api_permission_required(HELP_MANAGE)
+def try_help_search():
+    """What a question finds, drafts included, with each article's rank (nothing recorded).
+
+    Query parameters:
+        q: The question.
+
+    Returns:
+        JSON array of ``HelpTryHit``.
+    """
+    hits = help_service.search(request.args.get("q", ""), published_only=False)
+    return jsonify(
+        [
+            {**_hit_json(hit), "id": hit.article.id, "published": hit.article.published}
+            for hit in hits
+        ]
+    )
+
+
+@help_bp.route("/help-unanswered/", methods=["GET"])
+@api_permission_required(HELP_MANAGE)
+def list_help_unanswered():
+    """The questions the search found nothing for, without who asked them.
+
+    Returns:
+        JSON array of ``HelpUnanswered``, most asked first.
+    """
+    return jsonify([row.to_dict() for row in help_service.list_unanswered()])
+
+
+@help_bp.route("/help-unanswered/<int:search_id>/", methods=["DELETE"])
+@api_permission_required(HELP_MANAGE)
+@not_while_viewing_as
+def forget_help_unanswered(search_id):
+    """Remove a question from the list, once dealt with.
+
+    Args:
+        search_id: Its row.
+
+    Returns:
+        Empty 204 response.
+
+    Raises:
+        NotFoundError: If it is not listed.
+    """
+    help_service.forget_unanswered(search_id)
+    return "", 204

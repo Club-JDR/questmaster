@@ -104,6 +104,7 @@ services:
       - HELPLINE_CHANNEL_ID=100000000000000037
       - DECISIONS_CHANNEL_ID=100000000000000038
       - NEWS_CHANNEL_ID=100000000000000039
+      - HELP_FAQ_CHANNEL_ID=100000000000000040
       # Plain HTTP on localhost: no Secure cookies (named qm_refresh, unprefixed).
       - QM_SESSION_COOKIE_SECURE=0
       - QUESTMASTER_BASE_URL=http://localhost:8100

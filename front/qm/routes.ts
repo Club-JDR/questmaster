@@ -19,6 +19,7 @@ const CategoryFormPage = () => import("./pages/admin/CategoryFormPage.vue");
 const DiscordMessageFormPage = () => import("./pages/admin/DiscordMessageFormPage.vue");
 const SiteContentFormPage = () => import("./pages/admin/SiteContentFormPage.vue");
 const SitePostTemplateFormPage = () => import("./pages/admin/SitePostTemplateFormPage.vue");
+const HelpArticleFormPage = () => import("./pages/admin/HelpArticleFormPage.vue");
 
 export const routes: RouteRecordRaw[] = [
   {
@@ -159,6 +160,19 @@ export const routes: RouteRecordRaw[] = [
     name: "discord-commands",
     component: () => import("./pages/DiscordCommandsPage.vue"),
     meta: { title: "Commandes Discord" },
+  },
+  {
+    path: "/aide/",
+    name: "help",
+    component: () => import("./pages/HelpPage.vue"),
+    meta: { title: "Centre d'aide" },
+  },
+  {
+    // An article's title comes with it (HelpArticlePage sets the tab's).
+    path: "/aide/:slug/",
+    name: "help-article",
+    component: () => import("./pages/HelpArticlePage.vue"),
+    meta: { title: "Aide" },
   },
   // ── Admin (in the admin shell, `meta.admin`) ──
   {
@@ -504,6 +518,30 @@ export const routes: RouteRecordRaw[] = [
     name: "admin-site-redirects",
     component: () => import("./pages/admin/SiteRedirectsAdminPage.vue"),
     meta: { title: "Redirections du site – Admin", requiresAuth: true, admin: { permission: "site.edit" } },
+  },
+  {
+    path: "/admin/aide/",
+    name: "admin-help",
+    component: () => import("./pages/admin/HelpArticlesAdminPage.vue"),
+    meta: { title: "Aide – Admin", requiresAuth: true, admin: { permission: "help.manage" } },
+  },
+  {
+    path: "/admin/aide/new",
+    name: "admin-new-help-article",
+    component: HelpArticleFormPage,
+    meta: { title: "Nouvelle question – Admin", requiresAuth: true, admin: { permission: "help.manage" } },
+  },
+  {
+    path: String.raw`/admin/aide/:id(\d+)/edit`,
+    name: "admin-edit-help-article",
+    component: HelpArticleFormPage,
+    meta: { title: "Article de l'aide – Admin", requiresAuth: true, admin: { permission: "help.manage" } },
+  },
+  {
+    path: "/admin/aide/recherche/",
+    name: "admin-help-search",
+    component: () => import("./pages/admin/HelpSearchAdminPage.vue"),
+    meta: { title: "Recherche de l'aide – Admin", requiresAuth: true, admin: { permission: "help.manage" } },
   },
   {
     path: "/admin/media/",

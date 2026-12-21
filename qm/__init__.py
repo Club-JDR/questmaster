@@ -23,6 +23,7 @@ from qm.cli import (
     purge_inactive_members_command,
     reconcile_game_access_command,
     sync_discord_commands,
+    sync_help_guide,
 )
 from qm.discord_interactions import discord_bp
 from qm.scheduler import start_scheduler
@@ -78,6 +79,7 @@ def create_app():
     app.cli.add_command(seed_trophies)
     app.cli.add_command(setup_test_db)
     app.cli.add_command(sync_discord_commands)
+    app.cli.add_command(sync_help_guide)
     app.cli.add_command(clear_cache)
     app.cli.add_command(drain_discord_outbox_command)
     app.cli.add_command(reconcile_game_access_command)

@@ -26,6 +26,7 @@
             ["link", "Découvrir QuestMaster", "/?visite=1", true],
             ["link", "Poster une annonce (MJ)", "/annonce/?visite=1", false],
             ["separator"],
+            ["link", "Centre d'aide", "/aide/", true],
             ["link", "Commandes Discord", "/aide/commandes-discord/", true]
           ]
         }
@@ -59,6 +60,7 @@
             ["link", "Découvrir QuestMaster", "/?visite=1", true],
             ["link", "Poster une annonce (MJ)", "/annonce/?visite=1", false],
             ["separator"],
+            ["link", "Centre d'aide", "/aide/", true],
             ["link", "Commandes Discord", "/aide/commandes-discord/", true]
           ]
         }
@@ -92,6 +94,7 @@
             ["link", "Découvrir QuestMaster", "/?visite=1", true],
             ["link", "Poster une annonce (MJ)", "/annonce/?visite=1", true],
             ["separator"],
+            ["link", "Centre d'aide", "/aide/", true],
             ["link", "Commandes Discord", "/aide/commandes-discord/", true]
           ]
         }
@@ -125,6 +128,7 @@
             ["link", "Découvrir QuestMaster", "/?visite=1", true],
             ["link", "Poster une annonce (MJ)", "/annonce/?visite=1", false],
             ["separator"],
+            ["link", "Centre d'aide", "/aide/", true],
             ["link", "Commandes Discord", "/aide/commandes-discord/", true]
           ]
         }

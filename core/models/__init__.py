@@ -11,6 +11,7 @@ from .game_event import GameEvent
 from .game_session import GameSession
 from .game_viewer import GameViewer
 from .gratitude import GratitudeCampaign
+from .help import HelpArticle, HelpDiscordMessage, HelpUnansweredSearch
 from .infraction import Infraction
 from .kudos import Kudos
 from .media import Media
@@ -40,6 +41,9 @@ __all__ = [
     "GameEvent",
     "GameSession",
     "GameViewer",
+    "HelpArticle",
+    "HelpDiscordMessage",
+    "HelpUnansweredSearch",
     "Infraction",
     "GratitudeCampaign",
     "Kudos",

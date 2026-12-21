@@ -49,6 +49,7 @@ MEMBERS_CHANNEL_ID=""  # where new members are welcomed (no welcome when unset)
 HELPLINE_CHANNEL_ID=""  # the « téléphone rouge », opened to the 15-17 by /accueillir
 DECISIONS_CHANNEL_ID=""  # where the admins vote (/decision is refused when unset)
 NEWS_CHANNEL_ID=""  # where the site's articles are announced (optional: each article may choose its channel)
+HELP_FAQ_CHANNEL_ID=""  # the FAQ channel, kept by the bot from the help centre (optional)
 GM_RULES_URL=""  # https address of the GMs' rules, linked by /role-mj (no link when unset)
 UNITTEST_CHANNEL_ID=""
 # Memberships (HelloAsso): joining stays closed without the three credentials.
@@ -175,7 +176,11 @@ npm install
 docker compose up -d --build
 uv run flask db upgrade
 uv run flask seed-trophies
+uv run flask sync-help-guide
 ```
+
+`flask sync-help-guide` copies the help centre's guide (`qm/help/*.md`) to the database: the `back`
+container does it at each start, `flask run` doesn't. Run it again after changing a guide file.
 
 Then one terminal for each of the last three commands of the table. The scheduler and `events`
 run their image: `docker compose up -d --build scheduler events` after changing code they use

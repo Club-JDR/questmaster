@@ -48,6 +48,7 @@ unlocks a section for a delegated user (— = admins only).
 | Discord | Tâches Discord | `/admin/discord/tasks/` | `discord_task.manage` | The Discord outbox queue: pending, failed, done and cancelled tasks (`?status=`); retry or cancel one (see below) |
 | Site | Pages | `/admin/site/pages/` | `site.edit` | Public site pages (one level of sub-pages), with redirections at `/admin/site/redirects/` (see [Public site content](#public-site-content)) |
 | Site | Actualités | `/admin/site/posts/` | `site.edit` | Public site news articles, with their templates at `/admin/site/templates/` (see [Article templates](#article-templates-and-the-monthly-news)) |
+| Site | Aide | `/admin/aide/` | `help.manage` | The help centre's FAQ (write, order, publish, send to Discord) and every article's search settings, the club's synonyms, a box to try a question, the unanswered searches (see [Help centre](#help-centre)) |
 | Site | Médiathèque | `/admin/media/` | `media.upload` | Upload, describe and delete images and PDFs used by the site, systems and VTTs ( `POST /api/v1/media/`, multipart) |
 | Site | Charte graphique | `/admin/charte/` | `site.edit` | Read-only Club JDR design system reference: palette, fonts, live light/dark theme samples, measured contrast pairs, frosted surfaces, logos (reads `/brand/tokens.json`) |
 | Système | Permissions | `/admin/permissions/` | — | Grant/revoke granular admin capabilities to Discord roles or users (RBAC, see below) |
@@ -701,3 +702,28 @@ At most 20 members are deleted a day. If more than 50 are due, none is and a cri
 
 **On request**: `flask delete-member <Discord id>` checks that a member can be deleted (no open or closed game), and
 deletes them with `--apply`. They must also leave the Discord server, or their next login creates a new account.
+
+## Help centre
+
+`/aide/` (public, one page per article at `/aide/<slug>/`) answers the members' questions from two sources,
+searched together (`HelpService`):
+
+- **The FAQ** (club life, rules of conduct), written by the admins in **Aide** (`/admin/aide/`): question, short
+  answer, detail (Markdown; `<#id>` names a Discord channel), category, audience (everyone, player, GM: it sorts and
+  labels, it hides nothing), other wordings, the page where it is done, related articles, draft or published, and
+  whether it goes to the FAQ channel. The order of the list is the channel's.
+- **The user guide** (how QuestMaster works) is `qm/help/*.md` in the repository, copied to the same table at each
+  start of `back` (`flask sync-help-guide`; `--check` only reads). Its text is read-only here: an admin adds other
+  wordings and puts an article forward, and a deploy keeps them.
+
+**Recherche** (`/admin/aide/recherche/`): the club's synonyms (one group per line, comma-separated: « MJ, meneur,
+maître du jeu »), a box to try a question, and the searches that found nothing (without who asked; a search is kept
+180 days after it was last made). « Cette réponse vous a-t-elle aidé ? » counts per article, also without names.
+
+**The FAQ channel** (setting `HELP_FAQ_CHANNEL_ID`) is kept by the bot through the outbox (`sync_help_faq`): a
+contents message first, then one message per category, each question as an embed with its short answer, and a
+**Réponse : …** button when it has a detail, which the reader alone sees. A change to a published FAQ article edits
+the messages in place; their links don't move, so the contents stay valid. A message deleted by hand is posted
+again. Changing the channel posts everything in the new one and deletes the old messages.
+
+On Discord, `/aide <question>` answers with the best article and three more, seen by the asker only.

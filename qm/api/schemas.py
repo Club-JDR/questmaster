@@ -498,6 +498,62 @@ class TodoTemplateSchema(Schema):
     enabled = fields.Boolean(load_default=True)
 
 
+class HelpArticleSchema(Schema):
+    """Body of ``POST``/``PATCH /help-articles/`` (the values are the service's check)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    slug = fields.String(allow_none=True)
+    title = fields.String()
+    summary = fields.String()
+    body_md = fields.String(allow_none=True)
+    category = fields.String()
+    audience = fields.String()
+    link_path = fields.String(allow_none=True)
+    related = fields.List(fields.String())
+    wordings = fields.List(fields.String())
+    extra_wordings = fields.List(fields.String())
+    featured = fields.Boolean()
+    published = fields.Boolean()
+    discord = fields.Boolean()
+
+
+class HelpOrderSchema(Schema):
+    """Body of ``PUT /help-articles/order/``: every FAQ article's id, in the new order."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    ids = fields.List(fields.Integer(), required=True)
+
+
+class HelpSettingsSchema(Schema):
+    """Body of ``PUT /help-settings/``."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    synonyms = fields.String(required=True)
+
+
+class HelpFeedbackSchema(Schema):
+    """Body of ``POST /help/<slug>/feedback/``."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    helpful = fields.Boolean(required=True)
+
+
 class TodoTakeSchema(Schema):
     """Body of ``POST /todos/<id>/take/`` (optional)."""
 
@@ -1088,6 +1144,10 @@ letter_update_schema = LetterUpdateSchema()
 todo_schema = TodoSchema()
 todo_update_schema = TodoUpdateSchema()
 todo_template_schema = TodoTemplateSchema()
+help_article_schema = HelpArticleSchema()
+help_order_schema = HelpOrderSchema()
+help_settings_schema = HelpSettingsSchema()
+help_feedback_schema = HelpFeedbackSchema()
 todo_take_schema = TodoTakeSchema()
 todo_finish_schema = TodoFinishSchema()
 todo_reply_setting_schema = TodoReplySettingSchema()

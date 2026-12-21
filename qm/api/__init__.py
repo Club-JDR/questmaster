@@ -20,6 +20,7 @@ from qm.api.game_page import game_page_bp
 from qm.api.games import games_bp
 from qm.api.gratitude import gratitude_bp
 from qm.api.health import health_bp
+from qm.api.help import help_bp
 from qm.api.leaderboards import leaderboards_bp
 from qm.api.lifecycle import lifecycle_bp
 from qm.api.media import media_bp
@@ -72,6 +73,7 @@ SUB_BLUEPRINTS = (
     todos_bp,
     decisions_bp,
     todo_templates_bp,
+    help_bp,
 )
 
 

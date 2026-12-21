@@ -748,3 +748,37 @@ DECISION_OUTCOMES = (
     DECISION_NO_QUORUM,
     DECISION_CANCELLED,
 )
+
+# The help centre (/aide/): the club's FAQ (written by the admins) and the user guide (files in
+# qm/help/, copied at each deploy by `flask sync-help-guide`).
+HELP_SOURCE_FAQ = "faq"
+HELP_SOURCE_GUIDE = "guide"
+HELP_SOURCES = (HELP_SOURCE_FAQ, HELP_SOURCE_GUIDE)
+# Who an article is mostly for: it sorts and labels, it hides nothing.
+HELP_AUDIENCE_ALL = "all"
+HELP_AUDIENCE_PLAYER = "player"
+HELP_AUDIENCE_GM = "gm"
+HELP_AUDIENCES = (HELP_AUDIENCE_ALL, HELP_AUDIENCE_PLAYER, HELP_AUDIENCE_GM)
+HELP_SLUG_MAX_LENGTH = 80
+HELP_TITLE_MAX_LENGTH = 200
+HELP_CATEGORY_MAX_LENGTH = 60
+# A short answer fits in a Discord embed with nine others (6,000 characters a message).
+HELP_SUMMARY_MAX_LENGTH = 500
+# The detail fits in one embed's description (4,096).
+HELP_BODY_MAX_LENGTH = 4000
+HELP_WORDING_MAX_LENGTH = 100
+HELP_MAX_WORDINGS = 30
+HELP_MAX_RELATED = 6
+HELP_LINK_MAX_LENGTH = 200
+# The club's synonyms, one group per line, in the settings' table.
+HELP_SYNONYMS_MAX_LENGTH = 4000
+# Searches: shortest term, results, words of a question read.
+HELP_SEARCH_MIN_LENGTH = 2
+HELP_SEARCH_MAX_LENGTH = 200
+HELP_SEARCH_LIMIT = 10
+HELP_SEARCH_MAX_WORDS = 12
+QUICK_SEARCH_HELP = 3
+# An unanswered search is kept this long since it was last asked.
+HELP_UNANSWERED_RETENTION_DAYS = 180
+# Slugs the help centre's own pages take (front /aide/…, API /help/…).
+HELP_RESERVED_SLUGS = frozenset({"commandes-discord", "search"})

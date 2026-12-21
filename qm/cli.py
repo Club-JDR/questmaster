@@ -1,6 +1,7 @@
 """Flask CLI commands: Discord slash commands and outbox, cache maintenance."""
 
 from collections.abc import Callable
+from pathlib import Path
 
 import click
 from flask import current_app
@@ -11,12 +12,14 @@ from config.constants import (
     AGE_BRACKETS_WELCOME,
     ALERT_MESSAGE_MAX_LENGTH,
     ALERT_REASONS,
+    HELP_SEARCH_MAX_LENGTH,
     INFRACTION_SEVERITY_LABELS,
     TODO_TITLE_MAX_LENGTH,
 )
 from core.exceptions import NotFoundError, ValidationError
 from core.extensions import cache
 from core.services.decision_interaction import DECISION_COMMAND
+from core.services.help_interaction import HELP_COMMAND, HELP_QUESTION_OPTION
 from core.services.todo_interaction import ADD_COMMAND
 
 # Discord application-command definitions (type 1 = CHAT_INPUT, type 3 = MESSAGE, in the
@@ -330,8 +333,25 @@ SLASH_COMMANDS = [
         "description": "Demander une décision aux admins : un formulaire, puis un vote (admin)",
         "type": 1,
     },
+    {
+        "name": HELP_COMMAND,
+        "description": "Chercher une réponse dans l'aide du Club (FAQ et guide de QuestMaster)",
+        "type": 1,
+        "options": [
+            {
+                "name": HELP_QUESTION_OPTION,
+                "description": "Votre question, en quelques mots",
+                "type": 3,
+                "required": True,
+                "max_length": HELP_SEARCH_MAX_LENGTH,
+            },
+        ],
+    },
     {"name": ADD_COMMAND, "type": 3},
 ]
+
+#: The user guide's files, copied to the help centre at each deploy.
+HELP_GUIDE_DIR = Path(__file__).parent / "help"
 
 
 @click.command("sync-discord-commands")
@@ -342,6 +362,39 @@ def sync_discord_commands():
 
     DiscordService().register_guild_commands(current_app.config["DISCORD_APP_ID"], SLASH_COMMANDS)
     click.echo(f"Registered {len(SLASH_COMMANDS)} commands.")
+
+
+@click.command("sync-help-guide")
+@click.option("--check", is_flag=True, help="Only check the files; change nothing.")
+@with_appcontext
+def sync_help_guide(check: bool):
+    """Copy the user guide's files to the help centre (run at each deploy).
+
+    New files become articles, changed ones are updated, articles whose file is gone are
+    removed. The admins' search settings on them are kept. Nothing changes if a file is wrong.
+    """
+    from core.services.help_guide import HelpGuideService, read_guide
+
+    service = HelpGuideService()
+    files = read_guide(HELP_GUIDE_DIR)
+    if check:
+        errors = service.check(files)
+        for line in errors:
+            click.echo(line, err=True)
+        if errors:
+            raise click.ClickException(f"{len(errors)} problems in the guide's files.")
+        click.echo(f"{len(files)} guide files are right.")
+        return
+    try:
+        result = service.sync(files)
+    except ValidationError as exc:
+        for line in exc.details.get("errors", []):
+            click.echo(line, err=True)
+        raise click.ClickException("The guide's files are wrong: nothing changed.") from exc
+    click.echo(
+        f"Help guide: {len(result.created)} new, {len(result.updated)} changed, "
+        f"{len(result.removed)} removed."
+    )
 
 
 # Named cache targets, each backed by the owning service's own invalidation

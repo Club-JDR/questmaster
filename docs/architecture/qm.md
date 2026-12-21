@@ -39,6 +39,7 @@ Entry points at the repository root: `wsgi_qm.py` (gunicorn, the `back` containe
 | `stats.py`, `leaderboards.py` | `/stats/`, `/calendar/events/`, `/leaderboards/` | Read-only figures, calendar, badge leaderboards |
 | `reference_data.py` | `/systems/`, `/vtts/`, `/special-events/` | Reference data (read and admin) |
 | `trophies.py`, `moderation.py` | `/trophies/`, `/infractions/` | Badges and moderation (admin) |
+| `help.py` | `/help/`, `/help-articles/`, `/help-settings/`, `/help-unanswered/` | The help centre (public: list, search, article, « helped »), its articles, search settings and unanswered searches (`help.manage`) |
 | `decisions.py` | `/decisions/` | The admins' votes, read-only (admins only) |
 | `todo_templates.py` | `/todo-templates/` | The templates of the admins' common tasks (admins only) |
 | `todos.py` | `/todos/` | The admins' todo (admins only), each one's usual reply (`reply/`) |

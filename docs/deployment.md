@@ -56,7 +56,7 @@ flowchart LR
 | Container | Image | Role | Health check |
 | --- | --- | --- | --- |
 | `front` | `ghcr.io/club-jdr/questmaster-front` | QuestMaster's pages (nginx, port 8080, static) | `/healthz` |
-| `back` | `ghcr.io/club-jdr/questmaster` | The API (gunicorn, port 8000); runs the migrations at start | `/api/v1/health/` |
+| `back` | `ghcr.io/club-jdr/questmaster` | The API (gunicorn, port 8000); runs the migrations and copies the help guide at start | `/api/v1/health/` |
 | `scheduler` | same as `back`, entrypoint `python scheduler_entrypoint.py` | Background jobs, Discord outbox; 2 minutes to stop (a task killed half-way runs again) | none in Docker (no web server); its heartbeat: `/api/v1/health/scheduler/` |
 | `events` | same as `back`, entrypoint `uvicorn asgi_events:app` | Live game updates (server-sent events from Redis, port 8000, one worker, 64 MB) | `/api/v1/events/health/` |
 | `site` | `ghcr.io/club-jdr/club-jdr-site` | The public site (Node, port 3000), serves `/media/` from the volume | `/healthz` |

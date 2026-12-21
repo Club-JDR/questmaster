@@ -115,6 +115,7 @@ export function buildMenus(): NavMenu[] {
           requires: "poster",
         }),
         separator,
+        link("Centre d'aide", "/aide/", { icon: "ph-lifebuoy" }),
         link("Commandes Discord", "/aide/commandes-discord/", { icon: "ph-discord-logo" }),
       ],
     },
