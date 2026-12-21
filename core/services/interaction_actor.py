@@ -21,6 +21,9 @@ def is_admin_interaction(payload: dict) -> bool:
 def interaction_actor_id(users: UserService, payload: dict) -> str:
     """Id of the person acting, their account created if needed.
 
+    Whether they hold the admin role is noted on the way (``User.admin_seen``): Discord signs
+    their roles with the interaction.
+
     Args:
         users: The users' service.
         payload: The interaction from Discord.
@@ -34,5 +37,6 @@ def interaction_actor_id(users: UserService, payload: dict) -> str:
         name=member.get("global_name") or member.get("username") or USER_PLACEHOLDER_NAME,
         username=member.get("username"),
     )[0]
+    user.admin_seen = is_admin_interaction(payload)
     users.record_activity(user)
     return user.id

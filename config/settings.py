@@ -110,6 +110,8 @@ class Settings:
     # unset); a post's title is the prefix, then the member's name.
     MODERATION_FORUM_ID = os.environ.get("MODERATION_FORUM_ID")
     MODERATION_POST_PREFIX = os.environ.get("MODERATION_POST_PREFIX") or "Modération :"
+    # The admins' projects' forum: a project is one of its posts, its tags set by the bot.
+    PROJECTS_FORUM_ID = os.environ.get("PROJECTS_FORUM_ID")
     # The GMs' rules, linked in the answers of /role-mj (no link when unset).
     GM_RULES_URL = os.environ.get("GM_RULES_URL")
     SQLALCHEMY_DATABASE_URI = f"""postgresql+psycopg://{os.environ.get("POSTGRES_USER")}:{os.environ.get("POSTGRES_PASSWORD")}@{os.environ.get("POSTGRES_HOST")}:5432/{os.environ.get("POSTGRES_DB")}"""

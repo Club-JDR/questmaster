@@ -492,13 +492,16 @@ class DiscordService:
             picture=picture,
         )
 
-    def create_forum_post(self, forum_id: str, name: str, message: dict) -> dict:
+    def create_forum_post(
+        self, forum_id: str, name: str, message: dict, applied_tags: list[str] | None = None
+    ) -> dict:
         """Open a post in a forum channel, with its first message.
 
         Args:
             forum_id: The forum channel.
             name: The post's title (100 characters at most).
             message: Its first message: ``content``, ``embeds``, ``allowed_mentions``…
+            applied_tags: Ids of the forum's tags it carries, five at most.
 
         Returns:
             The thread's data: its ``id`` is the post's.
@@ -506,7 +509,37 @@ class DiscordService:
         Raises:
             DiscordAPIError: If the API request fails.
         """
-        return self.bot.create_forum_post(forum_id, name, message)
+        return self.bot.create_forum_post(forum_id, name, message, applied_tags)
+
+    def modify_channel(self, channel_id: str, **fields) -> dict:
+        """Change a channel, a thread or a forum (a post's tags, its archiving, a forum's tags).
+
+        Args:
+            channel_id: The channel.
+            **fields: What changes, as Discord names it.
+
+        Returns:
+            The channel as it now is.
+
+        Raises:
+            DiscordAPIError: If the API request fails.
+        """
+        return self.bot.modify_channel(channel_id, **fields)
+
+    def list_messages(self, channel_id: str, limit: int = 50) -> list[dict]:
+        """The last messages of a channel or a thread.
+
+        Args:
+            channel_id: The channel.
+            limit: How many, 100 at most.
+
+        Returns:
+            The messages, the latest first.
+
+        Raises:
+            DiscordAPIError: If the API request fails.
+        """
+        return self.bot.list_messages(channel_id, limit)
 
     def set_own_reaction(self, message_id: str, channel_id: str, emoji: str, on: bool) -> None:
         """Put the bot's reaction on a message, or take it back.

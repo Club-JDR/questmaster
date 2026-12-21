@@ -48,6 +48,7 @@ unlocks a section for a delegated user (— = admins only).
 | — | Dashboard | `/admin/` | any | « Ce qui m'attend »: the badges' counts, plus the infractions of the last 7 days (`moderation.manage`), each a link to the list it counts |
 | Tâches courantes | À faire | `/admin/todo/` | — | The admins' todo, mirrored in their Discord channel (see [Todo](#todo)) |
 | Tâches courantes | Décisions | `/admin/decisions/` | — | The admins' votes held on Discord, read-only (see [Decisions](#decisions)) |
+| Tâches courantes | Projets | `/admin/projets/` | — | The admins' projects, each followed in a post of the projects' forum (see [Projects](#projects)) |
 | Tâches courantes | Modération | `/admin/infractions/` | `moderation.manage` | Moderation log (notes, reminders, warnings), searched and filterable by severity; per-user history and new entries (dates in Paris time). The article breached is chosen among the rules in force and keeps reading as it did then, then how (a breach of its sanctions table), for which a new infraction shows the sanction the table plans for the member; an old infraction shows the text typed before (searched), until an article replaces it |
 | Parties | Annonces | `/admin/games/` | — | List games (searched by the API); `inactive:>60` finds the open and closed games without a session for over 60 days (paused ones left out, a planned session counts), `pause:>90` the campaigns paused for over 90 days; **Écrire dans les salons** sends one message to the channels of the open and closed games found (200 at most), each of which can be unchecked, their GM mentioned and the players on demand; full-field edit (incl. participant roster, see below); an archived game's badges awarded or taken back; delete |
 | Parties | Événements | `/admin/special-events/` | `special_event.manage` | CRUD for special (themed) events; view an event's games, drafts included |
@@ -266,6 +267,51 @@ channel (setting `DECISIONS_CHANNEL_ID`; while it is empty the command is refuse
 - **A message deleted by hand** is posted again at the next vote; once closed, only the result is posted.
 
 The admin role must be mentionable, or the bot hold « Mention everyone ».
+
+## Projects
+
+A project of the admins (`ProjectService`, admins only) lives in a post of the projects' forum (setting
+`PROJECTS_FORUM_ID`; while it is empty no project starts, and the page says so). `/projet` on Discord or **Nouveau
+projet** on `/admin/projets/` creates one: the bot opens its post, the opening message and a link to the page in it.
+A post already open is brought in instead: `/projet` run inside it, or its link in the form.
+
+- **Tags:** the post carries two tags of the forum, its type and its status (Idée, En cours, En pause, Terminé,
+  Abandonné). The bot makes the missing ones and keeps the others the forum has. The types are the admins' to edit
+  (**Types**): renaming one renames its tag, a type a project has cannot be deleted, and 15 at most leave room for the
+  statuses within Discord's 20 tags.
+- **People:** the person in charge is one of the admins QuestMaster saw with the admin role when it last read their
+  roles (`User.admin_seen`); « Ça m'intéresse » adds one to those who follow it. **Les miens** lists the open ones one
+  leads or follows.
+- **Milestones:** the project's steps, each with its day and, if need be, its own person in charge; checked on the
+  page (`ProjectMilestoneService`), 30 at most. Moving a day lets it be recalled again.
+- **Validation** (`ProjectValidationService`): a recap and the day answers are awaited, posted by the bot in the
+  project's post with the admin role mentioned and three buttons (D'accord, Pas d'accord, Sans avis). Each admin
+  answers there or on the page (a comment only on the page) and may change it while it is open; one is open at a
+  time. Nothing is counted: the project's lead (any admin when it has none) closes it with the conclusion the bot
+  posts; its day is a marker, never a close. **À valider** lists the open projects the caller has not answered, and
+  the dashboard counts them (`projects_to_answer`, the **Projets** badge).
+- **Reminders** (`ProjectReminderService`, job `remind_projects`): in the project's post, once a day at the hour set in
+  **Paramètres › Projets des admins** (setting `project_reminder_hour`, 10 by default; the job runs hourly and acts at
+  that hour only). They mention the milestone's person in charge, else the project's, else the admins interested, else
+  the admin role. A milestone: two days before its day, then once the day after it passes, unless checked. A
+  validation: the day before its day, mentioning only the admins who have not answered. A project
+  idle: nobody (no bot) wrote in its post for its period (21 days by default, per project); the bot asks whether it goes
+  on, then not before another period. The job reads each open post's last 50 messages for that
+  (`Project.last_message_at`, shown on the page). A paused project gets none; the text is written when the outbox
+  sends it, and one no longer due (milestone checked, validation closed, project paused or ended) is dropped.
+- **Tasks** (`Todo.project_id`): « Nouvelle tâche » on a project's card creates a task of the todo (`POST /todos/`
+  with `project_id`, an open project only), posted in the admins' channel with a « Voir le projet » link; the project's
+  log names it and its card lists its tasks with where they stand.
+- **Statistics** (`ProjectStatsService`, **Statistiques**, `/admin/projets/statistiques/`): for a calendar year in
+  Paris, the projects opened (created that year), finished and abandoned (ended that year), the median days of those
+  finished, and the milestones met (checked by their day) among those whose day passed that year, in all and per type.
+  No ranking of the admins.
+- **Ending:** « Terminer » (a summary, optional) or « Abandonner » (a reason, required). The bot writes it in the post,
+  then archives it without locking it: a message there reopens it on Discord, not the project. « Rouvrir » sets it back
+  to En cours.
+- **Log:** every change is logged on the project, with who made it.
+
+The bot needs « Manage Channels » and « Manage Threads » on the forum (its tags, its posts' names and archiving).
 
 ## Channel Categories
 
@@ -632,6 +678,7 @@ default when unset:
 | Cards per page | Number of game cards shown per page on the public card grid |
 | Profiles per refresh | Number of active members whose Discord profile the scheduler refreshes per run |
 | GM role | How `/role-mj` answers a member: [given by the admins, on request, or at once](#giving-the-gm-role) |
+| Admins' projects: reminder hour | The hour, in Paris, the bot writes the [projects' reminders](#projects) in their posts (default: 10) |
 | Admins' votes: majority, early close | What adopts a [decision](#decisions) (default: two thirds), and whether its vote closes once every admin has voted (default: yes) |
 | Membership: blocking severity, period | Joining is refused to a member who received an infraction at least this severe (default: warning) within this many months (default 6) |
 

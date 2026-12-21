@@ -27,6 +27,7 @@ const NONE = {
   todos_mine: null,
   todos_unassigned: null,
   decisions_to_vote: null,
+  projects_to_answer: null,
   letters_to_moderate: null,
   discord_tasks_failed: null,
   infractions_recent: null,
@@ -35,6 +36,7 @@ const COUNTS = {
   todos_mine: 2,
   todos_unassigned: 1,
   decisions_to_vote: 1,
+  projects_to_answer: 0,
   letters_to_moderate: 0,
   discord_tasks_failed: 0,
   infractions_recent: 3,
@@ -100,6 +102,7 @@ describe("the admin sidebar", () => {
     const link = (label: string) => wrapper.findAll("nav a").find((a) => a.text().includes(label))!;
     expect(link("À faire").text()).toContain("3 à traiter");
     expect(link("Décisions").text()).toContain("1 à traiter");
+    expect(link("Projets").text()).not.toContain("à traiter");
     expect(link("Modération").text()).not.toContain("à traiter");
     expect(link("Lettres de gratitude").text()).not.toContain("à traiter");
   });
@@ -116,6 +119,13 @@ describe("the admin sidebar", () => {
     await groupButton(wrapper, "Membres").trigger("click");
     expect(groupButton(wrapper, "Membres").attributes("aria-expanded")).toBe("true");
     expect(listOf("Membres").classes()).not.toContain("max-lg:hidden");
+  });
+
+  it("badges the projects whose validation awaits the caller", async () => {
+    apiGet.mockResolvedValue({ ...COUNTS, projects_to_answer: 2 });
+    const wrapper = await mountAt("/admin/vtts/");
+    const link = wrapper.findAll("nav a").find((a) => a.text().includes("Projets"))!;
+    expect(link.text()).toContain("2 à traiter");
   });
 
   it("shows what waits in a closed group", async () => {
@@ -135,12 +145,14 @@ describe("the admin dashboard", () => {
       "2 Tâches à moi",
       "1 Tâches à prendre",
       "1 Décisions à voter",
+      "0 Projets à valider",
       "0 Lettres de gratitude à modérer",
       "0 Envois Discord en échec",
       "3 Infractions ces 7 derniers jours",
     ]);
     expect(cards[0]!.attributes("href")).toBe("/admin/todo/?q=%C3%A9tat:%C3%A0-moi");
-    expect(cards[4]!.attributes("href")).toBe("/admin/discord/tasks/?status=failed");
+    expect(cards[3]!.attributes("href")).toBe("/admin/projets/?q=%C3%A9tat:%C3%A0-valider");
+    expect(cards[5]!.attributes("href")).toBe("/admin/discord/tasks/?status=failed");
     expect(wrapper.text()).not.toContain("Rien ne vous attend");
   });
 

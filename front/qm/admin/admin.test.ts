@@ -39,7 +39,7 @@ describe("admin sections", () => {
     const groups = visibleGroups(user({ permissions: ["app_log.view"] }));
     expect(groups.map((group) => group.label)).toEqual(["Supervision"]);
     expect(groups[0]!.sections.map((section) => section.href)).toEqual(["/admin/app-logs/"]);
-    expect(visibleGroups(user({ is_admin: true })).flatMap((group) => group.sections)).toHaveLength(25);
+    expect(visibleGroups(user({ is_admin: true })).flatMap((group) => group.sections)).toHaveLength(26);
   });
 
   it("keeps only the daily groups in the header's menu, still filtered by permission", () => {

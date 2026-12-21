@@ -38,6 +38,7 @@ class Todo(db.Model, SerializableMixin):
         reminded_at: Last reminder for the current deadline.
         channel_id: Discord channel of its message.
         message_id: Discord id of its message (None: not posted, or removed).
+        project_id: The admins' project it serves (None: none).
     """
 
     __tablename__ = "todo"
@@ -77,8 +78,12 @@ class Todo(db.Model, SerializableMixin):
     reminded_at = db.Column(db.DateTime(timezone=True), nullable=True)
     channel_id = db.Column(db.String(), nullable=True)
     message_id = db.Column(db.String(), nullable=True)
+    project_id = db.Column(
+        db.Integer, db.ForeignKey("project.id", ondelete="SET NULL"), nullable=True, index=True
+    )
 
     created_by = db.relationship("User", foreign_keys=[created_by_id])
+    project = db.relationship("Project", back_populates="tasks")
     assignee = db.relationship("User", foreign_keys=[assignee_id])
     done_by = db.relationship("User", foreign_keys=[done_by_id])
     steps = db.relationship(

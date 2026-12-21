@@ -66,6 +66,7 @@ def _settings_payload() -> dict:
             "gm_role_mode": settings_service.get_gm_role_mode(),
             "decision_majority": settings_service.get_decision_majority(),
             "decision_closes_early": settings_service.is_decision_closed_early(),
+            "project_reminder_hour": settings_service.get_project_reminder_hour(),
         },
         "limits": {
             "discord_role_limit": DISCORD_ROLE_LIMIT,

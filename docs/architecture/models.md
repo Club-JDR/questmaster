@@ -17,7 +17,7 @@ Models define:
 | `GameSession` | A scheduled session belonging to a game |
 | `GameEvent` | Audit trail entry for game lifecycle events |
 | `GameViewer` | A user following a game as a spectator — a personal-agenda signal, not a registration |
-| `User` | A Discord-authenticated user; also keeps their saved searches of the games list and their player preferences (JSONB, read through their services) |
+| `User` | A Discord-authenticated user; also keeps their saved searches of the games list and their player preferences (JSONB, read through their services), and whether they held the admin role when last read (`admin_seen`) |
 | `Trophy` | An achievement definition |
 | `UserTrophy` | A trophy awarded to a user |
 | `Kudos` | A table-mate's thumbs-up to a member for a game they played together, maybe with a message, private to its receiver and giver: one per giver, receiver and game; seen, hidden (by a report) and reported dates. With a `campaign_id`, a gratitude letter instead: no game, maybe anonymous, approved or rejected dates, one per giver, receiver and campaign |
@@ -34,7 +34,7 @@ Models define:
 | `ApiRefreshToken` | One refresh token of an API browser session: only its SHA-256 hash is stored, rotated on each use within its login `family_id` (reuse revokes the family), `impersonator_id` while an admin views as a member |
 | `AppLog` | A persisted application log record written by the database log handler |
 | `Infraction` | A moderation entry against a user (note, reminder or warning, by integer severity) |
-| `Todo` | A task of the admins: title, quote, origin (with its links, or the member's Discord message and the reply to it), deadline, who created, has and finished it, last change and reminder, and its message on Discord |
+| `Todo` | A task of the admins: title, quote, origin (with its links, or the member's Discord message and the reply to it), deadline, who created, has and finished it, last change and reminder, its message on Discord, and the admins' project it serves |
 | `TodoStep` | A subtask, ticked or not |
 | `TodoPicture` | A picture of the message a system request was made from, copied until the system exists |
 | `TodoLog` | A line of a task's log: who did what and when, comments included |
@@ -43,6 +43,13 @@ Models define:
 | `TodoRecap` | How many tasks an admin finished in a month, by origin: what stays of the tasks deleted after 12 months |
 | `Decision` | A vote of the admins on Discord: subject, what is decided, end, outcome, and its message |
 | `DecisionVote` | An admin's vote (for, against, abstain), one each per decision |
+| `Project` | A project of the admins: title, type, status, person in charge, deadline, idle period, its forum post and when someone last wrote there |
+| `ProjectKind` | A type of project and the forum tag it is |
+| `ProjectMilestone` | A step of a project: its day, its own person in charge, checked or not, whether it was recalled |
+| `ProjectValidation` | A recap of a project the admins answer: its day, who asked, its conclusion once closed, its message in the post |
+| `ProjectValidationAnswer` | An admin's answer to a validation (agree, disagree, no opinion) and comment, one each per validation |
+| `ProjectInterest` | An admin following a project, one each per project |
+| `ProjectLog` | A line of a project's log: who changed what |
 | `HelpArticle` | An article of the help centre: from the FAQ (the admins') or the guide (`qm/help/`), its texts, audience, other wordings (the guide's and the admins'), related articles, order, published, sent to Discord, what the search reads, the « helped » counts |
 | `HelpUnansweredSearch` | A search that found nothing: the question as compared, an example, how often, when last |
 | `HelpDiscordMessage` | A message the bot keeps in the FAQ channel, by position, with a digest of what it shows |

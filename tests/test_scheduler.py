@@ -29,6 +29,7 @@ from qm.scheduler import (
     reconcile_game_access,
     refresh_missing_profiles,
     refresh_user_profiles,
+    remind_projects,
     remind_todos,
     resume_paused_games,
     send_session_reminders,
@@ -411,6 +412,11 @@ class TestStartScheduler:
         for name, hour in (("draft_monthly_news", 9), ("remind_todos", 10)):
             assert (jobs[name]["trigger"], jobs[name]["hour"]) == ("cron", hour)
             assert str(jobs[name]["timezone"]) == "Europe/Paris"
+        # Its hour is a setting: every hour, acting only at that one.
+        assert (jobs["remind_projects"]["trigger"], jobs["remind_projects"]["minute"]) == (
+            "cron",
+            0,
+        )
 
 
 class TestFlushRedirectHits:
@@ -494,6 +500,13 @@ SERVICE_JOBS = [
     ),
     (prune_todos, "core.services.todo.TodoService", "prune", 3, "Pruned 3 finished todo(s)"),
     (
+        remind_projects,
+        "core.services.project_reminder.ProjectReminderService",
+        "remind_if_due",
+        2,
+        "Queued 2 project reminder(s)",
+    ),
+    (
         close_decisions,
         "core.services.decision.DecisionService",
         "close_over",
@@ -557,6 +570,11 @@ class TestServiceJobs:
             (deliver_gratitude_letters, "core.services.gratitude.GratitudeService", "deliver_due"),
             (remind_todos, "core.services.todo.TodoService", "remind_due"),
             (prune_todos, "core.services.todo.TodoService", "prune"),
+            (
+                remind_projects,
+                "core.services.project_reminder.ProjectReminderService",
+                "remind_if_due",
+            ),
             (close_decisions, "core.services.decision.DecisionService", "close_over"),
             (
                 announce_posts,

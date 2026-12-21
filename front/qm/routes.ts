@@ -245,6 +245,18 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Décisions – Admin", requiresAuth: true, admin: { permission: null } },
   },
   {
+    path: "/admin/projets/",
+    name: "admin-projects",
+    component: () => import("./pages/admin/ProjectsAdminPage.vue"),
+    meta: { title: "Projets – Admin", requiresAuth: true, admin: { permission: null } },
+  },
+  {
+    path: "/admin/projets/statistiques/",
+    name: "admin-project-stats",
+    component: () => import("./pages/admin/ProjectStatsAdminPage.vue"),
+    meta: { title: "Statistiques des projets – Admin", requiresAuth: true, admin: { permission: null } },
+  },
+  {
     path: "/admin/todo/modeles/",
     name: "admin-todo-templates",
     component: () => import("./pages/admin/TodoTemplatesAdminPage.vue"),

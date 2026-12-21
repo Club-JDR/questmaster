@@ -20,6 +20,15 @@ from .page import Page
 from .permission_grant import PermissionGrant
 from .post import Post
 from .post_template import PostTemplate
+from .project import (
+    Project,
+    ProjectInterest,
+    ProjectKind,
+    ProjectLog,
+    ProjectMilestone,
+    ProjectValidation,
+    ProjectValidationAnswer,
+)
 from .redirect import Redirect
 from .rules import RuleAcceptance, RuleArticle, RulesDiscordMessage, RuleVersion
 from .seo import SeoMixin
@@ -56,6 +65,13 @@ __all__ = [
     "PermissionGrant",
     "Post",
     "PostTemplate",
+    "Project",
+    "ProjectInterest",
+    "ProjectKind",
+    "ProjectLog",
+    "ProjectMilestone",
+    "ProjectValidation",
+    "ProjectValidationAnswer",
     "Redirect",
     "RuleArticle",
     "RuleAcceptance",

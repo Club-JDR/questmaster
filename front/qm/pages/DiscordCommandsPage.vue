@@ -365,6 +365,19 @@ watch(gmRoleMode, () => nextTick(() => reveal(route.hash)));
       </DiscordCommand>
 
       <DiscordCommand
+        name="projet"
+        summary="Crée un projet des admins, ou fait suivre le post du forum où vous êtes."
+        audience="admin"
+        scope="anywhere"
+        :examples="['/projet']"
+      >
+        Ailleurs que dans le forum des projets, un formulaire demande le titre, le type, le premier message et
+        l'échéance : le bot ouvre le post du projet, avec ses étiquettes de type et de statut. Lancée dans un post du
+        forum, la commande le fait suivre dans QuestMaster au lieu d'en ouvrir un. « Je le porte » vous en confie le
+        suivi. Le reste se règle sur la page d'administration « Projets ».
+      </DiscordCommand>
+
+      <DiscordCommand
         name="accueillir"
         args="membre tranche"
         summary="Accueille un nouveau membre : rôle joueur et tranche d'âge."

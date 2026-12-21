@@ -1,0 +1,262 @@
+"""The admins' projects endpoints: /projects/… and /project-kinds/…"""
+
+import pytest
+
+from core.models import Project, ProjectKind, User
+from core.services.project import ProjectService
+from tests.api.conftest import make_jwt_token
+from tests.constants import TEST_ADMIN_USER_ID, TEST_GM_USER_ID
+from tests.factories import UserFactory
+
+API = "/api/v1/"
+FORUM = "910000000000000001"
+
+
+@pytest.fixture
+def api(admin_api, db_session, test_app, monkeypatch):
+    """Call the API as the admin, with a forum, no project and one type."""
+    monkeypatch.setitem(test_app.config, "PROJECTS_FORUM_ID", FORUM)
+    monkeypatch.setitem(test_app.config, "DISCORD_GUILD_ID", "910000000000000009")
+    # A forum stored in the settings (the dev database's) would outrank the configuration.
+    monkeypatch.setattr(
+        ProjectService, "forum_id", staticmethod(lambda: test_app.config.get("PROJECTS_FORUM_ID"))
+    )
+    db_session.query(Project).delete()
+    db_session.query(ProjectKind).delete()
+    db_session.get(User, TEST_ADMIN_USER_ID).admin_seen = True
+    db_session.flush()
+    client, headers = admin_api
+
+    def call(method, path="", expected=200, **kwargs):
+        response = client.open(API + path, method=method, headers=headers, **kwargs)
+        assert response.status_code == expected, response.get_json()
+        return response.get_json()
+
+    return call
+
+
+@pytest.fixture
+def kind(api):
+    return api("POST", "project-kinds/", expected=201, json={"name": "Événement"})
+
+
+@pytest.fixture
+def project(api, kind):
+    body = {"title": "Convention", "kind_id": kind["id"], "lead_id": TEST_ADMIN_USER_ID}
+    return api("POST", "projects/", expected=201, json=body)
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("GET", "projects/"),
+        ("POST", "projects/"),
+        ("GET", "projects/counts/"),
+        ("GET", "projects/stats/"),
+        ("GET", "projects/admins/"),
+        ("GET", "projects/1/"),
+        ("PATCH", "projects/1/"),
+        ("POST", "projects/1/finish/"),
+        ("POST", "projects/1/drop/"),
+        ("POST", "projects/1/reopen/"),
+        ("PUT", "projects/1/interest/"),
+        ("POST", "projects/1/milestones/"),
+        ("PATCH", "projects/1/milestones/1/"),
+        ("DELETE", "projects/1/milestones/1/"),
+        ("POST", "projects/1/validations/"),
+        ("PUT", "projects/1/validations/1/answer/"),
+        ("POST", "projects/1/validations/1/close/"),
+        ("GET", "project-kinds/"),
+        ("POST", "project-kinds/"),
+        ("PATCH", "project-kinds/1/"),
+        ("DELETE", "project-kinds/1/"),
+    ],
+)
+def test_admins_only(api_client, player_headers, method, path):
+    refused = api_client.open(API + path, method=method, headers=player_headers, json={})
+    assert (refused.status_code, refused.get_json()["code"]) == (403, "ADMIN_REQUIRED")
+    assert api_client.open(API + path, method=method, json={}).status_code == 403
+
+
+def test_no_write_while_viewing_as_someone(
+    test_app, api_client, db_session, mock_discord_lookups, admin_user
+):
+    token = make_jwt_token(test_app, TEST_ADMIN_USER_ID, is_admin=True, act=TEST_GM_USER_ID)
+    refused = api_client.post(
+        API + "projects/", json={"title": "x"}, headers={"Authorization": f"Bearer {token}"}
+    )
+    assert (refused.status_code, refused.get_json()["code"]) == (403, "VIEWING_AS")
+
+
+def test_created_then_listed(api, project, kind):
+    assert (project["status"], project["kind"], project["idle_days"]) == ("idea", kind, 21)
+    assert project["lead"]["id"] == TEST_ADMIN_USER_ID
+    assert set(project["lead"]) == {"id", "name", "avatar"}
+    assert (project["post_url"], project["interested"], project["milestones"]) == (None, [], [])
+    assert (project["last_message_at"], project["validations"]) == (None, [])
+    assert [entry["action"] for entry in project["log"]] == ["created"]
+
+    listed = api("GET", "projects/")
+    assert (listed["total"], listed["items"]) == (1, [project])
+    assert api("GET", f"projects/{project['id']}/") == project
+    assert api("GET", "projects/?view=mine")["total"] == 1
+    assert api("GET", f"projects/?kind={kind['id']}")["total"] == 1
+    assert api("GET", "projects/?search=conv")["total"] == 1
+    assert api("GET", "projects/counts/") == {
+        "open": 1,
+        "mine": 1,
+        "to_answer": 0,
+        "closed": 0,
+        "forum_set": True,
+    }
+    assert [admin["id"] for admin in api("GET", "projects/admins/")] == [TEST_ADMIN_USER_ID]
+
+
+def test_an_unknown_view(api):
+    assert api("GET", "projects/?view=all", expected=400)["details"]["field"] == "view"
+
+
+def test_changed_followed_ended_reopened(api, project):
+    path = f"projects/{project['id']}/"
+
+    changed = api("PATCH", path, json={"status": "active", "due_on": "2027-04-12"})
+    assert (changed["status"], changed["due_on"]) == ("active", "2027-04-12")
+
+    followed = api("PUT", path + "interest/", json={"interested": True})
+    assert [person["id"] for person in followed["interested"]] == [TEST_ADMIN_USER_ID]
+
+    assert (
+        api("POST", path + "drop/", expected=400, json={"note": ""})["details"]["field"] == "note"
+    )
+    ended = api("POST", path + "finish/", json={"note": "Fait."})
+    assert (ended["status"], ended["end_note"]) == ("done", "Fait.")
+    assert api("PATCH", path, expected=409, json={"title": "x"})["code"] == "PROJECT_CLOSED"
+
+    assert api("POST", path + "reopen/")["status"] == "active"
+
+
+def test_a_post_brought_in_twice(api, kind):
+    body = {"title": "Ancien", "kind_id": kind["id"], "post": "910000000000000123"}
+    first = api("POST", "projects/", expected=201, json=body)
+
+    refused = api("POST", "projects/", expected=409, json=body)
+
+    assert (refused["code"], refused["details"]) == ("PROJECT_POST_KNOWN", {"id": first["id"]})
+
+
+def test_no_project_without_a_forum(api, kind, test_app, monkeypatch):
+    monkeypatch.setitem(test_app.config, "PROJECTS_FORUM_ID", None)
+
+    refused = api("POST", "projects/", expected=409, json={"title": "x", "kind_id": kind["id"]})
+
+    assert refused["code"] == "PROJECT_NO_FORUM"
+    assert api("GET", "projects/counts/")["forum_set"] is False
+
+
+def test_kinds_listed_renamed_deleted(api, kind, project):
+    assert api("GET", "project-kinds/") == [kind]
+    path = f"project-kinds/{kind['id']}/"
+
+    assert api("PATCH", path, json={"name": "Événements"})["name"] == "Événements"
+    assert api("DELETE", path, expected=409)["code"] == "PROJECT_KIND_USED"
+
+    other = api("POST", "project-kinds/", expected=201, json={"name": "Outil"})
+    api("DELETE", f"project-kinds/{other['id']}/", expected=204)
+    taken = api("POST", "project-kinds/", expected=400, json={"name": "événements"})
+    assert taken["code"] == "PROJECT_KIND_TAKEN"
+
+
+def test_milestones_added_checked_removed(api, project):
+    path = f"projects/{project['id']}/milestones/"
+    body = {"title": "Salle", "due_on": "2027-03-01", "lead_id": TEST_ADMIN_USER_ID}
+
+    (milestone,) = api("POST", path, expected=201, json=body)["milestones"]
+    assert (milestone["title"], milestone["due_on"], milestone["done_at"]) == (
+        "Salle",
+        "2027-03-01",
+        None,
+    )
+    assert milestone["lead"]["id"] == TEST_ADMIN_USER_ID
+
+    checked = api("PATCH", f"{path}{milestone['id']}/", json={"done": True})["milestones"][0]
+    assert checked["done_at"] is not None
+    assert checked["lead"]["id"] == TEST_ADMIN_USER_ID  # left out: not changed
+
+    assert api("POST", path, expected=400, json={"title": "Devis"})["details"]["field"] == "due_on"
+    assert api("DELETE", f"{path}{milestone['id']}/")["milestones"] == []
+    assert api("DELETE", f"{path}{milestone['id']}/", expected=404)["code"] == "NOT_FOUND"
+
+
+def test_a_validation_asked_answered_closed(api, project):
+    path = f"projects/{project['id']}/validations/"
+    body = {"recap": "Le 12 avril ?", "due_on": "2099-04-01"}
+
+    (validation,) = api("POST", path, expected=201, json=body)["validations"]
+    assert (validation["recap"], validation["closed_at"], validation["answers"]) == (
+        "Le 12 avril ?",
+        None,
+        [],
+    )
+    assert api("POST", path, expected=409, json=body)["code"] == "PROJECT_VALIDATION_OPEN"
+    assert api("GET", "projects/?view=to_answer")["total"] == 1
+
+    answer = {"choice": "disagree", "comment": "Trop tôt."}
+    answered = api("PUT", f"{path}{validation['id']}/answer/", json=answer)["validations"][0]
+    assert [(a["user"]["id"], a["choice"], a["comment"]) for a in answered["answers"]] == [
+        (TEST_ADMIN_USER_ID, "disagree", "Trop tôt.")
+    ]
+    assert api("GET", "projects/counts/")["to_answer"] == 0
+
+    closing = f"{path}{validation['id']}/close/"
+    assert api("POST", closing, expected=400, json={})["details"]["field"] == "conclusion"
+    closed = api("POST", closing, json={"conclusion": "Reporté."})["validations"][0]
+    assert (closed["conclusion"], closed["closed_by"]["id"]) == ("Reporté.", TEST_ADMIN_USER_ID)
+    assert api("POST", f"projects/999999/validations/{validation['id']}/close/", expected=404)
+
+
+def test_a_validation_is_closed_by_the_lead(api, kind, db_session):
+    lead = UserFactory(db_session, name="Lead")
+    lead.admin_seen = True
+    db_session.flush()
+    body = {"title": "Autre", "kind_id": kind["id"], "lead_id": lead.id}
+    made = api("POST", "projects/", expected=201, json=body)
+    path = f"projects/{made['id']}/validations/"
+    (validation,) = api(
+        "POST", path, expected=201, json={"recap": "Ok ?", "due_on": "2099-01-01"}
+    )["validations"]
+
+    refused = api(
+        "POST", f"{path}{validation['id']}/close/", expected=403, json={"conclusion": "Non."}
+    )
+
+    assert refused["code"] == "PROJECT_NOT_LEAD"
+
+
+def test_a_task_made_for_a_project(api, project):
+    body = {"title": "Demander le devis", "project_id": project["id"]}
+    todo = api("POST", "todos/", expected=201, json=body)
+
+    assert {"kind": "project", "url": f"/admin/projets/?projet={project['id']}"} in todo["links"]
+    shown = api("GET", f"projects/{project['id']}/")
+    assert shown["tasks"] == [
+        {
+            "id": todo["id"],
+            "title": "Demander le devis",
+            "status": "unassigned",
+            "assignee": None,
+            "done_by": None,
+        }
+    ]
+    assert shown["log"][-1]["action"] == "task_added"
+    api("POST", "todos/", expected=404, json={"title": "x", "project_id": project["id"] + 1000})
+
+
+def test_the_statistics_of_a_year(api, project):
+    figures = api("GET", "projects/stats/")
+
+    assert figures["years"][0] == figures["year"]
+    assert figures["total"]["opened"] == 1
+    assert figures["kinds"][0]["kind"]["name"] == "Événement"
+    assert figures["kinds"][0]["opened"] == 1
+    error = api("GET", "projects/stats/?year=1999", expected=400)
+    assert error["details"]["field"] == "year"

@@ -104,6 +104,7 @@ _LINKS = {
     "discord_tasks": "Ouvrir les tâches Discord",
     "system": "Compléter le système",
     "moderation": "Voir le post de modération",
+    "project": "Voir le projet",
 }
 #: What Discord shows as a picture; any other address is a page it previews by itself.
 _PICTURES = (".gif", ".webp", ".png", ".jpg", ".jpeg")

@@ -53,6 +53,7 @@ export const LINKS: Record<Todo["links"][number]["kind"], string> = {
   discord_tasks: "Ouvrir les tâches Discord",
   system: "Compléter le système",
   moderation: "Voir le post de modération",
+  project: "Voir le projet",
 };
 
 /** Where the requests a template recognises come from. */

@@ -5,9 +5,9 @@ it here. The signature is the authentication: no OAuth, JWT, or session is
 involved. Read-only commands answer inline; mutating commands return a
 deferred ack and follow up from a background thread, and so does the button ending
 a campaign's pause. The buttons and forms of the admins' tasks and decisions answer inline,
-and so do « Ajouter à la todo » on a message and ``/decision``, which open a form, and the
-help centre's ``/aide`` and « Réponse », and the rules' « Détail » and the articles offered while
-``/avertir``'s ``article`` is typed, which only read.
+and so do « Ajouter à la todo » on a message, ``/decision`` and ``/projet``, which open a form,
+and the help centre's ``/aide`` and « Réponse », and the rules' « Détail » and the articles
+offered while ``/avertir``'s ``article`` is typed, which only read.
 """
 
 from flask import Blueprint, current_app, jsonify, request
@@ -15,6 +15,7 @@ from flask import Blueprint, current_app, jsonify, request
 from core.services.decision_interaction import DecisionInteractionService
 from core.services.discord_command import DiscordCommandService
 from core.services.help_interaction import HelpInteractionService
+from core.services.project_interaction import ProjectInteractionService
 from core.services.rules_interaction import RulesInteractionService
 from core.services.todo_interaction import TodoInteractionService
 
@@ -34,6 +35,7 @@ command_service = DiscordCommandService()
 inline_services = (
     TodoInteractionService(),
     DecisionInteractionService(),
+    ProjectInteractionService(),
     HelpInteractionService(),
     RulesInteractionService(),
 )

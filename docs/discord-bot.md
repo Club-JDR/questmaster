@@ -33,6 +33,7 @@ Dates use the `JJ/MM/AAAA HH:MM` format; durations use `3h` / `2h30` forms.
 | `/infractions <membre>` | List a member's infractions, newest first (mirrors the historical Mee6 `!infractions`); works in any channel | admins |
 | `/todo <titre> [date_limite]` | Add a task to the admins' [todo](admin.md#todo); `date_limite` is a day (`JJ/MM/AAAA`); works in any channel | admins |
 | `/decision` | Ask the admins to [decide by a vote](admin.md#decisions), through a form; works in any channel | admins |
+| `/projet` | Start an [admins' project](admin.md#projects), or bring in the post of the projects' forum it is run in | admins |
 | `/accueillir <membre> <tranche>` | Let a new member in: account, player role and [age bracket](admin.md#welcoming-a-member) (15-17, or 18 and over). **Nothing is posted**: whoever runs it writes the welcome themselves. A 15-17 also gets the « téléphone rouge » channel, which they are to be told in private. Run again, it changes the bracket; works in any channel | admins, holders of `member.welcome` |
 | `/role-mj [membre]` | Alone: ask for the [GM role](admin.md#giving-the-gm-role) for oneself, which is given at once, sent to the admins or refused, as the setting says. With a member: give it to them, whatever the setting. Refused without the player role; works in any channel | anyone; with a member, admins and holders of `gm_role.grant` |
 | **Ajouter à la todo** (a message's menu, **Applications**) | Make a task of a member's message, through a form; works in any channel. Discord shows it to everyone; only admins get the form (the server's **Integrations** settings can restrict it) | admins |
@@ -73,6 +74,12 @@ with it. A `custom_id` reads `todo:<action>:<task id>`. « Ajouter à la todo »
 form's id carries the message and the template found
 (`todo:add:<channel>:<message>:<template or 0>:<author>`), which Discord does not send again with the
 form; its text waits in the cache for 15 minutes, to be quoted in the task.
+
+`/projet` goes to `ProjectInteractionService` (`core/services/project_interaction.py`): in a post of the projects'
+forum it opens a form to bring that post in (`projet:import:<post id>`), anywhere else a form for a new project
+(`projet:new:0`); the type is a select menu, « Je le porte » a checkbox. The buttons of a validation's message
+(`projet:answer-<agree|disagree|no_opinion>:<validation id>`) record the admin's answer, keeping a comment given on
+the page, and redraw the message with the tally; a closed validation or ended project says so, to them alone.
 
 `/decision` and the buttons of its message go to `DecisionInteractionService`
 (`core/services/decision_interaction.py`) in the same way, with `decision:<action>:<decision id>`. Closing or

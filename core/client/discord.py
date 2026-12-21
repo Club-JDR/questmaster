@@ -312,21 +312,52 @@ class Discord:
             picture=picture,
         )
 
-    def create_forum_post(self, forum_id: str, name: str, message: dict) -> dict:
+    def create_forum_post(
+        self, forum_id: str, name: str, message: dict, applied_tags: list[str] | None = None
+    ) -> dict:
         """Open a post (a thread) in a forum channel, with its first message.
 
         Args:
             forum_id: The forum channel.
             name: The post's title (100 characters at most).
             message: Its first message: ``content``, ``embeds``, ``allowed_mentions``…
+            applied_tags: Ids of the forum's tags it carries, five at most.
 
         Returns:
             The thread's data: its ``id`` is the post's.
         """
+        body: dict = {"name": name, "message": message}
+        if applied_tags:
+            body["applied_tags"] = applied_tags
+        return self._request(endpoint=f"/channels/{forum_id}/threads", method="POST", json=body)
+
+    def modify_channel(self, channel_id: str, **fields) -> dict:
+        """Change a channel, a thread or a forum: its name, a post's tags, whether it is archived…
+
+        Args:
+            channel_id: The channel.
+            **fields: What changes, as Discord names it (``name``, ``applied_tags``,
+                ``archived``, a forum's ``available_tags``…).
+
+        Returns:
+            The channel as it now is.
+        """
+        return self._request(endpoint=f"/channels/{channel_id}", method="PATCH", json=fields)
+
+    def list_messages(self, channel_id: str, limit: int = 50) -> list[dict]:
+        """The last messages of a channel or a thread.
+
+        Args:
+            channel_id: The channel.
+            limit: How many, 100 at most.
+
+        Returns:
+            The messages, the latest first.
+        """
         return self._request(
-            endpoint=f"/channels/{forum_id}/threads",
-            method="POST",
-            json={"name": name, "message": message},
+            endpoint=f"/channels/{channel_id}/messages",
+            method="GET",
+            params={"limit": limit},
         )
 
     def add_own_reaction(self, msg_id: str, channel_id: str, emoji: str) -> dict:

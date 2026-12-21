@@ -68,6 +68,11 @@ These modules are imported by their path (`from core.services.rate_limit import 
 | `redirect_hits` | `RedirectHitService` | Counts each served redirection in Redis (`record`, best effort) and adds the counts to `Redirect.hits` (`flush`, scheduler) |
 | `saved_search` | `SavedSearchService` | A member's named, ordered searches of the games list (stored on the user) |
 | `scheduler_heartbeat` | `SchedulerHeartbeatService` | The scheduler's heartbeat in Redis: each outbox drain `beat()`s, the API reads `health()` (`/health/scheduler/`: `ok`, `stale` after 2 minutes, `missing`, `error`) |
+| `project_milestone` | `ProjectMilestoneService` | The milestones of an open project: add, change, check, remove |
+| `project_reminder` | `ProjectReminderService` | The projects' daily reminders at the hour set: milestones near or past their day, validations due the next day, idle posts (reads each post's last messages) |
+| `project_stats` | `ProjectStatsService` | The projects' figures of a calendar year, in all and per type: opened, finished, abandoned, median duration, milestones met |
+| `project_validation` | `ProjectValidationService` | A project's validation: ask, answer (from QM or the post's buttons), close with a conclusion |
+| `project` | `ProjectService` | The admins' projects and their types: create (or bring in a forum post), change, end, reopen, follow; the post and its tags follow through the outbox (`project_discord`) |
 | `decision` | `DecisionService` | The admins' votes: ask, vote, close or cancel (their author), close those whose end has come (`close_due`) or that every admin voted on (`close_complete`), list |
 | `help` | `HelpService` | The help centre: read, search (for `/aide/`, the quick search and `/aide`), unanswered searches and « helped » counts (rate-limited), the FAQ's articles (write, order, delete), the search settings; the FAQ channel's sync is queued in the outbox |
 | `help_guide` | `HelpGuideService` | The guide's files (`qm/help/`): check them, copy them to the table (`flask sync-help-guide`) |
@@ -80,6 +85,7 @@ These modules are imported by their path (`from core.services.rate_limit import 
 | `help_rules` | — | `index_rules`: the published rules' articles copied to the help centre at each publication, searched with the rest |
 | `post_template` | `PostTemplateService` | The site's article templates: edit, fill for a month, draft the monthly news |
 | `post_announcement` | `PostAnnouncementService` | An article's announcement on Discord: its channel, and those now due |
+| `project_interaction` | `ProjectInteractionService` | `/projet` and its forms (a new project, or the forum post it is run in), admin role checked, answered inline |
 | `decision_interaction` | `DecisionInteractionService` | `/decision`, its form and its message's buttons (admin role checked on each), answered inline |
 | `interaction_actor` | — | Who clicks or sends a form on Discord: their admin role, their account |
 | `todo` | `TodoService` | The admins' tasks: create, change, take, hand back, finish, reopen, comment, subtasks, each logged and mirrored on Discord through the outbox; the reports and alerts made tasks (`report`, `add_report`, `add_alert`), the reply to a member's message, the game system a task asked for (`system_created`); daily reminders (`remind_due`), retention (`prune`) |
