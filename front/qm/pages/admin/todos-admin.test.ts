@@ -358,6 +358,7 @@ describe("the admins' todo", () => {
     expect(apiSend).toHaveBeenCalledWith("post", "/todos/{todoId}/gm-role/", { todoId: 7 });
     expect(wrapper.text()).toContain("Bob reçoit le rôle MJ");
     expect(logText(entry("gm_role_given"))).toBe("a donné le rôle MJ");
+    expect(logText(entry("moderation_post"))).toBe("a ouvert un post de modération");
   });
 
   it("unfolds the task a Discord message links to, shown apart when not listed", async () => {

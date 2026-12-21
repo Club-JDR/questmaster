@@ -65,6 +65,10 @@ def _code(error):
     return error.value.code
 
 
+def _labels(row):
+    return [button["label"] for button in row["components"]]
+
+
 class TestCreate:
     def test_a_task_with_its_subtasks_taken_at_once(self, service, ada):
         todo = service.create(
@@ -648,7 +652,8 @@ class TestTemplates:
 
     def test_no_sanction_button_without_an_account(self, service, sanction, ada):
         todo = service.report(TodoReport("Signalement", "x", ada, "77"))
-        assert (task_button(todo), len(todo_message(todo)["components"])) == (None, 1)
+        rows = todo_message(todo)["components"]
+        assert (task_button(todo), _labels(rows[1])) == (None, ["Ouvrir un post de modération"])
 
     def test_the_button_stays_out_when_the_template_did_not_fit(self, service, system, ada):
         draft = TodoDraft("x", steps=("Autre chose",), template_id=system.id)
@@ -690,7 +695,8 @@ class TestTemplates:
         assert [step.done for step in todo.steps] == [False, True]
         assert todo.links[-1] == {"kind": "system", "url": f"/admin/systems/{system.id}/edit"}
         assert _actions(todo) == ["created", "system_created", "step_checked"]
-        assert (asked_system(todo), len(todo_message(todo)["components"])) == (None, 1)
+        rows = todo_message(todo)["components"]
+        assert (asked_system(todo), _labels(rows[1])) == (None, ["Ouvrir un post de modération"])
         with pytest.raises(TodoStateError) as error:
             service.system_created(todo.id, ada, system.id)
         assert _code(error) == "TODO_NO_SYSTEM"
@@ -726,3 +732,77 @@ class TestPrune:
             service.finish(service.create(TodoDraft("x"), ada).id, ada).done_at = old
             service.prune()
         assert [row.count for row in db_session.query(TodoRecap)] == [2]
+
+
+class TestModerationPost:
+    FORUM = "900000000000000050"
+
+    @pytest.fixture
+    def forum(self, service, mock_discord):
+        """A moderation forum configured, its posts numbered from ``post-1``."""
+        posted = iter(range(1, 100))
+        mock_discord.create_forum_post.side_effect = lambda *args: {"id": f"post-{next(posted)}"}
+        values = {
+            "ADMIN_CHANNEL_ID": ADMIN_CHANNEL,
+            "DISCORD_GUILD_ID": "900000000000000099",
+            "MODERATION_FORUM_ID": self.FORUM,
+            "MODERATION_POST_PREFIX": "[Modo]",
+        }
+        with patch("core.services.setting.SettingsService.get", lambda self, key: values.get(key)):
+            yield mock_discord.create_forum_post
+
+    def test_a_message_opens_a_post_naming_its_author(self, service, forum, ada):
+        origin = TodoOrigin("20", "900000000000000041", "Loup", "Tu es nul", author_id="66")
+        todo = service.create(TodoDraft("Insulte", origin=origin), ada)
+
+        service.open_moderation_post(todo.id, ada)
+        service.outbox.drain()
+
+        ((forum_id, name, message),) = [call.args for call in forum.call_args_list]
+        assert (forum_id, name) == (self.FORUM, "[Modo] Loup")
+        assert "**Personne concernée :** Loup · <@66> · ID `66`" in message["content"]
+        assert f"tache={todo.id}" in message["content"]
+        assert "> Tu es nul" in message["content"]
+        assert message["allowed_mentions"] == {"parse": []}
+        assert _actions(todo)[-1] == "moderation_post"
+        url = "https://discord.com/channels/900000000000000099/post-1"
+        assert {"kind": "moderation", "url": url} in todo.links
+        description = todo_message(todo)["embeds"][0]["description"]
+        assert f"[Voir le post de modération]({url})" in description
+
+    def test_a_report_names_the_person_reported(self, service, forum, ada, db_session):
+        bob = UserFactory(db_session, name="Bob").id
+        todo = service.report(TodoReport("Signalement", "Propos", ada, bob))
+
+        service.open_moderation_post(todo.id, ada)
+        profile = {"name": "Bob", "avatar": "/a"}
+        with patch("core.models.user.get_user_profile", return_value=profile):
+            service.outbox.drain()
+
+        (_, name, message) = forum.call_args.args
+        assert name == "[Modo] Bob"
+        assert f"<@{bob}> · ID `{bob}`" in message["content"]
+
+    def test_once_only_and_on_a_member_s_task_only(self, service, forum, ada):
+        todo = service.report(TodoReport("Signalement", "x", ada))
+        manual = service.create(TodoDraft("Ranger"), ada)
+
+        service.open_moderation_post(todo.id, ada)
+        with pytest.raises(TodoStateError) as again:
+            service.open_moderation_post(todo.id, ada)
+        with pytest.raises(TodoStateError) as other:
+            service.open_moderation_post(manual.id, ada)
+        assert (_code(again), _code(other)) == ("TODO_NO_MODERATION", "TODO_NO_MODERATION")
+        service.outbox.drain()
+        service.outbox.drain()
+        assert forum.call_count == 1
+        assert forum.call_args.args[1] == "[Modo] Signalement"
+
+    def test_refused_without_a_forum_and_once_finished(self, service, ada):
+        todo = service.report(TodoReport("Signalement", "x", ada))
+        with pytest.raises(TodoStateError) as no_forum:
+            service.open_moderation_post(todo.id, ada)
+        service.finish(todo.id, ada, TodoEnding(force=True))
+        with pytest.raises(TodoStateError) as done:
+            service.open_moderation_post(todo.id, ada)
+        assert (_code(no_forum), _code(done)) == ("TODO_NO_FORUM", "TODO_DONE")

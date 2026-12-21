@@ -14429,7 +14429,7 @@ export interface components {
             id: number;
             user: components["schemas"]["PublicUser"] | null;
             /** @enum {string} */
-            action: "created" | "reported" | "alerted" | "departed" | "returned" | "edited" | "taken" | "released" | "finished" | "reopened" | "commented" | "step_added" | "step_removed" | "step_checked" | "step_unchecked" | "due_set" | "due_removed" | "reminded" | "replied" | "reply_failed" | "system_created" | "gm_role_given";
+            action: "created" | "reported" | "alerted" | "departed" | "returned" | "edited" | "taken" | "released" | "finished" | "reopened" | "commented" | "step_added" | "step_removed" | "step_checked" | "step_unchecked" | "due_set" | "due_removed" | "reminded" | "replied" | "reply_failed" | "system_created" | "gm_role_given" | "moderation_post";
             detail: string | null;
             /** Format: date-time */
             created_at: string;
@@ -14490,7 +14490,7 @@ export interface components {
             source: "manual" | "message" | "report" | "system" | "departure" | "age" | "age_request" | "gm_role" | "news";
             links: {
                 /** @enum {string} */
-                kind: "game" | "channel" | "member" | "member_games" | "member_page" | "thanks" | "message" | "discord_tasks" | "system";
+                kind: "game" | "channel" | "member" | "member_games" | "member_page" | "thanks" | "message" | "discord_tasks" | "system" | "moderation";
                 url: string;
             }[];
             origin_author: string | null;

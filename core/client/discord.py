@@ -312,6 +312,23 @@ class Discord:
             picture=picture,
         )
 
+    def create_forum_post(self, forum_id: str, name: str, message: dict) -> dict:
+        """Open a post (a thread) in a forum channel, with its first message.
+
+        Args:
+            forum_id: The forum channel.
+            name: The post's title (100 characters at most).
+            message: Its first message: ``content``, ``embeds``, ``allowed_mentions``…
+
+        Returns:
+            The thread's data: its ``id`` is the post's.
+        """
+        return self._request(
+            endpoint=f"/channels/{forum_id}/threads",
+            method="POST",
+            json={"name": name, "message": message},
+        )
+
     def add_own_reaction(self, msg_id: str, channel_id: str, emoji: str) -> dict:
         """React to a message, as the bot (nothing changes if it already did).
 

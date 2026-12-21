@@ -492,6 +492,22 @@ class DiscordService:
             picture=picture,
         )
 
+    def create_forum_post(self, forum_id: str, name: str, message: dict) -> dict:
+        """Open a post in a forum channel, with its first message.
+
+        Args:
+            forum_id: The forum channel.
+            name: The post's title (100 characters at most).
+            message: Its first message: ``content``, ``embeds``, ``allowed_mentions``…
+
+        Returns:
+            The thread's data: its ``id`` is the post's.
+
+        Raises:
+            DiscordAPIError: If the API request fails.
+        """
+        return self.bot.create_forum_post(forum_id, name, message)
+
     def set_own_reaction(self, message_id: str, channel_id: str, emoji: str, on: bool) -> None:
         """Put the bot's reaction on a message, or take it back.
 

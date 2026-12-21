@@ -247,7 +247,7 @@ class TestAddFromAMessage:
         todo = todos.by_message(MEMBER_MESSAGE["id"])
         assert "Tâche créée" in _refusal(answer)
         assert (todo.title, todo.source, todo.assignee_id) == ("Renommer", "message", ada)
-        assert todo.origin_author == "Loup : MJ"
+        assert (todo.origin_author, todo.origin_author_id) == ("Loup : MJ", "6")
         assert todo.body == "Salut @Inès :wave:\nOn peut renommer le salon ?"
         assert (todo.due_on.isoformat(), [s.label for s in todo.steps]) == (
             "2030-12-24",
@@ -343,3 +343,40 @@ def test_give_the_gm_role_from_the_message(service, todos, ada, db_session):
     assert todo.done_by_id == ada
     task = db_session.query(DiscordTask).filter_by(task_type="give_gm_role").one()
     assert task.payload == {"user_id": bob.id}
+
+
+def _moderation_button(answer):
+    rows = answer["data"]["components"]
+    return [
+        b
+        for row in rows
+        for b in row["components"]
+        if b.get("custom_id", "").startswith("todo:moderation:")
+    ]
+
+
+def test_open_a_moderation_post_from_the_message(service, todos, ada, db_session):
+    origin = TodoOrigin("900000000000000020", "900000000000000021", "Loup", "Grr", author_id="6")
+    todo = todos.create(TodoDraft("Insulte", origin=origin), ada)
+
+    answer = service.handle(_payload(CLICK, "moderation", todo.id, ada))
+
+    assert answer["type"] == UPDATE
+    assert _moderation_button(answer) == []
+    assert [entry.action for entry in todo.logs][-1] == "moderation_post"
+    task = db_session.query(DiscordTask).filter_by(task_type="open_moderation_post").one()
+    assert task.payload == {"todo_id": todo.id}
+    again = service.handle(_payload(CLICK, "moderation", todo.id, ada))
+    assert "déjà demandé" in _refusal(again)
+
+
+def test_no_moderation_post_without_a_forum(todos, ada):
+    origin = TodoOrigin("900000000000000020", "900000000000000021", "Loup", "Grr", author_id="6")
+    todo = todos.create(TodoDraft("Insulte", origin=origin), ada)
+    settings = {"DISCORD_ADMIN_ROLE_ID": ADMIN_ROLE}
+    with patch("core.services.setting.SettingsService.get", side_effect=settings.get):
+        answer = TodoInteractionService(todo_service=todos).handle(
+            _payload(CLICK, "moderation", todo.id, ada)
+        )
+    assert "Aucun forum de modération" in _refusal(answer)
+    assert all(entry.action != "moderation_post" for entry in todo.logs)

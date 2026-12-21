@@ -78,6 +78,7 @@ const OVERRIDE_ERRORS: Record<string, string> = {
   ADMIN_CHANNEL_ID: "L'ID du salon admin ne doit contenir que des chiffres.",
   DECISIONS_CHANNEL_ID: "L'ID du salon des décisions ne doit contenir que des chiffres.",
   NEWS_CHANNEL_ID: "L'ID du salon des actualités ne doit contenir que des chiffres.",
+  MODERATION_FORUM_ID: "L'ID du forum de modération ne doit contenir que des chiffres.",
   DISCORD_INVITE: "L'invitation Discord doit être un code (PQtFvW9JGE) ou un lien (https://discord.gg/PQtFvW9JGE).",
 };
 

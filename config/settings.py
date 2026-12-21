@@ -106,6 +106,10 @@ class Settings:
     # The FAQ channel, kept by the bot from the help centre (not shown on Discord when unset).
     HELP_FAQ_CHANNEL_ID = os.environ.get("HELP_FAQ_CHANNEL_ID")
     RULES_CHANNEL_ID = os.environ.get("RULES_CHANNEL_ID")
+    # The admins' moderation forum: a task about a member opens a post there (refused when
+    # unset); a post's title is the prefix, then the member's name.
+    MODERATION_FORUM_ID = os.environ.get("MODERATION_FORUM_ID")
+    MODERATION_POST_PREFIX = os.environ.get("MODERATION_POST_PREFIX") or "Modération :"
     # The GMs' rules, linked in the answers of /role-mj (no link when unset).
     GM_RULES_URL = os.environ.get("GM_RULES_URL")
     SQLALCHEMY_DATABASE_URI = f"""postgresql+psycopg://{os.environ.get("POSTGRES_USER")}:{os.environ.get("POSTGRES_PASSWORD")}@{os.environ.get("POSTGRES_HOST")}:5432/{os.environ.get("POSTGRES_DB")}"""

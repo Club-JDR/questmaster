@@ -166,6 +166,16 @@ OVERRIDABLE_SETTINGS: list[dict[str, str]] = [
         "group": _GROUP_CHANNELS,
     },
     {
+        "key": "MODERATION_FORUM_ID",
+        "label": "ID du forum de modération (un post par personne à modérer)",
+        "group": _GROUP_CHANNELS,
+    },
+    {
+        "key": "MODERATION_POST_PREFIX",
+        "label": "Début du titre des posts de modération (suivi du nom de la personne)",
+        "group": _GROUP_CHANNELS,
+    },
+    {
         "key": DISCORD_INVITE_KEY,
         "label": "Invitation Discord (code ou lien)",
         "group": _GROUP_SITE,
