@@ -206,11 +206,13 @@ const categories = computed(() => [
           </p>
         </div>
         <label class="flex items-center gap-2 cursor-pointer">
-          <input v-model="form.published" type="checkbox" class="checkbox checkbox-sm" /> Publiée (lue par tout le monde)
+          <input v-model="form.published" type="checkbox" class="checkbox checkbox-sm" />
+          {{ form.audience === "admin" ? "Publiée (lue par les admins seulement)" : "Publiée (lue par tout le monde)" }}
         </label>
-        <label class="flex items-center gap-2 cursor-pointer">
+        <label v-if="form.audience !== 'admin'" class="flex items-center gap-2 cursor-pointer">
           <input v-model="form.discord" type="checkbox" class="checkbox checkbox-sm" /> Dans le salon Discord de la FAQ
         </label>
+        <p v-else :class="HINT">Le guide des admins n'est jamais dans le salon Discord de la FAQ.</p>
       </template>
 
       <div class="flex flex-col gap-1">

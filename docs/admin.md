@@ -727,15 +727,19 @@ searched together (`HelpService`):
 
 - **The FAQ** (club life, rules of conduct), written by the admins in **Aide** (`/admin/aide/`): question, short
   answer, detail (Markdown; a channel written `<#id|Label>` is a link « Label » on the
-pages and the channel itself on Discord; a command written `` `/name` `` links to its help, with a tooltip), category, audience (everyone, player, GM: it sorts and
-  labels, it hides nothing), other wordings, the page where it is done, related articles, draft or published, and
+pages and the channel itself on Discord; a command written `` `/name` `` links to its help, with a tooltip), category, audience (everyone, player, GM, admin), other wordings, the page where it is done, related articles, draft or published, and
   whether it goes to the FAQ channel. The order of the list is the channel's.
 - **The user guide** (how QuestMaster works) is `qm/help/*.md` in the repository, copied to the same table at each
   start of `back` (`flask sync-help-guide`; `--check` only reads). Its text is read-only here: an admin adds other
   wordings and puts an article forward, and a deploy keeps them.
 - **The rules' articles** (see [Rules](#rules)) are copied at each publication of a version, read-only here like the
-  guide's. They come up in searches only (not on the help centre's home page), and lead to the article on
+  guide's, at `reglement-<id>` and `reglement-mj-<id>` (addresses an FAQ article or a guide file may not take). They come up in searches only (not on the help centre's home page), and lead to the article on
   `/reglement/`; on Discord, `/aide` answers with the full text and a link to it.
+
+**Aide** (`/admin/aide/`) shows one source per tab (`?source=`): the FAQ, the guide, the rules. FAQ articles ticked
+are published, unpublished, put forward or not at once (`POST /api/v1/help-articles/bulk/`, one Discord sync). The rules' articles
+are there because the search finds them (`/aide/`, `/aide` on Discord): only their search settings change here, their
+text in **Règlement**.
 
 **Recherche** (`/admin/aide/recherche/`): the club's synonyms (one group per line, comma-separated: « MJ, meneur,
 maître du jeu »), a box to try a question, and the searches that found nothing (without who asked; a search is kept
@@ -748,6 +752,19 @@ the messages in place; their links don't move, so the contents stay valid. A mes
 again. Changing the channel posts everything in the new one and deletes the old messages.
 
 On Discord, `/aide <question>` answers with the best article and three more, seen by the asker only.
+
+**Three guides.** `/aide/` lists one guide at a time, by category (`?guide=`): the **FAQ** (audiences everyone and
+player), the **Guide des MJ** (GM) and the **Guide des admins** (admin); the search covers all three. The audience
+sorts and labels, except `admin`: the admins' guide is read and found by the admins alone, checked by the API
+(index, put forward, article (404), related, search, the header's quick search) and by `/aide` on Discord (from the
+asker's roles). An admin here is the Discord admin role, or anyone holding a capability that opens an admin page
+(`member.welcome` alone does not). It never goes to the FAQ channel nor to the public site. A guide file of
+`qm/help/` can be `audience: admin` too.
+
+**Commandes Discord** (`/aide/commandes-discord/`) shows each reader the commands of their role: players and
+visitors the players', GMs the GMs' too, the staff all. `/role-mj` is with the players' commands when members may
+ask for or take the GM role, its `membre` form with the admins'. It hides nothing that matters: Discord and the bot
+still check.
 
 ## Rules
 

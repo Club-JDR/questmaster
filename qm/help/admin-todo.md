@@ -1,0 +1,26 @@
+---
+title: Comment fonctionne la todo des admins ?
+summary: Les tâches des admins sont sur **À faire** (`/admin/todo/`) et dans le salon des admins sur Discord, avec des boutons pour les prendre, les terminer ou les commenter. On en crée avec `/todo`, depuis le menu d'un message ou sur la page.
+category: Tâches des admins
+audience: admin
+link: /admin/todo/
+order: 10
+wordings:
+  - tâche admin
+  - prendre une tâche
+  - ajouter à la todo
+  - modèle de tâche
+  - rappel de tâche
+related:
+  - admin-tableau-de-bord
+  - admin-moderation
+---
+**Créer :** sur la page, avec `/todo titre: …` sur Discord, ou depuis le message d'un membre : clic droit (appui long sur téléphone) › **Applications** › **Ajouter à la todo**. Le message est cité dans la tâche. QuestMaster en crée aussi : signalements, envois Discord en échec, départ du serveur d'un·e MJ ou d'un·e joueur·euse d'une partie ouverte, demande du rôle MJ.
+
+**Agir :** prenez la tâche, cochez les sous-tâches, commentez, terminez. Sur la page seulement : la rendre, la reprendre à quelqu'un, la modifier, la rouvrir. Le bot met 👀 sur le message du membre quand quelqu'un prend la tâche ; en la terminant, il propose de lui répondre (« Ma réponse » règle votre message ou votre GIF habituel).
+
+**Modèles** (`/admin/todo/modeles/`) : des mots-clés reconnus dans une demande ajoutent ses sous-tâches et parfois un bouton (créer le système demandé, ouvrir la fiche de modération).
+
+**Rappels**, vers 10 h : deux jours avant la date limite, puis le lendemain si elle est passée ; sans date, après 7 jours sans changement. Le message remonte en bas du salon et mentionne la personne qui a la tâche, sinon le rôle admin.
+
+Ne supprimez pas un message de tâche sur Discord : terminez la tâche. Les tâches terminées sont gardées 12 mois.

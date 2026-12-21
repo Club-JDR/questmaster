@@ -1,4 +1,8 @@
-"""The help centre: read and searched by anyone (``/help/``), kept by ``help.manage``."""
+"""The help centre: read and searched by anyone (``/help/``), kept by ``help.manage``.
+
+The admins' guide (audience ``admin``) is read and found by the admins alone: the caller's live
+roles decide (``HelpService.user_reads_admin_guide``).
+"""
 
 from flask import Blueprint, g, jsonify, request
 
@@ -9,9 +13,15 @@ from core.services.setting import SettingsService
 from core.utils.command_links import link_commands
 from core.utils.discord_channels import link_channels
 from core.web.markdown import render_markdown
-from qm.api.auth import api_login_optional, api_permission_required, not_while_viewing_as
+from qm.api.auth import (
+    api_login_optional,
+    api_permission_required,
+    load_current_user,
+    not_while_viewing_as,
+)
 from qm.api.schemas import (
     help_article_schema,
+    help_bulk_schema,
     help_feedback_schema,
     help_order_schema,
     help_settings_schema,
@@ -48,6 +58,11 @@ def markdown_html(text: str, base_url: str = "") -> str:
     return link_commands(rendered, _command_names(), base_url)
 
 
+def _with_admin() -> bool:
+    """Whether the caller reads the admins' guide (a visitor does not)."""
+    return HelpService.user_reads_admin_guide(load_current_user() if g.current_user else None)
+
+
 def _summary_json(article: HelpArticle) -> dict:
     """An article in a list (the ``HelpArticleSummary`` schema)."""
     return {
@@ -73,15 +88,21 @@ def _admin_json(article: HelpArticle) -> dict:
 @help_bp.route("/help/", methods=["GET"])
 @api_login_optional
 def help_index():
-    """The help centre: every published article, and those put forward.
+    """The help centre: every published article the caller may read, and those put forward.
+
+    With how members get the GM role, for the Discord commands page (``/role-mj``).
 
     Returns:
         JSON ``HelpIndex``.
     """
+    with_admin = _with_admin()
     return jsonify(
         {
-            "articles": [_summary_json(a) for a in help_service.list_published()],
-            "featured": [a.slug for a in help_service.featured()],
+            "articles": [
+                _summary_json(a) for a in help_service.list_published(with_admin=with_admin)
+            ],
+            "featured": [a.slug for a in help_service.featured(with_admin=with_admin)],
+            "gm_role_mode": SettingsService().get_gm_role_mode(),
         }
     )
 
@@ -100,7 +121,7 @@ def help_search():
         JSON array of ``HelpSearchHit``.
     """
     question = request.args.get("q", "")
-    hits = help_service.search(question)
+    hits = help_service.search(question, with_admin=_with_admin())
     if not hits and request.args.get("record") == "1":
         help_service.record_unanswered(question, address=request.remote_addr)
     return jsonify([_hit_json(hit) for hit in hits])
@@ -118,15 +139,17 @@ def help_article(slug):
         JSON ``HelpArticle``.
 
     Raises:
-        NotFoundError: If there is none, or it is a draft.
+        NotFoundError: If there is none, it is a draft, or of the admins' guide for another.
     """
-    article = help_service.get_published(slug)
+    with_admin = _with_admin()
+    article = help_service.get_published(slug, with_admin=with_admin)
+    related = help_service.related(article, with_admin=with_admin)
     return jsonify(
         {
             **_summary_json(article),
             "body_html": markdown_html(article.body_md),
             "updated_at": article.updated_at.isoformat(),
-            "related": [_summary_json(a) for a in help_service.related(article)],
+            "related": [_summary_json(a) for a in related],
         }
     )
 
@@ -147,7 +170,9 @@ def help_feedback(slug):
         RateLimitedError: If the client answered too often.
     """
     data = load_json_body(help_feedback_schema)
-    help_service.give_feedback(slug, data["helpful"], request.remote_addr)
+    help_service.give_feedback(
+        slug, data["helpful"], request.remote_addr, with_admin=_with_admin()
+    )
     return "", 204
 
 
@@ -192,6 +217,23 @@ def reorder_help_articles():
     """
     data = load_json_body(help_order_schema)
     return jsonify([_admin_json(a) for a in help_service.reorder(data["ids"])])
+
+
+@help_bp.route("/help-articles/bulk/", methods=["POST"])
+@api_permission_required(HELP_MANAGE)
+@not_while_viewing_as
+def bulk_update_help_articles():
+    """Publish or not, put forward or not, several FAQ articles at once.
+
+    Returns:
+        JSON array of ``HelpArticleAdmin``, FAQ first, by position.
+
+    Raises:
+        ValidationError: If an id is not an FAQ article's, or nothing changes.
+    """
+    data = load_json_body(help_bulk_schema)
+    ids = data.pop("ids")
+    return jsonify([_admin_json(a) for a in help_service.update_many(ids, data)])
 
 
 @help_bp.route("/help-articles/<int:article_id>/", methods=["GET"])
@@ -289,7 +331,7 @@ def try_help_search():
     Returns:
         JSON array of ``HelpTryHit``.
     """
-    hits = help_service.search(request.args.get("q", ""), published_only=False)
+    hits = help_service.search(request.args.get("q", ""), published_only=False, with_admin=True)
     return jsonify(
         [
             {**_hit_json(hit), "id": hit.article.id, "published": hit.article.published}

@@ -57,3 +57,28 @@ for (const theme of ["light", "dark"] as const) {
     }
   });
 }
+
+test("a visitor reads the FAQ and the GMs' guide, never the admins'", async ({ page }) => {
+  await page.goto("/aide/");
+  const guides = page.getByRole("navigation", { name: "Guides" });
+  await expect(guides.getByRole("link")).toHaveText(["FAQ", "Guide des MJ"]);
+  await guides.getByRole("link", { name: "Guide des MJ" }).click();
+  await expect(page).toHaveURL("/aide/?guide=mj");
+  await expect(page.getByRole("link", { name: "Comment ajouter ou retirer un·e joueur·euse ?" })).toBeVisible();
+  await page.goto("/aide/admin-todo/");
+  await expect(page.getByRole("heading", { level: 1, name: "Comment fonctionne la todo des admins ?" })).toHaveCount(0);
+});
+
+test.describe("as an admin", () => {
+  test.use({ asAdmin: true });
+
+  test("the admins' guide is a tab of its own, in the dark theme", async ({ page }) => {
+    await useTheme(page, "dark");
+    await page.goto("/aide/");
+    await page.getByRole("navigation", { name: "Guides" }).getByRole("link", { name: "Guide des admins" }).click();
+    await expect(page).toHaveURL("/aide/?guide=admin");
+    await page.getByRole("link", { name: "Comment fonctionne la todo des admins ?" }).click();
+    await expect(page.getByRole("link", { name: "Guide des admins" })).toBeVisible();
+    await expectAccessible(page);
+  });
+});

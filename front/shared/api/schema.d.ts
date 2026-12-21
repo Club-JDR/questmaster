@@ -9731,7 +9731,7 @@ export interface paths {
         };
         /**
          * The help centre
-         * @description Public. Every published article (the FAQ's drafts left out), and those put forward.
+         * @description Public. Every published article (the FAQ's drafts left out, the admins' guide for an admin only), those put forward, and how members get the GM role.
          */
         get: {
             parameters: {
@@ -9770,7 +9770,7 @@ export interface paths {
         };
         /**
          * Search the help centre
-         * @description Public. French full text on the texts without accents, any word matching, the title and other wordings weighing most, the club's synonyms added. Under 2 characters, nothing. With `record=1` (the help centre's search, once typing stopped), a question nothing answers is kept for the admins, without who asked it.
+         * @description Public. French full text on the texts without accents, any word matching, the title and other wordings weighing most, the club's synonyms added. Under 2 characters, nothing. With `record=1` (the help centre's search, once typing stopped), a question nothing answers is kept for the admins, without who asked it. The admins' guide is found by an admin only.
          */
         get: {
             parameters: {
@@ -9812,7 +9812,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** A published article of the help centre */
+        /**
+         * A published article of the help centre
+         * @description Public; an article of the admins' guide is not found (404) but by an admin.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -10001,6 +10004,55 @@ export interface paths {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/help-articles/bulk/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change several FAQ articles at once (`help.manage`)
+         * @description Publish or unpublish, put forward or not, the FAQ articles named (else 400, as without a change). The Discord channel follows when it shows one of them.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        ids: number[];
+                        published?: boolean;
+                        featured?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Every article, FAQ first, by position */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HelpArticleAdmin"][];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -14500,7 +14552,7 @@ export interface components {
             enabled: boolean;
         };
         /**
-         * @description An article of the help centre in a list. `source`: `faq` (written by the admins), `guide` (QuestMaster's user guide) or `rules` (an article of the published rules, `link_path` leading to it). The audience sorts and labels, it hides nothing.
+         * @description An article of the help centre in a list. `source`: `faq` (written by the admins), `guide` (QuestMaster's user guide) or `rules` (an article of the published rules, `link_path` leading to it). The audience sorts and labels; `admin` (the admins' guide) is read and found by the admins alone (the Discord admin role, or a capability opening an admin page).
          * @example {
          *       "slug": "s-inscrire-a-une-partie",
          *       "source": "guide",
@@ -14521,7 +14573,7 @@ export interface components {
             summary_html: string;
             category: string;
             /** @enum {string} */
-            audience: "all" | "player" | "gm";
+            audience: "all" | "player" | "gm" | "admin";
             /** @description The QuestMaster page where it is done */
             link_path: string | null;
         };
@@ -14530,14 +14582,20 @@ export interface components {
          *       "articles": [],
          *       "featured": [
          *         "s-inscrire-a-une-partie"
-         *       ]
+         *       ],
+         *       "gm_role_mode": "given"
          *     }
          */
         HelpIndex: {
-            /** @description Every published article, FAQ first, by position */
+            /** @description Every published article the caller may read, FAQ first, by position */
             articles: components["schemas"]["HelpArticleSummary"][];
             /** @description Slugs of the articles put forward when nothing is typed */
             featured: string[];
+            /**
+             * @description How members get the GM role: given by the staff only, on request, or by themselves (where the Discord commands page lists `/role-mj`)
+             * @enum {string}
+             */
+            gm_role_mode: "given" | "request" | "self_service";
         };
         /**
          * @example {
@@ -14633,7 +14691,7 @@ export interface components {
             body_md: string;
             category: string;
             /** @enum {string} */
-            audience: "all" | "player" | "gm";
+            audience: "all" | "player" | "gm" | "admin";
             link_path: string | null;
             related: string[];
             /** @description Other wordings of the question (a guide article's come from its file) */
@@ -14669,7 +14727,7 @@ export interface components {
             body_md?: string | null;
             category?: string;
             /** @enum {string} */
-            audience?: "all" | "player" | "gm";
+            audience?: "all" | "player" | "gm" | "admin";
             link_path?: string | null;
             related?: string[];
             wordings?: string[];

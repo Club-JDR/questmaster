@@ -1,13 +1,13 @@
 """The help centre on Discord: ``/aide <question>``, and « Réponse » in the FAQ channel.
 
 Answered inline, in a message only the asker sees: both only read the articles. A question
-without an answer is kept for the admins, without who asked it.
+without an answer is kept for the admins, without who asked it. The admins' guide answers the
+admins alone, as the roles the interaction gives say.
 """
 
 import logging
 
 from config.constants import HELP_SEARCH_MIN_LENGTH, QUICK_SEARCH_HELP
-from core.exceptions import NotFoundError
 from core.services.help import HelpService
 from core.utils.discord_interaction import APPLICATION_COMMAND, MESSAGE_COMPONENT, private_answer
 from core.utils.help_message import HELP_PREFIX, answer_embed, help_url, search_answer
@@ -60,16 +60,27 @@ class HelpInteractionService:
         """
         if payload.get("type") == APPLICATION_COMMAND:
             return self._ask(payload)
-        return self._answer(payload["data"]["custom_id"])
+        return self._answer(payload)
 
-    def _answer(self, custom_id: str) -> dict:
+    @staticmethod
+    def _asker(payload: dict) -> tuple[str | None, list[str]]:
+        """Who sent the interaction, and their roles on the server (none in a private message)."""
+        member = payload.get("member") or {}
+        user = (member.get("user") or payload.get("user") or {}).get("id")
+        return (str(user) if user else None), [str(r) for r in member.get("roles") or []]
+
+    def _with_admin(self, payload: dict) -> bool:
+        """Whether the asker reads the admins' guide."""
+        user_id, roles = self._asker(payload)
+        return bool(user_id) and self.help.member_reads_admin_guide(user_id, roles)
+
+    def _answer(self, payload: dict) -> dict:
         """The detail behind a « Réponse » button."""
-        raw = custom_id.split(":", 1)[1]
-        try:
-            article = self.help.get(int(raw))
-        except NotFoundError, ValueError:
+        raw = payload["data"]["custom_id"].split(":", 1)[1]
+        if not raw.isdigit():
             return private_answer(MSG_GONE)
-        if not article.published:
+        article = self.help.readable_by_id(int(raw), with_admin=self._with_admin(payload))
+        if article is None:
             return private_answer(MSG_GONE)
         return private_answer("", embeds=[answer_embed(article)])
 
@@ -82,12 +93,11 @@ class HelpInteractionService:
         ).strip()
         if len(question) < HELP_SEARCH_MIN_LENGTH:
             return private_answer(MSG_TOO_SHORT)
-        hits = self.help.search(question, limit=1 + QUICK_SEARCH_HELP)
+        hits = self.help.search(
+            question, limit=1 + QUICK_SEARCH_HELP, with_admin=self._with_admin(payload)
+        )
         if not hits:
-            user = ((payload.get("member") or {}).get("user") or payload.get("user") or {}).get(
-                "id"
-            )
-            self.help.record_unanswered(question, user_id=str(user) if user else None)
+            self.help.record_unanswered(question, user_id=self._asker(payload)[0])
             return private_answer(MSG_NOTHING.format(question=question[:200], url=help_url()))
         answer = search_answer(question, [hit.article for hit in hits])
         return private_answer(answer["content"], embeds=answer["embeds"])

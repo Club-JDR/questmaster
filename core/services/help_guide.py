@@ -25,7 +25,7 @@ from core.exceptions import ValidationError
 from core.extensions import db
 from core.models import HelpArticle
 from core.repositories.help import HelpArticleRepository
-from core.services.help import article_search_texts, check_link_path, clean_wordings
+from core.services.help import RULES_SLUG, article_search_texts, check_link_path, clean_wordings
 from core.utils.help_text import GuideFile, parse_guide_file
 from core.utils.timezone import now_utc
 
@@ -80,6 +80,8 @@ def _file_errors(guide: GuideFile, slugs: set[str]) -> list[str]:
         errors.append("its name must be a slug (lower case, dashes)")
     if guide.slug in HELP_RESERVED_SLUGS:
         errors.append("its name is a page of the help centre")
+    if RULES_SLUG.fullmatch(guide.slug):
+        errors.append("its name is kept for the rules' articles")
     errors += [f"unknown key {key}" for key in sorted(set(header) - _KNOWN_KEYS)]
     for key, limit in _REQUIRED.items():
         value = header.get(key) or ""

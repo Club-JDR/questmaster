@@ -165,6 +165,8 @@ def test_every_slash_command_is_documented():
     ``SLASH_COMMANDS`` is what ``flask sync-discord-commands`` registers on Discord.
     """
     page = (ROOT / "front" / "qm" / "pages" / "DiscordCommandsPage.vue").read_text("utf-8")
-    documented = re.findall(r'<DiscordCommand\s+name="([^"]+)"', page)
+    documented = re.findall(r'<DiscordCommand\s+(?:v-if="[^"]*"\s+)?name="([^"]+)"', page)
 
-    assert sorted(documented) == sorted(command["name"] for command in SLASH_COMMANDS)
+    # `/role-mj` has a row per form: the members' own (players) and its `membre` (the staff's).
+    assert documented.count("role-mj") == 2
+    assert sorted(set(documented)) == sorted(command["name"] for command in SLASH_COMMANDS)

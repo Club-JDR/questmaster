@@ -4,6 +4,7 @@ import pytest
 
 from core.models import DiscordTask, HelpArticle, HelpUnansweredSearch
 from core.services.permission import PermissionService
+from core.services.setting import SettingsService
 from tests.constants import TEST_REGULAR_USER_ID
 
 ADMIN = "/api/v1/help-articles/"
@@ -129,3 +130,53 @@ def test_feedback(editor, api_client):
         == 404
     )
     assert client.get(f"{ADMIN}{article['id']}/", headers=headers).get_json()["unhelpful"] == 1
+
+
+def test_the_admins_guide_is_read_by_the_admins_alone(admin_api, api_client, player_headers):
+    client, admin_headers = admin_api
+    body = {**BODY, "title": "Tenir la todo", "audience": "admin", "wordings": []}
+    slug = client.post(ADMIN, json=body, headers=admin_headers).get_json()["slug"]
+
+    for headers in ({}, player_headers):
+        assert slug not in [
+            a["slug"]
+            for a in api_client.get("/api/v1/help/", headers=headers).get_json()["articles"]
+        ]
+        assert api_client.get(f"/api/v1/help/{slug}/", headers=headers).status_code == 404
+        assert api_client.get("/api/v1/help/search/?q=todo", headers=headers).get_json() == []
+        assert api_client.get("/api/v1/search/?q=todo", headers=headers).get_json()["help"] == []
+
+    index = client.get("/api/v1/help/", headers=admin_headers).get_json()
+    assert slug in [a["slug"] for a in index["articles"]]
+    assert client.get(f"/api/v1/help/{slug}/", headers=admin_headers).status_code == 200
+    hits = client.get("/api/v1/help/search/?q=todo", headers=admin_headers).get_json()
+    assert [h["slug"] for h in hits] == [slug]
+
+
+def test_the_index_says_how_members_get_the_gm_role(api_client, clean):
+    SettingsService().update(operational={"gm_role_mode": "request"})
+    assert api_client.get("/api/v1/help/").get_json()["gm_role_mode"] == "request"
+
+
+def test_bulk_publishes_and_puts_forward(editor):
+    client, headers = editor
+    ids = [
+        client.post(
+            ADMIN, json={**BODY, "title": t, "published": False}, headers=headers
+        ).get_json()["id"]
+        for t in ("Première question", "Deuxième question")
+    ]
+    answer = client.post(
+        f"{ADMIN}bulk/", json={"ids": ids, "published": True, "featured": True}, headers=headers
+    )
+    assert answer.status_code == 200
+    assert all(a["published"] and a["featured"] for a in answer.get_json() if a["id"] in ids)
+    refused = client.post(f"{ADMIN}bulk/", json={"ids": ids}, headers=headers)
+    assert refused.status_code == 400
+
+
+def test_bulk_needs_help_manage(api_client, player_headers, clean):
+    answer = api_client.post(
+        f"{ADMIN}bulk/", json={"ids": [1], "published": True}, headers=player_headers
+    )
+    assert answer.status_code == 403

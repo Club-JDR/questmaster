@@ -6,6 +6,7 @@ import pytest
 
 from core.exceptions import DiscordAPIError
 from core.models import DiscordTask, HelpArticle, HelpDiscordMessage, HelpUnansweredSearch
+from core.repositories.help import HelpArticleRepository
 from core.services.discord_outbox import DiscordOutboxService
 from core.services.help import HelpService, article_search_texts
 from core.services.help_discord import sync_help_faq
@@ -204,3 +205,21 @@ def test_help_command_without_an_answer_tells_the_admins(clean):
     answer = HelpInteractionService().handle(_command("dragons volants"))["data"]
     assert "dragons volants" in answer["content"]
     assert [r.query for r in clean.query(HelpUnansweredSearch)] == ["dragons volants"]
+
+
+def test_the_admins_guide_answers_the_admins_alone(clean, test_app):
+    article = _article(clean, "Tenir la todo", audience="admin", discord=False)
+    service = HelpInteractionService()
+    asked = _command("tenir la todo")
+    assert "Je n'ai pas trouvé" in service.handle(asked)["data"]["content"]
+    asked["member"]["roles"] = [test_app.config["DISCORD_ADMIN_ROLE_ID"]]
+    assert service.handle(asked)["data"]["embeds"][0]["title"] == "Tenir la todo"
+    click = {"type": 3, "data": {"custom_id": f"help:{article.id}"}, "member": asked["member"]}
+    assert service.handle(click)["data"]["embeds"][0]["title"] == "Tenir la todo"
+    click["member"] = {"user": {"id": "123"}}
+    assert service.handle(click)["data"]["content"] == MSG_GONE
+
+
+def test_the_faq_channel_never_shows_the_admins_guide(clean):
+    _article(clean, "Tenir la todo", audience="admin")
+    assert HelpArticleRepository().get_faq_for_discord() == []

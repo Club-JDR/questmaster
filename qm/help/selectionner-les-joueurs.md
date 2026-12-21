@@ -19,7 +19,10 @@ Une annonce **sur sélection** n'est pas complète quand ses places sont prises 
 Pour choisir :
 
 1. lisez les profils des inscrit·es (leur nom mène à leur profil) ;
-2. retirez celles et ceux que vous ne retenez pas, avec « × » dans la liste des joueur·euses, puis confirmez ;
-3. fermez les inscriptions une fois le groupe formé.
+2. fermez les inscriptions une fois votre choix fait ;
+3. annoncez dans le salon de la partie qui est retenu·e ;
+4. laissez à chacun·e le temps de le lire, au moins un jour, puis retirez celles et ceux que vous ne retenez pas, avec « × » dans la liste des joueur·euses, et confirmez.
 
-Prévenez les personnes non retenues : un mot gentil dans le salon ou en privé évite les malentendus.
+Retirées, les personnes non retenues perdent l'accès au salon : c'est pour cela qu'on attend qu'elles aient lu. Un mot gentil, dans le salon ou en privé, évite les malentendus.
+
+Vous choisissez comme vous voulez : au hasard, par un questionnaire, par un échange en vocal…

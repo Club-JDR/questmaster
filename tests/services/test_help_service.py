@@ -6,10 +6,18 @@ from unittest.mock import Mock
 import pytest
 
 from core.exceptions import NotFoundError, RateLimitedError, ValidationError
-from core.models import DiscordTask, HelpArticle, HelpUnansweredSearch
+from core.models import DiscordTask, HelpArticle, HelpUnansweredSearch, PermissionGrant
 from core.services.discord_outbox import DiscordOutboxService
-from core.services.help import HELP_SYNONYMS_KEY, HelpService, tsquery
+from core.services.help import (
+    HELP_SYNONYMS_KEY,
+    RULES_SLUG,
+    HelpService,
+    reads_admin_guide,
+    tsquery,
+)
 from core.services.help_discord import SYNC_HELP_FAQ_TASK
+from core.services.help_rules import rules_slug
+from core.services.permission import PermissionService
 from core.utils.help_text import parse_synonyms
 from core.utils.timezone import now_utc
 from tests.constants import TEST_ADMIN_USER_ID
@@ -57,6 +65,9 @@ def test_create_fills_the_slug_and_the_end_position(service):
         ({"link_path": "//ailleurs.fr/"}, "link_path"),
         ({"related": ["inconnu"]}, "related"),
         ({"slug": "commandes-discord"}, "slug"),
+        ({"slug": "reglement-12"}, "slug"),
+        ({"slug": "reglement-mj-3"}, "slug"),
+        ({"title": "Règlement 2", "slug": ""}, "slug"),
         ({"wordings": ["x" * 101]}, "wordings"),
     ],
 )
@@ -234,3 +245,94 @@ def test_feedback(service):
     draft = service.create(_faq(title="Brouillon", published=False))
     with pytest.raises(NotFoundError):
         service.give_feedback(draft.slug, True, "203.0.113.1")
+
+
+def test_the_admins_guide_is_read_by_the_admins_alone(service):
+    shown = service.create(_faq(title="Tenir la todo", audience="admin", featured=True))
+    other = service.create(_faq(title="Lire la todo", related=[shown.slug], featured=True))
+    assert [a.slug for a in service.list_published()] == [other.slug]
+    assert [a.slug for a in service.featured()] == [other.slug]
+    assert service.related(other) == []
+    assert [hit.article.slug for hit in service.search("todo")] == [other.slug]
+    with pytest.raises(NotFoundError):
+        service.get_published(shown.slug)
+    with pytest.raises(NotFoundError):
+        service.give_feedback(shown.slug, True, "203.0.113.1")
+    assert service.readable_by_id(shown.id) is None
+    assert {a.slug for a in service.list_published(with_admin=True)} == {shown.slug, other.slug}
+    assert service.get_published(shown.slug, with_admin=True) == shown
+    assert service.related(other, with_admin=True) == [shown]
+    assert shown.slug in {h.article.slug for h in service.search("todo", with_admin=True)}
+    assert service.readable_by_id(shown.id, with_admin=True) == shown
+
+
+def test_the_admins_guide_never_goes_to_the_faq_channel(service, db_session):
+    article = service.create(_faq(audience="admin", discord=True))
+    assert article.discord is False
+    assert _tasks(db_session) == 0
+
+
+@pytest.mark.parametrize(
+    "is_admin, permissions, expected",
+    [
+        (True, set(), True),
+        (False, {"help.manage"}, True),
+        (False, {"member.welcome"}, False),
+        (False, set(), False),
+    ],
+)
+def test_who_reads_the_admins_guide(is_admin, permissions, expected):
+    assert reads_admin_guide(is_admin, permissions) is expected
+    user = Mock(is_admin=is_admin, permissions=permissions)
+    assert HelpService.user_reads_admin_guide(user) is expected
+
+
+def test_a_visitor_does_not_read_the_admins_guide():
+    assert HelpService.user_reads_admin_guide(None) is False
+
+
+def test_a_discord_member_reads_it_by_role_or_grant(db_session, test_app):
+    admin_role = test_app.config["DISCORD_ADMIN_ROLE_ID"]
+    PermissionService().grant("help.manage", PermissionGrant.SUBJECT_USER, "help-reader-1")
+    assert HelpService.member_reads_admin_guide("help-reader-0", [admin_role])
+    assert HelpService.member_reads_admin_guide("help-reader-1", [])
+    assert not HelpService.member_reads_admin_guide("help-reader-2", ["another-role"])
+
+
+def test_several_faq_articles_change_at_once(service, db_session):
+    one = service.create(_faq(title="Un", published=False, discord=True))
+    two = service.create(_faq(title="Deux", published=False, discord=False))
+    service.update_many([one.id, two.id], {"published": True, "featured": True})
+    assert (one.published, one.featured, two.published, two.featured) == (True, True, True, True)
+    assert _tasks(db_session) == 1  # « Un » now shows in the channel
+    service.update_many([two.id], {"featured": False})
+    assert (two.featured, _tasks(db_session)) == (False, 1)
+
+
+@pytest.mark.parametrize("changes", [{}, {"other": True}])
+def test_a_bulk_change_needs_a_change(service, changes):
+    article = service.create(_faq())
+    with pytest.raises(ValidationError):
+        service.update_many([article.id], changes)
+
+
+def test_a_bulk_change_takes_faq_articles_only(service, db_session):
+    article = service.create(_faq())
+    guide = HelpArticle(
+        slug="guide-x", source="guide", title="G", summary="S", category="C", published=True
+    )
+    db_session.add(guide)
+    db_session.flush()
+    for ids in ([], [article.id, guide.id], [article.id, 999999]):
+        with pytest.raises(ValidationError):
+            service.update_many(ids, {"published": False})
+    assert article.published is True
+
+
+def test_a_rules_like_word_is_still_an_address(service):
+    assert service.create(_faq(slug="reglement-du-club")).slug == "reglement-du-club"
+
+
+@pytest.mark.parametrize("document", ["general", "gm"])
+def test_the_rules_addresses_are_the_ones_kept(document):
+    assert RULES_SLUG.fullmatch(rules_slug(document, 42))

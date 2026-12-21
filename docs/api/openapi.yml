@@ -4441,7 +4441,8 @@ components:
       description: >-
         An article of the help centre in a list. `source`: `faq` (written by the admins), `guide`
         (QuestMaster's user guide) or `rules` (an article of the published rules, `link_path`
-        leading to it). The audience sorts and labels, it hides nothing.
+        leading to it). The audience sorts and labels; `admin` (the admins' guide) is read and
+        found by the admins alone (the Discord admin role, or a capability opening an admin page).
       required: [slug, source, title, summary_html, category, audience, link_path]
       properties:
         slug:
@@ -4459,7 +4460,7 @@ components:
           type: string
         audience:
           type: string
-          enum: [all, player, gm]
+          enum: [all, player, gm, admin]
         link_path:
           type: [string, "null"]
           description: The QuestMaster page where it is done
@@ -4474,11 +4475,11 @@ components:
 
     HelpIndex:
       type: object
-      required: [articles, featured]
+      required: [articles, featured, gm_role_mode]
       properties:
         articles:
           type: array
-          description: Every published article, FAQ first, by position
+          description: Every published article the caller may read, FAQ first, by position
           items:
             $ref: "#/components/schemas/HelpArticleSummary"
         featured:
@@ -4486,9 +4487,16 @@ components:
           description: Slugs of the articles put forward when nothing is typed
           items:
             type: string
+        gm_role_mode:
+          type: string
+          enum: [given, request, self_service]
+          description: >-
+            How members get the GM role: given by the staff only, on request, or by themselves
+            (where the Discord commands page lists `/role-mj`)
       example:
         articles: []
         featured: [s-inscrire-a-une-partie]
+        gm_role_mode: given
 
     HelpSearchHit:
       allOf:
@@ -4610,7 +4618,7 @@ components:
           maxLength: 60
         audience:
           type: string
-          enum: [all, player, gm]
+          enum: [all, player, gm, admin]
         link_path:
           type: [string, "null"]
         related:
@@ -4684,7 +4692,7 @@ components:
           type: string
         audience:
           type: string
-          enum: [all, player, gm]
+          enum: [all, player, gm, admin]
         link_path:
           type: [string, "null"]
         related:
@@ -12368,7 +12376,9 @@ paths:
   /help/:
     get:
       summary: The help centre
-      description: Public. Every published article (the FAQ's drafts left out), and those put forward.
+      description: >-
+        Public. Every published article (the FAQ's drafts left out, the admins' guide for an admin
+        only), those put forward, and how members get the GM role.
       tags: [Help]
       security: [{}, {bearerAuth: []}]
       responses:
@@ -12386,7 +12396,7 @@ paths:
         Public. French full text on the texts without accents, any word matching, the title and other
         wordings weighing most, the club's synonyms added. Under 2 characters, nothing. With
         `record=1` (the help centre's search, once typing stopped), a question nothing answers is
-        kept for the admins, without who asked it.
+        kept for the admins, without who asked it. The admins' guide is found by an admin only.
       tags: [Help]
       security: [{}, {bearerAuth: []}]
       parameters:
@@ -12419,6 +12429,7 @@ paths:
           type: string
     get:
       summary: A published article of the help centre
+      description: Public; an article of the admins' guide is not found (404) but by an admin.
       tags: [Help]
       security: [{}, {bearerAuth: []}]
       responses:
@@ -12528,6 +12539,47 @@ paths:
       responses:
         "200":
           description: Every article, in the new order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HelpArticleAdmin"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /help-articles/bulk/:
+    post:
+      summary: Change several FAQ articles at once (`help.manage`)
+      description: >-
+        Publish or unpublish, put forward or not, the FAQ articles named (else 400, as without a
+        change). The Discord channel follows when it shows one of them.
+      tags: [Help]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              properties:
+                ids:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: integer
+                published:
+                  type: boolean
+                featured:
+                  type: boolean
+              example:
+                ids: [3, 1]
+                published: true
+      responses:
+        "200":
+          description: Every article, FAQ first, by position
           content:
             application/json:
               schema:

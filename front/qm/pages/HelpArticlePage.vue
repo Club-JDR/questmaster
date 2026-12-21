@@ -15,7 +15,7 @@ import { useResource } from "@shared/composables/useResource";
 
 import StaleToast from "../components/StaleToast.vue";
 import HelpSearchBox from "../components/help/HelpSearchBox.vue";
-import { AUDIENCE_LABELS, helpPath, SOURCE_LABELS } from "../help";
+import { AUDIENCE_LABELS, GUIDES, guideOf, helpPath, SOURCE_LABELS } from "../help";
 
 const route = useRoute();
 const slug = computed(() => String(route.params.slug));
@@ -23,6 +23,12 @@ const slug = computed(() => String(route.params.slug));
 const page = useResource(() => apiGet("/help/{slug}/", { slug: slug.value }), {
   immediate: false,
   key: () => `help ${slug.value}`,
+});
+
+/** The guide it is read in, for the way back (the FAQ's link is the centre's). */
+const guide = computed(() => {
+  const key = page.data.value ? guideOf(page.data.value.audience) : "faq";
+  return key === "faq" ? null : GUIDES.find((g) => g.key === key)!;
 });
 
 /** What the reader answered about this article: null until they do. */
@@ -73,6 +79,9 @@ async function answer(helpful: boolean): Promise<void> {
     <nav aria-label="Fil d'Ariane" class="breadcrumbs text-sm">
       <ul>
         <li><RouterLink to="/aide/">Centre d'aide</RouterLink></li>
+        <li v-if="guide">
+          <RouterLink :to="{ path: '/aide/', query: { guide: guide.key } }">{{ guide.label }}</RouterLink>
+        </li>
         <li v-if="page.data.value" aria-current="page">
           {{ page.data.value.category }}
         </li>

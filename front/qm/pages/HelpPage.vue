@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
  * The help centre (`/aide/`): public. A search over the club's FAQ and QuestMaster's guide
- * (`GET /help/search/`, `?q=` in the address), else the articles put forward, then every article
- * by source and category. A question nothing answers, once typing stopped, is kept for the
- * admins without a name (`record=1`).
+ * (`GET /help/search/`, `?q=` in the address), else the articles put forward, then one of the three
+ * guides whole (`?guide=`: the FAQ, the GMs', the admins'), by source and category. The admins'
+ * guide is offered when the API sends its articles, to the admins alone. A question nothing
+ * answers, once typing stopped, is kept for the admins without a name (`record=1`).
  */
 import { computed, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
@@ -15,12 +16,25 @@ import { useResource } from "@shared/composables/useResource";
 import StaleToast from "../components/StaleToast.vue";
 import HelpArticleItem from "../components/help/HelpArticleItem.vue";
 import HelpSearchBox from "../components/help/HelpSearchBox.vue";
-import { groupArticles, HELP_SEARCH_MIN_LENGTH } from "../help";
+import { groupArticles, GUIDES, guideOf, HELP_SEARCH_MIN_LENGTH, type HelpGuide } from "../help";
 
 const route = useRoute();
 
 const index = useResource(() => apiGet("/help/"), { key: () => "help index" });
-const groups = computed(() => groupArticles(index.data.value?.articles ?? []));
+
+/** The guides holding articles (the admins' only reaches the admins). */
+const guides = computed(() => {
+  const articles = index.data.value?.articles ?? [];
+  return GUIDES.filter((guide) => articles.some((article) => guideOf(article.audience) === guide.key));
+});
+/** The guide read (the address's `guide`), the FAQ by default. */
+const guide = computed<HelpGuide>(() => {
+  const asked = route.query.guide;
+  return guides.value.find((g) => g.key === asked)?.key ?? "faq";
+});
+const groups = computed(() =>
+  groupArticles((index.data.value?.articles ?? []).filter((a) => guideOf(a.audience) === guide.value)),
+);
 const featured = computed(() => {
   const articles = index.data.value?.articles ?? [];
   return (index.data.value?.featured ?? [])
@@ -123,6 +137,22 @@ const count = computed(() => {
           </li>
         </ul>
       </section>
+
+      <nav v-if="guides.length > 1" aria-label="Guides" class="flex justify-center">
+        <!-- As the rules' tabs; inactive at /80: daisyUI's own tint fails contrast on the page's background. -->
+        <div class="tabs tabs-box">
+          <RouterLink
+            v-for="item in guides"
+            :key="item.key"
+            :to="item.key === 'faq' ? '/aide/' : { path: '/aide/', query: { guide: item.key } }"
+            class="tab gap-1"
+            :class="guide === item.key ? 'tab-active' : 'text-base-content/80'"
+            :aria-current="guide === item.key ? 'page' : undefined"
+          >
+            <i class="ph" :class="item.icon" aria-hidden="true"></i> {{ item.label }}
+          </RouterLink>
+        </div>
+      </nav>
 
       <section
         v-for="group in groups"

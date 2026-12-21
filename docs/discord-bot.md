@@ -15,7 +15,7 @@ Dates use the `JJ/MM/AAAA HH:MM` format; durations use `3h` / `2h30` forms.
 | --- | --- | --- |
 | `/info` | Compact game summary (announcement URL, role or player list, next session, status) | anyone in the channel |
 | `/signaler <message> [motif] [personne] [session]` | Report something to the admins: a task of their [todo](admin.md#todo). `motif` is one of the web dialog's templates (the task's title), `personne` a member, `session` a session start. In a game channel it references the game and goes through `GameService.send_alert` (participants only, same as the "Signaler" button): the person must be the GM or a player, the session one of the game's. Anywhere else it carries the caller, the message, the reason and the person | anyone (participants only in a game channel) |
-| `/aide <question>` | Search the [help centre](admin.md#help-centre): the best article and three more, or « nothing found » (the question is then listed for the admins, without who asked); works in any channel | anyone |
+| `/aide <question>` | Search the [help centre](admin.md#help-centre): the best article and three more, or « nothing found » (the question is then listed for the admins, without who asked); the admins' guide answers admins only (from the roles the interaction gives); works in any channel | anyone |
 | `/notifier <message>` | Notify the game's players in the channel | GM, admins |
 | `/ajouter-session <debut> [duree] [fin]` | Add a game session and post the embed. Without `duree`/`fin`, the game's configured session length is used | GM, admins |
 | `/editer-session <debut> <nouveau_debut> [duree] [nouvelle_fin]` | Reschedule the session starting at `debut`. Without `duree`/`nouvelle_fin`, the session keeps its current duration | GM, admins |
@@ -40,7 +40,7 @@ Dates use the `JJ/MM/AAAA HH:MM` format; durations use `3h` / `2h30` forms.
 Bot replies are **ephemeral** (only the invoking user sees them); the side effects (the admins'
 task, session embed, player notification) are posted publicly through the existing embed
 paths, exactly as the web buttons do. A user-facing help page is available in the app under
-**Aide → Commandes Discord** (`/aide/commandes-discord/`).
+**Aide → Commandes Discord** (`/aide/commandes-discord/`); it lists the commands of the reader's role.
 
 ## How it works
 

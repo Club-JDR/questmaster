@@ -4,7 +4,8 @@ The FAQ is written by the admins here; the guide is copied from its files at eac
 (``HelpGuideService``), its texts read-only. The search settings (other wordings, the club's
 synonyms, the articles put forward) are the admins', for both. One search serves /aide/, the
 header's quick search and ``/aide`` on Discord: PostgreSQL's French full text on texts without
-accents, any word matching, the title and wordings weighing most.
+accents, any word matching, the title and wordings weighing most. The admins' guide (audience
+``admin``) is read and found by the admins alone (``reads_admin_guide``).
 """
 
 import logging
@@ -17,6 +18,7 @@ from slugify import slugify
 from sqlalchemy.exc import IntegrityError
 
 from config.constants import (
+    HELP_AUDIENCE_ADMIN,
     HELP_AUDIENCES,
     HELP_BODY_MAX_LENGTH,
     HELP_CATEGORY_MAX_LENGTH,
@@ -38,7 +40,8 @@ from config.constants import (
 )
 from core.exceptions import NotFoundError, RateLimitedError, ValidationError
 from core.extensions import db
-from core.models import HelpArticle, HelpUnansweredSearch
+from core.models import HelpArticle, HelpUnansweredSearch, User
+from core.permissions import MEMBER_WELCOME
 from core.repositories.help import HelpArticleRepository, HelpUnansweredSearchRepository
 from core.repositories.setting import SettingRepository
 from core.services.help_discord import SYNC_HELP_FAQ_TASK
@@ -58,11 +61,29 @@ logger = logging.getLogger(__name__)
 HELP_SYNONYMS_KEY = "help_synonyms"
 #: A path of QuestMaster: one slash, not two (another site's).
 _PATH = re.compile(r"/(?![/\\])[^\s<>\"]*")
+#: The rules articles' addresses (``rules_slug``): taken by a publication to come, never by another.
+RULES_SLUG = re.compile(r"reglement-(?:mj-)?\d+")
 #: Words shorter than this are matched whole, longer ones as a word's start too.
 _PREFIX_FROM = 4
 #: Fields an admin may change on a guide or rules article: its texts come from their source.
 _GUIDE_FIELDS = frozenset({"extra_wordings", "featured"})
 _UNANSWERED_SHOWN = 100
+#: Capabilities used on Discord only: alone, they open no admin page (``WITHOUT_PAGE`` in
+#: front/qm/navigation.ts), nor the admins' guide.
+_WITHOUT_PAGE = frozenset({MEMBER_WELCOME})
+
+
+def reads_admin_guide(is_admin: bool, permissions: Collection[str]) -> bool:
+    """Whether someone reads the admins' guide: an admin, or anyone an admin page is open to.
+
+    Args:
+        is_admin: Whether they hold the Discord admin role.
+        permissions: The capabilities granted to them.
+
+    Returns:
+        True for those the admin menu is shown to.
+    """
+    return is_admin or any(key not in _WITHOUT_PAGE for key in permissions)
 
 
 @dataclass(frozen=True)
@@ -197,52 +218,121 @@ class HelpService:
             self._outbox = DiscordOutboxService()
         return self._outbox
 
+    # -- Readers ----------------------------------------------------------------
+
+    @staticmethod
+    def user_reads_admin_guide(user: User | None) -> bool:
+        """Whether a member of QuestMaster reads the admins' guide.
+
+        Args:
+            user: The member, roles refreshed (``load_current_user``), or None for a visitor.
+
+        Returns:
+            True for an admin, or one an admin page is open to.
+        """
+        if user is None:
+            return False
+        return reads_admin_guide(user.is_admin, getattr(user, "permissions", set()))
+
+    @staticmethod
+    def member_reads_admin_guide(user_id: str, role_ids: list[str]) -> bool:
+        """Whether a member of the Discord server reads the admins' guide (``/aide``).
+
+        Read from the roles the signed interaction gives, without asking Discord.
+
+        Args:
+            user_id: Their Discord id.
+            role_ids: Their roles on the server.
+
+        Returns:
+            True for an admin, or one an admin page is open to.
+        """
+        from core.services.permission import PermissionService
+        from core.services.setting import SettingsService
+
+        admin_role = SettingsService().get("DISCORD_ADMIN_ROLE_ID")
+        is_admin = bool(admin_role) and admin_role in role_ids
+        return reads_admin_guide(
+            is_admin, PermissionService().resolve_for(user_id, role_ids, is_admin)
+        )
+
     # -- Reading ----------------------------------------------------------------
 
-    def list_published(self) -> list[HelpArticle]:
+    def list_published(self, *, with_admin: bool = False) -> list[HelpArticle]:
         """What members read on /aide/.
+
+        Args:
+            with_admin: Keep the admins' guide (``reads_admin_guide``).
 
         Returns:
             The published articles, FAQ first, by position.
         """
-        return self.repo.get_all_ordered(published_only=True)
+        return self.repo.get_all_ordered(published_only=True, with_admin=with_admin)
 
-    def featured(self) -> list[HelpArticle]:
+    def featured(self, *, with_admin: bool = False) -> list[HelpArticle]:
         """The articles put forward when nothing is typed.
+
+        Args:
+            with_admin: Keep the admins' guide.
 
         Returns:
             The published ones the admins marked.
         """
-        return self.repo.get_featured()
+        return self.repo.get_featured(with_admin=with_admin)
 
-    def get_published(self, slug: str) -> HelpArticle:
+    @staticmethod
+    def _readable(article: HelpArticle | None, with_admin: bool) -> bool:
+        return (
+            article is not None
+            and article.published
+            and (with_admin or article.audience != HELP_AUDIENCE_ADMIN)
+        )
+
+    def get_published(self, slug: str, *, with_admin: bool = False) -> HelpArticle:
         """A published article, by its address.
 
         Args:
             slug: Its slug.
+            with_admin: Whether the reader reads the admins' guide.
 
         Returns:
             The article.
 
         Raises:
-            NotFoundError: If there is none, or it is a draft.
+            NotFoundError: If there is none, it is a draft, or of the admins' guide for another.
         """
         article = self.repo.get_by_slug(slug)
-        if article is None or not article.published:
+        if not self._readable(article, with_admin):
             raise NotFoundError("Help article not found.", resource_type="HelpArticle")
         return article
 
-    def related(self, article: HelpArticle) -> list[HelpArticle]:
-        """An article's related articles members may read.
+    def related(self, article: HelpArticle, *, with_admin: bool = False) -> list[HelpArticle]:
+        """An article's related articles the reader may read.
 
         Args:
             article: The article.
+            with_admin: Whether the reader reads the admins' guide.
 
         Returns:
             The published ones, in the article's order.
         """
         found = {a.slug: a for a in self.repo.get_by_slugs(article.related or [])}
-        return [found[s] for s in article.related or [] if s in found and found[s].published]
+        return [
+            found[s] for s in article.related or [] if self._readable(found.get(s), with_admin)
+        ]
+
+    def readable_by_id(self, article_id: int, *, with_admin: bool = False) -> HelpArticle | None:
+        """A published article by its id, if the reader may read it (« Réponse » on Discord).
+
+        Args:
+            article_id: The article.
+            with_admin: Whether the reader reads the admins' guide.
+
+        Returns:
+            The article, or None.
+        """
+        article = self.repo.get_by_id(article_id)
+        return article if self._readable(article, with_admin) else None
 
     # -- Search -----------------------------------------------------------------
 
@@ -256,7 +346,12 @@ class HelpService:
         return (row.value or "") if row else ""
 
     def search(
-        self, question: str, *, limit: int = HELP_SEARCH_LIMIT, published_only: bool = True
+        self,
+        question: str,
+        *,
+        limit: int = HELP_SEARCH_LIMIT,
+        published_only: bool = True,
+        with_admin: bool = False,
     ) -> list[HelpHit]:
         """The articles answering a question, best first.
 
@@ -264,6 +359,7 @@ class HelpService:
             question: What was typed (shorter than ``HELP_SEARCH_MIN_LENGTH``: nothing).
             limit: The most articles.
             published_only: Leave out the FAQ's drafts (the admins' try box keeps them).
+            with_admin: Keep the admins' guide (``reads_admin_guide``; the try box keeps it).
 
         Returns:
             The articles found.
@@ -274,7 +370,7 @@ class HelpService:
         query = tsquery(question, parse_synonyms(self.synonyms_text()))
         if not query:
             return []
-        rows = self.repo.search(query, limit, published_only=published_only)
+        rows = self.repo.search(query, limit, published_only=published_only, with_admin=with_admin)
         return [HelpHit(article, rank) for article, rank in rows]
 
     def record_unanswered(
@@ -312,13 +408,16 @@ class HelpService:
         except IntegrityError:  # the same question, at the same time, from elsewhere
             db.session.rollback()
 
-    def give_feedback(self, slug: str, helpful: bool, address: str | None) -> HelpArticle:
+    def give_feedback(
+        self, slug: str, helpful: bool, address: str | None, *, with_admin: bool = False
+    ) -> HelpArticle:
         """Count an answer to « Cette réponse vous a-t-elle aidé ? ».
 
         Args:
             slug: The article.
             helpful: « Oui » or « Non ».
             address: The client's address, for the limit.
+            with_admin: Whether the reader reads the admins' guide.
 
         Returns:
             The article.
@@ -327,7 +426,7 @@ class HelpService:
             NotFoundError: If there is no such published article.
             RateLimitedError: If the client answered too often.
         """
-        article = self.get_published(slug)
+        article = self.get_published(slug, with_admin=with_admin)
         self.rate_limits.hit_from_address(HELP_FEEDBACK_LIMIT, address)
         column = HelpArticle.helpful if helpful else HelpArticle.unhelpful
         self.repo.session.query(HelpArticle).filter(HelpArticle.id == article.id).update(
@@ -367,7 +466,8 @@ class HelpService:
         raw = (data.get("slug") or "").strip() or title
         slug = slugify(raw, max_length=HELP_SLUG_MAX_LENGTH, word_boundary=True)
         other = self.repo.get_by_slug(slug) if slug else None
-        if not slug or slug in HELP_RESERVED_SLUGS or (other and other.id != article_id):
+        reserved = slug in HELP_RESERVED_SLUGS or RULES_SLUG.fullmatch(slug)
+        if not slug or reserved or (other and other.id != article_id):
             raise ValidationError("This address is taken.", field="slug", code="SLUG_TAKEN")
         return slug
 
@@ -390,6 +490,7 @@ class HelpService:
         audience = data.get("audience") or HELP_AUDIENCES[0]
         if audience not in HELP_AUDIENCES:
             raise ValidationError("Unknown audience.", field="audience")
+        in_channel = bool(data.get("discord")) and audience != HELP_AUDIENCE_ADMIN
         return {
             "title": title,
             "slug": slug,
@@ -401,7 +502,7 @@ class HelpService:
             "related": self._related(data.get("related"), slug),
             "wordings": clean_wordings(data.get("wordings"), "wordings"),
             "published": bool(data.get("published")),
-            "discord": bool(data.get("discord")),
+            "discord": in_channel,  # never the admins' guide
         }
 
     def _admin_values(self, data: dict) -> dict:
@@ -535,6 +636,37 @@ class HelpService:
             faq[article_id].position = position
         self.outbox.enqueue(SYNC_HELP_FAQ_TASK, {})
         db.session.commit()
+        return self.list_all()
+
+    def update_many(self, ids: list[int], changes: dict) -> list[HelpArticle]:
+        """Publish or not, put forward or not, several articles of the FAQ at once.
+
+        Args:
+            ids: The FAQ articles, at least one.
+            changes: ``published`` and/or ``featured``, each a bool.
+
+        Returns:
+            Every article, FAQ first, by position.
+
+        Raises:
+            ValidationError: If an id is not an FAQ article's, or nothing changes.
+        """
+        values = {k: bool(changes[k]) for k in ("published", "featured") if k in changes}
+        faq = {a.id: a for a in self.repo.get_all() if a.source == HELP_SOURCE_FAQ}
+        if not ids or not values or any(i not in faq for i in ids):
+            raise ValidationError("FAQ articles and a change.", field="ids")
+        shown = False
+        for article_id in dict.fromkeys(ids):
+            article = faq[article_id]
+            was_shown = self._in_channel(article)
+            for key, value in values.items():
+                setattr(article, key, value)
+            article.updated_at = now_utc()
+            shown = shown or was_shown or self._in_channel(article)
+        if shown:
+            self.outbox.enqueue(SYNC_HELP_FAQ_TASK, {})
+        db.session.commit()
+        logger.info(f"{len(ids)} help articles changed at once: {sorted(values)}")
         return self.list_all()
 
     def set_synonyms(self, text: str, admin_id: str | None) -> str:

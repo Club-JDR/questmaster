@@ -21,8 +21,10 @@ const props = withDefaults(
     examples: string[];
     /** In the Apps menu of a message rather than typed. */
     inMenu?: boolean;
+    /** Its anchor, when a command has a row per form (`commande-<name>` by default). */
+    anchor?: string;
   }>(),
-  { args: "", scope: "channel", inMenu: false },
+  { args: "", scope: "channel", inMenu: false, anchor: undefined },
 );
 
 // The start border only (`border-s-*`): the other sides keep the frosted rim.
@@ -53,7 +55,7 @@ const audience = computed(() => AUDIENCES[props.audience]);
 <template>
   <!-- `border` opts out of the frosted surfaces' 1px rim, which would hide the coloured bar. -->
   <details
-    :id="inMenu ? undefined : `commande-${name}`"
+    :id="inMenu ? undefined : (anchor ?? `commande-${name}`)"
     class="collapse collapse-arrow bg-base-100 border border-[var(--frost-rim)] border-s-4 scroll-mt-24"
     :class="audience.border"
     :data-command="name"

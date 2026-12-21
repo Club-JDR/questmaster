@@ -756,11 +756,12 @@ HELP_SOURCE_FAQ = "faq"
 HELP_SOURCE_GUIDE = "guide"
 HELP_SOURCE_RULES = "rules"  # The published rules' articles, copied at each publication.
 HELP_SOURCES = (HELP_SOURCE_FAQ, HELP_SOURCE_GUIDE, HELP_SOURCE_RULES)
-# Who an article is mostly for: it sorts and labels, it hides nothing.
+# Who an article is for: it sorts and labels; the admins' guide is read by the admins alone.
 HELP_AUDIENCE_ALL = "all"
 HELP_AUDIENCE_PLAYER = "player"
 HELP_AUDIENCE_GM = "gm"
-HELP_AUDIENCES = (HELP_AUDIENCE_ALL, HELP_AUDIENCE_PLAYER, HELP_AUDIENCE_GM)
+HELP_AUDIENCE_ADMIN = "admin"
+HELP_AUDIENCES = (HELP_AUDIENCE_ALL, HELP_AUDIENCE_PLAYER, HELP_AUDIENCE_GM, HELP_AUDIENCE_ADMIN)
 HELP_SLUG_MAX_LENGTH = 80
 HELP_TITLE_MAX_LENGTH = 200
 HELP_CATEGORY_MAX_LENGTH = 60
