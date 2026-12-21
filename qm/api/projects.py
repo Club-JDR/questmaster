@@ -15,7 +15,6 @@ from core.models import (
     ProjectMilestone,
     ProjectValidation,
     Todo,
-    User,
 )
 from core.repositories.project import ProjectFilters
 from core.services.project import ProjectDraft, ProjectService, post_url
@@ -25,6 +24,7 @@ from core.services.project_validation import ProjectValidationService, Validatio
 from core.services.todo import todo_status
 from qm.api.auth import api_admin_required, not_while_viewing_as
 from qm.api.pagination import paginated_response, parse_pagination_args
+from qm.api.people import person_json
 from qm.api.query_args import search_arg, text_arg
 from qm.api.schemas import (
     load_json_body,
@@ -47,10 +47,6 @@ validation_service = ProjectValidationService()
 stats_service = ProjectStatsService()
 
 
-def _person(user: User | None) -> dict | None:
-    return user.to_public_dict() if user else None
-
-
 def _kind_json(kind: ProjectKind) -> dict:
     return {"id": kind.id, "name": kind.name}
 
@@ -60,7 +56,7 @@ def _milestone_json(milestone: ProjectMilestone) -> dict:
         "id": milestone.id,
         "title": milestone.title,
         "due_on": milestone.due_on.isoformat(),
-        "lead": _person(milestone.lead),
+        "lead": person_json(milestone.lead),
         "done_at": milestone.done_at.isoformat() if milestone.done_at else None,
     }
 
@@ -70,14 +66,14 @@ def _validation_json(validation: ProjectValidation) -> dict:
         "id": validation.id,
         "recap": validation.recap,
         "due_on": validation.due_on.isoformat(),
-        "asked_by": _person(validation.asked_by),
+        "asked_by": person_json(validation.asked_by),
         "created_at": validation.created_at.isoformat(),
         "closed_at": validation.closed_at.isoformat() if validation.closed_at else None,
-        "closed_by": _person(validation.closed_by),
+        "closed_by": person_json(validation.closed_by),
         "conclusion": validation.conclusion,
         "answers": [
             {
-                "user": _person(answer.user),
+                "user": person_json(answer.user),
                 "choice": answer.choice,
                 "comment": answer.comment,
                 "answered_at": answer.answered_at.isoformat(),
@@ -90,7 +86,7 @@ def _validation_json(validation: ProjectValidation) -> dict:
 def _log_json(entry: ProjectLog) -> dict:
     return {
         "id": entry.id,
-        "user": _person(entry.user),
+        "user": person_json(entry.user),
         "action": entry.action,
         "detail": entry.detail,
         "created_at": entry.created_at.isoformat(),
@@ -103,8 +99,8 @@ def _task_json(todo: Todo) -> dict:
         "id": todo.id,
         "title": todo.title,
         "status": todo_status(todo),
-        "assignee": _person(todo.assignee),
-        "done_by": _person(todo.done_by),
+        "assignee": person_json(todo.assignee),
+        "done_by": person_json(todo.done_by),
     }
 
 
@@ -124,13 +120,13 @@ def project_json(project: Project) -> dict:
         "title": project.title,
         "kind": _kind_json(project.kind),
         "status": project.status,
-        "lead": _person(project.lead),
-        "interested": [_person(each.user) for each in project.interests],
+        "lead": person_json(project.lead),
+        "interested": [person_json(each.user) for each in project.interests],
         "due_on": project.due_on.isoformat() if project.due_on else None,
         "idle_days": project.idle_days,
         "opening": project.opening,
         "end_note": project.end_note,
-        "created_by": _person(project.created_by),
+        "created_by": person_json(project.created_by),
         "created_at": project.created_at.isoformat(),
         "ended_at": project.ended_at.isoformat() if project.ended_at else None,
         "post_url": post_url(project),

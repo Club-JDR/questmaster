@@ -13,7 +13,6 @@ meanwhile, the removal of a finished task's message).
 import logging
 import re
 from collections.abc import Callable
-from datetime import date, datetime
 
 from config.constants import (
     TODO_MAX_STEPS,
@@ -36,7 +35,9 @@ from core.utils.discord_interaction import (
     MODAL_SUBMIT,
     form_inputs,
     form_text,
+    form_values,
     modal_answer,
+    parse_day,
     private_answer,
     update_answer,
 )
@@ -120,14 +121,6 @@ def _ticked(payload: dict) -> set[int] | None:
     return {int(value) for values in groups for value in values} if groups else None
 
 
-def _boxes(payload: dict, custom_id: str) -> list[str]:
-    """The boxes ticked in a group of a sent form."""
-    return next(
-        (f.get("values") or [] for f in form_inputs(payload) if f.get("custom_id") == custom_id),
-        [],
-    )
-
-
 def _excerpt(message: dict) -> str:
     """A message's text, its mentions and custom emojis readable outside Discord."""
     names = {
@@ -149,16 +142,6 @@ def _pictures(message: dict) -> list[dict]:
         for file in message.get("attachments") or []
         if (file.get("content_type") or "").startswith("image/")
     ]
-
-
-def _day(raw: str | None) -> date | None:
-    """A ``JJ/MM/AAAA`` day, None when empty.
-
-    Raises:
-        ValueError: If it is not one.
-    """
-    cleaned = (raw or "").strip()
-    return datetime.strptime(cleaned, "%d/%m/%Y").date() if cleaned else None
 
 
 class TodoInteractionService:
@@ -288,7 +271,7 @@ class TodoInteractionService:
     # -- Sent forms -----------------------------------------------------------
 
     def _finish(self, todo_id: int, payload: dict) -> dict:
-        asked = _boxes(payload, REPLY_INPUT)
+        asked = form_values(payload, REPLY_INPUT)
         reply = TodoReply(form_text(payload, REPLY_TEXT_INPUT), gif=REPLY_GIF in asked)
         ending = TodoEnding(
             _ticked(payload), force=True, reply=reply if REPLY_YES in asked else None
@@ -305,9 +288,9 @@ class TodoInteractionService:
         try:
             draft = TodoDraft(
                 title=form_text(payload, TITLE_INPUT),
-                due_on=_day(form_text(payload, DUE_INPUT)),
+                due_on=parse_day(form_text(payload, DUE_INPUT)),
                 steps=tuple((form_text(payload, STEPS_INPUT) or "").splitlines()),
-                take=TAKE_INPUT in _boxes(payload, TAKE_INPUT),
+                take=TAKE_INPUT in form_values(payload, TAKE_INPUT),
                 origin=TodoOrigin(
                     channel_id,
                     message_id,

@@ -7323,7 +7323,7 @@ paths:
         (otherwise `PAST_DATE`, 409). A GM blocked from posting gets
         `GAME_POSTING_BLOCKED` (403); a publish still being set up answers
         `PUBLISH_PENDING` (400); a GM who has not accepted the GMs' rules
-        `GM_RULES_NOT_ACCEPTED` (400).
+        `GM_RULES_NOT_ACCEPTED` (400). Refused while an admin views the site as the GM (403 `VIEWING_AS`).
       tags: [Lifecycle]
       parameters:
         - $ref: "#/components/parameters/Slug"
@@ -7361,7 +7361,7 @@ paths:
         longer `pending`. Limited, as `discord_retry` of `GET /games/{slug}/page/` tells:
         `SETUP_NOT_FAILED` when there is nothing to retry, `SETUP_RETRIES_EXHAUSTED`,
         `SETUP_RETRY_TOO_SOON` (`details.retry_after`, seconds), `INVALID_STATUS` for a
-        draft or an archived game; `GAME_POSTING_BLOCKED` (403) for a blocked GM.
+        draft or an archived game; `GAME_POSTING_BLOCKED` (403) for a blocked GM. Refused while an admin views the site as the GM (403 `VIEWING_AS`).
       tags: [Lifecycle]
       parameters:
         - $ref: "#/components/parameters/Slug"
@@ -7380,7 +7380,8 @@ paths:
   /games/{slug}/close/:
     post:
       summary: Close a game to registrations (GM of the game or admin)
-      description: No-op when already closed; `INVALID_STATUS` for a draft or an archived game.
+      description: >-
+        No-op when already closed; `INVALID_STATUS` for a draft or an archived game. Refused while an admin views the site as the GM (403 `VIEWING_AS`).
       tags: [Lifecycle]
       parameters:
         - $ref: "#/components/parameters/Slug"
@@ -7397,7 +7398,8 @@ paths:
   /games/{slug}/reopen/:
     post:
       summary: Reopen a game to registrations (GM of the game or admin)
-      description: No-op when already open; `INVALID_STATUS` for a draft or an archived game.
+      description: >-
+        No-op when already open; `INVALID_STATUS` for a draft or an archived game. Refused while an admin views the site as the GM (403 `VIEWING_AS`).
       tags: [Lifecycle]
       parameters:
         - $ref: "#/components/parameters/Slug"
@@ -7419,7 +7421,7 @@ paths:
         button to resume it. `until` is the day it resumes by itself (9 a.m. in Paris); without
         it, the pause lasts until `POST /games/{slug}/resume/`. On a paused campaign, changes
         that day. `INVALID_STATUS` for a draft or an archived game, `NOT_A_CAMPAIGN` for a
-        one-shot, `INVALID_PAUSE_DATE` for a day that is not to come.
+        one-shot, `INVALID_PAUSE_DATE` for a day that is not to come. Refused while an admin views the site as the GM (403 `VIEWING_AS`).
       tags: [Lifecycle]
       parameters:
         - $ref: "#/components/parameters/Slug"
@@ -7447,7 +7449,8 @@ paths:
   /games/{slug}/resume/:
     post:
       summary: Resume a paused campaign (GM of the game or admin)
-      description: Its channel is told so. No-op when it is not paused.
+      description: >-
+        Its channel is told so. No-op when it is not paused. Refused while an admin views the site as the GM (403 `VIEWING_AS`).
       tags: [Lifecycle]
       parameters:
         - $ref: "#/components/parameters/Slug"
@@ -7466,7 +7469,7 @@ paths:
         Removes its Discord resources and, with `award_trophies` (default),
         awards the participants' trophies; never for a draft or a game that had
         no session. `trophies_awarded` in the response tells what happened.
-        Idempotent.
+        Idempotent. Refused while an admin views the site as the GM (403 `VIEWING_AS`).
       tags: [Lifecycle]
       parameters:
         - $ref: "#/components/parameters/Slug"

@@ -11,6 +11,7 @@ from nacl.signing import SigningKey
 
 from core.services.todo_interaction import MSG_NOT_ADMIN
 from qm.cli import SLASH_COMMANDS
+from qm.discord_interactions import MSG_INLINE_FAILED
 from tests.factories import GameFactory
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -122,6 +123,31 @@ class TestCommandDispatch:
         data = response.get_json()
         assert (data["type"], data["data"]["flags"]) == (4, 64)
         assert data["data"]["content"] == MSG_NOT_ADMIN
+
+    @pytest.mark.parametrize(
+        ("kind", "answer"),
+        [
+            (3, {"type": 4, "data": {"content": MSG_INLINE_FAILED, "flags": 64}}),
+            (4, {"type": 8, "data": {"choices": []}}),
+        ],
+    )
+    def test_an_inline_failure_gets_a_readable_answer(self, client, signing_key, kind, answer):
+        payload = {
+            "type": kind,
+            "member": {"user": {"id": "42"}, "roles": []},
+            "data": {"custom_id": "todo:take:1", "components": []},
+        }
+        with (
+            patch("qm.discord_interactions.TodoInteractionService.handles", return_value=True),
+            patch(
+                "qm.discord_interactions.TodoInteractionService.handle",
+                side_effect=RuntimeError("boom"),
+            ),
+        ):
+            response = _post_signed(client, signing_key, payload)
+
+        assert response.status_code == 200
+        assert response.get_json() == answer
 
     def test_the_message_command_answers_inline(self, client, signing_key):
         payload = {

@@ -248,8 +248,9 @@ describe("the site pages", () => {
 
   it("locks a published page for an editor who may not publish", async () => {
     session.user = { id: "1", is_admin: false, permissions: ["site.edit"] };
-    apiGet.mockImplementation(async (path: string) =>
-      path === "/site/pages/{pageId}/" ? { ...CHILD, status: "published" } : path === "/media/images/" ? [] : [PARENT],
+    const byDefault = apiGet.getMockImplementation();
+    apiGet.mockImplementation(async (path: string, ...rest: unknown[]) =>
+      path === "/site/pages/{pageId}/" ? { ...CHILD, status: "published" } : byDefault?.(path, ...rest),
     );
     const { wrapper } = await mountAdmin(ROUTES, "/admin/site/pages/2/edit");
     expect(wrapper.text()).toContain("Ce contenu est en ligne");

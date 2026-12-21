@@ -17,6 +17,8 @@ import logging
 import secrets
 from dataclasses import dataclass
 
+from sqlalchemy.exc import IntegrityError
+
 from config.constants import (
     RULE_BODY_MAX_LENGTH,
     RULE_BREACH_ID_LENGTH,
@@ -296,6 +298,8 @@ class RulesService:
             user_id: The member (their account exists).
             document: Which rules.
 
+        A second acceptance racing the first (a double click) finds the version already accepted.
+
         Returns:
             The version, and whether this was new (False when it was already accepted).
 
@@ -306,15 +310,19 @@ class RulesService:
         accepted = self.acceptances.last_number(user_id, document)
         if accepted is not None and accepted >= version.number:
             return version, False
-        self.acceptances.add(
-            RuleAcceptance(
-                user_id=user_id,
-                document=document,
-                version_number=version.number,
-                accepted_at=now_utc(),
+        try:
+            self.acceptances.add(
+                RuleAcceptance(
+                    user_id=user_id,
+                    document=document,
+                    version_number=version.number,
+                    accepted_at=now_utc(),
+                )
             )
-        )
-        db.session.commit()
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            return version, False
         logger.info(f"Version {version.number} of the {document} rules accepted by a member")
         return version, True
 

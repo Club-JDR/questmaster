@@ -1,10 +1,15 @@
 """Download of a picture an admin chose by its address, to upload it to Discord."""
 
+import ipaddress
 import logging
+import socket
 import time
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 import requests
+
+from config.constants import E2E_DISCORD_URL
 
 logger = logging.getLogger(__name__)
 
@@ -37,8 +42,35 @@ class Picture:
     content_type: str
 
 
+def _public_host(url: str) -> bool:
+    """Whether an address leads to the internet only: https, its host resolving to public IPs.
+
+    Keeps an admin's address from reaching the server's own network (loopback, private,
+    link-local such as a cloud's metadata service). The E2E stack's fake Discord, set only
+    when ``QM_E2E=1``, is let through.
+
+    Args:
+        url: The address.
+
+    Returns:
+        True if every address its host resolves to is public.
+    """
+    if E2E_DISCORD_URL and url.startswith(f"{E2E_DISCORD_URL}/"):
+        return True
+    parts = urlsplit(url)
+    if parts.scheme != "https" or not parts.hostname:
+        return False
+    try:
+        found = socket.getaddrinfo(parts.hostname, parts.port or 443, proto=socket.IPPROTO_TCP)
+    except socket.gaierror, UnicodeError:
+        return False
+    return bool(found) and all(
+        ipaddress.ip_address(info[4][0].split("%")[0]).is_global for info in found
+    )
+
+
 def download_picture(url: str) -> Picture | None:
-    """Download a picture; redirections are not followed.
+    """Download a picture; redirections are not followed, nor addresses off the internet.
 
     Args:
         url: Its address.
@@ -46,6 +78,9 @@ def download_picture(url: str) -> Picture | None:
     Returns:
         The picture, or None if it can't be had (unreachable, not a picture, too large).
     """
+    if not _public_host(url):
+        logger.warning(f"Picture {url} refused: not a public https address")
+        return None
     deadline = time.monotonic() + MAX_SECONDS
     try:
         with requests.get(

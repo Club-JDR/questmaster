@@ -55,6 +55,7 @@ Models define:
 | `HelpDiscordMessage` | A message the bot keeps in the FAQ channel, by position, with a digest of what it shows |
 | `RuleArticle` | An article of the rules' draft: document (general, GM), order, emoji, title, short version, full text; its id holds across versions |
 | `RuleVersion` | A published version of a document: its number and the articles as they were, in order |
+| `RuleAcceptance` | A member accepting a version of a document (on QuestMaster or on Discord); it covers the later versions that do not ask again |
 | `RulesDiscordMessage` | A message the bot keeps in the rules channel, by position, with a digest of what it shows |
 | `MembershipTier` | What joining costs for a season: label, price, text (Markdown), internal-rules link, open or closed, the season's Discord role |
 | `Membership` | A member's membership of a season: status (pending, active, expired, cancelled, refunded), payer identity, when the rules were accepted, activation and end |

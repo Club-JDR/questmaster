@@ -516,12 +516,16 @@ function notifyError(error: unknown): string {
   });
 }
 
+/** A lifecycle action refused in a view-as session: the game's log would credit the GM. */
+const LIFECYCLE_ERRORS = { VIEWING_AS: "Quittez l'incarnation pour changer le statut de cette annonce." };
+
 function publish(): void {
   const send = () =>
     void act(
       () => apiSend("post", "/games/{slug}/publish/", params.value, {}),
       PUBLISHED,
       "Impossible de publier cette annonce.",
+      { overrides: LIFECYCLE_ERRORS },
     );
   // An admin publishing someone's game cannot accept for them: the API words it.
   if (isGm.value) withRules("gm", send);
@@ -533,7 +537,7 @@ function retrySetup(): void {
     () => apiSend("post", "/games/{slug}/discord-setup/retry/", params.value),
     "Nouvel essai lancé.",
     "Impossible de relancer la création du salon Discord.",
-    { overrides: { RATE_LIMITED: "Trop d'essais en peu de temps. Réessayez plus tard." } },
+    { overrides: { ...LIFECYCLE_ERRORS, RATE_LIMITED: "Trop d'essais en peu de temps. Réessayez plus tard." } },
   );
 }
 
@@ -543,6 +547,7 @@ function setRegistrations(open: boolean): void {
     () => apiSend("post", open ? "/games/{slug}/reopen/" : "/games/{slug}/close/", params.value),
     `Annonce ${name} ${open ? "ouverte" : "fermée"}.`,
     "Une erreur est survenue pendant la modification de statut.",
+    { overrides: LIFECYCLE_ERRORS },
   );
 }
 
@@ -552,7 +557,7 @@ async function pause(until: string | null): Promise<void> {
     () => apiSend("post", "/games/{slug}/pause/", params.value, { until }),
     until ? `Campagne en pause jusqu'au ${formatDate(until, "numeric")}.` : "Campagne en pause.",
     "Impossible de mettre cette campagne en pause.",
-    { errorIn: dialogError },
+    { errorIn: dialogError, overrides: LIFECYCLE_ERRORS },
   );
   if (ok) pauseOpen.value = false;
 }
@@ -561,6 +566,7 @@ function resume(): void {
     () => apiSend("post", "/games/{slug}/resume/", params.value),
     "La campagne a repris.",
     "Impossible de reprendre cette campagne.",
+    { overrides: LIFECYCLE_ERRORS },
   );
 }
 
@@ -571,7 +577,7 @@ async function archive(awardTrophies: boolean): Promise<void> {
     () => apiSend("post", "/games/{slug}/archive/", params.value, { award_trophies: awardTrophies }),
     `Annonce ${name} archivée.`,
     "Une erreur est survenue pendant la modification de statut.",
-    { errorIn: dialogError },
+    { errorIn: dialogError, overrides: LIFECYCLE_ERRORS },
   );
   if (ok) archiveOpen.value = false;
 }

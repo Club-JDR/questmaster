@@ -254,6 +254,7 @@ export function saveError(failure: unknown): string {
   return actionError(failure, SAVE_FAILED, {
     SESSION_CONFLICT: MOVE_CONFLICT,
     CANDIDATE_LIMIT_TOO_LOW: LIMIT_TOO_LOW,
+    VIEWING_AS: "Quittez l'incarnation pour publier cette annonce.",
   });
 }
 
