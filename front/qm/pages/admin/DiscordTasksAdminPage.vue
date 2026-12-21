@@ -267,7 +267,7 @@ watch(
 </script>
 
 <template>
-  <AdminPageHeader title="Tâches Discord" icon="ph-queue" />
+  <AdminPageHeader title="File d'envoi Discord" icon="ph-queue" />
   <p class="text-sm text-base-content/70 mb-4 max-w-3xl">
     Les actions Discord déclenchées par QuestMaster (accès aux salons, messages, nettoyage à l'archivage) sont exécutées
     en arrière-plan, dans l'ordre, et réessayées en cas d'erreur. Une tâche en <strong>échec</strong> a épuisé ses

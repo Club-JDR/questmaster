@@ -5,7 +5,7 @@ eventually pushed to Discord. This job is the safety net for what it cannot
 see: a role removed by hand on Discord, a task an admin abandoned, a drift from
 before the outbox existed. It reads Discord and **enqueues** the missing grants
 through the outbox (never fixes inline), so the fix gets the usual retries and
-shows up on the admin *Tâches Discord* page.
+shows up on the admin *File d'envoi Discord* page.
 """
 
 from __future__ import annotations

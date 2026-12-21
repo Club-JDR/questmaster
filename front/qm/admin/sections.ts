@@ -1,6 +1,6 @@
 /**
- * The admin sections: the admin shell's sidebar and dashboard, and who may
- * open each one (`sections.json`, checked by tests/test_admin_sections.py).
+ * The admin sections: the admin shell's sidebar and dashboard, the header's
+ * admin menu, and who may open each one (`sections.json`, checked by tests/test_admin_sections.py).
  */
 
 import type { Schemas } from "@shared/api/client";
@@ -17,11 +17,15 @@ export interface AdminSection {
   permission: string | null;
   /** Extra path prefixes highlighting it (pages it links to, not in the menu). */
   activeOn?: string[];
+  /** The counts of `/admin/waiting/` its badge adds up. */
+  waiting?: string[];
 }
 
 export interface AdminGroup {
   label: string;
   icon: string;
+  /** Also in the main bar's admin menu (the daily groups). */
+  header?: boolean;
   sections: AdminSection[];
 }
 
@@ -64,6 +68,17 @@ export function visibleGroups(user: User | null): AdminGroup[] {
     ...group,
     sections: group.sections.filter((section) => canOpen(user, section.permission)),
   })).filter((group) => group.sections.length > 0);
+}
+
+/**
+ * The groups of the main bar's admin menu: the daily ones the user may open.
+ * The rest is on the dashboard, in the sidebar and in the powerbar.
+ *
+ * @param user - The logged-in user, or null.
+ * @returns The visible groups flagged `header`, in menu order.
+ */
+export function headerGroups(user: User | null): AdminGroup[] {
+  return visibleGroups(user).filter((group) => group.header);
 }
 
 /**

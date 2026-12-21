@@ -9,6 +9,7 @@ cookie-authenticated auth endpoints check ``Origin`` instead (see
 from flask import Blueprint
 
 from qm.api.admin_games import admin_games_bp
+from qm.api.admin_waiting import admin_waiting_bp
 from qm.api.age_brackets import age_brackets_bp
 from qm.api.audit import audit_bp
 from qm.api.auth import auth_bp
@@ -48,6 +49,7 @@ SUB_BLUEPRINTS = (
     games_bp,
     game_page_bp,
     dashboard_bp,
+    admin_waiting_bp,
     lifecycle_bp,
     registrations_bp,
     sessions_bp,

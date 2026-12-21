@@ -4897,6 +4897,39 @@ components:
           type: [string, "null"]
       example: {text: null, gif_url: null, gif: /static/img/todo-done.gif}
 
+    AdminWaiting:
+      type: object
+      description: >-
+        What waits for the caller in the admin sections they may open, each count null where the
+        caller may not open its section (the todo and the decisions are the admins'). `todos_mine`:
+        open tasks assigned to the caller; `todos_unassigned`: open tasks assigned to nobody;
+        `decisions_to_vote`: open decisions the caller has not voted on; `letters_to_moderate`:
+        gratitude letters waiting in moderated campaigns not delivered yet (`gratitude.manage`);
+        `discord_tasks_failed`: failed outbox tasks (`discord_task.manage`); `infractions_recent`:
+        infractions of the last 7 days (`moderation.manage`).
+      required:
+        [todos_mine, todos_unassigned, decisions_to_vote, letters_to_moderate, discord_tasks_failed, infractions_recent]
+      properties:
+        todos_mine:
+          type: [integer, "null"]
+        todos_unassigned:
+          type: [integer, "null"]
+        decisions_to_vote:
+          type: [integer, "null"]
+        letters_to_moderate:
+          type: [integer, "null"]
+        discord_tasks_failed:
+          type: [integer, "null"]
+        infractions_recent:
+          type: [integer, "null"]
+      example:
+        todos_mine: 2
+        todos_unassigned: 1
+        decisions_to_vote: 1
+        letters_to_moderate: null
+        discord_tasks_failed: 0
+        infractions_recent: 3
+
     TodoCounts:
       type: object
       description: >-
@@ -11112,6 +11145,23 @@ paths:
                 $ref: "#/components/schemas/Todo"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /admin/waiting/:
+    get:
+      summary: What waits for the caller in the admin sections they may open
+      description: >-
+        The admin dashboard's « Ce qui m'attend » and the badges of the admin menus. Roles and
+        capabilities are read live; a member without any admin section gets every count as null.
+      tags: [Todo]
+      responses:
+        "200":
+          description: The counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminWaiting"
         "403":
           $ref: "#/components/responses/Forbidden"
 

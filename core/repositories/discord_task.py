@@ -180,6 +180,21 @@ class DiscordTaskRepository(BaseRepository[DiscordTask]):
         )
         return {row[0] for row in rows}
 
+    def count_with_status(self, status: str) -> int:
+        """Count the tasks of one status.
+
+        Args:
+            status: The status (``failed``...).
+
+        Returns:
+            The number of tasks with it.
+        """
+        return (
+            self.session.query(func.count(DiscordTask.id))
+            .filter(DiscordTask.status == status)
+            .scalar()
+        )
+
     def count_by_status(self) -> dict[str, int]:
         """Count tasks per status.
 

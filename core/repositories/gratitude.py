@@ -245,6 +245,23 @@ class GratitudeLetterRepository(BaseRepository[Kudos]):
             .all()
         )
 
+    def count_to_moderate(self) -> int:
+        """How many letters wait for the admins, every moderated campaign not delivered yet.
+
+        Returns:
+            The number of letters neither approved nor rejected.
+        """
+        return (
+            self.session.query(func.count(Kudos.id))
+            .join(GratitudeCampaign, Kudos.campaign_id == GratitudeCampaign.id)
+            .filter(
+                GratitudeCampaign.moderated.is_(True),
+                GratitudeCampaign.delivered_at.is_(None),
+                _status_condition(LETTER_PENDING),
+            )
+            .scalar()
+        )
+
     def count_by_status(self, campaign_id: int) -> dict[str, int]:
         """How many letters of a campaign wait, were approved, were rejected.
 

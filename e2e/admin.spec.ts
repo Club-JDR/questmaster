@@ -33,24 +33,65 @@ function uniqueName(kind: string): string {
 test.describe("as an admin", () => {
   test.use({ asAdmin: true });
 
-  test("opens a section from the header's admin menu", async ({ page }) => {
+  test("opens a daily section from the header's admin menu, the rest from /admin/", async ({ page }) => {
     await page.goto("/");
     await page.locator("#adminMenu").click();
-    await page.getByRole("link", { name: "Charte graphique" }).first().click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Charte graphique");
-    await expect(page.getByRole("heading", { name: "Palette du club" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Charte graphique" })).toHaveCount(0);
+    await page.getByRole("link", { name: "Décisions" }).first().click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Décisions");
+
+    await page.locator("#adminMenu").click();
+    await page.locator("#adminAllLink").click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("QuestMaster Admin");
   });
 
-  test("opens the dashboard and reaches a section from it", async ({ page }) => {
+  test("opens the dashboard, what waits there, and a section from the sidebar", async ({ page }) => {
     await page.goto("/admin/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("QuestMaster Admin");
     const sidebar = page.getByRole("navigation", { name: "Administration" });
     await expect(sidebar.getByRole("link", { name: "Tableau de bord" })).toHaveAttribute("aria-current", "page");
 
-    await page.getByRole("region", { name: "Parties" }).getByRole("link", { name: "Systèmes" }).click();
+    const waiting = page.getByRole("region", { name: "Ce qui m'attend" });
+    await waiting.getByRole("link", { name: /Envois Discord en échec/ }).click();
+    await expect(page).toHaveURL(/\/admin\/discord\/tasks\/\?status=failed/);
+    await page.goBack();
+
+    await sidebar.getByRole("link", { name: "Systèmes" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Systèmes");
     await expect(sidebar.getByRole("link", { name: "Systèmes" })).toHaveAttribute("aria-current", "page");
     await expect(page).toHaveTitle("QuestMaster - Systèmes – Admin");
+  });
+
+  test("badges what waits, folds the sidebar on a phone, and passes WCAG 2.2 AA", async ({ page }) => {
+    test.slow(); // four accessibility checks
+    await page.goto("/admin/todo/");
+    await page.getByRole("button", { name: "Nouvelle tâche" }).click();
+    await page.getByLabel("Titre").fill(uniqueName("Tâche"));
+    await page.getByRole("button", { name: "Créer la tâche" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+
+    for (const theme of ["light", "dark"] as const) {
+      await useTheme(page, theme);
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.goto("/admin/vtts/");
+      const sidebar = page.getByRole("navigation", { name: "Administration" });
+      await expect(sidebar.getByRole("link", { name: /À faire \d+ à traiter/ })).toBeVisible();
+      // Each group's title once: the folding button is for small screens only.
+      await expect(sidebar.getByRole("button")).toHaveCount(0);
+      await page.locator("#adminMenu").click();
+      await expect(page.locator("#adminMenu")).toContainText("à traiter");
+      await expectAccessible(page);
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto("/admin/vtts/");
+      const members = sidebar.getByRole("button", { name: /Membres/ });
+      await expect(members).toHaveAttribute("aria-expanded", "false");
+      await expect(sidebar.getByRole("link", { name: "Utilisateurs" })).toBeHidden();
+      await members.click();
+      await expect(sidebar.getByRole("link", { name: "Utilisateurs" })).toBeVisible();
+      await expect(sidebar.getByRole("link", { name: "VTTs" })).toBeVisible();
+      await expectAccessible(page);
+    }
   });
 
   test("creates, edits and deletes a system", { tag: "@smoke" }, async ({ page }) => {

@@ -1,6 +1,8 @@
 """Infraction repository for moderation-log data access."""
 
-from sqlalchemy import String, cast, or_
+from datetime import datetime
+
+from sqlalchemy import String, cast, func, or_
 from sqlalchemy.orm import Query
 
 from core.models import Infraction, User
@@ -18,6 +20,21 @@ class InfractionRepository(BaseRepository[Infraction]):
             self.session.query(Infraction)
             .outerjoin(Infraction.user)
             .order_by(Infraction.created_at.desc())
+        )
+
+    def count_since(self, since: datetime) -> int:
+        """How many infractions were issued since an instant.
+
+        Args:
+            since: The instant.
+
+        Returns:
+            The number of infractions issued at or after it.
+        """
+        return (
+            self.session.query(func.count(Infraction.id))
+            .filter(Infraction.created_at >= since)
+            .scalar()
         )
 
     def apply_search(self, query: Query, search: str | None) -> Query:
