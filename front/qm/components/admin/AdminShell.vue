@@ -4,8 +4,13 @@
  * may open, and the page. The page is only rendered once the session is known
  * and lets the user in (`meta.admin`), so a refused page never calls the API;
  * the API checks every call again.
+ *
+ * Each group's title stands out from its links. Below `lg`, where the sidebar
+ * sits above the page, a group is a disclosure: only « Tâches courantes » and
+ * the current page's group are open, a closed one shows what waits in it. The
+ * badges come from `/admin/waiting/`, refreshed on each admin page.
  */
-import { computed, defineAsyncComponent } from "vue";
+import { computed, defineAsyncComponent, reactive, watch } from "vue";
 import { useRoute } from "vue-router";
 
 import type { Schemas } from "@shared/api/client";
@@ -13,11 +18,16 @@ import ErrorState from "@shared/components/ErrorState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useSession } from "@shared/composables/useSession";
 
-import { activeSection, mayOpenPage, visibleGroups } from "../../admin/sections";
+import { activeSection, mayOpenPage, visibleGroups, type AdminGroup } from "../../admin/sections";
+import { badgeCount, refreshWaiting, waiting } from "../../admin/waiting";
+import AdminBadge from "./AdminBadge.vue";
 import AdminSectionLink from "./AdminSectionLink.vue";
 
 // Out of the first load (this shell is in it).
 const SkeletonTable = defineAsyncComponent(() => import("@shared/components/SkeletonTable.vue"));
+
+/** The group open on small screens whatever the page. */
+const ALWAYS_OPEN = "Tâches courantes";
 
 const route = useRoute();
 const { session } = useSession();
@@ -26,6 +36,35 @@ const user = computed(() => session.user as Schemas["User"] | null);
 const allowed = computed(() => !!route.meta.admin && mayOpenPage(user.value, route.meta.admin));
 const groups = computed(() => visibleGroups(user.value));
 const active = computed(() => activeSection(route.path));
+
+const open = reactive(new Set<string>([ALWAYS_OPEN]));
+const isOpen = (group: AdminGroup) => open.has(group.label);
+function toggle(group: AdminGroup): void {
+  if (open.has(group.label)) open.delete(group.label);
+  else open.add(group.label);
+}
+const groupBadge = (group: AdminGroup) =>
+  badgeCount(
+    group.sections.flatMap((section) => section.waiting ?? []),
+    waiting.counts,
+  );
+
+// The current page's group opens; the counts follow the admin's work.
+watch(
+  [active, groups],
+  () => {
+    const current = groups.value.find((group) => group.sections.some((section) => section.href === active.value));
+    if (current) open.add(current.label);
+  },
+  { immediate: true },
+);
+watch(
+  [() => route.path, allowed],
+  () => {
+    if (allowed.value) void refreshWaiting();
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
@@ -55,24 +94,39 @@ const active = computed(() => activeSection(route.path));
     <nav class="lg:w-64 flex-shrink-0" aria-label="Administration">
       <div class="card glass-nav bg-base-100 lg:sticky lg:top-24">
         <ul class="menu w-full">
-          <li class="menu-title flex-row items-center gap-2">
-            <i class="ph ph-gear" aria-hidden="true"></i> Administration
-          </li>
           <li>
             <AdminSectionLink href="/admin/" :current="route.path === '/admin/'">
               <i class="ph ph-gauge" aria-hidden="true"></i> Tableau de bord
             </AdminSectionLink>
           </li>
-          <template v-for="group in groups" :key="group.label">
-            <li class="menu-title flex-row items-center gap-2 mt-2">
-              <i class="ph" :class="group.icon" aria-hidden="true"></i> {{ group.label }}
-            </li>
-            <li v-for="section in group.sections" :key="section.href">
-              <AdminSectionLink :href="section.href" :current="active === section.href">
-                <i class="ph" :class="section.icon" aria-hidden="true"></i> {{ section.label }}
-              </AdminSectionLink>
-            </li>
-          </template>
+          <li v-for="(group, index) in groups" :key="group.label" class="admin-group mt-2 border-t border-base-300 pt-2">
+            <span class="menu-title admin-group-title flex max-lg:hidden">
+              <i class="ph text-base" :class="group.icon" aria-hidden="true"></i> {{ group.label }}
+            </span>
+            <button
+              type="button"
+              class="admin-group-title flex lg:hidden"
+              :aria-expanded="isOpen(group)"
+              :aria-controls="`admin-group-${index}`"
+              @click="toggle(group)"
+            >
+              <i class="ph text-base" :class="group.icon" aria-hidden="true"></i> {{ group.label }}
+              <AdminBadge v-if="!isOpen(group)" :count="groupBadge(group)" />
+              <i
+                class="ph ph-caret-down ms-auto transition-transform motion-reduce:transition-none"
+                :class="{ 'rotate-180': isOpen(group) }"
+                aria-hidden="true"
+              ></i>
+            </button>
+            <ul :id="`admin-group-${index}`" :class="{ 'max-lg:hidden': !isOpen(group) }">
+              <li v-for="section in group.sections" :key="section.href">
+                <AdminSectionLink :href="section.href" :current="active === section.href">
+                  <i class="ph" :class="section.icon" aria-hidden="true"></i> {{ section.label }}
+                  <AdminBadge :count="badgeCount(section.waiting, waiting.counts)" />
+                </AdminSectionLink>
+              </li>
+            </ul>
+          </li>
         </ul>
       </div>
     </nav>
@@ -81,3 +135,19 @@ const active = computed(() => activeSection(route.path));
     </section>
   </div>
 </template>
+
+<style scoped>
+/* A group's title: bolder than its links and not one of them (full base-content, beyond the /70 floor).
+   No `display` here: unlayered, it would beat the `lg:hidden` / `max-lg:hidden` utilities. */
+.admin-group-title {
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-base-content);
+}
+</style>

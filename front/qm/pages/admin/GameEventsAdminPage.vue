@@ -58,7 +58,7 @@ const events = useResource(() => apiGet("/game-events/", {}, compactQuery(query.
 watch(() => JSON.stringify(query.value), () => void events.load());
 </script>
 <template>
-  <AdminPageHeader title="Audit des annonces" icon="ph-scroll" />
+  <AdminPageHeader title="Audit des annonces" icon="ph-clock-counter-clockwise" />
   <AdminSearchBar placeholder="Texte… ou action:inscription utilisateur:… annonce:… après:-7j" :schema="SCHEMA" :quick="QUICK" />
   <LoadStatus :state="events.state.value" :retry="events.load" loading="Chargement de l'audit…" failed="Impossible de charger l'audit des annonces.">
     <!-- Compact rows (table-sm), no buttons. -->

@@ -95,7 +95,7 @@ async function publish(): Promise<void> {
 </script>
 
 <template>
-  <AdminPageHeader title="Règlement" icon="ph-scroll">
+  <AdminPageHeader title="Règlement" icon="ph-book-open-text">
     <RouterLink :to="RULES[document].path" class="btn btn-sm gap-1">
       <i class="ph ph-eye" aria-hidden="true"></i> Voir la page publique
     </RouterLink>

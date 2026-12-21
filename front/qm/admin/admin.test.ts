@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError, type Schemas } from "@shared/api/client";
 
 import { adminError, matchesSearch, pageWindow, paginate } from "./lists";
-import { activeSection, canOpen, mayOpenPage, visibleGroups } from "./sections";
+import { activeSection, canOpen, headerGroups, mayOpenPage, visibleGroups } from "./sections";
 
 const user = (overrides: Partial<Schemas["User"]> = {}): Schemas["User"] => ({
   id: "1",
@@ -37,9 +37,20 @@ describe("admin sections", () => {
 
   it("lists only the sections a delegated user may open, dropping empty groups", () => {
     const groups = visibleGroups(user({ permissions: ["app_log.view"] }));
-    expect(groups.map((group) => group.label)).toEqual(["Système"]);
+    expect(groups.map((group) => group.label)).toEqual(["Supervision"]);
     expect(groups[0]!.sections.map((section) => section.href)).toEqual(["/admin/app-logs/"]);
     expect(visibleGroups(user({ is_admin: true })).flatMap((group) => group.sections)).toHaveLength(25);
+  });
+
+  it("keeps only the daily groups in the header's menu, still filtered by permission", () => {
+    expect(headerGroups(user({ is_admin: true })).map((group) => group.label)).toEqual([
+      "Tâches courantes",
+      "Parties",
+    ]);
+    const moderator = headerGroups(user({ permissions: ["moderation.manage", "app_log.view"] }));
+    expect(moderator.map((group) => group.label)).toEqual(["Tâches courantes"]);
+    expect(moderator[0]!.sections.map((section) => section.label)).toEqual(["Modération"]);
+    expect(headerGroups(user({ permissions: ["app_log.view"] }))).toEqual([]);
   });
 
   it("highlights the longest matching section, sub-pages and extra prefixes included", () => {

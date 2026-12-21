@@ -169,7 +169,7 @@ sequenceDiagram
 - Publishing a game enqueues one resumable `setup_game_resources` task (channel, role,
   announcement) that checkpoints each step. `GameService.discord_sync` reports it to the game
   page: `pending`, `failed` (the GM may retry) or `done`.
-- Admins follow, retry or cancel tasks on the **Tâches Discord** page
+- Admins follow, retry or cancel tasks on the **File d'envoi Discord** page
   ([Admin Panel](../admin.md#discord-tasks)), and a dead letter queues an alert in the admins'
   todo (`alert_failed_tasks`, one waiting at a time, one an hour at most); a daily job
   (`DiscordReconcileService`) re-grants the channel access Discord lost track of.

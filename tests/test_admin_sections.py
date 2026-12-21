@@ -6,17 +6,22 @@ a page the front serves.
 
 import json
 import re
+from dataclasses import fields
 from pathlib import Path
 
 from core.permissions import PERMISSION_KEYS
+from core.services.admin_waiting import AdminWaiting
 
 FRONT = Path(__file__).resolve().parents[1] / "front" / "qm"
 SECTIONS_JSON = FRONT / "admin" / "sections.json"
 
 
+def _groups() -> list[dict]:
+    return json.loads(SECTIONS_JSON.read_text(encoding="utf-8"))["groups"]
+
+
 def _sections() -> list[dict]:
-    groups = json.loads(SECTIONS_JSON.read_text(encoding="utf-8"))["groups"]
-    return [section for group in groups for section in group["sections"]]
+    return [section for group in _groups() for section in group["sections"]]
 
 
 def test_every_section_is_gated_by_a_known_capability():
@@ -43,3 +48,16 @@ def test_every_section_is_a_front_page():
     routes = (FRONT / "routes.ts").read_text(encoding="utf-8")
     paths = set(re.findall(r'path:\s*"([^"]+)"', routes))
     assert {section["href"] for section in _sections()} <= paths
+
+
+def test_the_headers_admin_menu_keeps_to_a_few_daily_sections():
+    """The main bar's admin menu must fit without scrolling; the rest is on /admin/."""
+    header = [group for group in _groups() if group.get("header")]
+    assert header[0]["label"] == "Tâches courantes"
+    assert sum(len(group["sections"]) for group in header) <= 7
+
+
+def test_every_badge_adds_up_known_counts():
+    known = {field.name for field in fields(AdminWaiting)}
+    for section in _sections():
+        assert set(section.get("waiting", [])) <= known, section["label"]

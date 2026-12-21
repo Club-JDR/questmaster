@@ -25,37 +25,52 @@ shell's sidebar list the sections the user may open.
 
 ## Sections
 
-Sections are grouped by domain in the header's menu, the sidebar and on the dashboard
+Sections are grouped by use, most frequent first, in the sidebar and on the dashboard
 (`front/qm/admin/sections.json`; `tests/test_admin_sections.py` checks each is a front
-page gated by a known capability). A section is a path, highlighted on its own pages and below them. The capability column is what
+page gated by a known capability). The header's **Admin** menu only holds the daily groups
+(flagged `header`: Tâches courantes, Parties; at most 7 sections, so that it never scrolls),
+then « Toute l'administration » (`/admin/`); every section is also found by the quick search.
+In the sidebar each group's title stands out from its links; below `lg`, where the sidebar sits above
+the page, a group folds: only « Tâches courantes » and the current page's group are open.
+
+A badge counts what waits for the user in a section (`waiting` in `sections.json`, read from
+`GET /api/v1/admin/waiting/`, `AdminWaitingService`): their open tasks and the unassigned ones on
+**À faire**, the open decisions they have not voted on on **Décisions**, the letters to moderate on
+**Lettres de gratitude**, the failed tasks on **File d'envoi Discord**. A badge is only for something
+to act on, never a mere figure. The header's **Admin** shows the total of its sections, a folded group
+the total of its own. The counts load once per page load for whoever sees the admin menu, again on each
+admin page and when the menu opens; each count is null for a section the user may not open.
+A section is a path, highlighted on its own pages and below them. The capability column is what
 unlocks a section for a delegated user (— = admins only).
 
 | Group | Section | Route | Capability | What it does |
 | --- | --- | --- | --- | --- |
-| — | Dashboard | `/admin/` | any | Landing page with links to every section the session may use |
+| — | Dashboard | `/admin/` | any | « Ce qui m'attend »: the badges' counts, plus the infractions of the last 7 days (`moderation.manage`), each a link to the list it counts |
+| Tâches courantes | À faire | `/admin/todo/` | — | The admins' todo, mirrored in their Discord channel (see [Todo](#todo)) |
+| Tâches courantes | Décisions | `/admin/decisions/` | — | The admins' votes held on Discord, read-only (see [Decisions](#decisions)) |
+| Tâches courantes | Modération | `/admin/infractions/` | `moderation.manage` | Moderation log (notes, reminders, warnings), searched and filterable by severity; per-user history and new entries ( dates in Paris time) |
 | Parties | Annonces | `/admin/games/` | — | List games (searched by the API); `inactive:>60` finds the open and closed games without a session for over 60 days (paused ones left out, a planned session counts), `pause:>90` the campaigns paused for over 90 days; **Écrire dans les salons** sends one message to the channels of the open and closed games found (200 at most), each of which can be unchecked, their GM mentioned and the players on demand; full-field edit (incl. participant roster, see below); an archived game's badges awarded or taken back; delete |
 | Parties | Événements | `/admin/special-events/` | `special_event.manage` | CRUD for special (themed) events; view an event's games, drafts included |
-| Parties | Systèmes | `/admin/systems/` | `system.manage` | CRUD for RPG systems (icon picked from the media library) |
-| Parties | VTTs | `/admin/vtts/` | `vtt.manage` | CRUD for virtual tabletops (icon picked from the media library) |
-| Communauté | À faire | `/admin/todo/` | — | The admins' todo, mirrored in their Discord channel (see [Todo](#todo)) |
-| Communauté | Décisions | `/admin/decisions/` | — | The admins' votes held on Discord, read-only (see [Decisions](#decisions)) |
-| Communauté | Utilisateurs | `/admin/users/` | `users.view` | List users (searched by the API); edit display name, activity status and posting right (`users.manage`); every user action (games, badges, moderation, [view-as](#view-as-user-impersonation)) from the edit page |
-| Communauté | Modération | `/admin/infractions/` | `moderation.manage` | Moderation log (notes, reminders, warnings), searched and filterable by severity; per-user history and new entries ( dates in Paris time) |
-| Communauté | Badges | `/admin/trophies/` | `trophy.manage` | CRUD for trophy **definitions**; a user's badges at `/admin/users/<id>/trophies` |
-| Communauté | Adhésions | `/admin/memberships/` | `membership.view` | Each season's tier (preview; text, rules link, duplicate, open/close with `membership.manage`), a season's members by status, CSV export (see [Memberships](#memberships)) |
-| Discord | Catégories (salons) | `/admin/channels/` | `channel.manage` | Manage Discord channel categories — create, auto-provision, reconcile sizes (see below) |
-| Discord | Messages Discord | `/admin/discord/` | `discord.send` | Manage postable channels; compose, send, edit and delete Discord messages (see below) |
-| Discord | Tâches Discord | `/admin/discord/tasks/` | `discord_task.manage` | The Discord outbox queue: pending, failed, done and cancelled tasks (`?status=`); retry or cancel one (see below) |
+| Membres | Utilisateurs | `/admin/users/` | `users.view` | List users (searched by the API); edit display name, activity status and posting right (`users.manage`); every user action (games, badges, moderation, [view-as](#view-as-user-impersonation)) from the edit page |
+| Membres | Adhésions | `/admin/memberships/` | `membership.view` | Each season's tier (preview; text, rules link, duplicate, open/close with `membership.manage`), a season's members by status, CSV export (see [Memberships](#memberships)) |
+| Membres | Badges | `/admin/trophies/` | `trophy.manage` | CRUD for trophy **definitions**; a user's badges at `/admin/users/<id>/trophies` |
+| Membres | Lettres de gratitude | `/admin/gratitude/` | `gratitude.manage` | Gratitude letter campaigns (writing period, delivery, moderation) and their letters (see [Gratitude Letters](#gratitude-letters)) |
+| Communication | Messages Discord | `/admin/discord/` | `discord.send` | Manage postable channels; compose, send, edit and delete Discord messages (see below) |
+| Communication | Actualités | `/admin/site/posts/` | `site.edit` | Public site news articles, with their templates at `/admin/site/templates/` (see [Article templates](#article-templates-and-the-monthly-news)) |
+| Communication | Aide | `/admin/aide/` | `help.manage` | The help centre's FAQ (write, order, publish, send to Discord) and every article's search settings, the club's synonyms, a box to try a question, the unanswered searches (see [Help centre](#help-centre)) |
+| Communication | Règlement | `/admin/reglement/` | `rules.manage` | The club's rules and the GMs' (`/admin/reglement/mj/`): articles written as a draft, put in order, published as a new version (see [Rules](#rules)) |
+| Site | Accueil | `/admin/site/home/` | `site.edit` | The texts of the public site's home page, changed with `site.publish`; an emptied field goes back to its default, « Aperçu » shows it unsaved |
 | Site | Pages | `/admin/site/pages/` | `site.edit` | Public site pages (one level of sub-pages), with redirections at `/admin/site/redirects/` (see [Public site content](#public-site-content)) |
-| Site | Actualités | `/admin/site/posts/` | `site.edit` | Public site news articles, with their templates at `/admin/site/templates/` (see [Article templates](#article-templates-and-the-monthly-news)) |
-| Site | Aide | `/admin/aide/` | `help.manage` | The help centre's FAQ (write, order, publish, send to Discord) and every article's search settings, the club's synonyms, a box to try a question, the unanswered searches (see [Help centre](#help-centre)) |
-| Site | Règlement | `/admin/reglement/` | `rules.manage` | The club's rules and the GMs' (`/admin/reglement/mj/`): articles written as a draft, put in order, published as a new version (see [Rules](#rules)) |
 | Site | Médiathèque | `/admin/media/` | `media.upload` | Upload, describe and delete images and PDFs used by the site, systems and VTTs ( `POST /api/v1/media/`, multipart) |
 | Site | Charte graphique | `/admin/charte/` | `site.edit` | Read-only Club JDR design system reference: palette, fonts, live light/dark theme samples, measured contrast pairs, frosted surfaces, logos (reads `/brand/tokens.json`) |
-| Système | Permissions | `/admin/permissions/` | — | Grant/revoke granular admin capabilities to Discord roles or users (RBAC, see below) |
-| Système | Paramètres | `/admin/settings/` | — | Runtime configuration overrides and operational settings (see below) |
-| Système | Audit des annonces | `/admin/game-events/` | `game_event.view` | Read-only game audit trail (most recent events, Paris time), searched by action, description, game slug or user; each row links to the game |
-| Système | Journaux applicatifs | `/admin/app-logs/` | `app_log.view` | Read-only application logs, filterable by date range (typed and shown in Paris time), minimum level, logger and free-text search; the filters live in the URL and survive paging; a multi-line record (a traceback) opens in a dialog |
+| Configuration | Systèmes | `/admin/systems/` | `system.manage` | CRUD for RPG systems (icon picked from the media library) |
+| Configuration | VTTs | `/admin/vtts/` | `vtt.manage` | CRUD for virtual tabletops (icon picked from the media library) |
+| Configuration | Catégories (salons) | `/admin/channels/` | `channel.manage` | Manage Discord channel categories — create, auto-provision, reconcile sizes (see below) |
+| Configuration | Permissions | `/admin/permissions/` | — | Grant/revoke granular admin capabilities to Discord roles or users (RBAC, see below) |
+| Configuration | Paramètres | `/admin/settings/` | — | Runtime configuration overrides and operational settings (see below) |
+| Supervision | File d'envoi Discord | `/admin/discord/tasks/` | `discord_task.manage` | The Discord outbox queue: pending, failed, done and cancelled tasks (`?status=`); retry or cancel one (see below) |
+| Supervision | Audit des annonces | `/admin/game-events/` | `game_event.view` | Read-only game audit trail (most recent events, Paris time), searched by action, description, game slug or user; each row links to the game |
+| Supervision | Journaux applicatifs | `/admin/app-logs/` | `app_log.view` | Read-only application logs, filterable by date range (typed and shown in Paris time), minimum level, logger and free-text search; the filters live in the URL and survive paging; a multi-line record (a traceback) opens in a dialog |
 
 List views support a search box (`?q=`) and pagination where relevant.
 

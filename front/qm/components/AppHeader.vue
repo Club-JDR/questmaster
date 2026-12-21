@@ -4,17 +4,19 @@
  * app's menus, the quick search, "+ Annonce" (GMs who may post), the theme
  * toggle and the user menu.
  */
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
 import type { Schemas } from "@shared/api/client";
 import ClubHeader from "@shared/components/ClubHeader.vue";
 import { loginUrl, logout, useSession } from "@shared/composables/useSession";
 
-import { visibleGroups } from "../admin/sections";
+import { headerGroups } from "../admin/sections";
+import { badgeCount, clearWaiting, refreshWaiting, waiting } from "../admin/waiting";
 import { closeDrafts } from "../gameDraft";
 import { buildMenus, mayPost, showsAdmin } from "../navigation";
 import { mayLeave } from "../unsaved";
+import AdminBadge from "./admin/AdminBadge.vue";
 import NavEntries from "./NavEntries.vue";
 import PowerBar from "./PowerBar.vue";
 import ThemeToggle from "./ThemeToggle.vue";
@@ -24,8 +26,26 @@ const { session } = useSession();
 const user = computed(() => session.user as Schemas["User"] | null);
 
 const menus = buildMenus();
-// The admin sections the user may open (the admin shell's sidebar).
-const adminGroups = computed(() => visibleGroups(user.value));
+// The daily admin sections the user may open; the rest is one click away on /admin/.
+const adminGroups = computed(() => headerGroups(user.value));
+// What waits in them: on « Admin » itself, so it shows with the menu closed.
+const adminBadge = computed(() =>
+  badgeCount(
+    adminGroups.value.flatMap((group) => group.sections.flatMap((section) => section.waiting ?? [])),
+    waiting.counts,
+  ),
+);
+watch(
+  () => (showsAdmin(user.value) ? user.value?.id : null),
+  (id) => {
+    clearWaiting();
+    if (id) void refreshWaiting();
+  },
+  { immediate: true },
+);
+function onAdminToggle(event: Event): void {
+  if ((event.target as HTMLDetailsElement).open) void refreshWaiting();
+}
 const userMenuOpen = ref(false);
 
 async function leave(): Promise<void> {
@@ -58,16 +78,22 @@ async function leave(): Promise<void> {
         </details>
       </li>
       <li v-if="showsAdmin(user)">
-        <details>
-          <summary id="adminMenu" class="font-bold text-error">Admin</summary>
-          <ul class="bg-base-100 text-base-content z-50 w-64 p-2 max-h-[80vh] overflow-y-auto flex-nowrap">
-            <li><RouterLink to="/admin/">Tableau de bord</RouterLink></li>
+        <details @toggle="onAdminToggle">
+          <summary id="adminMenu" class="font-bold text-error">Admin <AdminBadge :count="adminBadge" /></summary>
+          <ul class="bg-base-100 text-base-content z-50 w-64 p-2">
             <template v-for="group in adminGroups" :key="group.label">
               <li class="menu-title">{{ group.label }}</li>
               <li v-for="section in group.sections" :key="section.href">
-                <RouterLink :to="section.href">{{ section.label }}</RouterLink>
+                <RouterLink :to="section.href"
+                  >{{ section.label }} <AdminBadge :count="badgeCount(section.waiting, waiting.counts)"
+                /></RouterLink>
               </li>
             </template>
+            <li :class="{ 'border-t border-base-300 mt-1 pt-1': adminGroups.length }">
+              <RouterLink id="adminAllLink" to="/admin/"
+                >Toute l'administration <i class="ph ph-arrow-right" aria-hidden="true"></i
+              ></RouterLink>
+            </li>
           </ul>
         </details>
       </li>
@@ -139,15 +165,21 @@ async function leave(): Promise<void> {
       </li>
       <li v-if="showsAdmin(user)">
         <details>
-          <summary class="font-bold text-error">Admin</summary>
+          <summary class="font-bold text-error">Admin <AdminBadge :count="adminBadge" /></summary>
           <ul>
-            <li><RouterLink to="/admin/">Tableau de bord</RouterLink></li>
             <template v-for="group in adminGroups" :key="group.label">
               <li class="menu-title">{{ group.label }}</li>
               <li v-for="section in group.sections" :key="section.href">
-                <RouterLink :to="section.href">{{ section.label }}</RouterLink>
+                <RouterLink :to="section.href"
+                  >{{ section.label }} <AdminBadge :count="badgeCount(section.waiting, waiting.counts)"
+                /></RouterLink>
               </li>
             </template>
+            <li>
+              <RouterLink to="/admin/"
+                >Toute l'administration <i class="ph ph-arrow-right" aria-hidden="true"></i
+              ></RouterLink>
+            </li>
           </ul>
         </details>
       </li>

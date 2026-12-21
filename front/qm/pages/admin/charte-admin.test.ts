@@ -13,6 +13,11 @@ const session = reactive({
   status: "authenticated" as const,
   user: { id: "1", is_admin: false, permissions: ["site.edit"] } as Record<string, unknown>,
 });
+// The shell's badges: not what these tests are about.
+vi.mock("../../admin/waiting", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../admin/waiting")>()),
+  refreshWaiting: () => Promise.resolve(),
+}));
 vi.mock("@shared/composables/useSession", () => ({
   useSession: () => ({ session, ready: Promise.resolve() }),
 }));

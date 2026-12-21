@@ -33,6 +33,11 @@ vi.mock("@shared/api/client", async (importOriginal) => ({
   apiGet: (...args: unknown[]) => apiGet(...args),
   apiSend: (...args: unknown[]) => apiSend(...args),
 }));
+// The shell's badges: not what these tests are about.
+vi.mock("../../admin/waiting", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../admin/waiting")>()),
+  refreshWaiting: () => Promise.resolve(),
+}));
 vi.mock("@shared/composables/useSession", () => ({
   useSession: () => ({ session, ready: Promise.resolve() }),
 }));

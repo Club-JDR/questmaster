@@ -8129,6 +8129,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/waiting/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What waits for the caller in the admin sections they may open
+         * @description The admin dashboard's « Ce qui m'attend » and the badges of the admin menus. Roles and capabilities are read live; a member without any admin section gets every count as null.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminWaiting"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/todos/counts/": {
         parameters: {
             query?: never;
@@ -14671,6 +14711,25 @@ export interface components {
             text: string | null;
             gif_url: string | null;
             gif: string | null;
+        };
+        /**
+         * @description What waits for the caller in the admin sections they may open, each count null where the caller may not open its section (the todo and the decisions are the admins'). `todos_mine`: open tasks assigned to the caller; `todos_unassigned`: open tasks assigned to nobody; `decisions_to_vote`: open decisions the caller has not voted on; `letters_to_moderate`: gratitude letters waiting in moderated campaigns not delivered yet (`gratitude.manage`); `discord_tasks_failed`: failed outbox tasks (`discord_task.manage`); `infractions_recent`: infractions of the last 7 days (`moderation.manage`).
+         * @example {
+         *       "todos_mine": 2,
+         *       "todos_unassigned": 1,
+         *       "decisions_to_vote": 1,
+         *       "letters_to_moderate": null,
+         *       "discord_tasks_failed": 0,
+         *       "infractions_recent": 3
+         *     }
+         */
+        AdminWaiting: {
+            todos_mine: number | null;
+            todos_unassigned: number | null;
+            decisions_to_vote: number | null;
+            letters_to_moderate: number | null;
+            discord_tasks_failed: number | null;
+            infractions_recent: number | null;
         };
         /**
          * @description How many tasks each list holds (`mine`: the caller's; `reports`: the open reports), and how many each admin finished, the most first.

@@ -2,6 +2,7 @@
 
 from datetime import datetime
 
+from sqlalchemy import func
 from sqlalchemy.orm import joinedload, selectinload
 
 from core.models import Decision, DecisionVote
@@ -66,6 +67,26 @@ class DecisionRepository(BaseRepository[Decision]):
             )
             .order_by(Decision.id)
             .all()
+        )
+
+    def count_unvoted(self, user_id: str, now: datetime) -> int:
+        """How many open decisions an admin has not voted on yet.
+
+        Args:
+            user_id: The admin.
+            now: The current instant.
+
+        Returns:
+            The number of decisions still open and without the admin's vote.
+        """
+        return (
+            self.session.query(func.count(Decision.id))
+            .filter(
+                Decision.closed_at.is_(None),
+                Decision.ends_at > now,
+                ~Decision.votes.any(DecisionVote.user_id == user_id),
+            )
+            .scalar()
         )
 
     def due(self, now: datetime) -> list[Decision]:
