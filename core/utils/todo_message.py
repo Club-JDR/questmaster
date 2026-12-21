@@ -17,6 +17,8 @@ from config.constants import (
     DISCORD_COMPONENT_BUTTON,
     DISCORD_COMPONENT_CHECKBOX_GROUP,
     DISCORD_EMBED_DESCRIPTION_MAX,
+    DISCORD_MESSAGE_MAX_LENGTH,
+    DISCORD_NAME_MAX,
     EMBED_COLOR_BLUE,
     EMBED_COLOR_DEFAULT,
     EMBED_COLOR_RED,
@@ -27,6 +29,7 @@ from config.constants import (
     TODO_COMMENT_MAX_LENGTH,
     TODO_LOG_COMMENTED,
     TODO_LOG_DEPARTED,
+    TODO_LOG_MODERATION_POST,
     TODO_LOG_RETURNED,
     TODO_REPLY_MAX_LENGTH,
     TODO_SOURCE_AGE,
@@ -59,6 +62,7 @@ ACTION_STEPS = "steps"
 ACTION_COMMENT = "comment"
 ACTION_ADD = "add"
 ACTION_GM_ROLE = "gm-role"
+ACTION_MODERATION = "moderation"
 #: ``custom_id`` of the forms' fields.
 COMMENT_INPUT = "comment"
 STEPS_INPUT = "steps"
@@ -99,6 +103,7 @@ _LINKS = {
     "message": "Voir le message",
     "discord_tasks": "Ouvrir les tâches Discord",
     "system": "Compléter le système",
+    "moderation": "Voir le post de modération",
 }
 #: What Discord shows as a picture; any other address is a page it previews by itself.
 _PICTURES = (".gif", ".webp", ".png", ".jpg", ".jpeg")
@@ -165,6 +170,75 @@ def _comment_line(comment: TodoLog) -> str:
     author = f"<@{comment.user_id}>" if comment.user_id else FORMER_MEMBER_NAME
     text = " ".join((comment.detail or "").split())
     return f"💬 {author} : {clip(text, _COMMENT_LENGTH)}"
+
+
+def member_id(todo: Todo) -> str | None:
+    """The Discord id of the member a task is about.
+
+    Args:
+        todo: The task.
+
+    Returns:
+        The author of the message it was made from, else the person reported (their
+        moderation link); None when it names nobody.
+    """
+    if todo.origin_author_id:
+        return todo.origin_author_id
+    member = next((link for link in todo.links if link["kind"] == "member"), None)
+    return member["url"].rsplit("/", 1)[-1] if member else None
+
+
+def can_open_moderation_post(todo: Todo) -> bool:
+    """Whether a task can open a post of the moderation forum.
+
+    Args:
+        todo: The task.
+
+    Returns:
+        True for an open task made from a member's message or a report, none opened yet.
+    """
+    return (
+        todo.done_at is None
+        and todo.source in (TODO_SOURCE_MESSAGE, TODO_SOURCE_REPORT)
+        and not any(entry.action == TODO_LOG_MODERATION_POST for entry in todo.logs)
+    )
+
+
+def moderation_post(todo: Todo, prefix: str, name: str | None) -> dict:
+    """The post a task opens in the moderation forum, which the witnesses cannot see.
+
+    Args:
+        todo: The task.
+        prefix: How the posts' titles start (setting ``MODERATION_POST_PREFIX``).
+        name: The member's name, if the task names one.
+
+    Returns:
+        ``name`` (the title: the prefix, then the member's name or else the task's title) and
+        ``message`` (the member's name and id, the task, its links and what it quotes).
+    """
+    person = member_id(todo)
+    lines = [f"**Tâche :** [{todo.title}]({todo_url(todo)})"]
+    if person:
+        lines.insert(
+            0,
+            f"**Personne concernée :** {name or FORMER_MEMBER_NAME} · <@{person}> · ID `{person}`",
+        )
+    links = [link for link in todo.links if link["kind"] in ("message", "member")]
+    if links:
+        lines.append(
+            " · ".join(f"[{_LINKS[link['kind']]}]({_absolute(link['url'])})" for link in links)
+        )
+    head = "\n".join(lines)
+    quote = "\n".join(f"> {line}" for line in (todo.body or "").splitlines())
+    content = f"{head}\n\n{quote}" if quote else head
+    title = f"{prefix.strip()} {name or todo.title}".strip()
+    return {
+        "name": clip(title, DISCORD_NAME_MAX),
+        "message": {
+            "content": clip(content, DISCORD_MESSAGE_MAX_LENGTH),
+            "allowed_mentions": {"parse": []},
+        },
+    }
 
 
 def task_button(todo: Todo) -> dict | None:
@@ -273,6 +347,9 @@ def _buttons(todo: Todo) -> list[dict]:
     if asks_gm_role(todo):
         give = _custom_id(ACTION_GM_ROLE, todo)
         rows.append([action_button(give, "Donner le rôle", DISCORD_BUTTON_STYLE_SUCCESS)])
+    if can_open_moderation_post(todo):
+        moderate = _custom_id(ACTION_MODERATION, todo)
+        rows.append([action_button(moderate, "Ouvrir un post de modération")])
     return [button_row(row) for row in rows]
 
 

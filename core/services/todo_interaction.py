@@ -1,5 +1,8 @@
 """The admins' tasks on Discord: buttons, forms, « Ajouter à la todo » on a message.
 
+« Ouvrir un post de modération » asks the outbox for a post in the moderation forum, about the
+member a message or a report concerns.
+
 Discord posts a click, a sent form or that command to the interactions endpoint, signed, with the
 member's current roles: the admin role is checked on each one, without a call to Discord.
 The answer is the HTTP response itself: the message as the task now is, a form, or a
@@ -42,6 +45,7 @@ from core.utils.todo_message import (
     ACTION_COMMENT,
     ACTION_FINISH,
     ACTION_GM_ROLE,
+    ACTION_MODERATION,
     ACTION_STEPS,
     ACTION_TAKE,
     COMMENT_INPUT,
@@ -88,6 +92,11 @@ _STATE_MESSAGES = {
         "Quelqu'un d'autre a déjà pris cette tâche. Elle se reprend depuis QuestMaster."
     ),
     "TODO_NO_GM_ROLE": "Cette personne n'a plus de compte : le rôle n'a pas été donné.",
+    "TODO_NO_MODERATION": "Le post de modération de cette tâche est déjà demandé.",
+    "TODO_NO_FORUM": (
+        "Aucun forum de modération n'est configuré : renseignez son ID dans les paramètres de "
+        "QuestMaster."
+    ),
 }
 
 
@@ -200,6 +209,7 @@ class TodoInteractionService:
             (MESSAGE_COMPONENT, ACTION_STEPS): self._ask_steps,
             (MESSAGE_COMPONENT, ACTION_COMMENT): self._ask_comment,
             (MESSAGE_COMPONENT, ACTION_GM_ROLE): self._give_gm_role,
+            (MESSAGE_COMPONENT, ACTION_MODERATION): self._open_moderation_post,
             (MODAL_SUBMIT, ACTION_FINISH): self._finish,
             (MODAL_SUBMIT, ACTION_STEPS): self._tick,
             (MODAL_SUBMIT, ACTION_COMMENT): self._comment,
@@ -224,6 +234,10 @@ class TodoInteractionService:
 
     def _give_gm_role(self, todo_id: int, payload: dict) -> dict:
         return _updated(self.gm_roles.accept(todo_id, interaction_actor_id(self.users, payload)))
+
+    def _open_moderation_post(self, todo_id: int, payload: dict) -> dict:
+        actor_id = interaction_actor_id(self.users, payload)
+        return _updated(self.todos.open_moderation_post(todo_id, actor_id))
 
     def _ask_finish(self, todo_id: int, payload: dict) -> dict:
         """Finish at once, or ask about the reply and the subtasks left first."""
@@ -251,7 +265,11 @@ class TodoInteractionService:
         template = self.todos.templates.match(TODO_ORIGIN_MESSAGE, text)
         # Discord says nothing of the message with the sent form: its id carries what is
         # needed of it (100 characters at most; a name has 32), the cache its text and pictures.
-        kept = {"text": text or None, "pictures": _pictures(message)}
+        kept = {
+            "text": text or None,
+            "pictures": _pictures(message),
+            "author_id": author.get("id"),
+        }
         cache.set(_QUOTE_CACHE_KEY.format(message["id"]), kept, timeout=TODO_QUOTE_CACHE_TIMEOUT)
         template_id = template.id if template else 0
         target = f"{payload['channel_id']}:{message['id']}:{template_id}:{name[:32]}"
@@ -290,7 +308,14 @@ class TodoInteractionService:
                 due_on=_day(form_text(payload, DUE_INPUT)),
                 steps=tuple((form_text(payload, STEPS_INPUT) or "").splitlines()),
                 take=TAKE_INPUT in _boxes(payload, TAKE_INPUT),
-                origin=TodoOrigin(channel_id, message_id, author, kept.get("text"), pictures),
+                origin=TodoOrigin(
+                    channel_id,
+                    message_id,
+                    author,
+                    kept.get("text"),
+                    pictures,
+                    author_id=kept.get("author_id"),
+                ),
                 template_id=int(template_id),
             )
         except ValueError:

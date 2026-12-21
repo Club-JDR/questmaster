@@ -214,6 +214,13 @@ deleted once the task is finished.
 - **Act**, on the page or with the message's buttons: take, finish, tick the subtasks, comment
   (without taking the task). On the page only: hand it back, take it over from someone, change
   it, add or remove subtasks, reopen a finished one.
+- **Moderation post:** on Discord, an open task made from a member's message or a report has a button
+  « Ouvrir un post de modération ». The outbox (`open_moderation_post`) opens a post in the admins'
+  moderation forum (setting `MODERATION_FORUM_ID`; the button is refused while it is empty), titled with
+  `MODERATION_POST_PREFIX` (« Modération : » by default) and the member's name. Its first message names the
+  member (name, mention without ping, Discord id: the message's author, else the person reported), links
+  the task and quotes it. The post's link is added to the task; one post per task. The witnesses cannot
+  see the forum: keep it closed to everyone but the admins and the bot.
 - **Finish with subtasks left:** allowed once told which; the log notes how many.
 - **Answer the member:** the bot puts 👀 on their message once someone takes the task. Finishing it
   proposes a reply to that message, to change or leave out: the bot sends it with the admin's

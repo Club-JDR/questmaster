@@ -52,6 +52,7 @@ export const LINKS: Record<Todo["links"][number]["kind"], string> = {
   message: "Voir le message",
   discord_tasks: "Ouvrir les tâches Discord",
   system: "Compléter le système",
+  moderation: "Voir le post de modération",
 };
 
 /** Where the requests a template recognises come from. */
@@ -138,6 +139,8 @@ export function logText({ action, detail }: TodoLogEntry): string {
       return `a créé le système « ${detail} »`;
     case "gm_role_given":
       return "a donné le rôle MJ";
+    case "moderation_post":
+      return "a ouvert un post de modération";
     case "taken":
       return "a pris la tâche";
     case "released":

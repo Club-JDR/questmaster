@@ -25,6 +25,7 @@ class Todo(db.Model, SerializableMixin):
         origin_channel_id: Discord channel of the member's message it was made from.
         origin_message_id: That message: one task at most.
         origin_author: Who wrote it, by name (they may have no account).
+        origin_author_id: Their Discord id (None for a task older than it).
         button: Its template's button, ``{"label", "url"}`` (None: no such button).
         reply: What that message was answered, ``{"text", "gif"}`` (None: nothing yet).
         due_on: Optional deadline, a day in Paris.
@@ -57,6 +58,7 @@ class Todo(db.Model, SerializableMixin):
     origin_channel_id = db.Column(db.String(), nullable=True)
     origin_message_id = db.Column(db.String(), nullable=True, unique=True)
     origin_author = db.Column(db.String(), nullable=True)
+    origin_author_id = db.Column(db.String(), nullable=True)
     button = db.Column(db.JSON(none_as_null=True), nullable=True)
     reply = db.Column(db.JSON(none_as_null=True), nullable=True)
     due_on = db.Column(db.Date, nullable=True)

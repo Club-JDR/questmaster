@@ -72,6 +72,8 @@ from core.utils.game_embeds import (
 from core.utils.post_message import post_message
 from core.utils.timezone import now_utc
 from core.utils.todo_message import (
+    member_id,
+    moderation_post,
     reminder_text,
     reply_failed_text,
     reply_message,
@@ -654,6 +656,8 @@ MARK_TODO_ORIGIN_TASK = "mark_todo_origin"
 REPLY_TODO_TASK = "reply_todo"
 #: Copies the pictures of the member's message a system request was made from.
 KEEP_TODO_PICTURES_TASK = "keep_todo_pictures"
+#: Opens the post of the moderation forum a task asked for, and links it to the task.
+OPEN_MODERATION_POST_TASK = "open_moderation_post"
 #: Discord refusals meaning the member's message can't be answered: it, or the channel, is
 #: gone, or closed to the bot.
 _UNREACHABLE = frozenset({400, 403, 404})
@@ -790,6 +794,31 @@ def _keep_todo_pictures(_discord: DiscordService, payload: dict) -> None:
             todo.pictures.remove(picture)
 
 
+def _open_moderation_post(discord: DiscordService, payload: dict) -> None:
+    """Open a task's post in the moderation forum; its link goes on the task."""
+    from core.services.setting import SettingsService
+    from core.services.todo import discord_link
+
+    todo = db.session.get(Todo, payload["todo_id"])
+    if todo is None or any(link["kind"] == "moderation" for link in todo.links):
+        logger.info(f"Todo {payload['todo_id']} is gone or has its post; nothing to do")
+        return
+    settings = SettingsService()
+    forum_id = settings.get("MODERATION_FORUM_ID")
+    if not forum_id:
+        logger.warning(f"No moderation forum configured; post of todo {todo.id} not opened")
+        return
+    member = member_id(todo)
+    user = db.session.get(User, member) if member else None
+    name = (user.name if user else None) or todo.origin_author
+    prefix = settings.get("MODERATION_POST_PREFIX") or ""
+    opening = moderation_post(todo, prefix, name)
+    post = discord.create_forum_post(forum_id, opening["name"], opening["message"])
+    todo.links = [*todo.links, *discord_link("moderation", post["id"])]
+    DiscordOutboxService().enqueue(SYNC_TODO_MESSAGE_TASK, {"todo_id": todo.id})
+    logger.info(f"Todo {todo.id}: moderation post {post['id']} opened")
+
+
 #: Posts or edits a decision's message, as the decision is when it runs.
 SYNC_DECISION_TASK = "sync_decision_message"
 #: Answers that message with the result.
@@ -902,6 +931,7 @@ TASK_REGISTRY: dict[str, Callable[..., None]] = {
     MARK_TODO_ORIGIN_TASK: _mark_todo_origin,
     REPLY_TODO_TASK: _reply_todo,
     KEEP_TODO_PICTURES_TASK: _keep_todo_pictures,
+    OPEN_MODERATION_POST_TASK: _open_moderation_post,
     SYNC_DECISION_TASK: _sync_decision_message,
     ANNOUNCE_DECISION_TASK: _announce_decision,
     ANNOUNCE_POST_TASK: _announce_post,

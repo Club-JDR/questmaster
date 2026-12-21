@@ -560,6 +560,7 @@ TODO_LOG_REPLIED = "replied"
 TODO_LOG_SYSTEM_CREATED = "system_created"
 TODO_LOG_REPLY_FAILED = "reply_failed"
 TODO_LOG_GM_ROLE_GIVEN = "gm_role_given"
+TODO_LOG_MODERATION_POST = "moderation_post"
 TODO_ACTIONS = (
     TODO_LOG_CREATED,
     TODO_LOG_REPORTED,
@@ -583,6 +584,7 @@ TODO_ACTIONS = (
     TODO_LOG_REPLY_FAILED,
     TODO_LOG_SYSTEM_CREATED,
     TODO_LOG_GM_ROLE_GIVEN,
+    TODO_LOG_MODERATION_POST,
 )
 # Reminders go out once a day, at this hour in Paris: this many days before the deadline,
 # then once past it; without a deadline, after this many days with no change, again and again.

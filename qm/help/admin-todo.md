@@ -11,6 +11,7 @@ wordings:
   - ajouter à la todo
   - modèle de tâche
   - rappel de tâche
+  - post de modération
 related:
   - admin-tableau-de-bord
   - admin-moderation
@@ -18,6 +19,8 @@ related:
 **Créer :** sur la page, avec `/todo titre: …` sur Discord, ou depuis le message d'un membre : clic droit (appui long sur téléphone) › **Applications** › **Ajouter à la todo**. Le message est cité dans la tâche. QuestMaster en crée aussi : signalements, envois Discord en échec, départ du serveur d'un·e MJ ou d'un·e joueur·euse d'une partie ouverte, demande du rôle MJ.
 
 **Agir :** prenez la tâche, cochez les sous-tâches, commentez, terminez. Sur la page seulement : la rendre, la reprendre à quelqu'un, la modifier, la rouvrir. Le bot met 👀 sur le message du membre quand quelqu'un prend la tâche ; en la terminant, il propose de lui répondre (« Ma réponse » règle votre message ou votre GIF habituel).
+
+**Modération :** sur Discord, une tâche née d'un message ou d'un signalement a un bouton **Ouvrir un post de modération**. Le bot ouvre un post dans le forum de modération (réservé aux admins : les témoins ne le voient pas), titré du préfixe des paramètres et du nom de la personne, avec son pseudo, son ID Discord et la tâche. Le lien du post s'ajoute à la tâche. Un seul post par tâche.
 
 **Modèles** (`/admin/todo/modeles/`) : des mots-clés reconnus dans une demande ajoutent ses sous-tâches et parfois un bouton (créer le système demandé, ouvrir la fiche de modération).
 

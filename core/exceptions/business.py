@@ -209,7 +209,7 @@ class TodoStateError(QuestMasterError):
     """An admin task is no longer in the state this action needs.
 
     Codes: ``TODO_DONE``, ``TODO_NOT_DONE``, ``TODO_ALREADY_TAKEN``, ``TODO_NOT_YOURS``,
-    ``TODO_STEPS_LEFT`` (``details["count"]``).
+    ``TODO_STEPS_LEFT`` (``details["count"]``), ``TODO_NO_MODERATION``, ``TODO_NO_FORUM``.
     """
 
     http_status = 409

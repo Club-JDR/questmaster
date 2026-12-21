@@ -45,6 +45,7 @@ from config.constants import (
     TODO_LOG_EDITED,
     TODO_LOG_FINISHED,
     TODO_LOG_GM_ROLE_GIVEN,
+    TODO_LOG_MODERATION_POST,
     TODO_LOG_RELEASED,
     TODO_LOG_REMINDED,
     TODO_LOG_REOPENED,
@@ -109,6 +110,7 @@ from core.repositories.todo import (
 from core.services.discord_outbox import (
     KEEP_TODO_PICTURES_TASK,
     MARK_TODO_ORIGIN_TASK,
+    OPEN_MODERATION_POST_TASK,
     REMIND_TODO_TASK,
     REPLY_TODO_TASK,
     SYNC_TODO_MESSAGE_TASK,
@@ -120,7 +122,7 @@ from core.services.system import SystemService
 from core.services.todo_template import TodoTemplateService, button_of
 from core.utils.timezone import now_utc, to_local
 from core.utils.todo_detection import first_url, guess_system, normalize
-from core.utils.todo_message import asks_gm_role, can_reply, today
+from core.utils.todo_message import asks_gm_role, can_open_moderation_post, can_reply, today
 
 logger = logging.getLogger(__name__)
 
@@ -139,7 +141,7 @@ class TodoOrigin:
     """The Discord message a task is made from.
 
     ``text`` is quoted in the task; ``pictures`` (``name`` and ``url`` each) are copied for a
-    system request.
+    system request; ``author_id`` (the author's Discord id) is named in its moderation post.
     """
 
     channel_id: str
@@ -147,6 +149,7 @@ class TodoOrigin:
     author: str
     text: str | None = None
     pictures: tuple[dict, ...] = ()
+    author_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -847,6 +850,32 @@ class TodoService:
         _log(todo, actor_id, TODO_LOG_GM_ROLE_GIVEN)
         self._close(todo, actor_id)
 
+    def open_moderation_post(self, todo_id: int, actor_id: str) -> Todo:
+        """Open a post of the moderation forum about the member a task is about.
+
+        The outbox opens it, then adds its link to the task.
+
+        Args:
+            todo_id: The task, made from a member's message or a report.
+            actor_id: The admin asking for it.
+
+        Returns:
+            The task.
+
+        Raises:
+            NotFoundError: If the task does not exist.
+            TodoStateError: ``TODO_DONE``; ``TODO_NO_MODERATION`` (not about a member, or its
+                post is already asked for); ``TODO_NO_FORUM`` (no forum configured).
+        """
+        todo = self._open(todo_id)
+        if not can_open_moderation_post(todo):
+            raise TodoStateError("This task opens no moderation post.", code="TODO_NO_MODERATION")
+        if not SettingsService().get("MODERATION_FORUM_ID"):
+            raise TodoStateError("No moderation forum is configured.", code="TODO_NO_FORUM")
+        _log(todo, actor_id, TODO_LOG_MODERATION_POST)
+        self.outbox.enqueue(OPEN_MODERATION_POST_TASK, {"todo_id": todo.id})
+        return self._save(todo)
+
     def update(self, todo_id: int, actor_id: str, changes: dict) -> Todo:
         """Change an open task's title or deadline.
 
@@ -1222,6 +1251,7 @@ class TodoService:
         todo.origin_channel_id = origin.channel_id
         todo.origin_message_id = origin.message_id
         todo.origin_author = origin.author
+        todo.origin_author_id = origin.author_id
         todo.body = (origin.text or "")[:TODO_BODY_MAX_LENGTH] or None
         if _asks_system(todo):
             todo.pictures = [

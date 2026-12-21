@@ -322,3 +322,16 @@ def test_a_picture_is_uploaded_with_its_message():
     assert json.loads(sent["data"]["payload_json"]) == {"content": "Fait"}
     assert b'name="files[0]"; filename="reponse.gif"' in prepared.body
     assert client.headers["Content-Type"] == "application/json"
+
+
+def test_create_forum_post_opens_a_thread_with_its_first_message():
+    client = Discord("guild", "token")
+    message = {"content": "Bonjour", "allowed_mentions": {"parse": []}}
+    with patch.object(client, "_request", return_value={"id": "7"}) as request:
+        assert client.create_forum_post("42", "Modération : Loup", message) == {"id": "7"}
+
+    request.assert_called_once_with(
+        endpoint="/channels/42/threads",
+        method="POST",
+        json={"name": "Modération : Loup", "message": message},
+    )

@@ -4251,6 +4251,7 @@ components:
             - reply_failed
             - system_created
             - gm_role_given
+            - moderation_post
         detail:
           type: [string, "null"]
         created_at:
@@ -4293,7 +4294,7 @@ components:
             properties:
               kind:
                 type: string
-                enum: [game, channel, member, member_games, member_page, thanks, message, discord_tasks, system]
+                enum: [game, channel, member, member_games, member_page, thanks, message, discord_tasks, system, moderation]
               url:
                 type: string
         origin_author:
