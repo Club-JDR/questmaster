@@ -1,11 +1,12 @@
 <script setup lang="ts">
 /**
  * A table of infractions (the moderation log, a user's history): date in
- * Paris time, severity, rule, reason, moderator, and the row's actions.
+ * Paris time, severity, rule, reason, moderator, and the row's actions. It
+ * scrolls sideways on a phone: a focusable region, even with no link in it.
  */
 import { toParisInput } from "@shared/format";
 
-import { SEVERITY_LABELS, severityBadge, type Infraction } from "../../admin/infractions";
+import { citedName, SEVERITY_LABELS, severityBadge, type Infraction } from "../../admin/infractions";
 import DeleteButton from "./DeleteButton.vue";
 
 withDefaults(defineProps<{ infractions: Infraction[]; showUser?: boolean; busy?: boolean }>(), {
@@ -20,7 +21,7 @@ function when(infraction: Infraction): string {
 </script>
 
 <template>
-  <div class="card bg-base-100 overflow-x-auto">
+  <div class="card bg-base-100 overflow-x-auto" tabindex="0" role="region" aria-label="Infractions">
     <table class="table table-zebra table-sm">
       <thead>
         <tr>
@@ -46,7 +47,9 @@ function when(infraction: Infraction): string {
               SEVERITY_LABELS[infraction.severity] ?? infraction.severity
             }}</span>
           </td>
-          <td class="text-sm">{{ infraction.rule_article || "—" }}</td>
+          <td class="text-sm" :title="infraction.cited_article ? `Version ${infraction.cited_article.version}` : undefined">
+            {{ citedName(infraction) ?? "—" }}
+          </td>
           <td class="text-sm max-w-xs truncate" :title="infraction.reason">{{ infraction.reason }}</td>
           <td class="text-sm">{{ infraction.admin?.name ?? "—" }}</td>
           <td class="text-right whitespace-nowrap">

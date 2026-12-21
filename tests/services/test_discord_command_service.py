@@ -66,6 +66,7 @@ from core.services.discord_command import (
     MSG_SESSION_NOT_FOUND,
     MSG_TODO_CREATED,
     MSG_TODO_INVALID,
+    MSG_UNKNOWN_ARTICLE,
     MSG_UNKNOWN_COMMAND,
     MSG_WELCOME_BOT,
     MSG_WELCOME_NO_HELPLINE,
@@ -77,6 +78,7 @@ from core.services.discord_command import (
 from core.services.discord_outbox import DiscordOutboxService
 from core.services.game import GameService
 from core.services.game_session import GameSessionService
+from core.services.moderation import ModerationService
 from core.services.setting import SettingsService
 from core.services.user import UserService
 from core.utils.timezone import format_human, to_utc
@@ -767,6 +769,21 @@ class TestPublier:
         )
         assert channel_game.status == "closed"
 
+    def test_publier_asks_for_the_gms_rules(
+        self, db_session, command_service, channel_game, published_rules
+    ):
+        published_rules.create("gm", {"title": "Préparer", "body_md": "Préparez."})
+        published_rules.publish("gm", None)
+        channel_game.status = "open"
+        channel_game.msg_id = None
+        db_session.flush()
+        _resolve_as(command_service, _make_user(channel_game.gm_id))
+
+        reply = command_service._execute(_payload("publier", channel_game.channel))
+
+        assert reply.startswith("Le ou la MJ de la partie doit d'abord accepter")
+        assert reply.endswith("/reglement/mj/")
+
     def test_publier_already_published_returns_notice(
         self, db_session, command_service, channel_game
     ):
@@ -899,11 +916,14 @@ class TestAvertir:
         assert infraction.severity == INFRACTION_SEVERITY_REMINDER
         assert infraction.admin_id == admin_user.id
 
-    def test_avertir_with_all_options(self, db_session, command_service, admin_user, regular_user):
+    def test_avertir_with_all_options(
+        self, db_session, command_service, admin_user, regular_user, published_rules
+    ):
         command_service.users.get_or_create.side_effect = [
             (_make_user(admin_user.id, is_admin=True), False),
             (_make_user(regular_user.id), False),
         ]
+        respect = published_rules.draft("general").articles[0]
         payload = _payload(
             "avertir",
             "000000000000000000",
@@ -911,7 +931,7 @@ class TestAvertir:
                 _opt("membre", regular_user.id),
                 _opt("raison", "Récidive"),
                 _opt("gravite", INFRACTION_SEVERITY_WARNING),
-                _opt("article", "Article 3"),
+                {"name": "article", "type": 4, "value": respect.id},
                 _opt("lien", "https://discord.com/channels/1/2/3"),
             ],
         )
@@ -921,8 +941,62 @@ class TestAvertir:
         assert "Avertissement" in content
         infraction = db_session.query(Infraction).filter_by(user_id=regular_user.id).one()
         assert infraction.severity == INFRACTION_SEVERITY_WARNING
-        assert infraction.rule_article == "Article 3"
+        assert infraction.rule_article_id == respect.id
         assert infraction.message_link == "https://discord.com/channels/1/2/3"
+
+    def test_avertir_names_a_breach_and_says_what_the_table_plans(
+        self, db_session, command_service, admin_user, regular_user, published_rules
+    ):
+        respect = published_rules.draft("general").articles[0]
+        published_rules.update(
+            respect.id,
+            {"breaches": [{"label": "Débat houleux", "steps": [{"level": "reminder"}]}]},
+        )
+        published_rules.publish("general", None)
+        debate = respect.breaches[0]["id"]
+        for _ in range(2):
+            command_service.users.get_or_create.side_effect = [
+                (_make_user(admin_user.id, is_admin=True), False),
+                (_make_user(regular_user.id), False),
+            ]
+            payload = _payload(
+                "avertir",
+                "000000000000000000",
+                options=[
+                    _opt("membre", regular_user.id),
+                    _opt("raison", "Ton"),
+                    {"name": "article", "type": 3, "value": f"{respect.id}:{debate}"},
+                ],
+            )
+            content = command_service._execute(payload)
+
+        assert "c'est la 2e fois pour ce manquement, il prévoit **Rappel à l'ordre**" in content
+        assert "Avertissements reçus avant celui-ci : 0." in content
+        infraction = db_session.query(Infraction).filter_by(user_id=regular_user.id).first()
+        assert (infraction.rule_article_id, infraction.rule_breach_id) == (respect.id, debate)
+        assert "Article 1 – Respect — Débat houleux — Ton" in (
+            command_service._format_infraction(infraction)
+        )
+
+    def test_avertir_refuses_an_article_out_of_force(
+        self, db_session, command_service, admin_user, regular_user, published_rules
+    ):
+        command_service.users.get_or_create.side_effect = [
+            (_make_user(admin_user.id, is_admin=True), False),
+            (_make_user(regular_user.id), False),
+        ]
+        payload = _payload(
+            "avertir",
+            "000000000000000000",
+            options=[
+                _opt("membre", regular_user.id),
+                _opt("raison", "Spam"),
+                {"name": "article", "type": 4, "value": 999999},
+            ],
+        )
+
+        assert command_service._execute(payload) == MSG_UNKNOWN_ARTICLE
+        assert db_session.query(Infraction).filter_by(user_id=regular_user.id).count() == 0
 
     def test_avertir_note(self, db_session, command_service, admin_user, regular_user):
         command_service.users.get_or_create.side_effect = [
@@ -1029,6 +1103,24 @@ class TestInfractions:
         assert "(https://discord.com/channels/1/2/3)" in content
         # Newest first
         assert content.index("Flood") < content.index("Spam")
+
+    def test_infractions_name_the_article_as_it_read(
+        self, db_session, command_service, admin_user, regular_user, published_rules
+    ):
+        respect, punctuality = published_rules.draft("general").articles
+        ModerationService(rules_service=published_rules).create(
+            regular_user.id, {"reason": "Retard", "rule_article_id": punctuality.id}
+        )
+        published_rules.reorder("general", [punctuality.id, respect.id])
+        published_rules.publish("general", None)
+        _resolve_as(command_service, _make_user(admin_user.id, is_admin=True))
+        payload = _payload(
+            "infractions", "000000000000000000", options=[_opt("membre", regular_user.id)]
+        )
+
+        assert "Rappel à l'ordre — Article 2 – Ponctualité — Retard" in (
+            command_service._execute(payload)
+        )
 
     def test_infractions_without_history_returns_notice(
         self, db_session, command_service, admin_user, regular_user
@@ -1255,6 +1347,21 @@ class TestWelcome:
         assert "téléphone rouge" not in content
         assert ada.age_bracket == "18+"
         mock_discord.send_message.assert_not_called()
+
+    def test_the_host_learns_the_rules_are_still_to_accept(
+        self, test_app, db_session, command_service, published_rules, monkeypatch
+    ):
+        ada = UserFactory(db_session)
+        _resolve_as(command_service, self._host())
+        monkeypatch.setitem(test_app.config, "RULES_CHANNEL_ID", "888")
+
+        content = self._run(command_service, ada.id, "18+")
+        assert f"<@{ada.id}> n'a pas encore accepté le règlement" in content
+        assert "<#888>" in content
+        assert content.endswith(MSG_WELCOME_NOTHING_POSTED)
+
+        published_rules.accept(ada.id, "general")
+        assert "règlement" not in self._run(command_service, ada.id, "18+")
 
     def test_a_minor_s_host_is_told_to_write_in_private(
         self, test_app, db_session, command_service, monkeypatch

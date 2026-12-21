@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from sqlalchemy import String, cast, func, or_
-from sqlalchemy.orm import Query
+from sqlalchemy.orm import Query, selectinload
 
 from core.models import Infraction, User
 from core.repositories.base import BaseRepository, Pagination, paginate_query
@@ -18,6 +18,7 @@ class InfractionRepository(BaseRepository[Infraction]):
         """Return all infractions ordered newest-first, joined to the user."""
         return (
             self.session.query(Infraction)
+            .options(selectinload(Infraction.rule_version))
             .outerjoin(Infraction.user)
             .order_by(Infraction.created_at.desc())
         )
@@ -38,7 +39,7 @@ class InfractionRepository(BaseRepository[Infraction]):
         )
 
     def apply_search(self, query: Query, search: str | None) -> Query:
-        """Search across rule article, reason, and the warned user's name/ID.
+        """Search across the typed rule article, reason, and the warned user's name/ID.
 
         Args:
             query: The query to filter.
@@ -92,6 +93,7 @@ class InfractionRepository(BaseRepository[Infraction]):
         """
         return (
             self.session.query(Infraction)
+            .options(selectinload(Infraction.rule_version))
             .filter(Infraction.user_id == user_id)
             .order_by(Infraction.created_at.desc())
             .all()

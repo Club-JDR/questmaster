@@ -102,7 +102,7 @@ watch(deletion.status, (status) => {
         <h2 class="card-title text-base">
           <i class="ph ph-plus-circle" aria-hidden="true"></i> Nouvelle infraction
         </h2>
-        <InfractionFields v-model="form" />
+        <InfractionFields v-model="form" :user-id="userId" />
         <div class="flex justify-end pt-2">
           <button type="submit" class="btn btn-primary gap-1" :disabled="busy">
             <i class="ph ph-plus" aria-hidden="true"></i> Enregistrer

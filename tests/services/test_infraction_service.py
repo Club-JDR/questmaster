@@ -16,18 +16,19 @@ from tests.factories import InfractionFactory, UserFactory
 
 
 class TestModerationService:
-    def test_create(self, db_session):
+    def test_create(self, db_session, published_rules):
         """create persists a infraction with trimmed fields and defaults."""
-        service = ModerationService()
+        service = ModerationService(rules_service=published_rules)
         user = UserFactory(db_session)
         admin = UserFactory(db_session)
+        respect = published_rules.draft("general").articles[0]
 
         infraction = service.create(
             user.id,
             {
                 "reason": "  Comportement inapproprié  ",
                 "severity": INFRACTION_SEVERITY_WARNING,
-                "rule_article": " Art. 3 ",
+                "rule_article_id": respect.id,
                 "message_link": " https://discord.com/channels/1/2/3 ",
                 "admin_id": admin.id,
             },
@@ -35,7 +36,8 @@ class TestModerationService:
 
         assert infraction.id is not None
         assert infraction.reason == "Comportement inapproprié"
-        assert infraction.rule_article == "Art. 3"
+        assert infraction.rule_article_id == respect.id
+        assert infraction.rule_version_id == published_rules.published("general").id
         assert infraction.message_link == "https://discord.com/channels/1/2/3"
         assert infraction.severity == INFRACTION_SEVERITY_WARNING
         assert infraction.admin_id == admin.id
@@ -129,16 +131,71 @@ class TestModerationService:
 
         updated = service.update(
             infraction.id,
-            {
-                "reason": " Corrigé ",
-                "severity": INFRACTION_SEVERITY_WARNING,
-                "rule_article": "Art. 1",
-            },
+            {"reason": " Corrigé ", "severity": INFRACTION_SEVERITY_WARNING},
         )
 
         assert updated.reason == "Corrigé"
         assert updated.severity == INFRACTION_SEVERITY_WARNING
-        assert updated.rule_article == "Art. 1"
+
+
+class TestCitedArticle:
+    """An infraction names the article breached, as the version then in force has it."""
+
+    def test_the_article_reads_as_it_did_then(self, db_session, published_rules):
+        service = ModerationService(rules_service=published_rules)
+        respect, punctuality = published_rules.draft("general").articles
+        infraction = service.create(
+            UserFactory(db_session).id, {"reason": "x", "rule_article_id": punctuality.id}
+        )
+        published_rules.reorder("general", [punctuality.id, respect.id])
+        published_rules.update(punctuality.id, {"title": "Être à l'heure"})
+        published_rules.publish("general", None)
+
+        cited = service.cited_article(service.update(infraction.id, {"reason": "y"}))
+
+        assert (cited.number, cited.article["title"]) == (2, "Ponctualité")
+
+    def test_naming_it_again_keeps_its_version(self, db_session, published_rules):
+        service = ModerationService(rules_service=published_rules)
+        respect = published_rules.draft("general").articles[0]
+        infraction = service.create(
+            UserFactory(db_session).id, {"reason": "x", "rule_article_id": respect.id}
+        )
+        first = infraction.rule_version_id
+        published_rules.update(respect.id, {"title": "Courtoisie"})
+        published_rules.publish("general", None)
+
+        service.update(infraction.id, {"rule_article_id": respect.id})
+
+        assert infraction.rule_version_id == first
+
+    def test_an_article_out_of_force_is_refused(self, db_session, published_rules):
+        service = ModerationService(rules_service=published_rules)
+        draft_only = published_rules.create("general", {"title": "Nouveau", "body_md": "x"})
+        user = UserFactory(db_session)
+
+        for article_id in (draft_only.id, -1):
+            with pytest.raises(ValidationError) as caught:
+                service.create(user.id, {"reason": "x", "rule_article_id": article_id})
+            assert caught.value.field == "rule_article_id"
+
+    def test_an_article_replaces_the_typed_text_and_none_keeps_it(
+        self, db_session, published_rules
+    ):
+        service = ModerationService(rules_service=published_rules)
+        respect = published_rules.draft("general").articles[0]
+        old = InfractionFactory(db_session, rule_article="Art. 4 (Mee6)")
+
+        service.update(old.id, {"rule_article_id": None})
+        assert old.rule_article == "Art. 4 (Mee6)"
+        assert service.cited_article(old) is None
+
+        service.update(old.id, {"rule_article_id": respect.id})
+        assert old.rule_article is None
+        assert service.cited_article(old).article["title"] == "Respect"
+
+        service.update(old.id, {"rule_article_id": None})
+        assert (old.rule_version_id, old.rule_article_id) == (None, None)
 
     @pytest.mark.parametrize(
         "link", ["javascript:alert(1)", "http://discord.com/x", "discord.com/x", "https://"]

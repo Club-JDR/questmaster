@@ -688,7 +688,7 @@ export interface paths {
         put?: never;
         /**
          * Publish a draft (GM of the game or admin)
-         * @description Opens the game and creates its first session at once; its Discord channel (and role in role mode) and the announcement, unless `silent` (opens the game as `closed`, no announcement), are created asynchronously: the response has `discord_sync: pending` and `channel`/`msg_id` fill in once the setup is done. A silently published game can be published again to post its announcement, once reopened (`REGISTRATIONS_CLOSED`, 400). A start date already past needs `allow_past_date` (otherwise `PAST_DATE`, 409). A GM blocked from posting gets `GAME_POSTING_BLOCKED` (403); a publish still being set up answers `PUBLISH_PENDING` (400).
+         * @description Opens the game and creates its first session at once; its Discord channel (and role in role mode) and the announcement, unless `silent` (opens the game as `closed`, no announcement), are created asynchronously: the response has `discord_sync: pending` and `channel`/`msg_id` fill in once the setup is done. A silently published game can be published again to post its announcement, once reopened (`REGISTRATIONS_CLOSED`, 400). A start date already past needs `allow_past_date` (otherwise `PAST_DATE`, 409). A GM blocked from posting gets `GAME_POSTING_BLOCKED` (403); a publish still being set up answers `PUBLISH_PENDING` (400); a GM who has not accepted the GMs' rules `GM_RULES_NOT_ACCEPTED` (400).
          */
         post: {
             parameters: {
@@ -1054,7 +1054,7 @@ export interface paths {
         put?: never;
         /**
          * Register to a game
-         * @description The caller signs up. Refused for the game's GM (`GM_CANNOT_REGISTER`, 400), a draft, archived or closed game (`GAME_CLOSED`), a full game (`GAME_FULL`; both bypassed when the GM picks the players), a duplicate (`DUPLICATE_REGISTRATION`) or another game at an overlapping time (`SCHEDULE_CONFLICT`), all 409. Any spectator follow is dropped.
+         * @description The caller signs up. Refused for the game's GM (`GM_CANNOT_REGISTER`, 400), before the caller accepts the club's rules (`RULES_NOT_ACCEPTED`, 400: `POST /rules/general/acceptance/`), a draft, archived or closed game (`GAME_CLOSED`), a full game (`GAME_FULL`; both bypassed when the GM picks the players), a duplicate (`DUPLICATE_REGISTRATION`) or another game at an overlapping time (`SCHEDULE_CONFLICT`), all 409. Any spectator follow is dropped.
          */
         post: {
             parameters: {
@@ -4418,6 +4418,53 @@ export interface paths {
                 404: components["responses"]["NotFound"];
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{userId}/sanction-plan/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The sanction the table plans for a member's next breach (`moderation.manage`)
+         * @description Counts the member's infractions naming that breach, and their warnings. VALIDATION_ERROR on `rule_breach_id` when the rules in force have no such breach.
+         */
+        get: {
+            parameters: {
+                query: {
+                    article_id: number;
+                    breach_id: string;
+                };
+                header?: never;
+                path: {
+                    /** @description Discord user id */
+                    userId: components["parameters"]["UserId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The plan */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SanctionPlan"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10289,6 +10336,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rules/{document}/acceptance/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document: "general" | "gm";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept the rules in force
+         * @description The caller accepts the version in force. It covers the later versions until one asks again. Refused while viewing the site as a member.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    document: "general" | "gm";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The version accepted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RulesAcceptance"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rule-documents/{document}/": {
         parameters: {
             query?: never;
@@ -10444,7 +10536,7 @@ export interface paths {
         put?: never;
         /**
          * Publish the draft as the next version (`rules.manage`)
-         * @description The public page shows it at once; the Discord rules channel is updated through the outbox. 400 `RULES_EMPTY` without an article, `RULES_UNCHANGED` when nothing changed.
+         * @description The public page shows it at once; the Discord rules channel is updated through the outbox. 400 `RULES_EMPTY` without an article, `RULES_UNCHANGED` when nothing changed. `ask_acceptance` has the members accept it again (the first version always asks).
          */
         post: {
             parameters: {
@@ -10455,7 +10547,19 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    /**
+                     * @example {
+                     *       "ask_acceptance": true
+                     *     }
+                     */
+                    "application/json": {
+                        /** @default false */
+                        ask_acceptance?: boolean;
+                    };
+                };
+            };
             responses: {
                 /** @description The draft, now in force */
                 200: {
@@ -11260,7 +11364,16 @@ export interface components {
          *         "avatar": "/static/img/default_avatar.png"
          *       },
          *       "severity": 1,
-         *       "rule_article": "Article 3 — Respect",
+         *       "rule_article": null,
+         *       "cited_article": {
+         *         "id": 12,
+         *         "document": "general",
+         *         "label": "Article 3",
+         *         "emoji": "🤝",
+         *         "title": "Respect",
+         *         "version": 2,
+         *         "breach": null
+         *       },
          *       "message_link": "https://discord.com/channels/1/2/3",
          *       "reason": "Propos déplacés en partie.",
          *       "created_at": "2026-11-02T20:15:00+00:00"
@@ -11277,7 +11390,10 @@ export interface components {
              * @enum {integer}
              */
             severity: 0 | 1 | 2;
+            /** @description The article as typed before the rules were in QuestMaster (read-only; cleared once an article is chosen) */
             rule_article: string | null;
+            /** @description The article breached, as it read in the version then in force */
+            cited_article: components["schemas"]["CitedRuleArticle"] | null;
             /** @description Link to the Discord moderation post */
             message_link: string | null;
             reason: string;
@@ -11285,11 +11401,67 @@ export interface components {
             created_at: string;
         };
         /**
+         * @description An article of a published version of the rules, as an infraction names it: its number and title in that version, which later versions may change
+         * @example {
+         *       "id": 12,
+         *       "document": "general",
+         *       "label": "Article 3",
+         *       "emoji": "🤝",
+         *       "title": "Respect",
+         *       "version": 2,
+         *       "breach": {
+         *         "id": "3f9a1c2e",
+         *         "label": "Débat houleux et polémique"
+         *       }
+         *     }
+         */
+        CitedRuleArticle: {
+            /** @description The article, stable across versions */
+            id: number;
+            /** @enum {string} */
+            document: "general" | "gm";
+            /** @description Its number in that version (« Article 3 », « Article MJ3 ») */
+            label: string;
+            emoji: string;
+            title: string;
+            /** @description The version's number */
+            version: number;
+            /** @description How, a breach of the article's sanctions table as it then read (or none) */
+            breach: null | {
+                id: string;
+                label: string;
+            };
+        };
+        /**
+         * @description What the sanctions table plans if a member breaches an article that way once more: a proposal, the admins choose the severity
+         * @example {
+         *       "occurrence": 2,
+         *       "sanction": {
+         *         "level": "warning",
+         *         "name": "Avertissement"
+         *       },
+         *       "warnings": 1
+         *     }
+         */
+        SanctionPlan: {
+            /** @description The how-manieth time it would be (1 the first time) */
+            occurrence: number;
+            /** @description The sanction planned then (the table's last one past its end) */
+            sanction: {
+                /** @enum {string} */
+                level: "reminder" | "warning" | "role" | "kick" | "ban";
+                /** @description Its name and detail (« Retrait du rôle Joueur·euses + avertissement ») */
+                name: string;
+            };
+            /** @description The warnings the member already has, whatever the breach (they add up) */
+            warnings: number;
+        };
+        /**
          * @description Body of `POST /users/{userId}/infractions/` (`reason` required) and `PATCH /infractions/{infractionId}/` (any subset). The warned user and the moderator (the caller) are not editable.
          * @example {
          *       "reason": "Propos déplacés en partie.",
          *       "severity": 1,
-         *       "rule_article": "Article 3 — Respect",
+         *       "rule_article_id": 12,
          *       "message_link": "https://discord.com/channels/1/2/3"
          *     }
          */
@@ -11300,7 +11472,10 @@ export interface components {
              * @enum {integer}
              */
             severity: 0 | 1 | 2;
-            rule_article?: string | null;
+            /** @description The article breached, one of the rules in force (`id` of `/rules/{document}/`); one already named keeps its version. Null names none (an old infraction's typed text stays). VALIDATION_ERROR on `rule_article_id` when no version in force holds it */
+            rule_article_id?: number | null;
+            /** @description How, a breach of that article's sanctions table (`breaches[].id`); null names none. VALIDATION_ERROR on `rule_breach_id` when the article has no such breach */
+            rule_breach_id?: string | null;
             /**
              * Format: uri
              * @description https URL; blank clears it
@@ -13839,10 +14014,15 @@ export interface components {
          *         "name": "Notsag"
          *       },
          *       "unseen_kudos": 2,
-         *       "gratitude_campaigns": []
+         *       "gratitude_campaigns": [],
+         *       "rules_to_accept": [
+         *         "general"
+         *       ]
          *     }
          */
         CurrentUser: components["schemas"]["User"] & {
+            /** @description The rules to accept: `general` before registering to a game, `gm` before publishing an announcement */
+            rules_to_accept: ("general" | "gm")[];
             /** @description Kudos and delivered letters whose toast the member has not dismissed yet */
             unseen_kudos: number;
             /** @description The gratitude campaigns open for writing (the bands under the header) */
@@ -14535,7 +14715,8 @@ export interface components {
          *       "label": "Article 7",
          *       "emoji": "📨",
          *       "title": "Contact avec les Admins",
-         *       "body_html": "<p>En cas d'urgence…</p>"
+         *       "body_html": "<p>En cas d'urgence…</p>",
+         *       "breaches": []
          *     }
          */
         RulesArticlePublished: {
@@ -14549,6 +14730,70 @@ export interface components {
             title: string;
             /** @description The full text, rendered (the short version is the Discord channel's): the channels it names link to them, its commands to their help */
             body_html: string;
+            /** @description Its sanctions table, in order (empty when it has none) */
+            breaches: components["schemas"]["RuleBreachPublished"][];
+        };
+        /**
+         * @description A breach of an article, and its successive sanctions (the first time, the second…)
+         * @example {
+         *       "id": "3f9a1c2e",
+         *       "label": "Débat houleux et polémique",
+         *       "steps": [
+         *         {
+         *           "level": "reminder",
+         *           "name": "Rappel à l'ordre"
+         *         },
+         *         {
+         *           "level": "warning",
+         *           "name": "Avertissement"
+         *         },
+         *         {
+         *           "level": "ban",
+         *           "name": "Ban"
+         *         }
+         *       ]
+         *     }
+         */
+        RuleBreachPublished: {
+            id: string;
+            label: string;
+            steps: {
+                /**
+                 * @description Its gravity, for its colour
+                 * @enum {string}
+                 */
+                level: "reminder" | "warning" | "role" | "kick" | "ban";
+                /** @description Its name and detail */
+                name: string;
+            }[];
+        };
+        /**
+         * @description A breach of an article and its successive sanctions, as the admins write it. Sent without `id` (or an unknown one) it is new; at most 10 an article, 1 to 4 sanctions each. A refused one is a 400 on `breaches`, `details.index` saying which
+         * @example {
+         *       "id": "3f9a1c2e",
+         *       "label": "Débat houleux et polémique",
+         *       "steps": [
+         *         {
+         *           "level": "reminder",
+         *           "detail": ""
+         *         },
+         *         {
+         *           "level": "ban",
+         *           "detail": ""
+         *         }
+         *       ]
+         *     }
+         */
+        RuleBreach: {
+            /** @description Stable across versions, so that an infraction can name it */
+            id?: string | null;
+            label: string;
+            steps: {
+                /** @enum {string} */
+                level: "reminder" | "warning" | "role" | "kick" | "ban";
+                /** @description After the level's name (« + avertissement ») */
+                detail?: string | null;
+            }[];
         };
         /**
          * @description A document as its version in force has it (public)
@@ -14569,6 +14814,22 @@ export interface components {
             /** Format: date-time */
             published_at: string;
             articles: components["schemas"]["RulesArticlePublished"][];
+        };
+        /**
+         * @description The version of the rules the caller accepted
+         * @example {
+         *       "document": "general",
+         *       "number": 2,
+         *       "already": false
+         *     }
+         */
+        RulesAcceptance: {
+            /** @enum {string} */
+            document: "general" | "gm";
+            /** @description The version's number */
+            number: number;
+            /** @description It was accepted already */
+            already: boolean;
         };
         /**
          * @description An article of the draft, for `rules.manage`
@@ -14593,6 +14854,8 @@ export interface components {
             /** @description The short version shown in the Discord channel (empty, the full text instead) */
             summary: string;
             body_md: string;
+            /** @description Its sanctions table */
+            breaches: components["schemas"]["RuleBreach"][];
             /** Format: date-time */
             updated_at: string;
         };
@@ -14608,6 +14871,8 @@ export interface components {
             title?: string;
             summary?: string | null;
             body_md?: string;
+            /** @description Its sanctions table, replaced whole when sent */
+            breaches?: components["schemas"]["RuleBreach"][];
         };
         /**
          * @example {

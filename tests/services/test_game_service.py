@@ -322,6 +322,23 @@ class TestGameService:
         with pytest.raises(GamePostingBlockedError):
             game_service.publish(game.slug)
 
+    def test_publishing_needs_the_gms_rules_accepted(
+        self, db_session, admin_user, default_system, game_service, published_rules
+    ):
+        """Once the GMs' rules are published, the game's GM accepts them before publishing."""
+        published_rules.create("gm", {"title": "Préparer", "body_md": "Préparez."})
+        published_rules.publish("gm", None)
+        game = GameFactory(
+            db_session, gm_id=admin_user.id, system_id=default_system.id, status="draft"
+        )
+
+        with pytest.raises(ValidationError) as caught:
+            game_service.publish(game.slug)
+        assert caught.value.code == "GM_RULES_NOT_ACCEPTED"
+
+        published_rules.accept(admin_user.id, "gm")
+        assert game_service.publish(game.slug, allow_past_date=True).status == "open"
+
     @patch("core.utils.form_parsers.get_classification")
     @patch("core.utils.form_parsers.get_ambience")
     @patch("core.utils.form_parsers.parse_restriction_tags")

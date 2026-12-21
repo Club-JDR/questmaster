@@ -6,7 +6,8 @@ involved. Read-only commands answer inline; mutating commands return a
 deferred ack and follow up from a background thread, and so does the button ending
 a campaign's pause. The buttons and forms of the admins' tasks and decisions answer inline,
 and so do « Ajouter à la todo » on a message and ``/decision``, which open a form, and the
-help centre's ``/aide`` and « Réponse », and the rules' « Détail », which only read.
+help centre's ``/aide`` and « Réponse », and the rules' « Détail » and the articles offered while
+``/avertir``'s ``article`` is typed, which only read.
 """
 
 from flask import Blueprint, current_app, jsonify, request

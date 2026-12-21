@@ -10,15 +10,16 @@ from tests.factories import InfractionFactory, UserFactory
 class TestCreate:
     """``POST /users/<id>/infractions/``."""
 
-    def test_records_the_caller_as_moderator(self, admin_api, db_session):
+    def test_records_the_caller_as_moderator(self, admin_api, db_session, published_rules):
         client, headers = admin_api
         user = UserFactory(db_session)
+        respect = published_rules.draft("general").articles[0]
         response = client.post(
             f"/api/v1/users/{user.id}/infractions/",
             json={
                 "reason": "  Propos déplacés.  ",
                 "severity": 2,
-                "rule_article": "Article 3",
+                "rule_article_id": respect.id,
                 "message_link": "https://discord.com/channels/1/2/3",
                 "admin_id": user.id,
             },
@@ -31,6 +32,75 @@ class TestCreate:
         assert body["user"]["id"] == user.id
         assert body["admin"]["id"] == TEST_ADMIN_USER_ID
         assert set(body["user"]) == {"id", "name", "avatar"}
+        assert body["rule_article"] is None
+        assert body["cited_article"] == {
+            "id": respect.id,
+            "document": "general",
+            "label": "Article 1",
+            "emoji": "🤝",
+            "title": "Respect",
+            "version": 1,
+            "breach": None,
+        }
+
+    def test_an_article_out_of_force_is_refused(self, admin_api, db_session, published_rules):
+        client, headers = admin_api
+        user = UserFactory(db_session)
+        response = client.post(
+            f"/api/v1/users/{user.id}/infractions/",
+            json={"reason": "x", "rule_article_id": 999999},
+            headers=headers,
+        )
+        assert response.status_code == 400
+        assert response.get_json()["details"]["field"] == "rule_article_id"
+
+    def test_a_breach_is_named_and_the_next_sanction_planned(
+        self, admin_api, db_session, published_rules
+    ):
+        client, headers = admin_api
+        user = UserFactory(db_session)
+        respect = published_rules.draft("general").articles[0]
+        steps = [{"level": "warning"}, {"level": "role", "detail": "+ avertissement"}]
+        published_rules.update(respect.id, {"breaches": [{"label": "Absence", "steps": steps}]})
+        published_rules.publish("general", None)
+        absence = respect.breaches[0]["id"]
+        plan_url = f"/api/v1/users/{user.id}/sanction-plan/"
+        query = {"article_id": respect.id, "breach_id": absence}
+
+        first = client.get(plan_url, query_string=query, headers=headers).get_json()
+        assert first == {
+            "occurrence": 1,
+            "sanction": {"level": "warning", "name": "Avertissement"},
+            "warnings": 0,
+        }
+        created = client.post(
+            f"/api/v1/users/{user.id}/infractions/",
+            json={
+                "reason": "Absent",
+                "severity": 2,
+                "rule_article_id": respect.id,
+                "rule_breach_id": absence,
+            },
+            headers=headers,
+        ).get_json()
+        assert created["cited_article"]["breach"] == {"id": absence, "label": "Absence"}
+        second = client.get(plan_url, query_string=query, headers=headers).get_json()
+        assert second == {
+            "occurrence": 2,
+            "sanction": {"level": "role", "name": "Retrait du rôle Joueur·euses + avertissement"},
+            "warnings": 1,
+        }
+        unknown = client.get(
+            plan_url, query_string={**query, "breach_id": "nope"}, headers=headers
+        )
+        assert unknown.status_code == 400
+        assert unknown.get_json()["details"]["field"] == "rule_breach_id"
+
+    def test_the_plan_needs_moderation_manage(self, api_client, player_headers):
+        response = api_client.get(
+            f"/api/v1/users/{TEST_REGULAR_USER_ID}/sanction-plan/", headers=player_headers
+        )
+        assert response.status_code == 403
 
     def test_defaults_to_a_reminder_issued_now(self, admin_api, db_session):
         client, headers = admin_api
@@ -114,10 +184,12 @@ class TestReadUpdateDelete:
 
     def test_get(self, admin_api, db_session):
         client, headers = admin_api
-        infraction = InfractionFactory(db_session)
+        infraction = InfractionFactory(db_session, rule_article="Art. 4 (Mee6)")
         response = client.get(f"/api/v1/infractions/{infraction.id}/", headers=headers)
         assert response.status_code == 200
-        assert response.get_json()["admin"] is None
+        body = response.get_json()
+        assert body["admin"] is None
+        assert (body["rule_article"], body["cited_article"]) == ("Art. 4 (Mee6)", None)
 
     def test_partial_update(self, admin_api, db_session):
         client, headers = admin_api

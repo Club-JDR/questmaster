@@ -12,6 +12,7 @@ from core.models import Infraction
 from core.permissions import MODERATION_MANAGE
 from core.services.moderation import ModerationService
 from core.services.user import UserService
+from core.utils.rules_message import article_label, sanction_name
 from core.utils.timezone import to_utc
 from qm.api.auth import api_permission_required
 from qm.api.pagination import paginated_response, parse_pagination_args
@@ -34,6 +35,23 @@ def _warned_user(infraction: Infraction) -> dict:
     }
 
 
+def _cited_article(infraction: Infraction) -> dict | None:
+    """The article breached, as it read then, and how (the ``CitedRuleArticle`` schema)."""
+    cited = moderation_service.cited_article(infraction)
+    if cited is None:
+        return None
+    breach = moderation_service.cited_breach(infraction)
+    return {
+        "id": cited.article["id"],
+        "document": cited.document,
+        "label": article_label(cited.document, cited.number),
+        "emoji": cited.article["emoji"],
+        "title": cited.article["title"],
+        "version": infraction.rule_version.number,
+        "breach": {"id": breach["id"], "label": breach["label"]} if breach else None,
+    }
+
+
 def _infraction_dict(infraction: Infraction) -> dict:
     """Serialise an infraction (the ``Infraction`` schema).
 
@@ -49,6 +67,7 @@ def _infraction_dict(infraction: Infraction) -> dict:
         "admin": infraction.admin.to_public_dict() if infraction.admin else None,
         "severity": infraction.severity,
         "rule_article": infraction.rule_article,
+        "cited_article": _cited_article(infraction),
         "message_link": infraction.message_link,
         "reason": infraction.reason,
         "created_at": infraction.created_at.isoformat(),
@@ -128,6 +147,38 @@ def create_infraction(user_id):
     data = _service_data(load_json_body(infraction_schema))
     infraction = moderation_service.create(user_id, {**data, "admin_id": g.api_user.id})
     return jsonify(_infraction_dict(infraction)), 201
+
+
+@moderation_bp.route("/users/<user_id>/sanction-plan/", methods=["GET"])
+@api_permission_required(MODERATION_MANAGE)
+def get_sanction_plan(user_id):
+    """What the sanctions table plans if a member breaches an article that way once more.
+
+    Query parameters:
+        article_id: An article in force.
+        breach_id: A breach of its sanctions table.
+
+    Args:
+        user_id: Discord user ID of the member.
+
+    Returns:
+        JSON ``SanctionPlan``.
+
+    Raises:
+        ValidationError: If the rules in force have no such breach (``rule_breach_id``).
+    """
+    plan = moderation_service.planned_sanction(
+        user_id,
+        request.args.get("article_id", type=int),
+        request.args.get("breach_id", ""),
+    )
+    return jsonify(
+        {
+            "occurrence": plan.occurrence,
+            "sanction": {"level": plan.step["level"], "name": sanction_name(plan.step)},
+            "warnings": plan.warnings,
+        }
+    )
 
 
 @moderation_bp.route("/infractions/<int:infraction_id>/", methods=["GET"])

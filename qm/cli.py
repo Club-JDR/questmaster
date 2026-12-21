@@ -223,6 +223,7 @@ SLASH_COMMANDS = [
         "name": "avertir",
         "description": "Enregistrer une infraction pour un membre (admin)",
         "type": 1,
+        "default_member_permissions": "0",
         "options": [
             {
                 "name": "membre",
@@ -248,9 +249,10 @@ SLASH_COMMANDS = [
             },
             {
                 "name": "article",
-                "description": "Article du règlement non respecté",
+                "description": "Article non respecté, et comment (proposés pendant la frappe)",
                 "type": 3,
                 "required": False,
+                "autocomplete": True,
             },
             {
                 "name": "lien",
@@ -264,6 +266,7 @@ SLASH_COMMANDS = [
         "name": "infractions",
         "description": "Lister les infractions d'un membre (admin)",
         "type": 1,
+        "default_member_permissions": "0",
         "options": [
             {
                 "name": "membre",

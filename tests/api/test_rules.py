@@ -97,3 +97,70 @@ def test_unknown_document(editor):
     client, headers = editor
     assert client.get("/api/v1/rule-documents/other/", headers=headers).status_code == 404
     assert client.get("/api/v1/rules/other/").status_code == 404
+
+
+def test_a_member_accepts_the_rules_in_force(editor, api_client):
+    client, headers = editor
+    me = "/api/v1/users/me/"
+    accept = "/api/v1/rules/general/acceptance/"
+    assert client.get(me, headers=headers).get_json()["rules_to_accept"] == []
+    assert client.post(accept, headers=headers).status_code == 404  # nothing published
+
+    client.post(f"{DRAFT}articles/", json=BODY, headers=headers)
+    client.post(f"{DRAFT}publish/", headers=headers)
+    assert client.get(me, headers=headers).get_json()["rules_to_accept"] == ["general"]
+    assert client.post(accept, headers=headers).get_json() == {
+        "document": "general",
+        "number": 1,
+        "already": False,
+    }
+    assert client.post(accept, headers=headers).get_json()["already"] is True
+    assert client.get(me, headers=headers).get_json()["rules_to_accept"] == []
+    assert api_client.post(accept).status_code == 403  # logged in only
+
+
+def test_publishing_may_ask_the_members_again(editor):
+    client, headers = editor
+    me = "/api/v1/users/me/"
+    article = client.post(f"{DRAFT}articles/", json=BODY, headers=headers).get_json()
+    client.post(f"{DRAFT}publish/", headers=headers)
+    client.post("/api/v1/rules/general/acceptance/", headers=headers)
+
+    one = f"/api/v1/rule-articles/{article['id']}/"
+    client.patch(one, json={"title": "Coquille"}, headers=headers)
+    client.post(f"{DRAFT}publish/", json={}, headers=headers)
+    assert client.get(me, headers=headers).get_json()["rules_to_accept"] == []
+
+    client.patch(one, json={"title": "Changement"}, headers=headers)
+    client.post(f"{DRAFT}publish/", json={"ask_acceptance": True}, headers=headers)
+    assert client.get(me, headers=headers).get_json()["rules_to_accept"] == ["general"]
+
+
+def test_an_article_s_sanctions_table(editor, api_client):
+    client, headers = editor
+    table = [{"label": "Débat houleux", "steps": [{"level": "reminder"}, {"level": "ban"}]}]
+    article = client.post(
+        f"{DRAFT}articles/", json={**BODY, "breaches": table}, headers=headers
+    ).get_json()
+    [breach] = article["breaches"]
+    assert breach["label"] == "Débat houleux"
+    refused = client.patch(
+        f"/api/v1/rule-articles/{article['id']}/",
+        json={"breaches": [breach, {"label": "", "steps": [{"level": "ban"}]}]},
+        headers=headers,
+    )
+    assert refused.status_code == 400
+    assert refused.get_json()["details"] == {"field": "breaches", "index": 1}
+    client.post(f"{DRAFT}publish/", headers=headers)
+
+    [shown] = api_client.get("/api/v1/rules/general/").get_json()["articles"]
+    assert shown["breaches"] == [
+        {
+            "id": breach["id"],
+            "label": "Débat houleux",
+            "steps": [
+                {"level": "reminder", "name": "Rappel à l'ordre"},
+                {"level": "ban", "name": "Ban"},
+            ],
+        }
+    ]

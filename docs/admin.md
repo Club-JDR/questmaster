@@ -48,7 +48,7 @@ unlocks a section for a delegated user (— = admins only).
 | — | Dashboard | `/admin/` | any | « Ce qui m'attend »: the badges' counts, plus the infractions of the last 7 days (`moderation.manage`), each a link to the list it counts |
 | Tâches courantes | À faire | `/admin/todo/` | — | The admins' todo, mirrored in their Discord channel (see [Todo](#todo)) |
 | Tâches courantes | Décisions | `/admin/decisions/` | — | The admins' votes held on Discord, read-only (see [Decisions](#decisions)) |
-| Tâches courantes | Modération | `/admin/infractions/` | `moderation.manage` | Moderation log (notes, reminders, warnings), searched and filterable by severity; per-user history and new entries ( dates in Paris time) |
+| Tâches courantes | Modération | `/admin/infractions/` | `moderation.manage` | Moderation log (notes, reminders, warnings), searched and filterable by severity; per-user history and new entries (dates in Paris time). The article breached is chosen among the rules in force and keeps reading as it did then, then how (a breach of its sanctions table), for which a new infraction shows the sanction the table plans for the member; an old infraction shows the text typed before (searched), until an article replaces it |
 | Parties | Annonces | `/admin/games/` | — | List games (searched by the API); `inactive:>60` finds the open and closed games without a session for over 60 days (paused ones left out, a planned session counts), `pause:>90` the campaigns paused for over 90 days; **Écrire dans les salons** sends one message to the channels of the open and closed games found (200 at most), each of which can be unchecked, their GM mentioned and the players on demand; full-field edit (incl. participant roster, see below); an archived game's badges awarded or taken back; delete |
 | Parties | Événements | `/admin/special-events/` | `special_event.manage` | CRUD for special (themed) events; view an event's games, drafts included |
 | Membres | Utilisateurs | `/admin/users/` | `users.view` | List users (searched by the API); edit display name, activity status and posting right (`users.manage`); every user action (games, badges, moderation, [view-as](#view-as-user-impersonation)) from the edit page |
@@ -659,7 +659,8 @@ A visitor who stops the automatic refresh (WCAG 2.2.2) gets no live update eithe
 
 `/accueillir <membre> <tranche>` (`AgeBracketService.welcome`), for the admins and the holders of `member.welcome`
 (the hosts): creates the account, records the age bracket and gives the player role through the outbox. The bot posts
-nothing: the host writes a personal message.
+nothing: the host writes a personal message. The reply says when the member has not accepted the club's rules yet
+(the button in the rules channel), since they cannot register to a game before.
 
 - **Brackets:** 15-17, or 18 and over, read from the presentation; never an age or a birth date. An adult may give a
   finer one on their own profile and show it there (off by default).
@@ -763,8 +764,23 @@ short version (optional) and the full text, which prevails. **Règlement** (`/ad
   link leads to the article now at that number).
 - **The rules channel** (setting `RULES_CHANNEL_ID`) is kept by the bot through the outbox (`sync_rules`): the
   club's rules, then the GMs', each article showing its short version, or its full text when it has none. Its
-  **Détail : Article N** button shows the full text of the version in force to the reader alone. Messages are
-  edited in place; one deleted by hand is posted again.
-- **An article keeps its id** across versions, and the versions are never deleted: a sanction (R3) or an
-  acceptance (R4) will point to an article of a version. Removing an article from the draft leaves it in the
-  versions published.
+  **Détail : Article N** button shows the full text of the version in force to the reader alone; **J'accepte le
+  règlement** (« … des MJ »), under each document's last message, records that the reader accepts it. A newcomer
+  can click it before being welcomed: the channel must be readable without the player role. Messages are edited in
+  place; one deleted by hand is posted again.
+- **The sanctions table** is written in each article (« Tableau des sanctions » on its page): the ways of
+  breaching it, each with its sanction the first time, the second… up to the fourth (a level, rappel à l'ordre to ban,
+  and an optional detail such as « + avertissement »), published with the article. The pages fold it under the
+  article; the channel shows it under the article's text and in « Détail », with the scale (« les avertissements
+  se cumulent »). An infraction names the breach as well as the article; the sanction planned counts the member's
+  infractions for that breach (the last one past the table's end), and their warnings whatever the breach: a
+  proposal, the admins choose the severity and act on Discord themselves. A breach keeps its id across versions.
+- **An article keeps its id** across versions, and the versions are never deleted: an infraction names an article
+  of a version (see Modération). Removing an article from the draft leaves it in the versions published.
+- **Accepting.** A member accepts the club's rules before registering to a game, and a GM the GMs' before opening
+  or publishing an announcement (the game's GM: an admin publishing it for them gets `GM_RULES_NOT_ACCEPTED`). The
+  window asking for it opens on QuestMaster at that moment; the public page and the rules channel have a button too. An acceptance covers
+  the later versions until one asks again: **Publier** has a box « Demander une nouvelle acceptation », for a real
+  change of rule (not for a typo); the first version always asks. The members there when the rules came in (2.1.0)
+  are deemed to accept version 1, and those who had run a game the GMs' version 1. A GM or an admin still adds a
+  player who has not accepted (« + », `/inscrire`).

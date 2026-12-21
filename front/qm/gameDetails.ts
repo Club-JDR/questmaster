@@ -364,6 +364,8 @@ export function calendarLinks(entry: CalendarEntry): { google: string; outlook: 
 
 const ERROR_MESSAGES: Record<string, string> = {
   GM_CANNOT_REGISTER: "Le·a MJ ne peut pas s'inscrire à sa propre partie.",
+  RULES_NOT_ACCEPTED: "Acceptez d'abord le règlement du Club.",
+  GM_RULES_NOT_ACCEPTED: "Le ou la MJ de la partie doit d'abord accepter le règlement des MJ.",
   DUPLICATE_REGISTRATION: "Cette personne est déjà inscrite à cette partie.",
   GAME_FULL: "La partie est complète.",
   GAME_CLOSED: "La partie est fermée aux inscriptions.",

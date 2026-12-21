@@ -323,7 +323,8 @@ DISCORD_RESUME_BUTTON_ID = "game:resume"
 DISCORD_MAX_BUTTONS_PER_ROW = 5  # Discord cap: buttons per action row.
 DISCORD_BUTTON_LABEL_MAX = 80  # Discord cap: characters in a button label.
 DISCORD_EMBED_LIMIT = 10  # Discord cap: embeds per message.
-DISCORD_NAME_MAX = 100  # Discord cap: characters in a role or channel name.
+DISCORD_NAME_MAX = 100  # Discord cap: characters in a role, channel or choice name.
+DISCORD_AUTOCOMPLETE_MAX = 25  # Discord cap: choices offered while an option is typed.
 
 # Game channels are named after the slug and player roles are "PJ_<slug>", both
 # of which must fit Discord's 100-char name limit. Bound the slug well under that
@@ -798,3 +799,28 @@ RULE_TITLE_MAX_LENGTH = 150
 RULE_SUMMARY_MAX_LENGTH = 1000
 RULE_BODY_MAX_LENGTH = 4000  # Shown whole in an embed by « Détail ».
 RULES_MAX_ARTICLES = 30
+# The sanctions table (R6): under an article, the breaches of it, each with its successive
+# sanctions (the first time, the second…).
+SANCTION_REMINDER = "reminder"
+SANCTION_WARNING = "warning"
+SANCTION_ROLE = "role"
+SANCTION_KICK = "kick"
+SANCTION_BAN = "ban"
+#: A sanction's levels, the least severe first, and their names.
+SANCTION_LEVELS = {
+    SANCTION_REMINDER: "Rappel à l'ordre",
+    SANCTION_WARNING: "Avertissement",
+    SANCTION_ROLE: "Retrait du rôle Joueur·euses",
+    SANCTION_KICK: "Kick",
+    SANCTION_BAN: "Ban",
+}
+#: How the table reads, under the rules on Discord and on their pages.
+SANCTIONS_SCALE = (
+    "Ordre de gravité : rappel à l'ordre < avertissement < 2 avertissements < kick ou ban. "
+    "Les avertissements se cumulent, quelle que soit l'infraction."
+)
+RULE_BREACHES_MAX = 10
+RULE_BREACH_LABEL_MAX_LENGTH = 150
+RULE_SANCTION_STEPS_MAX = 4
+RULE_SANCTION_DETAIL_MAX_LENGTH = 60
+RULE_BREACH_ID_LENGTH = 8

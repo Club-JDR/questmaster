@@ -1165,6 +1165,32 @@ html {
   scroll-margin-top: 100px;
 }
 
+/* An article's sanctions table (the rules): each sanction's gravity in colour, as on QuestMaster
+   (a warning or the role taken away in amber, an exclusion in red); its name says it too. */
+.prose .sanctions {
+  & summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  & tbody th {
+    color: inherit;
+    font-weight: 400;
+  }
+
+  & td {
+    font-weight: 600;
+  }
+
+  & :is(.sanction-warning, .sanction-role) {
+    color: var(--color-warning-accent);
+  }
+
+  & :is(.sanction-kick, .sanction-ban) {
+    color: var(--color-error-accent);
+  }
+}
+
 /* Rendered Markdown (pages and news). */
 .prose {
   & > * {

@@ -21,7 +21,7 @@ from .permission_grant import PermissionGrant
 from .post import Post
 from .post_template import PostTemplate
 from .redirect import Redirect
-from .rules import RuleArticle, RulesDiscordMessage, RuleVersion
+from .rules import RuleAcceptance, RuleArticle, RulesDiscordMessage, RuleVersion
 from .seo import SeoMixin
 from .setting import AppSetting
 from .special_event import SpecialEvent
@@ -58,6 +58,7 @@ __all__ = [
     "PostTemplate",
     "Redirect",
     "RuleArticle",
+    "RuleAcceptance",
     "RuleVersion",
     "RulesDiscordMessage",
     "SeoMixin",

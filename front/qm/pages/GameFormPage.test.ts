@@ -7,13 +7,14 @@ import { ApiError } from "@shared/api/client";
 
 import { takePendingFlashes } from "../flash";
 import { closeDrafts, DRAFT_DELAY_MS, DRAFT_MAX_AGE_MS, reopenDrafts } from "../gameDraft";
+import { resetAcceptedRules } from "../rules";
 import GameFormPage from "./GameFormPage.vue";
 
 const apiGet = vi.fn();
 const apiSend = vi.fn();
 const session = reactive({
   status: "authenticated" as const,
-  user: { id: "9", is_gm: true, is_admin: false, can_post_games: true } as Record<string, unknown>,
+  user: { id: "9", is_gm: true, is_admin: false, can_post_games: true, rules_to_accept: [] } as Record<string, unknown>,
 });
 
 vi.mock("@shared/api/client", async (importOriginal) => ({
@@ -107,6 +108,7 @@ function respond() {
     if (path === "/games/") return { ...current, slug: "nouvelle", name: body.name };
     if (path === "/games/{slug}/") return { ...current, ...body };
     if (path === "/games/{slug}/publish/") return { ...current, slug: params.slug };
+    if (path === "/rules/{document}/acceptance/") return { document: "gm", number: 1, already: false };
     throw new Error(`unexpected ${method} ${path}`);
   });
 }
@@ -140,7 +142,7 @@ async function submit(wrapper: Awaited<ReturnType<typeof mountAt>>["wrapper"], a
 
 beforeEach(() => {
   current = game();
-  session.user = { id: "9", is_gm: true, is_admin: false, can_post_games: true };
+  session.user = { id: "9", is_gm: true, is_admin: false, can_post_games: true, rules_to_accept: [] };
   respond();
 });
 // A form left mounted keeps its draft timer: on a slow run (coverage), it would fire in a later test.
@@ -148,6 +150,7 @@ enableAutoUnmount(afterEach);
 afterEach(() => {
   vi.clearAllMocks();
   takePendingFlashes();
+  resetAcceptedRules();
   document.body.innerHTML = "";
 });
 
@@ -173,6 +176,26 @@ describe("new game", () => {
     await wrapper.find("#game_date").setValue("2031-01-01T20:30");
     await submit(wrapper, "open");
 
+    expect(apiSend).toHaveBeenLastCalledWith("post", "/games/{slug}/publish/", { slug: "nouvelle" }, {
+      silent: false,
+      allow_past_date: false,
+    });
+  });
+
+  it("has the GMs' rules accepted before a first publish", async () => {
+    session.user = { id: "9", is_gm: true, is_admin: false, can_post_games: true, rules_to_accept: ["gm"] };
+    const { wrapper } = await mountAt("/annonce/");
+    await wrapper.find("#game_name").setValue("Ma partie");
+    await wrapper.find("#game_date").setValue("2031-01-01T20:30");
+    await submit(wrapper, "open");
+
+    expect(apiSend).not.toHaveBeenCalled();
+    const dialog = wrapper.get("dialog[open]");
+    expect(dialog.text()).toContain("Avant de publier une annonce");
+    await dialog.findAll("button").find((b) => b.text() === "J'accepte le règlement")!.trigger("click");
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenNthCalledWith(1, "post", "/rules/{document}/acceptance/", { document: "gm" });
     expect(apiSend).toHaveBeenLastCalledWith("post", "/games/{slug}/publish/", { slug: "nouvelle" }, {
       silent: false,
       allow_past_date: false,
@@ -231,21 +254,21 @@ describe("new game", () => {
   });
 
   it("is refused to a GM barred from posting", async () => {
-    session.user = { id: "9", is_gm: true, is_admin: false, can_post_games: false };
+    session.user = { id: "9", is_gm: true, is_admin: false, can_post_games: false, rules_to_accept: [] };
     const { wrapper } = await mountAt("/annonce/");
     expect(wrapper.find("#game_name").exists()).toBe(false);
     expect(wrapper.find("[role=alert]").text()).toContain("pas autorisé·e à poster");
   });
 
   it("is refused to a player", async () => {
-    session.user = { id: "5", is_gm: false, is_admin: false, can_post_games: true };
+    session.user = { id: "5", is_gm: false, is_admin: false, can_post_games: true, rules_to_accept: [] };
     const { wrapper } = await mountAt("/annonce/");
     expect(wrapper.find("[role=alert]").text()).toContain("Vous devez être MJ");
     expect(apiGet).not.toHaveBeenCalledWith("/users/me/game-form-defaults/");
   });
 
   it("is refused to an admin who is not a GM", async () => {
-    session.user = { id: "9", is_gm: false, is_admin: true, can_post_games: true };
+    session.user = { id: "9", is_gm: false, is_admin: true, can_post_games: true, rules_to_accept: [] };
     const { wrapper } = await mountAt("/annonce/");
     expect(wrapper.find("[role=alert]").text()).toContain("Vous devez être MJ");
   });
