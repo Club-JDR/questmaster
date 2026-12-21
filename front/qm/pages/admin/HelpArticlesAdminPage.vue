@@ -2,7 +2,7 @@
 /**
  * The help centre's articles (`/admin/aide/`, `help.manage`): the FAQ, written here and put in
  * order (the Discord channel follows it), then the user guide, whose texts come from its files
- * (`qm/help/`): only its search settings change here.
+ * (`qm/help/`), and the published rules' articles: only their search settings change here.
  */
 import { computed, ref } from "vue";
 
@@ -20,7 +20,25 @@ import { AUDIENCE_LABELS } from "../../help";
 
 const articles = useResource(() => apiGet("/help-articles/"));
 const faq = computed<HelpArticleAdmin[]>(() => (articles.data.value ?? []).filter((a) => a.source === "faq"));
-const guide = computed<HelpArticleAdmin[]>(() => (articles.data.value ?? []).filter((a) => a.source === "guide"));
+/** The sources written elsewhere, of which only the search settings change here. */
+const READ_ONLY = [
+  {
+    source: "guide",
+    title: "Guide de QuestMaster",
+    empty: "Aucun article : le guide est recopié à la mise en production (flask sync-help-guide).",
+  },
+  {
+    source: "rules",
+    title: "Règlement",
+    empty: "Aucun article : ceux du règlement s'ajoutent à la publication d'une version.",
+  },
+] as const;
+const readOnly = computed(() =>
+  READ_ONLY.map((section) => ({
+    ...section,
+    articles: (articles.data.value ?? []).filter((a) => a.source === section.source),
+  })),
+);
 
 const deletion = useDeletion(
   (article: HelpArticleAdmin) => apiSend("delete", "/help-articles/{id}/", { id: article.id }),
@@ -63,8 +81,8 @@ const feedback = (article: HelpArticleAdmin) => `${article.helpful} oui, ${artic
   </AdminPageHeader>
   <p class="mb-3">
     La FAQ est écrite ici ; ses questions publiées et cochées « Discord » sont tenues à jour par le bot dans le salon de
-    la FAQ, dans cet ordre. Le guide de QuestMaster est écrit dans le code et recopié à chaque mise en production : ici,
-    seuls ses réglages de recherche changent.
+    la FAQ, dans cet ordre. Le guide de QuestMaster est écrit dans le code et recopié à chaque mise en production, les
+    articles du règlement suivent sa dernière version publiée : ici, seuls leurs réglages de recherche changent.
   </p>
   <AdminActionStatus :status="status" />
   <LoadStatus
@@ -148,8 +166,12 @@ const feedback = (article: HelpArticleAdmin) => `${article.helpful} oui, ${artic
       </div>
     </section>
 
-    <section aria-labelledby="guide-heading">
-      <h2 id="guide-heading" class="font-bold text-lg mb-2">Guide de QuestMaster</h2>
+    <section
+      v-for="section in readOnly"
+      :key="section.source"
+      :aria-labelledby="`${section.source}-heading`"
+    >
+      <h2 :id="`${section.source}-heading`" class="font-bold text-lg mb-2">{{ section.title }}</h2>
       <div class="card bg-base-100 overflow-x-auto">
         <table class="table table-zebra">
           <thead>
@@ -161,7 +183,7 @@ const feedback = (article: HelpArticleAdmin) => `${article.helpful} oui, ${artic
             </tr>
           </thead>
           <tbody>
-            <tr v-for="article in guide" :key="article.id">
+            <tr v-for="article in section.articles" :key="article.id">
               <td>
                 <strong>{{ article.title }}</strong>
                 <span v-if="article.featured" class="block text-sm text-base-content/70">Mis en avant</span>
@@ -179,10 +201,8 @@ const feedback = (article: HelpArticleAdmin) => `${article.helpful} oui, ${artic
                 </RouterLink>
               </td>
             </tr>
-            <tr v-if="!guide.length">
-              <td colspan="4" class="text-center text-base-content/70 py-6">
-                Aucun article : le guide est recopié à la mise en production (<code>flask sync-help-guide</code>).
-              </td>
+            <tr v-if="!section.articles.length">
+              <td colspan="4" class="text-center text-base-content/70 py-6">{{ section.empty }}</td>
             </tr>
           </tbody>
         </table>

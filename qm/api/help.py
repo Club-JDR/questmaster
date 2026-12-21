@@ -1,13 +1,13 @@
 """The help centre: read and searched by anyone (``/help/``), kept by ``help.manage``."""
 
-import re
-
 from flask import Blueprint, g, jsonify, request
 
 from core.models import HelpArticle
 from core.permissions import HELP_MANAGE
 from core.services.help import HelpHit, HelpService
 from core.services.setting import SettingsService
+from core.utils.command_links import link_commands
+from core.utils.discord_channels import link_channels
 from core.web.markdown import render_markdown
 from qm.api.auth import api_login_optional, api_permission_required, not_while_viewing_as
 from qm.api.schemas import (
@@ -22,17 +22,30 @@ help_bp = Blueprint("api_help", __name__)
 
 help_service = HelpService()
 
-#: A Discord channel's mention, as the FAQ writes it for the channel (``<#id>``).
-_CHANNEL_MENTION = re.compile(r"<#(\d{1,32})>")
+
+def _command_names() -> frozenset[str]:
+    """The slash commands registered on Discord (those typed, not those of the Apps menu)."""
+    from qm.cli import SLASH_COMMANDS  # the CLI's definitions, imported when first needed
+
+    return frozenset(c["name"] for c in SLASH_COMMANDS if c.get("type", 1) == 1)
 
 
-def _markdown(text: str) -> str:
-    """An article's Markdown as HTML; a channel's mention becomes a link to it on Discord."""
-    guild = SettingsService().get("DISCORD_GUILD_ID") or "@me"
-    linked = _CHANNEL_MENTION.sub(
-        lambda m: f"[salon Discord](https://discord.com/channels/{guild}/{m[1]})", text or ""
-    )
-    return str(render_markdown(linked))
+def markdown_html(text: str, base_url: str = "") -> str:
+    """A text's Markdown as HTML, for a page.
+
+    A channel it names (``<#id|Label>``) links to it on Discord; a command written as code
+    (`` `/signaler` ``) links to its help.
+
+    Args:
+        text: Markdown.
+        base_url: QuestMaster's address, for a page served elsewhere (the public site).
+
+    Returns:
+        Sanitized HTML.
+    """
+    guild = SettingsService().get("DISCORD_GUILD_ID")
+    rendered = str(render_markdown(link_channels(text or "", guild)))
+    return link_commands(rendered, _command_names(), base_url)
 
 
 def _summary_json(article: HelpArticle) -> dict:
@@ -41,7 +54,7 @@ def _summary_json(article: HelpArticle) -> dict:
         "slug": article.slug,
         "source": article.source,
         "title": article.title,
-        "summary_html": _markdown(article.summary),
+        "summary_html": markdown_html(article.summary),
         "category": article.category,
         "audience": article.audience,
         "link_path": article.link_path,
@@ -111,7 +124,7 @@ def help_article(slug):
     return jsonify(
         {
             **_summary_json(article),
-            "body_html": _markdown(article.body_md),
+            "body_html": markdown_html(article.body_md),
             "updated_at": article.updated_at.isoformat(),
             "related": [_summary_json(a) for a in help_service.related(article)],
         }

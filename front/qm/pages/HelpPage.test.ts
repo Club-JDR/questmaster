@@ -132,6 +132,14 @@ describe("HelpArticlePage", () => {
     expect(wrapper.findAll("button").some((button) => button.text().includes("Oui"))).toBe(false);
   });
 
+  it("keeps the question box on an article, which leads to the answers", async () => {
+    const { wrapper, router } = await mountAt("/aide/a/");
+    await wrapper.get("#help-question").setValue("absent");
+    await wrapper.get('form[role="search"]').trigger("submit");
+    await flushPromises();
+    expect(router.currentRoute.value.fullPath).toBe("/aide/?q=absent");
+  });
+
   it("says when an answer is gone", async () => {
     const { wrapper } = await mountAt("/aide/gone/");
     expect(wrapper.text()).toContain("Cette réponse n'existe pas, ou plus");

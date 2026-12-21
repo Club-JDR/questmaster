@@ -49,6 +49,7 @@ Imported by their path (`from core.repositories.kudos import ...`), not from `co
 | `member_purge` | `MemberPurgeRepository` | The inactivity purge's queries: last activity, and every row referring to a member (written on tables, never on loaded users) |
 | `decision` | `DecisionRepository` | The admins' votes: a page, those whose end has come, one locked while a vote is counted |
 | `help` | `HelpArticleRepository`, `HelpUnansweredSearchRepository`, `HelpDiscordMessageRepository` | The help centre: articles in order, by slug, the guide's, those for the FAQ channel, the featured ones, the French full-text search (title and wordings weigh most); the unanswered searches; the FAQ channel's messages |
+| `rules` | `RuleArticleRepository`, `RuleVersionRepository`, `RulesDiscordMessageRepository` | The rules: a document's draft in order, its version in force; the rules channel's messages |
 | `post_template` | `PostTemplateRepository` | The site's article templates, by name, and the monthly one |
 | `todo` | `TodoRepository`, `TodoReplyRepository`, `TodoTemplateRepository`, `TodoRecapRepository` | The admins' tasks: a view's page (`TodoFilters`), counts, who finished them, all the open ones (reminders), the one made from a message, the open alert, those to delete, one locked for a write; each admin's usual reply; the templates; the monthly counts |
 | `list_filters` | — | The admin lists' filter dataclasses (`GameEventFilters`, `DiscordTaskFilters`, `DiscordMessageFilters`, `ContentFilters`, `Bounds`) and the query helpers they share |

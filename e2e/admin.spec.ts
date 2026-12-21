@@ -645,6 +645,7 @@ test.describe("as an admin", () => {
       "/admin/site/templates/new",
     ],
     help: () => ["/admin/aide/", "/admin/aide/new", "/admin/aide/recherche/"],
+    rules: () => ["/admin/reglement/", "/admin/reglement/mj/", "/admin/reglement/new"],
     users: ({ member }) => [
       "/admin/todo/",
       "/admin/decisions/",

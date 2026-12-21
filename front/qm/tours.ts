@@ -69,9 +69,15 @@ export const DASHBOARD_TOUR: TourStep[] = [
   {
     target: "nav-helpMenu",
     fallback: "nav-burger",
+    title: "Le menu Aide",
+    text: "Le centre d'aide répond aux questions sur le club et sur QuestMaster : posez la vôtre en quelques mots. Le menu mène aussi au règlement du club et aux commandes du bot Discord.",
+    note: "Sur Discord, /aide cherche dans le même centre d'aide.",
+  },
+  {
+    target: "nav-helpMenu",
+    fallback: "nav-burger",
     title: "Revoir les visites",
     text: "Le menu Aide relance cette visite et, pour les MJs, celle du formulaire d'annonce. Sur chaque page qui en a une, le bouton « Visite guidée » la rejoue.",
-    note: "Il liste aussi les commandes du bot Discord.",
   },
   {
     target: "nav-login",

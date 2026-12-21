@@ -13,5 +13,7 @@ declare module "vue-router" {
     gameForm?: GameFormMode;
     /** An admin page, shown in the admin shell to whom may open it (`AdminShell`). */
     admin?: AdminAccess;
+    /** Which rules the page shows or edits (`RulesPage`, the rules' admin pages). */
+    rulesDocument?: "general" | "gm";
   }
 }

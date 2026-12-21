@@ -532,6 +532,31 @@ class HelpOrderSchema(Schema):
     ids = fields.List(fields.Integer(), required=True)
 
 
+class RuleArticleSchema(Schema):
+    """Body of ``POST``/``PATCH`` of a rules article (the values are the service's check)."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    emoji = fields.String(allow_none=True)
+    title = fields.String()
+    summary = fields.String(allow_none=True)
+    body_md = fields.String()
+
+
+class RulesOrderSchema(Schema):
+    """Body of ``PUT /rule-documents/<document>/order/``: every article's id, in order."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    ids = fields.List(fields.Integer(), required=True)
+
+
 class HelpSettingsSchema(Schema):
     """Body of ``PUT /help-settings/``."""
 
@@ -1146,6 +1171,8 @@ todo_update_schema = TodoUpdateSchema()
 todo_template_schema = TodoTemplateSchema()
 help_article_schema = HelpArticleSchema()
 help_order_schema = HelpOrderSchema()
+rule_article_schema = RuleArticleSchema()
+rules_order_schema = RulesOrderSchema()
 help_settings_schema = HelpSettingsSchema()
 help_feedback_schema = HelpFeedbackSchema()
 todo_take_schema = TodoTakeSchema()

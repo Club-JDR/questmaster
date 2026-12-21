@@ -33,6 +33,15 @@ test("an anonymous visitor finds an answer and says it helped", async ({
   await expect(page.getByRole("button", { name: "Oui" })).toHaveCount(0);
 });
 
+test("a question answered by the rules leads to the article on their page", async ({ page }) => {
+  await page.goto("/aide/?q=gratuit%C3%A9%20des%20parties");
+  const result = page.getByRole("link", { name: /^Article \d+ – Gratuité des parties$/ });
+  await expect(result).toBeVisible();
+  await expect(page.getByText("Règlement ·").first()).toBeVisible();
+  await result.click();
+  await expect(page).toHaveURL(/\/reglement\/#article-\d+$/);
+});
+
 for (const theme of ["light", "dark"] as const) {
   test(`the help centre passes WCAG 2.2 AA (${theme})`, async ({ page }) => {
     await useTheme(page, theme);

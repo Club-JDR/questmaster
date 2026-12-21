@@ -17,7 +17,6 @@ from config.constants import (
     HELP_CATEGORY_MAX_LENGTH,
     HELP_RESERVED_SLUGS,
     HELP_SLUG_MAX_LENGTH,
-    HELP_SOURCE_FAQ,
     HELP_SOURCE_GUIDE,
     HELP_SUMMARY_MAX_LENGTH,
     HELP_TITLE_MAX_LENGTH,
@@ -109,14 +108,19 @@ def guide_errors(files: list[GuideFile], other_slugs: set[str]) -> list[str]:
 
     Args:
         files: The files (``read_guide``).
-        other_slugs: The FAQ's slugs: a file can't take one, and may point to one.
+        other_slugs: The other articles' slugs (FAQ, rules): a file can't take one, and may point
+            to one.
 
     Returns:
         One line per problem, ``<slug>: <what>``; empty when all is right.
     """
     slugs = {guide.slug for guide in files} | other_slugs
     errors = [f"{guide.slug}: {e}" for guide in files for e in _file_errors(guide, slugs)]
-    errors += [f"{g.slug}: an FAQ article has this slug" for g in files if g.slug in other_slugs]
+    errors += [
+        f"{g.slug}: another article (FAQ, rules) has this slug"
+        for g in files
+        if g.slug in other_slugs
+    ]
     return errors
 
 
@@ -157,8 +161,8 @@ class HelpGuideService:
         Returns:
             One line per problem; empty when all is right.
         """
-        faq = {a.slug for a in self.repo.get_all() if a.source == HELP_SOURCE_FAQ}
-        return guide_errors(files, faq)
+        others = {a.slug for a in self.repo.get_all() if a.source != HELP_SOURCE_GUIDE}
+        return guide_errors(files, others)
 
     def sync(self, files: list[GuideFile]) -> GuideSync:
         """Copy the files: new articles, changed texts, articles whose file is gone removed.

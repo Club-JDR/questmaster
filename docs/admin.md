@@ -49,6 +49,7 @@ unlocks a section for a delegated user (— = admins only).
 | Site | Pages | `/admin/site/pages/` | `site.edit` | Public site pages (one level of sub-pages), with redirections at `/admin/site/redirects/` (see [Public site content](#public-site-content)) |
 | Site | Actualités | `/admin/site/posts/` | `site.edit` | Public site news articles, with their templates at `/admin/site/templates/` (see [Article templates](#article-templates-and-the-monthly-news)) |
 | Site | Aide | `/admin/aide/` | `help.manage` | The help centre's FAQ (write, order, publish, send to Discord) and every article's search settings, the club's synonyms, a box to try a question, the unanswered searches (see [Help centre](#help-centre)) |
+| Site | Règlement | `/admin/reglement/` | `rules.manage` | The club's rules and the GMs' (`/admin/reglement/mj/`): articles written as a draft, put in order, published as a new version (see [Rules](#rules)) |
 | Site | Médiathèque | `/admin/media/` | `media.upload` | Upload, describe and delete images and PDFs used by the site, systems and VTTs ( `POST /api/v1/media/`, multipart) |
 | Site | Charte graphique | `/admin/charte/` | `site.edit` | Read-only Club JDR design system reference: palette, fonts, live light/dark theme samples, measured contrast pairs, frosted surfaces, logos (reads `/brand/tokens.json`) |
 | Système | Permissions | `/admin/permissions/` | — | Grant/revoke granular admin capabilities to Discord roles or users (RBAC, see below) |
@@ -705,16 +706,20 @@ deletes them with `--apply`. They must also leave the Discord server, or their n
 
 ## Help centre
 
-`/aide/` (public, one page per article at `/aide/<slug>/`) answers the members' questions from two sources,
+`/aide/` (public, one page per article at `/aide/<slug>/`) answers the members' questions from three sources,
 searched together (`HelpService`):
 
 - **The FAQ** (club life, rules of conduct), written by the admins in **Aide** (`/admin/aide/`): question, short
-  answer, detail (Markdown; `<#id>` names a Discord channel), category, audience (everyone, player, GM: it sorts and
+  answer, detail (Markdown; a channel written `<#id|Label>` is a link « Label » on the
+pages and the channel itself on Discord; a command written `` `/name` `` links to its help, with a tooltip), category, audience (everyone, player, GM: it sorts and
   labels, it hides nothing), other wordings, the page where it is done, related articles, draft or published, and
   whether it goes to the FAQ channel. The order of the list is the channel's.
 - **The user guide** (how QuestMaster works) is `qm/help/*.md` in the repository, copied to the same table at each
   start of `back` (`flask sync-help-guide`; `--check` only reads). Its text is read-only here: an admin adds other
   wordings and puts an article forward, and a deploy keeps them.
+- **The rules' articles** (see [Rules](#rules)) are copied at each publication of a version, read-only here like the
+  guide's. They come up in searches only (not on the help centre's home page), and lead to the article on
+  `/reglement/`; on Discord, `/aide` answers with the full text and a link to it.
 
 **Recherche** (`/admin/aide/recherche/`): the club's synonyms (one group per line, comma-separated: « MJ, meneur,
 maître du jeu »), a box to try a question, and the searches that found nothing (without who asked; a search is kept
@@ -727,3 +732,24 @@ the messages in place; their links don't move, so the contents stay valid. A mes
 again. Changing the channel posts everything in the new one and deletes the old messages.
 
 On Discord, `/aide <question>` answers with the best article and three more, seen by the asker only.
+
+## Rules
+
+Two documents, the club's rules and the GMs' (`RulesService`), each a list of numbered articles: emoji, title, a
+short version (optional) and the full text, which prevails. **Règlement** (`/admin/reglement/`,
+`/admin/reglement/mj/`, `rules.manage`) edits the draft: add, change, order, remove. Nothing is seen before
+**Publier**, which takes a snapshot of the draft as the document's next version (refused when nothing changed).
+
+- **The public pages**, `/reglement/` and `/reglement/mj/` on QuestMaster (two tabs), show the version in force to
+  anyone, logged in or not (a newcomer has no player role yet): each article's full text, the short versions being
+  the channel's. **The public site shows them too**, at `club-jdr.fr/reglement/` and `/reglement/mj/`, its pages being
+  the reference for search engines (QuestMaster's give them as canonical); a publication refreshes the site's pages.
+  The site's menu links them once an admin adds `/reglement/` to it. Each article's anchor is its number, `#article-3` or `#article-mj-3` (after a reorder, a
+  link leads to the article now at that number).
+- **The rules channel** (setting `RULES_CHANNEL_ID`) is kept by the bot through the outbox (`sync_rules`): the
+  club's rules, then the GMs', each article showing its short version, or its full text when it has none. Its
+  **Détail : Article N** button shows the full text of the version in force to the reader alone. Messages are
+  edited in place; one deleted by hand is posted again.
+- **An article keeps its id** across versions, and the versions are never deleted: a sanction (R3) or an
+  acceptance (R4) will point to an article of a version. Removing an article from the draft leaves it in the
+  versions published.

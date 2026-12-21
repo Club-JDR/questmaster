@@ -80,7 +80,9 @@ cancelling asks for a confirmation only its author sees.
 
 `/aide` and the **Réponse** buttons of the FAQ channel (`help:<article id>`) go to `HelpInteractionService`
 (`core/services/help_interaction.py`), answered inline and seen by the asker only; an article unpublished since
-answers that it is gone.
+answers that it is gone. The rules channel's **Détail** buttons (`rules:<article id>`) go to
+`RulesInteractionService` (`core/services/rules_interaction.py`) the same way: the full text of the version in
+force, seen by the reader only.
 
 ## Setup
 

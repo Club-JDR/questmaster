@@ -116,6 +116,7 @@ export function buildMenus(): NavMenu[] {
         }),
         separator,
         link("Centre d'aide", "/aide/", { icon: "ph-lifebuoy" }),
+        link("Règlement", "/reglement/", { icon: "ph-scroll" }),
         link("Commandes Discord", "/aide/commandes-discord/", { icon: "ph-discord-logo" }),
       ],
     },

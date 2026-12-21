@@ -30,7 +30,6 @@ from config.constants import (
     HELP_SEARCH_MIN_LENGTH,
     HELP_SLUG_MAX_LENGTH,
     HELP_SOURCE_FAQ,
-    HELP_SOURCE_GUIDE,
     HELP_SUMMARY_MAX_LENGTH,
     HELP_SYNONYMS_MAX_LENGTH,
     HELP_TITLE_MAX_LENGTH,
@@ -61,7 +60,7 @@ HELP_SYNONYMS_KEY = "help_synonyms"
 _PATH = re.compile(r"/(?![/\\])[^\s<>\"]*")
 #: Words shorter than this are matched whole, longer ones as a word's start too.
 _PREFIX_FROM = 4
-#: Fields an admin may change on a guide article: its texts are its file's.
+#: Fields an admin may change on a guide or rules article: its texts come from their source.
 _GUIDE_FIELDS = frozenset({"extra_wordings", "featured"})
 _UNANSWERED_SHOWN = 100
 
@@ -467,14 +466,15 @@ class HelpService:
 
         Raises:
             NotFoundError: If it does not exist.
-            ValidationError: If a field is refused, or a guide article's text is sent.
+            ValidationError: If a field is refused, or the text of a guide or rules article
+                is sent.
         """
         article = self.get(article_id)
-        if article.source == HELP_SOURCE_GUIDE:
+        if article.source != HELP_SOURCE_FAQ:
             texts = sorted(set(data) - _GUIDE_FIELDS)
             if texts:
                 raise ValidationError(
-                    "A guide article's text is changed in its file.",
+                    "A guide or rules article's text is changed at its source.",
                     field=texts[0],
                     code="HELP_GUIDE_READ_ONLY",
                 )
@@ -499,12 +499,12 @@ class HelpService:
 
         Raises:
             NotFoundError: If it does not exist.
-            ValidationError: If it is a guide article (removed with its file).
+            ValidationError: If it is a guide or rules article (removed at its source).
         """
         article = self.get(article_id)
-        if article.source == HELP_SOURCE_GUIDE:
+        if article.source != HELP_SOURCE_FAQ:
             raise ValidationError(
-                "A guide article is removed with its file.", code="HELP_GUIDE_READ_ONLY"
+                "A guide or rules article is removed at its source.", code="HELP_GUIDE_READ_ONLY"
             )
         was_shown = self._in_channel(article)
         for other in self.repo.get_all():

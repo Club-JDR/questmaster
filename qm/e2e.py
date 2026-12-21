@@ -34,6 +34,7 @@ from config.constants import (
     E2E_DISCORD_URL,
     EVENT_ACTION_CREATE,
     GM_ROLE_GIVEN,
+    RULES_DOCUMENTS,
 )
 from core.extensions import cache, db
 from core.models import (
@@ -57,6 +58,8 @@ from core.models import (
     Post,
     PostTemplate,
     Redirect,
+    RuleArticle,
+    RuleVersion,
     SpecialEvent,
     System,
     Todo,
@@ -71,6 +74,7 @@ from core.permissions import MODERATION_MANAGE, SITE_EDIT
 from core.services.api_auth import ApiAuthService
 from core.services.content import ContentService
 from core.services.discord_outbox import GM_SETUP_RETRY_COOLDOWN
+from core.services.help_rules import index_rules
 from core.services.media import MediaService
 from core.services.rate_limit import RateLimitService
 from core.services.setting import (
@@ -528,6 +532,41 @@ def _ensure_site_content() -> None:
     post.published_at = datetime.now(UTC) - timedelta(days=1)
 
 
+def _ensure_rules() -> None:
+    """Both rules published once, from the draft the migration imports (e2e/rules.spec.ts), and
+    searched in the help centre as a publication makes them."""
+    for document in RULES_DOCUMENTS:
+        version = (
+            db.session.query(RuleVersion)
+            .filter_by(document=document)
+            .order_by(RuleVersion.number.desc())
+            .first()
+        )
+        if version is None:
+            version = _publish_rules_draft(document)
+        index_rules(version)
+
+
+def _publish_rules_draft(document: str) -> RuleVersion:
+    """Version 1 of a document, from its draft (or one article when it has none)."""
+    articles = (
+        db.session.query(RuleArticle)
+        .filter_by(document=document)
+        .order_by(RuleArticle.position)
+        .all()
+    )
+    if not articles:
+        articles = [
+            RuleArticle(document=document, title="Respect", body_md="Restez courtois (suite E2E).")
+        ]
+        db.session.add_all(articles)
+        db.session.flush()
+    version = RuleVersion(document=document, number=1, articles=[a.snapshot() for a in articles])
+    db.session.add(version)
+    db.session.flush()
+    return version
+
+
 def _ensure_open_game(system: System) -> Game:
     """An open one-shot outside the event, a month ahead (the game lists' default view).
 
@@ -760,6 +799,7 @@ def _reset_data() -> tuple[SpecialEvent, System, DiscordTask, dict, list]:
     _delete_admin_rows()
     _delete_memberships()
     _ensure_site_content()
+    _ensure_rules()
     _reset_category()
     _reset_discord_categories()
     _forget_games(DISCORD_GAME_PREFIX)

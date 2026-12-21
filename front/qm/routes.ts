@@ -20,6 +20,9 @@ const DiscordMessageFormPage = () => import("./pages/admin/DiscordMessageFormPag
 const SiteContentFormPage = () => import("./pages/admin/SiteContentFormPage.vue");
 const SitePostTemplateFormPage = () => import("./pages/admin/SitePostTemplateFormPage.vue");
 const HelpArticleFormPage = () => import("./pages/admin/HelpArticleFormPage.vue");
+const RulesPage = () => import("./pages/RulesPage.vue");
+const RulesAdminPage = () => import("./pages/admin/RulesAdminPage.vue");
+const RuleArticleFormPage = () => import("./pages/admin/RuleArticleFormPage.vue");
 
 export const routes: RouteRecordRaw[] = [
   {
@@ -154,6 +157,18 @@ export const routes: RouteRecordRaw[] = [
     name: "vtts",
     component: () => import("./pages/VttsPage.vue"),
     meta: { title: "Virtual TableTops" },
+  },
+  {
+    path: "/reglement/",
+    name: "rules",
+    component: RulesPage,
+    meta: { title: "Règlement", rulesDocument: "general" },
+  },
+  {
+    path: "/reglement/mj/",
+    name: "rules-gm",
+    component: RulesPage,
+    meta: { title: "Règlement des MJ", rulesDocument: "gm" },
   },
   {
     path: "/aide/commandes-discord/",
@@ -542,6 +557,42 @@ export const routes: RouteRecordRaw[] = [
     name: "admin-help-search",
     component: () => import("./pages/admin/HelpSearchAdminPage.vue"),
     meta: { title: "Recherche de l'aide – Admin", requiresAuth: true, admin: { permission: "help.manage" } },
+  },
+  {
+    path: "/admin/reglement/",
+    name: "admin-rules",
+    component: RulesAdminPage,
+    meta: { title: "Règlement – Admin", requiresAuth: true, admin: { permission: "rules.manage" }, rulesDocument: "general" },
+  },
+  {
+    path: "/admin/reglement/new",
+    name: "admin-rules-new",
+    component: RuleArticleFormPage,
+    meta: { title: "Nouvel article – Admin", requiresAuth: true, admin: { permission: "rules.manage" }, rulesDocument: "general" },
+  },
+  {
+    path: String.raw`/admin/reglement/:id(\d+)/edit`,
+    name: "admin-rules-edit",
+    component: RuleArticleFormPage,
+    meta: { title: "Article du règlement – Admin", requiresAuth: true, admin: { permission: "rules.manage" }, rulesDocument: "general" },
+  },
+  {
+    path: "/admin/reglement/mj/",
+    name: "admin-rules-gm",
+    component: RulesAdminPage,
+    meta: { title: "Règlement des MJ – Admin", requiresAuth: true, admin: { permission: "rules.manage" }, rulesDocument: "gm" },
+  },
+  {
+    path: "/admin/reglement/mj/new",
+    name: "admin-rules-gm-new",
+    component: RuleArticleFormPage,
+    meta: { title: "Nouvel article – Admin", requiresAuth: true, admin: { permission: "rules.manage" }, rulesDocument: "gm" },
+  },
+  {
+    path: String.raw`/admin/reglement/mj/:id(\d+)/edit`,
+    name: "admin-rules-gm-edit",
+    component: RuleArticleFormPage,
+    meta: { title: "Article du règlement – Admin", requiresAuth: true, admin: { permission: "rules.manage" }, rulesDocument: "gm" },
   },
   {
     path: "/admin/media/",

@@ -46,6 +46,9 @@ Models define:
 | `HelpArticle` | An article of the help centre: from the FAQ (the admins') or the guide (`qm/help/`), its texts, audience, other wordings (the guide's and the admins'), related articles, order, published, sent to Discord, what the search reads, the « helped » counts |
 | `HelpUnansweredSearch` | A search that found nothing: the question as compared, an example, how often, when last |
 | `HelpDiscordMessage` | A message the bot keeps in the FAQ channel, by position, with a digest of what it shows |
+| `RuleArticle` | An article of the rules' draft: document (general, GM), order, emoji, title, short version, full text; its id holds across versions |
+| `RuleVersion` | A published version of a document: its number and the articles as they were, in order |
+| `RulesDiscordMessage` | A message the bot keeps in the rules channel, by position, with a digest of what it shows |
 | `MembershipTier` | What joining costs for a season: label, price, text (Markdown), internal-rules link, open or closed, the season's Discord role |
 | `Membership` | A member's membership of a season: status (pending, active, expired, cancelled, refunded), payer identity, when the rules were accepted, activation and end |
 | `Payment` | One payment of a membership: a HelloAsso checkout (checkout intent and order ids) or a manual entry (cash, cheque, transfer), amount, donation, state |

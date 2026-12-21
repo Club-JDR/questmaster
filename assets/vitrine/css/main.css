@@ -1141,6 +1141,24 @@ html {
   }
 }
 
+/* A table of contents whose entries carry their own numbers (the rules' articles). */
+.sommaire-libre ol {
+  padding-left: 0;
+  list-style: none;
+}
+
+/* The rules' two documents, under the title: the current one filled (Nuit on Ivoire). */
+.onglets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.onglets [aria-current="page"] {
+  --btn-bg: var(--cj-ivoire);
+  --btn-fg: var(--cj-nuit);
+}
+
 /* Section headings reached from the table of contents, and folded blocks reached by an
    address (revealAnchor), clear the sticky header. */
 .prose :is(h2, h3, details)[id] {

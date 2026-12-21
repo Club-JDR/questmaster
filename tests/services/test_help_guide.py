@@ -76,7 +76,9 @@ def test_errors():
     assert any("order is a whole number" in e for e in errors)
     assert any("related inconnu" in e for e in errors)
     assert any(e.startswith("Mauvais_Nom: link") for e in errors)
-    assert guide_errors([_file()], {"s-inscrire"}) == ["s-inscrire: an FAQ article has this slug"]
+    assert guide_errors([_file()], {"s-inscrire"}) == [
+        "s-inscrire: another article (FAQ, rules) has this slug"
+    ]
     assert guide_errors([_file("commandes-discord")], set()) == [
         "commandes-discord: its name is a page of the help centre"
     ]

@@ -50,6 +50,7 @@ HELPLINE_CHANNEL_ID=""  # the « téléphone rouge », opened to the 15-17 by /a
 DECISIONS_CHANNEL_ID=""  # where the admins vote (/decision is refused when unset)
 NEWS_CHANNEL_ID=""  # where the site's articles are announced (optional: each article may choose its channel)
 HELP_FAQ_CHANNEL_ID=""  # the FAQ channel, kept by the bot from the help centre (optional)
+RULES_CHANNEL_ID=""  # the rules channel, kept by the bot from the published rules (optional)
 GM_RULES_URL=""  # https address of the GMs' rules, linked by /role-mj (no link when unset)
 UNITTEST_CHANNEL_ID=""
 # Memberships (HelloAsso): joining stays closed without the three credentials.

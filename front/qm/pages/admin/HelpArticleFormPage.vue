@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * Write or change an article of the help centre (`/admin/aide/new`, `/admin/aide/<id>/edit`,
- * `help.manage`). An FAQ article takes every field; a guide article shows its text (from its
- * file) and takes only its search settings: other wordings and « mis en avant ».
+ * `help.manage`). An FAQ article takes every field; a guide article (from its file) or a rules
+ * article (from the published rules) shows its text and takes only its search settings: other
+ * wordings and « mis en avant ».
  */
 import { computed } from "vue";
 
@@ -43,7 +44,7 @@ type Form = ReturnType<typeof toForm>;
 
 function body(values: Form) {
   const search = { extra_wordings: lines(values.extraWordings), featured: values.featured };
-  if (values.source === "guide") return search;
+  if (values.source !== "faq") return search;
   return {
     ...search,
     slug: values.slug.trim() || null,
@@ -85,7 +86,9 @@ const { id, row, form, busy, error, submit } = useAdminForm({
       : null,
 });
 
-const guide = computed(() => form.value.source === "guide");
+// Written elsewhere: the guide in its files, the rules on their own page.
+const guide = computed(() => form.value.source !== "faq");
+const TITLES = { faq: "Question de la FAQ", guide: "Article du guide", rules: "Article du règlement" } as const;
 
 // The other articles, to link; the categories already used, to propose.
 const others = useResource(() => apiGet("/help-articles/"));
@@ -99,7 +102,7 @@ const categories = computed(() => [
 
 <template>
   <AdminPageHeader
-    :title="id === null ? 'Nouvelle question' : guide ? 'Article du guide' : 'Question de la FAQ'"
+    :title="id === null ? 'Nouvelle question' : TITLES[form.source]"
     icon="ph-lifebuoy"
   />
   <LoadStatus
@@ -117,7 +120,11 @@ const categories = computed(() => [
       <template v-if="guide">
         <div class="alert" role="note">
           <i class="ph ph-info" aria-hidden="true"></i>
-          <span>
+          <span v-if="form.source === 'rules'">
+            Son texte vient de la dernière version publiée du règlement : il se change dans
+            <RouterLink to="/admin/reglement/" class="link">l'administration du règlement</RouterLink>.
+          </span>
+          <span v-else>
             Son texte vient du fichier <code>qm/help/{{ form.slug }}.md</code>, recopié à chaque mise en production :
             il se change dans le code.
           </span>
@@ -147,7 +154,7 @@ const categories = computed(() => [
           <label for="body" :class="LABEL">Détail (facultatif)</label>
           <textarea id="body" v-model="form.body" rows="10" class="textarea w-full font-mono text-sm" :maxlength="HELP_LIMITS.body" aria-describedby="body-hint"></textarea>
           <p id="body-hint" :class="HINT">
-            Sur Discord, derrière le bouton « Réponse ». Markdown ; un salon s'écrit <code>&lt;#identifiant&gt;</code>.
+            Sur Discord, derrière le bouton « Réponse ». Markdown ; un salon s'écrit <code>&lt;#identifiant|Nom affiché&gt;</code>, une commande <code>`/signaler`</code>.
             {{ form.body.length }} caractères sur {{ HELP_LIMITS.body }}.
           </p>
         </div>

@@ -1,8 +1,9 @@
 """Public site content (club-jdr.fr): anonymous, read-only.
 
 What the Nuxt site (``front/vitrine/``) renders, over
-``ContentService`` (pages, news, navigation, redirections, sitemap, previews)
-and ``ShowcaseService`` (the home page's QuestMaster figures and games). No
+``ContentService`` (pages, news, navigation, redirections, sitemap, previews),
+``ShowcaseService`` (the home page's QuestMaster figures and games) and
+``RulesService`` (the club's rules, also on QuestMaster). No
 authentication: only published content is answered, except through a signed,
 expiring preview token built by the admin (``core.utils.preview``).
 
@@ -15,7 +16,7 @@ The admin CMS lives under ``/site/`` (``qm.api.site``); these reads are under
 
 from flask import Blueprint, current_app, jsonify, request
 
-from config.constants import CONTENT_KIND_PAGE, CONTENT_STATUS_PUBLISHED
+from config.constants import CONTENT_KIND_PAGE, CONTENT_STATUS_PUBLISHED, RULES_PATHS
 from core.exceptions import NotFoundError, ValidationError
 from core.models import Game, GameSession, Media, Page, Post
 from core.services import ContentService, ShowcaseService
@@ -31,6 +32,7 @@ from core.web.markdown import (
     render_title,
 )
 from qm.api.pagination import paginated_response
+from qm.api.rules import rules_page_json, rules_service
 
 public_site_bp = Blueprint("api_public_site", __name__, url_prefix="/public")
 
@@ -425,11 +427,37 @@ def find_redirect():
     return jsonify({"target_url": target_url, "status_code": status_code})
 
 
+@public_site_bp.route("/rules/<document>/", methods=["GET"])
+def get_rules(document: str):
+    """Get a document of the club's rules as its version in force has it.
+
+    The same page as QuestMaster's ``/reglement/``, of which the site's is the reference
+    (canonical); its commands link to their help on QuestMaster.
+
+    Args:
+        document: ``general`` or ``gm``.
+
+    Returns:
+        JSON ``RulesPage``.
+
+    Raises:
+        NotFoundError: If the document is unknown or was never published.
+    """
+    questmaster_url = current_app.config["QUESTMASTER_BASE_URL"].rstrip("/")
+    return jsonify(rules_page_json(document, questmaster_url))
+
+
 @public_site_bp.route("/sitemap/", methods=["GET"])
 def get_sitemap():
     """List the indexable published pages and articles, for ``sitemap.xml``.
 
+    The rules published come first: their pages are the site's own.
+
     Returns:
         JSON with ``items`` (``path`` and ``lastmod`` as ``YYYY-MM-DD``).
     """
-    return jsonify({"items": content_service.get_sitemap_entries()})
+    rules = [
+        {"path": RULES_PATHS[version.document], "lastmod": version.published_at.date().isoformat()}
+        for version in rules_service.published_all()
+    ]
+    return jsonify({"items": rules + content_service.get_sitemap_entries()})
