@@ -86,6 +86,13 @@ describe("the admins' decisions", () => {
     expect(cards[0]!.get("a").attributes("href")).toBe(CLOSED.message_url);
   });
 
+  it("has « Aide » in its title row: it has no guided tour", async () => {
+    const { wrapper } = await mountPage([]);
+    const help = wrapper.get("h1").element.parentElement!.querySelector("[data-admin-help]");
+    expect(help?.getAttribute("href")).toBe("/aide/admin-decisions/");
+    expect(wrapper.findAll("[data-admin-help]")).toHaveLength(1);
+  });
+
   it("says how to ask for one when there is none, and follows the page", async () => {
     const { wrapper, router } = await mountPage([]);
     expect(wrapper.text()).toContain("Aucune décision");

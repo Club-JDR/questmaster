@@ -60,7 +60,7 @@ const nothing = computed(
     <div class="card-body p-4 sm:p-6">
       <div class="flex flex-wrap items-center gap-3">
         <h2 id="profile-interests" ref="title" tabindex="-1" class="card-title text-xl font-black">Envies de jeu</h2>
-        <button v-if="own && !editing" ref="editButton" type="button" class="btn btn-sm ml-auto" @click="editing = true">
+        <button data-tour="profile-wishes-edit" v-if="own && !editing" ref="editButton" type="button" class="btn btn-sm ml-auto" @click="editing = true">
           <i class="ph ph-pencil-simple" aria-hidden="true"></i> Modifier mes envies de jeu
         </button>
       </div>

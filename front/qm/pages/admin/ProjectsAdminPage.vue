@@ -5,12 +5,14 @@
  * `état:à-valider`; the ended ones with `état:terminés`. Each lives in a
  * post of the projects' forum, its tags (type, status) kept by the bot.
  * `?projet=<id>`, the address the post links to, shows that project first.
+ * Its guided tour: its button, `?visite=1` and the help centre.
  */
 import { computed, nextTick, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import PageTour from "@shared/components/PageTour.vue";
 import SmartSearch from "@shared/components/SmartSearch.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
@@ -38,6 +40,7 @@ import ProjectFormDialog from "../../components/admin/ProjectFormDialog.vue";
 import ProjectKindsDialog from "../../components/admin/ProjectKindsDialog.vue";
 import ProjectMilestoneDialog from "../../components/admin/ProjectMilestoneDialog.vue";
 import ProjectValidationDialog from "../../components/admin/ProjectValidationDialog.vue";
+import { PROJECTS_TOUR } from "../../tours";
 
 const route = useRoute();
 const { session } = useSession();
@@ -300,15 +303,17 @@ const cardEvents = (project: Project) => ({
 </script>
 
 <template>
+  <PageTour :steps="PROJECTS_TOUR" :ready="!!projects.data.value" />
   <AdminPageHeader title="Projets" icon="ph-kanban">
-    <RouterLink to="/admin/projets/statistiques/" class="btn btn-sm gap-1">
+    <RouterLink to="/admin/projets/statistiques/" data-tour="projects-stats" class="btn btn-sm gap-1">
       <i class="ph ph-chart-bar" aria-hidden="true"></i> Statistiques
     </RouterLink>
-    <button type="button" class="btn btn-sm gap-1" aria-haspopup="dialog" @click="openKinds">
+    <button type="button" data-tour="projects-kinds" class="btn btn-sm gap-1" aria-haspopup="dialog" @click="openKinds">
       <i class="ph ph-tag" aria-hidden="true"></i> Types
     </button>
     <button
       type="button"
+      data-tour="projects-new"
       class="btn btn-primary btn-sm gap-1"
       aria-haspopup="dialog"
       :disabled="forumMissing || kindsMissing"
@@ -329,6 +334,7 @@ const cardEvents = (project: Project) => ({
     Discord, <code>/projet</code> en crée un, ou fait suivre le post où on le lance.
   </p>
   <SmartSearch
+    data-tour="projects-search"
     input-id="project-search"
     label="Rechercher un projet"
     placeholder="Titre, personne… ou état:terminés"

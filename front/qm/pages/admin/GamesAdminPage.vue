@@ -6,12 +6,14 @@
  * paginated by the API: the raw editor, an archived game's
  * badges awarded or taken back, a draft's deletion (database only), and a
  * message to the Discord channels of the games found.
+ * Its guided tour: its button, `?visite=1` and the help centre.
  */
 import { computed, ref, watch } from "vue";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import PageTour from "@shared/components/PageTour.vue";
 import SkeletonTable from "@shared/components/SkeletonTable.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
@@ -29,6 +31,7 @@ import BroadcastDialog from "../../components/admin/BroadcastDialog.vue";
 import DeleteButton from "../../components/admin/DeleteButton.vue";
 import { actionError } from "../../gameDetails";
 import { gameSearchSchema } from "../../games";
+import { ADMIN_GAMES_TOUR } from "../../tours";
 
 type Row = Schemas["AdminGameRow"];
 
@@ -155,11 +158,12 @@ function when(game: Row): string {
 </script>
 
 <template>
+  <PageTour :steps="ADMIN_GAMES_TOUR" :ready="!!games.data.value" />
   <AdminPageHeader title="Annonces" icon="ph-scroll" />
-  <AdminSearchBar placeholder="Nom, slug… ou statut:archivée badges:non mj:…" :schema="schema" :quick="QUICK" />
+  <AdminSearchBar data-tour="admin-games-search" placeholder="Nom, slug… ou statut:archivée badges:non mj:…" :schema="schema" :quick="QUICK" />
   <AdminActionStatus :status="outcome" />
   <div v-if="games.data.value?.items.length" class="flex justify-end mb-3">
-    <button type="button" class="btn btn-sm btn-outline" @click="broadcastOpen = true">
+    <button type="button" data-tour="admin-games-broadcast" class="btn btn-sm btn-outline" @click="broadcastOpen = true">
       <i class="ph ph-megaphone" aria-hidden="true"></i> Écrire dans les salons
     </button>
   </div>
@@ -170,7 +174,7 @@ function when(game: Row): string {
     </template>
   </LoadStatus>
   <template v-if="games.data.value">
-    <div class="card bg-base-100 overflow-x-auto">
+    <div data-tour="admin-games-list" class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra">
         <thead>
           <tr>
@@ -208,6 +212,7 @@ function when(game: Row): string {
               <button
                 v-if="game.status === 'archived'"
                 type="button"
+                data-tour="admin-games-badges"
                 class="btn btn-ghost btn-xs"
                 :class="{ 'text-success-accent': game.trophies_awarded }"
                 :aria-label="game.trophies_awarded ? `Retirer les badges de ${game.name}` : `Distribuer les badges de ${game.name}`"

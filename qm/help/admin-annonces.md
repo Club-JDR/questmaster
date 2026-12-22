@@ -24,3 +24,5 @@ related:
 **Badges :** sur une partie archivée, ceux de la partie se donnent ou se reprennent.
 
 Une publication qui a échoué se relance avec **Réessayer**, sur la page de la partie ou dans la file d'envoi Discord.
+
+**La visite guidée** : le bouton **Visite guidée**, en haut de **Annonces**, fait le tour de la page, du ménage de début d'année (les campagnes sans session ou en pause depuis longtemps) au message dans les salons des parties.

@@ -24,3 +24,5 @@ related:
 **Adhérent·es** (permission « Gérer les adhésions ») : le crayon corrige le nom, l'e-mail ou le statut (passer en *Active* donne le rôle). **Ajouter un·e adhérent·e** enregistre une adhésion payée en espèces, par chèque ou virement, active tout de suite.
 
 **Exporter en CSV** : la saison affichée, avec son filtre, lisible par Excel. Chaque export est journalisé.
+
+**La visite guidée** : le bouton **Visite guidée**, en haut de la page, en fait le tour, de l'ouverture d'une saison à l'export.

@@ -27,3 +27,5 @@ related:
 **Les identifiants Discord** (serveur, rôles, salons), l'invitation du site et le lien du règlement des MJ peuvent être remplacés ici. La valeur en vigueur est affichée sous chaque champ ; videz-le pour revenir à celle du serveur. Une erreur peut casser QuestMaster : vérifiez l'identifiant avant d'enregistrer.
 
 **Cache** : vide une donnée gardée en mémoire (systèmes, badges, statistiques…) après une correction faite à la main.
+
+**La visite guidée** : le bouton **Visite guidée**, en haut de **Paramètres**, passe en revue chaque section.

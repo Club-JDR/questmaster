@@ -3,12 +3,14 @@
  * The moderation log (`/admin/infractions/`, `moderation.manage`), newest
  * first, searched, filtered by severity (`?q=`, `?severity=`) and paginated
  * by the API; and a member picker to open someone's history and warn them.
+ * Its guided tour: its button, `?visite=1` and the help centre.
  */
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { apiGet, apiSend } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import PageTour from "@shared/components/PageTour.vue";
 import SkeletonTable from "@shared/components/SkeletonTable.vue";
 import SmartSearch from "@shared/components/SmartSearch.vue";
 import UserTypeahead from "@shared/components/UserTypeahead.vue";
@@ -21,6 +23,7 @@ import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminPager from "../../components/admin/AdminPager.vue";
 import InfractionsTable from "../../components/admin/InfractionsTable.vue";
+import { MODERATION_TOUR } from "../../tours";
 
 const route = useRoute();
 const router = useRouter();
@@ -92,8 +95,9 @@ const deletion = useDeletion(
 </script>
 
 <template>
+  <PageTour :steps="MODERATION_TOUR" :ready="!!infractions.data.value" />
   <AdminPageHeader title="Modération" icon="ph-warning-octagon" />
-  <form class="flex items-start gap-2 mb-4 flex-wrap max-w-md" @submit.prevent="moderate">
+  <form data-tour="moderation-member" class="flex items-start gap-2 mb-4 flex-wrap max-w-md" @submit.prevent="moderate">
     <UserTypeahead
       ref="typeahead"
       input-id="moderate-user"
@@ -103,6 +107,7 @@ const deletion = useDeletion(
     <button type="submit" class="btn btn-primary">Ouvrir</button>
   </form>
   <SmartSearch
+    data-tour="moderation-search"
     input-id="infraction-search"
     label="Rechercher des infractions"
     placeholder="Règle, raison, membre… ou gravité:avertissement"
@@ -124,6 +129,7 @@ const deletion = useDeletion(
   </LoadStatus>
   <template v-if="infractions.data.value">
     <InfractionsTable
+      data-tour="moderation-log"
       :infractions="infractions.data.value.items"
       show-user
       :busy="deletion.busy.value"

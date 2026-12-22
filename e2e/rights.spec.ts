@@ -87,6 +87,10 @@ test.describe("the volunteer", () => {
     await loaded(page);
     await expect(page.getByRole("alert")).toHaveCount(0);
 
+    // The page's « Aide » leads to its article of the admins' guide, which a delegate reads.
+    await page.locator("main").getByRole("link", { name: "Aide", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Comment enregistrer une infraction ?");
+
     for (const path of ["/admin/systems/", "/admin/users/", "/admin/permissions/"]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 }), path).toHaveText("Cette porte est scellée");

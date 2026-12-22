@@ -2,13 +2,15 @@
 /**
  * The game list (`/annonces/`), refreshed as games change (every 10 s without
  * the live updates). Every filter lives in the query string, the viewer's own
- * games (`?mine=`) and an event's (`?event=`) included.
+ * games (`?mine=`) and an event's (`?event=`) included. Its guided tour: its
+ * button, `?visite=1` and the help centre.
  */
 import { computed, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 
 import { apiGet } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import PageTour from "@shared/components/PageTour.vue";
 import { useLiveUpdates } from "@shared/composables/useLiveUpdates";
 import { isLoadError, useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
@@ -19,6 +21,7 @@ import GameCardGrid from "../components/games/GameCardGrid.vue";
 import GameSearchBar from "../components/games/GameSearchBar.vue";
 import { apiQuery, filtersToQuery, parseFilters, type GameFilters, type SearchViewer } from "../games";
 import { useSearchChoices } from "../searchChoices";
+import { GAMES_TOUR } from "../tours";
 
 const REFRESH_MS = 10_000;
 
@@ -90,6 +93,7 @@ const {
 
 <template>
   <div>
+    <PageTour :steps="GAMES_TOUR" :ready="games.state.value === 'ready'" />
     <h1 ref="heading" tabindex="-1" class="text-center font-black text-2xl my-4">
       <i class="ph ph-megaphone" aria-hidden="true"></i> Annonces
     </h1>

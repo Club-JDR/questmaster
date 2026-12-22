@@ -2,20 +2,26 @@
 /**
  * The admin dashboard (`/admin/`): « Ce qui m'attend », what waits for the
  * user in the sections they may open (`/admin/waiting/`), each count a link
- * to the list it counts. The sections themselves are in the sidebar.
+ * to the list it counts. The sections themselves are in the sidebar. Its
+ * guided tour has no first-visit banner: its button, `?visite=1` and the help
+ * centre start it.
  */
 import { computed } from "vue";
 
+import PageTour from "@shared/components/PageTour.vue";
+
 import { refreshWaiting, visibleWaiting, WAITING_ITEMS, waiting } from "../../admin/waiting";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
+import { ADMIN_TOUR } from "../../tours";
 
 const items = computed(() => visibleWaiting(WAITING_ITEMS, waiting.counts));
 const nothingToDo = computed(() => items.value.every((item) => item.info || item.count === 0));
 </script>
 
 <template>
+  <PageTour :steps="ADMIN_TOUR" />
   <AdminPageHeader title="QuestMaster Admin" icon="ph-gauge" />
-  <section aria-labelledby="waiting-title">
+  <section aria-labelledby="waiting-title" data-tour="admin-waiting">
     <h2 id="waiting-title" class="text-xl font-bold mb-3">Ce qui m'attend</h2>
     <div
       v-if="waiting.status !== 'ready' && waiting.status !== 'failed'"

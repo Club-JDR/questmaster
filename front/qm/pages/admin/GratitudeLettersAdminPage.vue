@@ -11,6 +11,7 @@ import { RouterLink, useRoute, useRouter } from "vue-router";
 
 import { apiGet, apiSend } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import PageTour from "@shared/components/PageTour.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 import ViewSwitch from "@shared/components/ViewSwitch.vue";
 import { useAction } from "@shared/composables/useAction";
@@ -31,6 +32,7 @@ import {
   type LetterStatus,
 } from "../../gratitude";
 import { memberPath } from "../../members";
+import { GRATITUDE_LETTERS_TOUR } from "../../tours";
 
 const PER_PAGE = 50;
 const route = useRoute();
@@ -106,13 +108,14 @@ const STATUS_BADGES: Record<LetterStatus, string> = {
 </script>
 
 <template>
+  <PageTour :steps="GRATITUDE_LETTERS_TOUR" :ready="!!campaign.data.value && !!letters.data.value" />
   <AdminPageHeader :title="campaign.data.value ? `Lettres : ${campaign.data.value.name}` : 'Lettres de la campagne'" icon="ph-envelope-simple">
     <RouterLink to="/admin/gratitude/" class="btn btn-ghost btn-sm">Toutes les campagnes</RouterLink>
   </AdminPageHeader>
   <LoadStatus :state="campaign.state.value" :retry="campaign.load" not-found="Campagne introuvable." failed="Impossible de charger la campagne." />
 
   <template v-if="campaign.data.value">
-    <div class="card bg-base-100 mb-4 overflow-hidden">
+    <div data-tour="gratitude-summary" class="card bg-base-100 mb-4 overflow-hidden">
       <div class="px-4 py-3" :style="eventColors(campaign.data.value.color)">
         <p class="font-bold">
           <span v-if="campaign.data.value.emoji" class="mr-1" aria-hidden="true">{{ campaign.data.value.emoji }}</span>{{ campaign.data.value.name }}
@@ -133,7 +136,7 @@ const STATUS_BADGES: Record<LetterStatus, string> = {
           Distribution prévue le {{ dayAndTime(campaign.data.value.delivers_at) }}. Une lettre validée après la
           distribution arrive aussitôt ; refusée, elle est retirée à son destinataire.
         </p>
-        <div class="flex flex-wrap gap-2">
+        <div data-tour="gratitude-bulk" class="flex flex-wrap gap-2 empty:hidden">
           <button
             v-if="campaign.data.value.moderated && campaign.data.value.counts?.pending"
             type="button"
@@ -160,6 +163,7 @@ const STATUS_BADGES: Record<LetterStatus, string> = {
 
     <ViewSwitch
       v-if="campaign.data.value.moderated"
+      data-tour="gratitude-status"
       :model-value="status ?? 'all'"
       label="Lettres par statut"
       :items="statusLinks"
@@ -172,6 +176,7 @@ const STATUS_BADGES: Record<LetterStatus, string> = {
       <li
         v-for="letter in letters.data.value.items"
         :key="letter.id"
+        data-tour="gratitude-letter"
         class="card bg-base-100"
       >
         <div class="card-body p-4 gap-2">

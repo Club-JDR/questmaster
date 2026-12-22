@@ -5,7 +5,8 @@
  * (`?onglet=`): current games, play wishes, kudos,
  * badges, statistics (`?period=`) and network. One edits one's facts (age,
  * gender, experience) and play wishes here, and finds one's own settings (saved
- * searches, a GM's game defaults), for oneself only.
+ * searches, a GM's game defaults), for oneself only. One's own profile has a
+ * guided tour per section that has things to do, the profile's for the others.
  */
 import { computed, defineAsyncComponent, reactive, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
@@ -13,6 +14,7 @@ import { RouterLink, useRoute } from "vue-router";
 import { apiSend, apiGet, type Schemas } from "@shared/api/client";
 import { pageTitle } from "@shared/a11y";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import PageTour from "@shared/components/PageTour.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
@@ -29,6 +31,7 @@ import ProfileInterests from "../components/profile/ProfileInterests.vue";
 import ProfileNetwork from "../components/profile/ProfileNetwork.vue";
 import { kudosError, privateSections, PROFILE_SECTIONS, sectionFrom, sectionQuery, type ProfileSection } from "../members";
 import { parsePeriod } from "../periods";
+import { profileTour } from "../tours";
 
 const ProfileFactsDialog = defineAsyncComponent(() => import("../components/profile/ProfileFactsDialog.vue"));
 const SavedSearchesManager = defineAsyncComponent(() => import("../components/profile/SavedSearchesManager.vue"));
@@ -164,7 +167,9 @@ async function withdraw(kudos: Schemas["Kudos"]): Promise<void> {
     </LoadStatus>
 
     <template v-if="profile">
+      <PageTour v-if="own" :steps="profileTour(section)" />
       <ProfileHeader
+        data-tour="profile-header"
         :profile="profile"
         :own="own"
         :busy="busy"
@@ -178,7 +183,7 @@ async function withdraw(kudos: Schemas["Kudos"]): Promise<void> {
       <p v-if="failure" role="alert" class="text-sm text-error-accent mt-3 text-center">{{ failure }}</p>
 
       <div class="flex flex-col md:flex-row gap-4 items-start mt-4">
-        <nav class="w-full md:w-56 shrink-0" aria-label="Sections du profil">
+        <nav data-tour="profile-sections" class="w-full md:w-56 shrink-0" aria-label="Sections du profil">
           <div class="card glass-nav bg-base-100 md:sticky md:top-24">
             <ul
               class="menu w-full max-md:menu-horizontal max-md:flex-nowrap max-md:overflow-x-auto max-md:justify-start"
@@ -195,7 +200,7 @@ async function withdraw(kudos: Schemas["Kudos"]): Promise<void> {
                   <span v-if="counts[tab.id]" class="badge badge-sm badge-ghost ml-auto">{{ counts[tab.id] }}</span>
                 </RouterLink>
               </li>
-              <li v-if="settings.length" class="menu-title max-md:hidden">
+              <li data-tour="profile-private" v-if="settings.length" class="menu-title max-md:hidden">
                 <span><i class="ph ph-lock-simple" aria-hidden="true"></i> Visibles par vous seul·e</span>
               </li>
               <li v-for="tab in settings" :key="tab.id">
@@ -216,6 +221,7 @@ async function withdraw(kudos: Schemas["Kudos"]): Promise<void> {
         <div class="flex-1 min-w-0 w-full" :aria-busy="page.state.value === 'loading'">
           <!-- Being edited, it is kept while another section is read: the typed values with it. -->
           <ProfileInterests
+            data-tour="profile-wishes"
             v-if="section === 'envies' || (own && editingWishes)"
             v-show="section === 'envies'"
             v-model:editing="editingWishes"
@@ -225,8 +231,8 @@ async function withdraw(kudos: Schemas["Kudos"]): Promise<void> {
           />
           <template v-for="tab in settings" :key="tab.id">
             <div v-if="opened.has(tab.id)" v-show="section === tab.id">
-              <SavedSearchesManager v-if="tab.id === 'recherches'" />
-              <GameDefaultsEditor v-else />
+              <SavedSearchesManager v-if="tab.id === 'recherches'" data-tour="profile-searches" />
+              <GameDefaultsEditor v-else data-tour="profile-defaults" />
             </div>
           </template>
           <ProfileGames
@@ -238,6 +244,7 @@ async function withdraw(kudos: Schemas["Kudos"]): Promise<void> {
           />
           <template v-else-if="section === 'remerciements'">
             <KudosBoard
+              data-tour="profile-kudos"
               :member-id="profile.user.id"
               :name="profile.user.name"
               :count="profile.kudos.count"
@@ -247,6 +254,7 @@ async function withdraw(kudos: Schemas["Kudos"]): Promise<void> {
               @changed="changed"
             />
             <GratitudeLetters
+              data-tour="profile-letters"
               v-if="own || profile.can_moderate"
               :member-id="profile.user.id"
               :name="profile.user.name"

@@ -23,3 +23,5 @@ related:
 **Supprimer** le retire de Discord et de la liste.
 
 Si Discord refuse l'envoi, rien n'est enregistré : corrigez et renvoyez.
+
+**La visite guidée** : le bouton **Visite guidée**, en haut de **Messages Discord**, fait le tour des salons de publication, de la composition d'un message et des messages envoyés.

@@ -24,3 +24,5 @@ related:
 **Rien n'est publié** et le membre n'est pas prévenu : prévenez-le vous-même. Sur Discord, `/avertir` enregistre une infraction et `/infractions` affiche l'historique d'un membre, visible par vous seul·e.
 
 Un signalement (`/signaler`, bouton « Signaler ») arrive comme tâche dans **À faire**, avec un bouton vers la fiche de modération de la personne signalée.
+
+**Les visites guidées :** le bouton **Visite guidée**, en haut de **Modération**, fait le tour du journal ; celui de la fiche d'un membre détaille l'enregistrement d'une infraction.

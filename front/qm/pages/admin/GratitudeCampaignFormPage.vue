@@ -8,6 +8,7 @@
  */
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import PageTour from "@shared/components/PageTour.vue";
 import SkeletonForm from "@shared/components/SkeletonForm.vue";
 import { hexColor, parseHexColor, toParisInput } from "@shared/format";
 
@@ -15,6 +16,7 @@ import { useAdminForm } from "../../admin/forms";
 import AdminFormFooter from "../../components/admin/AdminFormFooter.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import { INTRO_MAX } from "../../gratitude";
+import { GRATITUDE_FORM_TOUR } from "../../tours";
 
 const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const HINT = "text-xs text-base-content/70";
@@ -111,6 +113,7 @@ function applyModel(values: Partial<Form>): void {
 </script>
 
 <template>
+  <PageTour :steps="GRATITUDE_FORM_TOUR" :ready="row.state.value === 'ready'" />
   <AdminPageHeader :title="id === null ? 'Nouvelle campagne de lettres' : 'Campagne de lettres'" icon="ph-envelope-simple" />
   <LoadStatus
     :state="row.state.value"
@@ -124,7 +127,7 @@ function applyModel(values: Partial<Form>): void {
   </LoadStatus>
   <div v-if="row.state.value === 'ready'" class="card bg-base-100 max-w-2xl">
     <form class="card-body space-y-4" @submit.prevent="submit">
-      <div v-if="id === null" class="flex flex-wrap items-center gap-2">
+      <div data-tour="gratitude-models" v-if="id === null" class="flex flex-wrap items-center gap-2">
         <span class="text-sm text-base-content/70">Partir d'un modèle :</span>
         <button
           v-for="model in MODELS"
@@ -137,7 +140,7 @@ function applyModel(values: Partial<Form>): void {
         </button>
       </div>
 
-      <div class="flex flex-col gap-1">
+      <div data-tour="gratitude-name" class="flex flex-col gap-1">
         <label for="name" :class="LABEL">Nom</label>
         <input id="name" v-model="form.name" type="text" class="input input-bordered w-full" required autocomplete="off" aria-describedby="name-help" />
         <span id="name-help" :class="HINT">Le titre du groupe où les lettres apparaissent sur les profils.</span>
@@ -157,7 +160,7 @@ function applyModel(values: Partial<Form>): void {
         <textarea id="intro" v-model="form.intro" class="textarea textarea-bordered w-full" rows="3" :maxlength="INTRO_MAX"></textarea>
       </div>
 
-      <fieldset class="grid sm:grid-cols-3 gap-4">
+      <fieldset data-tour="gratitude-calendar" class="grid sm:grid-cols-3 gap-4">
         <legend :class="LABEL" class="mb-2">Calendrier (heure de Paris)</legend>
         <div class="flex flex-col gap-1">
           <label for="opens_at" :class="LABEL">Ouverture de l'écriture</label>
@@ -177,7 +180,7 @@ function applyModel(values: Partial<Form>): void {
         </p>
       </fieldset>
 
-      <fieldset class="space-y-3">
+      <fieldset data-tour="gratitude-rules" class="space-y-3">
         <legend :class="LABEL" class="mb-2">Règles</legend>
         <label class="flex items-start gap-3 cursor-pointer select-none">
           <input v-model="form.moderated" type="checkbox" class="toggle toggle-primary toggle-sm mt-0.5" :disabled="form.delivered" />

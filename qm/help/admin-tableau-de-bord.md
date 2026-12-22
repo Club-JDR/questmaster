@@ -10,7 +10,11 @@ wordings:
   - ce qui m'attend
   - pastille admin
   - badge du menu admin
+  - visite guidée admin
+  - découvrir l'administration
+  - bouton aide admin
 related:
+  - admin-prise-en-main
   - admin-todo
   - admin-permissions
 ---
@@ -19,3 +23,7 @@ related:
 **Le menu Admin** de l'en-tête ne garde que les rubriques de tous les jours (Tâches courantes, Parties). Le reste est sur `/admin/`, dans la barre latérale, ou dans la recherche rapide (**Ctrl K**).
 
 **Qui voit quoi :** les admins voient tout. Une personne à qui on a délégué une permission ne voit que les rubriques que ses permissions ouvrent, avec leurs pastilles.
+
+**Le bouton Aide**, en haut de chaque page d'administration, ouvre la fiche de ce guide qui explique la rubrique : ce qu'elle fait et comment s'en servir.
+
+**La visite guidée** de la page fait le tour du tableau de bord, des rubriques, du menu Admin et de la recherche rapide. Le bouton **Visite guidée**, en haut de `/admin/`, la lance ; elle ne démarre jamais d'elle-même. Les fiches du guide des admins dont la page a une visite la proposent aussi, à côté de **Y aller**.

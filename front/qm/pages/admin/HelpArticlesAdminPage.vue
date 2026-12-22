@@ -11,6 +11,7 @@ import { useRoute } from "vue-router";
 
 import { apiGet, apiSend } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import PageTour from "@shared/components/PageTour.vue";
 import ViewSwitch from "@shared/components/ViewSwitch.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
@@ -20,6 +21,7 @@ import { type ActionStatus, useDeletion } from "../../admin/lists";
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import DeleteButton from "../../components/admin/DeleteButton.vue";
+import { HELP_ADMIN_TOUR } from "../../tours";
 import { AUDIENCE_LABELS } from "../../help";
 
 const route = useRoute();
@@ -119,18 +121,19 @@ const feedback = (article: HelpArticleAdmin) => `${article.helpful} oui, ${artic
 </script>
 
 <template>
+  <PageTour :steps="HELP_ADMIN_TOUR" :ready="!!articles.data.value" />
   <AdminPageHeader title="Aide" icon="ph-lifebuoy">
-    <RouterLink to="/admin/aide/recherche/" class="btn btn-sm gap-1">
+    <RouterLink to="/admin/aide/recherche/" data-tour="help-search-settings" class="btn btn-sm gap-1">
       <i class="ph ph-magnifying-glass" aria-hidden="true"></i> Recherche
     </RouterLink>
     <RouterLink to="/aide/" class="btn btn-sm gap-1">
       <i class="ph ph-eye" aria-hidden="true"></i> Voir l'aide
     </RouterLink>
-    <RouterLink to="/admin/aide/new" class="btn btn-primary btn-sm gap-1">
+    <RouterLink data-tour="help-new" to="/admin/aide/new" class="btn btn-primary btn-sm gap-1">
       <i class="ph ph-plus" aria-hidden="true"></i> Nouvelle question
     </RouterLink>
   </AdminPageHeader>
-  <ViewSwitch :model-value="source" label="Sources de l'aide" :items="tabLinks" class="mb-4" />
+  <ViewSwitch data-tour="help-sources" :model-value="source" label="Sources de l'aide" :items="tabLinks" class="mb-4" />
   <p v-if="source === 'faq'" class="mb-3">
     Les questions écrites ici, pour tout le monde, les MJ ou les admins. Celles publiées et cochées « Discord » sont tenues
     à jour par le bot dans le salon de la FAQ, dans cet ordre.
@@ -155,7 +158,7 @@ const feedback = (article: HelpArticleAdmin) => `${article.helpful} oui, ${artic
   <template v-if="articles.data.value">
     <section v-if="source === 'faq'" aria-labelledby="faq-heading" class="mb-6">
       <h2 id="faq-heading" class="sr-only">FAQ du Club</h2>
-      <div class="flex flex-wrap items-center gap-2 mb-2" role="group" aria-label="Actions sur les questions cochées">
+      <div data-tour="help-bulk" class="flex flex-wrap items-center gap-2 mb-2" role="group" aria-label="Actions sur les questions cochées">
         <span class="text-sm text-base-content/70" aria-live="polite">{{ selected.length }} cochée(s)</span>
         <button
           v-for="action in BULK"
@@ -168,7 +171,7 @@ const feedback = (article: HelpArticleAdmin) => `${article.helpful} oui, ${artic
           <i class="ph" :class="action.icon" aria-hidden="true"></i> {{ action.label }}
         </button>
       </div>
-      <div class="card bg-base-100 overflow-x-auto">
+      <div data-tour="help-list" class="card bg-base-100 overflow-x-auto">
         <table class="table table-zebra">
           <thead>
             <tr>

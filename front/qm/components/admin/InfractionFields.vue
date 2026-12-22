@@ -88,7 +88,7 @@ const OPTIONAL = "font-normal text-xs text-base-content/70";
 </script>
 
 <template>
-  <div class="flex flex-col gap-1">
+  <div data-tour="infraction-article" class="flex flex-col gap-1">
     <label for="rule_article_id" :class="LABEL">Article du règlement <span :class="OPTIONAL">(optionnel)</span></label>
     <select
       id="rule_article_id"
@@ -109,7 +109,7 @@ const OPTIONAL = "font-normal text-xs text-base-content/70";
       Saisi à l'époque : « {{ legacy }} ». Choisir un article remplace ce texte.
     </p>
   </div>
-  <div v-if="breaches.length" class="flex flex-col gap-1">
+  <div v-if="breaches.length" data-tour="infraction-breach" class="flex flex-col gap-1">
     <label for="rule_breach_id" :class="LABEL">Manquement <span :class="OPTIONAL">(optionnel)</span></label>
     <select id="rule_breach_id" v-model="form.ruleBreachId" class="select select-bordered w-full">
       <option :value="null">Aucun en particulier</option>
@@ -120,17 +120,17 @@ const OPTIONAL = "font-normal text-xs text-base-content/70";
       <strong>{{ plan.sanction.name }}</strong>. Avertissements déjà reçus : {{ plan.warnings }}.
     </p>
   </div>
-  <div class="flex flex-col gap-1">
+  <div data-tour="infraction-severity" class="flex flex-col gap-1">
     <label for="severity" :class="LABEL">Gravité</label>
     <select id="severity" v-model.number="form.severity" class="select select-bordered w-full">
       <option v-for="severity in SEVERITIES" :key="severity" :value="severity">{{ SEVERITY_LABELS[severity] }}</option>
     </select>
   </div>
-  <div class="flex flex-col gap-1">
+  <div data-tour="infraction-reason" class="flex flex-col gap-1">
     <label for="reason" :class="LABEL">Raison / détail</label>
     <textarea id="reason" v-model="form.reason" rows="3" class="textarea textarea-bordered w-full" required></textarea>
   </div>
-  <div class="flex flex-col gap-1">
+  <div data-tour="infraction-link" class="flex flex-col gap-1">
     <label for="message_link" :class="LABEL"
       >Lien vers le post de modération <span :class="OPTIONAL">(optionnel)</span></label
     >

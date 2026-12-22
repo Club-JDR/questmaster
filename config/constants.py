@@ -909,7 +909,7 @@ QUICK_SEARCH_HELP = 3
 # An unanswered search is kept this long since it was last asked.
 HELP_UNANSWERED_RETENTION_DAYS = 180
 # Slugs the help centre's own pages take (front /aide/…, API /help/…).
-HELP_RESERVED_SLUGS = frozenset({"commandes-discord", "search"})
+HELP_RESERVED_SLUGS = frozenset({"commandes-discord", "search", "visites"})
 
 # The club's rules (R2): two documents of numbered articles, published as versions.
 RULES_GENERAL = "general"

@@ -3,12 +3,13 @@
  * Messages sent to Discord from the admin (`/admin/discord/`, `discord.send`):
  * the channels they may go to, and the sent messages grouped by channel
  * (searched by text, what they hold and channel, paginated by the API). Deleting a message deletes it on
- * Discord too.
+ * Discord too. Its guided tour: its button, `?visite=1` and the help centre.
  */
 import { computed, ref, watch } from "vue";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import PageTour from "@shared/components/PageTour.vue";
 import SkeletonTable from "@shared/components/SkeletonTable.vue";
 import { useResource } from "@shared/composables/useResource";
 import { fromNaiveUtc, toParisInput } from "@shared/format";
@@ -22,6 +23,7 @@ import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminPager from "../../components/admin/AdminPager.vue";
 import AdminSearchBar from "../../components/admin/AdminSearchBar.vue";
 import DeleteButton from "../../components/admin/DeleteButton.vue";
+import { DISCORD_MESSAGES_TOUR } from "../../tours";
 
 type PostChannel = Schemas["PostChannel"];
 
@@ -121,17 +123,18 @@ for (const deletion of [channelRemoval, messageDeletion]) {
 </script>
 
 <template>
+  <PageTour :steps="DISCORD_MESSAGES_TOUR" :ready="!!channels.data.value && !!messages.data.value" />
   <AdminPageHeader title="Messages Discord" icon="ph-paper-plane-tilt">
     <RouterLink to="/admin/discord/channels/new" class="btn btn-primary btn-sm gap-1">
       <i class="ph ph-plus" aria-hidden="true"></i> Ajouter un salon
     </RouterLink>
-    <RouterLink to="/admin/discord/compose" class="btn btn-primary btn-sm gap-1">
+    <RouterLink to="/admin/discord/compose" data-tour="discord-compose" class="btn btn-primary btn-sm gap-1">
       <i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> Composer un message
     </RouterLink>
   </AdminPageHeader>
   <AdminActionStatus :status="outcome" />
 
-  <h2 class="font-semibold text-base mb-2">Salons de publication</h2>
+  <h2 data-tour="discord-channels" class="font-semibold text-base mb-2">Salons de publication</h2>
   <LoadStatus :state="channels.state.value" :retry="channels.load" loading="Chargement des salons…" failed="Impossible de charger les salons.">
     <!-- A few channels, compact rows (table-sm). -->
     <template v-if="!channels.data.value" #skeleton>
@@ -169,7 +172,7 @@ for (const deletion of [channelRemoval, messageDeletion]) {
     </table>
   </div>
 
-  <h2 class="font-semibold text-base mb-2">Messages envoyés</h2>
+  <h2 data-tour="discord-sent" class="font-semibold text-base mb-2">Messages envoyés</h2>
   <AdminSearchBar placeholder="Titre, contenu… ou type:embed salon:…" :schema="schema" :quick="QUICK" />
   <LoadStatus :state="messages.state.value" :retry="messages.load" loading="Chargement des messages…" failed="Impossible de charger les messages.">
     <!-- A channel's messages. -->

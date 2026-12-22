@@ -3,7 +3,8 @@
  * The memberships (`/admin/memberships/`, `membership.view`): each season's tier
  * (opened, priced, described and closed with `membership.manage`; the bot creates
  * its « Adhérent·es <season> » role), then a season's members by last name, which
- * `membership.manage` corrects or adds by hand (paid outside HelloAsso).
+ * `membership.manage` corrects or adds by hand (paid outside HelloAsso). Its
+ * guided tour: its button, `?visite=1` and the help centre.
  */
 import { computed, nextTick, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -11,6 +12,7 @@ import { useRoute, useRouter } from "vue-router";
 import { apiDownload, apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
+import PageTour from "@shared/components/PageTour.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
@@ -31,6 +33,7 @@ import {
   priceInput,
   type OwnMembership,
 } from "../../membership";
+import { MEMBERSHIPS_TOUR } from "../../tours";
 
 type Status = OwnMembership["status"];
 
@@ -240,6 +243,7 @@ function shortDate(iso: string | null): string {
 </script>
 
 <template>
+  <PageTour :steps="MEMBERSHIPS_TOUR" :ready="!!tiers.data.value && !!memberships.data.value" />
   <AdminPageHeader title="Adhésions" icon="ph-hand-heart" />
   <AdminActionStatus :status="outcome" />
 
@@ -247,7 +251,7 @@ function shortDate(iso: string | null): string {
     <div class="card-body space-y-3">
       <h2 id="tiers-heading" class="font-semibold text-base">Formules par saison</h2>
       <LoadStatus :state="tiers.state.value" :retry="tiers.load" :skeleton="tiers.data.value ? undefined : 'table'" failed="Impossible de charger les formules." />
-      <div v-if="tiers.data.value" class="overflow-x-auto">
+      <div v-if="tiers.data.value" data-tour="membership-tiers" class="overflow-x-auto">
         <table class="table">
           <thead>
             <tr>
@@ -367,7 +371,7 @@ function shortDate(iso: string | null): string {
           <button type="submit" class="btn btn-primary" :disabled="busy">Enregistrer</button>
         </div>
       </form>
-      <form v-if="manager" class="flex flex-wrap items-end gap-3" @submit.prevent="createTier">
+      <form v-if="manager" data-tour="membership-open" class="flex flex-wrap items-end gap-3" @submit.prevent="createTier">
         <div class="flex flex-col gap-1">
           <label for="tier_season" :class="LABEL">Saison</label>
           <input id="tier_season" v-model.number="newTier.season" type="number" min="2000" max="2100" class="input input-bordered w-28 font-mono" required />
@@ -415,6 +419,7 @@ function shortDate(iso: string | null): string {
   <section aria-labelledby="members-heading">
     <h2 id="members-heading" class="font-semibold text-base mb-2">Adhérent·es</h2>
     <div class="flex flex-wrap gap-3 mb-3">
+      <div data-tour="membership-filters" class="flex flex-wrap gap-3">
       <div class="flex flex-col gap-1">
         <label for="filter_season" :class="LABEL">Saison</label>
         <select id="filter_season" class="select select-bordered" :value="season" @change="filter({ saison: Number(($event.target as HTMLSelectElement).value) })">
@@ -428,16 +433,17 @@ function shortDate(iso: string | null): string {
           <option v-for="(label, key) in STATUS_LABELS" :key="key" :value="key">{{ label }}</option>
         </select>
       </div>
-      <button v-if="manager" type="button" class="btn btn-outline gap-1 self-end ml-auto" :disabled="!tierSeasons.length" @click="openMember(null)">
+      </div>
+      <button v-if="manager" type="button" data-tour="membership-add" class="btn btn-outline gap-1 self-end ml-auto" :disabled="!tierSeasons.length" @click="openMember(null)">
         <i class="ph ph-user-plus" aria-hidden="true"></i> Ajouter un·e adhérent·e
       </button>
-      <button type="button" class="btn btn-outline gap-1 self-end" :class="{ 'ml-auto': !manager }" :disabled="busy" @click="exportCsv">
+      <button type="button" data-tour="membership-export" class="btn btn-outline gap-1 self-end" :class="{ 'ml-auto': !manager }" :disabled="busy" @click="exportCsv">
         <i class="ph ph-download-simple" aria-hidden="true"></i> Exporter en CSV
       </button>
     </div>
     <LoadStatus :state="memberships.state.value" :retry="memberships.load" :skeleton="memberships.data.value ? undefined : 'table'" failed="Impossible de charger les adhésions." />
     <template v-if="memberships.data.value">
-      <div class="card bg-base-100 overflow-x-auto">
+      <div data-tour="membership-members" class="card bg-base-100 overflow-x-auto">
         <table class="table table-zebra">
           <thead>
             <tr>

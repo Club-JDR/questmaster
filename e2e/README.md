@@ -27,8 +27,8 @@ transitions first (a dialog fading in has half-transparent text).
 ## How logging in works without Discord
 
 `global-setup.ts` runs `flask e2e-seed --sessions N` in the back container (registered
-only with `QM_E2E=1`, see `qm/e2e.py`). It creates fixture users, badges and a special
-event with an awarded game, primes the Discord role and profile caches for the fixture
+only with `QM_E2E=1`, see `qm/e2e.py`). It creates fixture users, badges, a special
+event with an awarded game, an admins' project with a milestone (the projects tour's card), primes the Discord role and profile caches for the fixture
 users (so the app treats them as club players with a name, without asking Discord) and
 opens N API sessions for the player (and `GM_SESSIONS` for the GM, `ADMIN_SESSIONS` for the
 admin, `VOLUNTEER_SESSIONS` for the volunteer: a GM blocked from posting, holding two delegated

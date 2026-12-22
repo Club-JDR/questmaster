@@ -9,6 +9,7 @@ import { computed } from "vue";
 
 import { apiGet, apiSend, ApiError } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import PageTour from "@shared/components/PageTour.vue";
 import SkeletonForm from "@shared/components/SkeletonForm.vue";
 import { useResource } from "@shared/composables/useResource";
 
@@ -16,6 +17,7 @@ import { useAdminForm } from "../../admin/forms";
 import { HELP_LIMITS, lines, type HelpArticleAdmin } from "../../admin/help";
 import AdminFormFooter from "../../components/admin/AdminFormFooter.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
+import { HELP_ARTICLE_TOUR } from "../../tours";
 import { AUDIENCE_LABELS } from "../../help";
 
 const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
@@ -101,6 +103,7 @@ const categories = computed(() => [
 </script>
 
 <template>
+  <PageTour :steps="HELP_ARTICLE_TOUR" :ready="row.state.value === 'ready'" />
   <AdminPageHeader
     :title="id === null ? 'Nouvelle question' : TITLES[form.source]"
     icon="ph-lifebuoy"
@@ -118,7 +121,7 @@ const categories = computed(() => [
   <div v-if="row.state.value === 'ready'" class="card bg-base-100 max-w-2xl">
     <form class="card-body space-y-3" @submit.prevent="submit">
       <template v-if="guide">
-        <div class="alert" role="note">
+        <div data-tour="help-article-source" class="alert" role="note">
           <i class="ph ph-info" aria-hidden="true"></i>
           <span v-if="form.source === 'rules'">
             Son texte vient de la dernière version publiée du règlement : il se change dans
@@ -138,11 +141,11 @@ const categories = computed(() => [
       </template>
 
       <template v-else>
-        <div class="flex flex-col gap-1">
+        <div data-tour="help-article-question" class="flex flex-col gap-1">
           <label for="title" :class="LABEL">Question</label>
           <input id="title" v-model="form.title" type="text" class="input w-full" required :maxlength="HELP_LIMITS.title" autocomplete="off" />
         </div>
-        <div class="flex flex-col gap-1">
+        <div data-tour="help-article-answer" class="flex flex-col gap-1">
           <label for="summary" :class="LABEL">Réponse courte</label>
           <textarea id="summary" v-model="form.summary" rows="3" class="textarea w-full" required :maxlength="HELP_LIMITS.summary" aria-describedby="summary-hint"></textarea>
           <p id="summary-hint" :class="HINT">
@@ -158,7 +161,7 @@ const categories = computed(() => [
             {{ form.body.length }} caractères sur {{ HELP_LIMITS.body }}.
           </p>
         </div>
-        <div class="grid sm:grid-cols-2 gap-3">
+        <div data-tour="help-article-audience" class="grid sm:grid-cols-2 gap-3">
           <div class="flex flex-col gap-1">
             <label for="category" :class="LABEL">Catégorie</label>
             <input id="category" v-model="form.category" type="text" class="input w-full" required list="help-categories" :maxlength="HELP_LIMITS.category" autocomplete="off" />
@@ -173,7 +176,7 @@ const categories = computed(() => [
             </select>
           </div>
         </div>
-        <div class="flex flex-col gap-1">
+        <div data-tour="help-article-link" class="flex flex-col gap-1">
           <label for="link" :class="LABEL">Page où le faire (facultatif)</label>
           <input id="link" v-model="form.link" type="text" class="input w-full" :maxlength="HELP_LIMITS.link" placeholder="/annonces/" autocomplete="off" />
         </div>
@@ -197,7 +200,7 @@ const categories = computed(() => [
             </label>
           </div>
         </fieldset>
-        <div class="flex flex-col gap-1">
+        <div data-tour="help-article-wordings" class="flex flex-col gap-1">
           <label for="wordings" :class="LABEL">Autres formulations, une par ligne</label>
           <textarea id="wordings" v-model="form.wordings" rows="3" class="textarea w-full" aria-describedby="wordings-hint"></textarea>
           <p id="wordings-hint" :class="HINT">
@@ -205,7 +208,7 @@ const categories = computed(() => [
             question dans la recherche.
           </p>
         </div>
-        <label class="flex items-center gap-2 cursor-pointer">
+        <label data-tour="help-article-publish" class="flex items-center gap-2 cursor-pointer">
           <input v-model="form.published" type="checkbox" class="checkbox checkbox-sm" />
           {{ form.audience === "admin" ? "Publiée (lue par les admins seulement)" : "Publiée (lue par tout le monde)" }}
         </label>
@@ -215,7 +218,7 @@ const categories = computed(() => [
         <p v-else :class="HINT">Le guide des admins n'est jamais dans le salon Discord de la FAQ.</p>
       </template>
 
-      <div class="flex flex-col gap-1">
+      <div data-tour="help-article-extra" class="flex flex-col gap-1">
         <label for="extra-wordings" :class="LABEL">
           {{ guide ? "Autres formulations, une par ligne" : "Formulations ajoutées pour la recherche, une par ligne" }}
         </label>

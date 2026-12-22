@@ -79,7 +79,7 @@ async function leave(): Promise<void> {
       </li>
       <li v-if="showsAdmin(user)">
         <details @toggle="onAdminToggle">
-          <summary id="adminMenu" class="font-bold text-error">Admin <AdminBadge :count="adminBadge" /></summary>
+          <summary id="adminMenu" data-tour="nav-adminMenu" class="font-bold text-error">Admin <AdminBadge :count="adminBadge" /></summary>
           <ul class="bg-base-100 text-base-content z-50 w-64 p-2">
             <template v-for="group in adminGroups" :key="group.label">
               <li class="menu-title">{{ group.label }}</li>
@@ -165,7 +165,7 @@ async function leave(): Promise<void> {
       </li>
       <li v-if="showsAdmin(user)">
         <details>
-          <summary class="font-bold text-error">Admin <AdminBadge :count="adminBadge" /></summary>
+          <summary data-tour="nav-adminMenu" class="font-bold text-error">Admin <AdminBadge :count="adminBadge" /></summary>
           <ul>
             <template v-for="group in adminGroups" :key="group.label">
               <li class="menu-title">{{ group.label }}</li>

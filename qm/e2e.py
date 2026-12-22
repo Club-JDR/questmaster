@@ -34,6 +34,7 @@ from config.constants import (
     E2E_DISCORD_URL,
     EVENT_ACTION_CREATE,
     GM_ROLE_GIVEN,
+    PROJECT_ACTIVE,
     RULES_DOCUMENTS,
 )
 from core.extensions import cache, db
@@ -57,6 +58,9 @@ from core.models import (
     PermissionGrant,
     Post,
     PostTemplate,
+    Project,
+    ProjectKind,
+    ProjectMilestone,
     Redirect,
     RuleAcceptance,
     RuleArticle,
@@ -170,15 +174,17 @@ VTT_NAME = "E2E VTT"
 ADMIN_ROW_PREFIX = "E2E Admin "
 # Redirections the admin site scenario creates (their source path), deleted on each seed.
 ADMIN_REDIRECT_PREFIX = "/e2e-admin-"
+# The admins' project the projects page's guided tour walks (e2e/tours.spec.ts), reset on each seed.
+TOUR_PROJECT = {"title": "E2E Projet de la visite", "kind": "E2E Type de projet"}
 BADGES = (  # (user, badge, quantity): who ranks where on the global leaderboards
     (PLAYER, BADGE_OS_ID, 7),
     (GM, BADGE_OS_GM_ID, 5),
     (GM, BADGE_CAMPAIGN_GM_ID, 2),
 )
 # The GM's sessions (the game page scenarios logged in as the GM).
-GM_SESSIONS = 56
+GM_SESSIONS = 58
 # The admin's sessions (the admin scenarios).
-ADMIN_SESSIONS = 76
+ADMIN_SESSIONS = 100
 # Prefix of the output line Playwright reads (app logs may share stdout).
 OUTPUT_PREFIX = "E2E_SESSION="
 # Long enough for a CI run; the seed is re-run before each suite anyway.
@@ -707,6 +713,29 @@ def _delete_admin_rows() -> None:
         media_service.delete(media.id)
 
 
+def _reset_tour_project() -> None:
+    """Put back one open project, with a kind and a milestone: the tour's card steps point at it."""
+    for project in db.session.query(Project).filter_by(title=TOUR_PROJECT["title"]).all():
+        db.session.delete(project)
+    db.session.flush()
+    kind = db.session.query(ProjectKind).filter_by(name=TOUR_PROJECT["kind"]).one_or_none()
+    if kind is None:
+        kind = ProjectKind(name=TOUR_PROJECT["kind"])
+        db.session.add(kind)
+        db.session.flush()
+    project = Project(
+        title=TOUR_PROJECT["title"],
+        kind_id=kind.id,
+        status=PROJECT_ACTIVE,
+        lead_id=ADMIN["id"],
+        created_by_id=ADMIN["id"],
+    )
+    project.milestones.append(
+        ProjectMilestone(title="E2E Premier jalon", due_on=_evening(10).date())
+    )
+    db.session.add(project)
+
+
 def _delete_memberships() -> None:
     """Forget the membership scenario's seasons: joining starts closed (e2e/membership.spec.ts)."""
     db.session.query(Payment).delete(synchronize_session=False)
@@ -809,6 +838,7 @@ def _reset_data() -> tuple[SpecialEvent, System, DiscordTask, dict, list]:
     life_games = _reset_life_games(system)
     _reset_hints()
     _delete_admin_rows()
+    _reset_tour_project()
     _delete_memberships()
     _ensure_site_content()
     _ensure_rules()

@@ -10,15 +10,16 @@
  * the current page's group are open, a closed one shows what waits in it. The
  * badges come from `/admin/waiting/`, refreshed on each admin page.
  */
-import { computed, defineAsyncComponent, reactive, watch } from "vue";
+import { computed, defineAsyncComponent, provide, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 
 import type { Schemas } from "@shared/api/client";
 import ErrorState from "@shared/components/ErrorState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useSession } from "@shared/composables/useSession";
+import { PAGE_HELP } from "@shared/pageHelp";
 
-import { activeSection, mayOpenPage, visibleGroups, type AdminGroup } from "../../admin/sections";
+import { activeSection, helpOf, mayOpenPage, visibleGroups, type AdminGroup } from "../../admin/sections";
 import { badgeCount, refreshWaiting, waiting } from "../../admin/waiting";
 import AdminBadge from "./AdminBadge.vue";
 import AdminSectionLink from "./AdminSectionLink.vue";
@@ -36,6 +37,8 @@ const user = computed(() => session.user as Schemas["User"] | null);
 const allowed = computed(() => !!route.meta.admin && mayOpenPage(user.value, route.meta.admin));
 const groups = computed(() => visibleGroups(user.value));
 const active = computed(() => activeSection(route.path));
+// The page's « Aide »: beside its tour's button when it has one, else in its title row.
+provide(PAGE_HELP, { href: computed(() => helpOf(route.path)), tours: ref(0) });
 
 const open = reactive(new Set<string>([ALWAYS_OPEN]));
 const isOpen = (group: AdminGroup) => open.has(group.label);
@@ -91,7 +94,7 @@ watch(
     document-title="Accès refusé"
   />
   <div v-else class="flex flex-col lg:flex-row gap-4">
-    <nav class="lg:w-64 flex-shrink-0" aria-label="Administration">
+    <nav class="lg:w-64 flex-shrink-0" aria-label="Administration" data-tour="admin-sidebar">
       <div class="card glass-nav bg-base-100 lg:sticky lg:top-24">
         <ul class="menu w-full">
           <li>
@@ -99,7 +102,12 @@ watch(
               <i class="ph ph-gauge" aria-hidden="true"></i> Tableau de bord
             </AdminSectionLink>
           </li>
-          <li v-for="(group, index) in groups" :key="group.label" class="admin-group mt-2 border-t border-base-300 pt-2">
+          <li
+            v-for="(group, index) in groups"
+            :key="group.label"
+            class="admin-group mt-2 border-t border-base-300 pt-2"
+            :data-tour="group.label === ALWAYS_OPEN ? 'admin-daily' : undefined"
+          >
             <span class="menu-title admin-group-title flex max-lg:hidden">
               <i class="ph text-base" :class="group.icon" aria-hidden="true"></i> {{ group.label }}
             </span>

@@ -10,11 +10,13 @@ import { useRoute } from "vue-router";
 
 import { apiGet, apiSend, ApiError } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import PageTour from "@shared/components/PageTour.vue";
 import SkeletonForm from "@shared/components/SkeletonForm.vue";
 
 import { useAdminForm } from "../../admin/forms";
 import AdminFormFooter from "../../components/admin/AdminFormFooter.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
+import { RULE_ARTICLE_TOUR } from "../../tours";
 import { timeName } from "@shared/sanctions";
 
 import {
@@ -117,6 +119,7 @@ function removeBreach(index: number): void {
 </script>
 
 <template>
+  <PageTour :steps="RULE_ARTICLE_TOUR" :ready="row.state.value === 'ready'" />
   <AdminPageHeader :title="title" icon="ph-scroll" />
   <p class="mb-3 text-base-content/70">{{ RULES[document].name }}</p>
   <LoadStatus
@@ -131,7 +134,7 @@ function removeBreach(index: number): void {
   </LoadStatus>
   <div v-if="row.state.value === 'ready'" class="card bg-base-100 max-w-2xl">
     <form class="card-body space-y-3" @submit.prevent="submit">
-      <div class="grid grid-cols-[6rem_1fr] gap-3">
+      <div data-tour="rule-title" class="grid grid-cols-[6rem_1fr] gap-3">
         <div class="flex flex-col gap-1">
           <label for="emoji" :class="LABEL">Émoji</label>
           <input id="emoji" v-model="form.emoji" type="text" class="input w-full" :maxlength="RULE_LIMITS.emoji" autocomplete="off" />
@@ -142,7 +145,7 @@ function removeBreach(index: number): void {
           <p id="title-hint" :class="HINT">Sans son numéro, qui suit l'ordre des articles.</p>
         </div>
       </div>
-      <div class="flex flex-col gap-1">
+      <div data-tour="rule-summary" class="flex flex-col gap-1">
         <label for="summary" :class="LABEL">Version courte, pour le salon Discord (facultatif)</label>
         <textarea id="summary" v-model="form.summary" rows="4" class="textarea w-full" :maxlength="RULE_LIMITS.summary" aria-describedby="summary-hint"></textarea>
         <p id="summary-hint" :class="HINT">
@@ -150,7 +153,7 @@ function removeBreach(index: number): void {
           {{ form.summary.length }} caractères sur {{ RULE_LIMITS.summary }}.
         </p>
       </div>
-      <div class="flex flex-col gap-1">
+      <div data-tour="rule-body" class="flex flex-col gap-1">
         <label for="body" :class="LABEL">Texte complet</label>
         <textarea id="body" v-model="form.body" rows="12" class="textarea w-full font-mono text-sm" required :maxlength="RULE_LIMITS.body" aria-describedby="body-hint"></textarea>
         <p id="body-hint" :class="HINT">
@@ -158,7 +161,7 @@ function removeBreach(index: number): void {
           {{ form.body.length }} caractères sur {{ RULE_LIMITS.body }}.
         </p>
       </div>
-      <fieldset class="flex flex-col gap-3">
+      <fieldset data-tour="rule-breaches" class="flex flex-col gap-3">
         <legend :class="LABEL">Tableau des sanctions (facultatif)</legend>
         <p id="breaches-hint" :class="HINT">
           Chaque façon d'enfreindre l'article, et sa sanction la première fois, la deuxième… Une

@@ -11,6 +11,7 @@ import { RouterLink } from "vue-router";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import PageTour from "@shared/components/PageTour.vue";
 import SkeletonForm from "@shared/components/SkeletonForm.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
@@ -21,6 +22,7 @@ import { adminError, type ActionStatus } from "../../admin/lists";
 import { canOpen } from "../../admin/sections";
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
+import { SITE_HOME_TOUR } from "../../tours";
 import { useUnsavedGuard } from "../../unsaved";
 
 type Home = Schemas["SiteHome"];
@@ -159,6 +161,7 @@ async function preview(): Promise<void> {
 </script>
 
 <template>
+  <PageTour :steps="SITE_HOME_TOUR" :ready="!!home.data.value" />
   <AdminPageHeader title="Accueil du site" icon="ph-house" />
   <p class="text-sm text-base-content/70 mb-4 max-w-3xl">
     Les textes de la <a class="link" :href="siteUrl">page d'accueil du site</a>. Les textes longs sont en Markdown ; un
@@ -180,6 +183,7 @@ async function preview(): Promise<void> {
     <section
       v-for="section in SECTIONS"
       :key="section.id"
+      data-tour="site-home-section"
       class="card bg-base-100"
       :aria-labelledby="`home-${section.id}`"
     >
@@ -213,7 +217,7 @@ async function preview(): Promise<void> {
         </div>
       </div>
     </section>
-    <div v-if="canPublish" class="flex flex-wrap items-center justify-end gap-2">
+    <div data-tour="site-home-actions" v-if="canPublish" class="flex flex-wrap items-center justify-end gap-2">
       <span id="preview_help" :class="HINT">L'aperçu n'enregistre rien ; son lien est valable une heure.</span>
       <button type="button" class="btn gap-1" :disabled="busy" aria-describedby="preview_help" @click="preview">
         <i class="ph ph-eye" aria-hidden="true"></i> Aperçu <span class="sr-only">(nouvel onglet)</span>

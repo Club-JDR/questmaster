@@ -91,6 +91,16 @@ afterEach(() => {
 });
 
 describe("the moderation log", () => {
+  it("puts « Aide » beside « Visite guidée », never twice", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/infractions/");
+    await flushPromises();
+    const help = wrapper.findAll("[data-admin-help]");
+    expect(help).toHaveLength(1);
+    expect(help[0]!.attributes("href")).toBe("/aide/admin-moderation/");
+    expect(help[0]!.element.nextElementSibling?.textContent).toContain("Visite guidée");
+    expect(wrapper.get("h1").element.parentElement!.querySelector("[data-admin-help]")).toBeNull();
+  });
+
   it("is searched and filtered by severity through the API", async () => {
     const { wrapper } = await mountAdmin(ROUTES, "/admin/infractions/?q=propos&severity=2");
     expect(apiGet).toHaveBeenCalledWith("/infractions/", {}, { page: 1, per_page: 25, search: "propos", severity: 2 });

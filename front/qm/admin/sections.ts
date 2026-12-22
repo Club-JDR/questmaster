@@ -19,6 +19,8 @@ export interface AdminSection {
   activeOn?: string[];
   /** The counts of `/admin/waiting/` its badge adds up. */
   waiting?: string[];
+  /** The slug of its article in the admins' guide, behind its pages' « Aide » button. */
+  help: string;
 }
 
 export interface AdminGroup {
@@ -100,4 +102,21 @@ export function activeSection(path: string): string | null {
     }
   }
   return best;
+}
+
+/**
+ * The admins' guide article explaining a page: its section's, the dashboard's
+ * for `/admin/`, none for a path of no section.
+ *
+ * @param path - The current path.
+ * @returns The help centre's address of the article, or null.
+ */
+export function helpOf(path: string): string | null {
+  const href = activeSection(path);
+  const slug = href
+    ? ADMIN_GROUPS.flatMap((group) => group.sections).find((section) => section.href === href)?.help
+    : path === "/admin/"
+      ? data.dashboardHelp
+      : undefined;
+  return slug ? `/aide/${slug}/` : null;
 }

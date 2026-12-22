@@ -46,3 +46,5 @@ Un projet **En pause** n'a aucun rappel. La page montre le dernier message lu da
 **Terminer ou abandonner :** le bot l'écrit dans le post, avec le bilan ou la raison (obligatoire pour un abandon), puis archive le post sans le verrouiller. Un message dans le post le rouvre sur Discord, pas le projet : **Rouvrir** le remet en cours.
 
 **Le forum** se règle dans **Paramètres › ID du forum des projets** ; sans lui, aucun projet ne se crée. Le bot doit pouvoir gérer les salons et les fils de ce forum.
+
+**La visite guidée** : le bouton **Visite guidée**, en haut de **Projets**, fait le tour de la page et d'une carte de projet, des jalons aux statistiques.

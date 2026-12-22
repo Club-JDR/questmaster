@@ -25,3 +25,5 @@ Pour affiner :
 - connecté·e, « Mes envies » et « Dans mes dispos » retiennent les parties qui vous correspondent.
 
 Le tableau de bord montre aussi les annonces ouvertes.
+
+**La visite guidée** : le bouton **Visite guidée**, en haut de la page Annonces, fait le tour de la recherche, des requêtes rapides et d'une annonce.

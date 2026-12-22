@@ -78,7 +78,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
             </li>
             <li v-if="profile.former" class="badge badge-neutral">Ancien membre</li>
           </ul>
-          <button v-if="own" type="button" class="btn btn-sm" aria-haspopup="dialog" @click="emit('editFacts')">
+          <button data-tour="profile-facts" v-if="own" type="button" class="btn btn-sm" aria-haspopup="dialog" @click="emit('editFacts')">
             <i class="ph ph-pencil-simple" aria-hidden="true"></i> Modifier mes infos
           </button>
           <p v-if="together && together.games" class="text-sm text-base-content/70">

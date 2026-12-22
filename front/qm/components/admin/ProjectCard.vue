@@ -59,7 +59,7 @@ const doneCount = computed(() => props.project.milestones.filter((m) => m.done_a
 </script>
 
 <template>
-  <article class="card bg-base-100 border border-base-300" :aria-labelledby="titleId">
+  <article data-tour="project-card" class="card bg-base-100 border border-base-300" :aria-labelledby="titleId">
     <div class="card-body gap-2 p-4">
       <div class="flex items-start justify-between gap-2 flex-wrap">
         <h3 :id="titleId" class="text-lg font-bold" tabindex="-1" data-project-title>{{ project.title }}</h3>
@@ -99,7 +99,7 @@ const doneCount = computed(() => props.project.milestones.filter((m) => m.done_a
       <p v-if="idle" class="text-sm font-bold text-error-accent">
         <i class="ph ph-moon" aria-hidden="true"></i> {{ idle }}
       </p>
-      <section :aria-labelledby="`${titleId}-milestones`" class="space-y-1">
+      <section data-tour="project-milestones" :aria-labelledby="`${titleId}-milestones`" class="space-y-1">
         <h4 :id="`${titleId}-milestones`" class="font-bold text-sm">
           Jalons
           <span v-if="project.milestones.length" class="font-normal text-base-content/70">
@@ -158,6 +158,7 @@ const doneCount = computed(() => props.project.milestones.filter((m) => m.done_a
         </button>
       </section>
       <ProjectValidationSection
+        data-tour="project-validation"
         :project="project"
         :me="me"
         :busy="busy"
@@ -167,12 +168,13 @@ const doneCount = computed(() => props.project.milestones.filter((m) => m.done_a
         @close="(validation) => emit('closeValidation', validation)"
       />
       <ProjectTasksSection
+        data-tour="project-tasks"
         :project="project"
         :busy="busy"
         :heading-id="`${titleId}-tasks`"
         @add="(title, sent) => emit('addTask', title, sent)"
       />
-      <div class="flex gap-2 flex-wrap">
+      <div data-tour="project-actions" class="flex gap-2 flex-wrap">
         <a v-if="project.post_url" :href="project.post_url" class="btn btn-sm gap-1" target="_blank" rel="noopener">
           <i class="ph ph-chats-circle" aria-hidden="true"></i> Voir le post
         </a>

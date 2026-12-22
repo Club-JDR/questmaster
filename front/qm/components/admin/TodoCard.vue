@@ -78,7 +78,7 @@ function tick(stepId: number, event: Event): void {
 </script>
 
 <template>
-  <article class="card bg-base-100" :aria-labelledby="`${id}-title`">
+  <article data-tour="todo-card" class="card bg-base-100" :aria-labelledby="`${id}-title`">
     <div class="card-body p-4 gap-2">
       <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-base-content/70">
         <span>
@@ -154,7 +154,7 @@ function tick(stepId: number, event: Event): void {
         <button type="submit" class="btn btn-sm" :disabled="busy">Ajouter</button>
       </form>
 
-      <div class="flex flex-wrap items-center gap-2">
+      <div data-tour="todo-actions" class="flex flex-wrap items-center gap-2">
         <span v-if="!done" class="flex items-center gap-2 mr-auto text-sm">
           <img v-if="todo.assignee" :src="todo.assignee.avatar" alt="" class="w-7 h-7 rounded-full" />
           <i v-else class="ph ph-user-circle-dashed text-2xl" aria-hidden="true"></i>

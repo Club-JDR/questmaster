@@ -9,6 +9,7 @@ import { computed, ref, watch } from "vue";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import PageTour from "@shared/components/PageTour.vue";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
 import { fromNaiveUtc, toParisInput } from "@shared/format";
@@ -24,6 +25,7 @@ import AdminPager from "../../components/admin/AdminPager.vue";
 import AdminSearchBar from "../../components/admin/AdminSearchBar.vue";
 import DeleteButton from "../../components/admin/DeleteButton.vue";
 import SeoBadge from "../../components/admin/SeoBadge.vue";
+import { SITE_POSTS_TOUR } from "../../tours";
 
 const { session } = useSession();
 const canPublish = computed(() => canOpen(session.user as Schemas["User"] | null, "site.publish"));
@@ -62,22 +64,23 @@ watch(deletion.status, (status) => {
 </script>
 
 <template>
+  <PageTour :steps="SITE_POSTS_TOUR" :ready="!!posts.data.value" />
   <AdminPageHeader title="Actualités du site" icon="ph-newspaper">
-    <RouterLink to="/admin/site/redirects/" class="btn btn-ghost btn-sm gap-1">
+    <RouterLink data-tour="site-posts-redirects" to="/admin/site/redirects/" class="btn btn-ghost btn-sm gap-1">
       <i class="ph ph-arrow-bend-up-right" aria-hidden="true"></i> Redirections
     </RouterLink>
-    <RouterLink to="/admin/site/templates/" class="btn btn-ghost btn-sm gap-1">
+    <RouterLink data-tour="site-posts-templates" to="/admin/site/templates/" class="btn btn-ghost btn-sm gap-1">
       <i class="ph ph-stack" aria-hidden="true"></i> Modèles
     </RouterLink>
-    <RouterLink to="/admin/site/posts/new" class="btn btn-primary btn-sm gap-1">
+    <RouterLink data-tour="site-posts-new" to="/admin/site/posts/new" class="btn btn-primary btn-sm gap-1">
       <i class="ph ph-plus" aria-hidden="true"></i> Nouvelle actualité
     </RouterLink>
   </AdminPageHeader>
-  <AdminSearchBar placeholder="Titre, slug… ou auteur:… seo:<50" :schema="SCHEMA" :quick="QUICK" />
+  <AdminSearchBar data-tour="site-posts-search" placeholder="Titre, slug… ou auteur:… seo:<50" :schema="SCHEMA" :quick="QUICK" />
   <AdminActionStatus :status="outcome" />
   <LoadStatus :state="posts.state.value" :retry="posts.load" :skeleton="posts.data.value ? undefined : 'table'" loading="Chargement des actualités…" failed="Impossible de charger les actualités." />
   <template v-if="posts.data.value">
-    <div class="card bg-base-100 overflow-x-auto">
+    <div data-tour="site-posts-list" class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra">
         <thead>
           <tr>

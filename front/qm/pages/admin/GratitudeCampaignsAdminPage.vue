@@ -8,6 +8,7 @@ import { computed } from "vue";
 
 import { apiGet, apiSend } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import PageTour from "@shared/components/PageTour.vue";
 import { useResource } from "@shared/composables/useResource";
 
 import { paginate, useDeletion, useListQuery } from "../../admin/lists";
@@ -17,6 +18,7 @@ import AdminPager from "../../components/admin/AdminPager.vue";
 import DeleteButton from "../../components/admin/DeleteButton.vue";
 import { eventColors } from "../../eventColors";
 import { type Campaign, CAMPAIGN_STATUS_LABELS, longDay } from "../../gratitude";
+import { GRATITUDE_TOUR } from "../../tours";
 
 const { page } = useListQuery();
 const campaigns = useResource(() => apiGet("/gratitude/campaigns/"));
@@ -40,8 +42,9 @@ const STATUS_BADGES: Record<Campaign["status"], string> = {
 </script>
 
 <template>
+  <PageTour :steps="GRATITUDE_TOUR" :ready="!!campaigns.data.value" />
   <AdminPageHeader title="Lettres de gratitude" icon="ph-envelope-simple">
-    <RouterLink to="/admin/gratitude/new" class="btn btn-primary btn-sm gap-1">
+    <RouterLink data-tour="gratitude-new" to="/admin/gratitude/new" class="btn btn-primary btn-sm gap-1">
       <i class="ph ph-plus" aria-hidden="true"></i> Nouvelle campagne
     </RouterLink>
   </AdminPageHeader>
@@ -54,7 +57,7 @@ const STATUS_BADGES: Record<Campaign["status"], string> = {
     failed="Impossible de charger les campagnes."
   />
   <template v-if="campaigns.data.value">
-    <div class="card bg-base-100 overflow-x-auto">
+    <div data-tour="gratitude-campaigns" class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra">
         <thead>
           <tr>
