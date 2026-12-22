@@ -143,7 +143,9 @@ class TestForm:
             ada,
             "Un samedi.",
         )
-        assert project.due_on.isoformat() == "2027-04-12"
+        assert [(m.title, m.due_on.isoformat()) for m in project.milestones] == [
+            ("Échéance", "2027-04-12")
+        ]
         assert project.post_id is None
         assert "Le bot ouvre son post" in answer["data"]["content"]
         assert db_session.get(User, ada).admin_seen is True

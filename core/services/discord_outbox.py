@@ -60,12 +60,16 @@ from core.repositories.discord_task import DiscordTaskRepository
 from core.repositories.list_filters import DiscordTaskFilters
 from core.services.help_discord import SYNC_HELP_FAQ_TASK, sync_help_faq
 from core.services.project_discord import (
+    ANNOUNCE_PROJECT_OBJECTION_TASK,
+    ANNOUNCE_PROJECT_OUTCOME_TASK,
     ANNOUNCE_PROJECT_STATUS_TASK,
     REMIND_PROJECT_TASK,
     REMOVE_PROJECT_TAG_TASK,
     SYNC_PROJECT_KIND_TASK,
     SYNC_PROJECT_POST_TASK,
     SYNC_PROJECT_VALIDATION_TASK,
+    announce_project_objection,
+    announce_project_outcome,
     announce_project_status,
     remind_project,
     remove_project_tag,
@@ -983,6 +987,8 @@ TASK_REGISTRY: dict[str, Callable[..., None]] = {
     REMOVE_PROJECT_TAG_TASK: remove_project_tag,
     REMIND_PROJECT_TASK: remind_project,
     SYNC_PROJECT_VALIDATION_TASK: sync_project_validation,
+    ANNOUNCE_PROJECT_OBJECTION_TASK: announce_project_objection,
+    ANNOUNCE_PROJECT_OUTCOME_TASK: announce_project_outcome,
     SYNC_RULES_TASK: sync_rules,
     SETUP_GAME_RESOURCES_TASK: _setup_game_resources,
     FAILED_TASKS_ALERT_TASK: _alert_failed_tasks,

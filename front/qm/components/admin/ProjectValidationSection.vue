@@ -1,9 +1,13 @@
 <script setup lang="ts">
 /**
- * A project's validation, in its card: the open one (its recap, its day, each
- * admin's answer and the caller's, changeable until it is closed), the button
- * that asks for one when none is open, and the closed ones, folded, with their
- * conclusions. Its lead (any admin without one) closes it.
+ * A project's requests for the admins' opinion, in its card: the open one (its
+ * kind, recap and day, each admin's answer and the caller's, changeable until it
+ * is closed; an objection needs its reason), the button that asks for one when
+ * none is open, and the past ones, folded, with their conclusions, a validation
+ * with its outcome. Its
+ * lead (any admin without one) closes it (a validation closes itself after its
+ * day, counted) and writes a closed validation's conclusion when it has none, until the
+ * project ends: its open request then closes with it, uncounted.
  */
 import { computed, ref, useId, watch } from "vue";
 
@@ -16,7 +20,11 @@ import {
   canClose,
   COMMENT_MAX,
   isClosed,
+  MAJORITIES,
   openValidation,
+  OUTCOMES,
+  REQUEST_KINDS,
+  voteCount,
   type Project,
   type ProjectAnswerChoice,
   type ProjectValidation,
@@ -27,6 +35,7 @@ const emit = defineEmits<{
   ask: [];
   answer: [validation: ProjectValidation, choice: ProjectAnswerChoice, comment: string | null];
   close: [validation: ProjectValidation];
+  conclude: [validation: ProjectValidation];
 }>();
 
 const id = useId();
@@ -39,6 +48,7 @@ const closable = computed(() => canClose(props.project, props.me));
 
 const choice = ref<ProjectAnswerChoice | "">("");
 const comment = ref("");
+const objecting = computed(() => choice.value === "objection");
 watch(
   mine,
   (answer) => {
@@ -49,19 +59,25 @@ watch(
 );
 
 function submit(): void {
-  if (!open.value || !choice.value) return;
+  if (!open.value || !choice.value || (objecting.value && !comment.value.trim())) return;
   emit("answer", open.value, choice.value, comment.value.trim() || null);
 }
 </script>
 
 <template>
   <section :aria-labelledby="headingId" class="space-y-2">
-    <h4 :id="headingId" class="font-bold text-sm">Validation</h4>
+    <h4 :id="headingId" class="font-bold text-sm">Avis des admins</h4>
     <div v-if="open" class="rounded-box border border-base-300 p-3 space-y-2 text-sm">
+      <p class="font-bold">{{ REQUEST_KINDS[open.kind].label }}</p>
       <p class="whitespace-pre-line">{{ open.recap }}</p>
       <p class="text-base-content/70">
-        Réponses attendues pour le {{ formatDate(open.due_on, "long") }}, demandée par
+        Réponses attendues pour le {{ formatDate(open.due_on ?? "", "long") }}, demandée par
         {{ open.asked_by?.name ?? "un ancien membre" }} · {{ answerTally(open) }}
+      </p>
+      <p v-if="open.kind === 'validation'" class="text-base-content/70">
+        Se clôt d'elle-même après cette date{{ open.closes_early ? " ou dès que tous les admins ont répondu" : "" }}.
+        Validée si D'accord et Suggestion réunissent {{ MAJORITIES[open.majority ?? "two_thirds"] }} des votes (Objection
+        compte contre, Sans avis ne compte pas) · {{ voteCount(open) }}.
       </p>
       <ul v-if="others.length" class="space-y-1" aria-label="Réponses des autres admins">
         <li v-for="answer in others" :key="answer.user?.id ?? answer.answered_at">
@@ -81,17 +97,24 @@ function submit(): void {
           </div>
         </fieldset>
         <div>
-          <label :for="`${id}-comment`" class="label text-base-content">Commentaire (facultatif)</label>
+          <label :for="`${id}-comment`" class="label text-base-content">
+            {{ objecting ? "Raison de l'objection (obligatoire)" : "Commentaire (facultatif)" }}
+          </label>
           <textarea
             :id="`${id}-comment`"
             v-model="comment"
             class="textarea w-full"
             rows="2"
+            :required="objecting"
             :maxlength="COMMENT_MAX"
+            :aria-describedby="objecting ? `${id}-comment-hint` : undefined"
           ></textarea>
+          <p v-if="objecting" :id="`${id}-comment-hint`" class="text-sm text-base-content/70 mt-1">
+            Le bot l'écrit dans le post du projet, pour en discuter. L'objection se lève en changeant votre réponse.
+          </p>
         </div>
         <div class="flex gap-2 flex-wrap">
-          <button type="submit" class="btn btn-sm btn-primary" :disabled="busy || !choice">
+          <button type="submit" class="btn btn-sm btn-primary" :disabled="busy || !choice || (objecting && !comment.trim())">
             {{ mine ? "Changer ma réponse" : "Répondre" }}
           </button>
           <button
@@ -102,29 +125,55 @@ function submit(): void {
             :disabled="busy"
             @click="emit('close', open)"
           >
-            <i class="ph ph-seal-check" aria-hidden="true"></i> Clore la validation…
+            <i class="ph ph-seal-check" aria-hidden="true"></i>
+            {{ open.kind === "validation" ? "Clore maintenant…" : "Clore la demande…" }}
           </button>
         </div>
       </form>
     </div>
     <template v-else-if="!closed">
-      <p class="text-sm text-base-content/70">Aucune validation en cours.</p>
+      <p class="text-sm text-base-content/70">Aucune demande en cours.</p>
       <button type="button" class="btn btn-xs gap-1" aria-haspopup="dialog" :disabled="busy" @click="emit('ask')">
-        <i class="ph ph-check-square-offset" aria-hidden="true"></i> Demander une validation
+        <i class="ph ph-check-square-offset" aria-hidden="true"></i> Demander un avis…
       </button>
     </template>
     <details v-if="past.length" class="text-sm">
-      <summary class="cursor-pointer">Validations closes ({{ past.length }})</summary>
+      <summary class="cursor-pointer">Demandes passées ({{ past.length }})</summary>
       <ol class="mt-2 space-y-2">
         <li v-for="validation in past" :key="validation.id">
+          <p class="font-bold">{{ REQUEST_KINDS[validation.kind].label }}</p>
           <p class="whitespace-pre-line">{{ validation.recap }}</p>
-          <p>
-            <span class="font-bold">Conclusion :</span> {{ validation.conclusion }}
+          <p v-if="validation.outcome">
+            <span class="badge badge-sm" :class="OUTCOMES[validation.outcome].badge">
+              {{ OUTCOMES[validation.outcome].label }}
+            </span>
             <span class="text-base-content/70">
+              {{ voteCount(validation) }} ·
+              {{ validation.closed_by ? `close par ${validation.closed_by.name}` : "close d'elle-même" }}, le
+              {{ formatDate(validation.closed_at ?? "", "short") }}
+            </span>
+          </p>
+          <p v-if="validation.conclusion">
+            <span class="font-bold">Conclusion :</span> {{ validation.conclusion }}
+            <span v-if="!validation.outcome" class="text-base-content/70">
               — {{ validation.closed_by?.name ?? "Ancien membre" }}, le
               {{ formatDate(validation.closed_at ?? "", "short") }} · {{ answerTally(validation) }}
             </span>
           </p>
+          <p v-else-if="!validation.outcome" class="text-base-content/70">
+            Close avec la fin du projet, sans décompte, le
+            {{ formatDate(validation.closed_at ?? "", "short") }} · {{ answerTally(validation) }}
+          </p>
+          <button
+            v-else-if="closable && !closed"
+            type="button"
+            class="btn btn-xs gap-1"
+            aria-haspopup="dialog"
+            :disabled="busy"
+            @click="emit('conclude', validation)"
+          >
+            <i class="ph ph-pencil-simple" aria-hidden="true"></i> Écrire la conclusion…
+          </button>
         </li>
       </ol>
     </details>

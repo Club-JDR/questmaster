@@ -3,7 +3,7 @@ interested, its log."""
 
 from datetime import datetime, timezone
 
-from config.constants import PROJECT_IDEA, PROJECT_IDLE_DAYS_DEFAULT
+from config.constants import PROJECT_IDEA, PROJECT_IDLE_DAYS_DEFAULT, PROJECT_REQUEST_VALIDATION
 from core.extensions import db
 from core.models.base import SerializableMixin
 
@@ -43,7 +43,6 @@ class Project(db.Model, SerializableMixin):
         kind_id: Its type.
         status: Where it stands (one of ``PROJECT_STATUSES``).
         lead_id: The admin in charge of it (None: nobody).
-        due_on: Optional deadline, a day in Paris.
         idle_days: After how many days without a message in its post it is idle.
         opening: The first message of the post the bot opens (None for an imported post).
         end_note: What its end says: a summary, or why it was abandoned.
@@ -54,6 +53,8 @@ class Project(db.Model, SerializableMixin):
         last_message_at: When someone last wrote in its post, as the morning's check read it
             (None: not read yet, or nobody wrote).
         idle_reminded_at: When the bot last asked, in its post, whether it goes on.
+        waiting_for: What a project « En attente » waits for, the reason it was put on hold
+            (None otherwise).
         tasks: The tasks of the todo made for it.
     """
 
@@ -71,7 +72,6 @@ class Project(db.Model, SerializableMixin):
         db.String(16), nullable=False, default=PROJECT_IDEA, server_default=PROJECT_IDEA
     )
     lead_id = db.Column(db.String(), db.ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
-    due_on = db.Column(db.Date, nullable=True)
     idle_days = db.Column(
         db.Integer,
         nullable=False,
@@ -88,6 +88,7 @@ class Project(db.Model, SerializableMixin):
     post_id = db.Column(db.String(), nullable=True, unique=True)
     last_message_at = db.Column(db.DateTime(timezone=True), nullable=True)
     idle_reminded_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    waiting_for = db.Column(db.String(), nullable=True)
 
     kind = db.relationship("ProjectKind")
     lead = db.relationship("User", foreign_keys=[lead_id])
@@ -171,21 +172,29 @@ class ProjectMilestone(db.Model, SerializableMixin):
 
 
 class ProjectValidation(db.Model, SerializableMixin):
-    """A recap of a project the admins are asked to agree with, each answer kept.
+    """A request for the admins' opinion on a project: a recap, each answer kept.
 
-    Nothing is computed: the project's lead (any admin without one) closes it by writing its
-    conclusion. Its day is a marker, never a close; one is open at a time per project.
+    A consultation is closed
+    by the project's lead (any admin without one) writing its conclusion. A validation is
+    counted with the decisions' rules, frozen when asked, and closes itself after its day (or
+    once every admin answered, if so asked); its conclusion is optional. One is open at a time
+    per project.
 
     Attributes:
         id: Primary key; also the order.
         project_id: The project.
+        kind: One of ``PROJECT_REQUEST_KINDS``.
         recap: What is to be agreed.
         due_on: The day answers are expected by, in Paris.
         asked_by_id: Who asked for it.
         created_at: When.
         closed_at: When it was closed (None: open).
         closed_by_id: Who closed it.
-        conclusion: What its closer concluded.
+        conclusion: What its closer concluded (optional for a validation).
+        majority: A validation's majority, one of ``DECISION_MAJORITIES`` (None otherwise).
+        closes_early: Whether a validation closes once every admin answered.
+        outcome: A closed validation's ``DECISION_ADOPTED``, ``DECISION_REJECTED`` or
+            ``DECISION_NO_QUORUM`` (None otherwise).
         message_id: Its message in the project's post, with the answers' buttons.
         reminded: Whether the bot recalled it to those who had not answered.
     """
@@ -199,8 +208,14 @@ class ProjectValidation(db.Model, SerializableMixin):
     project_id = db.Column(
         db.Integer, db.ForeignKey("project.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    kind = db.Column(
+        db.String(16),
+        nullable=False,
+        default=PROJECT_REQUEST_VALIDATION,
+        server_default=PROJECT_REQUEST_VALIDATION,
+    )
     recap = db.Column(db.Text, nullable=False)
-    due_on = db.Column(db.Date, nullable=False)
+    due_on = db.Column(db.Date, nullable=True)
     asked_by_id = db.Column(
         db.String(), db.ForeignKey("user.id", ondelete="SET NULL"), nullable=True
     )
@@ -212,6 +227,9 @@ class ProjectValidation(db.Model, SerializableMixin):
     conclusion = db.Column(db.Text, nullable=True)
     message_id = db.Column(db.String(), nullable=True)
     reminded = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
+    majority = db.Column(db.String(16), nullable=True)
+    closes_early = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
+    outcome = db.Column(db.String(16), nullable=True)
 
     project = db.relationship("Project", back_populates="validations")
     asked_by = db.relationship("User", foreign_keys=[asked_by_id])
@@ -305,8 +323,8 @@ class ProjectLog(db.Model, SerializableMixin):
         project_id: The project.
         user_id: Who acted (None: QuestMaster, or a deleted account).
         action: What was done (one of ``PROJECT_ACTIONS``).
-        detail: What it was about: the new status, the deadline (ISO date), the idle period,
-            the type's name, the admin in charge, the end's note.
+        detail: What it was about: the new status, the idle period, the type's name, the admin
+            in charge, the end's note, the reason it was put on hold, the news shared.
         created_at: When.
     """
 

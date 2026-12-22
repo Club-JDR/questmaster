@@ -63,13 +63,16 @@ const PROJECT: Project = {
   ended_at: null,
   post_url: "https://discord.com/channels/1/2",
   last_message_at: null,
+  waiting_for: null,
   milestones: [{ id: 9, title: "Salle", due_on: "2099-03-01", lead: ADA, done_at: null }],
   validations: [],
+  frame_id: null,
   tasks: [],
   log: [{ id: 1, user: BOB, action: "created", detail: null, created_at: "2026-12-21T09:30:00+00:00" }],
 };
 const VALIDATION: ProjectValidation = {
   id: 7,
+  kind: "validation",
   recap: "Une journée le 12 avril.",
   due_on: "2027-01-15",
   asked_by: BOB,
@@ -77,7 +80,10 @@ const VALIDATION: ProjectValidation = {
   closed_at: null,
   closed_by: null,
   conclusion: null,
-  answers: [{ user: BOB, choice: "disagree", comment: "Trop tôt.", answered_at: "2026-12-21T10:00:00+00:00" }],
+  majority: "two_thirds",
+  closes_early: true,
+  outcome: null,
+  answers: [{ user: BOB, choice: "objection", comment: "Trop tôt.", answered_at: "2026-12-21T10:00:00+00:00" }],
 };
 const FIGURES = { opened: 3, finished: 2, dropped: 1, median_days: 40, milestones_due: 4, milestones_met: 3 };
 const STATS = {
@@ -94,7 +100,7 @@ const ENDED: Project = { ...PROJECT, id: 5, title: "Logo", status: "dropped", en
 /** The API answering with these projects; `alone` is the one asked by its id. */
 function serve(projects: Project[], { forum = true, alone }: { forum?: boolean; alone?: Project } = {}): void {
   apiGet.mockImplementation((path: string) => {
-    if (path === "/projects/counts/") return Promise.resolve({ open: 1, mine: 0, to_answer: 1, closed: 1, forum_set: forum });
+    if (path === "/projects/counts/") return Promise.resolve({ open: 1, mine: 0, to_answer: 1, waiting: 0, closed: 1, forum_set: forum });
     if (path === "/project-kinds/") return Promise.resolve([EVENT, TOOL]);
     if (path === "/projects/admins/") return Promise.resolve([ADA, BOB]);
     if (path === "/projects/stats/") return Promise.resolve(STATS);
@@ -126,7 +132,10 @@ describe("the words of a project's log", () => {
 
   it("names the new person in charge and the status", () => {
     expect(logText(entry("lead_set", BOB.id), people)).toBe("a confié le projet à Bob");
-    expect(logText(entry("status_set", "paused"), people)).toBe("a passé le projet en « En pause »");
+    expect(logText(entry("status_set", "idea"), people)).toBe("a passé le projet en « Idée »");
+    expect(logText(entry("on_hold", "Budget"), people)).toBe("a mis le projet en attente : « Budget »");
+    expect(logText(entry("resumed"), people)).toBe("a repris le projet");
+    expect(logText(entry("informed", "Devis reçu."), people)).toBe("a informé : « Devis reçu. »");
     expect(logText(entry("dropped", "Plus de budget."), people)).toBe("a abandonné le projet : « Plus de budget. »");
     expect(logText(entry("reminded_late", "Salle"), people)).toBe(
       "a signalé dans le post que le jalon « Salle » est dépassé",
@@ -146,10 +155,16 @@ describe("the words of a project's log", () => {
   });
 
   it("words a validation's lines and tally", () => {
-    expect(logText(entry("validation_answered", "no_opinion"), people)).toBe("a répondu « Sans avis » à la validation");
-    expect(logText(entry("validation_closed", "Adopté."), people)).toBe("a clos la validation : « Adopté. »");
+    expect(logText(entry("validation_answered", "no_opinion"), people)).toBe("a répondu « Sans avis » à la demande d'avis");
+    expect(logText(entry("validation_closed", "Adopté."), people)).toBe("a clos la demande d'avis : « Adopté. »");
+    expect(logText(entry("validation_asked", "consultation 2027-01-15"), people)).toBe(
+      "a demandé une consultation pour le 15 janvier 2027",
+    );
     expect(logAuthor({ ...entry("reminded_validation"), user: null })).toBe("QuestMaster");
-    expect(answerTally(VALIDATION)).toBe("1 pas d'accord");
+    expect(logAuthor({ ...entry("validation_counted", "adopted"), user: null })).toBe("QuestMaster");
+    expect(logText(entry("validation_counted", "adopted"), people)).toBe("a clos la validation : validée");
+    expect(logText(entry("validation_concluded", "On y va."), people)).toBe("a conclu la validation : « On y va. »");
+    expect(answerTally(VALIDATION)).toBe("1 objection");
     expect(answerTally({ ...VALIDATION, answers: [] })).toBe("Aucune réponse");
   });
 
@@ -236,7 +251,9 @@ describe("the admins' projects", () => {
     const wrapper = await mountPage();
     await click(wrapper.get('[data-project="4"]'), "Modifier");
     const edition = dialog(wrapper, "Modifier le projet");
-    await edition.findAll("select")[1]!.setValue("paused");
+    expect(edition.find('input[type="date"]').exists()).toBe(false); // the deadline is a milestone
+    expect(edition.findAll("select")[1]!.findAll("option").map((o) => o.text())).toEqual(["Idée", "En cours"]);
+    await edition.findAll("select")[1]!.setValue("idea");
     await edition.get("form").trigger("submit");
     await flushPromises();
 
@@ -244,10 +261,21 @@ describe("the admins' projects", () => {
       title: "Convention",
       kind_id: EVENT.id,
       lead_id: BOB.id,
-      due_on: "2027-04-12",
       idle_days: 21,
-      status: "paused",
+      status: "idea",
     });
+  });
+
+  it("leaves the status of a project on hold to « Reprendre »", async () => {
+    serve([{ ...PROJECT, status: "paused", waiting_for: "Budget" }]);
+    const wrapper = await mountPage();
+    await click(wrapper.get('[data-project="4"]'), "Modifier");
+    const edition = dialog(wrapper, "Modifier le projet");
+    expect(edition.findAll("select")).toHaveLength(2); // the type and the person in charge
+    await edition.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(apiSend.mock.calls.at(-1)![3]).not.toHaveProperty("status");
   });
 
   it("follows a project", async () => {
@@ -341,29 +369,56 @@ describe("the admins' projects", () => {
     expect((await mountPage()).get('[data-project="4"]').text()).toContain(", dépassé");
   });
 
-  it("asks for a validation with its recap and day", async () => {
+  it("asks for a validation with its kind, recap and day", async () => {
     const wrapper = await mountPage();
-    await click(wrapper.get('[data-project="4"]'), "Demander une validation");
-    const form = dialog(wrapper, "Ce qu'il faut valider");
+    await click(wrapper.get('[data-project="4"]'), "Demander un avis…");
+    const form = dialog(wrapper, "Type de demande");
+    expect(form.get<HTMLInputElement>('input[value="consultation"]').element.checked).toBe(true);
+    await form.get('input[value="validation"]').setValue(true);
     await form.get("textarea").setValue("Une journée le 12 avril.");
     await form.get('input[type="date"]').setValue("2099-01-15");
     await form.get("form").trigger("submit");
     await flushPromises();
 
     expect(apiSend).toHaveBeenCalledWith("post", "/projects/{projectId}/validations/", { projectId: 4 }, {
+      kind: "validation",
       recap: "Une journée le 12 avril.",
       due_on: "2099-01-15",
     });
     expect(wrapper.text()).toContain("Validation demandée");
   });
 
+  it("shares a piece of news, posted and kept in the log", async () => {
+    const wrapper = await mountPage();
+    await click(wrapper.get('[data-project="4"]'), "Informer");
+    const form = dialog(wrapper, "L'info à partager");
+    await form.get("textarea").setValue("  La salle est réservée.  ");
+    await form.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenCalledWith("post", "/projects/{projectId}/inform/", { projectId: 4 }, {
+      note: "La salle est réservée.",
+    });
+    expect(wrapper.text()).toContain("Info partagée");
+  });
+
+  it("offers no « Pour info » among the requests", async () => {
+    const wrapper = await mountPage();
+    await click(wrapper.get('[data-project="4"]'), "Demander un avis…");
+    const form = dialog(wrapper, "Type de demande");
+    expect(form.findAll('input[type="radio"]').map((each) => (each.element as HTMLInputElement).value)).toEqual([
+      "consultation",
+      "validation",
+    ]);
+  });
+
   it("answers the open validation in place, with the others' answers shown", async () => {
     serve([{ ...PROJECT, validations: [VALIDATION] }]);
     const card = (await mountPage()).get('[data-project="4"]');
     expect(card.text()).toContain("Une journée le 12 avril.");
-    expect(card.text()).toContain("Pas d'accord");
+    expect(card.text()).toContain("Objection");
     expect(card.text()).toContain("« Trop tôt. »");
-    expect(card.findAll("button").some((b) => b.text().includes("Clore la validation"))).toBe(false); // Bob leads
+    expect(card.findAll("button").some((b) => b.text().includes("Clore la demande"))).toBe(false); // Bob leads
 
     await card.get('input[type="radio"][value="agree"]').setValue(true);
     await card.get("section textarea").setValue("  Oui !  ");
@@ -377,10 +432,124 @@ describe("the admins' projects", () => {
     );
   });
 
-  it("lets the lead close the validation with a conclusion", async () => {
+  it("puts a project on hold, saying what it waits for", async () => {
+    const wrapper = await mountPage();
+    await click(wrapper.get('[data-project="4"]'), "Mettre en attente");
+    const form = dialog(wrapper, "En attente de quoi ?");
+    expect(button(form, "Mettre en attente").attributes("disabled")).toBeDefined();
+    await form.get("textarea").setValue(" La réponse de la mairie ");
+    await form.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenCalledWith("post", "/projects/{projectId}/hold/", { projectId: 4 }, {
+      note: "La réponse de la mairie",
+    });
+    expect(wrapper.text()).toContain("« Convention » est en attente");
+  });
+
+  it("shows what a project on hold waits for, and resumes it", async () => {
+    serve([{ ...PROJECT, status: "paused", waiting_for: "La réponse de la mairie" }]);
+    const wrapper = await mountPage();
+    const card = wrapper.get('[data-project="4"]');
+    expect(card.text()).toContain("En attente");
+    expect(card.get("[data-project-waiting]").text()).toBe("La réponse de la mairie");
+    expect(card.findAll("button").some((each) => each.text() === "Mettre en attente")).toBe(false);
+
+    await click(card, "Reprendre");
+    const form = dialog(wrapper, "Un mot pour la reprise");
+    expect(form.text()).toContain("attendait : La réponse de la mairie");
+    await form.get("form").trigger("submit");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith("post", "/projects/{projectId}/resume/", { projectId: 4 }, { note: null });
+  });
+
+  it("says in French that a project is already on hold", async () => {
+    apiSend.mockRejectedValue(new ApiError(409, "PROJECT_ON_HOLD", "on hold"));
+    const wrapper = await mountPage();
+    await click(wrapper.get('[data-project="4"]'), "Mettre en attente");
+    const form = dialog(wrapper, "En attente de quoi ?");
+    await form.get("textarea").setValue("Budget");
+    await form.get("form").trigger("submit");
+    await flushPromises();
+    expect(form.text()).toContain("Ce projet est déjà en attente");
+  });
+
+  it("lists the projects on hold", async () => {
+    await mountPage("?q=état:en-attente");
+    expect(asked()).toMatchObject({ view: "waiting" });
+  });
+
+  it("asks an objection's reason before sending it", async () => {
+    serve([{ ...PROJECT, validations: [VALIDATION] }]);
+    const card = (await mountPage()).get('[data-project="4"]');
+
+    await card.get('input[type="radio"][value="objection"]').setValue(true);
+    expect(card.text()).toContain("Raison de l'objection (obligatoire)");
+    const send = card.findAll("button").find((b) => b.text() === "Répondre")!;
+    expect(send.attributes("disabled")).toBeDefined();
+    await card.get("section textarea").setValue("Trop tôt.");
+    expect(send.attributes("disabled")).toBeUndefined();
+    await card.get("form").trigger("submit");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith(
+      "put",
+      "/projects/{projectId}/validations/{validationId}/answer/",
+      { projectId: 4, validationId: 7 },
+      { choice: "objection", comment: "Trop tôt." },
+    );
+  });
+
+  it("shows how an open validation is counted", async () => {
+    serve([{ ...PROJECT, validations: [VALIDATION] }]);
+    const card = (await mountPage()).get('[data-project="4"]');
+    expect(card.text()).toContain("Se clôt d'elle-même après cette date ou dès que tous les admins ont répondu.");
+    expect(card.text()).toContain("au moins deux tiers des votes");
+    expect(card.text()).toContain("0 pour, 1 contre");
+  });
+
+  it("lets the lead close a validation now, its conclusion optional", async () => {
     serve([{ ...PROJECT, lead: ADA, validations: [VALIDATION] }]);
     const wrapper = await mountPage();
-    await click(wrapper.get('[data-project="4"]'), "Clore la validation…");
+    await click(wrapper.get('[data-project="4"]'), "Clore maintenant…");
+    const form = dialog(wrapper, "Conclusion (facultative)");
+    await form.get("form").trigger("submit");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith(
+      "post",
+      "/projects/{projectId}/validations/{validationId}/close/",
+      { projectId: 4, validationId: 7 },
+      { conclusion: null },
+    );
+    expect(wrapper.text()).toContain("Validation close et comptée");
+  });
+
+  it("shows the frame and lets the lead conclude a validation closed without a conclusion", async () => {
+    const adopted = { ...VALIDATION, closed_at: "2027-01-16T09:00:00+00:00", outcome: "adopted" as const };
+    serve([{ ...PROJECT, lead: ADA, validations: [adopted], frame_id: 7 }]);
+    const wrapper = await mountPage();
+    const card = wrapper.get('[data-project="4"]');
+    expect(card.get("[data-project-frame]").text()).toContain("Cadre validé");
+    expect(card.get("[data-project-frame]").text()).toContain("Une journée le 12 avril.");
+    expect(card.text()).toContain("Validée");
+    expect(card.text()).toContain("close d'elle-même");
+
+    await click(card, "Écrire la conclusion…");
+    const form = dialog(wrapper, "Conclure la validation");
+    await form.get("textarea").setValue("On part sur le 12 avril.");
+    await form.get("form").trigger("submit");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith(
+      "put",
+      "/projects/{projectId}/validations/{validationId}/conclusion/",
+      { projectId: 4, validationId: 7 },
+      { conclusion: "On part sur le 12 avril." },
+    );
+  });
+
+  it("lets the lead close a consultation with a conclusion", async () => {
+    serve([{ ...PROJECT, lead: ADA, validations: [{ ...VALIDATION, kind: "consultation" }] }]);
+    const wrapper = await mountPage();
+    await click(wrapper.get('[data-project="4"]'), "Clore la demande…");
     const form = dialog(wrapper, "Conclusion");
     await form.get("textarea").setValue("Adopté.");
     await form.get("form").trigger("submit");
@@ -396,13 +565,13 @@ describe("the admins' projects", () => {
   it("says in French that a validation is already open", async () => {
     apiSend.mockRejectedValue(new ApiError(409, "PROJECT_VALIDATION_OPEN", "open"));
     const wrapper = await mountPage();
-    await click(wrapper.get('[data-project="4"]'), "Demander une validation");
-    const form = dialog(wrapper, "Ce qu'il faut valider");
+    await click(wrapper.get('[data-project="4"]'), "Demander un avis…");
+    const form = dialog(wrapper, "Type de demande");
     await form.get("textarea").setValue("Recap");
     await form.get('input[type="date"]').setValue("2099-01-15");
     await form.get("form").trigger("submit");
     await flushPromises();
-    expect(form.text()).toContain("Une validation est déjà ouverte sur ce projet");
+    expect(form.text()).toContain("Une demande d'avis est déjà ouverte sur ce projet");
   });
 
   it("lists the projects awaiting the caller's answer", async () => {
@@ -411,13 +580,23 @@ describe("the admins' projects", () => {
     expect(wrapper.text()).toContain("À valider (1)");
   });
 
-  it("folds the closed validations with their conclusions", async () => {
+  it("folds the past requests, with their conclusions", async () => {
     const closed = { ...VALIDATION, closed_at: "2027-01-16T09:00:00+00:00", closed_by: BOB, conclusion: "Reporté." };
     serve([{ ...PROJECT, validations: [closed] }]);
     const card = (await mountPage()).get('[data-project="4"]');
-    expect(card.text()).toContain("Validations closes (1)");
+    expect(card.text()).toContain("Demandes passées (1)");
     expect(card.text()).toContain("Reporté.");
-    expect(card.text()).toContain("Demander une validation");
+    expect(card.text()).toContain("Demander un avis…");
+  });
+
+  it("says a request closed with its project's end, and concludes nothing once it ended", async () => {
+    const ended = { ...VALIDATION, closed_at: "2026-12-22T09:30:00+00:00", closed_by: ADA };
+    const counted = { ...VALIDATION, id: 8, closed_at: "2026-12-20T09:00:00+00:00", outcome: "rejected" as const };
+    serve([{ ...ENDED, validations: [counted, ended] }]);
+    const card = (await mountPage()).get('[data-project="5"]');
+    expect(card.text()).toContain("Close avec la fin du projet, sans décompte");
+    expect(card.text()).toContain("Rejetée");
+    expect(card.findAll("button").some((each) => each.text() === "Écrire la conclusion…")).toBe(false);
   });
 
   it("creates a task linked to the project, and lists those there are", async () => {

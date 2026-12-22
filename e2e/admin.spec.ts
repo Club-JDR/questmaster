@@ -451,6 +451,37 @@ test.describe("as an admin", () => {
     await expect(row).toHaveCount(0);
   });
 
+  for (const theme of ["light", "dark"] as const) {
+    test(`a project's forms, asking the admins' opinion, informing and putting on hold, pass WCAG 2.2 AA (${theme})`, async ({ page }) => {
+      await useTheme(page, theme);
+      await page.goto("/admin/projets/");
+      await loaded(page);
+      const card = page.getByRole("article", { name: "E2E Projet de la visite" });
+      await card.getByRole("button", { name: "Demander un avis…" }).click();
+      const form = page.getByRole("dialog", { name: "Demander un avis" });
+      await expect(form.getByRole("radio", { name: /Consultation/ })).toBeChecked();
+      await expectAccessible(page);
+
+      await expect(form.getByRole("radio", { name: /Pour info/ })).toHaveCount(0); // news is « Informer »
+      await form.getByRole("button", { name: "Annuler" }).click(); // nothing asked: the seed stays as it is
+      await expect(form).toBeHidden();
+
+      await card.getByRole("button", { name: "Informer" }).click();
+      const news = page.getByRole("dialog", { name: "Informer" });
+      await expect(news.getByLabel("L'info à partager")).toBeVisible();
+      await expectAccessible(page);
+      await news.getByRole("button", { name: "Annuler" }).click();
+      await expect(news).toBeHidden();
+
+      await card.getByRole("button", { name: "Mettre en attente" }).click();
+      const hold = page.getByRole("dialog", { name: "Mettre le projet en attente" });
+      await expect(hold.getByRole("button", { name: "Mettre en attente" })).toBeDisabled(); // its reason first
+      await expectAccessible(page);
+      await hold.getByRole("button", { name: "Annuler" }).click();
+      await expect(hold).toBeHidden();
+    });
+  }
+
   test("views the site as a member, then gets the admin's account back", async ({ page }) => {
     const { member, admin } = seed();
     await page.goto(`/admin/users/${member.id}/edit`);

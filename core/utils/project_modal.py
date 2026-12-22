@@ -1,9 +1,11 @@
-"""The forms ``/projet`` opens on Discord: a new project, or the post it is run in brought in."""
+"""The forms of the projects on Discord: from ``/projet``, a new project or the post it is run in
+brought in; from a request's « Objection » button, the objection's reason."""
 
 from config.constants import (
     DISCORD_COMPONENT_CHECKBOX_GROUP,
     DISCORD_COMPONENT_STRING_SELECT,
     DISCORD_NAME_MAX,
+    PROJECT_COMMENT_MAX_LENGTH,
     PROJECT_OPENING_MAX_LENGTH,
     PROJECT_TITLE_MAX_LENGTH,
 )
@@ -14,12 +16,15 @@ from core.utils.discord_components import clip, labelled, text_input
 PROJECT_PREFIX = "projet"
 ACTION_NEW = "new"
 ACTION_IMPORT = "import"
+#: ``projet:objection:<validation id>``.
+ACTION_OBJECTION = "objection"
 #: ``custom_id`` of the forms' fields.
 TITLE_INPUT = "title"
 KIND_INPUT = "kind"
 OPENING_INPUT = "opening"
 DUE_INPUT = "due"
 LEAD_INPUT = "lead"
+REASON_INPUT = "reason"
 #: The value of « Je le porte ».
 LEAD_ME = "me"
 #: Discord caps a list at 25 options.
@@ -101,5 +106,26 @@ def import_modal(post_id: str, name: str, kinds: list[ProjectKind]) -> dict:
             labelled("Type", _kinds(kinds)),
             labelled("Échéance (JJ/MM/AAAA, facultatif)", text_input(DUE_INPUT, 10, short=True)),
             labelled("Qui le porte ?", _lead()),
+        ],
+    }
+
+
+def objection_modal(validation_id: int) -> dict:
+    """The form asking an objection's reason, which the bot posts in the project's post.
+
+    Args:
+        validation_id: The request objected to.
+
+    Returns:
+        The modal.
+    """
+    return {
+        "custom_id": f"{PROJECT_PREFIX}:{ACTION_OBJECTION}:{validation_id}",
+        "title": "Objection",
+        "components": [
+            labelled(
+                "Pourquoi ? Le bot l'écrit dans le post, pour en discuter",
+                text_input(REASON_INPUT, PROJECT_COMMENT_MAX_LENGTH, required=True),
+            ),
         ],
     }

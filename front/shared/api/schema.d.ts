@@ -9186,12 +9186,12 @@ export interface paths {
         };
         /**
          * The admins' projects (admins only)
-         * @description Open ones: ideas, then in progress, then paused, by deadline (none last), the oldest first. Ended ones: the latest to end first. `mine`: open ones the caller leads or follows; `to_answer`: open ones whose validation the caller has not answered.
+         * @description Open ones: in progress, then ideas, then on hold, by deadline (their last milestone's day, none last), the oldest first. Ended ones: the latest to end first. `mine`: open ones the caller leads or follows; `to_answer`: open ones whose validation the caller has not answered; `waiting`: those on hold (`paused`).
          */
         get: {
             parameters: {
                 query?: {
-                    view?: "open" | "mine" | "to_answer" | "closed";
+                    view?: "open" | "mine" | "to_answer" | "waiting" | "closed";
                     /** @description A type's id */
                     kind?: number;
                     /** @description Text of the title or a person's name */
@@ -9793,6 +9793,159 @@ export interface paths {
         };
         trace?: never;
     };
+    "/projects/{projectId}/hold/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put an open project on hold, saying what it waits for
+         * @description « En attente » (`paused`, its forum tag) with `note`, what it waits for (required, 500 characters at most), kept in `waiting_for`; the bot writes it in the post under the admin's name, and no reminder is sent while it waits. 400 without a `note`; 409 `PROJECT_CLOSED`, `PROJECT_ON_HOLD` (it already is). Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProjectEnd"];
+                };
+            };
+            responses: {
+                /** @description The project */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/resume/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume a project on hold
+         * @description Back under way (`active`), with `note` as a message if one is written (500 characters at most); the bot writes it in the post. 409 `PROJECT_CLOSED`, `PROJECT_NOT_ON_HOLD`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ProjectEnd"];
+                };
+            };
+            responses: {
+                /** @description The project */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/inform/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Share a piece of news of an open project
+         * @description `note` (required, 1500 characters at most) is posted by the bot in the project's post under the admin's name, without calling anyone, and kept in its log (`informed`), on hold or not. 400 without a `note`; 409 `PROJECT_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProjectEnd"];
+                };
+            };
+            responses: {
+                /** @description The project */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{projectId}/validations/": {
         parameters: {
             query?: never;
@@ -9805,8 +9958,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Ask the admins to answer a recap of an open project
-         * @description The bot posts it in the project's post with the answers' buttons, calling the admin role. 400 for no recap or a day past; 409 `PROJECT_CLOSED`, `PROJECT_VALIDATION_OPEN` (`details.id`). Refused while viewing the site as a member (403 `VIEWING_AS`).
+         * Ask the admins' opinion on an open project
+         * @description The bot posts it in the project's post with the answers' buttons, calling the admin role. 400 for an unknown kind, no recap, or no day or a past one; 409 `PROJECT_CLOSED`, `PROJECT_VALIDATION_OPEN` (`details.id`). Refused while viewing the site as a member (403 `VIEWING_AS`).
          */
         post: {
             parameters: {
@@ -9821,15 +9974,21 @@ export interface paths {
                 content: {
                     /**
                      * @example {
+                     *       "kind": "validation",
                      *       "recap": "Une journée le 12 avril",
                      *       "8 tables.": null,
                      *       "due_on": "2027-01-15"
                      *     }
                      */
                     "application/json": {
+                        /** @enum {string} */
+                        kind: "consultation" | "validation";
                         recap: string;
-                        /** Format: date */
-                        due_on: string;
+                        /**
+                         * Format: date
+                         * @description The day answers are expected by, today or later
+                         */
+                        due_on: string | null;
                     };
                 };
             };
@@ -9867,8 +10026,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Answer an open validation, or change one's answer
-         * @description `comment`: null or left out removes it (a button on Discord keeps it). 409 `PROJECT_VALIDATION_CLOSED`, `PROJECT_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         * Answer an open request, or change one's answer
+         * @description `comment`: null or left out removes it (a button on Discord keeps it). An `objection` needs its reason in `comment` (400 `PROJECT_OBJECTION_REASON`); the bot posts it in the project's post. 409 `PROJECT_VALIDATION_CLOSED`, `PROJECT_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
          */
         put: {
             parameters: {
@@ -9884,13 +10043,13 @@ export interface paths {
                 content: {
                     /**
                      * @example {
-                     *       "choice": "disagree",
-                     *       "comment": "Trop tôt."
+                     *       "choice": "objection",
+                     *       "comment": "Trop tôt dans la saison."
                      *     }
                      */
                     "application/json": {
                         /** @enum {string} */
-                        choice: "agree" | "disagree" | "no_opinion";
+                        choice: "agree" | "suggestion" | "objection" | "no_opinion";
                         comment?: string | null;
                     };
                 };
@@ -9931,8 +10090,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Close a validation with its conclusion, written in the project's post
-         * @description By the project's lead, or any admin when it has none (403 `PROJECT_NOT_LEAD`). 400 for no conclusion; 409 `PROJECT_VALIDATION_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         * Close a request, written in the project's post
+         * @description By the project's lead, or any admin when it has none (403 `PROJECT_NOT_LEAD`). A consultation needs its `conclusion` (400 without); a validation is counted now, its `conclusion` optional. 409 `PROJECT_VALIDATION_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
          */
         post: {
             parameters: {
@@ -9949,6 +10108,65 @@ export interface paths {
                     /**
                      * @example {
                      *       "conclusion": "Adopté : le 12 avril."
+                     *     }
+                     */
+                    "application/json": {
+                        conclusion?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description The project */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/validations/{validationId}/conclusion/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: number;
+                validationId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Write the conclusion of a validation closed without one
+         * @description The bot posts it in the project's post. By the project's lead, or any admin when it has none (403 `PROJECT_NOT_LEAD`). 400 for no conclusion; 409 `PROJECT_NOT_CONCLUDABLE` for anything but a closed validation without a conclusion. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: number;
+                    validationId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "conclusion": "On part sur le 12 avril."
                      *     }
                      */
                     "application/json": {
@@ -9972,6 +10190,7 @@ export interface paths {
                 409: components["responses"]["Conflict"];
             };
         };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -16091,7 +16310,7 @@ export interface components {
             name: string;
         };
         /**
-         * @description A line of a project's log. `user`: null for a deleted account. `detail`: the new title (`edited`), type (`kind_set`), deadline (`due_set`), idle period in days (`idle_set`), person in charge's Discord id (`lead_set`) or status (`status_set`); the summary (`finished`) or the reason (`dropped`); a milestone's title (`milestone_*`, `reminded_soon`, `reminded_late`), the idle period (`reminded_idle`), a validation's day (`validation_asked`, `reminded_validation`), the answer given (`validation_answered`), the conclusion (`validation_closed`), a task made for it in the todo (`task_added`, its title). The `reminded_*` lines are QuestMaster's (`user` null).
+         * @description A line of a project's log. `user`: null for a deleted account. `detail`: the new title (`edited`), type (`kind_set`), idle period in days (`idle_set`), person in charge's Discord id (`lead_set`) or status (`status_set`); the summary (`finished`) or the reason (`dropped`); what it waits for (`on_hold`), the message on resuming it (`resumed`, null without one), the news shared (`informed`); a milestone's title (`milestone_*`, `reminded_soon`, `reminded_late`), the idle period (`reminded_idle`), a request's kind and day (`validation_asked`: `consultation 2027-01-15`), its day (`reminded_validation`), the answer given (`validation_answered`), the conclusion (`validation_closed`, `validation_concluded`), a validation's outcome (`validation_counted`, `user` null when it closed itself), a task made for it in the todo (`task_added`, its title). The `reminded_*` lines are QuestMaster's (`user` null).
          * @example {
          *       "id": 12,
          *       "user": {
@@ -16108,13 +16327,13 @@ export interface components {
             id: number;
             user: components["schemas"]["PublicUser"] | null;
             /** @enum {string} */
-            action: "created" | "imported" | "edited" | "kind_set" | "due_set" | "due_removed" | "idle_set" | "lead_set" | "lead_removed" | "status_set" | "finished" | "dropped" | "reopened" | "interested" | "uninterested" | "milestone_added" | "milestone_changed" | "milestone_removed" | "milestone_done" | "milestone_undone" | "reminded_soon" | "reminded_late" | "reminded_idle" | "reminded_validation" | "validation_asked" | "validation_answered" | "validation_closed" | "task_added";
+            action: "created" | "imported" | "edited" | "kind_set" | "idle_set" | "lead_set" | "lead_removed" | "status_set" | "finished" | "dropped" | "reopened" | "on_hold" | "resumed" | "informed" | "interested" | "uninterested" | "milestone_added" | "milestone_changed" | "milestone_removed" | "milestone_done" | "milestone_undone" | "reminded_soon" | "reminded_late" | "reminded_idle" | "reminded_validation" | "validation_asked" | "validation_answered" | "validation_closed" | "validation_counted" | "validation_concluded" | "task_added";
             detail: string | null;
             /** Format: date-time */
             created_at: string;
         };
         /**
-         * @description A project of the admins, followed in its post of the projects' forum. `idle_days`: how long nobody may write in its post before the bot asks how it goes. `end_note`: the summary when done, the reason when abandoned. `post_url`: its post, null before the bot made it. `last_message_at`: when someone (not a bot) last wrote in its post, as the morning's check read it (null: not read yet). `milestones`: by day. `log`: the oldest entry first.
+         * @description A project of the admins, followed in its post of the projects' forum. `idle_days`: how long nobody may write in its post before the bot asks how it goes. `end_note`: the summary when done, the reason when abandoned. `post_url`: its post, null before the bot made it. `last_message_at`: when someone (not a bot) last wrote in its post, as the morning's check read it (null: not read yet). `milestones`: by day. `frame_id`: its « Cadre validé », the latest of its `validations` counted `adopted` (null: none). `log`: the oldest entry first. `paused` is « En attente »: `waiting_for` says what it waits for (null otherwise). `due_on`: its deadline, its last milestone's day (null without a milestone).
          * @example {
          *       "id": 4,
          *       "title": "Convention de printemps",
@@ -16142,8 +16361,18 @@ export interface components {
          *       "ended_at": null,
          *       "post_url": "https://discord.com/channels/1/2",
          *       "last_message_at": "2026-12-20T18:02:00+00:00",
-         *       "milestones": [],
+         *       "waiting_for": null,
+         *       "milestones": [
+         *         {
+         *           "id": 7,
+         *           "title": "Échéance",
+         *           "due_on": "2027-04-12",
+         *           "lead": null,
+         *           "done_at": null
+         *         }
+         *       ],
          *       "validations": [],
+         *       "frame_id": null,
          *       "tasks": [],
          *       "log": []
          *     }
@@ -16170,9 +16399,11 @@ export interface components {
             post_url: string | null;
             /** Format: date-time */
             last_message_at: string | null;
+            waiting_for: string | null;
             milestones: components["schemas"]["ProjectMilestone"][];
             /** @description The oldest first; one at most is open (`closed_at` null) */
             validations: components["schemas"]["ProjectValidation"][];
+            frame_id: number | null;
             /** @description The tasks of the todo made for it, the oldest first */
             tasks: components["schemas"]["ProjectTask"][];
             log: components["schemas"]["ProjectLogEntry"][];
@@ -16212,9 +16443,10 @@ export interface components {
             done?: boolean;
         };
         /**
-         * @description A recap of a project the admins are asked to agree with. Nothing is computed: the project's lead (any admin without one) closes it with its `conclusion`. `due_on` is a marker, never a close. `answers`: each admin's, changeable while it is open.
+         * @description A request for the admins' opinion on a project (a piece of news is no request: `POST /projects/{projectId}/inform/`). A `consultation` or a `validation` is closed by the project's lead (any admin without one) with its `conclusion`. A `validation` is counted with the decisions' rules frozen when asked (`majority`, one of the decisions' majorities; `closes_early`: once every admin answered): `agree` and `suggestion` are for, `objection` against. It closes itself after `due_on` (`closed_by` null) or when its lead closes it; `outcome`: `adopted`, `rejected` or `no_quorum` once closed, null for the other kinds; its `conclusion` is optional. `answers`: each admin's, changeable while it is open; an `objection` always has its reason in `comment`.
          * @example {
          *       "id": 2,
+         *       "kind": "validation",
          *       "recap": "Une journée le 12 avril, 8 tables.",
          *       "due_on": "2027-01-15",
          *       "asked_by": {
@@ -16226,6 +16458,9 @@ export interface components {
          *       "closed_at": null,
          *       "closed_by": null,
          *       "conclusion": null,
+         *       "majority": "two_thirds",
+         *       "closes_early": true,
+         *       "outcome": null,
          *       "answers": [
          *         {
          *           "user": {
@@ -16242,9 +16477,11 @@ export interface components {
          */
         ProjectValidation: {
             id: number;
+            /** @enum {string} */
+            kind: "consultation" | "validation";
             recap: string;
             /** Format: date */
-            due_on: string;
+            due_on: string | null;
             asked_by: components["schemas"]["PublicUser"] | null;
             /** Format: date-time */
             created_at: string;
@@ -16252,10 +16489,15 @@ export interface components {
             closed_at: string | null;
             closed_by: components["schemas"]["PublicUser"] | null;
             conclusion: string | null;
+            /** @enum {string|null} */
+            majority: "simple" | "two_thirds" | "three_quarters" | "unanimity" | null;
+            closes_early: boolean;
+            /** @enum {string|null} */
+            outcome: "adopted" | "rejected" | "no_quorum" | null;
             answers: {
                 user: components["schemas"]["PublicUser"] | null;
                 /** @enum {string} */
-                choice: "agree" | "disagree" | "no_opinion";
+                choice: "agree" | "suggestion" | "objection" | "no_opinion";
                 comment: string | null;
                 /** Format: date-time */
                 answered_at: string;
@@ -16349,11 +16591,12 @@ export interface components {
             })[];
         };
         /**
-         * @description How many projects each list holds (`mine`: open ones the caller leads or follows; `to_answer`: open ones whose validation the caller has not answered), and whether the projects' forum is set (none: no project can start).
+         * @description How many projects each list holds (`mine`: open ones the caller leads or follows; `to_answer`: open ones whose validation the caller has not answered; `waiting`: those on hold, `paused`), and whether the projects' forum is set (none: no project can start).
          * @example {
          *       "open": 5,
          *       "mine": 2,
          *       "to_answer": 1,
+         *       "waiting": 1,
          *       "closed": 8,
          *       "forum_set": true
          *     }
@@ -16362,11 +16605,12 @@ export interface components {
             open: number;
             mine: number;
             to_answer: number;
+            waiting: number;
             closed: number;
             forum_set: boolean;
         };
         /**
-         * @description A new project, or with `post` a post of the projects' forum brought in (its id or link): the bot then keeps it instead of opening one.
+         * @description A new project, or with `post` a post of the projects' forum brought in (its id or link): the bot then keeps it instead of opening one. `due_on`, its deadline, becomes its milestone « Échéance ».
          * @example {
          *       "title": "Convention de printemps",
          *       "kind_id": 1,
@@ -16387,19 +16631,20 @@ export interface components {
             post?: string | null;
         };
         /**
-         * @description What to change of an open project; a field left out stays as it is. `status`: an open one only (ending goes through `finish` or `drop`).
+         * @description What to change of an open project; a field left out stays as it is. Its deadline is its milestones'. `status`: an idea or under way, refused while it is on hold (409 `PROJECT_ON_HOLD`: `resume` it); `hold` puts it on hold, `finish` or `drop` end it.
          * @example {
-         *       "status": "paused"
+         *       "status": "active"
          *     }
          */
         ProjectUpdate: {
             title?: string;
             kind_id?: number;
-            /** Format: date */
-            due_on?: string | null;
             idle_days?: number;
             lead_id?: string | null;
-            /** @enum {string} */
+            /**
+             * @description `paused` only as it already is
+             * @enum {string}
+             */
             status?: "idea" | "active" | "paused";
         };
         /**

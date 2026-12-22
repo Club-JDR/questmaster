@@ -499,6 +499,24 @@ def close_decisions(app):
             app.logger.warning(f"[Scheduler] Decisions not closed: {e}")
 
 
+def close_project_validations(app):
+    """Every five minutes: close the admins' projects' validations whose day has passed,
+    counted, their outcomes to be posted.
+
+    Args:
+        app: Flask application instance for context.
+    """
+    from core.services.project_validation import ProjectValidationService
+
+    with app.app_context():
+        try:
+            closed = ProjectValidationService().close_due()
+            if closed:
+                app.logger.info(f"[Scheduler] Closed {closed} project validation(s)")
+        except Exception as e:
+            app.logger.warning(f"[Scheduler] Project validations not closed: {e}")
+
+
 def announce_posts(app):
     """Every minute: announce on Discord the site's articles now online, for those ticked.
 
@@ -619,6 +637,7 @@ def _add_frequent_jobs(scheduler: BackgroundScheduler, app) -> None:
         (sync_membership_payments, {"hours": 1}),
         (deliver_gratitude_letters, {"minutes": 5}),
         (close_decisions, {"minutes": 1}),
+        (close_project_validations, {"minutes": 5}),
         (announce_posts, {"minutes": 1}),
     )
     for func, options in jobs:

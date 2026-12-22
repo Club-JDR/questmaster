@@ -9,7 +9,8 @@ from core.exceptions import DiscordAPIError, NotFoundError, ProjectStateError, V
 from core.models import DiscordTask, Project, ProjectKind
 from core.repositories.project import ProjectFilters
 from core.services.discord_outbox import DiscordOutboxService
-from core.services.project import ProjectDraft, ProjectService, post_url
+from core.services.project import ProjectDraft, ProjectService, deadline, post_url
+from core.services.project_progress import ProjectProgressService
 from tests.factories import UserFactory
 
 FORUM = "910000000000000001"
@@ -119,6 +120,12 @@ def bob(db_session):
     return user.id
 
 
+@pytest.fixture
+def progress(service):
+    """Hold, resume and news, on the same outbox."""
+    return ProjectProgressService(outbox=service.outbox)
+
+
 def _actions(project):
     return [entry.action for entry in project.logs]
 
@@ -202,6 +209,15 @@ class TestCreate:
 
         assert error.value.code == "PROJECT_NO_FORUM"
 
+    def test_its_deadline_becomes_its_milestone(self, service, event, ada):
+        project = service.create(_draft(event, due_on=date(2027, 4, 12)), ada)
+
+        assert [(m.title, m.due_on, m.lead_id) for m in project.milestones] == [
+            ("Échéance", date(2027, 4, 12), None)
+        ]
+        assert _actions(project) == ["created", "milestone_added"]
+        assert deadline(project) == date(2027, 4, 12)
+
 
 class TestUpdate:
     def test_each_change_logged_and_shown_on_the_post(self, service, forum, event, tool, ada, bob):
@@ -211,7 +227,6 @@ class TestUpdate:
         changes = {
             "title": "Convention 2027",
             "kind_id": tool.id,
-            "due_on": date(2027, 4, 12),
             "idle_days": 14,
             "lead_id": bob,
             "status": "active",
@@ -222,7 +237,6 @@ class TestUpdate:
         assert _actions(project)[1:] == [
             "edited",
             "kind_set",
-            "due_set",
             "idle_set",
             "lead_set",
             "status_set",
@@ -230,7 +244,6 @@ class TestUpdate:
         assert [entry.detail for entry in project.logs[1:]] == [
             "Convention 2027",
             "Outil",
-            "2027-04-12",
             "14",
             bob,
             "active",
@@ -245,17 +258,21 @@ class TestUpdate:
 
         assert _actions(project) == ["created"]
 
-    def test_a_deadline_and_a_lead_removed(self, service, event, ada):
-        project = service.create(_draft(event, due_on=date(2027, 1, 1), lead_id=ada), ada)
+    def test_a_lead_removed(self, service, event, ada):
+        project = service.create(_draft(event, lead_id=ada), ada)
 
-        project = service.update(project.id, ada, {"due_on": None, "lead_id": None})
+        project = service.update(project.id, ada, {"lead_id": None})
 
-        assert (project.due_on, project.lead_id) == (None, None)
-        assert _actions(project)[1:] == ["due_removed", "lead_removed"]
+        assert project.lead_id is None
+        assert _actions(project)[1:] == ["lead_removed"]
 
     @pytest.mark.parametrize(
         ("changes", "field"),
-        [({"status": "done"}, "status"), ({"idle_days": None}, "idle_days")],
+        [
+            ({"status": "done"}, "status"),
+            ({"status": "paused"}, "status"),
+            ({"idle_days": None}, "idle_days"),
+        ],
     )
     def test_refused_changes(self, service, event, ada, changes, field):
         project = service.create(_draft(event), ada)
@@ -264,6 +281,17 @@ class TestUpdate:
             service.update(project.id, ada, changes)
 
         assert error.value.field == field
+
+    def test_on_hold_its_status_changes_by_resuming(self, service, progress, event, ada):
+        project = service.create(_draft(event), ada)
+        progress.put_on_hold(project.id, ada, "Budget")
+
+        with pytest.raises(ProjectStateError) as error:
+            service.update(project.id, ada, {"status": "active"})
+        project = service.update(project.id, ada, {"status": "paused", "title": "Convention 27"})
+
+        assert error.value.code == "PROJECT_ON_HOLD"
+        assert (project.status, project.title) == ("paused", "Convention 27")
 
     def test_an_ended_project_does_not_change(self, service, event, ada):
         project = service.create(_draft(event), ada)
@@ -300,6 +328,15 @@ class TestEnd:
         assert line.kwargs["allowed_mentions"] == {"parse": []}
         assert forum.posts[project.post_id]["archived"] is True
         assert forum.tag_names(project.post_id) == ["Événement", "Terminé"]
+
+    def test_finishing_checks_the_milestones_still_open(self, service, event, ada, bob):
+        project = service.create(_draft(event, due_on=date(2027, 4, 12)), ada)
+        project.milestones[0].done_at, project.milestones[0].done_by_id = None, None
+
+        project = service.finish(project.id, bob)
+
+        milestone = project.milestones[0]
+        assert (milestone.done_at, milestone.done_by_id) == (project.ended_at, bob)
 
     def test_abandoned_needs_a_reason(self, service, event, ada):
         project = service.create(_draft(event), ada)
@@ -456,8 +493,8 @@ class TestLists:
         idea = service.create(_draft(event, title="Idée"), ada)
         active = service.create(_draft(tool, title="En cours", lead_id=bob), ada)
         service.update(active.id, ada, {"status": "active"})
-        paused = service.create(_draft(event, title="En pause"), ada)
-        service.update(paused.id, ada, {"status": "paused"})
+        paused = service.create(_draft(event, title="En attente"), ada)
+        ProjectProgressService(outbox=service.outbox).put_on_hold(paused.id, ada, "Budget")
         service.set_interest(paused.id, bob, True)
         ended = service.create(_draft(event, title="Fini"), ada)
         service.finish(ended.id, ada)
@@ -466,15 +503,31 @@ class TestLists:
             page = service.list_paginated(ProjectFilters(**filters), 1, 20)
             return [project.title for project in page.items]
 
-        assert titles() == ["En cours", "Idée", "En pause"]
-        assert titles(view="mine", user_id=bob) == ["En cours", "En pause"]
+        assert titles() == ["En cours", "Idée", "En attente"]
+        assert titles(view="mine", user_id=bob) == ["En cours", "En attente"]
+        assert titles(view="waiting") == ["En attente"]
         assert titles(view="closed") == ["Fini"]
         assert titles(kind_id=tool.id) == ["En cours"]
-        assert titles(search="bob") == ["En cours", "En pause"]
-        assert service.counts(bob) == {"open": 3, "mine": 2, "to_answer": 0, "closed": 1}
+        assert titles(search="bob") == ["En cours", "En attente"]
+        assert service.counts(bob) == {
+            "open": 3,
+            "mine": 2,
+            "to_answer": 0,
+            "waiting": 1,
+            "closed": 1,
+        }
         assert idea.id in [
             project.id for project in service.list_paginated(ProjectFilters(), 1, 20).items
         ]
+
+    def test_open_ones_by_their_last_milestone_day(self, service, event, ada):
+        service.create(_draft(event, title="Sans date"), ada)
+        service.create(_draft(event, title="Plus tard", due_on=date(2027, 6, 1)), ada)
+        service.create(_draft(event, title="Bientôt", due_on=date(2027, 2, 1)), ada)
+
+        page = service.list_paginated(ProjectFilters(), 1, 20)
+
+        assert [project.title for project in page.items] == ["Bientôt", "Plus tard", "Sans date"]
 
     def test_the_admins_are_those_seen(self, service, db_session, ada, bob):
         member = UserFactory(db_session, name="Membre").id
@@ -482,3 +535,105 @@ class TestLists:
         seen = [admin.id for admin in service.admins()]
         # The database may hold other admins (the dev one): only the order of these matters.
         assert [user for user in seen if user in (ada, bob, member)] == [ada, bob]
+
+
+class TestHoldResumeInform:
+    def test_put_on_hold_says_why_in_its_post_and_tag(
+        self, service, progress, forum, mock_discord, event, ada
+    ):
+        project = service.create(_draft(event), ada)
+        service.outbox.drain()
+
+        project = progress.put_on_hold(project.id, ada, "  La réponse de la mairie  ")
+        service.outbox.drain()
+
+        assert (project.status, project.waiting_for) == ("paused", "La réponse de la mairie")
+        assert (project.logs[-1].action, project.logs[-1].detail) == (
+            "on_hold",
+            "La réponse de la mairie",
+        )
+        assert mock_discord.create_message.call_args.kwargs["content"] == (
+            f"⏳ Projet mis en attente par <@{ada}>. Il attend : La réponse de la mairie"
+        )
+        assert forum.tag_names(project.post_id) == ["Événement", "En attente"]
+
+    def test_put_on_hold_needs_a_reason_and_happens_once(self, service, progress, event, ada):
+        project = service.create(_draft(event), ada)
+
+        with pytest.raises(ValidationError) as missing:
+            progress.put_on_hold(project.id, ada, "  ")
+        progress.put_on_hold(project.id, ada, "Budget")
+        with pytest.raises(ProjectStateError) as twice:
+            progress.put_on_hold(project.id, ada, "Encore")
+
+        assert missing.value.field == "note"
+        assert twice.value.code == "PROJECT_ON_HOLD"
+
+    @pytest.mark.parametrize(
+        ("message", "line"),
+        [
+            (None, "▶️ Projet repris par <@{ada}>."),
+            ("Salle trouvée", "▶️ Projet repris par <@{ada}> : Salle trouvée"),
+        ],
+    )
+    def test_resumed_under_way_with_a_message_if_any(
+        self, service, progress, forum, mock_discord, event, ada, message, line
+    ):
+        project = service.create(_draft(event), ada)
+        progress.put_on_hold(project.id, ada, "Budget")
+        service.outbox.drain()
+
+        project = progress.resume(project.id, ada, message)
+        service.outbox.drain()
+
+        assert (project.status, project.waiting_for) == ("active", None)
+        assert (project.logs[-1].action, project.logs[-1].detail) == ("resumed", message)
+        assert mock_discord.create_message.call_args.kwargs["content"] == line.format(ada=ada)
+        assert forum.tag_names(project.post_id) == ["Événement", "En cours"]
+
+    def test_only_a_project_on_hold_is_resumed(self, service, progress, event, ada):
+        project = service.create(_draft(event), ada)
+
+        with pytest.raises(ProjectStateError) as error:
+            progress.resume(project.id, ada)
+
+        assert error.value.code == "PROJECT_NOT_ON_HOLD"
+
+    def test_news_posted_and_kept_in_the_log(
+        self, service, progress, forum, mock_discord, event, ada
+    ):
+        project = service.create(_draft(event), ada)
+        progress.put_on_hold(project.id, ada, "Budget")
+        service.outbox.drain()
+
+        project = progress.inform(project.id, ada, " Devis reçu : 300 €. ")
+        service.outbox.drain()
+
+        assert project.status == "paused"
+        assert (project.logs[-1].action, project.logs[-1].detail) == (
+            "informed",
+            "Devis reçu : 300 €.",
+        )
+        message = mock_discord.create_message.call_args
+        assert message.args == (project.post_id,)
+        assert message.kwargs["content"] == f"📣 Info de <@{ada}> : Devis reçu : 300 €."
+        assert message.kwargs["allowed_mentions"] == {"parse": []}
+
+    def test_news_needs_its_text_and_an_open_project(self, service, progress, event, ada):
+        project = service.create(_draft(event), ada)
+
+        with pytest.raises(ValidationError):
+            progress.inform(project.id, ada, "x" * 1501)
+        service.finish(project.id, ada)
+        with pytest.raises(ProjectStateError) as error:
+            progress.inform(project.id, ada, "Trop tard")
+
+        assert error.value.code == "PROJECT_CLOSED"
+
+    def test_ending_forgets_what_it_waited_for(self, service, progress, event, ada):
+        project = service.create(_draft(event), ada)
+        progress.put_on_hold(project.id, ada, "Budget")
+
+        project = service.drop(project.id, ada, "Plus de budget")
+
+        assert (project.status, project.waiting_for) == ("dropped", None)

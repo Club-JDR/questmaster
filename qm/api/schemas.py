@@ -731,7 +731,6 @@ class ProjectUpdateSchema(Schema):
 
     title = fields.String(allow_none=True)
     kind_id = fields.Integer(allow_none=True)
-    due_on = fields.Date(allow_none=True)
     idle_days = fields.Integer(allow_none=True)
     lead_id = fields.String(allow_none=True)
     status = fields.String(allow_none=True)
@@ -776,6 +775,7 @@ class ProjectValidationSchema(Schema):
 
         unknown = EXCLUDE
 
+    kind = fields.String(allow_none=True, load_default=None)
     recap = fields.String(allow_none=True, load_default=None)
     due_on = fields.Date(allow_none=True, load_default=None)
 
@@ -804,7 +804,8 @@ class ProjectConclusionSchema(Schema):
 
 
 class ProjectEndSchema(Schema):
-    """Body of ``POST /projects/<id>/finish/`` and ``/drop/``: a summary, or why."""
+    """Body of ``POST /projects/<id>/finish/``, ``/drop/``, ``/hold/``, ``/resume/`` and
+    ``/inform/``: a summary, why, what it waits for, a message, or the news."""
 
     class Meta:
         """Ignore unknown keys."""

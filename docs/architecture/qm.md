@@ -111,6 +111,7 @@ own, so a slow job never delays it. Each job calls a service.
 | `deliver_gratitude_letters` | 5 min | Delivers the gratitude campaigns whose delivery time has come (`GratitudeService.deliver_due`) |
 | `remind_projects` | 1 h | At the hour set in the settings, writes the admins' projects' reminders in their posts (`ProjectReminderService.remind_if_due`) |
 | `close_decisions` | 1 min | Closes the admins' votes that are over, at their end or once every admin has voted, and queues their result (`DecisionService.close_over`) |
+| `close_project_validations` | 5 min | Closes the validations of the admins' projects whose day has passed, counted, and queues their outcome (`ProjectValidationService.close_due`) |
 | `announce_posts` | 1 min | Queues the Discord announcement of the site's articles now online whose box is ticked, once each (`PostAnnouncementService.announce_due`) |
 | `draft_monthly_news` | Daily, 9:00 (Paris) | From the 1st to the 7th, once: drafts the site's news of the month before, and asks the admins to proofread it (`PostTemplateService.draft_monthly_news`) |
 | `remind_todos` | daily, 10:00 Paris | Recalls the admins' tasks near or past their deadline, or left alone (`TodoService.remind_due`) |

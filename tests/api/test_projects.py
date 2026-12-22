@@ -66,6 +66,10 @@ def project(api, kind):
         ("POST", "projects/1/validations/"),
         ("PUT", "projects/1/validations/1/answer/"),
         ("POST", "projects/1/validations/1/close/"),
+        ("PUT", "projects/1/validations/1/conclusion/"),
+        ("POST", "projects/1/hold/"),
+        ("POST", "projects/1/resume/"),
+        ("POST", "projects/1/inform/"),
         ("GET", "project-kinds/"),
         ("POST", "project-kinds/"),
         ("PATCH", "project-kinds/1/"),
@@ -106,6 +110,7 @@ def test_created_then_listed(api, project, kind):
         "open": 1,
         "mine": 1,
         "to_answer": 0,
+        "waiting": 0,
         "closed": 0,
         "forum_set": True,
     }
@@ -119,8 +124,11 @@ def test_an_unknown_view(api):
 def test_changed_followed_ended_reopened(api, project):
     path = f"projects/{project['id']}/"
 
-    changed = api("PATCH", path, json={"status": "active", "due_on": "2027-04-12"})
-    assert (changed["status"], changed["due_on"]) == ("active", "2027-04-12")
+    changed = api("PATCH", path, json={"status": "active"})
+    assert (changed["status"], changed["due_on"]) == ("active", None)
+    body = {"title": "Fin", "due_on": "2027-04-12"}
+    dated = api("POST", path + "milestones/", expected=201, json=body)
+    assert dated["due_on"] == "2027-04-12"  # its last milestone's day
 
     followed = api("PUT", path + "interest/", json={"interested": True})
     assert [person["id"] for person in followed["interested"]] == [TEST_ADMIN_USER_ID]
@@ -187,31 +195,83 @@ def test_milestones_added_checked_removed(api, project):
     assert api("DELETE", f"{path}{milestone['id']}/", expected=404)["code"] == "NOT_FOUND"
 
 
-def test_a_validation_asked_answered_closed(api, project):
+def test_a_validation_asked_answered_closed(api, project, monkeypatch):
+    # Counted with two thirds, and not closed by the first answer whoever the admins seen are.
+    monkeypatch.setattr(
+        "core.services.setting.SettingsService.get_decision_majority", lambda self: "two_thirds"
+    )
+    monkeypatch.setattr(
+        "core.services.setting.SettingsService.is_decision_closed_early", lambda self: False
+    )
     path = f"projects/{project['id']}/validations/"
-    body = {"recap": "Le 12 avril ?", "due_on": "2099-04-01"}
+    body = {"kind": "validation", "recap": "Le 12 avril ?", "due_on": "2099-04-01"}
 
     (validation,) = api("POST", path, expected=201, json=body)["validations"]
-    assert (validation["recap"], validation["closed_at"], validation["answers"]) == (
+    assert (validation["kind"], validation["recap"], validation["closed_at"]) == (
+        "validation",
         "Le 12 avril ?",
         None,
-        [],
     )
+    assert validation["answers"] == []
     assert api("POST", path, expected=409, json=body)["code"] == "PROJECT_VALIDATION_OPEN"
     assert api("GET", "projects/?view=to_answer")["total"] == 1
 
-    answer = {"choice": "disagree", "comment": "Trop tôt."}
-    answered = api("PUT", f"{path}{validation['id']}/answer/", json=answer)["validations"][0]
+    answering = f"{path}{validation['id']}/answer/"
+    refused = api("PUT", answering, expected=400, json={"choice": "objection"})
+    assert refused["code"] == "PROJECT_OBJECTION_REASON"
+    answer = {"choice": "objection", "comment": "Trop tôt."}
+    answered = api("PUT", answering, json=answer)["validations"][0]
     assert [(a["user"]["id"], a["choice"], a["comment"]) for a in answered["answers"]] == [
-        (TEST_ADMIN_USER_ID, "disagree", "Trop tôt.")
+        (TEST_ADMIN_USER_ID, "objection", "Trop tôt.")
     ]
     assert api("GET", "projects/counts/")["to_answer"] == 0
 
     closing = f"{path}{validation['id']}/close/"
-    assert api("POST", closing, expected=400, json={})["details"]["field"] == "conclusion"
-    closed = api("POST", closing, json={"conclusion": "Reporté."})["validations"][0]
-    assert (closed["conclusion"], closed["closed_by"]["id"]) == ("Reporté.", TEST_ADMIN_USER_ID)
+    project_now = api("POST", closing, json={})
+    closed = project_now["validations"][0]
+    assert (closed["outcome"], closed["conclusion"], closed["closed_by"]["id"]) == (
+        "no_quorum",  # one objection: under the 3 votes needed
+        None,
+        TEST_ADMIN_USER_ID,
+    )
+    assert project_now["frame_id"] is None
+    concluding = f"{path}{validation['id']}/conclusion/"
+    assert api("PUT", concluding, expected=400, json={})["details"]["field"] == "conclusion"
+    concluded = api("PUT", concluding, json={"conclusion": "Reporté."})["validations"][0]
+    assert concluded["conclusion"] == "Reporté."
+    again = api("PUT", concluding, expected=409, json={"conclusion": "Encore."})
+    assert again["code"] == "PROJECT_NOT_CONCLUDABLE"
     assert api("POST", f"projects/999999/validations/{validation['id']}/close/", expected=404)
+
+
+def test_an_info_is_no_request(api, project):
+    path = f"projects/{project['id']}/validations/"
+    body = {"kind": "info", "recap": "La salle est réservée."}
+
+    assert api("POST", path, expected=400, json=body)["details"]["field"] == "kind"
+
+
+def test_put_on_hold_resumed_and_informed(api, project):
+    path = f"projects/{project['id']}/"
+
+    assert api("POST", path + "hold/", expected=400, json={})["details"]["field"] == "note"
+    held = api("POST", path + "hold/", json={"note": "Budget"})
+    assert (held["status"], held["waiting_for"]) == ("paused", "Budget")
+    assert api("GET", "projects/?view=waiting")["total"] == 1
+    assert api("GET", "projects/counts/")["waiting"] == 1
+    assert api("POST", path + "hold/", expected=409, json={"note": "x"})["code"] == (
+        "PROJECT_ON_HOLD"
+    )
+
+    informed = api("POST", path + "inform/", json={"note": "Devis reçu."})
+    assert (informed["log"][-1]["action"], informed["log"][-1]["detail"]) == (
+        "informed",
+        "Devis reçu.",
+    )
+
+    resumed = api("POST", path + "resume/")
+    assert (resumed["status"], resumed["waiting_for"]) == ("active", None)
+    assert api("POST", path + "resume/", expected=409)["code"] == "PROJECT_NOT_ON_HOLD"
 
 
 def test_a_validation_is_closed_by_the_lead(api, kind, db_session):
@@ -222,7 +282,10 @@ def test_a_validation_is_closed_by_the_lead(api, kind, db_session):
     made = api("POST", "projects/", expected=201, json=body)
     path = f"projects/{made['id']}/validations/"
     (validation,) = api(
-        "POST", path, expected=201, json={"recap": "Ok ?", "due_on": "2099-01-01"}
+        "POST",
+        path,
+        expected=201,
+        json={"kind": "consultation", "recap": "Ok ?", "due_on": "2099-01-01"},
     )["validations"]
 
     refused = api(

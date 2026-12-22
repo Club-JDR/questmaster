@@ -43,11 +43,11 @@ Models define:
 | `TodoRecap` | How many tasks an admin finished in a month, by origin: what stays of the tasks deleted after 12 months |
 | `Decision` | A vote of the admins on Discord: subject, what is decided, end, outcome, and its message |
 | `DecisionVote` | An admin's vote (for, against, abstain), one each per decision |
-| `Project` | A project of the admins: title, type, status, person in charge, deadline, idle period, its forum post and when someone last wrote there |
+| `Project` | A project of the admins: title, type, status (and what it waits for while « En attente »), person in charge, idle period, its forum post and when someone last wrote there; its deadline is its last milestone's day |
 | `ProjectKind` | A type of project and the forum tag it is |
 | `ProjectMilestone` | A step of a project: its day, its own person in charge, checked or not, whether it was recalled |
-| `ProjectValidation` | A recap of a project the admins answer: its day, who asked, its conclusion once closed, its message in the post |
-| `ProjectValidationAnswer` | An admin's answer to a validation (agree, disagree, no opinion) and comment, one each per validation |
+| `ProjectValidation` | A request for the admins' opinion on a project (consultation, validation): its recap, its day, who asked, its conclusion once closed, its message in the post; a validation's rules frozen from the decisions' (majority, early close) and its outcome |
+| `ProjectValidationAnswer` | An admin's answer to a request (agree, suggestion, objection, no opinion) and comment (an objection's reason), one each per request |
 | `ProjectInterest` | An admin following a project, one each per project |
 | `ProjectLog` | A line of a project's log: who changed what |
 | `HelpArticle` | An article of the help centre: from the FAQ (the admins') or the guide (`qm/help/`), its texts, audience, other wordings (the guide's and the admins'), related articles, order, published, sent to Discord, what the search reads, the « helped » counts |

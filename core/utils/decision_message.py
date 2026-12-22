@@ -65,7 +65,8 @@ _OUTCOMES = {
     DECISION_CANCELLED: ("Vote annulé", EMBED_COLOR_DEFAULT),
 }
 
-_MAJORITIES = {
+#: What adopts a vote, in words: also a validation of an admins' project.
+MAJORITY_WORDS = {
     DECISION_SIMPLE: "plus de la moitié des votes Pour ou Contre",
     DECISION_TWO_THIRDS: "au moins 2/3 des votes Pour ou Contre",
     DECISION_THREE_QUARTERS: "au moins 3/4 des votes Pour ou Contre",
@@ -102,7 +103,7 @@ def _state(decision: Decision) -> str:
         early = ", ou dès que tous les admins ont voté" if decision.closes_early else ""
         return (
             f"**Fin du vote :** {_moment(decision.ends_at)}{early}\n"
-            f"**Actée si** Pour réunit {_MAJORITIES[decision.majority]}, "
+            f"**Actée si** Pour réunit {MAJORITY_WORDS[decision.majority]}, "
             f"avec {DECISION_MIN_VOTES} votes au minimum."
         )
     label, _color = _OUTCOMES[decision.outcome]
