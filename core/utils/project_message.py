@@ -1,5 +1,6 @@
 """What Discord shows of an admin project: its post's opening, its tags, the lines of its end,
-its validations (a message with the answers' buttons), its reminders.
+of its putting on hold and resuming, of its news, its requests for the admins' opinion (a message with the answers' buttons), an objection's reason,
+its reminders.
 
 People are written as mentions from their ids alone. Only a reminder notifies: it allows the
 mentions of the people it calls, every other message none.
@@ -9,31 +10,53 @@ import re
 from datetime import date, datetime, time
 
 from config.constants import (
+    DECISION_ADOPTED,
+    DECISION_REJECTED,
     DISCORD_BUTTON_STYLE_DANGER,
+    DISCORD_BUTTON_STYLE_PRIMARY,
     DISCORD_BUTTON_STYLE_SECONDARY,
     DISCORD_BUTTON_STYLE_SUCCESS,
     DISCORD_MESSAGE_MAX_LENGTH,
     DISCORD_NAME_MAX,
     EMBED_COLOR_BLUE,
     EMBED_COLOR_DEFAULT,
+    EMBED_COLOR_GREEN,
+    EMBED_COLOR_RED,
+    EMBED_COLOR_YELLOW,
     FORMER_MEMBER_NAME,
+    PROJECT_AGAINST,
     PROJECT_AGREE,
     PROJECT_ANSWER_LABELS,
-    PROJECT_DISAGREE,
     PROJECT_DONE,
     PROJECT_DROPPED,
+    PROJECT_FOR,
     PROJECT_LOG_DROPPED,
     PROJECT_LOG_FINISHED,
+    PROJECT_LOG_INFORMED,
+    PROJECT_LOG_ON_HOLD,
     PROJECT_LOG_REMINDED_LATE,
     PROJECT_LOG_REMINDED_SOON,
     PROJECT_LOG_REMINDED_VALIDATION,
     PROJECT_LOG_REOPENED,
+    PROJECT_LOG_RESUMED,
     PROJECT_LOG_VALIDATION_CLOSED,
+    PROJECT_LOG_VALIDATION_CONCLUDED,
     PROJECT_NO_OPINION,
+    PROJECT_OBJECTION,
+    PROJECT_REQUEST_LABELS,
+    PROJECT_REQUEST_VALIDATION,
     PROJECT_STATUS_LABELS,
+    PROJECT_SUGGESTION,
 )
 from config.settings import Settings
-from core.models import Project, ProjectLog, ProjectMilestone, ProjectValidation
+from core.models import (
+    Project,
+    ProjectLog,
+    ProjectMilestone,
+    ProjectValidation,
+    ProjectValidationAnswer,
+)
+from core.utils.decision_message import MAJORITY_WORDS
 from core.utils.discord_components import action_button, button_row, clip
 from core.utils.timezone import to_utc
 
@@ -42,13 +65,22 @@ _POST_ID = re.compile(r"(?:^|/)(\d{17,21})/?$")
 
 _NO_MENTION = {"parse": []}
 
-#: ``custom_id`` of a validation's buttons: ``projet:answer-<choice>:<validation id>``.
+#: ``custom_id`` of a request's buttons: ``projet:answer-<choice>:<validation id>``; the
+#: objection's opens a form asking its reason.
 ANSWER_ACTION = "answer"
 _ANSWER_STYLES = {
     PROJECT_AGREE: DISCORD_BUTTON_STYLE_SUCCESS,
-    PROJECT_DISAGREE: DISCORD_BUTTON_STYLE_DANGER,
+    PROJECT_SUGGESTION: DISCORD_BUTTON_STYLE_PRIMARY,
+    PROJECT_OBJECTION: DISCORD_BUTTON_STYLE_DANGER,
     PROJECT_NO_OPINION: DISCORD_BUTTON_STYLE_SECONDARY,
 }
+#: A counted validation's outcome: its word and its colour.
+_OUTCOMES = {
+    DECISION_ADOPTED: ("validée", EMBED_COLOR_GREEN),
+    DECISION_REJECTED: ("rejetée", EMBED_COLOR_RED),
+}
+_NO_QUORUM = ("sans suite, faute de votes", EMBED_COLOR_YELLOW)
+_REQUEST_TITLES = {kind: f"{label} demandée" for kind, label in PROJECT_REQUEST_LABELS.items()}
 
 
 def project_url(project: Project) -> str:
@@ -131,7 +163,8 @@ def opening_message(project: Project) -> dict:
 
 
 def status_line(entry: ProjectLog) -> dict | None:
-    """The line the bot writes in a project's post when it ends or reopens.
+    """The line the bot writes in a project's post when it ends, reopens, is put on hold or
+    resumed, when an admin shares a piece of news, or closes a request.
 
     Args:
         entry: The log line of that change.
@@ -145,7 +178,11 @@ def status_line(entry: ProjectLog) -> dict | None:
         PROJECT_LOG_FINISHED: f"✅ Projet terminé par {who}",
         PROJECT_LOG_DROPPED: f"🛑 Projet abandonné par {who}",
         PROJECT_LOG_REOPENED: f"🔁 Projet rouvert par {who}",
-        PROJECT_LOG_VALIDATION_CLOSED: f"🗳️ Validation close par {who}. Conclusion",
+        PROJECT_LOG_ON_HOLD: f"⏳ Projet mis en attente par {who}. Il attend",
+        PROJECT_LOG_RESUMED: f"▶️ Projet repris par {who}",
+        PROJECT_LOG_INFORMED: f"📣 Info de {who}",
+        PROJECT_LOG_VALIDATION_CLOSED: f"🗳️ Demande d'avis close par {who}. Conclusion",
+        PROJECT_LOG_VALIDATION_CONCLUDED: f"🗳️ Conclusion de la validation, par {who}",
     }
     if entry.action not in lines:
         return None
@@ -189,12 +226,12 @@ def _reminder_text(project: Project, action: str, subject) -> str:
         )
     if action == PROJECT_LOG_REMINDED_VALIDATION:
         return (
-            f"🗳️ Validation attendue pour le {_day(subject.due_on)} : il manque votre réponse, "
-            "avec les boutons de sa demande."
+            f"🗳️ {PROJECT_REQUEST_LABELS[subject.kind]} attendue pour le {_day(subject.due_on)} : "
+            "il manque votre réponse, avec les boutons de sa demande."
         )
     return (
         f"💤 Plus aucun message ici depuis {project.idle_days} jours ou plus. "
-        "On continue, on met en pause ou on abandonne ?"
+        "On continue, on met en attente ou on abandonne ?"
     )
 
 
@@ -252,42 +289,120 @@ def _answers(validation: ProjectValidation) -> str:
 
 
 def validation_message(validation: ProjectValidation) -> dict:
-    """A validation's message in its project's post, as it is now.
+    """A request's message in its project's post, as it is now.
 
     Args:
-        validation: The validation, its answers loaded.
+        validation: The request, its answers loaded.
 
     Returns:
         Its ``embeds`` and ``components`` (the answers' buttons while it is open), with no
         mention allowed.
     """
     asked = f"<@{validation.asked_by_id}>" if validation.asked_by_id else FORMER_MEMBER_NAME
-    if validation.closed_at is None:
-        state = (
-            f"**Réponses attendues pour le** {_day(validation.due_on)}. Une réponse se change tant "
-            "que la validation est ouverte ; un commentaire s'ajoute depuis QuestMaster."
-        )
-    else:
-        closer = f"<@{validation.closed_by_id}>" if validation.closed_by_id else FORMER_MEMBER_NAME
-        state = f"**Close par** {closer}. **Conclusion :** {validation.conclusion}"
     link = f"[Ouvrir dans QuestMaster]({project_url(validation.project)})"
+    open_now = validation.closed_at is None
+    parts = [validation.recap, _answers(validation), _state(validation)]
+    parts += [f"Demandée par {asked}", link]
+    color = EMBED_COLOR_BLUE if open_now else EMBED_COLOR_DEFAULT
+    if validation.outcome:
+        color = _OUTCOMES.get(validation.outcome, _NO_QUORUM)[1]
     embed = {
-        "title": "Validation demandée",
-        "description": clip(
-            "\n\n".join(
-                [validation.recap, _answers(validation), state, f"Demandée par {asked}", link]
-            ),
-            4000,
-        ),
-        "color": EMBED_COLOR_BLUE if validation.closed_at is None else EMBED_COLOR_DEFAULT,
+        "title": _REQUEST_TITLES[validation.kind],
+        "description": clip("\n\n".join(parts), 4000),
+        "color": color,
     }
     buttons = [
         action_button(answer_custom_id(choice, validation.id), label, _ANSWER_STYLES[choice])
         for choice, label in PROJECT_ANSWER_LABELS.items()
     ]
-    open_now = validation.closed_at is None
     return {
         "embeds": [embed],
         "components": [button_row(buttons)] if open_now else [],
         "allowed_mentions": _NO_MENTION,
     }
+
+
+def _rule(validation: ProjectValidation) -> str:
+    """How a validation is counted, and when it closes."""
+    early = " ou dès que tous les admins ont répondu" if validation.closes_early else ""
+    return (
+        f"Close d'elle-même après cette date{early}. Validée si D'accord et Suggestion "
+        f"réunissent {MAJORITY_WORDS.get(validation.majority, MAJORITY_WORDS['two_thirds'])} "
+        "(Pour : D'accord et Suggestion ; Contre : Objection ; Sans avis ne compte pas)."
+    )
+
+
+def outcome_words(validation: ProjectValidation) -> str:
+    """A counted validation's outcome and tally, in a sentence.
+
+    Args:
+        validation: The validation, closed and counted.
+
+    Returns:
+        « **Validée** : 3 pour, 1 contre. »
+    """
+    choices = [answer.choice for answer in validation.answers]
+    pour = sum(choice in PROJECT_FOR for choice in choices)
+    against = sum(choice in PROJECT_AGAINST for choice in choices)
+    word = _OUTCOMES.get(validation.outcome, _NO_QUORUM)[0]
+    return f"**{word[0].upper()}{word[1:]}** : {pour} pour, {against} contre."
+
+
+def _state(validation: ProjectValidation) -> str:
+    """Until when it waits for answers, or how it closed and what was concluded."""
+    if validation.closed_at is None:
+        state = (
+            f"**Réponses attendues pour le** {_day(validation.due_on)}. Une réponse se change tant "
+            "que la demande est ouverte ; une objection dit sa raison, qui est discutée ici ; un "
+            "commentaire s'ajoute depuis QuestMaster."
+        )
+        if validation.kind == PROJECT_REQUEST_VALIDATION:
+            state += " " + _rule(validation)
+        return state
+    closer = f"<@{validation.closed_by_id}>" if validation.closed_by_id else None
+    if validation.outcome is None and not validation.conclusion:
+        return "**Close avec la fin du projet**, sans décompte."
+    if validation.outcome is None:
+        return f"**Close par** {closer or FORMER_MEMBER_NAME}. **Conclusion :** {validation.conclusion}"
+    state = outcome_words(validation) + (f" Close par {closer}." if closer else "")
+    if validation.conclusion:
+        state += f" **Conclusion :** {validation.conclusion}"
+    return state
+
+
+def outcome_message(validation: ProjectValidation) -> dict:
+    """The line the bot writes in a project's post once a validation is counted.
+
+    Args:
+        validation: The validation, closed and counted.
+
+    Returns:
+        The message (``content``, ``allowed_mentions``: nobody).
+    """
+    text = f"🗳️ Validation close. {outcome_words(validation)}"
+    if validation.conclusion:
+        text += f" Conclusion : {validation.conclusion}"
+    return {"content": clip(text, DISCORD_MESSAGE_MAX_LENGTH), "allowed_mentions": _NO_MENTION}
+
+
+def objection_message(validation: ProjectValidation, answer: ProjectValidationAnswer) -> dict:
+    """An admin's objection in the project's post, its reason opening the discussion there.
+
+    Args:
+        validation: The request objected to.
+        answer: The objection, its reason in its comment.
+
+    Returns:
+        The message (``content``, ``allowed_mentions``): it calls who asked, unless they object.
+    """
+    asker = validation.asked_by_id
+    called = asker if asker and asker != answer.user_id else None
+    who = f"<@{answer.user_id}>" if answer.user_id else FORMER_MEMBER_NAME
+    kind = PROJECT_REQUEST_LABELS[validation.kind].lower()
+    head = f"<@{called}> " if called else ""
+    content = (
+        f"{head}✋ Objection de {who} à la {kind} : « {answer.comment} »\n"
+        "Discutons-en ici. L'objection se lève en changeant sa réponse."
+    )
+    allowed = {"parse": [], "users": [called]} if called else _NO_MENTION
+    return {"content": clip(content, DISCORD_MESSAGE_MAX_LENGTH), "allowed_mentions": allowed}

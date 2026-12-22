@@ -14,6 +14,7 @@ from qm.scheduler import (
     announce_posts,
     check_inactive_users,
     close_decisions,
+    close_project_validations,
     deliver_gratitude_letters,
     draft_monthly_news,
     drain_discord_outbox,
@@ -402,6 +403,7 @@ class TestStartScheduler:
         assert jobs["drain_discord_outbox"]["executor"] == "outbox"
         assert jobs["deliver_gratitude_letters"]["minutes"] == 5
         assert jobs["close_decisions"]["minutes"] == 1
+        assert jobs["close_project_validations"]["minutes"] == 5
         assert jobs["drain_discord_outbox"]["seconds"] == OUTBOX_DRAIN_FREQUENCY_SECONDS
         assert {"prune_discord_tasks", "prune_todos", "resume_paused_games"} <= set(jobs)
         assert jobs["purge_inactive_members"]["hours"] == 24
@@ -514,6 +516,13 @@ SERVICE_JOBS = [
         "Closed 1 decision(s)",
     ),
     (
+        close_project_validations,
+        "core.services.project_validation.ProjectValidationService",
+        "close_due",
+        2,
+        "Closed 2 project validation(s)",
+    ),
+    (
         announce_posts,
         "core.services.post_announcement.PostAnnouncementService",
         "announce_due",
@@ -576,6 +585,11 @@ class TestServiceJobs:
                 "remind_if_due",
             ),
             (close_decisions, "core.services.decision.DecisionService", "close_over"),
+            (
+                close_project_validations,
+                "core.services.project_validation.ProjectValidationService",
+                "close_due",
+            ),
             (
                 announce_posts,
                 "core.services.post_announcement.PostAnnouncementService",

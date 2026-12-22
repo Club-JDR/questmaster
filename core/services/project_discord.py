@@ -14,8 +14,10 @@ from typing import TYPE_CHECKING
 
 from config.constants import (
     PROJECT_LOG_REMINDED_VALIDATION,
+    PROJECT_OBJECTION,
     PROJECT_OPEN_STATUSES,
     PROJECT_PAUSED,
+    PROJECT_REQUEST_LABELS,
 )
 from core.exceptions import DiscordAPIError
 from core.extensions import db
@@ -23,7 +25,9 @@ from core.models import Project, ProjectKind, ProjectLog, ProjectMilestone, Proj
 from core.utils.project_message import (
     called_ids,
     is_closed,
+    objection_message,
     opening_message,
+    outcome_message,
     post_name,
     reminder_message,
     status_line,
@@ -40,7 +44,8 @@ logger = logging.getLogger(__name__)
 PROJECTS_FORUM_KEY = "PROJECTS_FORUM_ID"
 #: Opens a project's post, or brings its title, tags and archiving up to date.
 SYNC_PROJECT_POST_TASK = "sync_project_post"
-#: Writes in a project's post the line of its end, or of its reopening.
+#: Writes in a project's post the line of a change of its log: its end or reopening, its putting
+#: on hold or resuming, a piece of news, a request's conclusion.
 ANNOUNCE_PROJECT_STATUS_TASK = "announce_project_status"
 #: Makes or renames the forum's tag of a type.
 SYNC_PROJECT_KIND_TASK = "sync_project_kind"
@@ -49,8 +54,13 @@ REMOVE_PROJECT_TAG_TASK = "remove_project_tag"
 #: Writes a reminder in a project's post: a milestone near or past its day, a validation
 #: awaited, or a post idle.
 REMIND_PROJECT_TASK = "remind_project"
-#: Posts a validation in its project's post, or brings its message up to date.
+#: Posts a request for the admins' opinion in its project's post, or brings its message up to
+#: date.
 SYNC_PROJECT_VALIDATION_TASK = "sync_project_validation"
+#: Writes in a project's post an admin's objection to its request, with its reason.
+ANNOUNCE_PROJECT_OBJECTION_TASK = "announce_project_objection"
+#: Writes in a project's post the outcome of its validation, once counted.
+ANNOUNCE_PROJECT_OUTCOME_TASK = "announce_project_outcome"
 #: What Discord wants back of each tag a forum keeps.
 _TAG_FIELDS = ("id", "name", "moderated", "emoji_id", "emoji_name")
 
@@ -167,7 +177,8 @@ def sync_project_post(discord: DiscordService, payload: dict) -> None:
 
 
 def announce_project_status(discord: DiscordService, payload: dict) -> None:
-    """Write in a project's post that it ended, or reopened; an ended one's post is archived.
+    """Write in a project's post the line of a change (``status_line``); an ended one's post is
+    archived.
 
     Args:
         discord: The Discord service.
@@ -280,7 +291,7 @@ def remind_project(discord: DiscordService, payload: dict) -> None:
 
 
 def sync_project_validation(discord: DiscordService, payload: dict) -> None:
-    """Post a validation in its project's post, calling the admins, or edit its message.
+    """Post a request in its project's post, calling the admins, or edit its message.
 
     Args:
         discord: The Discord service.
@@ -310,9 +321,10 @@ def sync_project_validation(discord: DiscordService, payload: dict) -> None:
         return  # its closing line says it all
     role_id = SettingsService().get("DISCORD_ADMIN_ROLE_ID")
     if role_id:
+        label = PROJECT_REQUEST_LABELS[validation.kind].lower()
         message = {
             **message,
-            "content": f"<@&{role_id}> Une validation vous attend.",
+            "content": f"<@&{role_id}> Une {label} vous attend.",
             "allowed_mentions": {"parse": [], "roles": [role_id]},
         }
     try:
@@ -323,3 +335,50 @@ def sync_project_validation(discord: DiscordService, payload: dict) -> None:
         logger.warning(f"Post of project {validation.project_id} was deleted; no validation")
         return
     validation.message_id = sent["id"]
+
+
+def announce_project_objection(discord: DiscordService, payload: dict) -> None:
+    """Write in a project's post an admin's objection, with its reason, unless they changed
+    their answer since or the request closed.
+
+    Args:
+        discord: The Discord service.
+        payload: ``validation_id`` and ``user_id``, the admin objecting.
+    """
+    validation = db.session.get(ProjectValidation, payload["validation_id"])
+    mine = next(
+        (a for a in validation.answers if a.user_id == payload["user_id"]) if validation else (),
+        None,
+    )
+    still = mine is not None and mine.choice == PROJECT_OBJECTION and validation.closed_at is None
+    if not still or not validation.project.post_id:
+        logger.info(f"Validation {payload['validation_id']}: objection gone; nothing written")
+        return
+    try:
+        discord.create_message(validation.project.post_id, **objection_message(validation, mine))
+    except DiscordAPIError as e:
+        if e.status_code != 404:
+            raise
+        logger.warning(f"Post of project {validation.project_id} was deleted; no objection")
+
+
+def announce_project_outcome(discord: DiscordService, payload: dict) -> None:
+    """Write in a project's post the outcome of its validation, once counted.
+
+    Args:
+        discord: The Discord service.
+        payload: ``validation_id``.
+    """
+    validation = db.session.get(ProjectValidation, payload["validation_id"])
+    if validation is None or validation.outcome is None or not validation.project.post_id:
+        logger.info(
+            f"Validation {payload['validation_id']}: no outcome or no post; nothing written"
+        )
+        return
+    try:
+        # Writing in an archived post brings it back.
+        discord.create_message(validation.project.post_id, **outcome_message(validation))
+    except DiscordAPIError as e:
+        if e.status_code != 404:
+            raise
+        logger.warning(f"Post of project {validation.project_id} was deleted; no outcome")

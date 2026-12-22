@@ -502,7 +502,7 @@ export const MEMBERSHIPS_TOUR: TourStep[] = [
 export const PROJECTS_TOUR: TourStep[] = [
   {
     title: "Les projets des admins",
-    text: "Chaque projet est suivi dans un post du forum des projets, dont le bot tient les étiquettes (type et statut). On en discute dans le post ; la page suit qui le porte, ses jalons, ses validations et ses tâches.",
+    text: "Chaque projet est suivi dans un post du forum des projets, dont le bot tient les étiquettes (type et statut). On en discute dans le post ; la page suit qui le porte, ses jalons, les avis demandés aux admins et ses tâches.",
     note: "Sur Discord, /projet crée un projet, ou fait suivre le post où on le lance.",
   },
   {
@@ -519,27 +519,28 @@ export const PROJECTS_TOUR: TourStep[] = [
   {
     target: "projects-search",
     title: "Trouver un projet",
-    text: "Par son titre ou une personne, ou avec les requêtes rapides : les projets ouverts, les miens (que je porte ou suis), ceux dont la validation attend ma réponse, les terminés et abandonnés, et un par type.",
+    text: "Par son titre ou une personne, ou avec les requêtes rapides : les projets ouverts, les miens (que je porte ou suis), ceux dont la demande d'avis attend ma réponse, ceux en attente, les terminés et abandonnés, et un par type.",
   },
   {
     target: "project-card",
     optional: true,
     title: "Un projet",
-    text: "Son type, son statut, qui le porte, son échéance, les intéressé·es et la période de sommeil. Personne n'a écrit dans le post depuis cette période ? La carte le signale, et le bot le rappelle une fois dans le post.",
+    text: "Son type, son statut, qui le porte et son échéance (la date de son dernier jalon). En attente, il dit ce qu'il attend. Personne n'a écrit dans le post depuis sa période de sommeil ? La carte le signale, et le bot le rappelle une fois dans le post.",
+    note: "Les intéressé·es, la période de sommeil et le journal sont repliés en bas de la carte.",
+  },
+  {
+    target: "project-validation",
+    optional: true,
+    title: "L'avis des admins",
+    text: "Une consultation ou une validation. Les admins répondent D'accord, Suggestion, Objection ou Sans avis, ici ou avec les boutons du post ; une objection dit sa raison, que le bot écrit dans le post pour en discuter. Une validation se compte comme un vote des admins ; validée, elle devient le cadre validé, en haut de la carte.",
+    note: "La veille de sa date, le bot relance celles et ceux qui n'ont pas répondu. Une validation se clôt d'elle-même après sa date ; une consultation, quand la personne qui porte le projet écrit sa conclusion.",
   },
   {
     target: "project-milestones",
     optional: true,
     title: "Les jalons",
     text: "Les étapes du projet, chacune avec sa date et, si besoin, sa propre personne en charge. Cochez-les ici quand elles sont faites ; un jalon dépassé est signalé.",
-    note: "Le bot rappelle un jalon dans le post deux jours avant, puis une fois le lendemain s'il est dépassé ; rien pendant une pause.",
-  },
-  {
-    target: "project-validation",
-    optional: true,
-    title: "La validation",
-    text: "Un récapitulatif soumis aux admins, qui répondent D'accord, Pas d'accord ou Sans avis, ici ou avec les boutons du post, avec un commentaire s'ils veulent. Chacun·e change sa réponse jusqu'à ce que la personne qui porte le projet la close en écrivant la conclusion.",
-    note: "La veille de sa date, le bot relance celles et ceux qui n'ont pas répondu. La date ne clôt rien d'elle-même.",
+    note: "L'échéance donnée à la création devient le jalon « Échéance ». Le bot rappelle un jalon dans le post deux jours avant, puis une fois le lendemain s'il est dépassé ; rien tant que le projet est en attente. Terminer le projet coche les jalons restants.",
   },
   {
     target: "project-tasks",
@@ -548,11 +549,18 @@ export const PROJECTS_TOUR: TourStep[] = [
     text: "Une tâche créée ici rejoint la todo des admins et est postée dans #admin-todo avec un lien vers le projet ; la carte montre où elle en est.",
   },
   {
+    target: "project-progress",
+    optional: true,
+    title: "Informer, mettre en attente",
+    text: "« Informer » poste une info dans le post du projet, à votre nom, et la garde dans son journal : on suit le projet sans relire toute la discussion. « Mettre en attente » dit ce qu'il attend (une réponse, un budget…), le bot l'écrit dans le post ; « Reprendre » le remet en cours.",
+    note: "En attente, un projet n'a aucun rappel ; état:en-attente les liste.",
+  },
+  {
     target: "project-actions",
     optional: true,
     title: "Suivre et terminer",
     text: "Le post sur Discord, la modification, « Ça m'intéresse » pour le suivre, puis Terminer avec son bilan ou Abandonner avec sa raison : le bot l'écrit dans le post et l'archive.",
-    note: "Le journal, sous les boutons, garde toutes les opérations sur le projet.",
+    note: "Le journal, replié sous les boutons, garde toutes les opérations sur le projet et les infos partagées.",
   },
   {
     target: "projects-stats",
@@ -726,7 +734,7 @@ export const SETTINGS_TOUR: TourStep[] = [
   {
     target: "settings-votes",
     title: "Les votes des admins",
-    text: "La majorité qui adopte une décision, et si un vote se clôt dès que tous les admins ont voté.",
+    text: "La majorité qui adopte une décision ou la validation d'un projet, et si un vote se clôt dès que tous les admins ont voté.",
   },
   {
     target: "settings-projects",

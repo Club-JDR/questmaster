@@ -1,11 +1,12 @@
 <script setup lang="ts">
 /**
  * Write an admin project: a new one (the bot opens its post, or keeps a post of
- * the forum given by its link), or an open one's title, type, status, person in
- * charge, deadline and idle period. The page saves; the dialog stays open with
- * `error` when it is refused.
+ * the forum given by its link; its deadline becomes its milestone « Échéance »),
+ * or an open one's title, type, status (idea or under way: on hold, it is
+ * resumed from its card), person in charge and idle period. The page saves; the
+ * dialog stays open with `error` when it is refused.
  */
-import { ref, useId, watch } from "vue";
+import { computed, ref, useId, watch } from "vue";
 
 import type { Schemas } from "@shared/api/client";
 import ModalDialog from "@shared/components/ModalDialog.vue";
@@ -43,6 +44,7 @@ const due = ref("");
 const idleDays = ref(IDLE_DAYS_DEFAULT);
 const opening = ref("");
 const post = ref("");
+const onHold = computed(() => props.project?.status === "paused");
 
 watch(open, (shown) => {
   if (!shown) return;
@@ -53,7 +55,7 @@ watch(open, (shown) => {
   const meAdmin = props.admins.some((admin) => admin.id === props.me);
   const newLead = meAdmin ? props.me : "";
   leadId.value = project ? (project.lead?.id ?? "") : newLead;
-  due.value = project?.due_on ?? "";
+  due.value = "";
   idleDays.value = project?.idle_days ?? IDLE_DAYS_DEFAULT;
   opening.value = "";
   post.value = "";
@@ -64,11 +66,13 @@ function submit(): void {
     title: title.value.trim(),
     kind_id: kindId.value!,
     lead_id: leadId.value || null,
-    due_on: due.value || null,
     idle_days: idleDays.value,
   };
-  if (props.project) emit("change", { ...written, status: status.value });
-  else emit("create", { ...written, opening: opening.value.trim() || null, post: post.value.trim() || null });
+  if (props.project) emit("change", onHold.value ? written : { ...written, status: status.value });
+  else {
+    const fresh = { due_on: due.value || null, opening: opening.value.trim() || null, post: post.value.trim() || null };
+    emit("create", { ...written, ...fresh });
+  }
 }
 </script>
 
@@ -90,7 +94,7 @@ function submit(): void {
             <option v-for="kind in kinds" :key="kind.id" :value="kind.id">{{ kind.name }}</option>
           </select>
         </div>
-        <div v-if="project">
+        <div v-if="project && !onHold">
           <label :for="`${id}-status`" class="label text-base-content font-bold">Statut, repris en étiquette du post</label>
           <select :id="`${id}-status`" v-model="status" class="select w-full">
             <option v-for="key in OPEN_STATUSES" :key="key" :value="key">{{ STATUSES[key] }}</option>
@@ -103,9 +107,12 @@ function submit(): void {
             <option v-for="admin in admins" :key="admin.id" :value="admin.id">{{ admin.name }}</option>
           </select>
         </div>
-        <div>
+        <div v-if="!project">
           <label :for="`${id}-due`" class="label text-base-content font-bold">Échéance (facultatif)</label>
-          <input :id="`${id}-due`" v-model="due" type="date" class="input w-full" />
+          <input :id="`${id}-due`" v-model="due" type="date" class="input w-full" :aria-describedby="`${id}-due-hint`" />
+          <p :id="`${id}-due-hint`" class="text-sm text-base-content/70 mt-1">
+            Elle devient le jalon « Échéance », rappelé comme les autres.
+          </p>
         </div>
         <div>
           <label :for="`${id}-idle`" class="label text-base-content font-bold">En sommeil après (jours sans message)</label>

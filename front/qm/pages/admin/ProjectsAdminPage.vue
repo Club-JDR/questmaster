@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
- * The admins' projects (`/admin/projets/`, admins only): the open ones, ideas
- * first, then by deadline; those whose validation awaits the caller with
- * `état:à-valider`; the ended ones with `état:terminés`. Each lives in a
+ * The admins' projects (`/admin/projets/`, admins only): the open ones, those
+ * under way first, then by deadline; those whose validation awaits the caller
+ * with `état:à-valider`; those on hold with `état:en-attente`; the ended ones
+ * with `état:terminés`. Each lives in a
  * post of the projects' forum, its tags (type, status) kept by the bot.
  * `?projet=<id>`, the address the post links to, shows that project first.
  * Its guided tour: its button, `?visite=1` and the help centre.
@@ -27,7 +28,9 @@ import {
   type ProjectAnswerChoice,
   type ProjectKind,
   type ProjectMilestone,
+  type ProjectRequestKind,
   type ProjectValidation,
+  REQUEST_KINDS,
 } from "../../admin/projects";
 import { ADMIN_PAGE_SIZE, type ActionStatus } from "../../admin/lists";
 import { compactQuery, useAdminSearch, valueParam } from "../../admin/search";
@@ -39,7 +42,8 @@ import ProjectEndDialog from "../../components/admin/ProjectEndDialog.vue";
 import ProjectFormDialog from "../../components/admin/ProjectFormDialog.vue";
 import ProjectKindsDialog from "../../components/admin/ProjectKindsDialog.vue";
 import ProjectMilestoneDialog from "../../components/admin/ProjectMilestoneDialog.vue";
-import ProjectValidationDialog from "../../components/admin/ProjectValidationDialog.vue";
+import ProjectProgressDialog, { type ProgressMode } from "../../components/admin/ProjectProgressDialog.vue";
+import ProjectValidationDialog, { type ValidationDialogMode } from "../../components/admin/ProjectValidationDialog.vue";
 import { PROJECTS_TOUR } from "../../tours";
 
 const route = useRoute();
@@ -54,7 +58,7 @@ const schema = computed(() => projectSearchSchema(kinds.data.value ?? []));
 const { search, page, parsed, setSearch } = useAdminSearch(() => schema.value);
 const apiQuery = computed(() =>
   compactQuery({
-    view: valueParam(parsed.value, "état") as "mine" | "to_answer" | "closed" | undefined,
+    view: valueParam(parsed.value, "état") as "mine" | "to_answer" | "waiting" | "closed" | undefined,
     kind: Number(valueParam(parsed.value, "type")) || undefined,
     search: parsed.value.text || undefined,
     page: page.value,
@@ -70,11 +74,12 @@ const firstLoad = kinds.load().then(() => {
 const items = computed<Project[]>(() => projects.data.value?.items ?? []);
 
 const quick = computed(() => {
-  const { open = 0, mine = 0, to_answer = 0, closed = 0 } = counts.data.value ?? {};
+  const { open = 0, mine = 0, to_answer = 0, waiting = 0, closed = 0 } = counts.data.value ?? {};
   return [
     { label: `Ouverts (${open})`, query: "" },
     { label: `Les miens (${mine})`, query: "état:miens" },
     { label: `À valider (${to_answer})`, query: "état:à-valider" },
+    { label: `En attente (${waiting})`, query: "état:en-attente" },
     { label: `Terminés et abandonnés (${closed})`, query: "état:terminés" },
     ...(kinds.data.value ?? []).map((kind) => ({ label: kind.name, query: `type:${quote(kind.name)}`, group: "kinds" })),
   ].map((item) => ({ ...item, replaces: true }));
@@ -207,6 +212,30 @@ const renameKind = (kind: ProjectKind, name: string) =>
 const removeKind = (kind: ProjectKind) =>
   kindWrite(() => apiSend("delete", "/project-kinds/{kindId}/", { kindId: kind.id }), `Type « ${kind.name} » supprimé.`);
 
+// Where a project stands, told in its post: a piece of news, on hold, resumed.
+const progressOf = ref<{ project: Project; mode: ProgressMode } | null>(null);
+const progressOpen = ref(false);
+function openProgress(project: Project, mode: ProgressMode): void {
+  progressOf.value = { project, mode };
+  dialogError.value = "";
+  progressOpen.value = true;
+}
+const PROGRESS_PATHS = {
+  inform: "/projects/{projectId}/inform/",
+  hold: "/projects/{projectId}/hold/",
+  resume: "/projects/{projectId}/resume/",
+} as const;
+async function saveProgress(note: string | null): Promise<void> {
+  const { project, mode } = progressOf.value!;
+  const write = () => apiSend("post", PROGRESS_PATHS[mode], params(project), { note });
+  const done = {
+    inform: "Info partagée : le bot la poste dans le post, le journal la garde.",
+    hold: `« ${project.title} » est en attente : le bot l'écrit dans le post.`,
+    resume: `« ${project.title} » reprend, en cours : le bot l'écrit dans le post.`,
+  }[mode];
+  if (await act(write, done, true)) progressOpen.value = false;
+}
+
 // The milestones: added or changed in a dialog, checked and removed in place.
 const milestoneOf = ref<{ project: Project; milestone: ProjectMilestone | null } | null>(null);
 const milestoneOpen = ref(false);
@@ -244,28 +273,43 @@ const removeMilestone = (project: Project, milestone: ProjectMilestone) =>
     `Jalon « ${milestone.title} » retiré.`,
   );
 
-// The validation: asked and closed in a dialog, answered in place.
-const validationOf = ref<{ project: Project; validation: ProjectValidation | null } | null>(null);
+// The requests for the admins' opinion: asked, closed and concluded in a dialog, answered in place.
+const validationOf = ref<{
+  project: Project;
+  validation: ProjectValidation | null;
+  mode: ValidationDialogMode;
+} | null>(null);
 const validationOpen = ref(false);
-function openValidation(project: Project, validation: ProjectValidation | null): void {
-  validationOf.value = { project, validation };
+function openValidation(project: Project, validation: ProjectValidation | null, mode: ValidationDialogMode): void {
+  validationOf.value = { project, validation, mode };
   dialogError.value = "";
   validationOpen.value = true;
 }
-async function askValidation(recap: string, dueOn: string): Promise<void> {
+async function askValidation(kind: ProjectRequestKind, recap: string, dueOn: string | null): Promise<void> {
   const { project } = validationOf.value!;
-  const write = () => apiSend("post", "/projects/{projectId}/validations/", params(project), { recap, due_on: dueOn });
-  if (await act(write, "Validation demandée : le bot la poste avec ses boutons.", true)) validationOpen.value = false;
+  const body = { kind, recap, due_on: dueOn };
+  const write = () => apiSend("post", "/projects/{projectId}/validations/", params(project), body);
+  const done = `${REQUEST_KINDS[kind].label} demandée : le bot la poste avec ses boutons.`;
+  if (await act(write, done, true)) validationOpen.value = false;
 }
 const validationParams = (project: Project, validation: ProjectValidation) => ({
   projectId: project.id,
   validationId: validation.id,
 });
-async function closeValidation(conclusion: string): Promise<void> {
-  const { project, validation } = validationOf.value!;
-  const path = "/projects/{projectId}/validations/{validationId}/close/";
-  const write = () => apiSend("post", path, validationParams(project, validation!), { conclusion });
-  if (await act(write, "Validation close : le bot écrit la conclusion dans le post.", true)) validationOpen.value = false;
+async function closeValidation(conclusion: string | null): Promise<void> {
+  const { project, validation, mode } = validationOf.value!;
+  const where = validationParams(project, validation!);
+  const write =
+    mode === "conclude"
+      ? () => apiSend("put", "/projects/{projectId}/validations/{validationId}/conclusion/", where, { conclusion: conclusion ?? "" })
+      : () => apiSend("post", "/projects/{projectId}/validations/{validationId}/close/", where, { conclusion });
+  const done =
+    mode === "conclude"
+      ? "Conclusion enregistrée : le bot l'écrit dans le post."
+      : validation!.kind === "validation"
+        ? "Validation close et comptée : le bot écrit le résultat dans le post."
+        : "Demande close : le bot écrit la conclusion dans le post.";
+  if (await act(write, done, true)) validationOpen.value = false;
 }
 const answerValidation = (
   project: Project,
@@ -290,14 +334,18 @@ const cardEvents = (project: Project) => ({
   onFinish: () => openEnd(project, false),
   onDrop: () => openEnd(project, true),
   onReopen: () => reopen(project),
+  onInform: () => openProgress(project, "inform"),
+  onHold: () => openProgress(project, "hold"),
+  onResume: () => openProgress(project, "resume"),
   onAddMilestone: () => openMilestone(project, null),
   onEditMilestone: (milestone: ProjectMilestone) => openMilestone(project, milestone),
   onCheckMilestone: (milestone: ProjectMilestone, done: boolean) => checkMilestone(project, milestone, done),
   onRemoveMilestone: (milestone: ProjectMilestone) => removeMilestone(project, milestone),
-  onAskValidation: () => openValidation(project, null),
+  onAskValidation: () => openValidation(project, null, "ask"),
   onAnswerValidation: (validation: ProjectValidation, choice: ProjectAnswerChoice, comment: string | null) =>
     answerValidation(project, validation, { choice, comment }),
-  onCloseValidation: (validation: ProjectValidation) => openValidation(project, validation),
+  onCloseValidation: (validation: ProjectValidation) => openValidation(project, validation, "close"),
+  onConcludeValidation: (validation: ProjectValidation) => openValidation(project, validation, "conclude"),
   onAddTask: (title: string, sent: () => void) => addTask(project, title, sent),
 });
 </script>
@@ -390,6 +438,14 @@ const cardEvents = (project: Project) => ({
     @create="create"
     @change="change"
   />
+  <ProjectProgressDialog
+    v-model:open="progressOpen"
+    :project="progressOf?.project ?? null"
+    :mode="progressOf?.mode ?? 'inform'"
+    :busy="busy"
+    :error="dialogError"
+    @save="saveProgress"
+  />
   <ProjectMilestoneDialog
     v-model:open="milestoneOpen"
     :milestone="milestoneOf?.milestone ?? null"
@@ -400,7 +456,8 @@ const cardEvents = (project: Project) => ({
   />
   <ProjectValidationDialog
     v-model:open="validationOpen"
-    :closing="Boolean(validationOf?.validation)"
+    :mode="validationOf?.mode ?? 'ask'"
+    :closing-kind="validationOf?.validation?.kind ?? 'consultation'"
     :busy="busy"
     :error="dialogError"
     @ask="askValidation"

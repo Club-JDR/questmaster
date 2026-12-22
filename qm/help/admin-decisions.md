@@ -18,7 +18,7 @@ related:
 
 **Le résultat** est posté en réponse au message : « actée » si les Pour atteignent la majorité des Pour et des Contre, sinon « rejetée ». Avec moins de 3 votes Pour ou Contre, elle reste « sans suite » : NSPP ne compte pas.
 
-**Les règles** se règlent dans **Paramètres › Votes des admins** : la majorité (plus de la moitié, deux tiers par défaut, trois quarts, unanimité) et la clôture dès que tous les admins ont voté. Chaque décision garde les règles du jour où elle a été demandée.
+**Les règles** se règlent dans **Paramètres › Votes des admins** : la majorité (plus de la moitié, deux tiers par défaut, trois quarts, unanimité) et la clôture dès que tous les admins ont voté. Chaque décision garde les règles du jour où elle a été demandée. Les validations des projets des admins suivent les mêmes règles.
 
 **Vous seul·e**, qui l'avez demandée, pouvez clore le vote plus tôt ou l'annuler.
 

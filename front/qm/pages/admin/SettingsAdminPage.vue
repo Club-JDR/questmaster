@@ -401,8 +401,9 @@ async function clearCache(target: string, label: string): Promise<void> {
 
       <h2 data-tour="settings-votes" class="font-semibold text-base">Votes des admins</h2>
       <p class="text-sm text-base-content/70">
-        Les règles des décisions demandées avec <code>/decision</code> sur Discord. Un vote en cours garde celles de sa
-        création. NSPP ne compte pas, et il faut au moins 3 votes Pour ou Contre.
+        Les règles des décisions demandées avec <code>/decision</code> sur Discord, et des validations des projets des
+        admins. Un vote en cours garde celles de sa création. NSPP (ou Sans avis) ne compte pas, et il faut au moins 3
+        votes Pour ou Contre.
       </p>
       <div class="flex flex-col gap-1 max-w-xs">
         <label for="decision_majority" :class="LABEL">Majorité pour acter</label>

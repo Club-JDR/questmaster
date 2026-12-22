@@ -12,10 +12,12 @@ from config.constants import (
     PROJECT_IDEA,
     PROJECT_OPEN_STATUSES,
     PROJECT_PAUSED,
+    PROJECT_REQUEST_VALIDATION,
     PROJECT_VIEW_CLOSED,
     PROJECT_VIEW_MINE,
     PROJECT_VIEW_OPEN,
     PROJECT_VIEW_TO_ANSWER,
+    PROJECT_VIEW_WAITING,
 )
 from core.models import (
     Project,
@@ -30,7 +32,7 @@ from core.models import (
 )
 from core.repositories.base import BaseRepository, Pagination, paginate_query
 
-#: Open projects first those under way, then the ideas, then those paused.
+#: Open projects first those under way, then the ideas, then those on hold.
 _STATUS_ORDER = {PROJECT_ACTIVE: 0, PROJECT_IDEA: 1, PROJECT_PAUSED: 2}
 
 
@@ -123,6 +125,27 @@ class ProjectRepository(BaseRepository[Project]):
         """
         return self.session.get(ProjectValidation, validation_id, with_for_update=True)
 
+    def validations_due(self, today: date) -> list[int]:
+        """The open validations whose day has passed.
+
+        Args:
+            today: Today, in Paris.
+
+        Returns:
+            Their ids, the oldest first.
+        """
+        rows = (
+            self.session.query(ProjectValidation.id)
+            .filter(
+                ProjectValidation.kind == PROJECT_REQUEST_VALIDATION,
+                ProjectValidation.closed_at.is_(None),
+                ProjectValidation.due_on < today,
+            )
+            .order_by(ProjectValidation.id)
+            .all()
+        )
+        return [row.id for row in rows]
+
     def by_post(self, post_id: str) -> Project | None:
         """The project of a post of the forum.
 
@@ -137,8 +160,8 @@ class ProjectRepository(BaseRepository[Project]):
     def list_filtered(self, filters: ProjectFilters, page: int, per_page: int) -> Pagination:
         """A page of projects.
 
-        Open ones: under way, then ideas, then paused; by deadline, those without one
-        last, the oldest first. Closed ones: the latest ended first.
+        Open ones: under way, then ideas, then on hold; by deadline (their last milestone's
+        day), those without one last, the oldest first. Closed ones: the latest ended first.
 
         Args:
             filters: Which projects.
@@ -155,13 +178,21 @@ class ProjectRepository(BaseRepository[Project]):
             )
         else:
             rank = case(_STATUS_ORDER, value=Project.status)
+            deadline = (
+                self.session.query(func.max(ProjectMilestone.due_on))
+                .filter(ProjectMilestone.project_id == Project.id)
+                .correlate(Project)
+                .scalar_subquery()
+            )
             query = query.filter(Project.status.in_(PROJECT_OPEN_STATUSES)).order_by(
-                rank, Project.due_on.asc().nulls_last(), Project.created_at
+                rank, deadline.asc().nulls_last(), Project.created_at
             )
         if filters.view == PROJECT_VIEW_MINE:
             query = query.filter(self._followed_by(filters.user_id))
         if filters.view == PROJECT_VIEW_TO_ANSWER:
             query = query.filter(self._awaiting(filters.user_id))
+        if filters.view == PROJECT_VIEW_WAITING:
+            query = query.filter(Project.status == PROJECT_PAUSED)
         if filters.kind_id:
             query = query.filter(Project.kind_id == filters.kind_id)
         if filters.search:
@@ -225,6 +256,7 @@ class ProjectRepository(BaseRepository[Project]):
             func.count().filter(still_open).label(PROJECT_VIEW_OPEN),
             func.count().filter(still_open, self._followed_by(user_id)).label(PROJECT_VIEW_MINE),
             func.count().filter(still_open, self._awaiting(user_id)).label(PROJECT_VIEW_TO_ANSWER),
+            func.count().filter(Project.status == PROJECT_PAUSED).label(PROJECT_VIEW_WAITING),
             func.count().filter(~still_open).label(PROJECT_VIEW_CLOSED),
         ).one()
         return dict(row._mapping)

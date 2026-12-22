@@ -21,7 +21,7 @@ related:
 - **Profils Discord** : combien de profils sont rafraîchis à chaque passage.
 - **Adhésions** : la gravité d'infraction qui bloque l'adhésion, et pendant combien de mois.
 - **Rôle MJ** : donné par les admins, sur demande, ou en libre-service.
-- **Votes des admins** : la majorité qui adopte une décision, et la clôture dès que tous ont voté.
+- **Votes des admins** : la majorité qui adopte une décision ou la validation d'un projet, et la clôture dès que tous ont voté.
 - **Projets des admins** : l'heure à laquelle le bot envoie les rappels des projets dans leurs posts (10 h par défaut).
 
 **Les identifiants Discord** (serveur, rôles, salons), l'invitation du site et le lien du règlement des MJ peuvent être remplacés ici. La valeur en vigueur est affichée sous chaque champ ; videz-le pour revenir à celle du serveur. Une erreur peut casser QuestMaster : vérifiez l'identifiant avant d'enregistrer.

@@ -279,7 +279,7 @@ A project of the admins (`ProjectService`, admins only) lives in a post of the p
 projet** on `/admin/projets/` creates one: the bot opens its post, the opening message and a link to the page in it.
 A post already open is brought in instead: `/projet` run inside it, or its link in the form.
 
-- **Tags:** the post carries two tags of the forum, its type and its status (Idée, En cours, En pause, Terminé,
+- **Tags:** the post carries two tags of the forum, its type and its status (Idée, En cours, En attente, Terminé,
   Abandonné). The bot makes the missing ones and keeps the others the forum has. The types are the admins' to edit
   (**Types**): renaming one renames its tag, a type a project has cannot be deleted, and 15 at most leave room for the
   statuses within Discord's 20 tags.
@@ -287,13 +287,25 @@ A post already open is brought in instead: `/projet` run inside it, or its link 
   roles (`User.admin_seen`); « Ça m'intéresse » adds one to those who follow it. **Les miens** lists the open ones one
   leads or follows.
 - **Milestones:** the project's steps, each with its day and, if need be, its own person in charge; checked on the
-  page (`ProjectMilestoneService`), 30 at most. Moving a day lets it be recalled again.
-- **Validation** (`ProjectValidationService`): a recap and the day answers are awaited, posted by the bot in the
-  project's post with the admin role mentioned and three buttons (D'accord, Pas d'accord, Sans avis). Each admin
-  answers there or on the page (a comment only on the page) and may change it while it is open; one is open at a
-  time. Nothing is counted: the project's lead (any admin when it has none) closes it with the conclusion the bot
-  posts; its day is a marker, never a close. **À valider** lists the open projects the caller has not answered, and
-  the dashboard counts them (`projects_to_answer`, the **Projets** badge).
+  page (`ProjectMilestoneService`), 30 at most. Moving a day lets it be recalled again. The deadline given at creation
+  becomes the milestone « Échéance »; the card's deadline is the last milestone's day. Finishing a project checks the
+  milestones still open.
+- **News and hold** (`ProjectProgressService`): « Informer » posts a piece of news in the project's post under the
+  admin's name (no mention) and keeps it in the project's log, so that the log tells the story without the post's
+  discussion. « Mettre en attente » sets the status « En attente » (`paused`) with what it waits for (required,
+  shown on the card, listed by **En attente**), « Reprendre » puts it back under way with an optional message; the
+  bot writes both in the post. Its status does not change in the form while it is on hold.
+- **Requests for the admins' opinion** (`ProjectValidationService`): a recap, a consultation or a validation (a piece
+  of news is « Informer »'s). It has a day and is posted in the
+  project's post with the admin role mentioned and four buttons (D'accord, Suggestion, Objection, Sans avis); each
+  admin answers there or on the page (a comment only on the page) and may change it while it is open; an objection
+  needs its reason, which the bot posts. One is open at a time. The project's lead
+  (any admin when it has none) closes a consultation with the conclusion the bot posts. A validation is counted with
+  the admins' votes' rules frozen when asked (job `close_project_validations`, the day after its day, or once every
+  admin answered if so set; its lead may close it before); its conclusion is optional and may be written later, and
+  the latest adopted is the project's « Cadre validé ». Ending a project closes its open request with it, uncounted,
+  and nothing is closed or concluded on an ended project. **À valider** lists the open projects the caller has not
+  answered, and the dashboard counts them (`projects_to_answer`, the **Projets** badge).
 - **Reminders** (`ProjectReminderService`, job `remind_projects`): in the project's post, once a day at the hour set in
   **Paramètres › Projets des admins** (setting `project_reminder_hour`, 10 by default; the job runs hourly and acts at
   that hour only). They mention the milestone's person in charge, else the project's, else the admins interested, else

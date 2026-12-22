@@ -90,11 +90,27 @@ def decision_outcome(votes: list[DecisionVote], majority: str) -> str:
         ``DECISION_ADOPTED``, ``DECISION_REJECTED`` or ``DECISION_NO_QUORUM``.
     """
     counts = Counter(vote.choice for vote in votes)
-    cast = counts[DECISION_FOR] + counts[DECISION_AGAINST]
+    return count_outcome(counts[DECISION_FOR], counts[DECISION_AGAINST], majority)
+
+
+def count_outcome(pour: int, against: int, majority: str) -> str:
+    """What votes for and against lead to; abstentions never count.
+
+    Shared by the decisions and the validations of the admins' projects.
+
+    Args:
+        pour: Votes for.
+        against: Votes against.
+        majority: What adopts it, one of ``DECISION_MAJORITIES``.
+
+    Returns:
+        ``DECISION_ADOPTED``, ``DECISION_REJECTED``, or ``DECISION_NO_QUORUM`` under
+        ``DECISION_MIN_VOTES`` votes for and against.
+    """
+    cast = pour + against
     if cast < DECISION_MIN_VOTES:
         return DECISION_NO_QUORUM
-    adopted = _ADOPTS[majority](counts[DECISION_FOR], cast)
-    return DECISION_ADOPTED if adopted else DECISION_REJECTED
+    return DECISION_ADOPTED if _ADOPTS[majority](pour, cast) else DECISION_REJECTED
 
 
 def _clean(value: str | None, field: str, max_length: int) -> str:

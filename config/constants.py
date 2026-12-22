@@ -607,7 +607,9 @@ PROJECT_KIND_MAX_LENGTH = 20  # A forum tag's name takes 20 characters.
 # Each type and each status is a tag of the forum, which offers 20 at most.
 PROJECT_IDLE_DAYS_DEFAULT = 21
 PROJECT_IDLE_DAYS_MAX = 365
-# A project's milestones: each has a day, and its own person in charge if any.
+# A project's milestones: each has a day, and its own person in charge if any. The deadline given
+# when a project is made becomes its milestone « Échéance ».
+PROJECT_DEADLINE_TITLE = "Échéance"
 PROJECT_MILESTONES_MAX = 30
 PROJECT_MILESTONE_TITLE_MAX_LENGTH = 100
 # How many days before its day a milestone is recalled (then once the day after it passes).
@@ -616,20 +618,37 @@ PROJECT_MILESTONE_SOON_DAYS = 2
 PROJECT_REMINDER_HOUR_DEFAULT = 10
 # How many of a post's last messages the idle check reads.
 PROJECT_IDLE_READ_LIMIT = 50
-# A validation: a recap the admins answer, one open at a time per project, closed by its lead.
+# A request for the admins' opinion: a recap, one open at a time per project; a consultation and
+# a validation take the four answers below.
 PROJECT_RECAP_MAX_LENGTH = 1500
 PROJECT_COMMENT_MAX_LENGTH = 500
 PROJECT_CONCLUSION_MAX_LENGTH = 500
+PROJECT_REQUEST_CONSULTATION = "consultation"
+PROJECT_REQUEST_VALIDATION = "validation"
+PROJECT_REQUEST_LABELS = {
+    PROJECT_REQUEST_CONSULTATION: "Consultation",
+    PROJECT_REQUEST_VALIDATION: "Validation",
+}
+PROJECT_REQUEST_KINDS = tuple(PROJECT_REQUEST_LABELS)
 PROJECT_AGREE = "agree"
-PROJECT_DISAGREE = "disagree"
+# Not blocking: a remark, the comment usually saying it.
+PROJECT_SUGGESTION = "suggestion"
+# « Let's talk about it in the post »: its reason is required, and posted there.
+PROJECT_OBJECTION = "objection"
 PROJECT_NO_OPINION = "no_opinion"
 PROJECT_ANSWER_LABELS = {
     PROJECT_AGREE: "D'accord",
-    PROJECT_DISAGREE: "Pas d'accord",
+    PROJECT_SUGGESTION: "Suggestion",
+    PROJECT_OBJECTION: "Objection",
     PROJECT_NO_OPINION: "Sans avis",
 }
 PROJECT_ANSWERS = tuple(PROJECT_ANSWER_LABELS)
-# Where a project stands: the first three are open, the last two closed.
+# A validation is counted with the admins' decisions' rules (``DECISION_*``): D'accord and
+# Suggestion are for, Objection against, Sans avis not counted. Its outcome is a decision's.
+PROJECT_FOR = (PROJECT_AGREE, PROJECT_SUGGESTION)
+PROJECT_AGAINST = (PROJECT_OBJECTION,)
+# Where a project stands: the first three are open, the last two closed. « En attente » (paused)
+# is set with its reason by « Mettre en attente », and left by « Reprendre »: no reminder meanwhile.
 PROJECT_IDEA = "idea"
 PROJECT_ACTIVE = "active"
 PROJECT_PAUSED = "paused"
@@ -638,7 +657,7 @@ PROJECT_DROPPED = "dropped"
 PROJECT_STATUS_LABELS = {
     PROJECT_IDEA: "Idée",
     PROJECT_ACTIVE: "En cours",
-    PROJECT_PAUSED: "En pause",
+    PROJECT_PAUSED: "En attente",
     PROJECT_DONE: "Terminé",
     PROJECT_DROPPED: "Abandonné",
 }
@@ -652,19 +671,22 @@ PROJECT_VIEW_MINE = "mine"
 PROJECT_VIEW_CLOSED = "closed"
 # The open validations the admin looking has not answered.
 PROJECT_VIEW_TO_ANSWER = "to_answer"
+# The open projects on hold (« En attente »).
+PROJECT_VIEW_WAITING = "waiting"
 PROJECT_VIEWS = (
     PROJECT_VIEW_OPEN,
     PROJECT_VIEW_MINE,
     PROJECT_VIEW_TO_ANSWER,
+    PROJECT_VIEW_WAITING,
     PROJECT_VIEW_CLOSED,
 )
+# « Informer »: a piece of news posted in a project's post and kept in its log.
+PROJECT_INFO_MAX_LENGTH = 1500
 # A project's log.
 PROJECT_LOG_CREATED = "created"
 PROJECT_LOG_IMPORTED = "imported"
 PROJECT_LOG_EDITED = "edited"
 PROJECT_LOG_KIND_SET = "kind_set"
-PROJECT_LOG_DUE_SET = "due_set"
-PROJECT_LOG_DUE_REMOVED = "due_removed"
 PROJECT_LOG_IDLE_SET = "idle_set"
 PROJECT_LOG_LEAD_SET = "lead_set"
 PROJECT_LOG_LEAD_REMOVED = "lead_removed"
@@ -687,14 +709,18 @@ PROJECT_LOG_REMINDED_VALIDATION = "reminded_validation"
 PROJECT_LOG_VALIDATION_ASKED = "validation_asked"
 PROJECT_LOG_VALIDATION_ANSWERED = "validation_answered"
 PROJECT_LOG_VALIDATION_CLOSED = "validation_closed"
+PROJECT_LOG_VALIDATION_COUNTED = "validation_counted"
+PROJECT_LOG_VALIDATION_CONCLUDED = "validation_concluded"
 PROJECT_LOG_TASK_ADDED = "task_added"
+# Put on hold (its reason), resumed (its message, if any), informed (the news).
+PROJECT_LOG_ON_HOLD = "on_hold"
+PROJECT_LOG_RESUMED = "resumed"
+PROJECT_LOG_INFORMED = "informed"
 PROJECT_ACTIONS = (
     PROJECT_LOG_CREATED,
     PROJECT_LOG_IMPORTED,
     PROJECT_LOG_EDITED,
     PROJECT_LOG_KIND_SET,
-    PROJECT_LOG_DUE_SET,
-    PROJECT_LOG_DUE_REMOVED,
     PROJECT_LOG_IDLE_SET,
     PROJECT_LOG_LEAD_SET,
     PROJECT_LOG_LEAD_REMOVED,
@@ -716,7 +742,12 @@ PROJECT_ACTIONS = (
     PROJECT_LOG_VALIDATION_ASKED,
     PROJECT_LOG_VALIDATION_ANSWERED,
     PROJECT_LOG_VALIDATION_CLOSED,
+    PROJECT_LOG_VALIDATION_COUNTED,
+    PROJECT_LOG_VALIDATION_CONCLUDED,
     PROJECT_LOG_TASK_ADDED,
+    PROJECT_LOG_ON_HOLD,
+    PROJECT_LOG_RESUMED,
+    PROJECT_LOG_INFORMED,
 )
 # Posted in the members' channel when a campaign's letters are delivered.
 GRATITUDE_DELIVERED_TEMPLATE = (

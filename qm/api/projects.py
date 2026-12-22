@@ -17,10 +17,16 @@ from core.models import (
     Todo,
 )
 from core.repositories.project import ProjectFilters
-from core.services.project import ProjectDraft, ProjectService, post_url
+from core.services.project import ProjectDraft, ProjectService, deadline, post_url
 from core.services.project_milestone import MilestoneDraft, ProjectMilestoneService
+from core.services.project_progress import ProjectProgressService
 from core.services.project_stats import ProjectStatsService
-from core.services.project_validation import ProjectValidationService, ValidationAnswer
+from core.services.project_validation import (
+    ProjectValidationService,
+    RequestDraft,
+    ValidationAnswer,
+    validated_frame,
+)
 from core.services.todo import todo_status
 from qm.api.auth import api_admin_required, not_while_viewing_as
 from qm.api.pagination import paginated_response, parse_pagination_args
@@ -43,6 +49,7 @@ projects_bp = Blueprint("api_projects", __name__)
 
 project_service = ProjectService()
 milestone_service = ProjectMilestoneService()
+progress_service = ProjectProgressService()
 validation_service = ProjectValidationService()
 stats_service = ProjectStatsService()
 
@@ -64,13 +71,17 @@ def _milestone_json(milestone: ProjectMilestone) -> dict:
 def _validation_json(validation: ProjectValidation) -> dict:
     return {
         "id": validation.id,
+        "kind": validation.kind,
         "recap": validation.recap,
-        "due_on": validation.due_on.isoformat(),
+        "due_on": validation.due_on.isoformat() if validation.due_on else None,
         "asked_by": person_json(validation.asked_by),
         "created_at": validation.created_at.isoformat(),
         "closed_at": validation.closed_at.isoformat() if validation.closed_at else None,
         "closed_by": person_json(validation.closed_by),
         "conclusion": validation.conclusion,
+        "majority": validation.majority,
+        "closes_early": validation.closes_early,
+        "outcome": validation.outcome,
         "answers": [
             {
                 "user": person_json(answer.user),
@@ -111,10 +122,12 @@ def project_json(project: Project) -> dict:
         project: The project.
 
     Returns:
-        What it is, its people, dates, milestones (by day), validations and tasks (the oldest
-        first), its post's link and when someone last wrote there, and its log (the oldest
-        first).
+        What it is, its people, dates (its deadline: its last milestone's day), what it waits
+        for while on hold, its milestones (by day), requests and tasks (the oldest first), its
+        « Cadre validé » (the latest validation adopted), its post's link and when someone last
+        wrote there, and its log (the oldest first).
     """
+    frame, due_on = validated_frame(project), deadline(project)
     return {
         "id": project.id,
         "title": project.title,
@@ -122,7 +135,7 @@ def project_json(project: Project) -> dict:
         "status": project.status,
         "lead": person_json(project.lead),
         "interested": [person_json(each.user) for each in project.interests],
-        "due_on": project.due_on.isoformat() if project.due_on else None,
+        "due_on": due_on.isoformat() if due_on else None,
         "idle_days": project.idle_days,
         "opening": project.opening,
         "end_note": project.end_note,
@@ -133,11 +146,18 @@ def project_json(project: Project) -> dict:
         "last_message_at": project.last_message_at.isoformat()
         if project.last_message_at
         else None,
+        "waiting_for": project.waiting_for,
         "milestones": [_milestone_json(milestone) for milestone in project.milestones],
         "validations": [_validation_json(validation) for validation in project.validations],
+        "frame_id": frame.id if frame else None,
         "tasks": [_task_json(todo) for todo in project.tasks],
         "log": [_log_json(entry) for entry in project.logs],
     }
+
+
+def _note() -> str | None:
+    """The ``note`` of a body that may be missing."""
+    return load_json_body(project_end_schema, optional=True)["note"]
 
 
 @projects_bp.route("/projects/", methods=["GET"])
@@ -145,9 +165,8 @@ def project_json(project: Project) -> dict:
 def list_projects():
     """List the projects of a view.
 
-    Query parameters: ``view`` (``open`` by default, ``mine``, ``to_answer``, ``closed``),
-    ``kind`` (a type's
-    id), ``search``, ``page``, ``per_page``.
+    Query parameters: ``view`` (``open`` by default, ``mine``, ``to_answer``, ``waiting``,
+    ``closed``), ``kind`` (a type's id), ``search``, ``page``, ``per_page``.
 
     Returns:
         JSON pagination envelope of projects.
@@ -239,7 +258,7 @@ def get_project(project_id):
 @api_admin_required
 @not_while_viewing_as
 def update_project(project_id):
-    """Change an open project: title, type, deadline, idle period, lead or open status.
+    """Change an open project: title, type, idle period, lead, idea or under way.
 
     Args:
         project_id: The project.
@@ -263,8 +282,7 @@ def finish_project(project_id):
     Returns:
         The project.
     """
-    note = load_json_body(project_end_schema, optional=True)["note"]
-    return jsonify(project_json(project_service.finish(project_id, g.api_user.id, note)))
+    return jsonify(project_json(project_service.finish(project_id, g.api_user.id, _note())))
 
 
 @projects_bp.route("/projects/<int:project_id>/drop/", methods=["POST"])
@@ -279,8 +297,7 @@ def drop_project(project_id):
     Returns:
         The project.
     """
-    note = load_json_body(project_end_schema, optional=True)["note"]
-    return jsonify(project_json(project_service.drop(project_id, g.api_user.id, note)))
+    return jsonify(project_json(project_service.drop(project_id, g.api_user.id, _note())))
 
 
 @projects_bp.route("/projects/<int:project_id>/reopen/", methods=["POST"])
@@ -428,7 +445,7 @@ def remove_project_milestone(project_id, milestone_id):
 @api_admin_required
 @not_while_viewing_as
 def ask_project_validation(project_id):
-    """Ask the admins to answer a recap of an open project; the bot posts it.
+    """Ask the admins' opinion on an open project, or share a piece of news; the bot posts it.
 
     Args:
         project_id: The project.
@@ -437,7 +454,8 @@ def ask_project_validation(project_id):
         The project, 201.
     """
     body = load_json_body(project_validation_schema)
-    project = validation_service.ask(project_id, g.api_user.id, body["recap"], body["due_on"])
+    draft = RequestDraft(kind=body["kind"], recap=body["recap"], due_on=body["due_on"])
+    project = validation_service.ask(project_id, g.api_user.id, draft)
     return jsonify(project_json(project)), 201
 
 
@@ -478,7 +496,8 @@ def answer_project_validation(project_id, validation_id):
 @api_admin_required
 @not_while_viewing_as
 def close_project_validation(project_id, validation_id):
-    """Close a validation with its conclusion (the project's lead, or any admin without one).
+    """Close a request (the project's lead, or any admin without one): a consultation with its
+    conclusion, a validation counted now, its conclusion optional.
 
     Args:
         project_id: The project.
@@ -491,3 +510,70 @@ def close_project_validation(project_id, validation_id):
     conclusion = load_json_body(project_conclusion_schema)["conclusion"]
     project = validation_service.close(validation_id, g.api_user.id, conclusion)
     return jsonify(project_json(project))
+
+
+@projects_bp.route(
+    "/projects/<int:project_id>/validations/<int:validation_id>/conclusion/", methods=["PUT"]
+)
+@api_admin_required
+@not_while_viewing_as
+def conclude_project_validation(project_id, validation_id):
+    """Write the conclusion of a validation closed without one; the bot posts it.
+
+    Args:
+        project_id: The project.
+        validation_id: The validation.
+
+    Returns:
+        The project.
+    """
+    _validation_of(project_id, validation_id)
+    conclusion = load_json_body(project_conclusion_schema)["conclusion"]
+    project = validation_service.conclude(validation_id, g.api_user.id, conclusion)
+    return jsonify(project_json(project))
+
+
+@projects_bp.route("/projects/<int:project_id>/hold/", methods=["POST"])
+@api_admin_required
+@not_while_viewing_as
+def put_project_on_hold(project_id):
+    """Put an open project « En attente », saying what it waits for; the bot posts it.
+
+    Args:
+        project_id: The project.
+
+    Returns:
+        The project.
+    """
+    project = progress_service.put_on_hold(project_id, g.api_user.id, _note())
+    return jsonify(project_json(project))
+
+
+@projects_bp.route("/projects/<int:project_id>/resume/", methods=["POST"])
+@api_admin_required
+@not_while_viewing_as
+def resume_project(project_id):
+    """Put a project on hold back under way, with a message if any; the bot posts it.
+
+    Args:
+        project_id: The project.
+
+    Returns:
+        The project.
+    """
+    return jsonify(project_json(progress_service.resume(project_id, g.api_user.id, _note())))
+
+
+@projects_bp.route("/projects/<int:project_id>/inform/", methods=["POST"])
+@api_admin_required
+@not_while_viewing_as
+def inform_project(project_id):
+    """Share a piece of news of an open project: the bot posts it, its log keeps it.
+
+    Args:
+        project_id: The project.
+
+    Returns:
+        The project.
+    """
+    return jsonify(project_json(progress_service.inform(project_id, g.api_user.id, _note())))

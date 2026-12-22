@@ -1,4 +1,5 @@
-"""The validations of the admins' projects: a recap each admin answers, and their answers
+"""The requests for the admins' opinion on their projects (pour info, consultation, validation),
+and their answers
 
 Revision ID: c5e7a9b2d4f6
 Revises: b4d6f8a1c3e5
@@ -30,8 +31,9 @@ def upgrade():
             sa.ForeignKey("project.id", ondelete="CASCADE"),
             nullable=False,
         ),
+        sa.Column("kind", sa.String(16), nullable=False, server_default="validation"),
         sa.Column("recap", sa.Text(), nullable=False),
-        sa.Column("due_on", sa.Date(), nullable=False),
+        sa.Column("due_on", sa.Date(), nullable=True),
         _user("asked_by_id"),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("closed_at", sa.DateTime(timezone=True), nullable=True),
@@ -39,6 +41,9 @@ def upgrade():
         sa.Column("conclusion", sa.Text(), nullable=True),
         sa.Column("message_id", sa.String(), nullable=True),
         sa.Column("reminded", sa.Boolean(), nullable=False, server_default=sa.false()),
+        sa.Column("majority", sa.String(16), nullable=True),
+        sa.Column("closes_early", sa.Boolean(), nullable=False, server_default=sa.false()),
+        sa.Column("outcome", sa.String(16), nullable=True),
     )
     op.create_index("ix_project_validation_project_id", "project_validation", ["project_id"])
     op.create_table(

@@ -84,9 +84,11 @@ field as it reads the option of that name (`DiscordCommandService.FORM_COMMANDS`
 
 `/projet` goes to `ProjectInteractionService` (`core/services/project_interaction.py`): in a post of the projects'
 forum it opens a form to bring that post in (`projet:import:<post id>`), anywhere else a form for a new project
-(`projet:new:0`); the type is a select menu, « Je le porte » a checkbox. The buttons of a validation's message
-(`projet:answer-<agree|disagree|no_opinion>:<validation id>`) record the admin's answer, keeping a comment given on
-the page, and redraw the message with the tally; a closed validation or ended project says so, to them alone.
+(`projet:new:0`); the type is a select menu, « Je le porte » a checkbox. The buttons of a request's message
+(`projet:answer-<agree|suggestion|objection|no_opinion>:<validation id>`) record the admin's answer, keeping a comment
+given on the page, and redraw the message with the tally; a closed request or ended project says so, to them alone.
+« Objection » first opens a form for its reason (`projet:objection:<validation id>`), which the bot then posts in the
+project's post.
 
 `/decision` and the buttons of its message go to `DecisionInteractionService`
 (`core/services/decision_interaction.py`) in the same way, with `decision:<action>:<decision id>`. Closing or
