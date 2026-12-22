@@ -9,6 +9,7 @@ import { RouterLink, useRoute } from "vue-router";
 
 import { apiGet, apiSend, ApiError } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import PageTour from "@shared/components/PageTour.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 import ViewSwitch from "@shared/components/ViewSwitch.vue";
 import { useAction } from "@shared/composables/useAction";
@@ -20,6 +21,7 @@ import { type ActionStatus, useDeletion } from "../../admin/lists";
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import DeleteButton from "../../components/admin/DeleteButton.vue";
+import { RULES_TOUR } from "../../tours";
 import { RULE_LIMITS, RULES, rulesDocumentOf, type RuleArticle } from "../../rules";
 
 const route = useRoute();
@@ -112,20 +114,22 @@ async function publish(): Promise<void> {
 </script>
 
 <template>
+  <PageTour :steps="RULES_TOUR" :ready="!!draft.data.value" />
   <AdminPageHeader title="Règlement" icon="ph-book-open-text">
-    <RouterLink :to="RULES[document].path" class="btn btn-sm gap-1">
+    <RouterLink :to="RULES[document].path" data-tour="rules-public" class="btn btn-sm gap-1">
       <i class="ph ph-eye" aria-hidden="true"></i> Voir la page publique
     </RouterLink>
     <RouterLink
       v-if="articles.length < RULE_LIMITS.articles"
       :to="`${RULES[document].admin}new`"
+      data-tour="rules-new"
       class="btn btn-primary btn-sm gap-1"
     >
       <i class="ph ph-plus" aria-hidden="true"></i> Nouvel article
     </RouterLink>
   </AdminPageHeader>
 
-  <ViewSwitch :model-value="document" label="Règlements" :items="documents" class="mb-4" />
+  <ViewSwitch data-tour="rules-documents" :model-value="document" label="Règlements" :items="documents" class="mb-4" />
 
   <p class="mb-3">
     Les articles s'écrivent ici en brouillon : la page publique et le salon Discord du règlement ne changent qu'à
@@ -141,7 +145,7 @@ async function publish(): Promise<void> {
     failed="Impossible de charger le règlement."
   />
   <template v-if="draft.data.value">
-    <section class="card bg-base-100 mb-4" aria-labelledby="rules-publish-heading">
+    <section data-tour="rules-publish" class="card bg-base-100 mb-4" aria-labelledby="rules-publish-heading">
       <div class="card-body p-4 flex-row flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="rules-publish-heading" class="font-bold">
@@ -169,7 +173,7 @@ async function publish(): Promise<void> {
       </div>
     </section>
 
-    <div class="card bg-base-100 overflow-x-auto">
+    <div data-tour="rules-articles" class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra">
         <thead>
           <tr>

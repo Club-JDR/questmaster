@@ -25,3 +25,5 @@ Votre profil rassemble :
 - **Entourage** : les membres avec qui vous jouez le plus.
 
 Seuls les membres connectés voient les profils. Sur le vôtre, vous modifiez aussi vos informations (tranche d'âge, genre, expérience du jeu de rôle), chacune facultative sauf l'âge. Le classement des badges est dans le menu Informations.
+
+**Les visites guidées** : sur votre profil, le bouton **Visite guidée** fait le tour de la section ouverte. Les envies de jeu, les remerciements, vos recherches et vos annonces par défaut ont chacune la leur.

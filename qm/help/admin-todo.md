@@ -31,3 +31,5 @@ related:
 **Rappels**, vers 10 h : deux jours avant la date limite, puis le lendemain si elle est passée ; sans date, après 7 jours sans changement. Le message remonte en bas du salon et mentionne la personne qui a la tâche, sinon le rôle admin.
 
 Ne supprimez pas un message de tâche sur Discord : terminez la tâche. Les tâches terminées sont gardées 12 mois.
+
+**La visite guidée** : le bouton **Visite guidée**, en haut de **À faire**, fait le tour de la page et d'une tâche.

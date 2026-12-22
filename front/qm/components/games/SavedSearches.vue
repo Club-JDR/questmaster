@@ -122,7 +122,7 @@ async function remove(id: string, label: string): Promise<void> {
     <button type="button" class="btn btn-xs btn-ghost" @click="editSearch(null)">Annuler</button>
   </div>
   <p role="status" class="text-sm text-success-accent empty:hidden">{{ done }}</p>
-  <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Mes recherches enregistrées">
+  <div data-tour="search-saved" class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Mes recherches enregistrées">
     <span class="text-xs font-bold text-base-content/70">Mes recherches</span>
     <!-- Apart, not a `join`: joined, the two would overlap (WCAG 2.5.8, 24 px targets). -->
     <span v-for="item in saved.items" :key="item.id" class="inline-flex items-center gap-0.5">

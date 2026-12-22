@@ -40,7 +40,10 @@ A badge counts what waits for the user in a section (`waiting` in `sections.json
 to act on, never a mere figure. The header's **Admin** shows the total of its sections, a folded group
 the total of its own. The counts load once per page load for whoever sees the admin menu, again on each
 admin page and when the menu opens; each count is null for a section the user may not open.
-A section is a path, highlighted on its own pages and below them. The capability column is what
+Every page of a section has an **Aide** button, beside **Visite guidée** on a page with a tour (`PageTour`, given it
+by the admin shell: `front/shared/pageHelp.ts`), else in its title row (`AdminPageHeader`), leading to the section's article of
+the admins' guide (`help` in `sections.json`, `dashboardHelp` for `/admin/`; `tests/test_admin_sections.py` checks each
+is an admin article of `qm/help/`). A section is a path, highlighted on its own pages and below them. The capability column is what
 unlocks a section for a delegated user (— = admins only).
 
 | Group | Section | Route | Capability | What it does |

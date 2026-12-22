@@ -20,3 +20,5 @@ related:
 **Modifier ou retirer** corrige le type ou le nombre d'une catégorie, ou arrête de la suivre (elle reste sur Discord).
 
 **Paramètres des catégories**, en bas de page : le seuil de remplissage et le modèle de nom de chaque type (avec `{n}` pour le numéro). Chaque jour, QuestMaster recompte et crée une catégorie quand toutes celles d'un type ont atteint le seuil.
+
+**La visite guidée** : le bouton **Visite guidée**, en haut de la page, en fait le tour, des catégories suivies à leur création automatique.

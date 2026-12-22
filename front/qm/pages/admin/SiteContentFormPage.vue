@@ -11,6 +11,7 @@ import { useRoute, useRouter } from "vue-router";
 
 import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import PageTour from "@shared/components/PageTour.vue";
 import SkeletonField from "@shared/components/SkeletonField.vue";
 import { frontConfig } from "@shared/config";
 import { useAction } from "@shared/composables/useAction";
@@ -48,6 +49,7 @@ import PostAnnouncement from "../../components/admin/PostAnnouncement.vue";
 import PostTemplateStart from "../../components/admin/PostTemplateStart.vue";
 import MarkdownEditor from "../../components/forms/MarkdownEditor.vue";
 import { flashOnNextPage } from "../../flash";
+import { SITE_CONTENT_TOUR } from "../../tours";
 import { useUnsavedGuard } from "../../unsaved";
 
 const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
@@ -245,8 +247,9 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
+  <PageTour :steps="SITE_CONTENT_TOUR" :ready="!!page.data.value" />
   <AdminPageHeader :title="title" :icon="isPost ? 'ph-newspaper' : 'ph-file-text'" />
-  <div class="flex flex-wrap gap-2 mb-4">
+  <div data-tour="site-content-links" class="flex flex-wrap gap-2 mb-4">
     <RouterLink :to="list" class="btn btn-ghost btn-sm gap-1">
       <i class="ph ph-arrow-left" aria-hidden="true"></i> {{ isPost ? "Toutes les actualités" : "Toutes les pages" }}
     </RouterLink>
@@ -331,9 +334,9 @@ async function submit(): Promise<void> {
         >Ce contenu est en ligne : seules les personnes ayant le droit « Publier le contenu du site » peuvent le modifier.</span
       >
     </div>
-    <PostTemplateStart v-if="isPost && contentId === null" @filled="fillWith" />
+    <PostTemplateStart v-if="isPost && contentId === null" data-tour="site-content-template" @filled="fillWith" />
     <form id="content-form" class="grid gap-4 xl:grid-cols-3" @submit.prevent="submit">
-      <div class="card bg-base-100 xl:col-span-2">
+      <div data-tour="site-content-text" class="card bg-base-100 xl:col-span-2">
         <div class="card-body space-y-3">
           <div class="flex flex-col gap-1">
             <label for="title" :class="LABEL"
@@ -379,7 +382,7 @@ async function submit(): Promise<void> {
       </div>
 
       <div class="flex flex-col gap-4">
-        <div class="card bg-base-100">
+        <div data-tour="site-content-publication" class="card bg-base-100">
           <div class="card-body space-y-3">
             <h2 class="card-title text-lg">Publication</h2>
             <div class="flex flex-col gap-1">
@@ -455,12 +458,12 @@ async function submit(): Promise<void> {
             </template>
             <div class="flex justify-end gap-2 pt-2">
               <RouterLink :to="list" class="btn btn-ghost">Annuler</RouterLink>
-              <button type="submit" class="btn btn-primary" :disabled="busy || locked">Enregistrer</button>
+              <button data-tour="site-content-save" type="submit" class="btn btn-primary" :disabled="busy || locked">Enregistrer</button>
             </div>
           </div>
         </div>
 
-        <div class="card bg-base-100">
+        <div data-tour="site-content-seo" class="card bg-base-100">
           <div class="card-body space-y-3">
             <h2 class="card-title text-lg">Référencement</h2>
             <div class="flex flex-col gap-1">
@@ -514,14 +517,14 @@ async function submit(): Promise<void> {
               <span class="text-sm">Demander aux moteurs de recherche de ne pas indexer</span>
             </label>
 
-            <section aria-labelledby="serp-heading" class="rounded-box border border-base-300 p-3 bg-white text-[#202124]">
+            <section data-tour="site-content-serp" aria-labelledby="serp-heading" class="rounded-box border border-base-300 p-3 bg-white text-[#202124]">
               <h3 id="serp-heading" class="text-xs font-semibold text-[#4d5156] mb-1">Aperçu dans Google</h3>
               <p class="text-xs text-[#4d5156] truncate">{{ serp.url }}</p>
               <p class="text-lg leading-snug text-[#1a0dab] line-clamp-1">{{ serp.title }}</p>
               <p class="text-sm text-[#4d5156] line-clamp-2">{{ serp.description }}</p>
             </section>
 
-            <section aria-labelledby="seo-analysis-heading">
+            <section data-tour="site-content-analysis" aria-labelledby="seo-analysis-heading">
               <h3 id="seo-analysis-heading" class="font-semibold mb-1">Analyse SEO en direct</h3>
               <p aria-live="polite" class="badge gap-1" :class="level.badge">
                 <i class="ph" :class="level.icon" aria-hidden="true"></i> Score SEO : {{ score }}/100 ({{

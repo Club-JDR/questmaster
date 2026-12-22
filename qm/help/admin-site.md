@@ -26,3 +26,5 @@ related:
 **Changer l'adresse** d'un contenu publié crée une redirection ; les autres se gèrent dans `/admin/site/redirects/`.
 
 **Médiathèque** (`/admin/media/`) : images et PDF, décrits pour l'accessibilité. Un fichier utilisé ne peut pas être supprimé.
+
+**Les visites guidées** : le bouton **Visite guidée** fait le tour de l'accueil, des pages, des actualités et du formulaire d'une page ou d'une actualité.

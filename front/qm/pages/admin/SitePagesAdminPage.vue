@@ -9,6 +9,7 @@ import { computed, ref, watch } from "vue";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import PageTour from "@shared/components/PageTour.vue";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
 import { fromNaiveUtc, toParisInput } from "@shared/format";
@@ -24,6 +25,7 @@ import AdminPager from "../../components/admin/AdminPager.vue";
 import AdminSearchBar from "../../components/admin/AdminSearchBar.vue";
 import DeleteButton from "../../components/admin/DeleteButton.vue";
 import SeoBadge from "../../components/admin/SeoBadge.vue";
+import { SITE_PAGES_TOUR } from "../../tours";
 
 const { session } = useSession();
 const canPublish = computed(() => canOpen(session.user as Schemas["User"] | null, "site.publish"));
@@ -66,19 +68,20 @@ function updated(row: SitePage): string {
 </script>
 
 <template>
+  <PageTour :steps="SITE_PAGES_TOUR" :ready="!!pages.data.value" />
   <AdminPageHeader title="Pages du site" icon="ph-file-text">
-    <RouterLink to="/admin/site/redirects/" class="btn btn-ghost btn-sm gap-1">
+    <RouterLink data-tour="site-pages-redirects" to="/admin/site/redirects/" class="btn btn-ghost btn-sm gap-1">
       <i class="ph ph-arrow-bend-up-right" aria-hidden="true"></i> Redirections
     </RouterLink>
-    <RouterLink to="/admin/site/pages/new" class="btn btn-primary btn-sm gap-1">
+    <RouterLink data-tour="site-pages-new" to="/admin/site/pages/new" class="btn btn-primary btn-sm gap-1">
       <i class="ph ph-plus" aria-hidden="true"></i> Nouvelle page
     </RouterLink>
   </AdminPageHeader>
-  <AdminSearchBar placeholder="Titre, slug… ou statut:brouillon menu:oui seo:<50" :schema="SCHEMA" :quick="QUICK" />
+  <AdminSearchBar data-tour="site-pages-search" placeholder="Titre, slug… ou statut:brouillon menu:oui seo:<50" :schema="SCHEMA" :quick="QUICK" />
   <AdminActionStatus :status="outcome" />
   <LoadStatus :state="pages.state.value" :retry="pages.load" :skeleton="pages.data.value ? undefined : 'table'" loading="Chargement des pages…" failed="Impossible de charger les pages." />
   <template v-if="pages.data.value">
-    <div class="card bg-base-100 overflow-x-auto">
+    <div data-tour="site-pages-list" class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra">
         <thead>
           <tr>

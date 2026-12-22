@@ -77,6 +77,7 @@ const PAGE_WORDS: Record<string, string> = {
   "/vtts/": "foundry roll20 plateformes",
   "/aide/": "faq questions guide mode emploi",
   "/aide/commandes-discord/": "bot slash aide",
+  "/aide/visites/": "visite guidée tutoriel découvrir prise en main",
 };
 
 interface Page {

@@ -22,3 +22,5 @@ related:
 **Demander une nouvelle acceptation**, la case de **Publier**, est pour un vrai changement de règle, pas pour une coquille : chaque membre devra accepter de nouveau avant sa prochaine inscription, chaque MJ avant de publier une annonce. Sans la case, l'acceptation précédente vaut pour la nouvelle version.
 
 **Accepter :** un membre accepte le règlement du Club avant de s'inscrire à une partie, un·e MJ celui des MJ avant d'ouvrir ou de publier une annonce, sur QuestMaster ou avec le bouton du salon. Un·e MJ ou un·e admin peut toujours inscrire un·e joueur·euse qui n'a pas accepté.
+
+**Les visites guidées** : le bouton **Visite guidée** fait le tour du brouillon et de sa publication, et du formulaire d'un article.

@@ -177,6 +177,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Commandes Discord" },
   },
   {
+    path: "/aide/visites/",
+    name: "help-tours",
+    component: () => import("./pages/HelpToursPage.vue"),
+    meta: { title: "Visites guidées" },
+  },
+  {
     path: "/aide/",
     name: "help",
     component: () => import("./pages/HelpPage.vue"),

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * An article of the help centre (`/aide/<slug>/`): public. Its short answer, its detail, the
- * page where it is done, related articles, and « Cette réponse vous a-t-elle aidé ? » (counted
+ * page where it is done and that page's guided tour if it has one, related articles, and « Cette réponse vous a-t-elle aidé ? » (counted
  * without a name, for the admins).
  */
 import { computed, ref, watch } from "vue";
@@ -16,6 +16,7 @@ import { useResource } from "@shared/composables/useResource";
 import StaleToast from "../components/StaleToast.vue";
 import HelpSearchBox from "../components/help/HelpSearchBox.vue";
 import { AUDIENCE_LABELS, GUIDES, guideOf, helpPath, SOURCE_LABELS } from "../help";
+import { tourLink } from "../tourPages";
 
 const route = useRoute();
 const slug = computed(() => String(route.params.slug));
@@ -50,6 +51,9 @@ watch(
   },
   { immediate: true },
 );
+
+/** The address starting the guided tour of the article's page, if it has one. */
+const tour = computed(() => tourLink(page.data.value?.link_path));
 
 const { busy, run } = useAction();
 
@@ -140,13 +144,16 @@ async function answer(helpful: boolean): Promise<void> {
             v-html="page.data.value.body_html"
           ></div>
           <!-- eslint-enable vue/no-v-html -->
-          <p v-if="page.data.value.link_path">
+          <p v-if="page.data.value.link_path" class="flex flex-wrap gap-2">
             <RouterLink
               :to="page.data.value.link_path"
               class="btn btn-primary btn-sm"
             >
               <i class="ph-bold ph-arrow-right" aria-hidden="true"></i>
               {{ page.data.value.source === "rules" ? "Lire dans le règlement" : "Y aller" }}
+            </RouterLink>
+            <RouterLink v-if="tour" :to="tour" class="btn btn-sm">
+              <i class="ph ph-compass" aria-hidden="true"></i> Visite guidée
             </RouterLink>
           </p>
         </div>

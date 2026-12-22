@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError, type Schemas } from "@shared/api/client";
 
 import { adminError, matchesSearch, pageWindow, paginate } from "./lists";
-import { activeSection, canOpen, headerGroups, mayOpenPage, visibleGroups } from "./sections";
+import { activeSection, canOpen, headerGroups, helpOf, mayOpenPage, visibleGroups } from "./sections";
 
 const user = (overrides: Partial<Schemas["User"]> = {}): Schemas["User"] => ({
   id: "1",
@@ -59,6 +59,14 @@ describe("admin sections", () => {
     expect(activeSection("/admin/discord/compose")).toBe("/admin/discord/");
     expect(activeSection("/admin/site/redirects/")).toBe("/admin/site/pages/");
     expect(activeSection("/admin/")).toBeNull();
+  });
+
+  it("leads each page to its section's article of the admins' guide", () => {
+    expect(helpOf("/admin/systems/3/edit")).toBe("/aide/admin-systemes-vtt/");
+    expect(helpOf("/admin/discord/tasks/")).toBe("/aide/admin-file-discord/");
+    expect(helpOf("/admin/site/redirects/")).toBe("/aide/admin-site/");
+    expect(helpOf("/admin/")).toBe("/aide/admin-tableau-de-bord/");
+    expect(helpOf("/admin/inconnue/")).toBeNull();
   });
 });
 

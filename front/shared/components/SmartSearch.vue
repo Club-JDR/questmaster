@@ -393,7 +393,7 @@ const valuesOf = (key: string) => {
   <form role="search" :aria-label="label" class="glass-nav bg-base-100 rounded-box my-3 p-2 space-y-2" @submit.prevent="submit">
     <div class="flex gap-2 items-start">
       <div class="relative grow min-w-0">
-        <div class="input w-full flex items-center gap-2">
+        <div data-tour="search-field" class="input w-full flex items-center gap-2">
           <i class="ph ph-magnifying-glass text-base-content/70" aria-hidden="true"></i>
           <div class="search-editor">
             <div class="search-hl" aria-hidden="true">
@@ -437,6 +437,7 @@ const valuesOf = (key: string) => {
             class="btn btn-ghost btn-xs btn-circle"
             :aria-expanded="helpOpen"
             :aria-controls="helpId"
+            data-tour="search-help"
             aria-label="Aide sur la recherche"
             @click="helpOpen = !helpOpen"
           >
@@ -553,7 +554,7 @@ const valuesOf = (key: string) => {
       </span>
     </div>
 
-    <div v-if="quickGroups.length" class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+    <div data-tour="search-quick" v-if="quickGroups.length" class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
       <div
         v-for="quickGroup in quickGroups"
         :key="quickGroup.label"

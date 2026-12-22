@@ -9,6 +9,7 @@ import { takePendingFlashes } from "../../flash";
 import GratitudeCampaignFormPage from "./GratitudeCampaignFormPage.vue";
 import GratitudeCampaignsAdminPage from "./GratitudeCampaignsAdminPage.vue";
 import GratitudeLettersAdminPage from "./GratitudeLettersAdminPage.vue";
+import { GRATITUDE_LETTERS_TOUR } from "../../tours";
 import { confirmDelete, mountAdmin } from "./testing";
 
 const apiGet = vi.fn();
@@ -224,6 +225,16 @@ describe("the gratitude campaign form", () => {
 
     expect(wrapper.text()).toContain("Campagne introuvable");
     expect(wrapper.find("form").exists()).toBe(false);
+  });
+});
+
+describe("the letters page's guided tour", () => {
+  // The E2E stack holds no campaign (the letters journey makes its own).
+  it("finds every element it points at, on a closed moderated campaign", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/gratitude/3/letters");
+    for (const step of GRATITUDE_LETTERS_TOUR.filter((step) => step.target)) {
+      expect(wrapper.find(`[data-tour="${step.target}"]`).exists(), step.title).toBe(true);
+    }
   });
 });
 

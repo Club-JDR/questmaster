@@ -157,6 +157,28 @@ describe("HelpArticlePage", () => {
     expect(wrapper.findAll("button").some((button) => button.text().includes("Oui"))).toBe(false);
   });
 
+  it("offers the guided tour of a page that has one", async () => {
+    apiGet.mockResolvedValueOnce({
+      ...summary("c", { link_path: "/calendrier/" }),
+      body_html: "",
+      updated_at: "2026-12-20T21:00:00+00:00",
+      related: [],
+    });
+    const { wrapper } = await mountAt("/aide/c/");
+    expect(wrapper.get('a[href="/calendrier/"]').text()).toContain("Y aller");
+    expect(wrapper.find('a[href*="visite=1"]').exists()).toBe(false);
+
+    apiGet.mockResolvedValueOnce({
+      ...summary("t", { link_path: "/admin/", audience: "admin" }),
+      body_html: "",
+      updated_at: "2026-12-20T21:00:00+00:00",
+      related: [],
+    });
+    const tour = await mountAt("/aide/t/");
+    expect(tour.wrapper.get('a[href="/admin/"]').text()).toContain("Y aller");
+    expect(tour.wrapper.get('a[href="/admin/?visite=1"]').text()).toContain("Visite guidée");
+  });
+
   it("keeps the question box on an article, which leads to the answers", async () => {
     const { wrapper, router } = await mountAt("/aide/a/");
     await wrapper.get("#help-question").setValue("absent");

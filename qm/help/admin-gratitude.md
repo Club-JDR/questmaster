@@ -21,3 +21,5 @@ related:
 **Distribuer :** à l'heure prévue, ou plus tôt avec **Distribuer maintenant**. C'est annoncé dans le salon des membres. Une lettre approuvée plus tard arrive tout de suite ; refusée plus tard, elle est reprise.
 
 Un signalement de lettre arrive dans **À faire**.
+
+**Les visites guidées** : le bouton **Visite guidée** fait le tour de la liste des campagnes, du formulaire d'une campagne et de la page de ses lettres.

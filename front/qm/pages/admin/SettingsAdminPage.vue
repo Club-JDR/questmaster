@@ -9,6 +9,7 @@ import { computed, ref, watch } from "vue";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import PageTour from "@shared/components/PageTour.vue";
 import SkeletonField from "@shared/components/SkeletonField.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
@@ -18,6 +19,7 @@ import { SEVERITIES, SEVERITY_LABELS } from "../../admin/infractions";
 import { adminError, type ActionStatus } from "../../admin/lists";
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
+import { SETTINGS_TOUR } from "../../tours";
 import { useUnsavedGuard } from "../../unsaved";
 
 type Settings = Schemas["Settings"];
@@ -139,6 +141,7 @@ async function clearCache(target: string, label: string): Promise<void> {
 </script>
 
 <template>
+  <PageTour :steps="SETTINGS_TOUR" :ready="!!settings.data.value" />
   <AdminPageHeader title="Paramètres" icon="ph-sliders" />
   <AdminActionStatus :status="outcome" />
   <LoadStatus :state="settings.state.value" :retry="settings.load" loading="Chargement des paramètres…" failed="Impossible de charger les paramètres.">
@@ -213,7 +216,7 @@ async function clearCache(target: string, label: string): Promise<void> {
       class="rounded-box border border-base-300 p-4 space-y-4 mb-6"
       @submit.prevent="saveOperational"
     >
-      <h2 class="font-semibold text-base">Affichage</h2>
+      <h2 data-tour="settings-display" class="font-semibold text-base">Affichage</h2>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div class="space-y-3">
           <h3 class="font-semibold text-sm text-base-content/70">Annonces</h3>
@@ -276,7 +279,7 @@ async function clearCache(target: string, label: string): Promise<void> {
 
       <div class="divider"></div>
 
-      <h2 class="font-semibold text-base">Permissions des salons de partie</h2>
+      <h2 data-tour="settings-channels" class="font-semibold text-base">Permissions des salons de partie</h2>
       <p class="text-sm text-base-content/70">
         Un serveur Discord est limité à {{ limits.discord_role_limit }} rôles. Lorsque cette option est activée, les
         nouvelles parties n'utilisent plus de rôle dédié&nbsp;: les joueur·euses reçoivent un accès individuel au salon.
@@ -315,7 +318,7 @@ async function clearCache(target: string, label: string): Promise<void> {
 
       <div class="divider"></div>
 
-      <h2 class="font-semibold text-base">Synchronisation des profils Discord</h2>
+      <h2 data-tour="settings-profiles" class="font-semibold text-base">Synchronisation des profils Discord</h2>
       <p class="text-sm text-base-content/70">
         Le planificateur rafraîchit régulièrement les profils des membres actifs depuis Discord, la moitié pour les MJ et
         joueur·euses des parties en cours : c'est ainsi qu'il repère les départs du serveur. Une valeur trop élevée
@@ -342,7 +345,7 @@ async function clearCache(target: string, label: string): Promise<void> {
 
       <div class="divider"></div>
 
-      <h2 class="font-semibold text-base">Adhésions</h2>
+      <h2 data-tour="settings-membership" class="font-semibold text-base">Adhésions</h2>
       <p class="text-sm text-base-content/70">
         L'adhésion est refusée à un membre qui a reçu une infraction au moins aussi grave que ce niveau pendant la
         période indiquée.
@@ -380,7 +383,7 @@ async function clearCache(target: string, label: string): Promise<void> {
 
       <div class="divider"></div>
 
-      <h2 class="font-semibold text-base">Rôle MJ</h2>
+      <h2 data-tour="settings-gm-role" class="font-semibold text-base">Rôle MJ</h2>
       <p class="text-sm text-base-content/70">
         Ce que fait la commande <code>/role-mj</code> sur Discord, pour un membre qui a le rôle joueur·euse. Les admins et
         les personnes qui ont le droit « Donner le rôle MJ » peuvent toujours le donner.
@@ -396,7 +399,7 @@ async function clearCache(target: string, label: string): Promise<void> {
 
       <div class="divider"></div>
 
-      <h2 class="font-semibold text-base">Votes des admins</h2>
+      <h2 data-tour="settings-votes" class="font-semibold text-base">Votes des admins</h2>
       <p class="text-sm text-base-content/70">
         Les règles des décisions demandées avec <code>/decision</code> sur Discord. Un vote en cours garde celles de sa
         création. NSPP ne compte pas, et il faut au moins 3 votes Pour ou Contre.
@@ -419,7 +422,7 @@ async function clearCache(target: string, label: string): Promise<void> {
 
       <div class="divider"></div>
 
-      <h2 class="font-semibold text-base">Projets des admins</h2>
+      <h2 data-tour="settings-projects" class="font-semibold text-base">Projets des admins</h2>
       <p class="text-sm text-base-content/70">
         Une fois par jour, le bot rappelle dans le post de chaque projet ses jalons proches ou dépassés, et demande si un
         projet sans message depuis sa période de sommeil continue. Un projet en pause n'a pas de rappel.
@@ -435,11 +438,11 @@ async function clearCache(target: string, label: string): Promise<void> {
         </select>
       </div>
       <div class="flex justify-end gap-2">
-        <button type="submit" class="btn btn-primary" :disabled="busy">Enregistrer</button>
+        <button type="submit" data-tour="settings-save" class="btn btn-primary" :disabled="busy">Enregistrer</button>
       </div>
     </form>
 
-    <section class="rounded-box border border-base-300 p-4 space-y-4 mb-6" aria-labelledby="cache-heading">
+    <section data-tour="settings-cache" class="rounded-box border border-base-300 p-4 space-y-4 mb-6" aria-labelledby="cache-heading">
       <h2 id="cache-heading" class="font-semibold text-base">Cache</h2>
       <p class="text-sm text-base-content/70">
         Vide les données mises en cache par l'application. Utile après une correction manuelle en base qui aurait
@@ -469,7 +472,7 @@ async function clearCache(target: string, label: string): Promise<void> {
       </div>
     </section>
 
-    <form id="overrides-form" class="rounded-box border-2 border-error p-4 space-y-4" @submit.prevent="saveOverrides">
+    <form data-tour="settings-overrides" id="overrides-form" class="rounded-box border-2 border-error p-4 space-y-4" @submit.prevent="saveOverrides">
       <div role="note" class="alert alert-error">
         <i class="ph ph-warning-octagon text-xl" aria-hidden="true"></i>
         <span>

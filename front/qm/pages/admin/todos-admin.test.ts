@@ -6,6 +6,7 @@ import type { RouteRecordRaw } from "vue-router";
 import { ApiError } from "@shared/api/client";
 
 import { dueTiming, idleText, isPicture, logAuthor, logText, type Todo, type TodoLogEntry } from "../../admin/todos";
+import { TODO_TOUR } from "../../tours";
 import { mountAdmin } from "./testing";
 import TodosAdminPage from "./TodosAdminPage.vue";
 
@@ -95,6 +96,17 @@ beforeEach(() => {
   apiSend.mockResolvedValue({});
 });
 afterEach(() => vi.resetAllMocks());
+
+describe("the guided tour", () => {
+  // The E2E stack holds no task to point at (a seeded one would upset the Discord journeys).
+  it("finds every element it points at on a page with a task", async () => {
+    serve([TASK]);
+    const wrapper = await mountPage();
+    for (const step of TODO_TOUR.filter((step) => step.target)) {
+      expect(wrapper.find(`[data-tour="${step.target}"]`).exists(), step.title).toBe(true);
+    }
+  });
+});
 
 describe("the words of a task", () => {
   it("says a deadline by the day in Paris", () => {

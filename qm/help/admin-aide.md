@@ -26,3 +26,5 @@ related:
 **Le mode d'emploi de QuestMaster** vient du code : son texte ne se modifie pas ici, mais vous pouvez lui ajouter des formulations et le mettre en avant.
 
 **Recherche** (`/admin/aide/recherche/`) : les synonymes du Club (« MJ, meneur, maître du jeu », un groupe par ligne), une case pour essayer une question, les recherches sans réponse (sans nom) et les réponses jugées peu utiles. Une question souvent posée sans réponse mérite un article, ou une formulation de plus.
+
+**Les visites guidées** : le bouton **Visite guidée** fait le tour de la liste des articles et du formulaire d'un article. Un article dont la page a une visite guidée la propose à côté de **Y aller**.

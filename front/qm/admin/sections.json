@@ -1,5 +1,6 @@
 {
-  "_comment": "The admin sections (the admin shell's sidebar, the dashboard and the header's admin menu), grouped by use, most frequent first; tests/test_admin_sections.py checks it. `permission` null = admins only; `activeOn` = extra path prefixes that highlight the section; `header` = the group is also in the main bar's admin menu; `waiting` = the counts of `/admin/waiting/` its badge adds up (something to act on, never a mere figure).",
+  "_comment": "The admin sections (the admin shell's sidebar, the dashboard and the header's admin menu), grouped by use, most frequent first; tests/test_admin_sections.py checks it. `permission` null = admins only; `activeOn` = extra path prefixes that highlight the section; `header` = the group is also in the main bar's admin menu; `waiting` = the counts of `/admin/waiting/` its badge adds up (something to act on, never a mere figure); `help` = the slug of its article in the admins' guide (`qm/help/<slug>.md`), the « Aide » button of its pages; `dashboardHelp` = the dashboard's.",
+  "dashboardHelp": "admin-tableau-de-bord",
   "groups": [
     {
       "label": "Tâches courantes",
@@ -10,6 +11,7 @@
           "label": "À faire",
           "icon": "ph-list-checks",
           "href": "/admin/todo/",
+          "help": "admin-todo",
           "waiting": ["todos_mine", "todos_unassigned"],
           "permission": null
         },
@@ -17,6 +19,7 @@
           "label": "Décisions",
           "icon": "ph-gavel",
           "href": "/admin/decisions/",
+          "help": "admin-decisions",
           "waiting": ["decisions_to_vote"],
           "permission": null
         },
@@ -24,6 +27,7 @@
           "label": "Projets",
           "icon": "ph-kanban",
           "href": "/admin/projets/",
+          "help": "admin-projets",
           "waiting": ["projects_to_answer"],
           "permission": null
         },
@@ -31,6 +35,7 @@
           "label": "Modération",
           "icon": "ph-warning-octagon",
           "href": "/admin/infractions/",
+          "help": "admin-moderation",
           "permission": "moderation.manage"
         }
       ]
@@ -44,12 +49,14 @@
           "label": "Annonces",
           "icon": "ph-scroll",
           "href": "/admin/games/",
+          "help": "admin-annonces",
           "permission": null
         },
         {
           "label": "Événements",
           "icon": "ph-sparkle",
           "href": "/admin/special-events/",
+          "help": "admin-evenements",
           "permission": "special_event.manage"
         }
       ]
@@ -62,24 +69,28 @@
           "label": "Utilisateurs",
           "icon": "ph-users",
           "href": "/admin/users/",
+          "help": "admin-utilisateurs",
           "permission": "users.view"
         },
         {
           "label": "Adhésions",
           "icon": "ph-hand-heart",
           "href": "/admin/memberships/",
+          "help": "admin-adhesions",
           "permission": "membership.view"
         },
         {
           "label": "Badges",
           "icon": "ph-trophy",
           "href": "/admin/trophies/",
+          "help": "admin-badges",
           "permission": "trophy.manage"
         },
         {
           "label": "Lettres de gratitude",
           "icon": "ph-envelope-simple",
           "href": "/admin/gratitude/",
+          "help": "admin-gratitude",
           "waiting": ["letters_to_moderate"],
           "permission": "gratitude.manage"
         }
@@ -93,12 +104,14 @@
           "label": "Messages Discord",
           "icon": "ph-paper-plane-tilt",
           "href": "/admin/discord/",
+          "help": "admin-messages-discord",
           "permission": "discord.send"
         },
         {
           "label": "Actualités",
           "icon": "ph-newspaper",
           "href": "/admin/site/posts/",
+          "help": "admin-site",
           "permission": "site.edit",
           "activeOn": [
             "/admin/site/templates/"
@@ -108,12 +121,14 @@
           "label": "Aide",
           "icon": "ph-lifebuoy",
           "href": "/admin/aide/",
+          "help": "admin-aide",
           "permission": "help.manage"
         },
         {
           "label": "Règlement",
           "icon": "ph-book-open-text",
           "href": "/admin/reglement/",
+          "help": "admin-reglement",
           "permission": "rules.manage"
         }
       ]
@@ -126,12 +141,14 @@
           "label": "Accueil",
           "icon": "ph-house",
           "href": "/admin/site/home/",
+          "help": "admin-site",
           "permission": "site.edit"
         },
         {
           "label": "Pages",
           "icon": "ph-file-text",
           "href": "/admin/site/pages/",
+          "help": "admin-site",
           "permission": "site.edit",
           "activeOn": [
             "/admin/site/redirects/"
@@ -141,12 +158,14 @@
           "label": "Médiathèque",
           "icon": "ph-images",
           "href": "/admin/media/",
+          "help": "admin-site",
           "permission": "media.upload"
         },
         {
           "label": "Charte graphique",
           "icon": "ph-palette",
           "href": "/admin/charte/",
+          "help": "admin-site",
           "permission": "site.edit"
         }
       ]
@@ -159,30 +178,35 @@
           "label": "Systèmes",
           "icon": "ph-cube",
           "href": "/admin/systems/",
+          "help": "admin-systemes-vtt",
           "permission": "system.manage"
         },
         {
           "label": "VTTs",
           "icon": "ph-desktop",
           "href": "/admin/vtts/",
+          "help": "admin-systemes-vtt",
           "permission": "vtt.manage"
         },
         {
           "label": "Catégories (salons)",
           "icon": "ph-hash",
           "href": "/admin/channels/",
+          "help": "admin-salons",
           "permission": "channel.manage"
         },
         {
           "label": "Permissions",
           "icon": "ph-shield-check",
           "href": "/admin/permissions/",
+          "help": "admin-permissions",
           "permission": null
         },
         {
           "label": "Paramètres",
           "icon": "ph-sliders",
           "href": "/admin/settings/",
+          "help": "admin-parametres",
           "permission": null
         }
       ]
@@ -195,6 +219,7 @@
           "label": "File d'envoi Discord",
           "icon": "ph-queue",
           "href": "/admin/discord/tasks/",
+          "help": "admin-file-discord",
           "waiting": ["discord_tasks_failed"],
           "permission": "discord_task.manage"
         },
@@ -202,12 +227,14 @@
           "label": "Audit des annonces",
           "icon": "ph-clock-counter-clockwise",
           "href": "/admin/game-events/",
+          "help": "admin-supervision",
           "permission": "game_event.view"
         },
         {
           "label": "Journaux applicatifs",
           "icon": "ph-terminal-window",
           "href": "/admin/app-logs/",
+          "help": "admin-supervision",
           "permission": "app_log.view"
         }
       ]

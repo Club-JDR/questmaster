@@ -2,13 +2,15 @@
 /**
  * A member's moderation history (`/admin/infractions/user/<id>`,
  * `moderation.manage`), and a new infraction against them, issued by the
- * caller. A Discord id stays a string.
+ * caller. A Discord id stays a string. Its guided tour has its button only
+ * (the page depends on the member).
  */
 import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 
 import { ApiError, apiGet, apiSend } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import PageTour from "@shared/components/PageTour.vue";
 import SkeletonForm from "@shared/components/SkeletonForm.vue";
 import SkeletonTable from "@shared/components/SkeletonTable.vue";
 import { useAction } from "@shared/composables/useAction";
@@ -25,6 +27,7 @@ import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import InfractionFields from "../../components/admin/InfractionFields.vue";
 import InfractionsTable from "../../components/admin/InfractionsTable.vue";
+import { MEMBER_MODERATION_TOUR } from "../../tours";
 import { useUnsavedGuard } from "../../unsaved";
 
 const route = useRoute();
@@ -77,6 +80,7 @@ watch(deletion.status, (status) => {
 </script>
 
 <template>
+  <PageTour :steps="MEMBER_MODERATION_TOUR" :ready="!!page.data.value" />
   <AdminPageHeader :title="title" icon="ph-warning-octagon" />
   <RouterLink to="/admin/infractions/" class="btn btn-ghost btn-sm gap-1 mb-4">
     <i class="ph ph-arrow-left" aria-hidden="true"></i> Retour à la modération
@@ -104,12 +108,14 @@ watch(deletion.status, (status) => {
         </h2>
         <InfractionFields v-model="form" :user-id="userId" />
         <div class="flex justify-end pt-2">
-          <button type="submit" class="btn btn-primary gap-1" :disabled="busy">
+          <button type="submit" data-tour="infraction-save" class="btn btn-primary gap-1" :disabled="busy">
             <i class="ph ph-plus" aria-hidden="true"></i> Enregistrer
           </button>
         </div>
       </form>
     </div>
-    <InfractionsTable :infractions="page.data.value.infractions" :busy="deletion.busy.value" @delete="deletion.run" />
+    <InfractionsTable
+      data-tour="infraction-history"
+      :infractions="page.data.value.infractions" :busy="deletion.busy.value" @delete="deletion.run" />
   </template>
 </template>

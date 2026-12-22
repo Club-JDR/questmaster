@@ -114,6 +114,7 @@ export function buildMenus(): NavMenu[] {
           id: "tourPostGame",
           requires: "poster",
         }),
+        link("Toutes les visites", "/aide/visites/", { id: "tourList", icon: "ph-compass" }),
         separator,
         link("Centre d'aide", "/aide/", { icon: "ph-lifebuoy" }),
         link("Règlement", "/reglement/", { icon: "ph-scroll" }),

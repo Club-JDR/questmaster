@@ -5,12 +5,14 @@
  * `?tache=<id>`, the address the Discord messages link to, unfolds that task,
  * shown on its own when the list does not hold it. The bot mirrors every
  * change in the admins' channel; what is done there shows here within half a minute.
+ * Its guided tour: its button, `?visite=1` and the help centre.
  */
 import { computed, nextTick, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import PageTour from "@shared/components/PageTour.vue";
 import SmartSearch from "@shared/components/SmartSearch.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useAutoRefresh } from "@shared/composables/useAutoRefresh";
@@ -30,6 +32,7 @@ import TodoFormDialog from "../../components/admin/TodoFormDialog.vue";
 import TodoReplyDialog from "../../components/admin/TodoReplyDialog.vue";
 import AutoRefreshSwitch from "../../components/AutoRefreshSwitch.vue";
 import StaleToast from "../../components/StaleToast.vue";
+import { TODO_TOUR } from "../../tours";
 
 const REFRESH_MS = 30_000;
 
@@ -297,18 +300,20 @@ const cardEvents = (todo: Todo) => ({
 </script>
 
 <template>
+  <PageTour :steps="TODO_TOUR" :ready="!!todos.data.value" />
   <AdminPageHeader title="À faire" icon="ph-list-checks">
-    <RouterLink to="/admin/todo/modeles/" class="btn btn-sm gap-1">
+    <RouterLink to="/admin/todo/modeles/" data-tour="todo-templates" class="btn btn-sm gap-1">
       <i class="ph ph-stack" aria-hidden="true"></i> Modèles
     </RouterLink>
-    <button type="button" class="btn btn-sm gap-1" aria-haspopup="dialog" @click="openReply">
+    <button type="button" data-tour="todo-reply" class="btn btn-sm gap-1" aria-haspopup="dialog" @click="openReply">
       <i class="ph ph-gif" aria-hidden="true"></i> Ma réponse
     </button>
-    <button type="button" class="btn btn-primary btn-sm gap-1" aria-haspopup="dialog" @click="openForm(null)">
+    <button type="button" data-tour="todo-new" class="btn btn-primary btn-sm gap-1" aria-haspopup="dialog" @click="openForm(null)">
       <i class="ph ph-plus" aria-hidden="true"></i> Nouvelle tâche
     </button>
   </AdminPageHeader>
   <SmartSearch
+    data-tour="todo-search"
     input-id="todo-search"
     label="Rechercher une tâche"
     placeholder="Titre, commentaire, personne… ou état:faites"
@@ -319,7 +324,7 @@ const cardEvents = (todo: Todo) => ({
     @search="(_, query) => setSearch(query)"
   />
   <StaleToast :stale="refreshState === 'failing'" />
-  <AutoRefreshSwitch v-model="enabled" class="!mb-1" :state="refreshState" :every-ms="REFRESH_MS" />
+  <AutoRefreshSwitch v-model="enabled" data-tour="todo-refresh" class="!mb-1" :state="refreshState" :every-ms="REFRESH_MS" />
   <AdminActionStatus :status="outcome" />
   <LoadStatus
     :state="todos.state.value"

@@ -8,15 +8,19 @@
  * - `?visite=1` in the URL starts it (the "Aide" menu's links).
  *
  * Nothing is ever imposed: the page works behind the banner and the tour.
+ * Starting it marks it « Faite » on this device, in the list of tours (`tourDone.ts`).
  * `ready` holds an automatic start until the page has the elements to show.
  */
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
+import { PAGE_HELP } from "../pageHelp";
 import type { TourStep } from "../tour";
+import { markTourDone, tourKey } from "../tourDone";
 import { type HintName, isHintPending, loadHints, markHintSeen } from "../composables/useHints";
 import { useSession } from "../composables/useSession";
 import GuidedTour from "./GuidedTour.vue";
+import PageHelpLink from "./PageHelpLink.vue";
 
 const props = withDefaults(
   defineProps<{
@@ -52,6 +56,14 @@ const bannerVisible = computed(
 );
 const buttonVisible = computed(() => settled.value && !touring.value && !bannerVisible.value);
 
+// A layout's help link (the admin shell's « Aide »): on this row, rather than in the page's header.
+const pageHelp = inject(PAGE_HELP, null);
+const helpHref = computed(() => pageHelp?.href.value ?? null);
+if (pageHelp) pageHelp.tours.value += 1;
+onUnmounted(() => {
+  if (pageHelp) pageHelp.tours.value -= 1;
+});
+
 onMounted(async () => {
   await sessionReady;
   if (member.value && props.hint) await loadHints();
@@ -64,6 +76,8 @@ function record(): void {
 
 function start(): void {
   record();
+  const section = route.query.onglet;
+  markTourDone(tourKey(route.path, typeof section === "string" ? section : null));
   touring.value = true;
 }
 
@@ -130,7 +144,8 @@ watch(
       </div>
     </section>
 
-    <div v-else-if="buttonVisible" class="flex justify-end -mb-2">
+    <div v-else-if="buttonVisible" class="flex justify-end gap-1 -mb-2">
+      <PageHelpLink v-if="helpHref" :to="helpHref" />
       <button ref="replay" type="button" class="btn btn-ghost btn-sm gap-1" @click="start">
         <i class="ph ph-compass" aria-hidden="true"></i> Visite guidée
       </button>

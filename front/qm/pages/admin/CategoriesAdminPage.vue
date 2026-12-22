@@ -3,11 +3,13 @@
  * The Discord categories game channels are filed under (`/admin/channels/`,
  * `channel.manage`): their fill level, a recount on Discord, and the
  * auto-provisioning settings (threshold, a name template per game type).
+ * Its guided tour: its button, `?visite=1` and the help centre.
  */
 import { computed, ref, watch } from "vue";
 
 import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import PageTour from "@shared/components/PageTour.vue";
 import SkeletonField from "@shared/components/SkeletonField.vue";
 import SkeletonTable from "@shared/components/SkeletonTable.vue";
 import { useAction } from "@shared/composables/useAction";
@@ -22,6 +24,7 @@ import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminPager from "../../components/admin/AdminPager.vue";
 import AdminSearchBar from "../../components/admin/AdminSearchBar.vue";
 import DeleteButton from "../../components/admin/DeleteButton.vue";
+import { CHANNELS_TOUR } from "../../tours";
 
 type Category = Schemas["Category"];
 
@@ -136,11 +139,12 @@ async function saveSettings(): Promise<void> {
 </script>
 
 <template>
+  <PageTour :steps="CHANNELS_TOUR" :ready="!!categories.data.value" />
   <AdminPageHeader title="Catégories (salons)" icon="ph-hash">
-    <button type="button" class="btn btn-outline btn-sm gap-1" :disabled="recounting" @click="recount">
+    <button type="button" data-tour="channels-recount" class="btn btn-outline btn-sm gap-1" :disabled="recounting" @click="recount">
       <i class="ph ph-arrows-clockwise" aria-hidden="true"></i> Recompter les salons
     </button>
-    <RouterLink to="/admin/channels/new" class="btn btn-primary btn-sm gap-1">
+    <RouterLink to="/admin/channels/new" data-tour="channels-new" class="btn btn-primary btn-sm gap-1">
       <i class="ph ph-plus" aria-hidden="true"></i> Nouvelle catégorie
     </RouterLink>
   </AdminPageHeader>
@@ -153,7 +157,7 @@ async function saveSettings(): Promise<void> {
     </template>
   </LoadStatus>
   <template v-if="categories.data.value">
-    <div class="card bg-base-100 overflow-x-auto">
+    <div data-tour="channels-list" class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra">
         <thead>
           <tr>
@@ -205,7 +209,7 @@ async function saveSettings(): Promise<void> {
     <AdminPager :page="shown.page" :pages="shown.pages" :total="shown.total" label="Pages des catégories" />
   </template>
 
-  <section class="card bg-base-100 mt-6" aria-labelledby="category-settings">
+  <section data-tour="channels-settings" class="card bg-base-100 mt-6" aria-labelledby="category-settings">
     <form id="category-settings-form" class="card-body space-y-4" @submit.prevent="saveSettings">
       <h2 id="category-settings" class="font-semibold text-base flex items-center gap-2">
         <i class="ph ph-gear" aria-hidden="true"></i> Paramètres des catégories

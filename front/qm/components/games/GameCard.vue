@@ -101,6 +101,7 @@ function levelOut(): void {
   <div
     class="col [perspective:1200px] [aspect-ratio:63/88] self-start shrink-0 w-[85vw] snap-start sm:w-auto"
     :data-game-id="game.slug"
+    data-tour="games-card"
     @pointermove="followMouse"
     @pointerleave="levelOut"
   >
