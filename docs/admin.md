@@ -712,7 +712,8 @@ A visitor who stops the automatic refresh (WCAG 2.2.2) gets no live update eithe
 
 ## Welcoming a member
 
-`/accueillir <membre> <tranche>` (`AgeBracketService.welcome`), for the admins and the holders of `member.welcome`
+`/accueillir <membre> <tranche>` (`AgeBracketService.welcome`), or **Applications › Accueillir** on the member's
+presentation (a form: the author offered, the bracket to pick), for the admins and the holders of `member.welcome`
 (the hosts): creates the account, records the age bracket and gives the player role through the outbox. The bot posts
 nothing: the host writes a personal message. The reply says when the member has not accepted the club's rules yet
 (the button in the rules channel), since they cannot register to a game before.

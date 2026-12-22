@@ -391,7 +391,8 @@ watch(gmRoleMode, () => nextTick(() => reveal(route.hash)));
         Pour les admins et les personnes qui ont le droit « Accueillir les membres ». Le bot ne poste rien :
         écrivez vous-même votre message de bienvenue. La tranche se lit dans la présentation du membre et reste
         privée. Pour un·e 15-17 ans, le salon « téléphone rouge » s'ouvre aussi : prévenez la personne en message
-        privé. À ses 18 ans, relancez la commande avec l'autre tranche.
+        privé. À ses 18 ans, relancez la commande avec l'autre tranche. Depuis sa présentation, « Accueillir » dans
+        le menu du message fait de même.
       </DiscordCommand>
 
       <DiscordCommand
@@ -424,6 +425,20 @@ watch(gmRoleMode, () => nextTick(() => reveal(route.hash)));
         Un formulaire propose le titre d'après le message, et les sous-tâches si un modèle reconnaît la
         demande, à compléter d'une date limite. Le message est cité dans la tâche. Un message ne donne qu'une seule tâche. Le bot y met 👀 quand quelqu'un
         prend la tâche, puis y répond quand elle est terminée, avec le message ou le GIF de l'admin.
+      </DiscordCommand>
+
+      <DiscordCommand
+        name="Accueillir"
+        args="menu d'un message"
+        summary="Accueille l'auteur·ice du message : rôle joueur et tranche d'âge."
+        audience="admin"
+        scope="anywhere"
+        in-menu
+        :examples="['Clic droit sur sa présentation (appui long sur téléphone) › Applications › Accueillir']"
+      >
+        Comme <code>/accueillir</code>, sans taper son nom : un formulaire propose l'auteur·ice du message et
+        demande la tranche d'âge lue dans sa présentation. Pour les admins et les personnes qui ont le droit
+        « Accueillir les membres ». Le bot ne poste rien : écrivez vous-même votre message de bienvenue.
       </DiscordCommand>
     </section>
 

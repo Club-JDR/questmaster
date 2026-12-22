@@ -20,4 +20,4 @@ related:
 
 **Ce qui reste aux admins** (le rôle admin de Discord) : la todo, les décisions, les annonces, les permissions elles-mêmes et les paramètres. Qui pourrait donner des permissions pourrait se les donner toutes.
 
-Deux permissions servent surtout sur Discord : « Accueillir les membres » (`/accueillir`) et « Donner le rôle MJ » (`/role-mj membre:`). La première seule n'ouvre aucune page de l'administration, ni le guide des admins.
+Deux permissions servent surtout sur Discord : « Accueillir les membres » (`/accueillir`, ou « Accueillir » dans le menu d'un message) et « Donner le rôle MJ » (`/role-mj membre:`). La première seule n'ouvre aucune page de l'administration, ni le guide des admins.

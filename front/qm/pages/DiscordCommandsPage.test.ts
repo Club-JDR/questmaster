@@ -54,7 +54,7 @@ describe("DiscordCommandsPage", () => {
     const names = (index: number) =>
       sections[index]!.findAll("[data-command]").map((row) => row.attributes("data-command"));
     expect(names(0)).toEqual(["info", "signaler", "aide", "badges", "mon-agenda"]);
-    expect(names(2)).toEqual(["avertir", "infractions", "todo", "decision", "projet", "accueillir", "role-mj", "Ajouter à la todo"]);
+    expect(names(2)).toEqual(["avertir", "infractions", "todo", "decision", "projet", "accueillir", "role-mj", "Ajouter à la todo", "Accueillir"]);
     expect(wrapper.get("#commande-role-mj").text()).toContain("seul le staff donne le rôle");
   });
 

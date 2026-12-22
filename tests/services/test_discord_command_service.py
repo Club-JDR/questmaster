@@ -1387,6 +1387,30 @@ class TestWelcome:
         assert self._run(command_service, self.HOST_ID, "18+") == MSG_WELCOME_SELF
         assert ada.age_bracket is None
 
+    def test_the_form_from_a_member_s_message_welcomes_them(self, db_session, command_service):
+        ada = UserFactory(db_session)
+        _resolve_as(command_service, self._host())
+        payload = {
+            **_payload("", "000000000000000000"),
+            "type": 5,
+            "data": {
+                "custom_id": "accueillir",
+                "components": [
+                    {"type": 18, "component": {"custom_id": "membre", "values": [ada.id]}},
+                    {"type": 18, "component": {"custom_id": "tranche", "values": ["15-17"]}},
+                ],
+                "resolved": {
+                    "users": {ada.id: {"id": ada.id, "username": "ada"}},
+                    "members": {ada.id: {"roles": []}},
+                },
+            },
+        }
+
+        content = command_service._execute(payload)
+
+        assert f"<@{ada.id}> reçoit le rôle joueur·euse" in content
+        assert ada.age_bracket == "15-17"
+
 
 class TestGmRole:
     """``/role-mj``: for oneself, or for a member; the rules are linked when they are set."""

@@ -52,10 +52,11 @@ from core.services.rate_limit import ALERT_LIMIT, RateLimitService
 from core.services.setting import SettingsService
 from core.services.todo import TodoDraft, TodoReport, TodoService, report_title
 from core.services.user import UserService
-from core.utils.discord_interaction import parse_day
+from core.utils.discord_interaction import form_values, parse_day
 from core.utils.rules_message import article_name, rules_url, sanction_name, time_name
 from core.utils.scheduling import resolve_session_end
 from core.utils.timezone import format_human, format_local, now_utc, to_utc
+from core.utils.welcome_modal import WELCOME_FORM_ID
 
 logger = logging.getLogger(__name__)
 
@@ -236,6 +237,8 @@ class DiscordCommandService:
 
     # Buttons of the bot's messages, by ``custom_id``: the command each one runs
     BUTTON_COMMANDS = {DISCORD_RESUME_BUTTON_ID: "reprendre"}
+    # Forms the bot opens, by ``custom_id``: the command each one runs once sent
+    FORM_COMMANDS = {WELCOME_FORM_ID: "accueillir"}
 
     def __init__(
         self,
@@ -286,6 +289,17 @@ class DiscordCommandService:
             True for a button of ``BUTTON_COMMANDS``.
         """
         return payload.get("data", {}).get("custom_id") in self.BUTTON_COMMANDS
+
+    def is_form(self, payload: dict) -> bool:
+        """Tell whether a sent form runs a command.
+
+        Args:
+            payload: The interaction payload from Discord.
+
+        Returns:
+            True for a form of ``FORM_COMMANDS``.
+        """
+        return payload.get("data", {}).get("custom_id") in self.FORM_COMMANDS
 
     def handle_inline(self, payload: dict) -> str:
         """Execute an inline (read-only) command and return its message text.
@@ -369,7 +383,12 @@ class DiscordCommandService:
             "role-mj": self._handle_gm_role,
         }
         data = payload.get("data", {})
-        name = data.get("name") or self.BUTTON_COMMANDS.get(data.get("custom_id"))
+        custom_id = data.get("custom_id")
+        name = (
+            data.get("name")
+            or self.BUTTON_COMMANDS.get(custom_id)
+            or self.FORM_COMMANDS.get(custom_id)
+        )
         handler = handlers.get(name)
         if handler is None:
             return MSG_UNKNOWN_COMMAND
@@ -833,8 +852,9 @@ class DiscordCommandService:
     def _handle_welcome(self, game: Game | None, user: User, payload: dict) -> str:
         """``/accueillir <membre> <tranche>`` — let a new member in, in any channel.
 
-        For the admins and the holders of ``member.welcome``. Nothing is posted: the reply
-        says what is done, and leaves the welcome itself to the caller.
+        Also run by the form « Accueillir » opens from a member's message, whose fields are
+        named as the options. For the admins and the holders of ``member.welcome``. Nothing is
+        posted: the reply says what is done, and leaves the welcome itself to the caller.
 
         Args:
             game: Unused (kept for the shared handler signature).
@@ -851,7 +871,7 @@ class DiscordCommandService:
             return MSG_WELCOME_NOT_HERE
         if account.get("bot"):
             return MSG_WELCOME_BOT
-        bracket = self._option(payload, "tranche")
+        bracket = self._value(payload, "tranche")
         self._ensure_account(target_id, account)
         try:
             self.ages.welcome(target_id, bracket, user.id)
@@ -998,7 +1018,7 @@ class DiscordCommandService:
         return user
 
     def _named_member(self, payload: dict) -> tuple[str, dict | None, dict]:
-        """The ``membre`` option, with what Discord says of them.
+        """The ``membre`` option (or a sent form's field), with what Discord says of them.
 
         Args:
             payload: The interaction payload from Discord.
@@ -1008,7 +1028,7 @@ class DiscordCommandService:
             their current roles (None: they are not one, a pasted id may be anyone's) and
             their Discord account.
         """
-        target_id = str(self._option(payload, "membre") or "")
+        target_id = str(self._value(payload, "membre") or "")
         resolved = payload["data"].get("resolved") or {}
         member = (resolved.get("members") or {}).get(target_id)
         return target_id, member, (resolved.get("users") or {}).get(target_id) or {}
@@ -1144,6 +1164,21 @@ class DiscordCommandService:
             The matching GameSession, or None.
         """
         return next((s for s in game.sessions if s.start == start), None)
+
+    @classmethod
+    def _value(cls, payload: dict, name: str) -> str | None:
+        """A slash-command option, or what was picked in the sent form's field of that name.
+
+        Args:
+            payload: The interaction payload from Discord.
+            name: Option, or field, name.
+
+        Returns:
+            The value, or None when neither is there.
+        """
+        if payload.get("data", {}).get("custom_id"):
+            return next(iter(form_values(payload, name)), None)
+        return cls._option(payload, name)
 
     @staticmethod
     def _option(payload: dict, name: str, default=None):

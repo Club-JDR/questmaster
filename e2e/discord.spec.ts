@@ -654,6 +654,30 @@ test.describe("slash commands", () => {
     expect(rolesOf(state, member.id)).toEqual([role?.id]);
   });
 
+  test("an admin lets a member in from their presentation, through a form", async () => {
+    const { admin, stranger: member, discordChannels } = seed();
+    const presentation = await writeMessage(discordChannels.posts, member, "Bonjour, j'ai 30 ans et je joue depuis 10 ans");
+
+    const opened = await (await interact(messageCommand("Accueillir", admin, presentation))).json();
+    expect(opened.type).toBe(9); // a form
+    const fields = opened.data.components.map((field: { component: Record<string, unknown> }) => field.component);
+    expect(fields[0].default_values).toEqual([{ id: member.id, type: "user" }]);
+
+    const account = { id: member.id, username: member.name, global_name: member.name };
+    const sent = component(opened.data.custom_id, admin, {
+      inputs: [
+        { custom_id: "membre", values: [member.id] },
+        { custom_id: "tranche", values: ["18+"] },
+      ],
+    }) as { token: string; data: object };
+    const resolved = { users: { [member.id]: account }, members: { [member.id]: { roles: [] } } };
+    expect((await (await interact({ ...sent, data: { ...sent.data, resolved } })).json()).type).toBe(5); // deferred
+    expect(await followup(sent.token)).toContain("Rien n'a été posté");
+    const state = await drain();
+    const role = state.roles.find((known) => known.name === "E2E Joueur");
+    expect(rolesOf(state, member.id)).toContain(role?.id);
+  });
+
   test.describe("in a game's channel", () => {
     test.use({ asGm: true });
 

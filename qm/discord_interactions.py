@@ -3,8 +3,8 @@
 Discord signs each interaction with the application's Ed25519 key and POSTs
 it here. The signature is the authentication: no OAuth, JWT, or session is
 involved. Read-only commands answer inline; mutating commands return a
-deferred ack and follow up from a background thread, and so does the button ending
-a campaign's pause. The buttons and forms of the admins' tasks and decisions answer inline,
+deferred ack and follow up from a background thread, and so do the button ending
+a campaign's pause and the sent form of « Accueillir » on a message (which opens inline). The buttons and forms of the admins' tasks and decisions answer inline,
 and so do « Ajouter à la todo » on a message, ``/decision`` and ``/projet``, which open a form,
 and the help centre's ``/aide`` and « Réponse », and the rules' « Détail » and the articles
 offered while ``/avertir``'s ``article`` is typed, which only read.
@@ -21,7 +21,13 @@ from core.services.help_interaction import HelpInteractionService
 from core.services.project_interaction import ProjectInteractionService
 from core.services.rules_interaction import RulesInteractionService
 from core.services.todo_interaction import TodoInteractionService
-from core.utils.discord_interaction import AUTOCOMPLETE, choices_answer, private_answer
+from core.services.welcome_interaction import WelcomeInteractionService
+from core.utils.discord_interaction import (
+    AUTOCOMPLETE,
+    MODAL_SUBMIT,
+    choices_answer,
+    private_answer,
+)
 
 logger = logging.getLogger(__name__)
 discord_bp = Blueprint("discord_interactions", __name__)
@@ -44,6 +50,7 @@ inline_services = (
     ProjectInteractionService(),
     HelpInteractionService(),
     RulesInteractionService(),
+    WelcomeInteractionService(),
 )
 
 
@@ -106,7 +113,8 @@ def interactions():
     Returns:
         JSON interaction response: PONG for the handshake, an inline message
         for read-only commands, a deferred ephemeral ack for mutating ones and the
-        resume button, or what a task's or a decision's button or form leads to.
+        resume button and the welcome form, or what a task's or a decision's button or form
+        leads to.
     """
     if not _verify_signature():
         return "invalid request signature", 401
@@ -130,6 +138,9 @@ def interactions():
         return _defer(payload)
 
     if interaction_type == MESSAGE_COMPONENT and command_service.is_button(payload):
+        return _defer(payload)
+
+    if interaction_type == MODAL_SUBMIT and command_service.is_form(payload):
         return _defer(payload)
 
     return jsonify({"type": PONG})

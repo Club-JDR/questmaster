@@ -161,6 +161,34 @@ class TestCommandDispatch:
         assert data["data"]["content"] == MSG_NOT_ADMIN
         dispatch.assert_not_called()
 
+    def test_welcoming_from_a_message_opens_its_form_inline(self, client, signing_key):
+        message = {"id": "1", "author": {"id": "7", "username": "ada"}}
+        payload = {
+            "type": 2,
+            "member": {"user": {"id": "42"}, "roles": []},
+            "data": {
+                "name": "Accueillir",
+                "type": 3,
+                "target_id": "1",
+                "resolved": {"messages": {"1": message}},
+            },
+        }
+        with patch("qm.discord_interactions.command_service.dispatch_async") as dispatch:
+            data = _post_signed(client, signing_key, payload).get_json()
+
+        assert data["type"] == 9
+        assert data["data"]["custom_id"] == "accueillir"
+        dispatch.assert_not_called()
+
+    def test_the_sent_welcome_form_defers_and_dispatches_async(self, client, signing_key):
+        payload = {"type": 5, "token": "tok", "data": {"custom_id": "accueillir"}}
+
+        with patch("qm.discord_interactions.command_service.dispatch_async") as dispatch:
+            data = _post_signed(client, signing_key, payload).get_json()
+
+        assert data == {"type": 5, "data": {"flags": 64}}
+        dispatch.assert_called_once()
+
     def test_the_resume_button_defers_and_dispatches_async(self, client, signing_key):
         payload = {"type": 3, "token": "tok", "data": {"custom_id": "game:resume"}}
 

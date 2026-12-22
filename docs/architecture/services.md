@@ -91,6 +91,7 @@ These modules are imported by their path (`from core.services.rate_limit import 
 | `interaction_actor` | — | Who clicks or sends a form on Discord: their admin role, their account |
 | `todo` | `TodoService` | The admins' tasks: create, change, take, hand back, finish, reopen, comment, subtasks, each logged and mirrored on Discord through the outbox; the reports and alerts made tasks (`report`, `add_report`, `add_alert`), the reply to a member's message, the game system a task asked for (`system_created`); daily reminders (`remind_due`), retention (`prune`) |
 | `todo_template` | `TodoTemplateService` | The templates of the common requests: kept by the admins, matched with a message or a report (`match`) |
+| `welcome_interaction` | `WelcomeInteractionService` | « Accueillir » on a member's message: opens the welcome form inline; the sent form runs `/accueillir` (`DiscordCommandService`) |
 | `todo_interaction` | `TodoInteractionService` | The buttons and forms of the tasks' Discord messages, « Ajouter à la todo » on a member's message (admin role checked on each), answered inline |
 
 ## Branching a campaign into a one-shot
