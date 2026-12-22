@@ -312,6 +312,7 @@ DISCORD_COMPONENT_TEXT_INPUT = 4  # Component type: text input (modals).
 DISCORD_COMPONENT_LABEL = 18  # Component type: label wrapping a modal's input.
 DISCORD_COMPONENT_CHECKBOX_GROUP = 22  # Component type: checkboxes (modals).
 DISCORD_COMPONENT_STRING_SELECT = 3  # Component type: a list to pick from (messages, modals).
+DISCORD_COMPONENT_USER_SELECT = 5  # Component type: a member to pick (messages, modals).
 DISCORD_FORUM_TAGS_MAX = 20  # Discord cap: tags a forum offers.
 DISCORD_CHECKBOX_GROUP_MAX = 10  # Discord cap: options of a checkbox group.
 DISCORD_BUTTON_STYLE_PRIMARY = 1

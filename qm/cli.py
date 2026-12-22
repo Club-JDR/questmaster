@@ -22,6 +22,7 @@ from core.services.decision_interaction import DECISION_COMMAND
 from core.services.help_interaction import HELP_COMMAND, HELP_QUESTION_OPTION
 from core.services.project_interaction import PROJECT_COMMAND
 from core.services.todo_interaction import ADD_COMMAND
+from core.utils.welcome_modal import WELCOME_COMMAND
 
 # Discord application-command definitions (type 1 = CHAT_INPUT, type 3 = MESSAGE, in the
 # Apps menu of a message; option type 3 = STRING, type 4 = INTEGER, type 6 = USER).
@@ -357,6 +358,7 @@ SLASH_COMMANDS = [
         ],
     },
     {"name": ADD_COMMAND, "type": 3},
+    {"name": WELCOME_COMMAND, "type": 3},
 ]
 
 #: The user guide's files, copied to the help centre at each deploy.
