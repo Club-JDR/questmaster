@@ -60,9 +60,14 @@ const EMBED = {
   buttons: [{ label: "S'inscrire", url: "https://questmaster.club-jdr.fr/" }],
 };
 
+// Not read yet: the channel's id is typed by hand.
+let DIRECTORY: Record<string, unknown> = { channels: [], roles: [], read_at: null, refreshing: false };
+
 beforeEach(() => {
+  DIRECTORY = { channels: [], roles: [], read_at: null, refreshing: false };
   apiGet.mockImplementation(async (path: string) => {
     if (path === "/discord/channels/") return CHANNELS;
+    if (path === "/discord/directory/") return DIRECTORY;
     if (path === "/discord/messages/") return { items: [TEXT, EMBED], page: 1, pages: 1, total: 2, per_page: 25 };
     if (path === "/discord/messages/{messageId}/") return EMBED;
     throw new Error(`unexpected ${path}`);
@@ -185,5 +190,23 @@ describe("the channel form", () => {
       channel_id: CHANNELS[0]!.channel_id,
     });
     expect(router.currentRoute.value.path).toBe("/admin/discord/");
+  });
+
+  it("adds a channel picked by name, its name filling an empty « Nom »", async () => {
+    DIRECTORY = {
+      channels: [{ id: "1400000000000000001", name: "evenements", kind: "text", category: "Club" }],
+      roles: [],
+      read_at: "2026-12-26T10:00:00+00:00",
+      refreshing: false,
+    };
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/discord/channels/new");
+    await wrapper.get("#channel_id").setValue("1400000000000000001");
+    expect((wrapper.get("#label").element as HTMLInputElement).value).toBe("evenements");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(apiSend).toHaveBeenLastCalledWith("post", "/discord/channels/", {}, {
+      label: "evenements",
+      channel_id: "1400000000000000001",
+    });
   });
 });

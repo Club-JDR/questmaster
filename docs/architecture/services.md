@@ -53,6 +53,7 @@ These modules are imported by their path (`from core.services.rate_limit import 
 | Module | Class | Description |
 | --- | --- | --- |
 | `age_bracket` | `AgeBracketService` | Members' age brackets: the welcome of a new member (`welcome`, `/accueillir`), the staff's change, the member's own one (entering or leaving 15-17 only asks the admins), who sees it (`seen_by`), the club's counts, the yearly task about the 15-17 |
+| `discord_directory` | `DiscordDirectoryService` | The server's channels and roles by name for the admin pages' pickers: a copy in the cache, read from Discord only by the scheduler (job `refresh_discord_directory`, when over an hour old, missing or asked by « Relire »), the last copy kept when a read fails |
 | `discord_reconcile` | `DiscordReconcileService` | Daily safety net of the outbox: compares live games' players with their Discord channel access and **enqueues** the missing grants (job `reconcile_game_access`, `flask reconcile-game-access`) |
 | `gm_role` | `GmRoleService` | The GM role on Discord (`/role-mj`): asked for, taken or given as the setting says, the request a task of the admins (`ask`, `give`, `accept`) |
 | `gratitude` | `GratitudeService` | Gratitude campaigns (create, change, delete without letters, counts) and letters: write (open campaign, another current member, once each, the campaign's limit and anonymity), rewrite (moderated again, the former text logged), withdraw, approve or reject, deliver (scheduler at `delivers_at`, or an admin once closed; announced in the members' channel through the outbox), the letters delivered to a member |
@@ -131,6 +132,11 @@ announcement and the roster by hand ("One-shot ponctuel"). It composes
 ::: core.services
     options:
       show_root_heading: false
+      members_order: source
+
+::: core.services.discord_directory
+    options:
+      show_root_heading: true
       members_order: source
 
 ::: core.services.discord_reconcile

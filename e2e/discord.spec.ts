@@ -519,9 +519,10 @@ test.describe("an admin", () => {
   test("sends a message, edits it and deletes it", async ({ page }) => {
     const { posts } = seed().discordChannels;
     const label = "E2E Admin Salon Discord";
+    await runJob("refresh_discord_directory"); // the server's channels, offered by name
     await page.goto("/admin/discord/channels/new");
     await page.getByLabel("Nom").fill(label);
-    await page.getByLabel("ID du salon Discord").fill(posts);
+    await page.getByLabel("Salon Discord").selectOption(posts);
     await page.getByRole("button", { name: "Enregistrer" }).click();
     await expect(page.getByText("Salon ajouté.")).toBeVisible();
 
@@ -644,12 +645,13 @@ test.describe("slash commands", () => {
     await interact(refused);
     expect(await followup(refused.token)).toContain("Seul·es les admins");
 
-    const before = (await discordState()).messages.length;
     const done = welcome(admin);
     await interact(done);
     expect(await followup(done.token)).toContain("Rien n'a été posté");
     const state = await drain();
-    expect(state.messages.length).toBe(before);
+    // Other scenarios post meanwhile: nothing about this member, rather than a count.
+    const about = (text = "") => text.includes(member.id) || text.includes(member.name);
+    expect(state.messages.filter((message) => about(message.content) || about(JSON.stringify(message.embeds ?? [])))).toHaveLength(0);
     const role = state.roles.find((known) => known.name === "E2E Joueur");
     expect(rolesOf(state, member.id)).toEqual([role?.id]);
   });

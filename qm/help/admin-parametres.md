@@ -10,6 +10,8 @@ wordings:
   - configuration
   - vider le cache
   - identifiant de salon
+  - relire les salons
+  - salon vide
 related:
   - admin-role-mj
   - admin-permissions
@@ -24,7 +26,9 @@ related:
 - **Votes des admins** : la majorité qui adopte une décision ou la validation d'un projet, et la clôture dès que tous ont voté.
 - **Projets des admins** : l'heure à laquelle le bot envoie les rappels des projets dans leurs posts (10 h par défaut).
 
-**Les identifiants Discord** (serveur, rôles, salons), l'invitation du site et le lien du règlement des MJ peuvent être remplacés ici. La valeur en vigueur est affichée sous chaque champ ; videz-le pour revenir à celle du serveur. Une erreur peut casser QuestMaster : vérifiez l'identifiant avant d'enregistrer.
+**Les identifiants Discord** (serveur, rôles, salons), l'invitation du site et le lien du règlement des MJ peuvent être remplacés ici. Les salons, forums et rôles se choisissent par leur nom ; **Autre (saisir un ID)** prend un identifiant que la liste n'a pas. La valeur en vigueur est affichée sous chaque champ, avec son nom ; choisissez « Valeur d'environnement » (ou videz le champ) pour revenir à celle du serveur. Un salon vide dit ce qu'il coupe (« Vide : /decision est refusée »). Une erreur peut casser QuestMaster : vérifiez avant d'enregistrer.
+
+**Les noms** sont lus sur Discord toutes les heures. Un salon ou un rôle créé depuis manque ? **Relire** les relit en moins d'une minute.
 
 **Cache** : vide une donnée gardée en mémoire (systèmes, badges, statistiques…) après une correction faite à la main.
 

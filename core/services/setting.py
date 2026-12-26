@@ -129,50 +129,93 @@ DISCORD_INVITE_KEY = "DISCORD_INVITE"
 GM_RULES_KEY = "GM_RULES_URL"
 
 # Keys an admin may override from the database, with display metadata for the
-# admin UI. The ``group`` field is only used to organise the settings page.
+# admin UI. The ``group`` field is only used to organise the settings page; ``pick``
+# says what a Discord id names (a ``text`` channel, a ``forum``, a ``role``: the page
+# offers the server's by name), ``when_empty`` what is off while it is empty.
 OVERRIDABLE_SETTINGS: list[dict[str, str]] = [
     {"key": "DISCORD_GUILD_ID", "label": "ID du serveur", "group": _GROUP_SERVER},
     {"key": "DISCORD_GUILD_NAME", "label": "Nom du serveur", "group": _GROUP_SERVER},
-    {"key": "DISCORD_GM_ROLE_ID", "label": "ID du rôle MJ", "group": _GROUP_ROLES},
-    {"key": "DISCORD_ADMIN_ROLE_ID", "label": "ID du rôle Admin", "group": _GROUP_ROLES},
-    {"key": "DISCORD_PLAYER_ROLE_ID", "label": "ID du rôle Joueur", "group": _GROUP_ROLES},
+    {
+        "key": "DISCORD_GM_ROLE_ID",
+        "label": "ID du rôle MJ",
+        "group": _GROUP_ROLES,
+        "pick": "role",
+    },
+    {
+        "key": "DISCORD_ADMIN_ROLE_ID",
+        "label": "ID du rôle Admin",
+        "group": _GROUP_ROLES,
+        "pick": "role",
+    },
+    {
+        "key": "DISCORD_PLAYER_ROLE_ID",
+        "label": "ID du rôle Joueur",
+        "group": _GROUP_ROLES,
+        "pick": "role",
+    },
     {"key": GM_RULES_KEY, "label": "Lien vers les règles des MJ", "group": _GROUP_ROLES},
-    {"key": "POSTS_CHANNEL_ID", "label": "ID du salon des annonces", "group": _GROUP_CHANNELS},
-    {"key": "ADMIN_CHANNEL_ID", "label": "ID du salon admin", "group": _GROUP_CHANNELS},
+    {
+        "key": "POSTS_CHANNEL_ID",
+        "label": "ID du salon des annonces",
+        "group": _GROUP_CHANNELS,
+        "pick": "text",
+        "when_empty": "les annonces des parties ne peuvent pas être postées sur Discord.",
+    },
+    {
+        "key": "ADMIN_CHANNEL_ID",
+        "label": "ID du salon admin",
+        "group": _GROUP_CHANNELS,
+        "pick": "text",
+        "when_empty": "les tâches de la todo ne sont pas postées dans le salon des admins.",
+    },
     {
         "key": "MEMBERS_CHANNEL_ID",
         "label": "ID du salon des adhérent·es",
         "group": _GROUP_CHANNELS,
+        "pick": "text",
+        "when_empty": "rien n'est annoncé aux adhérent·es (bienvenue, nouvelle saison, lettres de gratitude).",
     },
     {
         "key": "HELPLINE_CHANNEL_ID",
         "label": "ID du salon « téléphone rouge » (15-17 ans)",
         "group": _GROUP_CHANNELS,
+        "pick": "text",
+        "when_empty": "les 15-17 ans accueilli·es n'ont pas accès au « téléphone rouge ».",
     },
     {
         "key": "DECISIONS_CHANNEL_ID",
         "label": "ID du salon des décisions (votes des admins)",
         "group": _GROUP_CHANNELS,
+        "pick": "text",
+        "when_empty": "/decision est refusée.",
     },
     {
         "key": "NEWS_CHANNEL_ID",
         "label": "ID du salon où annoncer les actualités du site",
         "group": _GROUP_CHANNELS,
+        "pick": "text",
+        "when_empty": "une actualité du site n'est annoncée que dans le salon choisi pour elle.",
     },
     {
         "key": "HELP_FAQ_CHANNEL_ID",
         "label": "ID du salon de la FAQ (tenu par le bot depuis l'aide)",
         "group": _GROUP_CHANNELS,
+        "pick": "text",
+        "when_empty": "le bot ne tient aucun salon de FAQ.",
     },
     {
         "key": "RULES_CHANNEL_ID",
         "label": "ID du salon du règlement (tenu par le bot)",
         "group": _GROUP_CHANNELS,
+        "pick": "text",
+        "when_empty": "le bot ne tient aucun salon du règlement.",
     },
     {
         "key": "MODERATION_FORUM_ID",
         "label": "ID du forum de modération (un post par personne à modérer)",
         "group": _GROUP_CHANNELS,
+        "pick": "forum",
+        "when_empty": "« Ouvrir un post de modération » est refusé.",
     },
     {
         "key": "MODERATION_POST_PREFIX",
@@ -183,6 +226,8 @@ OVERRIDABLE_SETTINGS: list[dict[str, str]] = [
         "key": "PROJECTS_FORUM_ID",
         "label": "ID du forum des projets des admins (un post par projet)",
         "group": _GROUP_CHANNELS,
+        "pick": "forum",
+        "when_empty": "aucun projet des admins ne peut être créé.",
     },
     {
         "key": DISCORD_INVITE_KEY,
@@ -276,8 +321,9 @@ class SettingsService:
 
         Returns:
             List of dicts with ``key``, ``label``, ``group``, ``env_value``
-            (the environment fallback), ``override`` (the stored value or None)
-            and ``effective`` (the value currently in use).
+            (the environment fallback), ``override`` (the stored value or None),
+            ``effective`` (the value currently in use), ``pick`` (what a Discord id
+            names, or None) and ``when_empty`` (what is off while it is empty, or None).
         """
         overrides = self._overrides()
         result = []
@@ -293,6 +339,8 @@ class SettingsService:
                     "env_value": env_value,
                     "override": override,
                     "effective": override or env_value,
+                    "pick": item.get("pick"),
+                    "when_empty": item.get("when_empty"),
                 }
             )
         return result

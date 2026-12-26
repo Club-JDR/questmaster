@@ -1,22 +1,28 @@
 <script setup lang="ts">
 /**
  * The admin capabilities and who holds them (`/admin/permissions/`,
- * admins only): grant one to a Discord role or a user, revoke a
- * grant. Admins hold every capability.
+ * admins only): grant one to a Discord role (picked by name) or a member
+ * (searched), revoke a grant, each capability saying what it opens.
+ * Admins hold every capability.
  */
 import { computed, ref, watch } from "vue";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import UserTypeahead from "@shared/components/UserTypeahead.vue";
 import SkeletonField from "@shared/components/SkeletonField.vue";
 import SkeletonTable from "@shared/components/SkeletonTable.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 
+import { optionsOf, useDiscordDirectory } from "../../admin/discordDirectory";
 import { adminError, useDeletion, type ActionStatus } from "../../admin/lists";
+import { opensOf } from "../../admin/sections";
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import DeleteButton from "../../components/admin/DeleteButton.vue";
+import DiscordDirectoryStatus from "../../components/admin/DiscordDirectoryStatus.vue";
+import DiscordIdPicker from "../../components/admin/DiscordIdPicker.vue";
 
 type Grant = Schemas["PermissionGrant"];
 type SubjectType = Grant["subject_type"];
@@ -35,6 +41,10 @@ const labels = computed(
   () => new Map((permissions.data.value?.catalog ?? []).map((permission) => [permission.key, permission.label])),
 );
 
+const { directory, asking, failed, reread } = useDiscordDirectory();
+const roleOptions = computed(() => optionsOf(directory.data.value, "role"));
+const typeahead = ref<InstanceType<typeof UserTypeahead> | null>(null);
+
 const outcome = ref<ActionStatus | null>(null);
 const form = ref({ key: "", subjectType: "role" as SubjectType, subjectId: "" });
 const { busy: granting, run: runGrant } = useAction();
@@ -44,6 +54,8 @@ watch(permissions.data, (loaded) => {
 });
 
 async function grant(): Promise<void> {
+  const subjectId = form.value.subjectType === "role" ? form.value.subjectId.trim() : typeahead.value?.resolve();
+  if (!subjectId) return; // the field says why
   await runGrant(
     async () => {
       outcome.value = null;
@@ -54,11 +66,12 @@ async function grant(): Promise<void> {
         {
           permission_key: form.value.key,
           subject_type: form.value.subjectType,
-          subject_id: form.value.subjectId.trim(),
+          subject_id: subjectId,
         },
       );
       outcome.value = { ok: true, message: "Permission accordée." };
       form.value.subjectId = "";
+      typeahead.value?.clear();
       await permissions.refresh();
     },
     (error) => {
@@ -114,7 +127,7 @@ function grantName(row: Grant): string {
       <form id="grant-form" class="card-body grid gap-3 sm:grid-cols-4 sm:items-end" @submit.prevent="grant">
         <div class="flex flex-col gap-1">
           <label for="permission_key" :class="LABEL">Capacité</label>
-          <select id="permission_key" v-model="form.key" class="select select-bordered w-full">
+          <select id="permission_key" v-model="form.key" class="select select-bordered w-full" aria-describedby="permission_opens">
             <option v-for="permission in permissions.data.value.catalog" :key="permission.key" :value="permission.key">
               {{ permission.label }}
             </option>
@@ -133,24 +146,31 @@ function grantName(row: Grant): string {
             </label>
           </div>
         </fieldset>
-        <div class="flex flex-col gap-1">
-          <label for="subject_id" :class="LABEL">ID Discord (rôle ou utilisateur)</label>
-          <input
-            id="subject_id"
-            v-model="form.subjectId"
-            type="text"
-            class="input input-bordered w-full font-mono"
-            placeholder="123456789012345678"
-            autocomplete="off"
-            required
-          />
+        <div v-if="form.subjectType === 'role'" class="flex flex-col gap-1">
+          <label for="subject_id" :class="LABEL">Rôle Discord</label>
+          <DiscordIdPicker v-model="form.subjectId" input-id="subject_id" :options="roleOptions" empty-label="— Choisir un rôle —" required />
+        </div>
+        <div v-else class="flex flex-col gap-1">
+          <span :class="LABEL" aria-hidden="true">Membre</span>
+          <UserTypeahead ref="typeahead" input-id="subject_user" label="Membre" placeholder="Nom, pseudo ou ID Discord" />
         </div>
         <div>
           <button type="submit" class="btn btn-primary w-full gap-1" :disabled="granting">
             <i class="ph ph-plus" aria-hidden="true"></i> Accorder
           </button>
         </div>
+        <p id="permission_opens" class="sm:col-span-4 text-sm text-base-content/70">
+          <template v-if="form.key">« {{ labels.get(form.key) }} » ouvre : {{ opensOf(form.key) }}.</template>
+        </p>
       </form>
+      <DiscordDirectoryStatus
+        v-if="form.subjectType === 'role'"
+        class="px-6 pb-4"
+        :directory="directory.data.value"
+        :asking="asking"
+        :failed="failed"
+        @reread="reread"
+      />
     </div>
 
     <div class="card bg-base-100 overflow-x-auto">
@@ -164,7 +184,10 @@ function grantName(row: Grant): string {
         </thead>
         <tbody>
           <tr v-for="permission in permissions.data.value.catalog" :key="permission.key">
-            <td class="font-semibold">{{ permission.label }}</td>
+            <td>
+              <span class="font-semibold">{{ permission.label }}</span>
+              <span class="block text-xs text-base-content/70">Ouvre : {{ opensOf(permission.key) }}</span>
+            </td>
             <td class="text-xs font-mono text-base-content/70">{{ permission.key }}</td>
             <td>
               <ul v-if="grantsByKey.get(permission.key)?.length" class="flex flex-wrap gap-2">

@@ -20,6 +20,7 @@
  * creates are named `E2E Admin …` and deleted by each seed (`qm/e2e.py`).
  * Every page is checked against WCAG 2.2 AA in both themes.
  */
+import { runJob } from "./discord";
 import { expect, expectAccessible, seed, test, useTheme, type Page } from "./fixtures";
 
 async function loaded(page: Page): Promise<void> {
@@ -370,13 +371,13 @@ test.describe("as an admin", () => {
 
   test("grants a capability to a user and revokes it", async ({ page }) => {
     const { grantee } = seed();
-    const row = page.getByRole("row").filter({ has: page.getByRole("cell", { name: "Gérer les VTTs", exact: true }) });
+    const row = page.getByRole("row").filter({ has: page.getByText("Gérer les VTTs", { exact: true }) });
 
     await page.goto("/admin/permissions/");
     await loaded(page);
     await page.getByLabel("Capacité").selectOption({ label: "Gérer les VTTs" });
     await page.getByRole("radio", { name: "Utilisateur" }).check();
-    await page.getByLabel("ID Discord (rôle ou utilisateur)").fill(grantee.id);
+    await page.getByLabel("Membre", { exact: true }).fill(grantee.id);
     await page.getByRole("button", { name: "Accorder" }).click();
     await expect(page.getByText("Permission accordée.")).toBeVisible();
     // No account: the grant carries the id (its label is the profile lookup's "Inconnu").
@@ -654,9 +655,12 @@ test.describe("as an admin", () => {
   test("adds a post channel, offers it to the composer, and removes it", async ({ page }) => {
     const label = uniqueName("Salon");
     const channelId = `1000000000${Date.now().toString().slice(-8)}`;
+    await runJob("refresh_discord_directory"); // the server's channels, read by the scheduler
     await page.goto("/admin/discord/channels/new");
     await page.getByLabel("Nom").fill(label);
-    await page.getByLabel("ID du salon Discord").fill(channelId);
+    // A channel the server's list lacks: its id typed by hand.
+    await page.getByLabel("Salon Discord").selectOption({ label: "Autre (saisir un ID)…" });
+    await page.getByLabel("ID Discord").fill(channelId);
     await page.getByRole("button", { name: "Enregistrer" }).click();
     await expect(page.getByText("Salon ajouté.")).toBeVisible();
     await expect(page.getByRole("cell", { name: channelId, exact: true })).toBeVisible();
@@ -674,6 +678,25 @@ test.describe("as an admin", () => {
     await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
     await expect(page.getByText("Salon retiré.")).toBeVisible();
     await expect(page.getByRole("cell", { name: channelId, exact: true })).toHaveCount(0);
+  });
+
+  test("names the server's channels and roles in the settings and the permissions, as the scheduler read them", async ({ page }) => {
+    const channels = seed().discordChannels;
+    await runJob("refresh_discord_directory");
+    await page.goto("/admin/settings/");
+    await loaded(page);
+    const admin = page.locator("#ADMIN_CHANNEL_ID");
+    await expect(admin.locator("option", { hasText: "#admin_channel_id" })).toHaveCount(2); // the environment's, and itself
+    await expect(page.locator("#ADMIN_CHANNEL_ID_help")).toContainText(`#admin_channel_id · ${channels.admin}`);
+    await expect(page.getByText(/lus sur Discord le/).first()).toBeVisible();
+    await expectAccessible(page);
+
+    await page.goto("/admin/permissions/");
+    await loaded(page);
+    await page.getByLabel("Capacité").selectOption({ label: "Gérer les VTTs" });
+    await expect(page.locator("#permission_opens")).toHaveText("« Gérer les VTTs » ouvre : VTTs.");
+    await expect(page.getByLabel("Rôle Discord").locator("option", { hasText: "@E2E MJ" })).toHaveCount(1);
+    await expectAccessible(page);
   });
 
   test("saves the settings unchanged and clears a cache", async ({ page }) => {

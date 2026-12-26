@@ -436,7 +436,7 @@ export const DISCORD_MESSAGES_TOUR: TourStep[] = [
   {
     target: "discord-channels",
     title: "Les salons de publication",
-    text: "Les salons où l'on peut poster depuis QuestMaster. « Ajouter un salon » en ajoute un, par son nom et son ID Discord.",
+    text: "Les salons où l'on peut poster depuis QuestMaster. « Ajouter un salon » en ajoute un, choisi par son nom parmi ceux du serveur.",
     note: "Le bot doit pouvoir voir le salon et y écrire.",
   },
   {

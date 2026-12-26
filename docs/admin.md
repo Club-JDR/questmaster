@@ -381,8 +381,9 @@ one), stored as a single JSON value under the `discord_post_channels` setting ke
 by [`SettingsService`](architecture/services.md#core.services.SettingsService)
 (`get_post_channels`, `add_post_channel`, `remove_post_channel`, `is_post_channel`).
 
-- **Add** (`/admin/discord/channels/new`) — a form page (like Systems/VTTs) taking a human
-  label and a Discord channel ID.
+- **Add** (`/admin/discord/channels/new`) — a form page (like Systems/VTTs): the channel picked by
+  name among the server's text channels (see [Discord names](#discord-names)), its name filling an
+  empty label.
 - **Remove** (`DELETE /api/v1/discord/channels/<channel_id>/`) — from the channels list.
 
 ### Messages
@@ -644,8 +645,9 @@ non-admin users without making them full administrators.
   A grant ties one capability to a **subject**: either a Discord **role** (every member of
   that role inherits it) or an individual **user**.
 
-The page lists every catalog capability with its current grants; admins can **grant** a
-capability to a role or user and **revoke** any grant. Granting an existing (capability,
+The page lists every catalog capability with what it opens (its sections in `sections.json`, else what
+it widens) and its current grants; admins can **grant** a capability to a role (picked by name, see
+[Discord names](#discord-names)) or a member (searched by name or id) and **revoke** any grant. Granting an existing (capability,
 subject) pair is idempotent (`POST /api/v1/permissions/grants/`, `DELETE
 /api/v1/permissions/grants/<id>/`).
 
@@ -680,6 +682,22 @@ environment-backed `app.config`. Secrets (bot token, client secret, JWT key, dat
 are **never** overridable and always come from the environment. Resolution and the
 overridable allowlist live in
 [`SettingsService`](architecture/services.md#core.services.SettingsService).
+
+Each Discord id says what it names (`pick` in `OVERRIDABLE_SETTINGS`: a `text` channel, a `forum`,
+a `role`), so the page offers the server's by name (see [Discord names](#discord-names)); a channel or
+forum also says what is off while it is empty (`when_empty`), shown as « Vide : … » under it.
+`tests/services/test_setting_service.py` checks every `_CHANNEL_ID`, `_FORUM_ID` and `_ROLE_ID` has them.
+
+### Discord names
+
+The pickers of a Discord id (Paramètres, Permissions' roles, a postable channel) read the server's
+text channels, forums, categories and roles from `GET /api/v1/discord/directory/`
+(`DiscordDirectoryService`, `discord.send`, so every admin): a copy in the cache that the scheduler's
+`refresh_discord_directory` makes. It runs every minute and reads Discord only when the copy is over
+an hour old, missing, or asked for: **Relire** (`POST /api/v1/discord/directory/refresh/`) raises a
+flag for its next run, and the page waits for the new copy. A request never waits on Discord. A
+failed reading keeps the last copy. Before the first reading, or for an id the list lacks
+(« Autre (saisir un ID) »), the id is typed as before. Roles leave out @everyone and the bots' own.
 
 ### Operational settings (fully DB-managed)
 

@@ -113,6 +113,7 @@ own, so a slow job never delays it. Each job calls a service.
 | `close_decisions` | 1 min | Closes the admins' votes that are over, at their end or once every admin has voted, and queues their result (`DecisionService.close_over`) |
 | `close_project_validations` | 5 min | Closes the validations of the admins' projects whose day has passed, counted, and queues their outcome (`ProjectValidationService.close_due`) |
 | `announce_posts` | 1 min | Queues the Discord announcement of the site's articles now online whose box is ticked, once each (`PostAnnouncementService.announce_due`) |
+| `refresh_discord_directory` | 1 min | Reads the server's channels and roles into the cache for the admin pages' pickers, only when the copy is over an hour old, missing or asked for by « Relire » (`DiscordDirectoryService.refresh_if_due`) |
 | `draft_monthly_news` | Daily, 9:00 (Paris) | From the 1st to the 7th, once: drafts the site's news of the month before, and asks the admins to proofread it (`PostTemplateService.draft_monthly_news`) |
 | `remind_todos` | daily, 10:00 Paris | Recalls the admins' tasks near or past their deadline, or left alone (`TodoService.remind_due`) |
 | `end_memberships` | 24 h | Expires the memberships past their season's grace month (role taken back), erases the identity of the seasons ended three years ago (`MembershipService`) |

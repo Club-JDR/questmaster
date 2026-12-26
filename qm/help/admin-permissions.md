@@ -14,7 +14,7 @@ related:
   - admin-tableau-de-bord
   - admin-accueillir
 ---
-**Donner :** choisissez la permission, puis un rôle Discord (tous ses membres l'obtiennent) ou une personne, par son identifiant Discord. **Retirer :** la croix sur la ligne.
+**Donner :** choisissez la permission (la page dit ce qu'elle ouvre), puis un rôle Discord par son nom (tous ses membres l'obtiennent) ou une personne, cherchée par son nom, son pseudo ou son identifiant Discord. **Retirer :** la croix sur la ligne.
 
 **Délai :** une permission donnée ou retirée à une personne compte tout de suite ; à un rôle, dans les 5 minutes.
 
