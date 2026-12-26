@@ -97,7 +97,7 @@ class UserRepository(BaseRepository[User]):
             .filter(column.isnot(None), User.not_player_as_of.is_(None))
             .group_by(column)
         )
-        return {value: count for value, count in rows}
+        return dict(rows)
 
     def find_names_in_age_bracket(self, bracket: str, before: datetime) -> list[str]:
         """Find the current members whose age bracket was last confirmed before an instant.

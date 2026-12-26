@@ -21,7 +21,7 @@ function when(infraction: Infraction): string {
 </script>
 
 <template>
-  <div class="card bg-base-100 overflow-x-auto" tabindex="0" role="region" aria-label="Infractions">
+  <section class="card bg-base-100 overflow-x-auto" tabindex="0" aria-label="Infractions">
     <table class="table table-zebra table-sm">
       <thead>
         <tr>
@@ -84,5 +84,5 @@ function when(infraction: Infraction): string {
         </tr>
       </tbody>
     </table>
-  </div>
+  </section>
 </template>

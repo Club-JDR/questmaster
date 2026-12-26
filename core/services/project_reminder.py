@@ -137,22 +137,27 @@ class ProjectReminderService:
         day, queued = to_local(now).date(), 0
         for project in self.repo.open_with_post():
             self._read_activity(project)
-            if project.status == PROJECT_PAUSED:
-                continue
-            for milestone in project.milestones:
-                action = milestone_reminder(milestone, day)
-                if action:
-                    milestone.soon_reminded = True
-                    milestone.late_reminded = action == PROJECT_LOG_REMINDED_LATE
-                    queued += self._queue(project, action, milestone)
-            for validation in project.validations:
-                if validation_due(validation, day):
-                    validation.reminded = True
-                    queued += self._queue(project, PROJECT_LOG_REMINDED_VALIDATION, validation)
-            if is_idle(project, now):
-                project.idle_reminded_at = now
-                queued += self._queue(project, PROJECT_LOG_REMINDED_IDLE)
+            if project.status != PROJECT_PAUSED:
+                queued += self._remind_project(project, now, day)
         db.session.commit()
+        return queued
+
+    def _remind_project(self, project: Project, now: datetime, day: date) -> int:
+        """Queue one project's reminders due: its milestones', its requests', its sleep's."""
+        queued = 0
+        for milestone in project.milestones:
+            action = milestone_reminder(milestone, day)
+            if action:
+                milestone.soon_reminded = True
+                milestone.late_reminded = action == PROJECT_LOG_REMINDED_LATE
+                queued += self._queue(project, action, milestone)
+        for validation in project.validations:
+            if validation_due(validation, day):
+                validation.reminded = True
+                queued += self._queue(project, PROJECT_LOG_REMINDED_VALIDATION, validation)
+        if is_idle(project, now):
+            project.idle_reminded_at = now
+            queued += self._queue(project, PROJECT_LOG_REMINDED_IDLE)
         return queued
 
     def _read_activity(self, project: Project) -> None:

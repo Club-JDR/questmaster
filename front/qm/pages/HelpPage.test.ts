@@ -130,7 +130,7 @@ describe("HelpPage", () => {
     expect(router.currentRoute.value.query).toEqual({ q: "un joueur absent" });
     expect(apiGet).toHaveBeenCalledWith("/help/search/", {}, { q: "un joueur absent", record: "1" });
     expect(wrapper.get('[aria-labelledby="help-results-heading"]').text()).toContain("Question b");
-    expect(wrapper.get('[role="status"]').text()).toBe("1 réponse.");
+    expect(wrapper.get("output").text()).toBe("1 réponse.");
   });
 
   it("says when nothing answers", async () => {

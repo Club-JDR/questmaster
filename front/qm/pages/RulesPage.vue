@@ -84,7 +84,7 @@ function accept(): void {
 
 
 const heading = (article: { emoji: string; label: string; title: string }) =>
-  `${article.emoji ? `${article.emoji} ` : ""}${article.label} – ${article.title}`;
+  [article.emoji, `${article.label} – ${article.title}`].filter(Boolean).join(" ");
 </script>
 
 <template>
@@ -117,10 +117,10 @@ const heading = (article: { emoji: string; label: string; title: string }) =>
             <i class="ph ph-check" aria-hidden="true"></i> J'accepte ce règlement
           </button>
         </template>
-        <p v-else role="status">
+        <output v-else class="block">
           <i class="ph ph-check-circle text-success-accent" aria-hidden="true"></i>
           {{ justAccepted ? "C'est noté : vous acceptez ce règlement." : "Vous avez accepté ce règlement." }}
-        </p>
+        </output>
         <p v-if="acceptError" role="alert" class="w-full text-sm text-error-accent">{{ acceptError }}</p>
       </div>
     </div>

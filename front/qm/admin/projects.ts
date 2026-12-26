@@ -203,7 +203,7 @@ export function projectError(error: unknown): string {
     PROJECT_NO_FORUM: "Le forum des projets n'est pas réglé : renseignez-le dans les paramètres.",
     PROJECT_BAD_POST: "Ce n'est pas un post Discord : collez son lien ou son identifiant.",
     PROJECT_POST_KNOWN: "Ce post est déjà suivi par un projet.",
-    PROJECT_LEAD_NOT_ADMIN: "Seul·e un·e admin peut porter un projet.",
+    PROJECT_LEAD_NOT_ADMIN: "Seul·e un·e admin peut en être chargé·e : choisissez un·e admin.",
     PROJECT_KIND_TAKEN: "Un autre type porte déjà ce nom.",
     PROJECT_KIND_USED: "Des projets ont ce type : changez-les de type d'abord.",
     PROJECT_TOO_MANY_KINDS: "Le forum n'a plus de place pour une étiquette de type.",

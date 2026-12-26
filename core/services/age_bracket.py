@@ -12,7 +12,7 @@ the member's own page give it, and the club statistics count it.
 """
 
 import logging
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime
 
 from config.constants import (
@@ -75,8 +75,8 @@ class AgeBracketService:
         Raises:
             NotFoundError: If the member does not exist.
         """
-        seen = self._in_full(self.repo.get_by_id_or_404(user_id))
-        return replace(seen, pending=self.todos.open_age_request(user_id) is not None)
+        user = self.repo.get_by_id_or_404(user_id)
+        return self._in_full(user, pending=self.todos.open_age_request(user_id) is not None)
 
     def seen_by(self, user: User, viewer: User) -> SeenAgeBracket | None:
         """A member's bracket as a viewer may see it.
@@ -214,9 +214,9 @@ class AgeBracketService:
     # -- Helpers --------------------------------------------------------------
 
     @staticmethod
-    def _in_full(user: User) -> SeenAgeBracket:
+    def _in_full(user: User, pending: bool = False) -> SeenAgeBracket:
         shown = user.age_bracket_shown and user.age_bracket in AGE_BRACKETS_ADULT
-        return SeenAgeBracket(user.age_bracket, bool(shown), user.age_bracket_set_at)
+        return SeenAgeBracket(user.age_bracket, bool(shown), user.age_bracket_set_at, pending)
 
     def _locked(self, user_id: str) -> User:
         """The member, their row locked until the commit."""
@@ -229,7 +229,7 @@ class AgeBracketService:
         self.todos.add_age_request(user, bracket)
         db.session.commit()
         logger.info(f"User {sanitize_log_value(user.id)} updated their optional profile facts")
-        return replace(self._in_full(user), pending=True)
+        return self._in_full(user, pending=True)
 
     def _record(self, user_id: str, bracket: str, actor_id: str) -> User:
         """Set the bracket the staff gives (no commit)."""

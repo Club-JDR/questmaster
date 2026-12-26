@@ -123,6 +123,7 @@ test("a sub-page opens from the menu, breadcrumb to its parent", async ({ page, 
 
 test("the club's rules, as on QuestMaster: two tabs, each article at its number", async ({ page, request }) => {
   const rules = await request.get("/_api/public/rules/general/");
+  // The site's E2E runs against whichever database serves it (no seed of its own): the rules may not be published there.
   test.skip(!rules.ok(), "the rules are not published in this database");
   const response = await page.goto("/reglement/");
   expect(response?.status()).toBe(200);

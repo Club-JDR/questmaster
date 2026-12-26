@@ -7,6 +7,12 @@ from config.constants import PROJECT_IDEA, PROJECT_IDLE_DAYS_DEFAULT, PROJECT_RE
 from core.extensions import db
 from core.models.base import SerializableMixin
 
+# Repeated by the columns and relationships below.
+_USER_ID = "user.id"
+_PROJECT_ID = "project.id"
+_SET_NULL = "SET NULL"
+_OWNED = "all, delete-orphan"
+
 
 def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
@@ -71,7 +77,7 @@ class Project(db.Model, SerializableMixin):
     status = db.Column(
         db.String(16), nullable=False, default=PROJECT_IDEA, server_default=PROJECT_IDEA
     )
-    lead_id = db.Column(db.String(), db.ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
+    lead_id = db.Column(db.String(), db.ForeignKey(_USER_ID, ondelete=_SET_NULL), nullable=True)
     idle_days = db.Column(
         db.Integer,
         nullable=False,
@@ -81,7 +87,7 @@ class Project(db.Model, SerializableMixin):
     opening = db.Column(db.Text, nullable=True)
     end_note = db.Column(db.Text, nullable=True)
     created_by_id = db.Column(
-        db.String(), db.ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+        db.String(), db.ForeignKey(_USER_ID, ondelete=_SET_NULL), nullable=True
     )
     created_at = db.Column(db.DateTime(timezone=True), default=_utcnow, nullable=False)
     ended_at = db.Column(db.DateTime(timezone=True), nullable=True)
@@ -96,26 +102,26 @@ class Project(db.Model, SerializableMixin):
     milestones = db.relationship(
         "ProjectMilestone",
         order_by="(ProjectMilestone.due_on, ProjectMilestone.id)",
-        cascade="all, delete-orphan",
+        cascade=_OWNED,
         passive_deletes=True,
     )
     validations = db.relationship(
         "ProjectValidation",
         back_populates="project",
         order_by="ProjectValidation.id",
-        cascade="all, delete-orphan",
+        cascade=_OWNED,
         passive_deletes=True,
     )
     interests = db.relationship(
         "ProjectInterest",
         order_by="ProjectInterest.id",
-        cascade="all, delete-orphan",
+        cascade=_OWNED,
         passive_deletes=True,
     )
     logs = db.relationship(
         "ProjectLog",
         order_by="ProjectLog.id",
-        cascade="all, delete-orphan",
+        cascade=_OWNED,
         passive_deletes=True,
     )
     tasks = db.relationship(
@@ -151,15 +157,13 @@ class ProjectMilestone(db.Model, SerializableMixin):
 
     id = db.Column(db.Integer, primary_key=True)
     project_id = db.Column(
-        db.Integer, db.ForeignKey("project.id", ondelete="CASCADE"), nullable=False, index=True
+        db.Integer, db.ForeignKey(_PROJECT_ID, ondelete="CASCADE"), nullable=False, index=True
     )
     title = db.Column(db.String(), nullable=False)
     due_on = db.Column(db.Date, nullable=False)
-    lead_id = db.Column(db.String(), db.ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
+    lead_id = db.Column(db.String(), db.ForeignKey(_USER_ID, ondelete=_SET_NULL), nullable=True)
     done_at = db.Column(db.DateTime(timezone=True), nullable=True)
-    done_by_id = db.Column(
-        db.String(), db.ForeignKey("user.id", ondelete="SET NULL"), nullable=True
-    )
+    done_by_id = db.Column(db.String(), db.ForeignKey(_USER_ID, ondelete=_SET_NULL), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), default=_utcnow, nullable=False)
     soon_reminded = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
     late_reminded = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
@@ -206,7 +210,7 @@ class ProjectValidation(db.Model, SerializableMixin):
 
     id = db.Column(db.Integer, primary_key=True)
     project_id = db.Column(
-        db.Integer, db.ForeignKey("project.id", ondelete="CASCADE"), nullable=False, index=True
+        db.Integer, db.ForeignKey(_PROJECT_ID, ondelete="CASCADE"), nullable=False, index=True
     )
     kind = db.Column(
         db.String(16),
@@ -217,12 +221,12 @@ class ProjectValidation(db.Model, SerializableMixin):
     recap = db.Column(db.Text, nullable=False)
     due_on = db.Column(db.Date, nullable=True)
     asked_by_id = db.Column(
-        db.String(), db.ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+        db.String(), db.ForeignKey(_USER_ID, ondelete=_SET_NULL), nullable=True
     )
     created_at = db.Column(db.DateTime(timezone=True), default=_utcnow, nullable=False)
     closed_at = db.Column(db.DateTime(timezone=True), nullable=True)
     closed_by_id = db.Column(
-        db.String(), db.ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+        db.String(), db.ForeignKey(_USER_ID, ondelete=_SET_NULL), nullable=True
     )
     conclusion = db.Column(db.Text, nullable=True)
     message_id = db.Column(db.String(), nullable=True)
@@ -237,7 +241,7 @@ class ProjectValidation(db.Model, SerializableMixin):
     answers = db.relationship(
         "ProjectValidationAnswer",
         order_by="ProjectValidationAnswer.id",
-        cascade="all, delete-orphan",
+        cascade=_OWNED,
         passive_deletes=True,
     )
 
@@ -266,7 +270,7 @@ class ProjectValidationAnswer(db.Model, SerializableMixin):
     validation_id = db.Column(
         db.Integer, db.ForeignKey("project_validation.id", ondelete="CASCADE"), nullable=False
     )
-    user_id = db.Column(db.String(), db.ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
+    user_id = db.Column(db.String(), db.ForeignKey(_USER_ID, ondelete=_SET_NULL), nullable=True)
     choice = db.Column(db.String(16), nullable=False)
     comment = db.Column(db.Text, nullable=True)
     answered_at = db.Column(db.DateTime(timezone=True), default=_utcnow, nullable=False)
@@ -301,9 +305,9 @@ class ProjectInterest(db.Model, SerializableMixin):
 
     id = db.Column(db.Integer, primary_key=True)
     project_id = db.Column(
-        db.Integer, db.ForeignKey("project.id", ondelete="CASCADE"), nullable=False
+        db.Integer, db.ForeignKey(_PROJECT_ID, ondelete="CASCADE"), nullable=False
     )
-    user_id = db.Column(db.String(), db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False)
+    user_id = db.Column(db.String(), db.ForeignKey(_USER_ID, ondelete="CASCADE"), nullable=False)
 
     user = db.relationship("User")
 
@@ -335,9 +339,9 @@ class ProjectLog(db.Model, SerializableMixin):
 
     id = db.Column(db.Integer, primary_key=True)
     project_id = db.Column(
-        db.Integer, db.ForeignKey("project.id", ondelete="CASCADE"), nullable=False, index=True
+        db.Integer, db.ForeignKey(_PROJECT_ID, ondelete="CASCADE"), nullable=False, index=True
     )
-    user_id = db.Column(db.String(), db.ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
+    user_id = db.Column(db.String(), db.ForeignKey(_USER_ID, ondelete=_SET_NULL), nullable=True)
     action = db.Column(db.String(20), nullable=False)
     detail = db.Column(db.Text, nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), default=_utcnow, nullable=False)

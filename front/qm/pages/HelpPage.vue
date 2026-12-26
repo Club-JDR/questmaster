@@ -90,7 +90,7 @@ const count = computed(() => {
 
     <HelpSearchBox />
 
-    <p class="sr-only" role="status" aria-live="polite">{{ count }}</p>
+    <output class="sr-only" aria-live="polite">{{ count }}</output>
 
     <section
       v-if="searching"

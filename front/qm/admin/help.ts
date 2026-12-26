@@ -34,6 +34,8 @@ export function moved(articles: readonly { id: number }[], id: number, step: -1 
   const from = ids.indexOf(id);
   const to = from + step;
   if (from < 0 || to < 0 || to >= ids.length) return ids;
-  [ids[from], ids[to]] = [ids[to]!, ids[from]!];
-  return ids;
+  const reordered = [...ids];
+  reordered[from] = ids[to]!;
+  reordered[to] = ids[from]!;
+  return reordered;
 }

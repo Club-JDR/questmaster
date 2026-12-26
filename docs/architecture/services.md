@@ -72,7 +72,7 @@ These modules are imported by their path (`from core.services.rate_limit import 
 | `project_milestone` | `ProjectMilestoneService` | The milestones of an open project: add, change, check, remove |
 | `project_reminder` | `ProjectReminderService` | The projects' daily reminders at the hour set: milestones near or past their day, validations due the next day, idle posts (reads each post's last messages) |
 | `project_stats` | `ProjectStatsService` | The projects' figures of a calendar year, in all and per type: opened, finished, abandoned, median duration, milestones met |
-| `project_validation` | `ProjectValidationService` | A project's validation: ask, answer (from QM or the post's buttons), close with a conclusion |
+| `project_validation` | `ProjectValidationService` | A project's requests for the admins' opinion (consultation, validation): ask, answer (from QM or the post's buttons; an objection's reason posted), close a consultation with its conclusion, count a validation with the decisions' rules frozen when asked (by its lead, once every admin answered if so set, or after its day: `close_due`), write a counted validation's conclusion later (`conclude`); an ending project closes its open request, uncounted (`ProjectService`) |
 | `project_progress` | `ProjectProgressService` | An open project put on hold with what it waits for, resumed, or its news shared: each posted in its post under the admin's name and kept in its log |
 | `project` | `ProjectService` | The admins' projects and their types: create (or bring in a forum post), change, end, reopen, follow; the post and its tags follow through the outbox (`project_discord`) |
 | `decision` | `DecisionService` | The admins' votes: ask, vote, close or cancel (their author), close those whose end has come (`close_due`) or that every admin voted on (`close_complete`), list |
@@ -93,7 +93,7 @@ These modules are imported by their path (`from core.services.rate_limit import 
 | `interaction_actor` | — | Who clicks or sends a form on Discord: their admin role, their account |
 | `todo` | `TodoService` | The admins' tasks: create, change, take, hand back, finish, reopen, comment, subtasks, each logged and mirrored on Discord through the outbox; the reports and alerts made tasks (`report`, `add_report`, `add_alert`), the reply to a member's message, the game system a task asked for (`system_created`); daily reminders (`remind_due`), retention (`prune`) |
 | `todo_template` | `TodoTemplateService` | The templates of the common requests: kept by the admins, matched with a message or a report (`match`) |
-| `welcome_interaction` | `WelcomeInteractionService` | « Accueillir » on a member's message: opens the welcome form inline; the sent form runs `/accueillir` (`DiscordCommandService`) |
+| `welcome_interaction` | `WelcomeInteractionService` | « Accueillir » on a member's message: opens the welcome form inline (refused in a DM with the bot); the sent form runs `/accueillir` (`DiscordCommandService`) |
 | `todo_interaction` | `TodoInteractionService` | The buttons and forms of the tasks' Discord messages, « Ajouter à la todo » on a member's message (admin role checked on each), answered inline |
 
 ## Branching a campaign into a one-shot

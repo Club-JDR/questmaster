@@ -112,6 +112,15 @@ def _categories(articles: list[HelpArticle]) -> list[tuple[str, list[HelpArticle
     return list(groups.items())
 
 
+def _full(message: dict, size: int, article: HelpArticle) -> bool:
+    """Whether a FAQ message under way has no room left for one more article."""
+    return (
+        len(message["embeds"]) >= DISCORD_EMBED_LIMIT
+        or message["_size"] + size > _MESSAGE_TEXT
+        or len(message["_buttons"]) + bool(article.body_md) > _ROWS * DISCORD_MAX_BUTTONS_PER_ROW
+    )
+
+
 def faq_messages(articles: list[HelpArticle]) -> list[dict]:
     """The FAQ channel's questions: a message per category, more when one is too long.
 
@@ -128,13 +137,7 @@ def faq_messages(articles: list[HelpArticle]) -> list[dict]:
         current: dict | None = None
         for article in group:
             size = len(article.title) + len(article.summary) + len(category)
-            buttons = (current or {}).get("_buttons", [])
-            full = current is not None and (
-                len(current["embeds"]) >= DISCORD_EMBED_LIMIT
-                or current["_size"] + size > _MESSAGE_TEXT
-                or len(buttons) + bool(article.body_md) > _ROWS * DISCORD_MAX_BUTTONS_PER_ROW
-            )
-            if current is None or full:
+            if current is None or _full(current, size, article):
                 current = {"label": category, "embeds": [], "_size": 0, "_buttons": []}
                 messages.append(current)
             first = not current["embeds"]

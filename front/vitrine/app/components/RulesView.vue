@@ -36,7 +36,7 @@ const times = (article: Site["RulesArticlePublished"]) =>
   Math.max(...article.breaches.map((breach) => breach.steps.length));
 
 const heading = (article: Site["RulesArticlePublished"]) =>
-  `${article.emoji ? `${article.emoji} ` : ""}${article.label} – ${article.title}`;
+  [article.emoji, `${article.label} – ${article.title}`].filter(Boolean).join(" ");
 </script>
 
 <template>
@@ -91,7 +91,7 @@ const heading = (article: Site["RulesArticlePublished"]) =>
               <details v-if="article.breaches.length" class="sanctions">
                 <summary>Sanctions ({{ article.breaches.length }} manquement{{ article.breaches.length > 1 ? "s" : "" }})</summary>
                 <!-- Focusable: a keyboard scrolls the table when it is wider than a phone. -->
-                <div class="tableau-defile" tabindex="0" role="region" :aria-label="`Sanctions de l'${article.label}`">
+                <section class="tableau-defile" tabindex="0" :aria-label="`Sanctions de l'${article.label}`">
                   <table>
                     <caption class="sr-only">Sanctions de l'{{ article.label }}</caption>
                     <thead>
@@ -109,7 +109,7 @@ const heading = (article: Site["RulesArticlePublished"]) =>
                       </tr>
                     </tbody>
                   </table>
-                </div>
+                </section>
               </details>
             </section>
           </div>
