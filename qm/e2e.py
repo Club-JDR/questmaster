@@ -774,7 +774,12 @@ def e2e_end_retry_delays() -> None:
 
 
 # The scheduler's jobs a scenario may run at once (the E2E stack has no scheduler).
-E2E_JOBS = ("send_session_reminders", "remind_todos", "announce_posts")
+E2E_JOBS = (
+    "send_session_reminders",
+    "remind_todos",
+    "announce_posts",
+    "refresh_discord_directory",
+)
 # How far ahead a session is moved by ``e2e-session-soon``: inside the reminder horizon.
 SOON = timedelta(hours=2)
 

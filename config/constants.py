@@ -280,6 +280,12 @@ DISCORD_CHANNEL_TYPE_TEXT = 0  # Discord channel type: GUILD_TEXT.
 DISCORD_ERROR_UNKNOWN_MEMBER = 10007
 DISCORD_ERROR_UNKNOWN_USER = 10013
 DISCORD_CHANNEL_TYPE_CATEGORY = 4  # Discord channel type: GUILD_CATEGORY.
+DISCORD_CHANNEL_TYPE_ANNOUNCEMENT = 5  # Discord channel type: GUILD_ANNOUNCEMENT.
+DISCORD_CHANNEL_TYPE_FORUM = 15  # Discord channel type: GUILD_FORUM.
+# The server's channels and roles, read by the scheduler for the admin pages' pickers: read again
+# once older than this, or within a minute of an admin's « Relire » (its flag lives this long).
+DISCORD_DIRECTORY_MAX_AGE_MINUTES = 60
+DISCORD_DIRECTORY_REFRESH_FLAG_SECONDS = 600
 
 # Category name templates, keyed by game type. ``{n}`` is the per-type sequence number.
 CATEGORY_NAME_TEMPLATES = {

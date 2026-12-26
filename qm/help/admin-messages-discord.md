@@ -14,7 +14,7 @@ related:
   - admin-site
   - admin-file-discord
 ---
-**Les salons** où poster forment une liste : **Ajouter un salon** prend un nom et l'identifiant du salon Discord.
+**Les salons** où poster forment une liste : **Ajouter un salon** le choisit par son nom parmi ceux du serveur (**Autre (saisir un ID)** pour un identifiant) ; son nom remplit le champ **Nom**, à changer si besoin.
 
 **Composer :** choisissez le salon, écrivez le texte et ajoutez des embeds (titre, description, couleur, pied, image) et des boutons-liens (texte et adresse). Il faut au moins un texte ou un embed. L'aperçu se met à jour pendant la saisie.
 

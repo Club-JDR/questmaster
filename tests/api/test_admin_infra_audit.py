@@ -27,6 +27,46 @@ def _task(db_session, status="failed", game_id=None):
     return task
 
 
+class TestDirectory:
+    """``/discord/directory/``: the scheduler's copy of the server's channels and roles."""
+
+    @pytest.fixture(autouse=True)
+    def empty(self, test_app):
+        from core.extensions import cache
+        from core.services.discord_directory import DIRECTORY_CACHE_KEY, REFRESH_FLAG_KEY
+
+        def clear():
+            with test_app.app_context():
+                cache.delete(DIRECTORY_CACHE_KEY)
+                cache.delete(REFRESH_FLAG_KEY)
+
+        clear()
+        yield
+        clear()
+
+    def test_reads_the_copy_and_asks_for_a_new_one_never_calling_discord(self, admin_api):
+        client, headers = admin_api
+        with patch("core.services.discord.DiscordService.list_guild_channels") as reading:
+            copy = client.get("/api/v1/discord/directory/", headers=headers)
+            asked = client.post("/api/v1/discord/directory/refresh/", headers=headers)
+        reading.assert_not_called()
+        assert copy.status_code == 200
+        assert copy.get_json() == {
+            "channels": [],
+            "roles": [],
+            "read_at": None,
+            "refreshing": False,
+        }
+        assert asked.status_code == 202
+        assert asked.get_json()["refreshing"] is True
+
+    def test_requires_permission(self, api_client, player_headers):
+        response = api_client.get("/api/v1/discord/directory/", headers=player_headers)
+        assert response.status_code == 403
+        refused = api_client.post("/api/v1/discord/directory/refresh/", headers=player_headers)
+        assert refused.status_code == 403
+
+
 class TestCategories:
     """``/discord/categories/`` and ``/discord/category-settings/`` (``channel.manage``)."""
 

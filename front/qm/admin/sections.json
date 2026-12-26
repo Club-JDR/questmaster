@@ -1,6 +1,13 @@
 {
-  "_comment": "The admin sections (the admin shell's sidebar, the dashboard and the header's admin menu), grouped by use, most frequent first; tests/test_admin_sections.py checks it. `permission` null = admins only; `activeOn` = extra path prefixes that highlight the section; `header` = the group is also in the main bar's admin menu; `waiting` = the counts of `/admin/waiting/` its badge adds up (something to act on, never a mere figure); `help` = the slug of its article in the admins' guide (`qm/help/<slug>.md`), the « Aide » button of its pages; `dashboardHelp` = the dashboard's.",
+  "_comment": "The admin sections (the admin shell's sidebar, the dashboard and the header's admin menu), grouped by use, most frequent first; tests/test_admin_sections.py checks it. `permission` null = admins only; `activeOn` = extra path prefixes that highlight the section; `header` = the group is also in the main bar's admin menu; `waiting` = the counts of `/admin/waiting/` its badge adds up (something to act on, never a mere figure); `help` = the slug of its article in the admins' guide (`qm/help/<slug>.md`), the « Aide » button of its pages; `dashboardHelp` = the dashboard's; `widens` = what a capability without a section of its own opens (the permissions page's « Ouvre »).",
   "dashboardHelp": "admin-tableau-de-bord",
+  "widens": {
+    "site.publish": "publier et supprimer sur le site, avec « Rédiger »",
+    "users.manage": "modifier un membre, avec « Voir les utilisateurs »",
+    "membership.manage": "ouvrir et fermer les saisons d'adhésion",
+    "member.welcome": "/accueillir sur Discord",
+    "gm_role.grant": "/role-mj sur Discord"
+  },
   "groups": [
     {
       "label": "Tâches courantes",

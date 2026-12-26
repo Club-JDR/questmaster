@@ -5,16 +5,20 @@
   (``ChannelService``, ``SettingsService``).
 * Outbox tasks (``discord_task.manage``): watch the Discord outbox, retry or
   give up on a task (``DiscordOutboxService``).
+* The server's channels and roles by name (``discord.send``, so every admin): the
+  scheduler's copy the pickers read, and asking it to read the server again
+  (``DiscordDirectoryService``).
 """
 
 from flask import Blueprint, g, jsonify, request
 
 from config.constants import DISCORD_CATEGORY_CHANNEL_LIMIT
 from core.models.discord_task import DISCORD_TASK_STATUSES, DiscordTask
-from core.permissions import CHANNEL_MANAGE, DISCORD_TASK_MANAGE
+from core.permissions import CHANNEL_MANAGE, DISCORD_SEND, DISCORD_TASK_MANAGE
 from core.repositories.list_filters import DiscordTaskFilters
 from core.services.channel import ChannelService
 from core.services.discord import DiscordService
+from core.services.discord_directory import DiscordDirectoryService
 from core.services.discord_outbox import DiscordOutboxService
 from core.services.setting import SettingsService
 from qm.api.auth import api_permission_required
@@ -33,6 +37,36 @@ channel_service = ChannelService()
 discord_service = DiscordService()
 settings_service = SettingsService()
 outbox_service = DiscordOutboxService()
+directory_service = DiscordDirectoryService(discord_service)
+
+
+# ---------------------------------------------------------------------------
+# The server's channels and roles
+# ---------------------------------------------------------------------------
+
+
+@discord_admin_bp.route("/directory/", methods=["GET"])
+@api_permission_required(DISCORD_SEND)
+def get_directory():
+    """The server's channels and roles by name, as the scheduler last read them (never Discord).
+
+    Returns:
+        JSON ``{"channels": [{"id", "name", "kind", "category"}], "roles": [{"id", "name"}],
+        "read_at", "refreshing"}``.
+    """
+    return jsonify(directory_service.get())
+
+
+@discord_admin_bp.route("/directory/refresh/", methods=["POST"])
+@api_permission_required(DISCORD_SEND)
+def refresh_directory():
+    """Ask the scheduler to read the server's channels and roles again, within a minute.
+
+    Returns:
+        Tuple of (JSON directory, now ``refreshing``, 202).
+    """
+    directory_service.ask_refresh()
+    return jsonify(directory_service.get()), 202
 
 
 # ---------------------------------------------------------------------------

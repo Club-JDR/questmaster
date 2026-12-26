@@ -57,9 +57,20 @@ const CATALOG = {
   ],
 };
 
+const DIRECTORY = {
+  channels: [],
+  roles: [
+    { id: ROLE_ID, name: "Modération" },
+    { id: "1100000000000000002", name: "Joueur" },
+  ],
+  read_at: "2026-12-26T10:00:00+00:00",
+  refreshing: false,
+};
+
 beforeEach(() => {
   apiGet.mockImplementation(async (path: string) => {
     if (path === "/permissions/") return CATALOG;
+    if (path === "/discord/directory/") return DIRECTORY;
     throw new Error(`unexpected ${path}`);
   });
   apiSend.mockResolvedValue({});
@@ -70,7 +81,10 @@ describe("the permissions", () => {
   it("lists each capability with who holds it", async () => {
     const { wrapper } = await mountAdmin(ROUTES, "/admin/permissions/");
     const rows = wrapper.findAll("tbody tr");
-    expect(rows.map((row) => row.find("td").text())).toEqual(["Consulter les utilisateurs", "Gérer la modération"]);
+    expect(rows.map((row) => row.find("td span").text())).toEqual(["Consulter les utilisateurs", "Gérer la modération"]);
+    // What each one opens: its admin sections.
+    expect(rows[0]!.text()).toContain("Ouvre : Utilisateurs");
+    expect(rows[1]!.text()).toContain("Ouvre : Modération");
     expect(rows[0]!.text()).toContain("Aucun");
     expect(rows[1]!.text()).toContain("Modération");
   });
@@ -81,7 +95,7 @@ describe("the permissions", () => {
 
     await wrapper.get("#permission_key").setValue("moderation.manage");
     await wrapper.get('input[value="user"]').setValue(true);
-    await wrapper.get("#subject_id").setValue(` ${ROLE_ID} `);
+    await wrapper.get("#subject_user").setValue(` ${ROLE_ID} `);
     await wrapper.get("#grant-form").trigger("submit");
     await flushPromises();
 
@@ -91,14 +105,39 @@ describe("the permissions", () => {
       subject_id: ROLE_ID,
     });
     expect(wrapper.text()).toContain("Permission accordée.");
-    expect((wrapper.get("#subject_id").element as HTMLInputElement).value).toBe("");
-    expect(apiGet).toHaveBeenCalledTimes(2);
+    expect((wrapper.get("#subject_user").element as HTMLInputElement).value).toBe("");
+    expect(apiGet.mock.calls.filter((call) => call[0] === "/permissions/")).toHaveLength(2);
+  });
+
+  it("grants a capability to a Discord role picked by name, and says what it opens", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/permissions/");
+    await wrapper.get("#permission_key").setValue("moderation.manage");
+    expect(wrapper.get("#permission_opens").text()).toBe("« Gérer la modération » ouvre : Modération.");
+    const options = wrapper.findAll("#subject_id option").map((option) => option.text());
+    expect(options).toEqual(["— Choisir un rôle —", "@Modération", "@Joueur", "Autre (saisir un ID)…"]);
+    await wrapper.get("#subject_id").setValue(ROLE_ID);
+    await wrapper.get("#grant-form").trigger("submit");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith("post", "/permissions/grants/", {}, {
+      permission_key: "moderation.manage",
+      subject_type: "role",
+      subject_id: ROLE_ID,
+    });
+  });
+
+  it("takes a role's id by hand when the server's roles are not read yet", async () => {
+    apiGet.mockImplementation(async (path: string) =>
+      path === "/permissions/" ? CATALOG : { channels: [], roles: [], read_at: null, refreshing: false },
+    );
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/permissions/");
+    expect(wrapper.get("#subject_id").element.tagName).toBe("INPUT");
+    expect(wrapper.text()).toContain("n'ont pas encore été lus sur Discord");
   });
 
   it("says when a grant is refused", async () => {
     apiSend.mockRejectedValueOnce(new ApiError(400, "VALIDATION_ERROR", "x", { field: "subject_id" }));
     const { wrapper } = await mountAdmin(ROUTES, "/admin/permissions/");
-    await wrapper.get("#subject_id").setValue("x");
+    await wrapper.get("#subject_id").setValue(ROLE_ID);
     await wrapper.get("#grant-form").trigger("submit");
     await flushPromises();
     expect(wrapper.text()).toContain("Permission invalide ; vérifiez les champs saisis.");

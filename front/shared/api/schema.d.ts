@@ -5075,6 +5075,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/discord/directory/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The server's channels and roles by name, as the scheduler last read them (`discord.send`)
+         * @description Never asks Discord: the scheduler reads the server every hour, or within a minute of a
+         *     refresh. Empty lists and a null `read_at` until its first reading.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The copy */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DiscordDirectory"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/discord/directory/refresh/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask the scheduler to read the server's channels and roles again (`discord.send`) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Asked; the copy as it stands, `refreshing` true */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DiscordDirectory"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/discord/categories/reconcile/": {
         parameters: {
             query?: never;
@@ -12808,7 +12886,9 @@ export interface components {
          *       "group": "Salons Discord",
          *       "env_value": "1200000000000000000",
          *       "override": null,
-         *       "effective": "1200000000000000000"
+         *       "effective": "1200000000000000000",
+         *       "pick": "text",
+         *       "when_empty": "les annonces des parties ne peuvent pas être postées sur Discord."
          *     }
          */
         SettingOverride: {
@@ -12820,6 +12900,13 @@ export interface components {
             /** @description Value stored in the database, if any */
             override: string | null;
             effective: string | null;
+            /**
+             * @description What the Discord id names, picked by name from `/discord/directory/`; null for any other setting
+             * @enum {string|null}
+             */
+            pick: "text" | "forum" | "role" | null;
+            /** @description What is off while the setting is empty (French, to follow « Vide : ») */
+            when_empty: string | null;
         };
         /**
          * @example {
@@ -13022,6 +13109,55 @@ export interface components {
             type: "oneshot" | "campaign";
             /** @description Game channels it holds (as tracked) */
             size: number;
+        };
+        /**
+         * @example {
+         *       "channels": [
+         *         {
+         *           "id": "1200000000000000001",
+         *           "name": "admin-todo",
+         *           "kind": "text",
+         *           "category": "Admins"
+         *         },
+         *         {
+         *           "id": "1200000000000000002",
+         *           "name": "projets",
+         *           "kind": "forum",
+         *           "category": "Admins"
+         *         }
+         *       ],
+         *       "roles": [
+         *         {
+         *           "id": "1300000000000000001",
+         *           "name": "Admin"
+         *         }
+         *       ],
+         *       "read_at": "2026-12-26T10:00:00+00:00",
+         *       "refreshing": false
+         *     }
+         */
+        DiscordDirectory: {
+            /** @description Text channels, forums and categories, in Discord's order */
+            channels: {
+                id: string;
+                name: string;
+                /** @enum {string} */
+                kind: "text" | "forum" | "category";
+                /** @description The name of the category it is in */
+                category: string | null;
+            }[];
+            /** @description The roles a member may be given, highest first (no @everyone, no bot role) */
+            roles: {
+                id: string;
+                name: string;
+            }[];
+            /**
+             * Format: date-time
+             * @description When the scheduler read the server; null before its first reading
+             */
+            read_at: string | null;
+            /** @description A refresh was asked and the scheduler has not run it yet */
+            refreshing: boolean;
         };
         /**
          * @example {

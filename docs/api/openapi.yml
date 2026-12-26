@@ -1382,7 +1382,7 @@ components:
 
     SettingOverride:
       type: object
-      required: [key, label, group, env_value, override, effective]
+      required: [key, label, group, env_value, override, effective, pick, when_empty]
       properties:
         key:
           type: string
@@ -1398,6 +1398,13 @@ components:
           description: Value stored in the database, if any
         effective:
           type: [string, "null"]
+        pick:
+          type: [string, "null"]
+          enum: [text, forum, role, null]
+          description: What the Discord id names, picked by name from `/discord/directory/`; null for any other setting
+        when_empty:
+          type: [string, "null"]
+          description: "What is off while the setting is empty (French, to follow « Vide : »)"
       example:
         key: POSTS_CHANNEL_ID
         label: ID du salon des annonces
@@ -1405,6 +1412,8 @@ components:
         env_value: "1200000000000000000"
         override: null
         effective: "1200000000000000000"
+        pick: text
+        when_empty: les annonces des parties ne peuvent pas être postées sur Discord.
 
     OperationalSettings:
       type: object
@@ -1625,6 +1634,48 @@ components:
         id: "1150000000000000000"
         type: oneshot
         size: 37
+
+    DiscordDirectory:
+      type: object
+      required: [channels, roles, read_at, refreshing]
+      properties:
+        channels:
+          type: array
+          description: Text channels, forums and categories, in Discord's order
+          items:
+            type: object
+            required: [id, name, kind, category]
+            properties:
+              id: {type: string}
+              name: {type: string}
+              kind: {type: string, enum: [text, forum, category]}
+              category:
+                type: [string, "null"]
+                description: The name of the category it is in
+        roles:
+          type: array
+          description: The roles a member may be given, highest first (no @everyone, no bot role)
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: {type: string}
+              name: {type: string}
+        read_at:
+          type: [string, "null"]
+          format: date-time
+          description: When the scheduler read the server; null before its first reading
+        refreshing:
+          type: boolean
+          description: A refresh was asked and the scheduler has not run it yet
+      example:
+        channels:
+          - {id: "1200000000000000001", name: "admin-todo", kind: text, category: "Admins"}
+          - {id: "1200000000000000002", name: "projets", kind: forum, category: "Admins"}
+        roles:
+          - {id: "1300000000000000001", name: "Admin"}
+        read_at: "2026-12-26T10:00:00+00:00"
+        refreshing: false
 
     CategorySettings:
       type: object
@@ -9978,6 +10029,35 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "502":
           description: Discord refused the request (`DISCORD_API_ERROR`)
+
+  /discord/directory/:
+    get:
+      summary: The server's channels and roles by name, as the scheduler last read them (`discord.send`)
+      description: |
+        Never asks Discord: the scheduler reads the server every hour, or within a minute of a
+        refresh. Empty lists and a null `read_at` until its first reading.
+      tags: [Discord Admin]
+      responses:
+        "200":
+          description: The copy
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DiscordDirectory"}
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /discord/directory/refresh/:
+    post:
+      summary: Ask the scheduler to read the server's channels and roles again (`discord.send`)
+      tags: [Discord Admin]
+      responses:
+        "202":
+          description: Asked; the copy as it stands, `refreshing` true
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DiscordDirectory"}
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /discord/categories/reconcile/:
     post:

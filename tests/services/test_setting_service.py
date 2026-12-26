@@ -405,3 +405,18 @@ class TestSettingsService:
         assert guild["override"] == "Custom Guild"
         assert guild["effective"] == "Custom Guild"
         assert guild["env_value"] == current_app.config["DISCORD_GUILD_NAME"]
+
+
+def test_every_discord_id_setting_says_what_it_names():
+    """The settings page offers a channel, forum or role by name for each Discord id."""
+    for item in OVERRIDABLE_SETTINGS:
+        key = item["key"]
+        if key.endswith(("_CHANNEL_ID", "_FORUM_ID", "_ROLE_ID")):
+            expected = (
+                "forum" if key.endswith("_FORUM_ID") else "role" if "ROLE" in key else "text"
+            )
+            assert item.get("pick") == expected, key
+        else:
+            assert "pick" not in item, key
+        if key.endswith(("_CHANNEL_ID", "_FORUM_ID")):
+            assert item.get("when_empty"), f"{key}: say what is off while it is empty"

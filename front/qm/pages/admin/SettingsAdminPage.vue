@@ -15,10 +15,13 @@ import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 
 import { MAJORITY_LABELS } from "../../admin/decisions";
+import { nameOf, optionsOf, type PickKind, useDiscordDirectory } from "../../admin/discordDirectory";
 import { SEVERITIES, SEVERITY_LABELS } from "../../admin/infractions";
 import { adminError, type ActionStatus } from "../../admin/lists";
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
+import DiscordDirectoryStatus from "../../components/admin/DiscordDirectoryStatus.vue";
+import DiscordIdPicker from "../../components/admin/DiscordIdPicker.vue";
 import { SETTINGS_TOUR } from "../../tours";
 import { useUnsavedGuard } from "../../unsaved";
 
@@ -30,6 +33,13 @@ const HINT = "text-xs text-base-content/70";
 const UNSET = "(non défini)";
 
 const settings = useResource(() => apiGet("/settings/"));
+// The server's channels and roles by name, for the overrides naming one.
+const { directory, asking, failed, reread } = useDiscordDirectory();
+const known = computed(() => directory.data.value);
+/** A Discord id with its name, when the server has it. */
+const named = (id: string | null | undefined) => (id ? [nameOf(known.value, id), id].filter(Boolean).join(" · ") : UNSET);
+const emptyChoice = (envValue: string | null | undefined) =>
+  envValue ? `Valeur d'environnement : ${nameOf(known.value, envValue) ?? envValue}` : "— Aucun —";
 const limits = computed(() => settings.data.value?.limits ?? {});
 
 const operational = ref<Operational>({
@@ -484,9 +494,26 @@ async function clearCache(target: string, label: string): Promise<void> {
       </div>
       <div v-for="[group, items] in groups" :key="group" class="space-y-3">
         <h2 class="font-semibold text-base">{{ group }}</h2>
+        <DiscordDirectoryStatus
+          v-if="items.some((item) => item.pick)"
+          :directory="known"
+          :asking="asking"
+          :failed="failed"
+          @reread="reread"
+        />
         <div v-for="item in items" :key="item.key" class="flex flex-col gap-1">
           <label :for="item.key" :class="LABEL">{{ item.label }}</label>
+          <DiscordIdPicker
+            v-if="item.pick"
+            :model-value="overrides[item.key] ?? ''"
+            :input-id="item.key"
+            :options="optionsOf(known, item.pick as PickKind)"
+            :empty-label="emptyChoice(item.env_value)"
+            :describedby="`${item.key}_help`"
+            @update:model-value="overrides[item.key] = $event"
+          />
           <input
+            v-else
             :id="item.key"
             v-model="overrides[item.key]"
             type="text"
@@ -498,10 +525,13 @@ async function clearCache(target: string, label: string): Promise<void> {
           <span :id="`${item.key}_help`" :class="HINT">
             <span class="font-mono">{{ item.key }}</span>
             &middot; Valeur actuelle&nbsp;:
-            <span class="font-mono text-base-content/80">{{ item.effective || UNSET }}</span>
+            <span class="font-mono text-base-content/80">{{ item.pick ? named(item.effective) : item.effective || UNSET }}</span>
             &middot; Environnement&nbsp;:
             <span class="font-mono">{{ item.env_value || UNSET }}</span>
             <template v-if="item.override"> &middot; <span class="text-success-accent">surchargé</span></template>
+            <span v-if="!item.effective && item.when_empty" class="block text-warning-accent font-semibold">
+              Vide : {{ item.when_empty }}
+            </span>
           </span>
         </div>
       </div>

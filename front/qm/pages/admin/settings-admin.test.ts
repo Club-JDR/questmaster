@@ -51,6 +51,8 @@ const SETTINGS = {
       env_value: "1200000000000000000",
       override: "1200000000000000001",
       effective: "1200000000000000001",
+      pick: "text",
+      when_empty: "les annonces des parties ne peuvent pas être postées sur Discord.",
     },
     {
       key: "DISCORD_GM_ROLE_ID",
@@ -59,6 +61,18 @@ const SETTINGS = {
       env_value: null,
       override: null,
       effective: null,
+      pick: "role",
+      when_empty: null,
+    },
+    {
+      key: "PROJECTS_FORUM_ID",
+      label: "ID du forum des projets des admins",
+      group: "Salons Discord",
+      env_value: null,
+      override: null,
+      effective: null,
+      pick: "forum",
+      when_empty: "aucun projet des admins ne peut être créé.",
     },
   ],
   operational: OPERATIONAL,
@@ -71,9 +85,24 @@ const SETTINGS = {
   role_count: 187,
 };
 
+// Not read yet: every Discord id is typed by hand.
+const UNREAD = { channels: [], roles: [], read_at: null, refreshing: false };
+const DIRECTORY = {
+  channels: [
+    { id: "1200000000000000000", name: "annonces-env", kind: "text", category: null },
+    { id: "1200000000000000001", name: "annonces", kind: "text", category: "Parties" },
+    { id: "1200000000000000002", name: "projets", kind: "forum", category: "Admins" },
+  ],
+  roles: [{ id: "42", name: "MJ" }],
+  read_at: "2026-12-26T10:00:00+00:00",
+  refreshing: false,
+};
+let directory: typeof UNREAD | typeof DIRECTORY = UNREAD;
+
 beforeEach(() => {
   session.user = { id: "1", is_admin: true, permissions: [] };
-  apiGet.mockResolvedValue(SETTINGS);
+  directory = UNREAD;
+  apiGet.mockImplementation(async (path: string) => (path === "/discord/directory/" ? directory : SETTINGS));
   apiSend.mockResolvedValue(SETTINGS);
 });
 afterEach(() => vi.clearAllMocks());
@@ -157,8 +186,59 @@ describe("the settings", () => {
     await flushPromises();
 
     expect(apiSend).toHaveBeenCalledWith("patch", "/settings/", {}, {
-      overrides: { POSTS_CHANNEL_ID: null, DISCORD_GM_ROLE_ID: "42" },
+      overrides: { POSTS_CHANNEL_ID: null, DISCORD_GM_ROLE_ID: "42", PROJECTS_FORUM_ID: null },
     });
+  });
+
+  it("offers the server's channels, forums and roles by name, and says what an empty one turns off", async () => {
+    directory = DIRECTORY;
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/settings/");
+    const texts = (id: string) => wrapper.findAll(`#${id} option`).map((option) => option.text());
+    expect(texts("POSTS_CHANNEL_ID")).toEqual([
+      "Valeur d'environnement : #annonces-env",
+      "#annonces-env",
+      "#annonces",
+      "Autre (saisir un ID)…",
+    ]);
+    expect(wrapper.findAll("#POSTS_CHANNEL_ID optgroup").map((group) => group.attributes("label"))).toEqual(["Parties"]);
+    expect(texts("PROJECTS_FORUM_ID")).toEqual(["— Aucun —", "projets", "Autre (saisir un ID)…"]);
+    expect(texts("DISCORD_GM_ROLE_ID")).toEqual(["— Aucun —", "@MJ", "Autre (saisir un ID)…"]);
+    expect(wrapper.get("#POSTS_CHANNEL_ID_help").text()).toContain("#annonces · 1200000000000000001");
+    expect(wrapper.get("#PROJECTS_FORUM_ID_help").text()).toContain("Vide : aucun projet des admins ne peut être créé.");
+    expect(wrapper.get("#POSTS_CHANNEL_ID_help").text()).not.toContain("Vide");
+
+    await wrapper.get("#PROJECTS_FORUM_ID").setValue("1200000000000000002");
+    await wrapper.get("#POSTS_CHANNEL_ID").setValue("__other__");
+    await wrapper.get("#POSTS_CHANNEL_ID_raw").setValue("1300000000000000000");
+    await wrapper.get("#overrides-form").trigger("submit");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith("patch", "/settings/", {}, {
+      overrides: { POSTS_CHANNEL_ID: "1300000000000000000", DISCORD_GM_ROLE_ID: null, PROJECTS_FORUM_ID: "1200000000000000002" },
+    });
+  });
+
+  it("asks Discord's names again, and waits for the scheduler's reading", async () => {
+    vi.useFakeTimers();
+    try {
+      let reads = 0;
+      apiGet.mockImplementation(async (path: string) => {
+        if (path !== "/discord/directory/") return SETTINGS;
+        reads += 1;
+        return reads < 3 ? { ...UNREAD, refreshing: reads === 2 } : DIRECTORY;
+      });
+      const { wrapper } = await mountAdmin(ROUTES, "/admin/settings/");
+      expect(wrapper.text()).toContain("n'ont pas encore été lus sur Discord");
+      await wrapper.get("[data-discord-directory] button").trigger("click");
+      await flushPromises();
+      expect(apiSend).toHaveBeenCalledWith("post", "/discord/directory/refresh/", {});
+      expect(wrapper.get("[data-discord-directory]").text()).toContain("Lecture des salons et des rôles");
+      await vi.advanceTimersByTimeAsync(5_000);
+      await flushPromises();
+      expect(wrapper.get("[data-discord-directory]").text()).toContain("lus sur Discord le");
+      expect(wrapper.findAll("#POSTS_CHANNEL_ID option").length).toBeGreaterThan(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("words a refused Discord invite", async () => {

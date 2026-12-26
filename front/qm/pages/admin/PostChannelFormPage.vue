@@ -1,14 +1,20 @@
 <script setup lang="ts">
-/** Add a channel admin messages may be sent to (`/admin/discord/channels/new`, `discord.send`). */
-import { ref } from "vue";
+/**
+ * Add a channel admin messages may be sent to (`/admin/discord/channels/new`, `discord.send`),
+ * picked by name among the server's text channels (its name then fills an empty « Nom »).
+ */
+import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 
 import { ApiError, apiSend } from "@shared/api/client";
 import { useAction } from "@shared/composables/useAction";
 
+import { nameOf, optionsOf, useDiscordDirectory } from "../../admin/discordDirectory";
 import { adminError } from "../../admin/lists";
 import AdminFormFooter from "../../components/admin/AdminFormFooter.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
+import DiscordDirectoryStatus from "../../components/admin/DiscordDirectoryStatus.vue";
+import DiscordIdPicker from "../../components/admin/DiscordIdPicker.vue";
 import { flashOnNextPage } from "../../flash";
 import { useUnsavedGuard } from "../../unsaved";
 
@@ -20,6 +26,17 @@ const form = ref({ label: "", channelId: "" });
 const { saved: markSaved } = useUnsavedGuard(() => form.value);
 const { busy, run } = useAction();
 const error = ref<string | null>(null);
+
+const { directory, asking, failed, reread } = useDiscordDirectory();
+const options = computed(() => optionsOf(directory.data.value, "text"));
+// The channel's name, without its #, for a « Nom » left empty.
+watch(
+  () => form.value.channelId,
+  (id) => {
+    const name = nameOf(directory.data.value, id);
+    if (name && !form.value.label.trim()) form.value.label = name.replace(/^#/, "");
+  },
+);
 
 async function submit(): Promise<void> {
   await run(
@@ -51,6 +68,11 @@ async function submit(): Promise<void> {
   <div class="card bg-base-100 max-w-xl">
     <form class="card-body space-y-3" @submit.prevent="submit">
       <div class="flex flex-col gap-1">
+        <label for="channel_id" :class="LABEL">Salon Discord</label>
+        <DiscordIdPicker v-model="form.channelId" input-id="channel_id" :options="options" empty-label="— Choisir un salon —" required />
+        <DiscordDirectoryStatus :directory="directory.data.value" :asking="asking" :failed="failed" @reread="reread" />
+      </div>
+      <div class="flex flex-col gap-1">
         <label for="label" :class="LABEL">Nom</label>
         <input
           id="label"
@@ -60,20 +82,6 @@ async function submit(): Promise<void> {
           placeholder="Annonces"
           maxlength="128"
           autocomplete="off"
-        />
-      </div>
-      <div class="flex flex-col gap-1">
-        <label for="channel_id" :class="LABEL">ID du salon Discord</label>
-        <input
-          id="channel_id"
-          v-model="form.channelId"
-          type="text"
-          inputmode="numeric"
-          pattern="[0-9]+"
-          class="input input-bordered w-full font-mono"
-          placeholder="123456789012345678"
-          autocomplete="off"
-          required
         />
       </div>
       <AdminFormFooter :error="error" :busy="busy" :cancel="LIST" />

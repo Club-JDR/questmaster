@@ -120,3 +120,16 @@ export function helpOf(path: string): string | null {
       : undefined;
   return slug ? `/aide/${slug}/` : null;
 }
+
+const WIDENS: Record<string, string> = data.widens;
+
+/**
+ * What a capability opens, for the permissions page: its sections, else what it widens.
+ *
+ * @param key - The capability's key.
+ * @returns « Annonces, Modération »-like labels, or the `widens` text; empty for an unknown key.
+ */
+export function opensOf(key: string): string {
+  const sections = ADMIN_GROUPS.flatMap((group) => group.sections).filter((section) => section.permission === key);
+  return sections.length ? sections.map((section) => section.label).join(", ") : (WIDENS[key] ?? "");
+}

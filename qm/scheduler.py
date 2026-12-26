@@ -617,6 +617,22 @@ def ask_about_minors(app):
             app.logger.warning(f"[Scheduler] Age bracket check failed: {e}")
 
 
+def refresh_discord_directory(app):
+    """Every minute: read the server's channels and roles when the admins' copy is due.
+
+    Args:
+        app: Flask application instance for context.
+    """
+    from core.services.discord_directory import DiscordDirectoryService
+
+    with app.app_context():
+        try:
+            if DiscordDirectoryService().refresh_if_due():
+                app.logger.info("[Scheduler] Discord channels and roles read")
+        except Exception as e:
+            app.logger.warning(f"[Scheduler] Discord directory refresh failed: {e}")
+
+
 def _add_frequent_jobs(scheduler: BackgroundScheduler, app) -> None:
     """Schedule the short jobs, each on its own interval.
 
@@ -639,6 +655,7 @@ def _add_frequent_jobs(scheduler: BackgroundScheduler, app) -> None:
         (close_decisions, {"minutes": 1}),
         (close_project_validations, {"minutes": 5}),
         (announce_posts, {"minutes": 1}),
+        (refresh_discord_directory, {"minutes": 1}),
     )
     for func, options in jobs:
         # Passing the function and ``args`` (instead of a ``lambda``) keeps the job's
