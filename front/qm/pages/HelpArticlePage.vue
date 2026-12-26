@@ -189,7 +189,7 @@ async function answer(helpful: boolean): Promise<void> {
                 <i class="ph ph-thumbs-down" aria-hidden="true"></i> Non
               </button>
             </div>
-            <p role="status" class="text-sm">
+            <output class="block text-sm">
               <template v-if="answered === true"
                 >Merci pour votre réponse !</template
               >
@@ -198,7 +198,7 @@ async function answer(helpful: boolean): Promise<void> {
                 question précise ? Tapez
                 <code>/aide</code> sur Discord, ou demandez à la communauté.
               </template>
-            </p>
+            </output>
             <div v-if="failure" role="alert" class="alert alert-error text-sm">
               {{ failure }}
             </div>

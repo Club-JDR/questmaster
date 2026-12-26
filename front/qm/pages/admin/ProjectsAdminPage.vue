@@ -303,12 +303,9 @@ async function closeValidation(conclusion: string | null): Promise<void> {
     mode === "conclude"
       ? () => apiSend("put", "/projects/{projectId}/validations/{validationId}/conclusion/", where, { conclusion: conclusion ?? "" })
       : () => apiSend("post", "/projects/{projectId}/validations/{validationId}/close/", where, { conclusion });
-  const done =
-    mode === "conclude"
-      ? "Conclusion enregistrée : le bot l'écrit dans le post."
-      : validation!.kind === "validation"
-        ? "Validation close et comptée : le bot écrit le résultat dans le post."
-        : "Demande close : le bot écrit la conclusion dans le post.";
+  let done = "Demande close : le bot écrit la conclusion dans le post.";
+  if (mode === "conclude") done = "Conclusion enregistrée : le bot l'écrit dans le post.";
+  else if (validation!.kind === "validation") done = "Validation close et comptée : le bot écrit le résultat dans le post.";
   if (await act(write, done, true)) validationOpen.value = false;
 }
 const answerValidation = (
@@ -371,12 +368,12 @@ const cardEvents = (project: Project) => ({
       <i class="ph ph-plus" aria-hidden="true"></i> Nouveau projet
     </button>
   </AdminPageHeader>
-  <p v-if="forumMissing" id="project-cannot-start" role="status" class="alert alert-warning mb-4">
+  <output v-if="forumMissing" id="project-cannot-start" class="alert alert-warning mb-4">
     Le forum des projets n'est pas réglé : renseignez « ID du forum des projets » dans les paramètres pour créer des projets.
-  </p>
-  <p v-else-if="kindsMissing" id="project-cannot-start" role="status" class="alert alert-warning mb-4">
+  </output>
+  <output v-else-if="kindsMissing" id="project-cannot-start" class="alert alert-warning mb-4">
     Aucun type de projet : ajoutez-en un avec le bouton « Types » pour créer des projets.
-  </p>
+  </output>
   <p class="mb-3">
     Chaque projet a son post dans le forum des projets, ses étiquettes (type et statut) tenues à jour par le bot. Sur
     Discord, <code>/projet</code> en crée un, ou fait suivre le post où on le lance.
@@ -401,7 +398,7 @@ const cardEvents = (project: Project) => ({
     failed="Impossible de charger les projets."
   />
 
-  <div ref="list" tabindex="-1" class="space-y-6 outline-none" role="group" aria-label="Projets">
+  <section ref="list" tabindex="-1" class="space-y-6 outline-none" aria-label="Projets">
     <section v-if="apart" aria-labelledby="project-asked" class="space-y-3">
       <h2 id="project-asked" class="text-xl font-bold">Projet demandé</h2>
       <p v-if="asked.state.value === 'not-found'" class="text-base-content/70">Projet introuvable.</p>
@@ -418,7 +415,7 @@ const cardEvents = (project: Project) => ({
     <p v-if="projects.data.value && !items.length" class="text-center text-base-content/70 py-6">
       {{ search ? "Aucun projet ne correspond à cette recherche." : "Aucun projet ici." }}
     </p>
-  </div>
+  </section>
   <AdminPager
     v-if="projects.data.value"
     :page="projects.data.value.page"

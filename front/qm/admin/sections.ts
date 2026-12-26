@@ -113,11 +113,9 @@ export function activeSection(path: string): string | null {
  */
 export function helpOf(path: string): string | null {
   const href = activeSection(path);
-  const slug = href
-    ? ADMIN_GROUPS.flatMap((group) => group.sections).find((section) => section.href === href)?.help
-    : path === "/admin/"
-      ? data.dashboardHelp
-      : undefined;
+  let slug: string | undefined;
+  if (href) slug = ADMIN_GROUPS.flatMap((group) => group.sections).find((section) => section.href === href)?.help;
+  else if (path === "/admin/") slug = data.dashboardHelp;
   return slug ? `/aide/${slug}/` : null;
 }
 

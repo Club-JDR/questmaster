@@ -152,5 +152,5 @@ it("lets a member accept the rules, and says once they have", async () => {
   await flushPromises();
 
   expect(apiSend).toHaveBeenCalledWith("post", "/rules/{document}/acceptance/", { document: "general" });
-  expect(wrapper.get('[role="status"]').text()).toBe("C'est noté : vous acceptez ce règlement.");
+  expect(wrapper.get("output").text()).toBe("C'est noté : vous acceptez ce règlement.");
 });

@@ -158,7 +158,7 @@ describe("a member's history", () => {
     await wrapper.get("#rule_breach_id").setValue("b1");
     await flushPromises();
     expect(apiGet).toHaveBeenCalledWith("/users/{userId}/sanction-plan/", { userId: ALICE.id }, { article_id: 11, breach_id: "b1" });
-    expect(wrapper.get('[role="status"]').text()).toBe(
+    expect(wrapper.get("output").text()).toBe(
       "C'est la 2e fois pour ce manquement : le tableau prévoit Avertissement. Avertissements déjà reçus : 1.",
     );
     await wrapper.get("#rule_article_id").setValue("12");

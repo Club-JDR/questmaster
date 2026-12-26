@@ -50,9 +50,11 @@ GM_ROLE_GRANT = "gm_role.grant"
 HELP_MANAGE = "help.manage"
 RULES_MANAGE = "rules.manage"
 
+_USERS_PAGE = "admin.list_users"
+
 PERMISSIONS: list[Permission] = [
-    Permission(USERS_VIEW, "Consulter les utilisateurs", "admin.list_users"),
-    Permission(USERS_MANAGE, "Modifier les utilisateurs", "admin.list_users"),
+    Permission(USERS_VIEW, "Consulter les utilisateurs", _USERS_PAGE),
+    Permission(USERS_MANAGE, "Modifier les utilisateurs", _USERS_PAGE),
     Permission(VTT_MANAGE, "Gérer les VTTs", "admin.list_vtts"),
     Permission(SYSTEM_MANAGE, "Gérer les systèmes", "admin.list_systems"),
     Permission(TROPHY_MANAGE, "Gérer les badges", "admin.list_trophies"),
@@ -71,10 +73,8 @@ PERMISSIONS: list[Permission] = [
     Permission(MEDIA_UPLOAD, "Gérer la médiathèque", "admin.list_media"),
     Permission(MEMBERSHIP_VIEW, "Consulter les adhésions", "admin.list_memberships"),
     Permission(MEMBERSHIP_MANAGE, "Gérer les adhésions et les formules", "admin.list_memberships"),
-    Permission(
-        MEMBER_WELCOME, "Accueillir les membres (rôle joueur, tranche d'âge)", "admin.list_users"
-    ),
-    Permission(GM_ROLE_GRANT, "Donner le rôle MJ", "admin.list_users"),
+    Permission(MEMBER_WELCOME, "Accueillir les membres (rôle joueur, tranche d'âge)", _USERS_PAGE),
+    Permission(GM_ROLE_GRANT, "Donner le rôle MJ", _USERS_PAGE),
     Permission(HELP_MANAGE, "Gérer l'aide (FAQ, réglages de la recherche)", "admin.list_help"),
     Permission(RULES_MANAGE, "Rédiger et publier le règlement", "admin.list_rules"),
 ]

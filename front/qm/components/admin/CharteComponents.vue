@@ -122,7 +122,7 @@ const RULES = [
     </ul>
 
     <h3 class="font-bold mb-2">Filtres indépendants</h3>
-    <div class="flex flex-wrap gap-2 mb-2" role="group" aria-label="Exemple : filtres">
+    <fieldset class="flex flex-wrap gap-2 mb-2 min-w-0" aria-label="Exemple : filtres">
       <button
         v-for="filter in FILTERS"
         :key="filter.key"
@@ -135,7 +135,7 @@ const RULES = [
         <i v-if="filters.has(filter.key)" class="ph ph-check" aria-hidden="true"></i>
         {{ filter.label }}
       </button>
-    </div>
+    </fieldset>
     <p class="text-sm text-base-content/70">
       Plusieurs peuvent être actifs à la fois : <code>aria-pressed</code>, et une coche en plus de la couleur.
     </p>

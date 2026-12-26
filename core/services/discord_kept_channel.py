@@ -57,7 +57,8 @@ class KeptChannel:
 
     def clear(self) -> None:
         """Delete every message (the channel moved, or there is nothing to show)."""
-        for row in list(self.rows.values()):
+        rows = list(self.rows.values())  # a copy: _delete removes each from self.rows
+        for row in rows:
             self._delete(row)
 
     def keep_only(self, count: int) -> None:

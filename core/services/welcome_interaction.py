@@ -13,6 +13,10 @@ from core.utils.discord_interaction import (
 )
 from core.utils.welcome_modal import WELCOME_COMMAND, welcome_modal
 
+MSG_WELCOME_SERVER_ONLY = (
+    "« Accueillir » s'utilise sur le serveur du club, sur la présentation du membre."
+)
+
 
 class WelcomeInteractionService:
     """Open the welcome form from the Apps menu of a member's message."""
@@ -44,10 +48,13 @@ class WelcomeInteractionService:
         Returns:
             The interaction response.
         """
+        caller = (payload.get("member") or {}).get("user")
+        if caller is None:  # a DM with the bot: no server, so nobody to welcome there
+            return private_answer(MSG_WELCOME_SERVER_ONLY)
         data = payload["data"]
         author = data["resolved"]["messages"][data["target_id"]].get("author") or {}
         if author.get("bot"):
             return private_answer(MSG_WELCOME_BOT)
-        if str(author.get("id")) == str(payload["member"]["user"]["id"]):
+        if str(author.get("id")) == str(caller["id"]):
             return private_answer(MSG_WELCOME_SELF)
         return modal_answer(welcome_modal(str(author["id"])))

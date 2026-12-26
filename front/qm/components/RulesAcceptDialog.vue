@@ -39,8 +39,8 @@ async function accept(): Promise<void> {
     await acceptRules(props.document);
     open.value = false;
     emit("accepted");
-  } catch (failure) {
-    error.value = actionError(failure, "Impossible d'enregistrer votre acceptation. Réessayez.", {
+  } catch (error_) {
+    error.value = actionError(error_, "Impossible d'enregistrer votre acceptation. Réessayez.", {
       VIEWING_AS: "On n'accepte pas le règlement au nom d'un·e membre en l'incarnant.",
       NOT_FOUND: "Ce règlement n'est plus publié : rechargez la page.",
     });

@@ -23,11 +23,8 @@ function search(value: string): void {
   const q = value.trim();
   const target = { path: "/aide/", query: q ? { q } : {} };
   // On the help centre the address follows the typing; from an article, it goes to the answers.
-  void (route.path === "/aide/"
-    ? router.replace(target)
-    : q
-      ? router.push(target)
-      : undefined);
+  if (route.path === "/aide/") void router.replace(target);
+  else if (q) void router.push(target);
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined;

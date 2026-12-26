@@ -15,8 +15,8 @@ _URL = re.compile(r"https?://\S+|<#\d+>|<@&?\d+>")
 _MARKS = re.compile(r"[*_`#>|~\[\]()]")
 _WORD = re.compile(r"[a-z0-9]+")
 #: Lines of a guide file's header: ``key: value``, or ``- item`` under a ``key:``.
-_HEADER_LINE = re.compile(r"^(?P<key>[a-z_]+):\s*(?P<value>.*)$")
-_ITEM_LINE = re.compile(r"^\s+-\s+(?P<value>.+)$")
+_HEADER_LINE = re.compile(r"^(?P<key>[a-z_]+):(?P<value>.*)$")
+_ITEM_LINE = re.compile(r"^\s+-\s(?P<value>.+)$")
 #: Header keys holding a list.
 _LIST_KEYS = frozenset({"wordings", "related"})
 

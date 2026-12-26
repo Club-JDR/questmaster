@@ -158,7 +158,7 @@ const feedback = (article: HelpArticleAdmin) => `${article.helpful} oui, ${artic
   <template v-if="articles.data.value">
     <section v-if="source === 'faq'" aria-labelledby="faq-heading" class="mb-6">
       <h2 id="faq-heading" class="sr-only">FAQ du Club</h2>
-      <div data-tour="help-bulk" class="flex flex-wrap items-center gap-2 mb-2" role="group" aria-label="Actions sur les questions cochées">
+      <fieldset data-tour="help-bulk" class="flex flex-wrap items-center gap-2 mb-2 min-w-0" aria-label="Actions sur les questions cochées">
         <span class="text-sm text-base-content/70" aria-live="polite">{{ selected.length }} cochée(s)</span>
         <button
           v-for="action in BULK"
@@ -170,7 +170,7 @@ const feedback = (article: HelpArticleAdmin) => `${article.helpful} oui, ${artic
         >
           <i class="ph" :class="action.icon" aria-hidden="true"></i> {{ action.label }}
         </button>
-      </div>
+      </fieldset>
       <div data-tour="help-list" class="card bg-base-100 overflow-x-auto">
         <table class="table table-zebra">
           <thead>

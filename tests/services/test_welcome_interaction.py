@@ -1,7 +1,10 @@
 """Tests for WelcomeInteractionService (« Accueillir » on a member's message)."""
 
 from core.services.discord_command import MSG_WELCOME_BOT, MSG_WELCOME_SELF
-from core.services.welcome_interaction import WelcomeInteractionService
+from core.services.welcome_interaction import (
+    MSG_WELCOME_SERVER_ONLY,
+    WelcomeInteractionService,
+)
 from core.utils.welcome_modal import BRACKET_INPUT, MEMBER_INPUT, WELCOME_FORM_ID
 
 CALLER_ID = "42"
@@ -54,3 +57,12 @@ def test_a_bot_or_oneself_gets_no_form():
         answer = service.handle(_command(author))
         assert answer["type"] == 4
         assert answer["data"] == {"content": refusal, "flags": 64}
+
+
+def test_a_dm_with_the_bot_is_refused_in_private():
+    command = _command({"id": CALLER_ID})
+    command["user"] = command.pop("member")["user"]  # Discord's shape in a DM
+
+    answer = WelcomeInteractionService().handle(command)
+
+    assert answer["data"] == {"content": MSG_WELCOME_SERVER_ONLY, "flags": 64}

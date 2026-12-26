@@ -115,10 +115,10 @@ const OPTIONAL = "font-normal text-xs text-base-content/70";
       <option :value="null">Aucun en particulier</option>
       <option v-for="breach in breaches" :key="breach.id" :value="breach.id">{{ breach.label }}</option>
     </select>
-    <p v-if="plan" role="status" class="text-sm">
+    <output v-if="plan" class="block text-sm">
       C'est la {{ timeName(plan.occurrence) }} pour ce manquement : le tableau prévoit
       <strong>{{ plan.sanction.name }}</strong>. Avertissements déjà reçus : {{ plan.warnings }}.
-    </p>
+    </output>
   </div>
   <div data-tour="infraction-severity" class="flex flex-col gap-1">
     <label for="severity" :class="LABEL">Gravité</label>

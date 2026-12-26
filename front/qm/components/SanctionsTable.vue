@@ -25,7 +25,7 @@ const times = computed(() => Math.max(...props.breaches.map((breach) => breach.s
       <span class="font-normal text-base-content/70">({{ breaches.length }} manquement{{ breaches.length > 1 ? "s" : "" }})</span>
     </summary>
     <!-- Focusable: a keyboard scrolls the table when it is wider than a phone. -->
-    <div class="overflow-x-auto mt-2" tabindex="0" role="region" :aria-label="`Sanctions de l'${label}`">
+    <section class="overflow-x-auto mt-2" tabindex="0" :aria-label="`Sanctions de l'${label}`">
       <table class="table table-sm">
         <caption class="sr-only">Sanctions de l'{{ label }}</caption>
         <thead>
@@ -43,6 +43,6 @@ const times = computed(() => Math.max(...props.breaches.map((breach) => breach.s
           </tr>
         </tbody>
       </table>
-    </div>
+    </section>
   </details>
 </template>
