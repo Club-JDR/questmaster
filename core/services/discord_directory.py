@@ -3,6 +3,8 @@
 A request never waits on Discord: the scheduler reads the server's channels and roles
 (``refresh_discord_directory``, every minute, acting only when due) and keeps them in the
 cache; the pages read that copy. An admin's « Relire » only raises a flag the next run sees.
+The same run reads the posts of the moderation forum (``MODERATION_FORUM_ID``), those opened
+by hand too, for the infractions' « Post de modération ».
 """
 
 import logging
@@ -15,6 +17,7 @@ from config.constants import (
     DISCORD_CHANNEL_TYPE_TEXT,
     DISCORD_DIRECTORY_MAX_AGE_MINUTES,
     DISCORD_DIRECTORY_REFRESH_FLAG_SECONDS,
+    MODERATION_POSTS_ARCHIVED_PAGES,
 )
 from core.exceptions import DiscordAPIError
 from core.extensions import cache
@@ -66,6 +69,15 @@ def _roles(raw: list[dict], guild_id: str) -> list[dict]:
     ]
 
 
+def _post(thread: dict) -> dict:
+    """A post of the moderation forum as the infractions' picker shows it."""
+    return {
+        "id": str(thread["id"]),
+        "name": thread.get("name") or str(thread["id"]),
+        "archived": bool((thread.get("thread_metadata") or {}).get("archived")),
+    }
+
+
 class DiscordDirectoryService:
     """The cached copy of the server's channels and roles."""
 
@@ -87,6 +99,14 @@ class DiscordDirectoryService:
             "read_at": copy.get("read_at"),
             "refreshing": bool(cache.get(REFRESH_FLAG_KEY)),
         }
+
+    def moderation_posts(self) -> list[dict]:
+        """The posts of the moderation forum, the latest opened first, never asking Discord.
+
+        Returns:
+            ``{"id", "name", "archived"}`` each; empty until the scheduler first read them.
+        """
+        return (cache.get(DIRECTORY_CACHE_KEY) or {}).get("moderation_posts", [])
 
     def ask_refresh(self) -> None:
         """Ask the scheduler to read the server again at its next run (within a minute)."""
@@ -126,11 +146,44 @@ class DiscordDirectoryService:
             logger.warning(f"Discord directory not read: {e}")
             return False
         guild_id = str(self.discord.bot.guild_id)
+        posts = self._read_moderation_posts()
         copy = {
             "channels": _channels(raw_channels),
             "roles": _roles(raw_roles, guild_id),
+            "moderation_posts": self.moderation_posts() if posts is None else posts,
             "read_at": (now or now_utc()).isoformat(),
         }
         cache.set(DIRECTORY_CACHE_KEY, copy, timeout=0)
         cache.delete(REFRESH_FLAG_KEY)
         return True
+
+    def _read_moderation_posts(self) -> list[dict] | None:
+        """Read the moderation forum's posts: the active ones, then the latest archived.
+
+        Returns:
+            The posts, the latest opened first (none without a forum); None when Discord
+            refused a read, the last copy then kept.
+        """
+        from core.services.setting import SettingsService
+
+        forum_id = SettingsService().get("MODERATION_FORUM_ID")
+        if not forum_id:
+            return []
+        try:
+            threads = [
+                t
+                for t in self.discord.list_active_threads()
+                if str(t.get("parent_id")) == forum_id
+            ]
+            before = None
+            for _ in range(MODERATION_POSTS_ARCHIVED_PAGES):
+                page = self.discord.list_archived_threads(forum_id, before)
+                threads += page.get("threads", [])
+                if not page.get("has_more") or not page.get("threads"):
+                    break
+                before = page["threads"][-1]["thread_metadata"]["archive_timestamp"]
+        except DiscordAPIError as e:
+            logger.warning(f"Moderation posts not read: {e}")
+            return None
+        unique = {str(t["id"]): t for t in threads}
+        return [_post(t) for t in sorted(unique.values(), key=lambda t: -int(t["id"]))]

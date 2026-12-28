@@ -4424,6 +4424,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/{userId}/moderation-posts/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The moderation posts an infraction against a member may be linked to (`moderation.manage`)
+         * @description The posts opened by the admins' tasks and those of the scheduler's copy of the moderation forum (posts opened by hand included), never read from Discord in the request: the member's tasks' posts first, then the posts naming them, then the others, each group the latest first. Empty without a forum, or before the scheduler first read it.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Discord user id */
+                    userId: components["parameters"]["UserId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The posts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ModerationPost"][];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/{userId}/sanction-plan/": {
         parameters: {
             query?: never;
@@ -12635,8 +12678,12 @@ export interface components {
             rule_article: string | null;
             /** @description The article breached, as it read in the version then in force */
             cited_article: components["schemas"]["CitedRuleArticle"] | null;
-            /** @description Link to the Discord moderation post */
+            /** @description Link to the Discord moderation post: derived from `moderation_post_id` when there is one, else a free link (the old infractions) */
             message_link: string | null;
+            /** @description Its post of the moderation forum (a thread id), where the bot reports the infraction and keeps that message up to date */
+            moderation_post_id: string | null;
+            /** @description The admins' task it came from (null once purged) */
+            todo: components["schemas"]["TodoRef"] | null;
             reason: string;
             /** Format: date-time */
             created_at: string;
@@ -12698,6 +12745,41 @@ export interface components {
             warnings: number;
         };
         /**
+         * @description An admins' task, as another resource names it
+         * @example {
+         *       "id": 41,
+         *       "title": "Insulte dans #general"
+         *     }
+         */
+        TodoRef: {
+            id: number;
+            title: string;
+        };
+        /**
+         * @description A post of the moderation forum an infraction may be linked to
+         * @example {
+         *       "id": "1320000000000000001",
+         *       "name": "[Modo] Sasha",
+         *       "archived": false,
+         *       "todo": {
+         *         "id": 41,
+         *         "title": "Insulte dans #general"
+         *       },
+         *       "about_member": true
+         *     }
+         */
+        ModerationPost: {
+            /** @description The post's (thread's) Discord id */
+            id: string;
+            /** @description Its title (the task's title when the forum was not read yet) */
+            name: string;
+            archived: boolean;
+            /** @description The task that opened it, if one did */
+            todo: components["schemas"]["TodoRef"] | null;
+            /** @description Opened by one of the member's tasks, or naming them in its title */
+            about_member: boolean;
+        };
+        /**
          * @description Body of `POST /users/{userId}/infractions/` (`reason` required) and `PATCH /infractions/{infractionId}/` (any subset). The warned user and the moderator (the caller) are not editable.
          * @example {
          *       "reason": "Propos déplacés en partie.",
@@ -12719,9 +12801,13 @@ export interface components {
             rule_breach_id?: string | null;
             /**
              * Format: uri
-             * @description https URL; blank clears it
+             * @description https URL; blank clears it. Ignored while the infraction has a post
              */
             message_link?: string | null;
+            /** @description A post of the moderation forum (`/users/{userId}/moderation-posts/`); null unlinks it. On a new infraction from a task, the task's post by default. The bot reports the infraction there, through the outbox. VALIDATION_ERROR on `moderation_post_id` when it is not one of those posts */
+            moderation_post_id?: string | null;
+            /** @description The admins' task it comes from. VALIDATION_ERROR on `todo_id` when no such task, or it is about someone else */
+            todo_id?: number | null;
             /**
              * Format: date-time
              * @description Backfilled issue date (no offset = Europe/Paris); default now
@@ -15869,6 +15955,8 @@ export interface components {
          *       "asked_system": null,
          *       "can_reply": false,
          *       "asks_gm_role": false,
+         *       "sanction_url": null,
+         *       "infractions": [],
          *       "status": "unassigned",
          *       "due_on": "2026-12-21",
          *       "created_at": "2026-12-19T09:00:00+00:00",
@@ -15928,6 +16016,14 @@ export interface components {
             can_reply: boolean;
             /** @description Whether `POST /todos/{todoId}/gm-role/` can give its author the GM role */
             asks_gm_role: boolean;
+            /** @description The QuestMaster path of the member's infraction form, this task and its moderation post filled in (`?tache=`); null once done, without a post, or naming nobody */
+            sanction_url: string | null;
+            /** @description The infractions it led to, the oldest first */
+            infractions: {
+                id: number;
+                /** @enum {integer} */
+                severity: 0 | 1 | 2;
+            }[];
             /** @enum {string} */
             status: "unassigned" | "taken" | "done";
             /** Format: date */

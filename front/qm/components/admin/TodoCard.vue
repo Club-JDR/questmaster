@@ -23,6 +23,7 @@ import {
   TODO_DONE,
   type Todo,
 } from "../../admin/todos";
+import { SEVERITY_LABELS } from "../../admin/infractions";
 import UserAvatar from "@shared/components/UserAvatar.vue";
 import DetailsToggle from "@shared/components/DetailsToggle.vue";
 
@@ -178,6 +179,18 @@ function tick(stepId: number, event: Event): void {
         <button type="button" class="btn btn-sm" :aria-describedby="`${id}-title`" :disabled="busy" @click="emit('giveGmRole')">
           Donner le rôle
         </button>
+      </p>
+      <p v-if="todo.sanction_url">
+        <RouterLink :to="todo.sanction_url" class="btn btn-sm" :aria-describedby="`${id}-title`">Sanctionner</RouterLink>
+      </p>
+      <p v-if="todo.infractions.length && (!done || unfolded)" class="text-sm">
+        {{ todo.infractions.length > 1 ? "Infractions enregistrées" : "Infraction enregistrée" }} :
+        <template v-for="(infraction, index) in todo.infractions" :key="infraction.id">
+          <template v-if="index"> · </template>
+          <RouterLink :to="`/admin/infractions/${infraction.id}/edit`" class="link inline-block py-1">{{
+            SEVERITY_LABELS[infraction.severity]
+          }}</RouterLink>
+        </template>
       </p>
       <p v-if="lastComment && !unfolded && !done" class="text-sm break-words">
         <i class="ph ph-chat-circle" aria-hidden="true"></i>

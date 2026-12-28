@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import func, or_
+from sqlalchemy import String, cast, func, or_
 from sqlalchemy.orm import joinedload, selectinload
 
 from config.constants import (
@@ -52,6 +52,7 @@ class TodoRepository(BaseRepository[Todo]):
             joinedload(Todo.done_by),
             selectinload(Todo.steps),
             selectinload(Todo.logs).joinedload(TodoLog.user),
+            selectinload(Todo.infractions),
         )
 
     def get_detailed(self, todo_id: int) -> Todo | None:
@@ -121,6 +122,19 @@ class TodoRepository(BaseRepository[Todo]):
             Todo.created_by.has(named),
             Todo.assignee.has(named),
             Todo.logs.any((TodoLog.action == TODO_LOG_COMMENTED) & commented),
+        )
+
+    def with_moderation_post(self) -> list[Todo]:
+        """The tasks that opened a post of the moderation forum, the latest first.
+
+        Returns:
+            The tasks, open or finished.
+        """
+        return (
+            self.session.query(Todo)
+            .filter(cast(Todo.links, String).contains('"moderation"'))
+            .order_by(Todo.created_at.desc())
+            .all()
         )
 
     def by_origin(self, message_id: str) -> Todo | None:

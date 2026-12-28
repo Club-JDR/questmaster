@@ -914,6 +914,9 @@ class UserTrophySchema(Schema):
     quantity = fields.Integer(required=True, validate=validate.Range(min=1, max=10000))
 
 
+_DISCORD_ID = validate.Regexp(r"^\d{1,32}$", error="Must be a Discord id (digits).")
+
+
 class InfractionSchema(Schema):
     """An infraction (``POST /users/<id>/infractions/`` full body, ``PATCH`` partial).
 
@@ -934,10 +937,9 @@ class InfractionSchema(Schema):
     rule_article_id = fields.Integer(allow_none=True)
     rule_breach_id = fields.String(allow_none=True)
     message_link = TrimmedString(allow_none=True, validate=validate.URL(schemes={"https"}))
+    moderation_post_id = fields.String(allow_none=True, validate=_DISCORD_ID)
+    todo_id = fields.Integer(allow_none=True)
     created_at = fields.DateTime(allow_none=True)
-
-
-_DISCORD_ID = validate.Regexp(r"^\d{1,32}$", error="Must be a Discord id (digits).")
 
 
 class EmbedSchema(Schema):

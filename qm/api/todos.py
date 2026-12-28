@@ -22,7 +22,7 @@ from core.services.todo import (
     asked_system,
     todo_status,
 )
-from core.utils.todo_message import asks_gm_role, can_reply, task_button
+from core.utils.todo_message import asks_gm_role, can_reply, sanction_url, task_button
 from qm.api.auth import api_admin_required, not_while_viewing_as
 from qm.api.pagination import paginated_response, parse_pagination_args
 from qm.api.people import person_json
@@ -76,6 +76,11 @@ def todo_json(todo: Todo) -> dict:
         "asked_system": asked_system(todo),
         "can_reply": can_reply(todo),
         "asks_gm_role": asks_gm_role(todo),
+        "sanction_url": sanction_url(todo),
+        "infractions": [
+            {"id": infraction.id, "severity": infraction.severity}
+            for infraction in todo.infractions
+        ],
         "status": todo_status(todo),
         "due_on": todo.due_on.isoformat() if todo.due_on else None,
         "created_at": todo.created_at.isoformat(),

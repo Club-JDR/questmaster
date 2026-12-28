@@ -189,6 +189,35 @@ def member_id(todo: Todo) -> str | None:
     return member["url"].rsplit("/", 1)[-1] if member else None
 
 
+def moderation_post_id(todo: Todo) -> str | None:
+    """The post of the moderation forum a task opened.
+
+    Args:
+        todo: The task.
+
+    Returns:
+        The post's (thread's) id, or None.
+    """
+    post = next((link for link in todo.links if link["kind"] == "moderation"), None)
+    return post["url"].rsplit("/", 1)[-1] if post else None
+
+
+def sanction_url(todo: Todo) -> str | None:
+    """Where an open task with a moderation post records the infraction it leads to.
+
+    Args:
+        todo: The task.
+
+    Returns:
+        The QuestMaster path of the member's infraction form, the task and its post filled in;
+        None once finished, without a post, or naming nobody.
+    """
+    person = member_id(todo)
+    if todo.done_at is not None or not person or not moderation_post_id(todo):
+        return None
+    return f"/admin/infractions/user/{person}?tache={todo.id}"
+
+
 def can_open_moderation_post(todo: Todo) -> bool:
     """Whether a task can open a post of the moderation forum.
 
@@ -351,6 +380,10 @@ def _buttons(todo: Todo) -> list[dict]:
     if can_open_moderation_post(todo):
         moderate = _custom_id(ACTION_MODERATION, todo)
         rows.append([action_button(moderate, "Ouvrir un post de modération")])
+    sanction = sanction_url(todo)
+    if sanction:
+        link = {"type": DISCORD_COMPONENT_BUTTON, "style": DISCORD_BUTTON_STYLE_LINK}
+        rows.append([{**link, "label": "Sanctionner", "url": _absolute(sanction)}])
     return [button_row(row) for row in rows]
 
 

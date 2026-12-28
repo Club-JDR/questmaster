@@ -11,12 +11,19 @@ from config.constants import (
 )
 from core.exceptions import NotFoundError, ValidationError
 from core.extensions import db
-from core.models import Infraction
+from core.models import Infraction, Todo
 from core.repositories.base import Pagination
 from core.repositories.infraction import InfractionRepository
+from core.repositories.todo import TodoRepository
 from core.repositories.user import UserRepository
+from core.services.discord_directory import DiscordDirectoryService
+from core.services.discord_outbox import DiscordOutboxService
+from core.services.infraction_discord import SYNC_INFRACTION_POST_TASK
 from core.services.rules import PublishedArticle, RulesService, find_article, find_breach
+from core.services.setting import SettingsService
+from core.utils.discord_channels import channel_url
 from core.utils.logger import sanitize_log_value
+from core.utils.todo_message import member_id, moderation_post_id
 
 logger = logging.getLogger(__name__)
 
@@ -82,17 +89,130 @@ def plan_sanction(infractions: list[Infraction], article_id: int, breach: dict) 
     return SanctionPlan(occurrence, steps[min(occurrence, len(steps)) - 1], warnings)
 
 
+@dataclass(frozen=True)
+class ModerationPost:
+    """A post of the moderation forum an infraction may be linked to.
+
+    Attributes:
+        id: The post's (thread's) id.
+        name: Its title.
+        archived: Whether Discord archived it.
+        todo: The task that opened it, if one did.
+        about_member: Whether it is about the member: opened by one of their tasks, or naming
+            them in its title.
+    """
+
+    id: str
+    name: str
+    archived: bool
+    todo: Todo | None
+    about_member: bool
+
+
 class ModerationService:
     """Service layer for moderation infractions.
 
     Owns validation and the transaction boundary for creating, listing, and
-    deleting infractions (warnings) issued against users.
+    deleting infractions (warnings) issued against users. An infraction linked to a post of the
+    moderation forum is reported there by the bot, through the outbox.
     """
 
-    def __init__(self, repository=None, user_repository=None, rules_service=None):
+    def __init__(self, repository=None, user_repository=None, rules_service=None, outbox=None):
         self.repo = repository or InfractionRepository()
         self.user_repo = user_repository or UserRepository()
         self.rules = rules_service or RulesService()
+        self.outbox = outbox or DiscordOutboxService()
+        self.todo_repo = TodoRepository()
+
+    def moderation_posts(self, user_id: str) -> list[ModerationPost]:
+        """The posts an infraction against a member may be linked to: theirs first.
+
+        Read from the tasks that opened one and from the scheduler's copy of the forum, never
+        from Discord.
+
+        Args:
+            user_id: The member.
+
+        Returns:
+            The posts of the member's tasks, then the forum's posts naming them, then the others;
+            each group the latest first.
+        """
+        user = self.user_repo.get_by_id(user_id)
+        name = (user.name or "").casefold() if user else ""
+        tasks = {moderation_post_id(todo): todo for todo in self.todo_repo.with_moderation_post()}
+        cached = {post["id"]: post for post in DiscordDirectoryService().moderation_posts()}
+        posts = [
+            ModerationPost(
+                id=post_id,
+                name=cached.get(post_id, {}).get("name") or (todo.title if todo else post_id),
+                archived=bool(cached.get(post_id, {}).get("archived")),
+                todo=todo,
+                about_member=bool(todo and member_id(todo) == user_id)
+                or bool(name and name in cached.get(post_id, {}).get("name", "").casefold()),
+            )
+            for post_id in dict.fromkeys([*tasks, *cached])
+            for todo in [tasks.get(post_id)]
+        ]
+        mine = [p for p in posts if p.todo and p.about_member]
+        return [
+            *mine,
+            *[p for p in posts if p.about_member and p not in mine],
+            *[p for p in posts if not p.about_member],
+        ]
+
+    def _place(self, infraction: Infraction, data: dict) -> None:
+        """Link an infraction to its task and its post; its link then leads to the post.
+
+        A new infraction from a task takes the task's post unless another is given.
+
+        Args:
+            infraction: The infraction, its ``user_id`` set.
+            data: ``todo_id``, ``moderation_post_id`` and ``message_link``, each optional.
+
+        Raises:
+            ValidationError: If the task does not exist or is about someone else (``todo_id``),
+                the post is not one of the moderation forum (``moderation_post_id``), or the
+                link is not an https URL (``message_link``).
+        """
+        if "todo_id" in data:
+            todo = self.todo_repo.get_by_id(data["todo_id"]) if data["todo_id"] else None
+            if data["todo_id"] and (
+                todo is None or member_id(todo) not in (None, infraction.user_id)
+            ):
+                raise ValidationError("No such task about this member.", field="todo_id")
+            infraction.todo_id = todo.id if todo else None
+            if todo and infraction.id is None and "moderation_post_id" not in data:
+                infraction.moderation_post_id = moderation_post_id(todo)
+        if "moderation_post_id" in data:
+            post_id = data["moderation_post_id"] or None
+            if post_id and post_id not in {
+                p.id for p in self.moderation_posts(infraction.user_id)
+            }:
+                raise ValidationError(
+                    "Not a post of the moderation forum.", field="moderation_post_id"
+                )
+            infraction.moderation_post_id = post_id
+        if infraction.moderation_post_id:
+            guild_id = SettingsService().get("DISCORD_GUILD_ID")
+            infraction.message_link = channel_url(guild_id, infraction.moderation_post_id)
+        elif "message_link" in data:
+            infraction.message_link = _clean_message_link(data["message_link"])
+
+    def _report(self, infraction: Infraction, former_post: str | None) -> None:
+        """Have the bot report an infraction in its post, its message moved with it.
+
+        Args:
+            infraction: The infraction, flushed.
+            former_post: The post it was linked to before this change.
+        """
+        if infraction.post_message_id and former_post != infraction.moderation_post_id:
+            self.outbox.enqueue(
+                "delete_message",
+                {"channel_id": former_post, "message_id": infraction.post_message_id},
+            )
+            infraction.post_message_id = None
+        if infraction.moderation_post_id:
+            self.outbox.enqueue(SYNC_INFRACTION_POST_TASK, {"infraction_id": infraction.id})
 
     def _cite(self, infraction: Infraction, article_id: int | None, breach_id: str | None) -> None:
         """Name the article breached, and how, as the version in force has it.
@@ -235,16 +355,18 @@ class ModerationService:
             user_id: Discord ID of the warned user (must exist).
             data: Infraction fields — ``reason`` (required), ``severity``
                 (defaults to a reminder), ``rule_article_id`` (an article in
-                force) and ``rule_breach_id`` (a breach of it), ``message_link``,
-                ``admin_id``, and ``created_at`` (optional issue date to
-                backfill history; defaults to now).
+                force) and ``rule_breach_id`` (a breach of it), ``todo_id`` (the task
+                it comes from), ``moderation_post_id`` (its post; a task's by default),
+                ``message_link`` (a free link, without a post), ``admin_id``, and
+                ``created_at`` (optional issue date to backfill history; defaults to now).
 
         Returns:
             The created Infraction instance.
 
         Raises:
             ValidationError: If the reason is empty, the severity unknown, the
-                article not in force, the breach not of it or the message link not an https URL.
+                article not in force, the breach not of it, the task or the post unknown, or
+                the message link not an https URL.
             NotFoundError: If the warned user does not exist.
         """
         reason = (data.get("reason") or "").strip()
@@ -261,17 +383,16 @@ class ModerationService:
             )
 
         infraction = Infraction(
-            user_id=user_id,
-            reason=reason,
-            severity=severity,
-            message_link=_clean_message_link(data.get("message_link")),
-            admin_id=data.get("admin_id"),
+            user_id=user_id, reason=reason, severity=severity, admin_id=data.get("admin_id")
         )
+        self._place(infraction, data)
         self._cite(infraction, data.get("rule_article_id"), data.get("rule_breach_id"))
         if data.get("created_at") is not None:
             infraction.created_at = data["created_at"]
 
         self.repo.add(infraction)
+        db.session.flush()
+        self._report(infraction, None)
         db.session.commit()
         logger.info(
             f"Infraction {infraction.id} created for user "
@@ -285,7 +406,7 @@ class ModerationService:
         Args:
             infraction_id: Primary key of the infraction to update.
             data: Fields to update (reason, severity, rule_article_id with
-                rule_breach_id, message_link, created_at).
+                rule_breach_id, todo_id, moderation_post_id, message_link, created_at).
 
         Returns:
             The updated Infraction instance.
@@ -293,10 +414,11 @@ class ModerationService:
         Raises:
             NotFoundError: If the infraction does not exist.
             ValidationError: If a provided reason is empty, the severity unknown,
-                the article not in force, the breach not of it or the message link not an
-                https URL.
+                the article not in force, the breach not of it, the task or the post unknown,
+                or the message link not an https URL.
         """
         infraction = self.get_by_id(infraction_id)
+        former_post = infraction.moderation_post_id
 
         if "reason" in data:
             reason = (data["reason"] or "").strip()
@@ -310,11 +432,11 @@ class ModerationService:
             infraction.severity = severity
         if "rule_article_id" in data:
             self._cite(infraction, data["rule_article_id"], data.get("rule_breach_id"))
-        if "message_link" in data:
-            infraction.message_link = _clean_message_link(data["message_link"])
+        self._place(infraction, data)
         if "created_at" in data and data["created_at"] is not None:
             infraction.created_at = data["created_at"]
 
+        self._report(infraction, former_post)
         db.session.commit()
         logger.info(f"Infraction {infraction_id} updated")
         return infraction
@@ -329,6 +451,14 @@ class ModerationService:
             NotFoundError: If the infraction does not exist.
         """
         infraction = self.get_by_id(infraction_id)
+        if infraction.post_message_id:
+            self.outbox.enqueue(
+                "delete_message",
+                {
+                    "channel_id": infraction.moderation_post_id,
+                    "message_id": infraction.post_message_id,
+                },
+            )
         self.repo.delete(infraction)
         db.session.commit()
         logger.info(f"Infraction {infraction_id} deleted")

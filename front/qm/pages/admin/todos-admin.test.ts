@@ -49,6 +49,8 @@ const TASK: Todo = {
   asked_system: null,
   can_reply: false,
   asks_gm_role: false,
+  sanction_url: null,
+  infractions: [],
   status: "unassigned",
   due_on: "2099-01-15",
   created_at: "2027-12-05T21:30:00+00:00",
@@ -407,6 +409,19 @@ describe("the admins' todo", () => {
     expect(wrapper.text()).toContain("Bob reçoit le rôle MJ");
     expect(logText(entry("gm_role_given"))).toBe("a donné le rôle MJ");
     expect(logText(entry("moderation_post"))).toBe("a ouvert un post de modération");
+  });
+
+  it("sanctions the member a task's moderation post is about, and shows what it led to", async () => {
+    const url = "/admin/infractions/user/66?tache=7";
+    serve([{ ...TASK, sanction_url: url, infractions: [{ id: 3, severity: 2 }] }]);
+    const wrapper = await mountPage();
+    const card = wrapper.get('[data-todo="7"]');
+    const sanction = card.findAll("a").find((each) => each.text() === "Sanctionner");
+    expect(sanction?.attributes("href")).toBe(url);
+    expect(card.text()).toContain("Infraction enregistrée : Avertissement");
+    expect(card.findAll("a").find((each) => each.text() === "Avertissement")?.attributes("href")).toBe(
+      "/admin/infractions/3/edit",
+    );
   });
 
   it("unfolds the task a Discord message links to, shown apart when not listed", async () => {
