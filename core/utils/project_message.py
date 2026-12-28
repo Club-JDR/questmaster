@@ -52,7 +52,6 @@ from config.settings import Settings
 from core.models import (
     Project,
     ProjectLog,
-    ProjectMilestone,
     ProjectValidation,
     ProjectValidationAnswer,
 )
@@ -198,31 +197,29 @@ def _day(day: date) -> str:
     return f"<t:{stamp}:D> (<t:{stamp}:R>)"
 
 
-def called_ids(project: Project, milestone: ProjectMilestone | None = None) -> list[str]:
-    """Who a milestone's or an idle post's reminder calls: the milestone's person in charge,
-    else the project's, else the admins interested in it.
+def called_ids(project: Project) -> list[str]:
+    """Who a deadline's or an idle post's reminder calls: the project's person in charge, else
+    the admins interested in it.
 
     Args:
         project: The project, its interests loaded.
-        milestone: The milestone it is about, if any.
 
     Returns:
         Their Discord ids, empty when nobody (the admin role is then called).
     """
-    lead_id = (milestone.lead_id if milestone else None) or project.lead_id
-    if lead_id:
-        return [lead_id]
+    if project.lead_id:
+        return [project.lead_id]
     return [interest.user_id for interest in project.interests]
 
 
 def _reminder_text(project: Project, action: str, subject) -> str:
-    """What a reminder says, about a milestone, a validation or the post itself."""
+    """What a reminder says, about the deadline, a validation or the post itself."""
     if action == PROJECT_LOG_REMINDED_SOON:
-        return f"⏰ Jalon « {subject.title} » pour le {_day(subject.due_on)}."
+        return f"⏰ Échéance du projet le {_day(project.due_on)}."
     if action == PROJECT_LOG_REMINDED_LATE:
         return (
-            f"⚠️ Jalon « {subject.title} » dépassé (prévu le {_day(subject.due_on)}). "
-            "On le coche ou on le décale ?"
+            f"⚠️ Échéance du projet dépassée (prévue le {_day(project.due_on)}). "
+            "On le termine ou on décale l'échéance ?"
         )
     if action == PROJECT_LOG_REMINDED_VALIDATION:
         return (
@@ -243,7 +240,7 @@ def reminder_message(
     Args:
         project: The project.
         action: Which one (``PROJECT_LOG_REMINDED_*``).
-        subject: The milestone or the validation it is about (None for an idle post).
+        subject: The validation it is about (None for the deadline or an idle post).
         called: The Discord ids to call, and the admin role, called when there are none.
 
     Returns:

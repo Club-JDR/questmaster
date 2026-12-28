@@ -3,7 +3,8 @@
  * The admins' projects' statistics (`/admin/projets/statistiques/`, admins
  * only), for a calendar year (`?annee=`, the current one by default): opened,
  * finished and abandoned projects, the median duration of the finished ones,
- * the milestones met by their day, in all and per type. No ranking of the admins.
+ * the projects' dated tasks done by their deadline and the projects finished
+ * by theirs, in all and per type. No ranking of the admins.
  */
 import { computed, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
@@ -12,7 +13,7 @@ import { apiGet } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useResource } from "@shared/composables/useResource";
 
-import { medianText, milestonesMet } from "../../admin/projects";
+import { deadlinesMet, medianText, tasksMet } from "../../admin/projects";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 
 const route = useRoute();
@@ -33,7 +34,8 @@ const tiles = computed(() => {
     { value: String(total.finished), label: "terminés" },
     { value: String(total.dropped), label: "abandonnés" },
     { value: medianText(total), label: "durée médiane des projets terminés" },
-    { value: milestonesMet(total), label: "jalons tenus à leur date" },
+    { value: tasksMet(total), label: "tâches datées faites à temps" },
+    { value: deadlinesMet(total), label: "échéances de projet tenues" },
   ];
 });
 
@@ -79,7 +81,8 @@ function pick(event: Event): void {
             <th scope="col" class="text-right">Terminés</th>
             <th scope="col" class="text-right">Abandonnés</th>
             <th scope="col" class="text-right">Durée médiane</th>
-            <th scope="col" class="text-right">Jalons tenus</th>
+            <th scope="col" class="text-right">Tâches à temps</th>
+            <th scope="col" class="text-right">Échéances tenues</th>
           </tr>
         </thead>
         <tbody>
@@ -89,15 +92,17 @@ function pick(event: Event): void {
             <td class="text-right">{{ row.finished }}</td>
             <td class="text-right">{{ row.dropped }}</td>
             <td class="text-right">{{ medianText(row) }}</td>
-            <td class="text-right">{{ milestonesMet(row) }}</td>
+            <td class="text-right">{{ tasksMet(row) }}</td>
+            <td class="text-right">{{ deadlinesMet(row) }}</td>
           </tr>
         </tbody>
       </table>
     </div>
     <p class="text-sm text-base-content/70">
-      Un projet compte l'année où il s'ouvre, et dans les terminés ou abandonnés l'année où il finit. Un jalon compte
-      l'année de sa date, une fois celle-ci passée ou le jalon coché ; il est tenu s'il a été coché au plus tard ce
-      jour-là. Pas de classement des admins.
+      Un projet compte l'année où il s'ouvre, et dans les terminés ou abandonnés l'année où il finit. Une tâche
+      datée d'un projet compte l'année de sa date limite, une fois celle-ci passée ou la tâche faite ; elle est à temps
+      si elle a été faite au plus tard ce jour-là. L'échéance d'un projet compte de même, tenue s'il a été terminé au
+      plus tard ce jour-là ; celle d'un projet abandonné ne compte pas. Pas de classement des admins.
     </p>
   </div>
 </template>

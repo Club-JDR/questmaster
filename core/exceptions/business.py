@@ -224,7 +224,10 @@ class ProjectStateError(QuestMasterError):
 
     Codes: ``PROJECT_CLOSED``, ``PROJECT_NOT_CLOSED``, ``PROJECT_POST_KNOWN``
     (``details["id"]``: the project of that post), ``PROJECT_KIND_USED``,
-    ``PROJECT_TOO_MANY_KINDS`` (``details["limit"]``), ``PROJECT_NO_FORUM``.
+    ``PROJECT_TOO_MANY_KINDS`` (``details["limit"]``), ``PROJECT_NO_FORUM``,
+    ``TASK_AFTER_DEADLINE`` (``details["due_on"]``: the project's deadline),
+    ``PROJECT_DEADLINE_BEFORE_TASK`` (``details["due_on"]`` and ``["title"]``: its open task
+    due the latest).
     """
 
     http_status = 409

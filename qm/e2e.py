@@ -60,7 +60,6 @@ from core.models import (
     PostTemplate,
     Project,
     ProjectKind,
-    ProjectMilestone,
     Redirect,
     RuleAcceptance,
     RuleArticle,
@@ -714,8 +713,10 @@ def _delete_admin_rows() -> None:
 
 
 def _reset_tour_project() -> None:
-    """Put back one open project, with a kind and a milestone: the tour's card steps point at it."""
+    """Put back one open project, with a kind, a deadline and a dated task: the tour's card steps
+    point at it."""
     for project in db.session.query(Project).filter_by(title=TOUR_PROJECT["title"]).all():
+        db.session.query(Todo).filter_by(project_id=project.id).delete(synchronize_session=False)
         db.session.delete(project)
     db.session.flush()
     kind = db.session.query(ProjectKind).filter_by(name=TOUR_PROJECT["kind"]).one_or_none()
@@ -729,11 +730,18 @@ def _reset_tour_project() -> None:
         status=PROJECT_ACTIVE,
         lead_id=ADMIN["id"],
         created_by_id=ADMIN["id"],
-    )
-    project.milestones.append(
-        ProjectMilestone(title="E2E Premier jalon", due_on=_evening(10).date())
+        due_on=_evening(20).date(),
     )
     db.session.add(project)
+    db.session.flush()
+    project.tasks.append(
+        Todo(
+            title="E2E Première tâche",
+            due_on=_evening(10).date(),
+            created_by_id=ADMIN["id"],
+            links=[{"kind": "project", "url": f"/admin/projets/?projet={project.id}"}],
+        )
+    )
 
 
 def _delete_memberships() -> None:

@@ -613,13 +613,9 @@ PROJECT_KIND_MAX_LENGTH = 20  # A forum tag's name takes 20 characters.
 # Each type and each status is a tag of the forum, which offers 20 at most.
 PROJECT_IDLE_DAYS_DEFAULT = 21
 PROJECT_IDLE_DAYS_MAX = 365
-# A project's milestones: each has a day, and its own person in charge if any. The deadline given
-# when a project is made becomes its milestone « Échéance ».
-PROJECT_DEADLINE_TITLE = "Échéance"
-PROJECT_MILESTONES_MAX = 30
-PROJECT_MILESTONE_TITLE_MAX_LENGTH = 100
-# How many days before its day a milestone is recalled (then once the day after it passes).
-PROJECT_MILESTONE_SOON_DAYS = 2
+# How many days before its deadline a project is recalled in its post (then once the day after
+# it passes). Its steps are tasks of the todo, recalled there.
+PROJECT_DEADLINE_SOON_DAYS = 2
 # The hour, in Paris, the reminders go out until an admin sets another one.
 PROJECT_REMINDER_HOUR_DEFAULT = 10
 # How many of a post's last messages the idle check reads.
@@ -702,12 +698,18 @@ PROJECT_LOG_DROPPED = "dropped"
 PROJECT_LOG_REOPENED = "reopened"
 PROJECT_LOG_INTERESTED = "interested"
 PROJECT_LOG_UNINTERESTED = "uninterested"
+# The milestones' lines, from before their steps became tasks of the todo: kept in the logs.
 PROJECT_LOG_MILESTONE_ADDED = "milestone_added"
 PROJECT_LOG_MILESTONE_CHANGED = "milestone_changed"
 PROJECT_LOG_MILESTONE_REMOVED = "milestone_removed"
 PROJECT_LOG_MILESTONE_DONE = "milestone_done"
 PROJECT_LOG_MILESTONE_UNDONE = "milestone_undone"
-# By QuestMaster: a milestone near or past its day, a post left idle.
+PROJECT_LOG_DUE_SET = "due_set"
+PROJECT_LOG_DUE_REMOVED = "due_removed"
+PROJECT_LOG_TASK_DONE = "task_done"
+# By QuestMaster: one of its tasks went past its day, recalled in the admins' channel.
+PROJECT_LOG_TASK_LATE = "task_late"
+# By QuestMaster: a deadline near or past (a milestone's, before), a post left idle.
 PROJECT_LOG_REMINDED_SOON = "reminded_soon"
 PROJECT_LOG_REMINDED_LATE = "reminded_late"
 PROJECT_LOG_REMINDED_IDLE = "reminded_idle"
@@ -751,6 +753,10 @@ PROJECT_ACTIONS = (
     PROJECT_LOG_VALIDATION_COUNTED,
     PROJECT_LOG_VALIDATION_CONCLUDED,
     PROJECT_LOG_TASK_ADDED,
+    PROJECT_LOG_TASK_DONE,
+    PROJECT_LOG_TASK_LATE,
+    PROJECT_LOG_DUE_SET,
+    PROJECT_LOG_DUE_REMOVED,
     PROJECT_LOG_ON_HOLD,
     PROJECT_LOG_RESUMED,
     PROJECT_LOG_INFORMED,

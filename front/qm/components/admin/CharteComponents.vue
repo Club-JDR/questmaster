@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * The charte's « Composants » section (`/admin/charte/#composants`): which
- * control draws which kind of choice, with live samples. The rules are
- * enforced by `ViewSwitch.test.ts` (no daisyUI tabs, no hand-made switch).
+ * control draws which kind of choice, and how a button carries its icon, with
+ * live samples. The rules are enforced by `ViewSwitch.test.ts` (no daisyUI
+ * tabs, no hand-made switch) and `buttonIcons.test.ts` (no icon size of its own).
  */
 import { ref } from "vue";
 
@@ -17,6 +18,7 @@ const ICONED = [
   { key: "faq", label: "FAQ", icon: "ph-users-three" },
   { key: "mj", label: "Guide des MJ", icon: "ph-crown" },
 ];
+const followed = ref(false);
 const view = ref("all");
 const compactView = ref("all");
 const iconed = ref("faq");
@@ -61,8 +63,8 @@ const RULES = [
   <section id="composants" class="mb-10" aria-labelledby="composants-title">
     <h2 id="composants-title" class="text-xl font-bold mb-1">Composants</h2>
     <p class="text-sm text-base-content/70 mb-4">
-      Un même besoin, un même dessin. Un test refuse les onglets daisyUI (<code>tabs</code>) et les groupes
-      <code>join</code> faits main avec un état sélectionné.
+      Un même besoin, un même dessin. Des tests refusent les onglets daisyUI (<code>tabs</code>), les groupes
+      <code>join</code> faits main avec un état sélectionné et les icônes de bouton qui choisissent leur taille.
     </p>
 
     <h3 class="font-bold mb-2">Quel contrôle pour quel choix</h3>
@@ -119,6 +121,78 @@ const RULES = [
         boutons radio, que les flèches parcourent. Le composant choisit selon que ses éléments ont un <code>to</code>.
       </li>
       <li>Jamais <code>role="tablist"</code> : aucune de ces pages n'échange des panneaux sur place.</li>
+    </ul>
+
+    <h3 class="font-bold mb-2">Boutons et icônes</h3>
+    <div class="flex flex-wrap items-end gap-x-8 gap-y-4 mb-3">
+      <figure class="space-y-1">
+        <div class="flex items-center gap-2">
+          <button type="button" class="btn btn-sm btn-primary gap-1">
+            <i class="ph ph-megaphone" aria-hidden="true"></i> Informer
+          </button>
+          <button type="button" class="btn btn-sm gap-1"><i class="ph ph-tag" aria-hidden="true"></i> Types</button>
+        </div>
+        <figcaption class="text-xs text-base-content/70">Avec un libellé : l'action principale en primaire</figcaption>
+      </figure>
+      <figure class="space-y-1">
+        <div class="flex items-center gap-1">
+          <button
+            type="button"
+            class="btn btn-sm btn-ghost btn-square aria-pressed:bg-transparent aria-pressed:border-transparent aria-pressed:shadow-none"
+            :title="followed ? 'Vous suivez ce projet' : 'Ça m\'intéresse'"
+            :aria-pressed="followed"
+            @click="followed = !followed"
+          >
+            <i class="ph-star" :class="followed ? 'ph-fill text-primary' : 'ph'" aria-hidden="true"></i>
+            <span class="sr-only">Exemple : ça m'intéresse</span>
+          </button>
+          <button type="button" class="btn btn-sm btn-ghost btn-square" title="Modifier">
+            <i class="ph ph-pencil-simple" aria-hidden="true"></i>
+            <span class="sr-only">Exemple : modifier</span>
+          </button>
+          <button type="button" class="btn btn-sm btn-ghost btn-square" title="Nouvelle tâche">
+            <i class="ph ph-plus" aria-hidden="true"></i>
+            <span class="sr-only">Exemple : nouvelle tâche</span>
+          </button>
+          <button type="button" class="btn btn-sm btn-ghost btn-square" title="Autres actions">
+            <i class="ph ph-dots-three-outline" aria-hidden="true"></i>
+            <span class="sr-only">Exemple : autres actions</span>
+          </button>
+        </div>
+        <figcaption class="text-xs text-base-content/70">Icône seule, 32 px : en-tête de carte, titre de section</figcaption>
+      </figure>
+      <figure class="space-y-1">
+        <div class="flex items-center gap-1">
+          <button type="button" class="btn btn-xs btn-square" title="Modifier">
+            <i class="ph ph-pencil-simple" aria-hidden="true"></i>
+            <span class="sr-only">Exemple : modifier la séance</span>
+          </button>
+          <button type="button" class="btn btn-xs btn-square text-error-accent" title="Supprimer">
+            <i class="ph ph-trash" aria-hidden="true"></i>
+            <span class="sr-only">Exemple : supprimer la séance</span>
+          </button>
+        </div>
+        <figcaption class="text-xs text-base-content/70">Compacte, 24 px : ligne d'une liste dense</figcaption>
+      </figure>
+    </div>
+    <ul class="list-disc ps-5 text-sm space-y-1 mb-6">
+      <li>
+        Une seule taille d'icône : un cran au-dessus du texte du bouton (<code>1.25em</code>, 17,5 px dans un
+        <code>btn-sm</code>), réglée dans <code>main.css</code>. Jamais de <code>text-sm</code>, <code>text-lg</code>…
+        sur l'icône d'un bouton : la taille vient du bouton (<code>btn-xs</code>, <code>btn-sm</code>).
+      </li>
+      <li>
+        Une action fréquente d'une carte, en icône seule : <code>btn btn-sm btn-ghost btn-square</code>, son nom dans
+        un texte <code>sr-only</code> (ou <code>aria-label</code>) et en <code>title</code> pour l'infobulle.
+      </li>
+      <li>
+        Les actions rares dans un menu « ⋯ » ; une seule action principale par carte, en <code>btn-primary</code>
+        avec son libellé.
+      </li>
+      <li>
+        Un bouton bascule (<code>aria-pressed</code>) en icône seule change d'icône (étoile pleine en primaire), pas de
+        fond : les classes <code>aria-pressed:bg-transparent</code>… annulent le fond actif de daisyUI.
+      </li>
     </ul>
 
     <h3 class="font-bold mb-2">Filtres indépendants</h3>

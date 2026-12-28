@@ -68,7 +68,7 @@ function dismiss(id: number): void {
         aria-label="Fermer"
         @click="dismiss(flash.id)"
       >
-        <i class="ph ph-x text-lg" aria-hidden="true"></i>
+        <i class="ph ph-x" aria-hidden="true"></i>
       </button>
     </div>
   </div>

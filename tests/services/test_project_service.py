@@ -9,8 +9,9 @@ from core.exceptions import DiscordAPIError, NotFoundError, ProjectStateError, V
 from core.models import DiscordTask, Project, ProjectKind
 from core.repositories.project import ProjectFilters
 from core.services.discord_outbox import DiscordOutboxService
-from core.services.project import ProjectDraft, ProjectService, deadline, post_url
+from core.services.project import ProjectDraft, ProjectService, post_url
 from core.services.project_progress import ProjectProgressService
+from core.services.todo import TodoDraft, TodoService
 from tests.factories import UserFactory
 
 FORUM = "910000000000000001"
@@ -209,14 +210,11 @@ class TestCreate:
 
         assert error.value.code == "PROJECT_NO_FORUM"
 
-    def test_its_deadline_becomes_its_milestone(self, service, event, ada):
+    def test_its_deadline_is_its_own(self, service, event, ada):
         project = service.create(_draft(event, due_on=date(2027, 4, 12)), ada)
 
-        assert [(m.title, m.due_on, m.lead_id) for m in project.milestones] == [
-            ("Échéance", date(2027, 4, 12), None)
-        ]
-        assert _actions(project) == ["created", "milestone_added"]
-        assert deadline(project) == date(2027, 4, 12)
+        assert project.due_on == date(2027, 4, 12)
+        assert _actions(project) == ["created"]
 
 
 class TestUpdate:
@@ -250,6 +248,44 @@ class TestUpdate:
         ]
         assert forum.posts[project.post_id]["name"] == "Convention 2027"
         assert forum.tag_names(project.post_id) == ["Outil", "En cours"]
+
+    def test_a_new_deadline_is_recalled_again(self, service, event, ada):
+        project = service.create(_draft(event, due_on=date(2027, 4, 12)), ada)
+        project.due_soon_reminded = project.due_late_reminded = True
+
+        project = service.update(project.id, ada, {"due_on": date(2027, 5, 3)})
+        assert (project.due_on, project.due_soon_reminded, project.due_late_reminded) == (
+            date(2027, 5, 3),
+            False,
+            False,
+        )
+        project = service.update(project.id, ada, {"due_on": None})
+
+        assert project.due_on is None
+        assert [(e.action, e.detail) for e in project.logs[1:]] == [
+            ("due_set", "2027-05-03"),
+            ("due_removed", None),
+        ]
+
+    def test_never_before_the_day_of_an_open_task(self, service, event, ada):
+        project = service.create(_draft(event, due_on=date(2027, 4, 12)), ada)
+        tasks = TodoService(outbox=service.outbox)
+        tasks.create(TodoDraft("Salle", due_on=date(2027, 4, 1), project_id=project.id), ada)
+        done = tasks.create(
+            TodoDraft("Devis", due_on=date(2027, 4, 5), project_id=project.id), ada
+        )
+        tasks.finish(done.id, ada)
+
+        with pytest.raises(ProjectStateError) as error:
+            service.update(project.id, ada, {"due_on": date(2027, 3, 31)})
+
+        assert error.value.code == "PROJECT_DEADLINE_BEFORE_TASK"
+        assert error.value.details == {"due_on": "2027-04-01", "title": "Salle"}
+        # A finished task's day no longer holds it back; none at all is always possible.
+        assert service.update(project.id, ada, {"due_on": date(2027, 4, 1)}).due_on == date(
+            2027, 4, 1
+        )
+        assert service.update(project.id, ada, {"due_on": None}).due_on is None
 
     def test_what_does_not_change_is_not_logged(self, service, event, ada):
         project = service.create(_draft(event), ada)
@@ -329,14 +365,30 @@ class TestEnd:
         assert forum.posts[project.post_id]["archived"] is True
         assert forum.tag_names(project.post_id) == ["Événement", "Terminé"]
 
-    def test_finishing_checks_the_milestones_still_open(self, service, event, ada, bob):
-        project = service.create(_draft(event, due_on=date(2027, 4, 12)), ada)
-        project.milestones[0].done_at, project.milestones[0].done_by_id = None, None
+    def test_finishing_may_finish_its_tasks_still_open(self, service, event, ada, bob):
+        tasks = TodoService(outbox=service.outbox)
+        project = service.create(_draft(event), ada)
+        done = tasks.finish(tasks.create(TodoDraft("Salle", project_id=project.id), ada).id, ada)
+        left = tasks.create(TodoDraft("Affiche", project_id=project.id), ada)
 
-        project = service.finish(project.id, bob)
+        project = service.finish(project.id, bob, finish_tasks=True)
 
-        milestone = project.milestones[0]
-        assert (milestone.done_at, milestone.done_by_id) == (project.ended_at, bob)
+        assert left.done_at is not None
+        assert (left.done_by_id, left.assignee_id) == (bob, bob)
+        assert done.done_by_id == ada
+        assert [(e.action, e.detail) for e in project.logs[-2:]] == [
+            ("task_done", "Affiche"),
+            ("finished", None),
+        ]
+
+    def test_finishing_leaves_its_tasks_in_the_todo_unless_asked(self, service, event, ada):
+        tasks = TodoService(outbox=service.outbox)
+        project = service.create(_draft(event), ada)
+        left = tasks.create(TodoDraft("Affiche", project_id=project.id), ada)
+
+        service.finish(project.id, ada)
+
+        assert left.done_at is None
 
     def test_abandoned_needs_a_reason(self, service, event, ada):
         project = service.create(_draft(event), ada)
@@ -520,7 +572,7 @@ class TestLists:
             project.id for project in service.list_paginated(ProjectFilters(), 1, 20).items
         ]
 
-    def test_open_ones_by_their_last_milestone_day(self, service, event, ada):
+    def test_open_ones_by_their_deadline(self, service, event, ada):
         service.create(_draft(event, title="Sans date"), ada)
         service.create(_draft(event, title="Plus tard", due_on=date(2027, 6, 1)), ada)
         service.create(_draft(event, title="Bientôt", due_on=date(2027, 2, 1)), ada)

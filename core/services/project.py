@@ -1,17 +1,17 @@
 """The admins' projects: one per post of their projects' forum, followed in QuestMaster.
 
 The admins discuss a project in its post; QuestMaster keeps what it is (its type, who is in
-charge, who is interested) and where it stands. Its deadline is a milestone « Échéance », made
-with it when given: recalled and counted like the others, the last milestone's day being the
-one the card shows. A project is made here or with
+charge, who is interested, its deadline) and where it stands. Its steps are tasks of the
+admins' todo, made from its card, dated or not: recalled in the admins' channel as any task,
+and counted by the statistics when dated. Its deadline is recalled in its post
+(``project_reminder``). A project is made here or with
 ``/projet``: the bot opens its post, or an admin brings in a post already opened (the forum's
 posts from before QuestMaster are imported so, by hand).
 
 The bot keeps the post's title and its tags, the project's type and status, through the
 outbox (``project_discord``). Finishing or abandoning a project writes one line in its post,
 who and the summary or the reason, and archives it; reopening it brings it back. Every change
-is logged (who, what, when). Finishing it checks the milestones still open, so that the
-statistics see whether it was on time.
+is logged (who, what, when). Finishing it may finish its tasks still open, as the admin says.
 
 The types are the admins' own: each one is a tag of the forum, made, renamed or removed with
 it. A type with projects cannot be deleted.
@@ -28,7 +28,6 @@ from sqlalchemy.exc import IntegrityError
 
 from config.constants import (
     PROJECT_ACTIVE,
-    PROJECT_DEADLINE_TITLE,
     PROJECT_DONE,
     PROJECT_DROPPED,
     PROJECT_IDEA,
@@ -36,6 +35,8 @@ from config.constants import (
     PROJECT_KIND_MAX_LENGTH,
     PROJECT_LOG_CREATED,
     PROJECT_LOG_DROPPED,
+    PROJECT_LOG_DUE_REMOVED,
+    PROJECT_LOG_DUE_SET,
     PROJECT_LOG_EDITED,
     PROJECT_LOG_FINISHED,
     PROJECT_LOG_IDLE_SET,
@@ -44,10 +45,10 @@ from config.constants import (
     PROJECT_LOG_KIND_SET,
     PROJECT_LOG_LEAD_REMOVED,
     PROJECT_LOG_LEAD_SET,
-    PROJECT_LOG_MILESTONE_ADDED,
     PROJECT_LOG_REOPENED,
     PROJECT_LOG_STATUS_SET,
     PROJECT_LOG_TASK_ADDED,
+    PROJECT_LOG_TASK_DONE,
     PROJECT_LOG_UNINTERESTED,
     PROJECT_MAX_KINDS,
     PROJECT_NOTE_MAX_LENGTH,
@@ -62,7 +63,6 @@ from core.models import (
     ProjectInterest,
     ProjectKind,
     ProjectLog,
-    ProjectMilestone,
     ProjectValidation,
     Todo,
     User,
@@ -97,18 +97,6 @@ def open_validation(project: Project) -> ProjectValidation | None:
     return next((v for v in project.validations if v.closed_at is None), None)
 
 
-def deadline(project: Project) -> date | None:
-    """A project's deadline: its last milestone's day.
-
-    Args:
-        project: The project, its milestones loaded.
-
-    Returns:
-        That day, or None without a milestone.
-    """
-    return max((milestone.due_on for milestone in project.milestones), default=None)
-
-
 #: What ``update`` may change, and that the post then shows.
 _SHOWN_ON_POST = ("title", "kind_id", "status")
 
@@ -120,7 +108,7 @@ class ProjectDraft:
     Attributes:
         title: What it is.
         kind_id: Its type.
-        due_on: Its deadline, if any: it becomes its milestone « Échéance ».
+        due_on: Its deadline, if any.
         opening: The first message of the post the bot opens (ignored with ``post``).
         idle_days: After how many days without a message in its post it is idle.
         lead_id: The admin in charge, if any.
@@ -200,6 +188,12 @@ def post_url(project: Project) -> str | None:
     if not (project.post_id and guild_id):
         return None
     return f"https://discord.com/channels/{guild_id}/{project.post_id}"
+
+
+def _last_task(project: Project) -> Todo | None:
+    """The open task of a project due the latest, if one has a day."""
+    dated = [todo for todo in project.tasks if todo.done_at is None and todo.due_on]
+    return max(dated, key=lambda todo: todo.due_on, default=None)
 
 
 def log_change(
@@ -330,13 +324,9 @@ class ProjectService:
             lead_id=self._lead(draft.lead_id),
             created_by_id=actor_id,
             post_id=post_id,
+            due_on=draft.due_on,
         )
         log_change(project, actor_id, PROJECT_LOG_IMPORTED if post_id else PROJECT_LOG_CREATED)
-        if draft.due_on:
-            project.milestones.append(
-                ProjectMilestone(title=PROJECT_DEADLINE_TITLE, due_on=draft.due_on)
-            )
-            log_change(project, actor_id, PROJECT_LOG_MILESTONE_ADDED, PROJECT_DEADLINE_TITLE)
         try:
             self.repo.add(project)
         except IntegrityError:  # two admins bring in the same post, or an account just deleted
@@ -346,24 +336,26 @@ class ProjectService:
         return self._save(project)
 
     def update(self, project_id: int, actor_id: str, changes: dict) -> Project:
-        """Change an open project: title, type, idle period, lead or status.
+        """Change an open project: title, type, idle period, lead, deadline or status.
 
-        Its deadline is its milestones'; putting it on hold and resuming it, with their words,
+        A new deadline is recalled again. Putting it on hold and resuming it, with their words,
         are ``ProjectProgressService``'s.
 
         Args:
             project_id: The project.
             actor_id: The admin.
             changes: Any of ``title``, ``kind_id``, ``lead_id`` (None removes it),
-                ``idle_days``, ``status`` (an idea or under way: ending is ``finish``/``drop``).
+                ``idle_days``, ``due_on`` (None removes it), ``status`` (an idea or under way:
+                ending is ``finish``/``drop``).
 
         Returns:
             The project.
 
         Raises:
             NotFoundError: If it, or the type, does not exist.
-            ProjectStateError: ``PROJECT_CLOSED``, or ``PROJECT_ON_HOLD`` (its status changed
-                while it is on hold).
+            ProjectStateError: ``PROJECT_CLOSED``, ``PROJECT_ON_HOLD`` (its status changed
+                while it is on hold), or ``PROJECT_DEADLINE_BEFORE_TASK`` (an open task is due
+                after the new deadline: ``details.due_on`` and ``details.title``).
             ValidationError: A missing or too long title, an idle period out of range, a lead
                 who is no admin, or a status neither an idea nor under way (``details.field``).
         """
@@ -373,6 +365,7 @@ class ProjectService:
             ("kind_id", self._set_kind),
             ("idle_days", self._set_idle),
             ("lead_id", self._set_lead),
+            ("due_on", self._set_due),
             ("status", self._set_status),
         ):
             if field in changes:
@@ -381,14 +374,21 @@ class ProjectService:
             self.outbox.enqueue(SYNC_PROJECT_POST_TASK, {"project_id": project.id})
         return self._save(project, sync=False)
 
-    def finish(self, project_id: int, actor_id: str, note: str | None = None) -> Project:
-        """Finish a project: its milestones still open are checked, its post says so and is
-        archived.
+    def finish(
+        self,
+        project_id: int,
+        actor_id: str,
+        note: str | None = None,
+        finish_tasks: bool = False,
+    ) -> Project:
+        """Finish a project: its post says so and is archived.
 
         Args:
             project_id: The project.
             actor_id: The admin.
             note: A summary, if any.
+            finish_tasks: Finish its tasks still open too (their messages leave the admins'
+                channel); else they stay in the todo.
 
         Returns:
             The project.
@@ -399,7 +399,10 @@ class ProjectService:
             ValidationError: A summary too long.
         """
         note = optional_text(note, "note", PROJECT_NOTE_MAX_LENGTH)
-        return self._end(project_id, actor_id, PROJECT_DONE, note)
+        project = self._open(project_id)
+        if finish_tasks:
+            self._finish_tasks(project, actor_id)
+        return self._end(project, actor_id, PROJECT_DONE, note)
 
     def drop(self, project_id: int, actor_id: str, reason: str | None) -> Project:
         """Abandon a project, for a reason: its post says so and is archived.
@@ -418,7 +421,7 @@ class ProjectService:
             ValidationError: A missing or too long reason.
         """
         reason = required_text(reason, "note", PROJECT_NOTE_MAX_LENGTH)
-        return self._end(project_id, actor_id, PROJECT_DROPPED, reason)
+        return self._end(self._open(project_id), actor_id, PROJECT_DROPPED, reason)
 
     def reopen(self, project_id: int, actor_id: str) -> Project:
         """Reopen an ended project, under way again; its post comes back.
@@ -566,6 +569,25 @@ class ProjectService:
                 log_change(project, actor_id, PROJECT_LOG_LEAD_REMOVED)
 
     @staticmethod
+    def _set_due(project: Project, actor_id: str, value: date | None) -> None:
+        """A new deadline, refused before the day of one of its open tasks."""
+        if value == project.due_on:
+            return
+        last = _last_task(project)
+        if value and last is not None and last.due_on > value:
+            raise ProjectStateError(
+                "One of its open tasks is due after this deadline.",
+                code="PROJECT_DEADLINE_BEFORE_TASK",
+                details={"due_on": last.due_on.isoformat(), "title": last.title},
+            )
+        # A new day: recalled again before it, and once more if it passes.
+        project.due_on, project.due_soon_reminded, project.due_late_reminded = value, False, False
+        if value:
+            log_change(project, actor_id, PROJECT_LOG_DUE_SET, value.isoformat())
+        else:
+            log_change(project, actor_id, PROJECT_LOG_DUE_REMOVED)
+
+    @staticmethod
     def _set_status(project: Project, actor_id: str, value: str | None) -> None:
         """An idea or under way; on hold and back, with their words, go through their own
         buttons, and ending through ``finish``/``drop``."""
@@ -627,20 +649,26 @@ class ProjectService:
             )
         return cleaned
 
-    def _end(self, project_id: int, actor_id: str, status: str, note: str | None) -> Project:
-        """Finish or abandon an open project (no check of the note)."""
-        project = self._open(project_id)
+    def _end(self, project: Project, actor_id: str, status: str, note: str | None) -> Project:
+        """Finish or abandon an open project, locked (no check of the note)."""
         project.status, project.ended_at, project.end_note = status, now_utc(), note
         project.waiting_for = None
-        if status == PROJECT_DONE:
-            for milestone in project.milestones:
-                if milestone.done_at is None:
-                    milestone.done_at, milestone.done_by_id = project.ended_at, actor_id
         action = PROJECT_LOG_FINISHED if status == PROJECT_DONE else PROJECT_LOG_DROPPED
         log_change(project, actor_id, action, note)
         self._close_open_request(project, actor_id)
         self._announce(project)
         return self._save(project)
+
+    def _finish_tasks(self, project: Project, actor_id: str) -> None:
+        """Finish a project's tasks still open, each in its log and the project's."""
+        # Imported here: the todo's service links its new tasks through this one.
+        from core.services.todo import TodoService
+
+        tasks = TodoService(outbox=self.outbox)
+        for todo in project.tasks:
+            if todo.done_at is None:
+                tasks.close_for_project(todo, actor_id)
+                log_change(project, actor_id, PROJECT_LOG_TASK_DONE, todo.title)
 
     def _close_open_request(self, project: Project, actor_id: str) -> None:
         """Close, uncounted, the request an ending project still waits on.
@@ -675,7 +703,9 @@ class ProjectService:
         """The project, locked until the commit."""
         return self._found(self.repo.get_locked(project_id), project_id)
 
-    def link_task(self, todo: Todo, project_id: int, actor_id: str) -> None:
+    def link_task(
+        self, todo: Todo, project_id: int, actor_id: str, move_deadline: bool = False
+    ) -> None:
         """Make a new task serve an open project, in the caller's transaction (no commit).
 
         The task gets the project's link; the project's log, the task's title.
@@ -684,16 +714,44 @@ class ProjectService:
             todo: The task, not saved yet.
             project_id: The project.
             actor_id: Who creates the task.
+            move_deadline: Move the project's deadline to the task's day, if it is later.
 
         Raises:
             NotFoundError: No such project.
-            ProjectStateError: ``PROJECT_CLOSED``: it has ended.
+            ProjectStateError: ``PROJECT_CLOSED``: it has ended; ``TASK_AFTER_DEADLINE``: the
+                task is due after its deadline (``details.due_on``) and it is not to move.
         """
         project = self._open(project_id)
+        self.fit_task(project, actor_id, todo.due_on, move_deadline)
         log_change(project, actor_id, PROJECT_LOG_TASK_ADDED, todo.title)
         link = {"kind": "project", "url": f"/admin/projets/?projet={project.id}"}
         todo.links = [*(todo.links or []), link]
         todo.project = project
+
+    def fit_task(
+        self, project: Project, actor_id: str, due_on: date | None, move_deadline: bool
+    ) -> None:
+        """Keep a task of an open project within its deadline (no commit).
+
+        Args:
+            project: The project, locked.
+            actor_id: Who sets the task's day.
+            due_on: The task's day (None: no day, always fits).
+            move_deadline: Move the deadline to that day rather than refuse it.
+
+        Raises:
+            ProjectStateError: ``TASK_AFTER_DEADLINE``: that day is after the deadline
+                (``details.due_on``) and it is not to move.
+        """
+        if due_on is None or project.due_on is None or due_on <= project.due_on:
+            return
+        if not move_deadline:
+            raise ProjectStateError(
+                "The task is due after its project's deadline.",
+                code="TASK_AFTER_DEADLINE",
+                details={"due_on": project.due_on.isoformat()},
+            )
+        self._set_due(project, actor_id, due_on)
 
     def _open(self, project_id: int) -> Project:
         """The project, locked until the commit; refused once ended."""

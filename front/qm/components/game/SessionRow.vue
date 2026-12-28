@@ -79,7 +79,7 @@ defineExpose({ focusEdit: () => editButton.value?.focus() });
             :disabled="locked"
             @click="emit('edit')"
           >
-            <i class="ph ph-pencil-simple text-sm" aria-hidden="true"></i>
+            <i class="ph ph-pencil-simple" aria-hidden="true"></i>
           </button>
           <button
             ref="removeButton"
@@ -90,7 +90,7 @@ defineExpose({ focusEdit: () => editButton.value?.focus() });
             :disabled="locked"
             @click="emit('ask')"
           >
-            <i class="ph ph-trash text-sm" aria-hidden="true"></i>
+            <i class="ph ph-trash" aria-hidden="true"></i>
           </button>
         </template>
       </div>

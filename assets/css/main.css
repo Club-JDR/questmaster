@@ -442,6 +442,18 @@ body {
   }
 }
 
+/* ── Buttons' icons ───────────────────────────────────────────────────────────
+   One size for every icon in a button, a size above its text (Phosphor draws
+   small): 17.5 px in a `btn-sm`, as the icon-only actions of the cards always
+   were. No icon in a button sets a size of its own (front/shared/buttonIcons.test.ts);
+   rules and samples in the charte (/admin/charte/#composants). */
+@layer components {
+  .btn :is(.ph, .ph-fill, .ph-bold, .ph-duotone) {
+    font-size: 1.25em;
+    line-height: 1;
+  }
+}
+
 /* ── View switch (front/shared/components/ViewSwitch.vue) ─────────────────────
    One choice among a few views; rules in the charte (/admin/charte/#composants).
    The chosen item is filled with the theme's primary: 10:1 (light) and 8.4:1

@@ -39,7 +39,7 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onShortcut));
     :aria-keyshortcuts="isMac ? 'Meta+K' : 'Control+K'"
     @click="openSearch"
   >
-    <i class="ph ph-magnifying-glass text-lg" aria-hidden="true"></i>
+    <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
     <span class="max-lg:sr-only grow text-left">Recherche rapide</span>
     <kbd class="kbd kbd-xs max-lg:hidden" aria-hidden="true">{{ shortcut }}</kbd>
   </button>

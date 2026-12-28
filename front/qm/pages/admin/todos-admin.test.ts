@@ -327,6 +327,7 @@ describe("the admins' todo", () => {
       due_on: null,
       steps: ["Salle", "Affiches"],
       take: true,
+      move_deadline: false,
     });
   });
 
@@ -339,8 +340,29 @@ describe("the admins' todo", () => {
     await edition.get("form.space-y-3").trigger("submit");
     await flushPromises();
 
-    expect(apiSend).toHaveBeenCalledWith("patch", "/todos/{todoId}/", { todoId: 7 }, { title: TASK.title, due_on: null });
+    expect(apiSend).toHaveBeenCalledWith("patch", "/todos/{todoId}/", { todoId: 7 }, {
+      title: TASK.title,
+      due_on: null,
+      move_deadline: false,
+    });
     expect(edition.get('[role="alert"]').text()).toContain("vient d'être terminée");
+  });
+
+  it("offers to move its project's deadline when its day falls after it", async () => {
+    const wrapper = await mountPage("?tache=7");
+    await click(wrapper.get('[data-todo="7"]'), "Modifier");
+    const edition = dialog(wrapper, "Modifier la tâche");
+    apiSend.mockRejectedValueOnce(new ApiError(409, "TASK_AFTER_DEADLINE", "Late.", { due_on: "2027-03-01" }));
+    await edition.get('input[type="date"]').setValue("2027-03-10");
+    await edition.get("form.space-y-3").trigger("submit");
+    await flushPromises();
+    expect(edition.get('[role="alert"]').text()).toContain("après l'échéance de son projet");
+
+    await click(edition, "Décaler l'échéance du projet au 10 mars 2027");
+    await flushPromises();
+
+    expect(apiSend.mock.calls.at(-1)![3]).toEqual({ title: TASK.title, due_on: "2027-03-10", move_deadline: true });
+    expect(wrapper.text()).toContain("l'échéance de son projet décalée");
   });
 
   it("quotes the member's message and offers the template's button", async () => {

@@ -1,15 +1,18 @@
 <script setup lang="ts">
 /**
  * Write an admin project: a new one (the bot opens its post, or keeps a post of
- * the forum given by its link; its deadline becomes its milestone « Échéance »),
- * or an open one's title, type, status (idea or under way: on hold, it is
- * resumed from its card), person in charge and idle period. The page saves; the
- * dialog stays open with `error` when it is refused.
+ * the forum given by its link), or an open one's title, type, status (idea or
+ * under way: on hold, it is resumed from its card), person in charge, deadline
+ * (recalled in its post, never before the day of one of its open tasks) and
+ * idle period. Its short labels keep their details
+ * in hints, so that two columns never overflow. The page saves; the dialog
+ * stays open with `error` when it is refused.
  */
 import { computed, ref, useId, watch } from "vue";
 
 import type { Schemas } from "@shared/api/client";
 import ModalDialog from "@shared/components/ModalDialog.vue";
+import { formatDate } from "@shared/format";
 
 import {
   IDLE_DAYS_DEFAULT,
@@ -45,6 +48,11 @@ const idleDays = ref(IDLE_DAYS_DEFAULT);
 const opening = ref("");
 const post = ref("");
 const onHold = computed(() => props.project?.status === "paused");
+// The open task due the latest after the deadline written: the deadline cannot be before it.
+const heldBy = computed(() => {
+  const later = (props.project?.tasks ?? []).filter((task) => !task.done_at && task.due_on && due.value && task.due_on > due.value);
+  return later.sort((a, b) => b.due_on!.localeCompare(a.due_on!))[0] ?? null;
+});
 
 watch(open, (shown) => {
   if (!shown) return;
@@ -55,22 +63,24 @@ watch(open, (shown) => {
   const meAdmin = props.admins.some((admin) => admin.id === props.me);
   const newLead = meAdmin ? props.me : "";
   leadId.value = project ? (project.lead?.id ?? "") : newLead;
-  due.value = "";
+  due.value = project?.due_on ?? "";
   idleDays.value = project?.idle_days ?? IDLE_DAYS_DEFAULT;
   opening.value = "";
   post.value = "";
 });
 
 function submit(): void {
+  if (heldBy.value) return;
   const written = {
     title: title.value.trim(),
     kind_id: kindId.value!,
     lead_id: leadId.value || null,
+    due_on: due.value || null,
     idle_days: idleDays.value,
   };
   if (props.project) emit("change", onHold.value ? written : { ...written, status: status.value });
   else {
-    const fresh = { due_on: due.value || null, opening: opening.value.trim() || null, post: post.value.trim() || null };
+    const fresh = { opening: opening.value.trim() || null, post: post.value.trim() || null };
     emit("create", { ...written, ...fresh });
   }
 }
@@ -95,10 +105,11 @@ function submit(): void {
           </select>
         </div>
         <div v-if="project && !onHold">
-          <label :for="`${id}-status`" class="label text-base-content font-bold">Statut, repris en étiquette du post</label>
-          <select :id="`${id}-status`" v-model="status" class="select w-full">
+          <label :for="`${id}-status`" class="label text-base-content font-bold">Statut</label>
+          <select :id="`${id}-status`" v-model="status" class="select w-full" :aria-describedby="`${id}-status-hint`">
             <option v-for="key in OPEN_STATUSES" :key="key" :value="key">{{ STATUSES[key] }}</option>
           </select>
+          <p :id="`${id}-status-hint`" class="text-sm text-base-content/70 mt-1">Repris en étiquette du post.</p>
         </div>
         <div>
           <label :for="`${id}-lead`" class="label text-base-content font-bold">Porté par</label>
@@ -107,15 +118,26 @@ function submit(): void {
             <option v-for="admin in admins" :key="admin.id" :value="admin.id">{{ admin.name }}</option>
           </select>
         </div>
-        <div v-if="!project">
+        <div>
           <label :for="`${id}-due`" class="label text-base-content font-bold">Échéance (facultatif)</label>
-          <input :id="`${id}-due`" v-model="due" type="date" class="input w-full" :aria-describedby="`${id}-due-hint`" />
+          <input
+            :id="`${id}-due`"
+            v-model="due"
+            type="date"
+            class="input w-full"
+            :aria-invalid="Boolean(heldBy)"
+            :aria-describedby="heldBy ? `${id}-due-held ${id}-due-hint` : `${id}-due-hint`"
+          />
+          <p v-if="heldBy" :id="`${id}-due-held`" role="alert" class="text-sm text-error-accent mt-1" data-deadline-held>
+            La tâche « {{ heldBy.title }} » est prévue le {{ formatDate(heldBy.due_on!, "long") }} : choisissez une
+            échéance après, ou avancez d'abord la tâche dans la todo.
+          </p>
           <p :id="`${id}-due-hint`" class="text-sm text-base-content/70 mt-1">
-            Elle devient le jalon « Échéance », rappelé comme les autres.
+            Le bot la rappelle dans le post deux jours avant, et le lendemain si elle passe.
           </p>
         </div>
         <div>
-          <label :for="`${id}-idle`" class="label text-base-content font-bold">En sommeil après (jours sans message)</label>
+          <label :for="`${id}-idle`" class="label text-base-content font-bold">En sommeil après</label>
           <input
             :id="`${id}-idle`"
             v-model.number="idleDays"
@@ -127,7 +149,7 @@ function submit(): void {
             :aria-describedby="`${id}-idle-hint`"
           />
           <p :id="`${id}-idle-hint`" class="text-sm text-base-content/70 mt-1">
-            Le bot demande alors s'il continue. Ses propres messages ne comptent pas.
+            En jours sans message : le bot demande alors s'il continue. Ses propres messages ne comptent pas.
           </p>
         </div>
       </div>

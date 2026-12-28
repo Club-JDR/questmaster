@@ -5443,6 +5443,12 @@ components:
         due_on:
           type: [string, "null"]
           format: date
+        move_deadline:
+          type: boolean
+          default: false
+          description: >-
+            For a task of an open project, due after its deadline (409 `TASK_AFTER_DEADLINE`,
+            `details.due_on` the deadline): move the deadline to its day instead
       example: {due_on: "2026-12-21"}
 
     TodoInput:
@@ -5467,11 +5473,18 @@ components:
           type: boolean
           default: false
           description: Whether the caller takes it
+        move_deadline:
+          type: boolean
+          default: false
+          description: >-
+            Due after its project's deadline (409 `TASK_AFTER_DEADLINE`, `details.due_on` the
+            deadline): move the deadline to its day instead
         project_id:
           type: [integer, "null"]
           description: >-
             The open admins' project it serves: the task links to it, its log names the task
-            (404 for none, 409 `PROJECT_CLOSED` once ended)
+            (404 for none, 409 `PROJECT_CLOSED` once ended, 409 `TASK_AFTER_DEADLINE` when due after
+            its deadline)
       example:
         title: Archiver les salons des campagnes finies
         due_on: "2026-12-21"
@@ -5507,13 +5520,15 @@ components:
         person in charge's Discord id (`lead_set`) or status (`status_set`); the summary
         (`finished`) or the
         reason (`dropped`); what it waits for (`on_hold`), the message on resuming it (`resumed`,
-        null without one), the news shared (`informed`); a milestone's title (`milestone_*`, `reminded_soon`, `reminded_late`), the
-        idle period (`reminded_idle`), a request's kind and day (`validation_asked`: `consultation 2027-01-15`), its day (`reminded_validation`),
+        null without one), the news shared (`informed`); the new deadline (`due_set`; `due_removed`: null), the deadline
+        recalled (`reminded_soon`, `reminded_late`), a milestone's title (`milestone_*`, from before
+        its steps became tasks of the todo), the idle period (`reminded_idle`), a request's kind and day (`validation_asked`: `consultation 2027-01-15`), its day (`reminded_validation`),
         the answer given (`validation_answered`), the conclusion (`validation_closed`,
         `validation_concluded`), a validation's outcome (`validation_counted`, `user` null when it
         closed itself), a task
-        made for it in the todo (`task_added`, its title). The
-        `reminded_*` lines are QuestMaster's (`user` null).
+        made for it in the todo (`task_added`, its title), finished (`task_done`, its title) or
+        past its day (`task_late`, its title). The `reminded_*` and `task_late` lines are
+        QuestMaster's (`user` null).
       required: [id, user, action, detail, created_at]
       properties:
         id:
@@ -5556,6 +5571,10 @@ components:
             - validation_counted
             - validation_concluded
             - task_added
+            - task_done
+            - task_late
+            - due_set
+            - due_removed
         detail:
           type: [string, "null"]
         created_at:
@@ -5575,12 +5594,13 @@ components:
         long nobody may write in its post before the bot asks how it goes. `end_note`: the
         summary when done, the reason when abandoned. `post_url`: its post, null before the bot
         made it. `last_message_at`: when someone (not a bot) last wrote in its post, as the morning's
-        check read it (null: not read yet). `milestones`: by day. `frame_id`: its « Cadre validé »,
+        check read it (null: not read yet). `frame_id`: its « Cadre validé »,
         the latest of its `validations` counted `adopted` (null: none). `log`: the oldest entry first.
         `paused` is « En attente »: `waiting_for` says what it waits for (null otherwise).
-        `due_on`: its deadline, its last milestone's day (null without a milestone).
+        `due_on`: its deadline (null: none), recalled in its post. `tasks`: its steps, tasks of
+        the todo, dated or not.
       required:
-        [id, title, kind, status, lead, interested, due_on, idle_days, opening, end_note, created_by, created_at, ended_at, post_url, last_message_at, waiting_for, milestones, validations, frame_id, tasks, log]
+        [id, title, kind, status, lead, interested, due_on, idle_days, opening, end_note, created_by, created_at, ended_at, post_url, last_message_at, waiting_for, validations, frame_id, tasks, log]
       properties:
         id:
           type: integer
@@ -5626,10 +5646,6 @@ components:
           format: date-time
         waiting_for:
           type: [string, "null"]
-        milestones:
-          type: array
-          items:
-            $ref: "#/components/schemas/ProjectMilestone"
         validations:
           type: array
           description: The oldest first; one at most is open (`closed_at` null)
@@ -5663,54 +5679,10 @@ components:
         post_url: https://discord.com/channels/1/2
         last_message_at: "2026-12-20T18:02:00+00:00"
         waiting_for: null
-        milestones: [{id: 7, title: Échéance, due_on: "2027-04-12", lead: null, done_at: null}]
         validations: []
         frame_id: null
         tasks: []
         log: []
-
-    ProjectMilestone:
-      type: object
-      description: >-
-        A step of a project. `lead`: its own person in charge, whom its reminders call (null: the
-        project's). `done_at`: when it was checked.
-      required: [id, title, due_on, lead, done_at]
-      properties:
-        id:
-          type: integer
-        title:
-          type: string
-        due_on:
-          type: string
-          format: date
-        lead:
-          oneOf:
-            - $ref: "#/components/schemas/PublicUser"
-            - type: "null"
-        done_at:
-          type: [string, "null"]
-          format: date-time
-      example: {id: 3, title: Réserver la salle, due_on: "2027-03-01", lead: null, done_at: null}
-
-    ProjectMilestoneInput:
-      type: object
-      description: >-
-        A milestone: `title` and `due_on` required to add one; to change one, a field left out
-        stays as it is. `done` checks it, or unchecks it.
-      properties:
-        title:
-          type: string
-          minLength: 1
-          maxLength: 100
-        due_on:
-          type: string
-          format: date
-        lead_id:
-          type: [string, "null"]
-          description: "Discord id of an admin from `GET /projects/admins/`; null: the project's"
-        done:
-          type: boolean
-      example: {title: Réserver la salle, due_on: "2027-03-01"}
 
     ProjectValidation:
       type: object
@@ -5803,8 +5775,10 @@ components:
 
     ProjectTask:
       type: object
-      description: A task of the todo made for a project, where it stands and who has or did it
-      required: [id, title, status, assignee, done_by]
+      description: >-
+        A task of the todo made for a project, one of its steps: by when (`due_on`, null: no
+        day), where it stands, who has or did it, and when (`done_at`)
+      required: [id, title, status, due_on, assignee, done_by, done_at]
       properties:
         id:
           type: integer
@@ -5813,6 +5787,9 @@ components:
         status:
           type: string
           enum: [unassigned, taken, done]
+        due_on:
+          type: [string, "null"]
+          format: date
         assignee:
           oneOf:
             - $ref: "#/components/schemas/PublicUser"
@@ -5821,17 +5798,22 @@ components:
           oneOf:
             - $ref: "#/components/schemas/PublicUser"
             - type: "null"
+        done_at:
+          type: [string, "null"]
+          format: date-time
       example:
         id: 12
         title: Demander le devis de la salle
         status: taken
+        due_on: "2027-03-01"
         assignee: {id: "234567890123456789", name: Jadow, avatar: /static/img/avatar.webp}
         done_by: null
+        done_at: null
 
     ProjectFigures:
       description: The projects' figures of a year, in all or for one type
       type: object
-      required: [opened, finished, dropped, median_days, milestones_due, milestones_met]
+      required: [opened, finished, dropped, median_days, tasks_due, tasks_met, deadlines_due, deadlines_met]
       properties:
         opened:
           type: integer
@@ -5844,13 +5826,21 @@ components:
         median_days:
           type: [integer, "null"]
           description: Median days from creation to end of the projects finished that year (null - none)
-        milestones_due:
+        tasks_due:
           type: integer
-          description: Milestones whose day falls that year and has passed, or checked already
-        milestones_met:
+          description: The projects' tasks whose deadline falls that year and has passed, or finished already
+        tasks_met:
           type: integer
-          description: Those of them checked by their day (in Paris)
-      example: {opened: 14, finished: 8, dropped: 3, median_days: 74, milestones_due: 28, milestones_met: 20}
+          description: Those of them finished by their deadline (in Paris)
+        deadlines_due:
+          type: integer
+          description: >-
+            The projects whose own deadline falls that year and has passed, or finished already;
+            the abandoned ones not counted
+        deadlines_met:
+          type: integer
+          description: Those of them finished by their deadline (in Paris)
+      example: {opened: 14, finished: 8, dropped: 3, median_days: 74, tasks_due: 28, tasks_met: 20, deadlines_due: 6, deadlines_met: 5}
 
     ProjectStats:
       type: object
@@ -5882,15 +5872,17 @@ components:
       example:
         year: 2026
         years: [2026, 2025]
-        total: {opened: 3, finished: 2, dropped: 0, median_days: 40, milestones_due: 5, milestones_met: 4}
+        total: {opened: 3, finished: 2, dropped: 0, median_days: 40, tasks_due: 5, tasks_met: 4, deadlines_due: 2, deadlines_met: 1}
         kinds:
           - kind: {id: 1, name: Événement}
             opened: 3
             finished: 2
             dropped: 0
             median_days: 40
-            milestones_due: 5
-            milestones_met: 4
+            tasks_due: 5
+            tasks_met: 4
+            deadlines_due: 2
+            deadlines_met: 1
 
     ProjectCounts:
       type: object
@@ -5919,8 +5911,7 @@ components:
       type: object
       description: >-
         A new project, or with `post` a post of the projects' forum brought in (its id or link):
-        the bot then keeps it instead of opening one. `due_on`, its deadline, becomes its
-        milestone « Échéance ».
+        the bot then keeps it instead of opening one. `due_on`: its deadline, recalled in its post.
       required: [title, kind_id]
       properties:
         title:
@@ -5950,8 +5941,8 @@ components:
     ProjectUpdate:
       type: object
       description: >-
-        What to change of an open project; a field left out stays as it is. Its deadline is its
-        milestones'. `status`: an idea or under way, refused while it is on hold (409
+        What to change of an open project; a field left out stays as it is. A new `due_on` is
+        recalled again (null removes it). `status`: an idea or under way, refused while it is on hold (409
         `PROJECT_ON_HOLD`: `resume` it); `hold` puts it on hold, `finish` or `drop` end it.
       properties:
         title:
@@ -5966,6 +5957,9 @@ components:
           maximum: 365
         lead_id:
           type: [string, "null"]
+        due_on:
+          type: [string, "null"]
+          format: date
         status:
           type: string
           enum: [idea, active, paused]
@@ -5979,6 +5973,19 @@ components:
           type: [string, "null"]
           maxLength: 500
       example: {note: Partenariat signé pour un an.}
+
+    ProjectFinish:
+      type: object
+      description: >-
+        A summary, and whether its tasks still open are finished with it (false by default: they
+        stay in the todo).
+      properties:
+        note:
+          type: [string, "null"]
+          maxLength: 500
+        finish_tasks:
+          type: boolean
+      example: {note: Partenariat signé pour un an., finish_tasks: true}
 
     Letter:
       type: object
@@ -12339,7 +12346,9 @@ paths:
     patch:
       summary: Change an open task's title or deadline
       description: >-
-        409 `TODO_DONE` once finished. Refused while viewing the site as a member (403 `VIEWING_AS`).
+        409 `TODO_DONE` once finished; 409 `TASK_AFTER_DEADLINE` for a task of an open project due
+        after its deadline (`details.due_on`), unless `move_deadline`. Refused while viewing the
+        site as a member (403 `VIEWING_AS`).
       tags: [Todo]
       requestBody:
         required: true
@@ -12882,7 +12891,7 @@ paths:
     get:
       summary: The admins' projects (admins only)
       description: >-
-        Open ones: in progress, then ideas, then on hold, by deadline (their last milestone's day, none last), the oldest first. Ended ones: the latest to end first. `mine`: open ones the caller leads or follows; `to_answer`: open ones whose validation the caller has not answered; `waiting`: those on hold (`paused`).
+        Open ones: in progress, then ideas, then on hold, by deadline (none last), the oldest first. Ended ones: the latest to end first. `mine`: open ones the caller leads or follows; `to_answer`: open ones whose validation the caller has not answered; `waiting`: those on hold (`paused`).
       tags: [Todo]
       parameters:
         - in: query
@@ -13031,7 +13040,9 @@ paths:
     patch:
       summary: Change an open project
       description: >-
-        409 `PROJECT_CLOSED` once ended; 400 `PROJECT_LEAD_NOT_ADMIN`. A new title, type or status reaches its post. Refused while viewing the site as a member (403 `VIEWING_AS`).
+        409 `PROJECT_CLOSED` once ended; 409 `PROJECT_DEADLINE_BEFORE_TASK` for a deadline before
+        the day of one of its open tasks (`details.due_on` and `details.title`, the latest one);
+        400 `PROJECT_LEAD_NOT_ADMIN`. A new title, type or status reaches its post. Refused while viewing the site as a member (403 `VIEWING_AS`).
       tags: [Todo]
       requestBody:
         required: true
@@ -13065,14 +13076,14 @@ paths:
     post:
       summary: Mark a project done, with a summary if any
       description: >-
-        The bot says so in its post and archives it. 409 `PROJECT_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+        The bot says so in its post and archives it; with `finish_tasks`, its tasks still open are finished too. 409 `PROJECT_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
       tags: [Todo]
       requestBody:
         required: false
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ProjectEnd"
+              $ref: "#/components/schemas/ProjectFinish"
       responses:
         "200":
           description: The project
@@ -13181,98 +13192,6 @@ paths:
                 $ref: "#/components/schemas/Project"
         "400":
           $ref: "#/components/responses/BadRequest"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-
-  /projects/{projectId}/milestones/:
-    parameters:
-      - in: path
-        name: projectId
-        required: true
-        schema:
-          type: integer
-    post:
-      summary: Add a milestone to an open project
-      description: >-
-        400 for no title or no day, `PROJECT_LEAD_NOT_ADMIN`; 409 `PROJECT_CLOSED`,
-        `PROJECT_TOO_MANY_MILESTONES` (`details.limit`, 30). Refused while viewing the site as a member (403 `VIEWING_AS`).
-      tags: [Todo]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ProjectMilestoneInput"
-      responses:
-        "201":
-          description: The project
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Project"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-
-  /projects/{projectId}/milestones/{milestoneId}/:
-    parameters:
-      - in: path
-        name: projectId
-        required: true
-        schema:
-          type: integer
-      - in: path
-        name: milestoneId
-        required: true
-        schema:
-          type: integer
-    patch:
-      summary: Change a milestone of an open project, or check it
-      description: >-
-        A new day lets it be recalled again. Refusals as for adding one. Refused while viewing the site as a member (403 `VIEWING_AS`).
-      tags: [Todo]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ProjectMilestoneInput"
-      responses:
-        "200":
-          description: The project
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Project"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-    delete:
-      summary: Remove a milestone of an open project
-      description: >-
-        409 `PROJECT_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
-      tags: [Todo]
-      responses:
-        "200":
-          description: The project
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Project"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":

@@ -855,3 +855,83 @@ class TestProjectTasks:
         assert _code(error) == "PROJECT_CLOSED"
         with pytest.raises(NotFoundError):
             service.create(TodoDraft("x", project_id=project.id + 1000), ada)
+
+    def test_finished_it_is_in_its_project_log(self, service, project, ada):
+        todo = service.create(TodoDraft("Réserver la salle", project_id=project.id), ada)
+
+        service.finish(todo.id, ada)
+
+        assert (project.logs[-1].action, project.logs[-1].detail, project.logs[-1].user_id) == (
+            "task_done",
+            "Réserver la salle",
+            ada,
+        )
+
+    def test_not_recalled_while_its_project_is_on_hold(self, service, project, ada):
+        todo = service.create(TodoDraft("Devis", due_on=today(), project_id=project.id), ada)
+        project.status = "paused"
+
+        assert service.remind_due() == 0
+
+        project.status = "active"
+        assert service.remind_due() == 1
+        assert todo.reminded_at is not None
+
+    def test_past_its_day_it_is_in_its_project_log(self, service, project, ada):
+        late = today() - timedelta(days=1)
+        service.create(TodoDraft("Devis", due_on=late, project_id=project.id), ada)
+
+        service.remind_due()
+
+        assert (project.logs[-1].action, project.logs[-1].detail, project.logs[-1].user_id) == (
+            "task_late",
+            "Devis",
+            None,
+        )
+        service.remind_due()  # recalled once: written once
+        assert [log.action for log in project.logs].count("task_late") == 1
+
+    def test_never_due_after_its_project_deadline(self, service, project, ada):
+        project.due_on = today() + timedelta(days=10)
+        later = today() + timedelta(days=12)
+        with pytest.raises(ProjectStateError) as error:
+            service.create(TodoDraft("Devis", due_on=later, project_id=project.id), ada)
+        assert _code(error) == "TASK_AFTER_DEADLINE"
+        assert error.value.details["due_on"] == project.due_on.isoformat()
+
+        todo = service.create(
+            TodoDraft("Devis", due_on=later, project_id=project.id, move_deadline=True), ada
+        )
+
+        assert project.due_on == later == todo.due_on
+        assert (project.logs[-2].action, project.logs[-2].detail) == ("due_set", later.isoformat())
+
+    def test_its_new_day_stays_within_its_project_deadline(self, service, project, ada):
+        project.due_on = today() + timedelta(days=10)
+        todo = service.create(TodoDraft("Devis", project_id=project.id), ada)
+        later = today() + timedelta(days=12)
+        with pytest.raises(ProjectStateError) as error:
+            service.update(todo.id, ada, {"due_on": later})
+        assert _code(error) == "TASK_AFTER_DEADLINE"
+
+        service.update(todo.id, ada, {"due_on": today() + timedelta(days=10)})  # on the day: fits
+        service.update(todo.id, ada, {"due_on": later, "move_deadline": True})
+
+        assert project.due_on == later == todo.due_on
+
+    def test_any_day_without_a_deadline_or_once_ended(self, service, project, ada):
+        todo = service.create(TodoDraft("Devis", project_id=project.id), ada)
+        service.update(todo.id, ada, {"due_on": today() + timedelta(days=30)})
+        project.due_on, project.status = today(), "done"
+
+        service.update(todo.id, ada, {"due_on": today() + timedelta(days=40)})
+
+        assert project.due_on == today()
+
+    def test_kept_with_its_project_a_year_after_its_end(self, service, db_session, project, ada):
+        db_session.query(TodoRecap).delete()
+        todo = service.finish(service.create(TodoDraft("x", project_id=project.id), ada).id, ada)
+        todo.done_at = now_utc() - timedelta(days=400)
+
+        assert service.prune() == 0
+        assert db_session.get(Todo, todo.id) is todo

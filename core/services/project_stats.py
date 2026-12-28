@@ -2,18 +2,20 @@
 
 A project counts as opened the year it was created, and as finished or abandoned the year it
 ended, which may be a later one. The median duration is that of the projects finished that
-year, from their creation to their end. A milestone counts the year of its day, once that day
-has passed or it was checked; it was met if checked by its day (in Paris).
+year, from their creation to their end. A project's dated task (its steps, tasks of the todo)
+counts the year of its deadline, once that day has passed or it was finished; it was met if
+finished by its deadline (in Paris). A project's own deadline counts so too, met if the project
+was finished by then; an abandoned project's does not count.
 """
 
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from statistics import median
 
 from config.constants import PROJECT_DONE
 from core.exceptions import ValidationError
-from core.models import Project, ProjectMilestone
+from core.models import Project, Todo
 from core.repositories.project import ProjectKindRepository, ProjectRepository
 from core.utils.timezone import APP_TIMEZONE, now_utc, to_local
 
@@ -26,8 +28,10 @@ class _Tally:
     finished: int = 0
     dropped: int = 0
     durations: list[int] = field(default_factory=list)
-    milestones_due: int = 0
-    milestones_met: int = 0
+    tasks_due: int = 0
+    tasks_met: int = 0
+    deadlines_due: int = 0
+    deadlines_met: int = 0
 
     def count_project(self, project: Project, start: datetime, end: datetime) -> None:
         """Count a project opened or ended within the year."""
@@ -41,11 +45,17 @@ class _Tally:
         else:
             self.dropped += 1
 
-    def count_milestone(self, milestone: ProjectMilestone) -> None:
-        """Count a milestone whose day passed, or that was checked."""
-        self.milestones_due += 1
-        if milestone.done_at and to_local(milestone.done_at).date() <= milestone.due_on:
-            self.milestones_met += 1
+    def count_task(self, todo: Todo) -> None:
+        """Count a dated task whose deadline passed, or that was finished."""
+        self.tasks_due += 1
+        if todo.done_at and to_local(todo.done_at).date() <= todo.due_on:
+            self.tasks_met += 1
+
+    def count_deadline(self, project: Project) -> None:
+        """Count a project's deadline that passed, or that it was finished for."""
+        self.deadlines_due += 1
+        if project.status == PROJECT_DONE and to_local(project.ended_at).date() <= project.due_on:
+            self.deadlines_met += 1
 
     def as_dict(self) -> dict:
         """The figures, the median duration in whole days (None: nothing finished)."""
@@ -54,9 +64,16 @@ class _Tally:
             "finished": self.finished,
             "dropped": self.dropped,
             "median_days": round(median(self.durations)) if self.durations else None,
-            "milestones_due": self.milestones_due,
-            "milestones_met": self.milestones_met,
+            "tasks_due": self.tasks_due,
+            "tasks_met": self.tasks_met,
+            "deadlines_due": self.deadlines_due,
+            "deadlines_met": self.deadlines_met,
         }
+
+
+def _is_pending(day: date, done: bool) -> bool:
+    """Whether a deadline is yet to come and not met: not counted yet."""
+    return day >= _today() and not done
 
 
 def _today() -> date:
@@ -82,6 +99,18 @@ class ProjectStatsService:
         oldest = min(to_local(first).year, current) if first else current
         return list(range(current, oldest - 1, -1))
 
+    def _count_days(self, year: int, total: _Tally, by_kind: dict[int, _Tally]) -> None:
+        """Count the year's deadlines, of the projects' tasks and of the projects."""
+        first, last = date(year, 1, 1), date(year, 12, 31)
+        for todo, kind_id in self.repo.tasks_due(first, last):
+            if not _is_pending(todo.due_on, todo.done_at is not None):
+                for tally in (total, by_kind[kind_id]):
+                    tally.count_task(todo)
+        for project in self.repo.deadlines_due(first, last):
+            if not _is_pending(project.due_on, project.status == PROJECT_DONE):
+                for tally in (total, by_kind[project.kind_id]):
+                    tally.count_deadline(project)
+
     def statistics(self, year: int | None = None) -> dict:
         """The figures of a year.
 
@@ -91,7 +120,8 @@ class ProjectStatsService:
         Returns:
             ``year``, the ``years`` there are, the ``total`` and the figures of each type
             (``kinds``, in the types' order), each with ``opened``, ``finished``, ``dropped``,
-            ``median_days``, ``milestones_due`` and ``milestones_met``.
+            ``median_days``, ``tasks_due``, ``tasks_met``, ``deadlines_due`` and
+            ``deadlines_met``.
 
         Raises:
             ValidationError: A year without statistics (``details.field`` ``year``).
@@ -107,12 +137,7 @@ class ProjectStatsService:
         for project in self.repo.of_period(start, end):
             for tally in (total, by_kind[project.kind_id]):
                 tally.count_project(project, start, end)
-        passed = _today() - timedelta(days=1)
-        for milestone, kind_id in self.repo.milestones_due(date(year, 1, 1), date(year, 12, 31)):
-            if milestone.due_on > passed and milestone.done_at is None:
-                continue
-            for tally in (total, by_kind[kind_id]):
-                tally.count_milestone(milestone)
+        self._count_days(year, total, by_kind)
         return {
             "year": year,
             "years": years,

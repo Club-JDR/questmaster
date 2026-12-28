@@ -474,6 +474,9 @@ test.describe("as an admin", () => {
       await news.getByRole("button", { name: "Annuler" }).click();
       await expect(news).toBeHidden();
 
+      await card.locator('summary[aria-label="Autres actions"]').click(); // the rarer changes, in « ⋯ »
+      await expect(card.getByRole("button", { name: "Abandonner" })).toBeVisible();
+      await expectAccessible(page); // the card and its open menu
       await card.getByRole("button", { name: "Mettre en attente" }).click();
       const hold = page.getByRole("dialog", { name: "Mettre le projet en attente" });
       await expect(hold.getByRole("button", { name: "Mettre en attente" })).toBeDisabled(); // its reason first

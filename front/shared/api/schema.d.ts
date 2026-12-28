@@ -8519,7 +8519,7 @@ export interface paths {
         head?: never;
         /**
          * Change an open task's title or deadline
-         * @description 409 `TODO_DONE` once finished. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         * @description 409 `TODO_DONE` once finished; 409 `TASK_AFTER_DEADLINE` for a task of an open project due after its deadline (`details.due_on`), unless `move_deadline`. Refused while viewing the site as a member (403 `VIEWING_AS`).
          */
         patch: {
             parameters: {
@@ -9343,7 +9343,7 @@ export interface paths {
         };
         /**
          * The admins' projects (admins only)
-         * @description Open ones: in progress, then ideas, then on hold, by deadline (their last milestone's day, none last), the oldest first. Ended ones: the latest to end first. `mine`: open ones the caller leads or follows; `to_answer`: open ones whose validation the caller has not answered; `waiting`: those on hold (`paused`).
+         * @description Open ones: in progress, then ideas, then on hold, by deadline (none last), the oldest first. Ended ones: the latest to end first. `mine`: open ones the caller leads or follows; `to_answer`: open ones whose validation the caller has not answered; `waiting`: those on hold (`paused`).
          */
         get: {
             parameters: {
@@ -9577,7 +9577,7 @@ export interface paths {
         head?: never;
         /**
          * Change an open project
-         * @description 409 `PROJECT_CLOSED` once ended; 400 `PROJECT_LEAD_NOT_ADMIN`. A new title, type or status reaches its post. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         * @description 409 `PROJECT_CLOSED` once ended; 409 `PROJECT_DEADLINE_BEFORE_TASK` for a deadline before the day of one of its open tasks (`details.due_on` and `details.title`, the latest one); 400 `PROJECT_LEAD_NOT_ADMIN`. A new title, type or status reaches its post. Refused while viewing the site as a member (403 `VIEWING_AS`).
          */
         patch: {
             parameters: {
@@ -9624,7 +9624,7 @@ export interface paths {
         put?: never;
         /**
          * Mark a project done, with a summary if any
-         * @description The bot says so in its post and archives it. 409 `PROJECT_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         * @description The bot says so in its post and archives it; with `finish_tasks`, its tasks still open are finished too. 409 `PROJECT_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
          */
         post: {
             parameters: {
@@ -9637,7 +9637,7 @@ export interface paths {
             };
             requestBody?: {
                 content: {
-                    "application/json": components["schemas"]["ProjectEnd"];
+                    "application/json": components["schemas"]["ProjectFinish"];
                 };
             };
             responses: {
@@ -9815,139 +9815,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/projects/{projectId}/milestones/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: number;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Add a milestone to an open project
-         * @description 400 for no title or no day, `PROJECT_LEAD_NOT_ADMIN`; 409 `PROJECT_CLOSED`, `PROJECT_TOO_MANY_MILESTONES` (`details.limit`, 30). Refused while viewing the site as a member (403 `VIEWING_AS`).
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    projectId: number;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ProjectMilestoneInput"];
-                };
-            };
-            responses: {
-                /** @description The project */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Project"];
-                    };
-                };
-                400: components["responses"]["BadRequest"];
-                403: components["responses"]["Forbidden"];
-                404: components["responses"]["NotFound"];
-                409: components["responses"]["Conflict"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/projects/{projectId}/milestones/{milestoneId}/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: number;
-                milestoneId: number;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Remove a milestone of an open project
-         * @description 409 `PROJECT_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
-         */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    projectId: number;
-                    milestoneId: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The project */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Project"];
-                    };
-                };
-                403: components["responses"]["Forbidden"];
-                404: components["responses"]["NotFound"];
-                409: components["responses"]["Conflict"];
-            };
-        };
-        options?: never;
-        head?: never;
-        /**
-         * Change a milestone of an open project, or check it
-         * @description A new day lets it be recalled again. Refusals as for adding one. Refused while viewing the site as a member (403 `VIEWING_AS`).
-         */
-        patch: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    projectId: number;
-                    milestoneId: number;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ProjectMilestoneInput"];
-                };
-            };
-            responses: {
-                /** @description The project */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Project"];
-                    };
-                };
-                400: components["responses"]["BadRequest"];
-                403: components["responses"]["Forbidden"];
-                404: components["responses"]["NotFound"];
-                409: components["responses"]["Conflict"];
-            };
-        };
         trace?: never;
     };
     "/projects/{projectId}/hold/": {
@@ -16652,6 +16519,11 @@ export interface components {
             title?: string;
             /** Format: date */
             due_on?: string | null;
+            /**
+             * @description For a task of an open project, due after its deadline (409 `TASK_AFTER_DEADLINE`, `details.due_on` the deadline): move the deadline to its day instead
+             * @default false
+             */
+            move_deadline: boolean;
         };
         /**
          * @example {
@@ -16674,7 +16546,12 @@ export interface components {
              * @default false
              */
             take: boolean;
-            /** @description The open admins' project it serves: the task links to it, its log names the task (404 for none, 409 `PROJECT_CLOSED` once ended) */
+            /**
+             * @description Due after its project's deadline (409 `TASK_AFTER_DEADLINE`, `details.due_on` the deadline): move the deadline to its day instead
+             * @default false
+             */
+            move_deadline: boolean;
+            /** @description The open admins' project it serves: the task links to it, its log names the task (404 for none, 409 `PROJECT_CLOSED` once ended, 409 `TASK_AFTER_DEADLINE` when due after its deadline) */
             project_id?: number | null;
         };
         /**
@@ -16697,7 +16574,7 @@ export interface components {
             name: string;
         };
         /**
-         * @description A line of a project's log. `user`: null for a deleted account. `detail`: the new title (`edited`), type (`kind_set`), idle period in days (`idle_set`), person in charge's Discord id (`lead_set`) or status (`status_set`); the summary (`finished`) or the reason (`dropped`); what it waits for (`on_hold`), the message on resuming it (`resumed`, null without one), the news shared (`informed`); a milestone's title (`milestone_*`, `reminded_soon`, `reminded_late`), the idle period (`reminded_idle`), a request's kind and day (`validation_asked`: `consultation 2027-01-15`), its day (`reminded_validation`), the answer given (`validation_answered`), the conclusion (`validation_closed`, `validation_concluded`), a validation's outcome (`validation_counted`, `user` null when it closed itself), a task made for it in the todo (`task_added`, its title). The `reminded_*` lines are QuestMaster's (`user` null).
+         * @description A line of a project's log. `user`: null for a deleted account. `detail`: the new title (`edited`), type (`kind_set`), idle period in days (`idle_set`), person in charge's Discord id (`lead_set`) or status (`status_set`); the summary (`finished`) or the reason (`dropped`); what it waits for (`on_hold`), the message on resuming it (`resumed`, null without one), the news shared (`informed`); the new deadline (`due_set`; `due_removed`: null), the deadline recalled (`reminded_soon`, `reminded_late`), a milestone's title (`milestone_*`, from before its steps became tasks of the todo), the idle period (`reminded_idle`), a request's kind and day (`validation_asked`: `consultation 2027-01-15`), its day (`reminded_validation`), the answer given (`validation_answered`), the conclusion (`validation_closed`, `validation_concluded`), a validation's outcome (`validation_counted`, `user` null when it closed itself), a task made for it in the todo (`task_added`, its title), finished (`task_done`, its title) or past its day (`task_late`, its title). The `reminded_*` and `task_late` lines are QuestMaster's (`user` null).
          * @example {
          *       "id": 12,
          *       "user": {
@@ -16714,13 +16591,13 @@ export interface components {
             id: number;
             user: components["schemas"]["PublicUser"] | null;
             /** @enum {string} */
-            action: "created" | "imported" | "edited" | "kind_set" | "idle_set" | "lead_set" | "lead_removed" | "status_set" | "finished" | "dropped" | "reopened" | "on_hold" | "resumed" | "informed" | "interested" | "uninterested" | "milestone_added" | "milestone_changed" | "milestone_removed" | "milestone_done" | "milestone_undone" | "reminded_soon" | "reminded_late" | "reminded_idle" | "reminded_validation" | "validation_asked" | "validation_answered" | "validation_closed" | "validation_counted" | "validation_concluded" | "task_added";
+            action: "created" | "imported" | "edited" | "kind_set" | "idle_set" | "lead_set" | "lead_removed" | "status_set" | "finished" | "dropped" | "reopened" | "on_hold" | "resumed" | "informed" | "interested" | "uninterested" | "milestone_added" | "milestone_changed" | "milestone_removed" | "milestone_done" | "milestone_undone" | "reminded_soon" | "reminded_late" | "reminded_idle" | "reminded_validation" | "validation_asked" | "validation_answered" | "validation_closed" | "validation_counted" | "validation_concluded" | "task_added" | "task_done" | "task_late" | "due_set" | "due_removed";
             detail: string | null;
             /** Format: date-time */
             created_at: string;
         };
         /**
-         * @description A project of the admins, followed in its post of the projects' forum. `idle_days`: how long nobody may write in its post before the bot asks how it goes. `end_note`: the summary when done, the reason when abandoned. `post_url`: its post, null before the bot made it. `last_message_at`: when someone (not a bot) last wrote in its post, as the morning's check read it (null: not read yet). `milestones`: by day. `frame_id`: its « Cadre validé », the latest of its `validations` counted `adopted` (null: none). `log`: the oldest entry first. `paused` is « En attente »: `waiting_for` says what it waits for (null otherwise). `due_on`: its deadline, its last milestone's day (null without a milestone).
+         * @description A project of the admins, followed in its post of the projects' forum. `idle_days`: how long nobody may write in its post before the bot asks how it goes. `end_note`: the summary when done, the reason when abandoned. `post_url`: its post, null before the bot made it. `last_message_at`: when someone (not a bot) last wrote in its post, as the morning's check read it (null: not read yet). `frame_id`: its « Cadre validé », the latest of its `validations` counted `adopted` (null: none). `log`: the oldest entry first. `paused` is « En attente »: `waiting_for` says what it waits for (null otherwise). `due_on`: its deadline (null: none), recalled in its post. `tasks`: its steps, tasks of the todo, dated or not.
          * @example {
          *       "id": 4,
          *       "title": "Convention de printemps",
@@ -16749,15 +16626,6 @@ export interface components {
          *       "post_url": "https://discord.com/channels/1/2",
          *       "last_message_at": "2026-12-20T18:02:00+00:00",
          *       "waiting_for": null,
-         *       "milestones": [
-         *         {
-         *           "id": 7,
-         *           "title": "Échéance",
-         *           "due_on": "2027-04-12",
-         *           "lead": null,
-         *           "done_at": null
-         *         }
-         *       ],
          *       "validations": [],
          *       "frame_id": null,
          *       "tasks": [],
@@ -16787,47 +16655,12 @@ export interface components {
             /** Format: date-time */
             last_message_at: string | null;
             waiting_for: string | null;
-            milestones: components["schemas"]["ProjectMilestone"][];
             /** @description The oldest first; one at most is open (`closed_at` null) */
             validations: components["schemas"]["ProjectValidation"][];
             frame_id: number | null;
             /** @description The tasks of the todo made for it, the oldest first */
             tasks: components["schemas"]["ProjectTask"][];
             log: components["schemas"]["ProjectLogEntry"][];
-        };
-        /**
-         * @description A step of a project. `lead`: its own person in charge, whom its reminders call (null: the project's). `done_at`: when it was checked.
-         * @example {
-         *       "id": 3,
-         *       "title": "Réserver la salle",
-         *       "due_on": "2027-03-01",
-         *       "lead": null,
-         *       "done_at": null
-         *     }
-         */
-        ProjectMilestone: {
-            id: number;
-            title: string;
-            /** Format: date */
-            due_on: string;
-            lead: components["schemas"]["PublicUser"] | null;
-            /** Format: date-time */
-            done_at: string | null;
-        };
-        /**
-         * @description A milestone: `title` and `due_on` required to add one; to change one, a field left out stays as it is. `done` checks it, or unchecks it.
-         * @example {
-         *       "title": "Réserver la salle",
-         *       "due_on": "2027-03-01"
-         *     }
-         */
-        ProjectMilestoneInput: {
-            title?: string;
-            /** Format: date */
-            due_on?: string;
-            /** @description Discord id of an admin from `GET /projects/admins/`; null: the project's */
-            lead_id?: string | null;
-            done?: boolean;
         };
         /**
          * @description A request for the admins' opinion on a project (a piece of news is no request: `POST /projects/{projectId}/inform/`). A `consultation` or a `validation` is closed by the project's lead (any admin without one) with its `conclusion`. A `validation` is counted with the decisions' rules frozen when asked (`majority`, one of the decisions' majorities; `min_votes`, the votes for or against under which it decides nothing; `closes_early`: once every admin answered): `agree` and `suggestion` are for, `objection` against. It closes itself after `due_on` (`closed_by` null) or when its lead closes it; `outcome`: `adopted`, `rejected` or `no_quorum` once closed, null for the other kinds; its `conclusion` is optional. `answers`: each admin's, changeable while it is open; an `objection` always has its reason in `comment`.
@@ -16893,17 +16726,19 @@ export interface components {
             }[];
         };
         /**
-         * @description A task of the todo made for a project, where it stands and who has or did it
+         * @description A task of the todo made for a project, one of its steps: by when (`due_on`, null: no day), where it stands, who has or did it, and when (`done_at`)
          * @example {
          *       "id": 12,
          *       "title": "Demander le devis de la salle",
          *       "status": "taken",
+         *       "due_on": "2027-03-01",
          *       "assignee": {
          *         "id": "234567890123456789",
          *         "name": "Jadow",
          *         "avatar": "/static/img/avatar.webp"
          *       },
-         *       "done_by": null
+         *       "done_by": null,
+         *       "done_at": null
          *     }
          */
         ProjectTask: {
@@ -16911,8 +16746,12 @@ export interface components {
             title: string;
             /** @enum {string} */
             status: "unassigned" | "taken" | "done";
+            /** Format: date */
+            due_on: string | null;
             assignee: components["schemas"]["PublicUser"] | null;
             done_by: components["schemas"]["PublicUser"] | null;
+            /** Format: date-time */
+            done_at: string | null;
         };
         /**
          * @description The projects' figures of a year, in all or for one type
@@ -16921,8 +16760,10 @@ export interface components {
          *       "finished": 8,
          *       "dropped": 3,
          *       "median_days": 74,
-         *       "milestones_due": 28,
-         *       "milestones_met": 20
+         *       "tasks_due": 28,
+         *       "tasks_met": 20,
+         *       "deadlines_due": 6,
+         *       "deadlines_met": 5
          *     }
          */
         ProjectFigures: {
@@ -16933,10 +16774,14 @@ export interface components {
             dropped: number;
             /** @description Median days from creation to end of the projects finished that year (null - none) */
             median_days: number | null;
-            /** @description Milestones whose day falls that year and has passed, or checked already */
-            milestones_due: number;
-            /** @description Those of them checked by their day (in Paris) */
-            milestones_met: number;
+            /** @description The projects' tasks whose deadline falls that year and has passed, or finished already */
+            tasks_due: number;
+            /** @description Those of them finished by their deadline (in Paris) */
+            tasks_met: number;
+            /** @description The projects whose own deadline falls that year and has passed, or finished already; the abandoned ones not counted */
+            deadlines_due: number;
+            /** @description Those of them finished by their deadline (in Paris) */
+            deadlines_met: number;
         };
         /**
          * @description The projects' figures of a calendar year (in Paris), in all and per type, in the types' order. A project counts as opened the year it was created and as finished or abandoned the year it ended. No ranking of the admins.
@@ -16951,8 +16796,10 @@ export interface components {
          *         "finished": 2,
          *         "dropped": 0,
          *         "median_days": 40,
-         *         "milestones_due": 5,
-         *         "milestones_met": 4
+         *         "tasks_due": 5,
+         *         "tasks_met": 4,
+         *         "deadlines_due": 2,
+         *         "deadlines_met": 1
          *       },
          *       "kinds": [
          *         {
@@ -16964,8 +16811,10 @@ export interface components {
          *           "finished": 2,
          *           "dropped": 0,
          *           "median_days": 40,
-         *           "milestones_due": 5,
-         *           "milestones_met": 4
+         *           "tasks_due": 5,
+         *           "tasks_met": 4,
+         *           "deadlines_due": 2,
+         *           "deadlines_met": 1
          *         }
          *       ]
          *     }
@@ -16999,7 +16848,7 @@ export interface components {
             forum_set: boolean;
         };
         /**
-         * @description A new project, or with `post` a post of the projects' forum brought in (its id or link): the bot then keeps it instead of opening one. `due_on`, its deadline, becomes its milestone « Échéance ».
+         * @description A new project, or with `post` a post of the projects' forum brought in (its id or link): the bot then keeps it instead of opening one. `due_on`: its deadline, recalled in its post.
          * @example {
          *       "title": "Convention de printemps",
          *       "kind_id": 1,
@@ -17020,7 +16869,7 @@ export interface components {
             post?: string | null;
         };
         /**
-         * @description What to change of an open project; a field left out stays as it is. Its deadline is its milestones'. `status`: an idea or under way, refused while it is on hold (409 `PROJECT_ON_HOLD`: `resume` it); `hold` puts it on hold, `finish` or `drop` end it.
+         * @description What to change of an open project; a field left out stays as it is. A new `due_on` is recalled again (null removes it). `status`: an idea or under way, refused while it is on hold (409 `PROJECT_ON_HOLD`: `resume` it); `hold` puts it on hold, `finish` or `drop` end it.
          * @example {
          *       "status": "active"
          *     }
@@ -17030,6 +16879,8 @@ export interface components {
             kind_id?: number;
             idle_days?: number;
             lead_id?: string | null;
+            /** Format: date */
+            due_on?: string | null;
             /**
              * @description `paused` only as it already is
              * @enum {string}
@@ -17043,6 +16894,17 @@ export interface components {
          */
         ProjectEnd: {
             note?: string | null;
+        };
+        /**
+         * @description A summary, and whether its tasks still open are finished with it (false by default: they stay in the todo).
+         * @example {
+         *       "note": "Partenariat signé pour un an.",
+         *       "finish_tasks": true
+         *     }
+         */
+        ProjectFinish: {
+            note?: string | null;
+            finish_tasks?: boolean;
         };
         /**
          * @description A gratitude letter. `giver` is null to its receiver when anonymous (named to the moderators). `status`: its moderation (`approved` in a campaign without moderation). `reported`: its receiver reported it (always false to its writer).

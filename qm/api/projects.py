@@ -12,13 +12,11 @@ from core.models import (
     Project,
     ProjectKind,
     ProjectLog,
-    ProjectMilestone,
     ProjectValidation,
     Todo,
 )
 from core.repositories.project import ProjectFilters
-from core.services.project import ProjectDraft, ProjectService, deadline, post_url
-from core.services.project_milestone import MilestoneDraft, ProjectMilestoneService
+from core.services.project import ProjectDraft, ProjectService, post_url
 from core.services.project_progress import ProjectProgressService
 from core.services.project_stats import ProjectStatsService
 from core.services.project_validation import (
@@ -37,9 +35,9 @@ from qm.api.schemas import (
     project_answer_schema,
     project_conclusion_schema,
     project_end_schema,
+    project_finish_schema,
     project_interest_schema,
     project_kind_schema,
-    project_milestone_schema,
     project_schema,
     project_update_schema,
     project_validation_schema,
@@ -48,7 +46,6 @@ from qm.api.schemas import (
 projects_bp = Blueprint("api_projects", __name__)
 
 project_service = ProjectService()
-milestone_service = ProjectMilestoneService()
 progress_service = ProjectProgressService()
 validation_service = ProjectValidationService()
 stats_service = ProjectStatsService()
@@ -56,16 +53,6 @@ stats_service = ProjectStatsService()
 
 def _kind_json(kind: ProjectKind) -> dict:
     return {"id": kind.id, "name": kind.name}
-
-
-def _milestone_json(milestone: ProjectMilestone) -> dict:
-    return {
-        "id": milestone.id,
-        "title": milestone.title,
-        "due_on": milestone.due_on.isoformat(),
-        "lead": person_json(milestone.lead),
-        "done_at": milestone.done_at.isoformat() if milestone.done_at else None,
-    }
 
 
 def _validation_json(validation: ProjectValidation) -> dict:
@@ -106,13 +93,16 @@ def _log_json(entry: ProjectLog) -> dict:
 
 
 def _task_json(todo: Todo) -> dict:
-    """A task of the todo made for a project: what, where it stands, who has or did it."""
+    """A task of the todo made for a project, one of its steps: what, by when, where it stands,
+    who has or did it, and when."""
     return {
         "id": todo.id,
         "title": todo.title,
         "status": todo_status(todo),
+        "due_on": todo.due_on.isoformat() if todo.due_on else None,
         "assignee": person_json(todo.assignee),
         "done_by": person_json(todo.done_by),
+        "done_at": todo.done_at.isoformat() if todo.done_at else None,
     }
 
 
@@ -123,12 +113,12 @@ def project_json(project: Project) -> dict:
         project: The project.
 
     Returns:
-        What it is, its people, dates (its deadline: its last milestone's day), what it waits
-        for while on hold, its milestones (by day), requests and tasks (the oldest first), its
+        What it is, its people, dates (its deadline among them), what it waits for while on
+        hold, its requests and tasks (its steps, dated or not; the oldest first), its
         « Cadre validé » (the latest validation adopted), its post's link and when someone last
         wrote there, and its log (the oldest first).
     """
-    frame, due_on = validated_frame(project), deadline(project)
+    frame, due_on = validated_frame(project), project.due_on
     return {
         "id": project.id,
         "title": project.title,
@@ -148,7 +138,6 @@ def project_json(project: Project) -> dict:
         if project.last_message_at
         else None,
         "waiting_for": project.waiting_for,
-        "milestones": [_milestone_json(milestone) for milestone in project.milestones],
         "validations": [_validation_json(validation) for validation in project.validations],
         "frame_id": frame.id if frame else None,
         "tasks": [_task_json(todo) for todo in project.tasks],
@@ -275,7 +264,7 @@ def update_project(project_id):
 @api_admin_required
 @not_while_viewing_as
 def finish_project(project_id):
-    """Finish a project, with a summary if any.
+    """Finish a project, with a summary if any, and its tasks still open if so asked.
 
     Args:
         project_id: The project.
@@ -283,7 +272,11 @@ def finish_project(project_id):
     Returns:
         The project.
     """
-    return jsonify(project_json(project_service.finish(project_id, g.api_user.id, _note())))
+    body = load_json_body(project_finish_schema, optional=True)
+    project = project_service.finish(
+        project_id, g.api_user.id, body["note"], finish_tasks=body["finish_tasks"]
+    )
+    return jsonify(project_json(project))
 
 
 @projects_bp.route("/projects/<int:project_id>/drop/", methods=["POST"])
@@ -387,59 +380,6 @@ def delete_project_kind(kind_id):
     """
     project_service.delete_kind(kind_id)
     return "", 204
-
-
-@projects_bp.route("/projects/<int:project_id>/milestones/", methods=["POST"])
-@api_admin_required
-@not_while_viewing_as
-def add_project_milestone(project_id):
-    """Add a milestone to an open project.
-
-    Args:
-        project_id: The project.
-
-    Returns:
-        The project, 201.
-    """
-    body = load_json_body(project_milestone_schema)
-    draft = MilestoneDraft(body.get("title"), body.get("due_on"), body.get("lead_id"))
-    project = milestone_service.add_milestone(project_id, g.api_user.id, draft)
-    return jsonify(project_json(project)), 201
-
-
-@projects_bp.route("/projects/<int:project_id>/milestones/<int:milestone_id>/", methods=["PATCH"])
-@api_admin_required
-@not_while_viewing_as
-def update_project_milestone(project_id, milestone_id):
-    """Change a milestone of an open project, or check it.
-
-    Args:
-        project_id: The project.
-        milestone_id: The milestone.
-
-    Returns:
-        The project.
-    """
-    changes = load_json_body(project_milestone_schema, partial=True)
-    project = milestone_service.update_milestone(project_id, milestone_id, g.api_user.id, changes)
-    return jsonify(project_json(project))
-
-
-@projects_bp.route("/projects/<int:project_id>/milestones/<int:milestone_id>/", methods=["DELETE"])
-@api_admin_required
-@not_while_viewing_as
-def remove_project_milestone(project_id, milestone_id):
-    """Remove a milestone of an open project.
-
-    Args:
-        project_id: The project.
-        milestone_id: The milestone.
-
-    Returns:
-        The project.
-    """
-    project = milestone_service.remove_milestone(project_id, milestone_id, g.api_user.id)
-    return jsonify(project_json(project))
 
 
 @projects_bp.route("/projects/<int:project_id>/validations/", methods=["POST"])

@@ -187,7 +187,7 @@ async function confirm(): Promise<void> {
                 @click="toggle(player.id)"
               >
                 <i
-                  class="ph-bold text-sm"
+                  class="ph-bold"
                   :class="marks.includes(player.id) ? 'ph-arrow-counter-clockwise' : 'ph-x'"
                   aria-hidden="true"
                 ></i>

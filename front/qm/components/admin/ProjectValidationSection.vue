@@ -2,8 +2,8 @@
 /**
  * A project's requests for the admins' opinion, in its card: the open one (its
  * kind, recap and day, each admin's answer and the caller's, changeable until it
- * is closed; an objection needs its reason), the button that asks for one when
- * none is open, and the past ones, folded, with their conclusions, a validation
+ * is closed; an objection needs its reason), the « + » of its heading that asks
+ * for one when none is open, and the past ones, folded, with their conclusions, a validation
  * with its outcome. Its
  * lead (any admin without one) closes it (a validation closes itself after its
  * day, counted) and writes a closed validation's conclusion when it has none, until the
@@ -66,8 +66,22 @@ function submit(): void {
 </script>
 
 <template>
-  <section :aria-labelledby="headingId" class="space-y-2">
-    <h4 :id="headingId" class="font-bold text-sm">Avis des admins</h4>
+  <section :aria-labelledby="headingId" class="space-y-2 min-w-0">
+    <div class="flex items-center justify-between gap-2">
+      <h4 :id="headingId" class="font-bold text-sm">Avis des admins</h4>
+      <button
+        v-if="!open && !closed"
+        type="button"
+        class="btn btn-sm btn-ghost btn-square"
+        title="Demander un avis…"
+        aria-haspopup="dialog"
+        :disabled="busy"
+        @click="emit('ask')"
+      >
+        <i class="ph ph-plus" aria-hidden="true"></i>
+        <span class="sr-only">Demander un avis…</span>
+      </button>
+    </div>
     <div v-if="open" class="rounded-box border border-base-300 p-3 space-y-2 text-sm">
       <p class="font-bold">{{ REQUEST_KINDS[open.kind].label }}</p>
       <p class="whitespace-pre-line">{{ open.recap }}</p>
@@ -133,12 +147,7 @@ function submit(): void {
         </div>
       </form>
     </div>
-    <template v-else-if="!closed">
-      <p class="text-sm text-base-content/70">Aucune demande en cours.</p>
-      <button type="button" class="btn btn-xs gap-1" aria-haspopup="dialog" :disabled="busy" @click="emit('ask')">
-        <i class="ph ph-check-square-offset" aria-hidden="true"></i> Demander un avis…
-      </button>
-    </template>
+    <p v-else-if="!closed" class="text-sm text-base-content/70">Aucune demande en cours.</p>
     <details v-if="past.length" class="text-sm">
       <summary class="cursor-pointer">Demandes passées ({{ past.length }})</summary>
       <ol class="mt-2 space-y-2">

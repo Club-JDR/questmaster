@@ -3,33 +3,32 @@
 Once a day, at the hour the admins set (Paramètres, 10 h until changed), the scheduler's job
 reads who last wrote in each open project's post (bot messages don't count) and queues:
 
-- a milestone's reminder two days before its day, then once the day after it passes,
-  unless it is checked;
+- a project's deadline two days before it, then once the day after it passes (its steps, tasks
+  of the todo, are recalled in the admins' channel);
 - an open validation's the day before its day, calling only the admins who have not answered
   (the outbox reads who when it sends it);
 - a project's when nobody wrote in its post for its idle period, asking whether it goes on;
   then none before another period.
 
 A paused project gets none. The job runs every hour and does nothing but at the hour set: the
-flags of each milestone and the project's last idle reminder keep a second run from repeating
-one. The text is written when the outbox sends it, from the project as it then is.
+deadline's flags and the project's last idle reminder keep a second run from repeating one. The text is written when the outbox sends it, from the project as it then is.
 """
 
 import logging
 from datetime import date, datetime, timedelta
 
 from config.constants import (
+    PROJECT_DEADLINE_SOON_DAYS,
     PROJECT_IDLE_READ_LIMIT,
     PROJECT_LOG_REMINDED_IDLE,
     PROJECT_LOG_REMINDED_LATE,
     PROJECT_LOG_REMINDED_SOON,
     PROJECT_LOG_REMINDED_VALIDATION,
-    PROJECT_MILESTONE_SOON_DAYS,
     PROJECT_PAUSED,
 )
 from core.exceptions import DiscordAPIError
 from core.extensions import db
-from core.models import Project, ProjectMilestone, ProjectValidation
+from core.models import Project, ProjectValidation
 from core.repositories.project import ProjectRepository
 from core.services.discord import DiscordService
 from core.services.discord_outbox import DiscordOutboxService
@@ -49,22 +48,22 @@ def _parsed(stamp: str | None) -> datetime | None:
         return None
 
 
-def milestone_reminder(milestone: ProjectMilestone, day: date) -> str | None:
-    """Which reminder a milestone is due today, if any.
+def deadline_reminder(project: Project, day: date) -> str | None:
+    """Which reminder a project's deadline is due today, if any.
 
     Args:
-        milestone: The milestone.
+        project: The project.
         day: Today, in Paris.
 
     Returns:
-        ``PROJECT_LOG_REMINDED_SOON`` or ``_LATE``, or None.
+        ``PROJECT_LOG_REMINDED_SOON`` or ``_LATE``, or None (no deadline).
     """
-    if milestone.done_at is not None:
+    if project.due_on is None:
         return None
-    if milestone.due_on < day:
-        return None if milestone.late_reminded else PROJECT_LOG_REMINDED_LATE
-    soon = (milestone.due_on - day).days <= PROJECT_MILESTONE_SOON_DAYS
-    return PROJECT_LOG_REMINDED_SOON if soon and not milestone.soon_reminded else None
+    if project.due_on < day:
+        return None if project.due_late_reminded else PROJECT_LOG_REMINDED_LATE
+    soon = (project.due_on - day).days <= PROJECT_DEADLINE_SOON_DAYS
+    return PROJECT_LOG_REMINDED_SOON if soon and not project.due_soon_reminded else None
 
 
 def validation_due(validation: ProjectValidation, day: date) -> bool:
@@ -143,14 +142,13 @@ class ProjectReminderService:
         return queued
 
     def _remind_project(self, project: Project, now: datetime, day: date) -> int:
-        """Queue one project's reminders due: its milestones', its requests', its sleep's."""
+        """Queue one project's reminders due: its deadline's, its requests', its sleep's."""
         queued = 0
-        for milestone in project.milestones:
-            action = milestone_reminder(milestone, day)
-            if action:
-                milestone.soon_reminded = True
-                milestone.late_reminded = action == PROJECT_LOG_REMINDED_LATE
-                queued += self._queue(project, action, milestone)
+        action = deadline_reminder(project, day)
+        if action:
+            project.due_soon_reminded = True
+            project.due_late_reminded = action == PROJECT_LOG_REMINDED_LATE
+            queued += self._queue(project, action)
         for validation in project.validations:
             if validation_due(validation, day):
                 validation.reminded = True
@@ -176,14 +174,14 @@ class ProjectReminderService:
         self,
         project: Project,
         action: str,
-        subject: ProjectMilestone | ProjectValidation | None = None,
+        subject: ProjectValidation | None = None,
     ) -> int:
         """Log a reminder on the project and queue it; one queued."""
         payload = {"project_id": project.id, "action": action}
-        if isinstance(subject, ProjectMilestone):
-            detail, payload["milestone_id"] = subject.title, subject.id
-        elif isinstance(subject, ProjectValidation):
+        if subject is not None:
             detail, payload["validation_id"] = subject.due_on.isoformat(), subject.id
+        elif action in (PROJECT_LOG_REMINDED_SOON, PROJECT_LOG_REMINDED_LATE):
+            detail = project.due_on.isoformat()
         else:
             detail = str(project.idle_days)
         log_change(project, None, action, detail)

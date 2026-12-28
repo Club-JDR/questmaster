@@ -453,8 +453,9 @@ async function clearCache(target: string, label: string): Promise<void> {
 
       <h2 data-tour="settings-projects" class="font-semibold text-base">Projets des admins</h2>
       <p class="text-sm text-base-content/70">
-        Une fois par jour, le bot rappelle dans le post de chaque projet ses jalons proches ou dépassés, et demande si un
-        projet sans message depuis sa période de sommeil continue. Un projet en pause n'a pas de rappel.
+        Une fois par jour, le bot rappelle dans le post de chaque projet son échéance proche ou dépassée et ses demandes
+        d'avis, et demande si un projet sans message depuis sa période de sommeil continue. Un projet en attente n'a pas de
+        rappel ; ses tâches sont rappelées dans #admin-todo, comme toutes les tâches.
       </p>
       <div class="flex flex-col gap-1 max-w-xs">
         <label for="project_reminder_hour" :class="LABEL">Heure des rappels (Paris)</label>

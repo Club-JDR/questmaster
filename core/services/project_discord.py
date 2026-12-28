@@ -13,6 +13,8 @@ import logging
 from typing import TYPE_CHECKING
 
 from config.constants import (
+    PROJECT_LOG_REMINDED_LATE,
+    PROJECT_LOG_REMINDED_SOON,
     PROJECT_LOG_REMINDED_VALIDATION,
     PROJECT_OBJECTION,
     PROJECT_OPEN_STATUSES,
@@ -21,7 +23,7 @@ from config.constants import (
 )
 from core.exceptions import DiscordAPIError
 from core.extensions import db
-from core.models import Project, ProjectKind, ProjectLog, ProjectMilestone, ProjectValidation
+from core.models import Project, ProjectKind, ProjectLog, ProjectValidation
 from core.utils.project_message import (
     called_ids,
     is_closed,
@@ -51,8 +53,8 @@ ANNOUNCE_PROJECT_STATUS_TASK = "announce_project_status"
 SYNC_PROJECT_KIND_TASK = "sync_project_kind"
 #: Takes off the forum the tag of a deleted type.
 REMOVE_PROJECT_TAG_TASK = "remove_project_tag"
-#: Writes a reminder in a project's post: a milestone near or past its day, a validation
-#: awaited, or a post idle.
+#: Writes a reminder in a project's post: its deadline near or past, a validation awaited, or a
+#: post idle.
 REMIND_PROJECT_TASK = "remind_project"
 #: Posts a request for the admins' opinion in its project's post, or brings its message up to
 #: date.
@@ -235,14 +237,15 @@ def remove_project_tag(discord: DiscordService, payload: dict) -> None:
     tags.save()
 
 
-def _subject(payload: dict) -> tuple[object, bool]:
-    """What a reminder is about, and whether it still applies."""
-    if payload.get("milestone_id"):
-        milestone = db.session.get(ProjectMilestone, payload["milestone_id"])
-        return milestone, milestone is not None and milestone.done_at is None
+def _subject(payload: dict, project: Project | None) -> tuple[object, bool]:
+    """What a reminder is about, and whether it still applies (a deadline it no longer has)."""
+    if payload.get("milestone_id"):  # queued before the milestones became tasks
+        return None, False
     if payload.get("validation_id"):
         validation = db.session.get(ProjectValidation, payload["validation_id"])
         return validation, validation is not None and validation.closed_at is None
+    if payload["action"] in (PROJECT_LOG_REMINDED_SOON, PROJECT_LOG_REMINDED_LATE):
+        return None, project is not None and project.due_on is not None
     return None, True
 
 
@@ -256,18 +259,18 @@ def _unanswered(validation: ProjectValidation) -> list[str]:
 
 def remind_project(discord: DiscordService, payload: dict) -> None:
     """Write a reminder in a project's post, calling whom it concerns, unless it no longer
-    applies (the project paused or ended, the milestone checked or removed, the validation
-    closed, or answered by every admin).
+    applies (the project paused or ended, its deadline removed, the validation closed, or
+    answered by every admin).
 
     Args:
         discord: The Discord service.
         payload: ``project_id``, ``action`` (``PROJECT_LOG_REMINDED_*``) and, for a
-            milestone's or a validation's, ``milestone_id`` or ``validation_id``.
+            validation's, ``validation_id``.
     """
     from core.services.setting import SettingsService
 
     project = db.session.get(Project, payload["project_id"])
-    subject, applies = _subject(payload)
+    subject, applies = _subject(payload, project)
     live = project is not None and project.status in PROJECT_OPEN_STATUSES
     if not (live and applies) or project.status == PROJECT_PAUSED or not project.post_id:
         logger.info(f"Project {payload['project_id']}: reminder no longer due")
@@ -278,7 +281,7 @@ def remind_project(discord: DiscordService, payload: dict) -> None:
             logger.info(f"Project {project.id}: every admin answered; no reminder")
             return
     else:
-        ids = called_ids(project, subject if isinstance(subject, ProjectMilestone) else None)
+        ids = called_ids(project)
     role_id = SettingsService().get("DISCORD_ADMIN_ROLE_ID")
     message = reminder_message(project, payload["action"], subject, (ids, role_id))
     try:

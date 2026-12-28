@@ -288,10 +288,9 @@ A post already open is brought in instead: `/projet` run inside it, or its link 
 - **People:** the person in charge is one of the admins QuestMaster saw with the admin role when it last read their
   roles (`User.admin_seen`); « Ça m'intéresse » adds one to those who follow it. **Les miens** lists the open ones one
   leads or follows.
-- **Milestones:** the project's steps, each with its day and, if need be, its own person in charge; checked on the
-  page (`ProjectMilestoneService`), 30 at most. Moving a day lets it be recalled again. The deadline given at creation
-  becomes the milestone « Échéance »; the card's deadline is the last milestone's day. Finishing a project checks the
-  milestones still open.
+- **Deadline:** `Project.due_on`, set at creation or with « Modifier »; moving it lets it be recalled again. The
+  project's steps are its tasks (below): there are no milestones of their own any more (migration `5a7c9e1b3d6f` made
+  each one a task, its « Échéance » the project's deadline).
 - **News and hold** (`ProjectProgressService`): « Informer » posts a piece of news in the project's post under the
   admin's name (no mention) and keeps it in the project's log, so that the log tells the story without the post's
   discussion. « Mettre en attente » sets the status « En attente » (`paused`) with what it waits for (required,
@@ -310,21 +309,29 @@ A post already open is brought in instead: `/projet` run inside it, or its link 
   answered, and the dashboard counts them (`projects_to_answer`, the **Projets** badge).
 - **Reminders** (`ProjectReminderService`, job `remind_projects`): in the project's post, once a day at the hour set in
   **Paramètres › Projets des admins** (setting `project_reminder_hour`, 10 by default; the job runs hourly and acts at
-  that hour only). They mention the milestone's person in charge, else the project's, else the admins interested, else
-  the admin role. A milestone: two days before its day, then once the day after it passes, unless checked. A
-  validation: the day before its day, mentioning only the admins who have not answered. A project
+  that hour only). They mention the project's person in charge, else the admins interested, else the admin role. Its
+  deadline: two days before, then once the day after it passes. A validation: the day before its day, mentioning only the admins who have not answered. A project
   idle: nobody (no bot) wrote in its post for its period (21 days by default, per project); the bot asks whether it goes
   on, then not before another period. The job reads each open post's last 50 messages for that
   (`Project.last_message_at`, shown on the page). A paused project gets none; the text is written when the outbox
-  sends it, and one no longer due (milestone checked, validation closed, project paused or ended) is dropped.
-- **Tasks** (`Todo.project_id`): « Nouvelle tâche » on a project's card creates a task of the todo (`POST /todos/`
-  with `project_id`, an open project only), posted in the admins' channel with a « Voir le projet » link; the project's
-  log names it and its card lists its tasks with where they stand.
+  sends it, and one no longer due (deadline removed, validation closed, project paused or ended) is dropped. Its tasks
+  are recalled in the admins' channel as any task, but not while it is on hold.
+- **Tasks** (`Todo.project_id`), the project's steps: the « + » of « Tâches » on its card creates a task of the todo,
+  with a deadline if any (`POST /todos/` with `project_id`, an open project only), posted in the admins' channel with a
+  « Voir le projet » link; the project's log names it, again once it is finished, and once it is past its day (its
+  late reminder, `task_late`). A task's day is never after the project's deadline: refused (`TASK_AFTER_DEADLINE`),
+  unless the admin agrees to move the deadline to it (`move_deadline`, from the card or the todo's « Modifier »), and a
+  deadline before an open task's day is refused (`PROJECT_DEADLINE_BEFORE_TASK`). The card lists those to do (late
+  first, then by deadline) with who took them, and its timeline (« Échéances ») shows the dated ones on their day, the
+  others on the day they were finished, today and the deadline. A project's tasks are not deleted a year after their
+  end (its statistics count them).
 - **Statistics** (`ProjectStatsService`, **Statistiques**, `/admin/projets/statistiques/`): for a calendar year in
   Paris, the projects opened (created that year), finished and abandoned (ended that year), the median days of those
-  finished, and the milestones met (checked by their day) among those whose day passed that year, in all and per type.
+  finished, its dated tasks done by their deadline among those whose deadline passed that year (or done already), and
+  likewise the projects' own deadlines met (finished by then; an abandoned project's not counted), in all and per type.
   No ranking of the admins.
-- **Ending:** « Terminer » (a summary, optional) or « Abandonner » (a reason, required). The bot writes it in the post,
+- **Ending:** « Terminer » (a summary, optional; it finishes the tasks still open too unless unticked,
+  `finish_tasks`) or « Abandonner » (a reason, required; its tasks stay in the todo). The bot writes it in the post,
   then archives it without locking it: a message there reopens it on Discord, not the project. « Rouvrir » sets it back
   to En cours.
 - **Log:** every change is logged on the project, with who made it.
