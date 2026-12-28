@@ -604,6 +604,33 @@ class Discord:
         """
         return self._request(endpoint=f"/guilds/{self.guild_id}/channels", method="GET")
 
+    def list_active_threads(self) -> list[dict]:
+        """Fetch the guild's active threads, forum posts included.
+
+        Returns:
+            The threads, each with its ``parent_id``.
+        """
+        found = self._request(endpoint=f"/guilds/{self.guild_id}/threads/active", method="GET")
+        return found.get("threads", [])
+
+    def list_archived_threads(self, channel_id: str, before: str | None = None) -> dict:
+        """Fetch a page of a channel's (or a forum's) archived public threads, latest archived
+        first.
+
+        Args:
+            channel_id: The channel or forum.
+            before: The ``archive_timestamp`` the page ends before (None: the latest).
+
+        Returns:
+            ``threads`` and ``has_more``.
+        """
+        params: dict = {"limit": 100}
+        if before:
+            params["before"] = before
+        return self._request(
+            endpoint=f"/channels/{channel_id}/threads/archived/public", method="GET", params=params
+        )
+
     def get_channel(self, channel_id: str) -> dict:
         """Fetch channel data from Discord.
 

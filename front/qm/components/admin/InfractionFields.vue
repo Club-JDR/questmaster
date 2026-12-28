@@ -3,6 +3,8 @@
  * The fields of an infraction, for the create and edit forms. The article breached is one of the
  * rules in force; the one an edited infraction names stays offered, as it read then. Then how, a
  * breach of its sanctions table: for a new infraction, the sanction the table plans for the member.
+ * Its post of the moderation forum, the member's first (those of their tasks, then those naming
+ * them), where the bot reports it; a free link otherwise.
  */
 import { computed, onMounted, ref, watch } from "vue";
 
@@ -11,11 +13,14 @@ import { timeName } from "@shared/sanctions";
 import {
   articleName,
   loadRuleChoices,
+  loadModerationPosts,
   loadSanctionPlan,
+  postName,
   SEVERITIES,
   SEVERITY_LABELS,
   type CitedArticle,
   type InfractionForm,
+  type ModerationPost,
   type RuleChoices,
   type SanctionPlan,
 } from "../../admin/infractions";
@@ -29,8 +34,10 @@ const props = withDefaults(
     legacy?: string | null;
     /** The member, for a new infraction: the sanction the table plans for them is shown. */
     userId?: string | null;
+    /** The member, whose posts of the moderation forum are offered first. */
+    memberId?: string | null;
   }>(),
-  { cited: null, legacy: null, userId: null },
+  { cited: null, legacy: null, userId: null, memberId: null },
 );
 const form = defineModel<InfractionForm>({ required: true });
 
@@ -84,6 +91,52 @@ watch(
   { immediate: true },
 );
 
+/** The picker's value for a free link instead of a post. */
+const LINK = "link";
+const posts = ref<ModerationPost[]>([]);
+/** Whether the admin chose to type a link (an old infraction's stays so). */
+const typing = ref(false);
+watch(
+  form,
+  (current) => {
+    typing.value = !current.moderationPostId && !!current.messageLink;
+  },
+  { immediate: true },
+);
+watch(
+  () => props.memberId,
+  async (memberId) => {
+    if (!memberId) return;
+    try {
+      posts.value = await loadModerationPosts(memberId);
+    } catch {
+      posts.value = []; // The free link stays.
+      return;
+    }
+    // From a task (`?tache=`): its post.
+    const own = posts.value.find((post) => post.todo?.id === form.value.todoId);
+    if (own && !form.value.moderationPostId && !typing.value) form.value.moderationPostId = own.id;
+  },
+  { immediate: true },
+);
+const mine = computed(() => posts.value.filter((post) => post.about_member));
+const others = computed(() => posts.value.filter((post) => !post.about_member));
+/** The edited infraction's post when the forum's copy no longer lists it. */
+const unlisted = computed(() => {
+  const id = form.value.moderationPostId;
+  return id && !posts.value.some((post) => post.id === id) ? id : null;
+});
+const offered = computed(() => posts.value.length > 0 || unlisted.value !== null);
+const task = computed(() => posts.value.find((post) => post.todo?.id === form.value.todoId)?.todo ?? null);
+const choice = computed({
+  get: () => form.value.moderationPostId ?? (typing.value ? LINK : ""),
+  set: (value: string) => {
+    typing.value = value === LINK;
+    form.value.moderationPostId = value && value !== LINK ? value : null;
+    if (!typing.value) form.value.messageLink = "";
+  },
+});
+
 const OPTIONAL = "font-normal text-xs text-base-content/70";
 </script>
 
@@ -130,7 +183,28 @@ const OPTIONAL = "font-normal text-xs text-base-content/70";
     <label for="reason" :class="LABEL">Raison / détail</label>
     <textarea id="reason" v-model="form.reason" rows="3" class="textarea textarea-bordered w-full" required></textarea>
   </div>
-  <div data-tour="infraction-link" class="flex flex-col gap-1">
+  <div v-if="offered" data-tour="infraction-link" class="flex flex-col gap-1">
+    <label for="moderation_post_id" :class="LABEL">Post de modération <span :class="OPTIONAL">(optionnel)</span></label>
+    <select id="moderation_post_id" v-model="choice" class="select select-bordered w-full" aria-describedby="moderation_post_hint">
+      <option value="">Aucun</option>
+      <option v-if="unlisted" :value="unlisted">Post actuel</option>
+      <optgroup v-if="mine.length" label="Ses posts">
+        <option v-for="post in mine" :key="post.id" :value="post.id">{{ postName(post) }}</option>
+      </optgroup>
+      <optgroup v-if="others.length" label="Autres posts du forum">
+        <option v-for="post in others" :key="post.id" :value="post.id">{{ postName(post) }}</option>
+      </optgroup>
+      <option :value="LINK">Autre lien…</option>
+    </select>
+    <p id="moderation_post_hint" class="text-sm text-base-content/70 mt-1">
+      <template v-if="task">
+        Depuis la tâche
+        <RouterLink :to="`/admin/todo/?tache=${task.id}`" class="link">« {{ task.title }} »</RouterLink>.
+      </template>
+      Le bot y écrit l'infraction et met son message à jour.
+    </p>
+  </div>
+  <div v-if="!offered || choice === LINK" :data-tour="offered ? undefined : 'infraction-link'" class="flex flex-col gap-1">
     <label for="message_link" :class="LABEL"
       >Lien vers le post de modération <span :class="OPTIONAL">(optionnel)</span></label
     >

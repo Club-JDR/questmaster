@@ -1086,7 +1086,7 @@ components:
     Infraction:
       type: object
       description: A moderation infraction issued against a user
-      required: [id, user, admin, severity, rule_article, cited_article, message_link, reason, created_at]
+      required: [id, user, admin, severity, rule_article, cited_article, message_link, moderation_post_id, todo, reason, created_at]
       properties:
         id:
           type: integer
@@ -1115,7 +1115,19 @@ components:
             - type: "null"
         message_link:
           type: [string, "null"]
-          description: Link to the Discord moderation post
+          description: >-
+            Link to the Discord moderation post: derived from `moderation_post_id` when there is
+            one, else a free link (the old infractions)
+        moderation_post_id:
+          type: [string, "null"]
+          description: >-
+            Its post of the moderation forum (a thread id), where the bot reports the
+            infraction and keeps that message up to date
+        todo:
+          description: The admins' task it came from (null once purged)
+          oneOf:
+            - $ref: "#/components/schemas/TodoRef"
+            - type: "null"
         reason:
           type: string
         created_at:
@@ -1204,6 +1216,45 @@ components:
         sanction: {level: warning, name: Avertissement}
         warnings: 1
 
+    TodoRef:
+      type: object
+      description: An admins' task, as another resource names it
+      required: [id, title]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+      example:
+        id: 41
+        title: "Insulte dans #general"
+    ModerationPost:
+      type: object
+      description: A post of the moderation forum an infraction may be linked to
+      required: [id, name, archived, todo, about_member]
+      properties:
+        id:
+          type: string
+          description: The post's (thread's) Discord id
+        name:
+          type: string
+          description: Its title (the task's title when the forum was not read yet)
+        archived:
+          type: boolean
+        todo:
+          description: The task that opened it, if one did
+          oneOf:
+            - $ref: "#/components/schemas/TodoRef"
+            - type: "null"
+        about_member:
+          type: boolean
+          description: Opened by one of the member's tasks, or naming them in its title
+      example:
+        id: "1320000000000000001"
+        name: "[Modo] Sasha"
+        archived: false
+        todo: {id: 41, title: "Insulte dans #general"}
+        about_member: true
     InfractionWrite:
       type: object
       description: >-
@@ -1233,7 +1284,20 @@ components:
         message_link:
           type: [string, "null"]
           format: uri
-          description: https URL; blank clears it
+          description: https URL; blank clears it. Ignored while the infraction has a post
+        moderation_post_id:
+          type: [string, "null"]
+          pattern: '^\d{1,32}$'
+          description: >-
+            A post of the moderation forum (`/users/{userId}/moderation-posts/`); null unlinks it.
+            On a new infraction from a task, the task's post by default. The bot reports the
+            infraction there, through the outbox. VALIDATION_ERROR on `moderation_post_id` when
+            it is not one of those posts
+        todo_id:
+          type: [integer, "null"]
+          description: >-
+            The admins' task it comes from. VALIDATION_ERROR on `todo_id` when no such task, or
+            it is about someone else
         created_at:
           type: [string, "null"]
           format: date-time
@@ -4525,7 +4589,7 @@ components:
         (once). `links`: where it leads, a QuestMaster path or a full address. `button`: its
         template's button (a link of the same kind), null without one or once it is done.
       required:
-        [id, title, body, source, links, origin_author, button, asked_system, can_reply, asks_gm_role, status, due_on, created_at, created_by, changed_at, assignee, done_at, done_by, steps, log]
+        [id, title, body, source, links, origin_author, button, asked_system, can_reply, asks_gm_role, sanction_url, infractions, status, due_on, created_at, created_by, changed_at, assignee, done_at, done_by, steps, log]
       properties:
         id:
           type: integer
@@ -4573,6 +4637,23 @@ components:
         asks_gm_role:
           type: boolean
           description: Whether `POST /todos/{todoId}/gm-role/` can give its author the GM role
+        sanction_url:
+          type: [string, "null"]
+          description: >-
+            The QuestMaster path of the member's infraction form, this task and its moderation
+            post filled in (`?tache=`); null once done, without a post, or naming nobody
+        infractions:
+          type: array
+          description: The infractions it led to, the oldest first
+          items:
+            type: object
+            required: [id, severity]
+            properties:
+              id:
+                type: integer
+              severity:
+                type: integer
+                enum: [0, 1, 2]
         status:
           type: string
           enum: [unassigned, taken, done]
@@ -4619,6 +4700,8 @@ components:
         asked_system: null
         can_reply: false
         asks_gm_role: false
+        sanction_url: null
+        infractions: []
         status: unassigned
         due_on: "2026-12-21"
         created_at: "2026-12-19T09:00:00+00:00"
@@ -9854,6 +9937,29 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /users/{userId}/moderation-posts/:
+    get:
+      summary: The moderation posts an infraction against a member may be linked to (`moderation.manage`)
+      description: >-
+        The posts opened by the admins' tasks and those of the scheduler's copy of the moderation
+        forum (posts opened by hand included), never read from Discord in the request: the
+        member's tasks' posts first, then the posts naming them, then the others, each group the
+        latest first. Empty without a forum, or before the scheduler first read it.
+      tags: [Moderation]
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      responses:
+        "200":
+          description: The posts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ModerationPost"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /users/{userId}/sanction-plan/:
     get:

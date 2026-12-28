@@ -73,7 +73,12 @@ async function submit(): Promise<void> {
         Utilisateur :
         <RouterLink :to="history" class="link link-hover font-semibold">{{ infraction.data.value.user.name }}</RouterLink>
       </p>
-      <InfractionFields v-model="form" :cited="infraction.data.value.cited_article" :legacy="infraction.data.value.rule_article" />
+      <InfractionFields
+        v-model="form"
+        :cited="infraction.data.value.cited_article"
+        :legacy="infraction.data.value.rule_article"
+        :member-id="infraction.data.value.user.id"
+      />
       <AdminFormFooter :error="error" :busy="busy" :cancel="history" />
     </form>
   </div>

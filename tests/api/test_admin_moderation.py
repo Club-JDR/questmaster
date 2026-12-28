@@ -252,3 +252,77 @@ def test_the_infractions_of_a_deleted_member_stay_readable(admin_api, db_session
         f"/api/v1/users/{gone}/infractions/", json={"reason": "x"}, headers=headers
     )
     assert response.status_code == 404
+
+
+class TestModerationPosts:
+    """An infraction linked to its task and its post (``/users/<id>/moderation-posts/``)."""
+
+    POST = "910000000000000001"
+
+    @pytest.fixture
+    def task(self, db_session):
+        from core.models import Todo
+
+        db_session.query(Todo).delete()
+        member = UserFactory(db_session, name="Loup")
+        todo = Todo(
+            title="Insulte",
+            source="message",
+            origin_author_id=member.id,
+            links=[{"kind": "moderation", "url": f"https://discord.com/channels/1/{self.POST}"}],
+        )
+        db_session.add(todo)
+        db_session.flush()
+        return todo
+
+    def test_the_member_s_posts_are_offered(self, admin_api, task):
+        client, headers = admin_api
+        response = client.get(
+            f"/api/v1/users/{task.origin_author_id}/moderation-posts/", headers=headers
+        )
+        assert response.status_code == 200
+        assert response.get_json() == [
+            {
+                "id": self.POST,
+                "name": "Insulte",
+                "archived": False,
+                "todo": {"id": task.id, "title": "Insulte"},
+                "about_member": True,
+            }
+        ]
+
+    def test_the_list_needs_moderation_manage(self, api_client, player_headers):
+        response = api_client.get(
+            f"/api/v1/users/{TEST_REGULAR_USER_ID}/moderation-posts/", headers=player_headers
+        )
+        assert response.status_code == 403
+
+    def test_an_infraction_from_a_task_and_the_task_showing_it(self, admin_api, task):
+        client, headers = admin_api
+        todo_json = client.get(f"/api/v1/todos/{task.id}/", headers=headers).get_json()
+        assert todo_json["sanction_url"] == (
+            f"/admin/infractions/user/{task.origin_author_id}?tache={task.id}"
+        )
+
+        response = client.post(
+            f"/api/v1/users/{task.origin_author_id}/infractions/",
+            json={"reason": "Propos", "todo_id": task.id, "message_link": None},
+            headers=headers,
+        )
+        assert response.status_code == 201
+        body = response.get_json()
+        assert body["todo"] == {"id": task.id, "title": "Insulte"}
+        assert body["moderation_post_id"] == self.POST
+        assert body["message_link"].endswith(f"/{self.POST}")
+
+        todo_json = client.get(f"/api/v1/todos/{task.id}/", headers=headers).get_json()
+        assert todo_json["infractions"] == [{"id": body["id"], "severity": 1}]
+
+    def test_a_post_id_must_be_digits(self, admin_api, task):
+        client, headers = admin_api
+        response = client.post(
+            f"/api/v1/users/{task.origin_author_id}/infractions/",
+            json={"reason": "Propos", "moderation_post_id": "abc"},
+            headers=headers,
+        )
+        assert response.status_code == 400

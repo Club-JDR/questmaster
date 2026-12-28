@@ -18,7 +18,7 @@ class InfractionRepository(BaseRepository[Infraction]):
         """Return all infractions ordered newest-first, joined to the user."""
         return (
             self.session.query(Infraction)
-            .options(selectinload(Infraction.rule_version))
+            .options(selectinload(Infraction.rule_version), selectinload(Infraction.todo))
             .outerjoin(Infraction.user)
             .order_by(Infraction.created_at.desc())
         )
@@ -93,7 +93,7 @@ class InfractionRepository(BaseRepository[Infraction]):
         """
         return (
             self.session.query(Infraction)
-            .options(selectinload(Infraction.rule_version))
+            .options(selectinload(Infraction.rule_version), selectinload(Infraction.todo))
             .filter(Infraction.user_id == user_id)
             .order_by(Infraction.created_at.desc())
             .all()

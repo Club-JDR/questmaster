@@ -39,6 +39,7 @@ class Todo(db.Model, SerializableMixin):
         channel_id: Discord channel of its message.
         message_id: Discord id of its message (None: not posted, or removed).
         project_id: The admins' project it serves (None: none).
+        infractions: The infractions it led to, the oldest first.
     """
 
     __tablename__ = "todo"
@@ -104,6 +105,10 @@ class Todo(db.Model, SerializableMixin):
         order_by="TodoPicture.id",
         cascade="all, delete-orphan",
         passive_deletes=True,
+    )
+    # The infractions outlive the task (``ON DELETE SET NULL``).
+    infractions = db.relationship(
+        "Infraction", back_populates="todo", order_by="Infraction.created_at", passive_deletes=True
     )
 
     __table_args__ = (db.Index("ix_todo_done_at", "done_at"),)

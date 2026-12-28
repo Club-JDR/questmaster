@@ -301,6 +301,32 @@ class DiscordService:
         """
         return self.bot.list_guild_channels()
 
+    def list_active_threads(self) -> list[dict]:
+        """Return the guild's active threads, forum posts included.
+
+        Returns:
+            The threads, each with its ``parent_id``.
+
+        Raises:
+            DiscordAPIError: If the API request fails.
+        """
+        return self.bot.list_active_threads()
+
+    def list_archived_threads(self, channel_id: str, before: str | None = None) -> dict:
+        """Return a page of a forum's archived posts, latest archived first.
+
+        Args:
+            channel_id: The channel or forum.
+            before: The ``archive_timestamp`` the page ends before (None: the latest).
+
+        Returns:
+            ``threads`` and ``has_more``.
+
+        Raises:
+            DiscordAPIError: If the API request fails.
+        """
+        return self.bot.list_archived_threads(channel_id, before)
+
     def set_channel_permission(
         self, channel_id: str, target_id: str, allow: str, type_: int = 1
     ) -> dict:

@@ -10,7 +10,7 @@ from flask import Blueprint, g, jsonify, request
 from config.constants import DEFAULT_AVATAR, FORMER_MEMBER_NAME, INFRACTION_SEVERITY_LABELS
 from core.models import Infraction
 from core.permissions import MODERATION_MANAGE
-from core.services.moderation import ModerationService
+from core.services.moderation import ModerationPost, ModerationService
 from core.services.user import UserService
 from core.utils.rules_message import article_label, sanction_name
 from core.utils.timezone import to_utc
@@ -69,6 +69,10 @@ def _infraction_dict(infraction: Infraction) -> dict:
         "rule_article": infraction.rule_article,
         "cited_article": _cited_article(infraction),
         "message_link": infraction.message_link,
+        "moderation_post_id": infraction.moderation_post_id,
+        "todo": {"id": infraction.todo.id, "title": infraction.todo.title}
+        if infraction.todo
+        else None,
         "reason": infraction.reason,
         "created_at": infraction.created_at.isoformat(),
     }
@@ -147,6 +151,33 @@ def create_infraction(user_id):
     data = _service_data(load_json_body(infraction_schema))
     infraction = moderation_service.create(user_id, {**data, "admin_id": g.api_user.id})
     return jsonify(_infraction_dict(infraction)), 201
+
+
+def _post_dict(post: ModerationPost) -> dict:
+    """Serialise a post of the moderation forum (the ``ModerationPost`` schema)."""
+    return {
+        "id": post.id,
+        "name": post.name,
+        "archived": post.archived,
+        "todo": {"id": post.todo.id, "title": post.todo.title} if post.todo else None,
+        "about_member": post.about_member,
+    }
+
+
+@moderation_bp.route("/users/<user_id>/moderation-posts/", methods=["GET"])
+@api_permission_required(MODERATION_MANAGE)
+def list_moderation_posts(user_id):
+    """List the posts of the moderation forum an infraction against a member may be linked to.
+
+    Read from the tasks and the scheduler's copy of the forum, never from Discord.
+
+    Args:
+        user_id: Discord user ID of the member.
+
+    Returns:
+        JSON array of posts: the member's tasks' posts, then those naming them, then the others.
+    """
+    return jsonify([_post_dict(post) for post in moderation_service.moderation_posts(user_id)])
 
 
 @moderation_bp.route("/users/<user_id>/sanction-plan/", methods=["GET"])

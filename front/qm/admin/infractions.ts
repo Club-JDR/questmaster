@@ -1,7 +1,8 @@
 /**
  * The moderation log's infractions: severity levels (`INFRACTION_SEVERITY_LABELS`),
  * the article breached and how (a breach of its sanctions table), the sanction the table plans,
- * and the form shared by the create and edit pages.
+ * the post of the moderation forum it is linked to, and the form shared by the create and edit
+ * pages.
  */
 
 import { ApiError, apiGet, type Schemas } from "@shared/api/client";
@@ -10,6 +11,7 @@ import { toParisInput } from "@shared/format";
 export type Infraction = Schemas["Infraction"];
 export type CitedArticle = Schemas["CitedRuleArticle"];
 export type SanctionPlan = Schemas["SanctionPlan"];
+export type ModerationPost = Schemas["ModerationPost"];
 
 /** The rules whose articles an infraction may name, in their order. */
 const RULES_DOCUMENTS = ["general", "gm"] as const;
@@ -84,6 +86,27 @@ export function loadSanctionPlan(userId: string, articleId: number, breachId: st
   return apiGet("/users/{userId}/sanction-plan/", { userId }, { article_id: articleId, breach_id: breachId });
 }
 
+/**
+ * The posts an infraction against a member may be linked to: theirs first.
+ *
+ * @param userId - The member.
+ * @returns The posts.
+ */
+export function loadModerationPosts(userId: string): Promise<ModerationPost[]> {
+  return apiGet("/users/{userId}/moderation-posts/", { userId });
+}
+
+/**
+ * A post as the picker names it: « [Modo] Loup (archivé) · tâche « Insulte » ».
+ *
+ * @param post - The post.
+ * @returns Its name.
+ */
+export function postName(post: ModerationPost): string {
+  const archived = post.archived ? " (archivé)" : "";
+  return post.todo ? `${post.name}${archived} · tâche « ${post.todo.title} »` : `${post.name}${archived}`;
+}
+
 /** Severity → label, in display order (note, reminder, warning). */
 export const SEVERITY_LABELS: Record<number, string> = {
   0: "Note",
@@ -114,6 +137,10 @@ export interface InfractionForm {
   severity: number;
   reason: string;
   messageLink: string;
+  /** Its post of the moderation forum; the link then leads to it. */
+  moderationPostId: string | null;
+  /** The task it comes from. */
+  todoId: number | null;
   /** `datetime-local`, Paris wall clock; blank = now. */
   createdAt: string;
 }
@@ -122,15 +149,18 @@ export interface InfractionForm {
  * The form's values: from an infraction, or blank.
  *
  * @param infraction - The edited infraction, or null.
+ * @param todoId - The task a new infraction comes from (`?tache=`), if any.
  * @returns The form.
  */
-export function toInfractionForm(infraction: Infraction | null): InfractionForm {
+export function toInfractionForm(infraction: Infraction | null, todoId: number | null = null): InfractionForm {
   return {
     ruleArticleId: infraction?.cited_article?.id ?? null,
     ruleBreachId: infraction?.cited_article?.breach?.id ?? null,
     severity: infraction?.severity ?? DEFAULT_SEVERITY,
     reason: infraction?.reason ?? "",
-    messageLink: infraction?.message_link ?? "",
+    messageLink: infraction?.moderation_post_id ? "" : (infraction?.message_link ?? ""),
+    moderationPostId: infraction?.moderation_post_id ?? null,
+    todoId: infraction ? (infraction.todo?.id ?? null) : todoId,
     createdAt: infraction ? toParisInput(infraction.created_at) : "",
   };
 }
@@ -147,7 +177,9 @@ export function infractionBody(form: InfractionForm): Schemas["InfractionWrite"]
     severity: form.severity as Schemas["InfractionWrite"]["severity"],
     rule_article_id: form.ruleArticleId,
     rule_breach_id: form.ruleArticleId === null ? null : form.ruleBreachId,
-    message_link: form.messageLink.trim() || null,
+    message_link: form.moderationPostId ? null : form.messageLink.trim() || null,
+    moderation_post_id: form.moderationPostId,
+    todo_id: form.todoId,
     created_at: form.createdAt || null,
   };
 }
@@ -159,5 +191,7 @@ export const INFRACTION_ERRORS: Record<string, string> = {
   rule_article_id: "Cet article n'est plus dans le règlement en vigueur.",
   rule_breach_id: "Ce manquement n'est plus dans le règlement en vigueur.",
   message_link: "Le lien doit être une adresse https://.",
+  moderation_post_id: "Ce post n'est pas dans le forum de modération : relisez les salons Discord dans les paramètres.",
+  todo_id: "Cette tâche n'existe plus ou concerne quelqu'un d'autre.",
   created_at: "La date est invalide.",
 };

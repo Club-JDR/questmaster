@@ -61,6 +61,7 @@ from core.repositories.base import Pagination
 from core.repositories.discord_task import DiscordTaskRepository
 from core.repositories.list_filters import DiscordTaskFilters
 from core.services.help_discord import SYNC_HELP_FAQ_TASK, sync_help_faq
+from core.services.infraction_discord import SYNC_INFRACTION_POST_TASK, sync_infraction_post
 from core.services.project_discord import (
     ANNOUNCE_PROJECT_OBJECTION_TASK,
     ANNOUNCE_PROJECT_OUTCOME_TASK,
@@ -1027,6 +1028,7 @@ TASK_REGISTRY: dict[str, Callable[..., None]] = {
     ANNOUNCE_PROJECT_OBJECTION_TASK: announce_project_objection,
     ANNOUNCE_PROJECT_OUTCOME_TASK: announce_project_outcome,
     SYNC_RULES_TASK: sync_rules,
+    SYNC_INFRACTION_POST_TASK: sync_infraction_post,
     SETUP_GAME_RESOURCES_TASK: _setup_game_resources,
     FAILED_TASKS_ALERT_TASK: _alert_failed_tasks,
 }

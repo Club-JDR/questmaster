@@ -3,10 +3,11 @@
  * A member's moderation history (`/admin/infractions/user/<id>`,
  * `moderation.manage`), and a new infraction against them, issued by the
  * caller. A Discord id stays a string. Its guided tour has its button only
- * (the page depends on the member).
+ * (the page depends on the member). From a task (`?tache=<id>`, its « Sanctionner »), the new
+ * infraction comes from it, in its moderation post.
  */
 import { computed, ref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 
 import { ApiError, apiGet, apiSend } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
@@ -31,6 +32,7 @@ import { MEMBER_MODERATION_TOUR } from "../../tours";
 import { useUnsavedGuard } from "../../unsaved";
 
 const route = useRoute();
+const router = useRouter();
 const userId = computed(() => String(route.params.id));
 
 const page = useResource(async () => {
@@ -47,7 +49,9 @@ const page = useResource(async () => {
 });
 const title = computed(() => (page.data.value ? `Infractions de ${page.data.value.name}` : "Infractions"));
 
-const form = ref(toInfractionForm(null));
+/** The task the infraction comes from, its « Sanctionner ». */
+const fromTask = computed(() => (/^\d+$/.test(String(route.query.tache ?? "")) ? Number(route.query.tache) : null));
+const form = ref(toInfractionForm(null, fromTask.value));
 const { saved: markSaved } = useUnsavedGuard(() => form.value);
 const { busy, run } = useAction();
 const outcome = ref<ActionStatus | null>(null);
@@ -60,6 +64,7 @@ async function create(): Promise<void> {
       outcome.value = { ok: true, message: "Infraction enregistrée." };
       form.value = toInfractionForm(null);
       markSaved();
+      if (fromTask.value) await router.replace({ query: {} });
       await page.refresh();
     },
     (error) => {
@@ -106,7 +111,7 @@ watch(deletion.status, (status) => {
         <h2 class="card-title text-base">
           <i class="ph ph-plus-circle" aria-hidden="true"></i> Nouvelle infraction
         </h2>
-        <InfractionFields v-model="form" :user-id="userId" />
+        <InfractionFields v-model="form" :user-id="userId" :member-id="userId" />
         <div class="flex justify-end pt-2">
           <button type="submit" data-tour="infraction-save" class="btn btn-primary gap-1" :disabled="busy">
             <i class="ph ph-plus" aria-hidden="true"></i> Enregistrer

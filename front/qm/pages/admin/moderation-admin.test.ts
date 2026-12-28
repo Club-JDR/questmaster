@@ -44,10 +44,18 @@ const INFRACTION = {
   rule_article: "Art. 4",
   cited_article: null as null | Record<string, unknown>,
   message_link: "https://discord.com/channels/1/2/3",
+  moderation_post_id: null as string | null,
+  todo: null as null | { id: number; title: string },
   reason: "Propos déplacés",
   // 20:30 UTC is 21:30 in Paris (winter).
   created_at: "2026-11-20T20:30:00+00:00",
 };
+// The moderation forum's posts offered for Alice: her task's, then another (none by default).
+let POSTS: unknown[] = [];
+const ALICE_POSTS = [
+  { id: "910", name: "[Modo] Alice", archived: false, todo: { id: 5, title: "Insulte" }, about_member: true },
+  { id: "911", name: "[Modo] Bob", archived: true, todo: null, about_member: false },
+];
 // The general rules in force; the GM's never published.
 const RULES = {
   document: "general",
@@ -75,6 +83,7 @@ beforeEach(() => {
     if (path === "/users/{userId}/infractions/") return [INFRACTION];
     if (path === "/infractions/{infractionId}/") return INFRACTION;
     if (path === "/users/search/") return [];
+    if (path === "/users/{userId}/moderation-posts/") return POSTS;
     if (path === "/users/{userId}/sanction-plan/")
       return { occurrence: 2, sanction: { level: "warning", name: "Avertissement" }, warnings: 1 };
     if (path === "/rules/{document}/") {
@@ -86,6 +95,7 @@ beforeEach(() => {
   apiSend.mockResolvedValue(INFRACTION);
 });
 afterEach(() => {
+  POSTS = [];
   vi.clearAllMocks();
   takePendingFlashes();
 });
@@ -145,6 +155,8 @@ describe("a member's history", () => {
       rule_article_id: 12,
       rule_breach_id: null,
       message_link: null,
+      moderation_post_id: null,
+      todo_id: null,
       created_at: "2026-11-01T10:00",
     });
     expect(wrapper.text()).toContain("Infraction enregistrée.");
@@ -166,6 +178,47 @@ describe("a member's history", () => {
     expect(wrapper.find("#rule_breach_id").exists()).toBe(false);
     await wrapper.get("#rule_article_id").setValue("11");
     expect((wrapper.get("#rule_breach_id").element as HTMLSelectElement).selectedIndex).toBe(0);
+  });
+
+  it("comes from a task, in its post; the others offered after the member's", async () => {
+    POSTS = ALICE_POSTS;
+    const { wrapper, router } = await mountAdmin(ROUTES, `/admin/infractions/user/${ALICE.id}?tache=5`);
+    await flushPromises();
+    const picker = wrapper.get("#moderation_post_id");
+    expect((picker.element as HTMLSelectElement).value).toBe("910");
+    expect(picker.findAll("optgroup").map((group) => group.attributes("label"))).toEqual(["Ses posts", "Autres posts du forum"]);
+    expect(picker.text()).toContain("[Modo] Bob (archivé)");
+    expect(wrapper.get("#moderation_post_hint").text()).toContain("Depuis la tâche « Insulte »");
+    expect(wrapper.find("#message_link").exists()).toBe(false);
+
+    await wrapper.get("#reason").setValue("Insulte");
+    await wrapper.get("#new-infraction").trigger("submit");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith(
+      "post",
+      "/users/{userId}/infractions/",
+      { userId: ALICE.id },
+      expect.objectContaining({ moderation_post_id: "910", todo_id: 5, message_link: null }),
+    );
+    expect(router.currentRoute.value.query).toEqual({});
+  });
+
+  it("keeps a free link as a last resort", async () => {
+    POSTS = ALICE_POSTS;
+    const { wrapper } = await mountAdmin(ROUTES, `/admin/infractions/user/${ALICE.id}`);
+    await flushPromises();
+    expect((wrapper.get("#moderation_post_id").element as HTMLSelectElement).value).toBe("");
+    await wrapper.get("#moderation_post_id").setValue("link");
+    await wrapper.get("#message_link").setValue("https://example.org/a");
+    await wrapper.get("#reason").setValue("x");
+    await wrapper.get("#new-infraction").trigger("submit");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith(
+      "post",
+      "/users/{userId}/infractions/",
+      { userId: ALICE.id },
+      expect.objectContaining({ moderation_post_id: null, todo_id: null, message_link: "https://example.org/a" }),
+    );
   });
 
   it("words a refused field", async () => {
@@ -201,6 +254,8 @@ describe("the infraction form", () => {
       rule_article_id: null,
       rule_breach_id: null,
       message_link: "https://discord.com/channels/1/2/3",
+      moderation_post_id: null,
+      todo_id: null,
       created_at: "2026-11-20T21:30",
     });
     expect(router.currentRoute.value.path).toBe(`/admin/infractions/user/${ALICE.id}`);

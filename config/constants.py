@@ -286,6 +286,8 @@ DISCORD_CHANNEL_TYPE_FORUM = 15  # Discord channel type: GUILD_FORUM.
 # once older than this, or within a minute of an admin's « Relire » (its flag lives this long).
 DISCORD_DIRECTORY_MAX_AGE_MINUTES = 60
 DISCORD_DIRECTORY_REFRESH_FLAG_SECONDS = 600
+# Pages of 100 archived posts of the moderation forum the same reading keeps, the latest first.
+MODERATION_POSTS_ARCHIVED_PAGES = 3
 
 # Category name templates, keyed by game type. ``{n}`` is the per-type sequence number.
 CATEGORY_NAME_TEMPLATES = {
