@@ -111,7 +111,7 @@ const STATUS_BADGES: Record<LetterStatus, string> = {
 <template>
   <PageTour :steps="GRATITUDE_LETTERS_TOUR" :ready="!!campaign.data.value && !!letters.data.value" />
   <AdminPageHeader :title="campaign.data.value ? `Lettres : ${campaign.data.value.name}` : 'Lettres de la campagne'" icon="ph-envelope-simple">
-    <RouterLink to="/admin/gratitude/" class="btn btn-ghost btn-sm">Toutes les campagnes</RouterLink>
+    <RouterLink to="/admin/gratitude/" class="btn btn-ghost btn-sm">Revenir aux campagnes</RouterLink>
   </AdminPageHeader>
   <LoadStatus :state="campaign.state.value" :retry="campaign.load" not-found="Campagne introuvable." failed="Impossible de charger la campagne." />
 

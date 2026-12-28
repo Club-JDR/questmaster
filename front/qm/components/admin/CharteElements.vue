@@ -16,7 +16,7 @@ import { HINT, LABEL } from "@shared/forms";
 
 import { OPEN, OUTCOMES } from "../../admin/decisions";
 import { STATUS_BADGES, STATUSES } from "../../admin/projects";
-import { TODO_STATES } from "../../admin/todos";
+import { TODO_DONE } from "../../admin/todos";
 
 const id = useId();
 const unfolded = ref(false);
@@ -31,7 +31,7 @@ const STATUS_TABLE = [
   { what: "Décision", badges: [OPEN, ...Object.values(OUTCOMES)] },
   {
     what: "Tâche",
-    badges: Object.values(TODO_STATES),
+    badges: [TODO_DONE],
   },
   {
     what: "Formule d'adhésion",
@@ -88,6 +88,24 @@ const STATUS_TABLE = [
     <p class="text-sm mb-6">
       Le retour (« Annuler », « Fermer », « Garder », « Rester sur la page », « Passer ») est toujours un bouton fantôme, dans un dialogue comme dans un panneau : il ne concurrence
       pas l'action. Une seule action pleine par dialogue.
+    </p>
+
+    <h3 class="font-bold mb-2">Libellé d'un bouton</h3>
+    <div class="flex flex-wrap gap-2 mb-3">
+      <button type="button" class="btn btn-sm btn-ghost">Commenter</button>
+      <button type="button" class="btn btn-sm btn-ghost">Terminer</button>
+      <button type="button" class="btn btn-sm btn-primary">Prendre</button>
+      <button type="button" class="btn btn-sm btn-ghost">
+        <i class="ph ph-arrow-left" aria-hidden="true"></i> Revenir aux projets
+      </button>
+    </div>
+    <p class="text-sm mb-6">
+      Un bouton ou un lien d'action dit ce qu'il fait, à l'infinitif : « Terminer », pas « Terminé » ni « Je
+      prends » ; « Revenir aux projets », pas « Retour aux projets » ni « Projets ». Un état se dit dans un badge,
+      jamais dans un bouton. Gardent leur nom : ce qui mène à une page ou une rubrique (« Aide », « Statistiques »,
+      « Modèles »), ce qu'on déplie (« Détails et journal »), une création (« Nouveau projet »), les pas d'une suite
+      (« Précédent », « Suivant »), une réponse (« Oui », « Non merci ») et l'acceptation du règlement
+      (« J'accepte le règlement »).
     </p>
 
     <h3 class="font-bold mb-2">États vides</h3>
@@ -246,7 +264,6 @@ const STATUS_TABLE = [
             <div class="flex-1 min-w-0 space-y-1">
               <div class="flex items-center gap-2 flex-wrap">
                 <h4 :id="`${id}-card`" class="font-bold text-lg">Réserver la salle</h4>
-                <span class="badge badge-sm badge-info">Prise</span>
               </div>
               <p class="flex flex-wrap items-center gap-x-2 text-sm text-base-content/70">
                 <span class="flex items-center gap-1.5 text-base-content"><UserAvatar :user="ADA" size="sm" />Ada</span>
@@ -271,7 +288,7 @@ const STATUS_TABLE = [
             <DetailsToggle v-model="unfolded" :controls="`${id}-details`" :count="2" />
             <span class="ml-auto flex gap-2">
               <button type="button" class="btn btn-sm btn-ghost">Commenter</button>
-              <button type="button" class="btn btn-sm btn-primary">Terminé</button>
+              <button type="button" class="btn btn-sm btn-primary">Terminer</button>
             </span>
           </div>
           <p v-if="unfolded" :id="`${id}-details`" class="text-sm text-base-content/70">
@@ -281,7 +298,10 @@ const STATUS_TABLE = [
       </article>
     </figure>
     <ol class="list-decimal ps-5 text-sm space-y-1 mb-6">
-      <li>En-tête : le titre et ses badges, puis les actions fréquentes en icônes ; les rares dans « ⋯ ».</li>
+      <li>
+        En-tête : le titre et ses badges (seulement ce que la carte ne dit pas déjà : qui a pris une tâche se voit à
+        son avatar), puis les actions fréquentes en icônes ; les rares dans « ⋯ ».
+      </li>
       <li>
         Sous le titre, une ligne de contexte en <code>text-sm text-base-content/70</code> : d'abord la personne
         (avatar et nom, « Personne » sinon), puis l'origine et les dates.

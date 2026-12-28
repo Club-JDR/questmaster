@@ -59,6 +59,13 @@ describe("the charte's components", () => {
     expect([...greyLabels, ...localPairs, ...smallHints]).toEqual([]);
   });
 
+  it("word an action as an infinitive, never a state nor « Retour »", () => {
+    const button = /<(button|a|RouterLink)\b(?:[^>"]|"[^"]*")*\bclass="[^"]*\bbtn\b[^"]*"(?:[^>"]|"[^"]*")*>([\s\S]*?)<\/\1>/g;
+    const label = (match: RegExpMatchArray) => match[2]!.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    const wrong = (match: RegExpMatchArray) => /^(\p{L}+ées?|\p{L}+és?|Je \p{L}+|Retour\b.*)$/u.test(label(match));
+    expect(offending(button, wrong)).toEqual([]);
+  });
+
   it("say an empty list through EmptyState", () => {
     expect(offending(/<td\b[^>]*colspan[^>]*class="[^"]*text-center text-base-content\/70[^"]*"/g)).toEqual([]);
   });

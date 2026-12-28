@@ -15,7 +15,7 @@ related:
   - admin-messages-discord
   - admin-adhesions
 ---
-**Accueil** (`/admin/site/home/`) : ses titres et textes ; un champ vidé revient au texte par défaut ; « Aperçu » montre la page sans enregistrer.
+**Accueil** (`/admin/site/home/`) : ses titres et textes ; un champ vidé revient au texte par défaut ; « Voir l'aperçu » montre la page sans enregistrer.
 
 **Pages** : à `/<adresse>/`, avec un niveau de sous-pages, et une place dans le menu du site. **Actualités** : à `/actualites/<adresse>/`, avec un extrait, une image et une date (une date future les programme). Chaque contenu a ses réglages de référencement et un score calculé pendant la saisie. L'aperçu ouvre le brouillon sur le site.
 

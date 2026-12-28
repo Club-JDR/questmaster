@@ -386,7 +386,7 @@ async function changeDate(): Promise<void> {
     <div v-if="refusal" role="alert" class="alert alert-warning max-w-2xl mx-auto text-sm">
       <i class="ph ph-warning" aria-hidden="true"></i>
       <span>{{ refusal.message }}</span>
-      <RouterLink v-if="refusal.back" :to="refusal.back" class="btn btn-sm">Retour à l'annonce</RouterLink>
+      <RouterLink v-if="refusal.back" :to="refusal.back" class="btn btn-sm">Revenir à l'annonce</RouterLink>
     </div>
 
     <div
@@ -467,7 +467,7 @@ async function changeDate(): Promise<void> {
                 :to="gamePath(slug)"
                 class="btn btn-ghost btn-block btn-sm gap-1 mt-1"
               >
-                <i class="ph ph-arrow-left" aria-hidden="true"></i> Retour à l'annonce
+                <i class="ph ph-arrow-left" aria-hidden="true"></i> Revenir à l'annonce
               </RouterLink>
             </template>
           </div>

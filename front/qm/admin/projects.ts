@@ -80,24 +80,17 @@ export const ANSWER_BADGES: Record<ProjectAnswerChoice, string> = {
 
 /** The words of a status, the same as the post's tag. */
 export const STATUSES: Record<ProjectStatus, string> = {
-  idea: "Idée",
   active: "En cours",
   paused: "En attente",
   done: "Terminé",
   dropped: "Abandonné",
 };
 
-/**
- * The statuses an open project can be set to in its form: on hold and back go
- * through « Mettre en attente » and « Reprendre », the end through its buttons.
- */
-export const OPEN_STATUSES: NonNullable<Schemas["ProjectUpdate"]["status"]>[] = ["idea", "active"];
 
 export const isClosed = (project: Project) => project.status === "done" || project.status === "dropped";
 
 /** The badge of a status. */
 export const STATUS_BADGES: Record<ProjectStatus, string> = {
-  idea: "badge-ghost",
   active: "badge-info",
   paused: "badge-warning",
   done: "badge-success",
@@ -142,8 +135,9 @@ export function logText({ action, detail }: ProjectLogEntry, people: Map<string,
       return `a confié le projet à ${people.get(detail ?? "") ?? "un·e admin"}`;
     case "lead_removed":
       return "a retiré la personne qui porte le projet";
+    // From before a project started under way (« Idée » then « En cours »).
     case "status_set":
-      return `a passé le projet en « ${STATUSES[detail as ProjectStatus] ?? detail} »`;
+      return `a passé le projet en « ${detail === "idea" ? "Idée" : (STATUSES[detail as ProjectStatus] ?? detail)} »`;
     case "finished":
       return detail ? `a terminé le projet : « ${detail} »` : "a terminé le projet";
     case "dropped":

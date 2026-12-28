@@ -17,7 +17,7 @@ test.describe("anonymous visitor", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(openGame.name);
     await expect(page).toHaveTitle(`QuestMaster - ${openGame.name}`);
     await expect(page.getByText(gm.name).first()).toBeVisible();
-    await expect(page.getByRole("link", { name: "Connectez-vous pour vous inscrire" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Se connecter pour s'inscrire" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Gérer l'annonce" })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Activité" })).toHaveCount(0);
   });

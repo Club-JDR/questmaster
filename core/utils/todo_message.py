@@ -322,9 +322,9 @@ def _custom_id(action: str, todo: Todo) -> str:
 def _buttons(todo: Todo) -> list[dict]:
     """The open task's buttons: a row of five at most, then its own."""
     actions = [
-        (ACTION_TAKE, "Je prends", DISCORD_BUTTON_STYLE_PRIMARY, todo.assignee_id is None),
-        (ACTION_FINISH, "Terminé", DISCORD_BUTTON_STYLE_SUCCESS, True),
-        (ACTION_STEPS, "Sous-tâches", DISCORD_BUTTON_STYLE_SECONDARY, bool(todo.steps)),
+        (ACTION_TAKE, "Prendre", DISCORD_BUTTON_STYLE_PRIMARY, todo.assignee_id is None),
+        (ACTION_FINISH, "Terminer", DISCORD_BUTTON_STYLE_SUCCESS, True),
+        (ACTION_STEPS, "Cocher les sous-tâches", DISCORD_BUTTON_STYLE_SECONDARY, bool(todo.steps)),
         (ACTION_COMMENT, "Commenter", DISCORD_BUTTON_STYLE_SECONDARY, True),
     ]
     buttons = [

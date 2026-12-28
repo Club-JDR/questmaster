@@ -209,7 +209,7 @@ function showDetails(log: AppLog): void {
                   :aria-label="`Voir les détails du journal ${log.id}`"
                   @click="showDetails(log)"
                 >
-                  <i class="ph ph-arrows-out-simple" aria-hidden="true"></i> Détails
+                  <i class="ph ph-arrows-out-simple" aria-hidden="true"></i> Voir les détails
                 </button>
               </div>
             </td>

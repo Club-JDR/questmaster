@@ -858,11 +858,11 @@ test.describe("the admins' todo", () => {
     expect(posted(state)[0].embeds![0].description).toContain("☑ Réserver la salle");
 
     // Someone who is not an admin gets nothing from the buttons.
-    const refused = await (await interact(component(buttonId(state, "Je prends"), player))).json();
+    const refused = await (await interact(component(buttonId(state, "Prendre"), player))).json();
     expect(refused).toMatchObject({ type: 4, data: { flags: 64 } });
 
     // Taken from Discord, then commented in its form: the page shows both.
-    const taken = await (await interact(component(buttonId(state, "Je prends"), admin, ADMIN))).json();
+    const taken = await (await interact(component(buttonId(state, "Prendre"), admin, ADMIN))).json();
     expect(taken.type).toBe(7);
     const commenting = buttonId(state, "Commenter");
     const modal = await (await interact(component(commenting, admin, ADMIN))).json();
@@ -885,7 +885,7 @@ test.describe("the admins' todo", () => {
     await accessibleInBothThemes(page);
 
     // Finished with a subtask left, once recalled; its message goes.
-    await card.getByRole("button", { name: "Terminé" }).click();
+    await card.getByRole("button", { name: "Terminer" }).click();
     const recall = page.getByRole("dialog", { name: "Il reste des sous-tâches" });
     await expect(recall).toContainText("Imprimer les affiches");
     await accessibleInBothThemes(page);
@@ -1182,7 +1182,7 @@ test.describe("the admins' todo", () => {
     // What I usually answer.
     await page.goto("/admin/todo/");
     await loaded(page);
-    await page.getByRole("button", { name: "Ma réponse" }).click();
+    await page.getByRole("button", { name: "Régler ma réponse" }).click();
     const usual = page.getByRole("dialog", { name: "Ma réponse" });
     await usual.getByLabel("Mon message (facultatif)").fill("Et voilà !");
     await usual.getByLabel(/Lien de mon GIF/).fill("https://exemple.invalid/dragon.gif");
@@ -1192,7 +1192,7 @@ test.describe("the admins' todo", () => {
 
     // Proposed when finishing, changed for this one.
     const card = page.getByRole("article", { name: title });
-    await card.getByRole("button", { name: "Terminé" }).click();
+    await card.getByRole("button", { name: "Terminer" }).click();
     const finish = page.getByRole("dialog", { name: `Terminer et répondre à ${player.name}` });
     await expect(finish.getByLabel("Message (facultatif)")).toHaveValue("Et voilà !");
     await accessibleInBothThemes(page);

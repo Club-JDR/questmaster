@@ -41,7 +41,7 @@ const title = computed(() => {
 <template>
   <AdminPageHeader :title="title" icon="ph-sparkle" />
   <RouterLink to="/admin/special-events/" class="btn btn-ghost btn-sm gap-1 mb-4">
-    <i class="ph ph-arrow-left" aria-hidden="true"></i> Retour aux événements
+    <i class="ph ph-arrow-left" aria-hidden="true"></i> Revenir aux événements
   </RouterLink>
   <LoadStatus :state="page.state.value" :retry="page.load" loading="Chargement des annonces…" not-found="Événement introuvable." failed="Impossible de charger les annonces de l'événement.">
     <!-- The "Annonces" heading, then a game per row (name, slug under it). -->

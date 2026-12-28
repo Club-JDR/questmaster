@@ -125,6 +125,6 @@ describe("ErrorState", () => {
       slots: { actions: `<template #actions="{ size }"><a :class="size" href="/x/">Ailleurs</a></template>` },
     });
     expect(wrapper.get("a").classes()).toContain("btn-sm");
-    expect(wrapper.text()).not.toContain("Retour à l'accueil");
+    expect(wrapper.text()).not.toContain("Revenir à l'accueil");
   });
 });

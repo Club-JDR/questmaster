@@ -649,22 +649,21 @@ PROJECT_ANSWERS = tuple(PROJECT_ANSWER_LABELS)
 # Suggestion are for, Objection against, Sans avis not counted. Its outcome is a decision's.
 PROJECT_FOR = (PROJECT_AGREE, PROJECT_SUGGESTION)
 PROJECT_AGAINST = (PROJECT_OBJECTION,)
-# Where a project stands: the first three are open, the last two closed. « En attente » (paused)
-# is set with its reason by « Mettre en attente », and left by « Reprendre »: no reminder meanwhile.
-PROJECT_IDEA = "idea"
+# Where a project stands: the first two are open, the last two closed. A project starts under
+# way; « En attente » (paused) is set with its reason by « Mettre en attente », and left by
+# « Reprendre »: no reminder meanwhile.
 PROJECT_ACTIVE = "active"
 PROJECT_PAUSED = "paused"
 PROJECT_DONE = "done"
 PROJECT_DROPPED = "dropped"
 PROJECT_STATUS_LABELS = {
-    PROJECT_IDEA: "Idée",
     PROJECT_ACTIVE: "En cours",
     PROJECT_PAUSED: "En attente",
     PROJECT_DONE: "Terminé",
     PROJECT_DROPPED: "Abandonné",
 }
 PROJECT_STATUSES = tuple(PROJECT_STATUS_LABELS)
-PROJECT_OPEN_STATUSES = (PROJECT_IDEA, PROJECT_ACTIVE, PROJECT_PAUSED)
+PROJECT_OPEN_STATUSES = (PROJECT_ACTIVE, PROJECT_PAUSED)
 PROJECT_CLOSED_STATUSES = (PROJECT_DONE, PROJECT_DROPPED)
 PROJECT_MAX_KINDS = DISCORD_FORUM_TAGS_MAX - len(PROJECT_STATUSES)
 # The lists of the admin page.
@@ -692,7 +691,6 @@ PROJECT_LOG_KIND_SET = "kind_set"
 PROJECT_LOG_IDLE_SET = "idle_set"
 PROJECT_LOG_LEAD_SET = "lead_set"
 PROJECT_LOG_LEAD_REMOVED = "lead_removed"
-PROJECT_LOG_STATUS_SET = "status_set"
 PROJECT_LOG_FINISHED = "finished"
 PROJECT_LOG_DROPPED = "dropped"
 PROJECT_LOG_REOPENED = "reopened"
@@ -732,7 +730,6 @@ PROJECT_ACTIONS = (
     PROJECT_LOG_IDLE_SET,
     PROJECT_LOG_LEAD_SET,
     PROJECT_LOG_LEAD_REMOVED,
-    PROJECT_LOG_STATUS_SET,
     PROJECT_LOG_FINISHED,
     PROJECT_LOG_DROPPED,
     PROJECT_LOG_REOPENED,

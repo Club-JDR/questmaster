@@ -248,7 +248,7 @@ def get_project(project_id):
 @api_admin_required
 @not_while_viewing_as
 def update_project(project_id):
-    """Change an open project: title, type, idle period, lead, idea or under way.
+    """Change an open project: title, type, idle period, lead, deadline.
 
     Args:
         project_id: The project.

@@ -60,7 +60,7 @@ onMounted(confirm);
           <p role="alert">HelloAsso ne répond pas pour le moment : votre paiement sera vérifié automatiquement.</p>
           <button type="button" class="btn btn-sm w-fit" @click="confirm">Réessayer</button>
         </template>
-        <RouterLink to="/adherer/" class="link">Retour à l'adhésion</RouterLink>
+        <RouterLink to="/adherer/" class="link">Revenir à l'adhésion</RouterLink>
       </div>
     </div>
   </div>

@@ -250,10 +250,10 @@ async function submit(): Promise<void> {
   <AdminPageHeader :title="title" :icon="isPost ? 'ph-newspaper' : 'ph-file-text'" />
   <div data-tour="site-content-links" class="flex flex-wrap gap-2 mb-4">
     <RouterLink :to="list" class="btn btn-ghost btn-sm gap-1">
-      <i class="ph ph-arrow-left" aria-hidden="true"></i> {{ isPost ? "Toutes les actualités" : "Toutes les pages" }}
+      <i class="ph ph-arrow-left" aria-hidden="true"></i> {{ isPost ? "Revenir aux actualités" : "Revenir aux pages" }}
     </RouterLink>
     <a v-if="content?.preview_url" :href="content.preview_url" target="_blank" rel="noopener" class="btn btn-sm gap-1">
-      <i class="ph ph-eye" aria-hidden="true"></i> Aperçu sur le site
+      <i class="ph ph-eye" aria-hidden="true"></i> Voir l'aperçu sur le site
       <span class="sr-only">(nouvel onglet, lien valable une heure)</span>
     </a>
     <a v-if="content?.public_url" :href="content.public_url" target="_blank" rel="noopener" class="btn btn-sm gap-1">

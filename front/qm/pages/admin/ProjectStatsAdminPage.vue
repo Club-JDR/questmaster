@@ -48,7 +48,7 @@ function pick(event: Event): void {
 <template>
   <AdminPageHeader title="Statistiques des projets" icon="ph-chart-bar">
     <RouterLink to="/admin/projets/" class="btn btn-sm gap-1">
-      <i class="ph ph-arrow-left" aria-hidden="true"></i> Projets
+      <i class="ph ph-arrow-left" aria-hidden="true"></i> Revenir aux projets
     </RouterLink>
   </AdminPageHeader>
   <LoadStatus

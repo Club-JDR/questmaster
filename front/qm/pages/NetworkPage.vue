@@ -264,7 +264,7 @@ const sizeOf = (games: number) => `${Math.round(radius(games) * 2)}px`;
   <p class="text-center text-sm text-base-content/70 mb-4 max-w-2xl mx-auto">
     Qui a joué avec qui, depuis le début : un disque par membre, plus gros avec ses annonces, un trait par
     partie partagée, plus épais avec leur nombre.
-    <RouterLink to="/stats/" class="link">Retour aux statistiques</RouterLink>
+    <RouterLink to="/stats/" class="link">Revenir aux statistiques</RouterLink>
   </p>
 
   <StaleToast :stale="network.stale.value" />

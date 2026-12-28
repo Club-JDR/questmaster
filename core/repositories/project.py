@@ -10,7 +10,6 @@ from config.constants import (
     PROJECT_ACTIVE,
     PROJECT_CLOSED_STATUSES,
     PROJECT_DROPPED,
-    PROJECT_IDEA,
     PROJECT_OPEN_STATUSES,
     PROJECT_PAUSED,
     PROJECT_REQUEST_VALIDATION,
@@ -32,8 +31,8 @@ from core.models import (
 )
 from core.repositories.base import BaseRepository, Pagination, paginate_query
 
-#: Open projects first those under way, then the ideas, then those on hold.
-_STATUS_ORDER = {PROJECT_ACTIVE: 0, PROJECT_IDEA: 1, PROJECT_PAUSED: 2}
+#: Open projects first those under way, then those on hold.
+_STATUS_ORDER = {PROJECT_ACTIVE: 0, PROJECT_PAUSED: 1}
 
 
 @dataclass(frozen=True)

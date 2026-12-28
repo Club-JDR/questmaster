@@ -286,13 +286,12 @@ describe("the admins' projects", () => {
     expect(creation.get('[role="alert"]').text()).toBe("Ce post est déjà suivi par un projet.");
   });
 
-  it("changes the status of an open project", async () => {
+  it("changes an open project, never its status", async () => {
     const wrapper = await mountPage();
     await click(wrapper.get('[data-project="4"]'), "Modifier");
     const edition = dialog(wrapper, "Modifier le projet");
     expect(edition.get<HTMLInputElement>('input[type="date"]').element.value).toBe("2027-04-12");
-    expect(edition.findAll("select")[1]!.findAll("option").map((o) => o.text())).toEqual(["Idée", "En cours"]);
-    await edition.findAll("select")[1]!.setValue("idea");
+    expect(edition.findAll("select")).toHaveLength(2); // the type and the person in charge
     await edition.get("form").trigger("submit");
     await flushPromises();
 
@@ -302,25 +301,12 @@ describe("the admins' projects", () => {
       lead_id: BOB.id,
       due_on: "2027-04-12",
       idle_days: 21,
-      status: "idea",
     });
-  });
-
-  it("leaves the status of a project on hold to « Reprendre »", async () => {
-    serve([{ ...PROJECT, status: "paused", waiting_for: "Budget" }]);
-    const wrapper = await mountPage();
-    await click(wrapper.get('[data-project="4"]'), "Modifier");
-    const edition = dialog(wrapper, "Modifier le projet");
-    expect(edition.findAll("select")).toHaveLength(2); // the type and the person in charge
-    await edition.get("form").trigger("submit");
-    await flushPromises();
-
-    expect(apiSend.mock.calls.at(-1)![3]).not.toHaveProperty("status");
   });
 
   it("follows a project", async () => {
     const wrapper = await mountPage();
-    await click(wrapper.get('[data-project="4"]'), "Ça m'intéresse");
+    await click(wrapper.get('[data-project="4"]'), "Suivre");
     expect(apiSend).toHaveBeenCalledWith("put", "/projects/{projectId}/interest/", { projectId: 4 }, { interested: true });
     expect(wrapper.text()).toContain("Vous suivez « Convention ».");
   });

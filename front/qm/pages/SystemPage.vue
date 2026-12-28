@@ -135,7 +135,7 @@ const searchLabel = computed(() => {
           <i class="ph-bold ph-dice-five" aria-hidden="true"></i> Voir les systèmes
         </RouterLink>
         <RouterLink to="/" class="btn btn-ghost">
-          <i class="ph-bold ph-house" aria-hidden="true"></i> Retour à l'accueil
+          <i class="ph-bold ph-house" aria-hidden="true"></i> Revenir à l'accueil
         </RouterLink>
       </template>
     </LoadStatus>

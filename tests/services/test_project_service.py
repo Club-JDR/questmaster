@@ -140,11 +140,11 @@ class TestCreate:
         project = service.create(_draft(event, opening="Un samedi, 8 tables.", lead_id=ada), ada)
         service.outbox.drain()
 
-        assert (project.status, project.lead_id, project.idle_days) == ("idea", ada, 21)
+        assert (project.status, project.lead_id, project.idle_days) == ("active", ada, 21)
         assert _actions(project) == ["created"]
         post = forum.posts[project.post_id]
         assert post["name"] == "Convention"
-        assert forum.tag_names(project.post_id) == ["Événement", "Idée"]
+        assert forum.tag_names(project.post_id) == ["Événement", "En cours"]
         assert f"Proposé par <@{ada}>" in post["message"]["content"]
         assert "Un samedi, 8 tables." in post["message"]["content"]
         assert post["message"]["allowed_mentions"] == {"parse": []}
@@ -161,7 +161,7 @@ class TestCreate:
         assert (project.post_id, project.opening) == (POST, None)
         assert _actions(project) == ["imported"]
         assert forum.posts[POST]["name"] == "Convention"
-        assert forum.tag_names(POST) == ["Événement", "Idée"]
+        assert forum.tag_names(POST) == ["Événement", "En cours"]
 
     def test_a_post_already_a_project_is_refused(self, service, forum, event, ada):
         known = service.create(_draft(event, post=POST), ada)
@@ -227,7 +227,6 @@ class TestUpdate:
             "kind_id": tool.id,
             "idle_days": 14,
             "lead_id": bob,
-            "status": "active",
         }
         project = service.update(project.id, ada, changes)
         service.outbox.drain()
@@ -237,14 +236,12 @@ class TestUpdate:
             "kind_set",
             "idle_set",
             "lead_set",
-            "status_set",
         ]
         assert [entry.detail for entry in project.logs[1:]] == [
             "Convention 2027",
             "Outil",
             "14",
             bob,
-            "active",
         ]
         assert forum.posts[project.post_id]["name"] == "Convention 2027"
         assert forum.tag_names(project.post_id) == ["Outil", "En cours"]
@@ -305,8 +302,6 @@ class TestUpdate:
     @pytest.mark.parametrize(
         ("changes", "field"),
         [
-            ({"status": "done"}, "status"),
-            ({"status": "paused"}, "status"),
             ({"idle_days": None}, "idle_days"),
         ],
     )
@@ -317,17 +312,6 @@ class TestUpdate:
             service.update(project.id, ada, changes)
 
         assert error.value.field == field
-
-    def test_on_hold_its_status_changes_by_resuming(self, service, progress, event, ada):
-        project = service.create(_draft(event), ada)
-        progress.put_on_hold(project.id, ada, "Budget")
-
-        with pytest.raises(ProjectStateError) as error:
-            service.update(project.id, ada, {"status": "active"})
-        project = service.update(project.id, ada, {"status": "paused", "title": "Convention 27"})
-
-        assert error.value.code == "PROJECT_ON_HOLD"
-        assert (project.status, project.title) == ("paused", "Convention 27")
 
     def test_an_ended_project_does_not_change(self, service, event, ada):
         project = service.create(_draft(event), ada)
@@ -468,11 +452,11 @@ class TestPost:
         service.create(_draft(event), ada)
         service.outbox.drain()
 
-        assert [tag["name"] for tag in forum.tags] == ["Urgent", "Événement", "Idée"]
+        assert [tag["name"] for tag in forum.tags] == ["Urgent", "Événement", "En cours"]
         assert forum.tags[0] == {"id": "920000000000000099", "name": "Urgent", "moderated": True}
 
     def test_an_existing_tag_is_used_whatever_its_case(self, service, forum, event, ada):
-        forum.tags = [{"id": "920000000000000098", "name": "idée"}]
+        forum.tags = [{"id": "920000000000000098", "name": "en cours"}]
 
         project = service.create(_draft(event), ada)
         service.outbox.drain()
@@ -528,7 +512,7 @@ class TestKinds:
         assert error.value.code == "PROJECT_KIND_USED"
 
     def test_no_more_types_than_the_forum_takes_tags(self, service, db_session):
-        db_session.add_all(ProjectKind(name=f"Type {n}") for n in range(15))
+        db_session.add_all(ProjectKind(name=f"Type {n}") for n in range(16))
         db_session.flush()
 
         with pytest.raises(ProjectStateError) as error:
@@ -536,15 +520,13 @@ class TestKinds:
 
         assert (error.value.code, error.value.details) == (
             "PROJECT_TOO_MANY_KINDS",
-            {"limit": 15},
+            {"limit": 16},
         )
 
 
 class TestLists:
     def test_views_and_counts(self, service, event, tool, ada, bob):
-        idea = service.create(_draft(event, title="Idée"), ada)
-        active = service.create(_draft(tool, title="En cours", lead_id=bob), ada)
-        service.update(active.id, ada, {"status": "active"})
+        service.create(_draft(tool, title="En cours", lead_id=bob), ada)
         paused = service.create(_draft(event, title="En attente"), ada)
         ProjectProgressService(outbox=service.outbox).put_on_hold(paused.id, ada, "Budget")
         service.set_interest(paused.id, bob, True)
@@ -555,22 +537,19 @@ class TestLists:
             page = service.list_paginated(ProjectFilters(**filters), 1, 20)
             return [project.title for project in page.items]
 
-        assert titles() == ["En cours", "Idée", "En attente"]
+        assert titles() == ["En cours", "En attente"]
         assert titles(view="mine", user_id=bob) == ["En cours", "En attente"]
         assert titles(view="waiting") == ["En attente"]
         assert titles(view="closed") == ["Fini"]
         assert titles(kind_id=tool.id) == ["En cours"]
         assert titles(search="bob") == ["En cours", "En attente"]
         assert service.counts(bob) == {
-            "open": 3,
+            "open": 2,
             "mine": 2,
             "to_answer": 0,
             "waiting": 1,
             "closed": 1,
         }
-        assert idea.id in [
-            project.id for project in service.list_paginated(ProjectFilters(), 1, 20).items
-        ]
 
     def test_open_ones_by_their_deadline(self, service, event, ada):
         service.create(_draft(event, title="Sans date"), ada)

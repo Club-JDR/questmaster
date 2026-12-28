@@ -16574,7 +16574,7 @@ export interface components {
             name: string;
         };
         /**
-         * @description A line of a project's log. `user`: null for a deleted account. `detail`: the new title (`edited`), type (`kind_set`), idle period in days (`idle_set`), person in charge's Discord id (`lead_set`) or status (`status_set`); the summary (`finished`) or the reason (`dropped`); what it waits for (`on_hold`), the message on resuming it (`resumed`, null without one), the news shared (`informed`); the new deadline (`due_set`; `due_removed`: null), the deadline recalled (`reminded_soon`, `reminded_late`), a milestone's title (`milestone_*`, from before its steps became tasks of the todo), the idle period (`reminded_idle`), a request's kind and day (`validation_asked`: `consultation 2027-01-15`), its day (`reminded_validation`), the answer given (`validation_answered`), the conclusion (`validation_closed`, `validation_concluded`), a validation's outcome (`validation_counted`, `user` null when it closed itself), a task made for it in the todo (`task_added`, its title), finished (`task_done`, its title) or past its day (`task_late`, its title). The `reminded_*` and `task_late` lines are QuestMaster's (`user` null).
+         * @description A line of a project's log. `user`: null for a deleted account. `detail`: the new title (`edited`), type (`kind_set`), idle period in days (`idle_set`), person in charge's Discord id (`lead_set`), status (`status_set`, from before a project started under way); the summary (`finished`) or the reason (`dropped`); what it waits for (`on_hold`), the message on resuming it (`resumed`, null without one), the news shared (`informed`); the new deadline (`due_set`; `due_removed`: null), the deadline recalled (`reminded_soon`, `reminded_late`), a milestone's title (`milestone_*`, from before its steps became tasks of the todo), the idle period (`reminded_idle`), a request's kind and day (`validation_asked`: `consultation 2027-01-15`), its day (`reminded_validation`), the answer given (`validation_answered`), the conclusion (`validation_closed`, `validation_concluded`), a validation's outcome (`validation_counted`, `user` null when it closed itself), a task made for it in the todo (`task_added`, its title), finished (`task_done`, its title) or past its day (`task_late`, its title). The `reminded_*` and `task_late` lines are QuestMaster's (`user` null).
          * @example {
          *       "id": 12,
          *       "user": {
@@ -16637,7 +16637,7 @@ export interface components {
             title: string;
             kind: components["schemas"]["ProjectKind"];
             /** @enum {string} */
-            status: "idea" | "active" | "paused" | "done" | "dropped";
+            status: "active" | "paused" | "done" | "dropped";
             lead: components["schemas"]["PublicUser"] | null;
             interested: components["schemas"]["PublicUser"][];
             /** Format: date */
@@ -16869,9 +16869,9 @@ export interface components {
             post?: string | null;
         };
         /**
-         * @description What to change of an open project; a field left out stays as it is. A new `due_on` is recalled again (null removes it). `status`: an idea or under way, refused while it is on hold (409 `PROJECT_ON_HOLD`: `resume` it); `hold` puts it on hold, `finish` or `drop` end it.
+         * @description What to change of an open project; a field left out stays as it is. A new `due_on` is recalled again (null removes it). Its status changes by its own actions: `hold` and `resume`, `finish` or `drop`.
          * @example {
-         *       "status": "active"
+         *       "title": "Convention 2027"
          *     }
          */
         ProjectUpdate: {
@@ -16881,11 +16881,6 @@ export interface components {
             lead_id?: string | null;
             /** Format: date */
             due_on?: string | null;
-            /**
-             * @description `paused` only as it already is
-             * @enum {string}
-             */
-            status?: "idea" | "active" | "paused";
         };
         /**
          * @example {

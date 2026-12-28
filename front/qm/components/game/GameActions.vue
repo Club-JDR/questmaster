@@ -110,7 +110,7 @@ function fold(): void {
   <div class="space-y-2 sticky top-24">
     <template v-if="showSignup">
       <a v-if="!loggedIn" :href="loginUrl(route.fullPath)" class="btn btn-success btn-block gap-2" data-tour="game-signup">
-        <i class="ph ph-sign-in" aria-hidden="true"></i> Connectez-vous pour vous inscrire
+        <i class="ph ph-sign-in" aria-hidden="true"></i> Se connecter pour s'inscrire
       </a>
       <template v-else>
         <button

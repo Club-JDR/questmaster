@@ -30,7 +30,6 @@ from config.constants import (
     PROJECT_ACTIVE,
     PROJECT_DONE,
     PROJECT_DROPPED,
-    PROJECT_IDEA,
     PROJECT_IDLE_DAYS_MAX,
     PROJECT_KIND_MAX_LENGTH,
     PROJECT_LOG_CREATED,
@@ -46,14 +45,12 @@ from config.constants import (
     PROJECT_LOG_LEAD_REMOVED,
     PROJECT_LOG_LEAD_SET,
     PROJECT_LOG_REOPENED,
-    PROJECT_LOG_STATUS_SET,
     PROJECT_LOG_TASK_ADDED,
     PROJECT_LOG_TASK_DONE,
     PROJECT_LOG_UNINTERESTED,
     PROJECT_MAX_KINDS,
     PROJECT_NOTE_MAX_LENGTH,
     PROJECT_OPENING_MAX_LENGTH,
-    PROJECT_PAUSED,
     PROJECT_TITLE_MAX_LENGTH,
 )
 from core.exceptions import NotFoundError, ProjectStateError, ValidationError
@@ -98,7 +95,7 @@ def open_validation(project: Project) -> ProjectValidation | None:
 
 
 #: What ``update`` may change, and that the post then shows.
-_SHOWN_ON_POST = ("title", "kind_id", "status")
+_SHOWN_ON_POST = ("title", "kind_id")
 
 
 @dataclass(frozen=True)
@@ -304,7 +301,7 @@ class ProjectService:
             actor_id: The admin starting it.
 
         Returns:
-            The project, an idea.
+            The project, under way.
 
         Raises:
             ValidationError: A missing title or type, a text too long, an idle period out of
@@ -345,19 +342,18 @@ class ProjectService:
             project_id: The project.
             actor_id: The admin.
             changes: Any of ``title``, ``kind_id``, ``lead_id`` (None removes it),
-                ``idle_days``, ``due_on`` (None removes it), ``status`` (an idea or under way:
-                ending is ``finish``/``drop``).
+                ``idle_days``, ``due_on`` (None removes it). Its status changes by its own
+                actions: ``finish``/``drop``, and ``ProjectProgressService``'s on hold and back.
 
         Returns:
             The project.
 
         Raises:
             NotFoundError: If it, or the type, does not exist.
-            ProjectStateError: ``PROJECT_CLOSED``, ``PROJECT_ON_HOLD`` (its status changed
-                while it is on hold), or ``PROJECT_DEADLINE_BEFORE_TASK`` (an open task is due
+            ProjectStateError: ``PROJECT_CLOSED``, or ``PROJECT_DEADLINE_BEFORE_TASK`` (an open task is due
                 after the new deadline: ``details.due_on`` and ``details.title``).
             ValidationError: A missing or too long title, an idle period out of range, a lead
-                who is no admin, or a status neither an idea nor under way (``details.field``).
+                who is no admin (``details.field``).
         """
         project = self._open(project_id)
         for field, apply in (
@@ -366,7 +362,6 @@ class ProjectService:
             ("idle_days", self._set_idle),
             ("lead_id", self._set_lead),
             ("due_on", self._set_due),
-            ("status", self._set_status),
         ):
             if field in changes:
                 apply(project, actor_id, changes[field])
@@ -586,19 +581,6 @@ class ProjectService:
             log_change(project, actor_id, PROJECT_LOG_DUE_SET, value.isoformat())
         else:
             log_change(project, actor_id, PROJECT_LOG_DUE_REMOVED)
-
-    @staticmethod
-    def _set_status(project: Project, actor_id: str, value: str | None) -> None:
-        """An idea or under way; on hold and back, with their words, go through their own
-        buttons, and ending through ``finish``/``drop``."""
-        if value == project.status:
-            return
-        if value not in (PROJECT_IDEA, PROJECT_ACTIVE):
-            raise ValidationError("Not a status set here.", field="status")
-        if project.status == PROJECT_PAUSED:
-            raise ProjectStateError("Resume this project first.", code="PROJECT_ON_HOLD")
-        project.status = value
-        log_change(project, actor_id, PROJECT_LOG_STATUS_SET, value)
 
     # -- Helpers --------------------------------------------------------------
 
