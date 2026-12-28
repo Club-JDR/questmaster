@@ -44,6 +44,7 @@ from core.exceptions import DiscordAPIError, NotFoundError, ValidationError
 from core.extensions import cache, db
 from core.models import (
     Decision,
+    DecisionEdit,
     DiscordTask,
     Game,
     GratitudeCampaign,
@@ -78,7 +79,7 @@ from core.services.project_discord import (
     sync_project_validation,
 )
 from core.services.rules_discord import SYNC_RULES_TASK, sync_rules
-from core.utils.decision_message import decision_message, result_message
+from core.utils.decision_message import decision_message, edit_message, result_message
 from core.utils.discord_components import build_resume_button_rows
 from core.utils.game_embeds import (
     EmbedDetails,
@@ -868,6 +869,8 @@ def _open_moderation_post(discord: DiscordService, payload: dict) -> None:
 SYNC_DECISION_TASK = "sync_decision_message"
 #: Answers that message with the result.
 ANNOUNCE_DECISION_TASK = "announce_decision"
+#: Answers it with an edit that cleared its votes or changed its outcome.
+ANNOUNCE_DECISION_EDIT_TASK = "announce_decision_edit"
 
 
 def _post_decision(discord: DiscordService, decision: Decision) -> None:
@@ -908,18 +911,14 @@ def _sync_decision_message(discord: DiscordService, payload: dict) -> None:
     _post_decision(discord, decision)
 
 
-def _announce_decision(discord: DiscordService, payload: dict) -> None:
-    """Answer a closed decision's message with its result; posted alone if it was deleted."""
+def _reply_to_decision(discord: DiscordService, decision: Decision, message: dict) -> None:
+    """Answer a decision's message; posted alone if it was deleted."""
     from core.services.setting import SettingsService
 
-    decision = db.session.get(Decision, payload["decision_id"])
-    if decision is None or decision.outcome is None:
-        return
     channel_id = decision.channel_id or SettingsService().get("DECISIONS_CHANNEL_ID")
     if not channel_id:
-        logger.warning(f"No decisions' channel; result of decision {decision.id} not posted")
+        logger.warning(f"No decisions' channel; answer to decision {decision.id} not posted")
         return
-    message = {"allowed_mentions": {"parse": []}, **result_message(decision)}
     if decision.message_id:
         try:
             discord.create_message(channel_id, reply_to=decision.message_id, **message)
@@ -929,6 +928,34 @@ def _announce_decision(discord: DiscordService, payload: dict) -> None:
                 raise
             logger.info(f"Message of decision {decision.id} can't be answered: {e}")
     discord.create_message(channel_id, **message)
+
+
+def _announce_decision(discord: DiscordService, payload: dict) -> None:
+    """Answer a closed decision's message with its result."""
+    decision = db.session.get(Decision, payload["decision_id"])
+    if decision is None or decision.outcome is None:
+        return
+    _reply_to_decision(
+        discord, decision, {"allowed_mentions": {"parse": []}, **result_message(decision)}
+    )
+
+
+def _announce_decision_edit(discord: DiscordService, payload: dict) -> None:
+    """Answer a decision's message with an edit: votes cleared (the admins mentioned), or a
+    changed outcome."""
+    from core.services.setting import SettingsService
+
+    edit = db.session.get(DecisionEdit, payload["edit_id"])
+    decision = db.session.get(Decision, edit.decision_id) if edit else None
+    if decision is None:
+        return
+    role_id = SettingsService().get("DISCORD_ADMIN_ROLE_ID") if edit.reset_votes else None
+    message = {
+        "content": f"<@&{role_id}> Une décision a changé : votez à nouveau." if role_id else None,
+        "allowed_mentions": {"parse": [], "roles": [role_id] if role_id else []},
+        **edit_message(decision, edit),
+    }
+    _reply_to_decision(discord, decision, message)
 
 
 #: Announces an article of the public site.
@@ -979,6 +1006,7 @@ TASK_REGISTRY: dict[str, Callable[..., None]] = {
     OPEN_MODERATION_POST_TASK: _open_moderation_post,
     SYNC_DECISION_TASK: _sync_decision_message,
     ANNOUNCE_DECISION_TASK: _announce_decision,
+    ANNOUNCE_DECISION_EDIT_TASK: _announce_decision_edit,
     ANNOUNCE_POST_TASK: _announce_post,
     SYNC_HELP_FAQ_TASK: sync_help_faq,
     SYNC_PROJECT_POST_TASK: sync_project_post,

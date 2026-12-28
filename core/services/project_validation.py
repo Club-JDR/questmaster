@@ -8,8 +8,8 @@ objection means « let's talk about it in the post »: it needs its reason, whic
 there. The project's lead (any admin when it has none) closes a consultation by writing its
 conclusion, which the bot writes in the post.
 
-A validation is counted with the admins' decisions' rules (``count_outcome``), the majority and
-the early close of Paramètres › Votes des admins frozen when it is asked: D'accord and Suggestion
+A validation is counted with the admins' decisions' rules (``count_outcome``), the majority, the
+minimum and the early close of Paramètres › Votes des admins frozen when it is asked: D'accord and Suggestion
 are for, Objection against, Sans avis not counted. It closes itself once its day has passed
 (``close_due``, a job), or as soon as every admin QuestMaster saw has answered if so asked; its
 lead may also close it before. Its conclusion is optional, and may be written once it closed.
@@ -22,6 +22,7 @@ from datetime import date
 
 from config.constants import (
     DECISION_ADOPTED,
+    DECISION_MIN_VOTES,
     DECISION_TWO_THIRDS,
     PROJECT_AGAINST,
     PROJECT_ANSWERS,
@@ -153,6 +154,7 @@ class ProjectValidationService(ProjectService):
         if draft.kind == PROJECT_REQUEST_VALIDATION:
             settings = SettingsService()
             validation.majority = settings.get_decision_majority()
+            validation.min_votes = settings.get_decision_min_votes()
             validation.closes_early = settings.is_decision_closed_early()
         project.validations.append(validation)
         detail = f"{draft.kind} {due_on.isoformat()}"
@@ -318,7 +320,8 @@ class ProjectValidationService(ProjectService):
         pour = sum(choice in PROJECT_FOR for choice in choices)
         against = sum(choice in PROJECT_AGAINST for choice in choices)
         majority = validation.majority or DECISION_TWO_THIRDS
-        validation.outcome = count_outcome(pour, against, majority)
+        min_votes = validation.min_votes or DECISION_MIN_VOTES
+        validation.outcome = count_outcome(pour, against, majority, min_votes)
         validation.closed_at, validation.closed_by_id = now_utc(), actor_id
         validation.conclusion = conclusion
         log_change(

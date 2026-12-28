@@ -181,6 +181,19 @@ class UserRepository(BaseRepository[User]):
             return []
         return self.session.query(User).filter(User.id.in_(ids)).all()
 
+    def existing_ids(self, ids: list[str]) -> set[str]:
+        """Which of some ids are accounts, without loading them.
+
+        Args:
+            ids: User ids.
+
+        Returns:
+            Those that exist.
+        """
+        if not ids:
+            return set()
+        return {row.id for row in self.session.query(User.id).filter(User.id.in_(ids))}
+
     def find_gms_by_name(self, term: str, limit: int) -> list[User]:
         """The members who ran a published game, whose stored name contains a term.
 

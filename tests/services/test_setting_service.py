@@ -111,6 +111,17 @@ class TestSettingsService:
             service.update(operational={"decision_majority": "half"})
         assert error.value.field == "decision_majority"
 
+    def test_the_minimum_of_votes_of_the_admins_votes(self, db_session):
+        service = SettingsService()
+        assert service.get_decision_min_votes() == 3
+        service.update(operational={"decision_min_votes": 1})
+        assert service.get_decision_min_votes() == 1
+        for wrong in (0, 21, "trois"):
+            with pytest.raises(ValidationError) as error:
+                service.update(operational={"decision_min_votes": wrong})
+            assert error.value.field == "decision_min_votes"
+        assert service.get_decision_min_votes() == 1
+
     def test_the_hour_of_the_projects_reminders(self, db_session):
         service = SettingsService()
         assert service.get_project_reminder_hour() == 10

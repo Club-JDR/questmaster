@@ -196,6 +196,8 @@ class ProjectValidation(db.Model, SerializableMixin):
         closed_by_id: Who closed it.
         conclusion: What its closer concluded (optional for a validation).
         majority: A validation's majority, one of ``DECISION_MAJORITIES`` (None otherwise).
+        min_votes: A validation's votes for or against under which it decides nothing (None
+            otherwise).
         closes_early: Whether a validation closes once every admin answered.
         outcome: A closed validation's ``DECISION_ADOPTED``, ``DECISION_REJECTED`` or
             ``DECISION_NO_QUORUM`` (None otherwise).
@@ -232,6 +234,7 @@ class ProjectValidation(db.Model, SerializableMixin):
     message_id = db.Column(db.String(), nullable=True)
     reminded = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
     majority = db.Column(db.String(16), nullable=True)
+    min_votes = db.Column(db.Integer, nullable=True)
     closes_early = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
     outcome = db.Column(db.String(16), nullable=True)
 

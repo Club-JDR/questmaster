@@ -1,53 +1,110 @@
 <script setup lang="ts">
 /**
  * The admins' decisions (`/admin/decisions/`, admins only), the latest first:
- * what was asked, who voted what, the outcome. Read-only: they are asked and
- * voted on Discord (`/decision`).
+ * what was asked, who voted what, the outcome, the edits. A decision is asked
+ * here or on Discord (`/decision`) and voted on Discord; any admin edits an
+ * open one's text and end, or corrects a closed one's votes, saying why.
  */
-import { watch } from "vue";
+import { ref, watch } from "vue";
 
-import { apiGet, type Schemas } from "@shared/api/client";
+import { apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
+import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 import { formatDate, formatTime } from "@shared/format";
 
-import { MAJORITY_LABELS } from "../../admin/decisions";
-import { ADMIN_PAGE_SIZE, useListQuery } from "../../admin/lists";
+import {
+  CHOICES,
+  type Choice,
+  type Decision,
+  type DecisionChange,
+  decisionError,
+  FORMER,
+  MAJORITY_LABELS,
+  OUTCOMES,
+  votesWords,
+} from "../../admin/decisions";
+import { ADMIN_PAGE_SIZE, type ActionStatus, useListQuery } from "../../admin/lists";
+import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminPager from "../../components/admin/AdminPager.vue";
+import DecisionAskDialog from "../../components/admin/DecisionAskDialog.vue";
+import DecisionEditDialog from "../../components/admin/DecisionEditDialog.vue";
+import DecisionHistory from "../../components/admin/DecisionHistory.vue";
 
-type Decision = Schemas["Decision"];
-type Vote = Decision["votes"][number];
-
-const OUTCOMES: Record<NonNullable<Decision["outcome"]>, { label: string; badge: string }> = {
-  adopted: { label: "Actée", badge: "badge-success" },
-  rejected: { label: "Rejetée", badge: "badge-error" },
-  no_quorum: { label: "Sans suite", badge: "badge-warning" },
-  cancelled: { label: "Annulée", badge: "badge-ghost" },
-};
 const OPEN = { label: "En cours", badge: "badge-info" };
-const CHOICES: { value: Vote["choice"]; label: string }[] = [
-  { value: "for", label: "Pour" },
-  { value: "against", label: "Contre" },
-  { value: "abstain", label: "NSPP" },
-];
-const FORMER = "Ancien membre";
 
 const { page } = useListQuery();
 const decisions = useResource(() => apiGet("/decisions/", {}, { page: page.value, per_page: ADMIN_PAGE_SIZE }));
 watch(page, () => void decisions.load());
+// Whose vote may be added to a closed decision: the admins QuestMaster saw last.
+const admins = ref<Schemas["PublicUser"][]>([]);
 
 const stateOf = (decision: Decision) => (decision.outcome ? OUTCOMES[decision.outcome] : OPEN);
-const voters = (decision: Decision, choice: Vote["choice"]) =>
+const voters = (decision: Decision, choice: Choice) =>
   decision.votes.filter((vote) => vote.choice === choice).map((vote) => vote.user?.name ?? FORMER);
 const when = (iso: string) => `${formatDate(iso)} à ${formatTime(iso)}`;
+
+// ── Writes ──
+const { busy, run } = useAction();
+const outcome = ref<ActionStatus | null>(null);
+const dialogError = ref("");
+
+async function act(write: () => Promise<unknown>, done: string): Promise<boolean> {
+  outcome.value = null;
+  dialogError.value = "";
+  return run(
+    async () => {
+      await write();
+      await decisions.refresh();
+      outcome.value = { ok: true, message: done };
+    },
+    (error) => {
+      dialogError.value = decisionError(error);
+    },
+  );
+}
+
+const asking = ref(false);
+function openAsk(): void {
+  dialogError.value = "";
+  asking.value = true;
+}
+async function ask(decision: Schemas["DecisionInput"]): Promise<void> {
+  const done = `« ${decision.subject} » est demandée : le bot la poste dans le salon des décisions.`;
+  if (await act(() => apiSend("post", "/decisions/", {}, decision), done)) asking.value = false;
+}
+
+const editing = ref<Decision | null>(null);
+const editOpen = ref(false);
+async function openEdit(decision: Decision): Promise<void> {
+  dialogError.value = "";
+  editing.value = decision;
+  editOpen.value = true;
+  if (decision.closed_at && !admins.value.length) {
+    admins.value = await apiGet("/projects/admins/").catch(() => []);
+  }
+}
+async function save(change: DecisionChange): Promise<void> {
+  const decision = editing.value!;
+  let done = `« ${decision.subject} » est modifiée.`;
+  if (change.votes) done = `Les votes de « ${decision.subject} » sont corrigés et recomptés.`;
+  else if (change.reset_votes) done = `« ${decision.subject} » est modifiée : les votes sont effacés, le bot demande aux admins de revoter.`;
+  if (await act(() => apiSend("put", "/decisions/{decisionId}/", { decisionId: decision.id }, change), done))
+    editOpen.value = false;
+}
 </script>
 
 <template>
-  <AdminPageHeader title="Décisions" icon="ph-gavel" />
+  <AdminPageHeader title="Décisions" icon="ph-gavel">
+    <button type="button" class="btn btn-primary btn-sm gap-1" aria-haspopup="dialog" @click="openAsk">
+      <i class="ph ph-plus" aria-hidden="true"></i> Demander une décision…
+    </button>
+  </AdminPageHeader>
   <p class="mb-4 text-base-content/70">
-    Les votes des admins se demandent et se font sur Discord, avec la commande <code>/decision</code>.
+    Une décision se demande ici ou sur Discord avec <code>/decision</code> ; les admins votent sur Discord.
   </p>
+  <AdminActionStatus :status="outcome" />
   <LoadStatus
     :state="decisions.state.value"
     :retry="decisions.load"
@@ -71,7 +128,7 @@ const when = (iso: string) => `${formatDate(iso)} à ${formatTime(iso)}`;
             <span v-else>
               Fin du vote : {{ when(decision.ends_at) }}<template v-if="decision.closes_early">, ou dès que tous les admins ont voté</template>
             </span>
-            <span>{{ MAJORITY_LABELS[decision.majority] }}</span>
+            <span>{{ MAJORITY_LABELS[decision.majority] }}, {{ votesWords(decision.min_votes) }} au minimum</span>
           </p>
           <h2 :id="`decision-${decision.id}`" class="font-bold text-lg leading-snug break-words">{{ decision.subject }}</h2>
           <p class="whitespace-pre-line break-words">{{ decision.detail }}</p>
@@ -85,6 +142,17 @@ const when = (iso: string) => `${formatDate(iso)} à ${formatTime(iso)}`;
             <li v-if="decision.message_url"><a :href="decision.message_url" class="link inline-block py-1">Vote sur Discord</a></li>
             <li v-if="decision.link"><a :href="decision.link" class="link inline-block py-1">Message d'origine</a></li>
           </ul>
+          <DecisionHistory v-if="decision.edits.length" :edits="decision.edits" />
+          <div>
+            <button type="button" class="btn btn-sm gap-1" aria-haspopup="dialog" :disabled="busy" @click="openEdit(decision)">
+              <template v-if="decision.closed_at">
+                <i class="ph ph-list-checks" aria-hidden="true"></i> Corriger les votes<span class="sr-only"> de « {{ decision.subject }} »</span>…
+              </template>
+              <template v-else>
+                <i class="ph ph-pencil-simple" aria-hidden="true"></i> Modifier<span class="sr-only"> « {{ decision.subject }} »</span>…
+              </template>
+            </button>
+          </div>
         </div>
       </article>
     </div>
@@ -96,4 +164,6 @@ const when = (iso: string) => `${formatDate(iso)} à ${formatTime(iso)}`;
       label="Pages des décisions"
     />
   </template>
+  <DecisionAskDialog v-model:open="asking" :busy="busy" :error="dialogError" @ask="ask" />
+  <DecisionEditDialog v-model:open="editOpen" :decision="editing" :admins="admins" :busy="busy" :error="dialogError" @save="save" />
 </template>

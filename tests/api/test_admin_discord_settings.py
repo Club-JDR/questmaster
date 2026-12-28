@@ -214,12 +214,28 @@ class TestSettings:
         override = next(o for o in cleared["overrides"] if o["key"] == "POSTS_CHANNEL_ID")
         assert override["override"] is None
 
+    def test_the_minimum_of_votes_of_the_admins_votes(self, admin_api):
+        client, headers = admin_api
+        body = client.get("/api/v1/settings/", headers=headers).get_json()
+        assert (
+            body["operational"]["decision_min_votes"],
+            body["limits"]["decision_min_votes_max"],
+        ) == (
+            3,
+            20,
+        )
+        body = client.patch(
+            "/api/v1/settings/", json={"operational": {"decision_min_votes": 1}}, headers=headers
+        ).get_json()
+        assert body["operational"]["decision_min_votes"] == 1
+
     @pytest.mark.parametrize(
         "payload",
         [
             {"overrides": {"SECRET_KEY": "x"}},
             {"operational": {"games_per_page": 0}},
             {"operational": {"games_per_page": "beaucoup"}},
+            {"operational": {"decision_min_votes": 21}},
         ],
     )
     def test_patch_refused(self, admin_api, payload):

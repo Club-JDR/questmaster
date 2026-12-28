@@ -884,8 +884,10 @@ DECISION_LINK_MAX_LENGTH = 300
 DECISION_DEFAULT_DAYS = 3
 DECISION_MIN_HOURS = 24
 DECISION_MAX_DAYS = 30
-# Votes for or against under which nothing is decided
+# Votes for or against under which nothing is decided: the setting's default and its highest
+# value (a setting, kept by each decision)
 DECISION_MIN_VOTES = 3
+DECISION_MIN_VOTES_MAX = 20
 # What adopts a decision, among the votes for and against (a setting, kept by each decision)
 DECISION_SIMPLE = "simple"
 DECISION_TWO_THIRDS = "two_thirds"
@@ -911,6 +913,8 @@ DECISION_OUTCOMES = (
     DECISION_NO_QUORUM,
     DECISION_CANCELLED,
 )
+# Why an admin corrected the votes of a closed decision (required, kept in its history)
+DECISION_EDIT_REASON_MAX_LENGTH = 500
 
 # The help centre (/aide/): the club's FAQ (written by the admins) and the user guide (files in
 # qm/help/, copied at each deploy by `flask sync-help-guide`).

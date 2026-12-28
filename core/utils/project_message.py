@@ -56,7 +56,7 @@ from core.models import (
     ProjectValidation,
     ProjectValidationAnswer,
 )
-from core.utils.decision_message import MAJORITY_WORDS
+from core.utils.decision_message import MAJORITY_WORDS, votes_words
 from core.utils.discord_components import action_button, button_row, clip
 from core.utils.timezone import to_utc
 
@@ -328,7 +328,8 @@ def _rule(validation: ProjectValidation) -> str:
     return (
         f"Close d'elle-même après cette date{early}. Validée si D'accord et Suggestion "
         f"réunissent {MAJORITY_WORDS.get(validation.majority, MAJORITY_WORDS['two_thirds'])} "
-        "(Pour : D'accord et Suggestion ; Contre : Objection ; Sans avis ne compte pas)."
+        "(Pour : D'accord et Suggestion ; Contre : Objection ; Sans avis ne compte pas), avec "
+        f"{votes_words(validation.min_votes)} pour ou contre au minimum."
     )
 
 

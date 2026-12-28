@@ -41,11 +41,15 @@ def settings():
 
 @pytest.fixture(autouse=True)
 def vote_rules():
-    rules = {"majority": "two_thirds", "early": True}
+    rules = {"majority": "two_thirds", "min_votes": 3, "early": True}
     with (
         patch(
             "core.services.setting.SettingsService.get_decision_majority",
             lambda self: rules["majority"],
+        ),
+        patch(
+            "core.services.setting.SettingsService.get_decision_min_votes",
+            lambda self: rules["min_votes"],
         ),
         patch(
             "core.services.setting.SettingsService.is_decision_closed_early",
@@ -392,15 +396,24 @@ class TestCountedValidations:
         service.answer(validation.id, user.id, ValidationAnswer(choice, comment))
 
     def test_the_rules_are_frozen_when_asked(self, service, project, ada, vote_rules):
-        vote_rules.update(majority="unanimity", early=False)
+        vote_rules.update(majority="unanimity", min_votes=1, early=False)
         validation = asked(service, project, ada)
         consultation_project = project  # a consultation keeps none
-        vote_rules.update(majority="simple", early=True)
+        vote_rules.update(majority="simple", min_votes=5, early=True)
 
-        assert (validation.majority, validation.closes_early) == ("unanimity", False)
+        assert (validation.majority, validation.min_votes, validation.closes_early) == (
+            "unanimity",
+            1,
+            False,
+        )
         service.close(validation.id, ada.id, None)
+        assert validation.outcome == "no_quorum"  # no answer: under even 1 vote
         consultation = asked(service, consultation_project, ada, "consultation")
-        assert (consultation.majority, consultation.closes_early) == (None, False)
+        assert (consultation.majority, consultation.min_votes, consultation.closes_early) == (
+            None,
+            None,
+            False,
+        )
 
     @pytest.mark.parametrize(
         ("choices", "outcome"),
@@ -441,6 +454,15 @@ class TestCountedValidations:
         self.answer(service, validation, admins[2], "no_opinion")
 
         assert validation.outcome == "no_quorum"  # 2 for: under the 3 votes needed
+
+    def test_a_minimum_of_one_lets_a_lone_answer_decide(
+        self, service, project, admins, vote_rules
+    ):
+        vote_rules.update(min_votes=1, early=False)
+        validation = asked(service, project, admins[0])
+        self.answer(service, validation, admins[1], "agree")
+        service.close(validation.id, admins[0].id, None)
+        assert validation.outcome == "adopted"
 
     def test_not_closed_early_when_not_asked_so(self, service, project, admins, vote_rules):
         vote_rules["early"] = False

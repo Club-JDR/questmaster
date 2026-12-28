@@ -8137,7 +8137,7 @@ export interface paths {
         };
         /**
          * The admins' decisions, the latest first (admins only)
-         * @description Read-only. They are asked and voted on Discord, with `/decision`.
+         * @description Asked here or on Discord with `/decision`, voted on Discord.
          */
         get: {
             parameters: {
@@ -8166,6 +8166,85 @@ export interface paths {
             };
         };
         put?: never;
+        /**
+         * Ask the admins for a decision (admins only)
+         * @description The bot posts it in the decisions' channel, with the votes' rules of the day. `DECISIONS_NO_CHANNEL`: no channel is set.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DecisionInput"];
+                };
+            };
+            responses: {
+                /** @description The decision */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Decision"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/decisions/{decisionId}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decisionId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit a decision (admins only)
+         * @description Any admin. An open one's text and end, no reason; a closed one's votes alone, saying why. The edit is kept and shown on its message. `DECISION_OPEN`: votes or a reason for an open decision; `DECISION_CLOSED`: anything but the votes for a closed one, or an open one whose end has come; `DECISION_UNCHANGED`: nothing changes.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    decisionId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DecisionChange"];
+                };
+            };
+            responses: {
+                /** @description The decision as edited */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Decision"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -12920,6 +12999,7 @@ export interface components {
          *       "membership_infraction_window_months": 6,
          *       "gm_role_mode": "given",
          *       "decision_majority": "two_thirds",
+         *       "decision_min_votes": 3,
          *       "decision_closes_early": true,
          *       "project_reminder_hour": 10
          *     }
@@ -12950,6 +13030,8 @@ export interface components {
              * @enum {string}
              */
             decision_majority?: "simple" | "two_thirds" | "three_quarters" | "unanimity";
+            /** @description Votes for or against under which an admins' vote decides nothing (3 by default, at most `limits.decision_min_votes_max`). Votes keep the one they were asked with */
+            decision_min_votes?: number;
             /** @description Whether an admins' vote closes once every admin has voted (true by default) */
             decision_closes_early?: boolean;
             /** @description The hour, in Paris, the bot writes the admins' projects' reminders in their posts (10 by default) */
@@ -15653,7 +15735,7 @@ export interface components {
             max_letters?: number | null;
         };
         /**
-         * @description A vote of the admins on Discord. `outcome` is null while it is open. `adopted`: the votes for reach `majority` of the votes for and against, 3 at least; `no_quorum`: fewer than 3 of them.
+         * @description A vote of the admins on Discord. `outcome` is null while it is open. `adopted`: the votes for reach `majority` of the votes for and against, `min_votes` at least; `no_quorum`: fewer than `min_votes` of them. `edits`: every edit by an admin, the oldest first.
          * @example {
          *       "id": 4,
          *       "subject": "Ouvrir une table le mardi",
@@ -15665,9 +15747,11 @@ export interface components {
          *       "ends_at": "2026-12-23T18:00:00",
          *       "closed_at": null,
          *       "majority": "two_thirds",
+         *       "min_votes": 3,
          *       "closes_early": true,
          *       "outcome": null,
-         *       "votes": []
+         *       "votes": [],
+         *       "edits": []
          *     }
          */
         Decision: {
@@ -15691,6 +15775,8 @@ export interface components {
              * @enum {string}
              */
             majority: "simple" | "two_thirds" | "three_quarters" | "unanimity";
+            /** @description Votes for or against under which it decides nothing, the setting when it was asked */
+            min_votes: number;
             /** @description Whether it closes once every admin has voted, the setting when it was asked */
             closes_early: boolean;
             /** @enum {string|null} */
@@ -15701,6 +15787,94 @@ export interface components {
                 /** @enum {string} */
                 choice: "for" | "against" | "abstain";
             }[];
+            edits: components["schemas"]["DecisionEdit"][];
+        };
+        /**
+         * @description An admin's edit of a decision. Open: `changes`, the fields changed (`subject`, `detail`, `link`, `ends_at` as ISO 8601), what each was and became, `reason` null. Closed: `votes` and `reason`, why, and in `changes` the `outcome` if counting again changed it. `reset_votes`: the votes cast on an open decision were cleared. `votes`: the votes corrected on a closed one (`before` null: added; `after` null: removed).
+         * @example {
+         *       "id": 7,
+         *       "user": null,
+         *       "created_at": "2026-12-22T10:00:00",
+         *       "reason": "Bob avait voté Contre",
+         *       "reset_votes": false,
+         *       "changes": [
+         *         {
+         *           "field": "outcome",
+         *           "before": "adopted",
+         *           "after": "rejected"
+         *         }
+         *       ],
+         *       "votes": [
+         *         {
+         *           "user": null,
+         *           "before": "for",
+         *           "after": "against"
+         *         }
+         *       ]
+         *     }
+         */
+        DecisionEdit: {
+            id: number;
+            user: components["schemas"]["PublicUser"] | null;
+            /** Format: date-time */
+            created_at: string;
+            reason: string | null;
+            reset_votes: boolean;
+            changes: {
+                /** @enum {string} */
+                field: "subject" | "detail" | "link" | "ends_at" | "outcome";
+                before: string | null;
+                after: string | null;
+            }[];
+            votes: {
+                user: components["schemas"]["PublicUser"] | null;
+                /** @enum {string|null} */
+                before: "for" | "against" | "abstain" | null;
+                /** @enum {string|null} */
+                after: "for" | "against" | "abstain" | null;
+            }[];
+        };
+        /**
+         * @description A decision asked from QuestMaster, posted in the decisions' channel. `ends_at`: 24 hours to 30 days from now; offset-less, Europe/Paris time.
+         * @example {
+         *       "subject": "Ouvrir une table le mardi",
+         *       "detail": "Une table de plus le mardi soir",
+         *       "ends_at": "2027-01-05T20:00"
+         *     }
+         */
+        DecisionInput: {
+            subject: string;
+            detail: string;
+            /** @description An https address */
+            link?: string | null;
+            /** Format: date-time */
+            ends_at: string;
+        };
+        /**
+         * @description An edit of a decision; a field left out or null stays as it is. Open: `subject`, `detail`, `link` (empty removes it), `ends_at` (to come, 30 days from now at most; offset-less, Europe/Paris time) and `reset_votes` (the votes are cleared and the admins asked to vote again); no `reason`. Closed: `votes` alone, every known voter's choice (one left out loses their vote; a deleted account's vote is kept), and `reason`, required; it is counted again with its own rules, a changed outcome announced on Discord.
+         * @example {
+         *       "reason": "Bob avait voté Contre",
+         *       "votes": [
+         *         {
+         *           "user_id": "234567890123456789",
+         *           "choice": "against"
+         *         }
+         *       ]
+         *     }
+         */
+        DecisionChange: {
+            reason?: string | null;
+            subject?: string | null;
+            detail?: string | null;
+            link?: string | null;
+            /** Format: date-time */
+            ends_at?: string | null;
+            votes?: {
+                user_id: string;
+                /** @enum {string} */
+                choice: "for" | "against" | "abstain";
+            }[] | null;
+            reset_votes?: boolean;
         };
         /**
          * @description A subtask of an admin task
@@ -16579,7 +16753,7 @@ export interface components {
             done?: boolean;
         };
         /**
-         * @description A request for the admins' opinion on a project (a piece of news is no request: `POST /projects/{projectId}/inform/`). A `consultation` or a `validation` is closed by the project's lead (any admin without one) with its `conclusion`. A `validation` is counted with the decisions' rules frozen when asked (`majority`, one of the decisions' majorities; `closes_early`: once every admin answered): `agree` and `suggestion` are for, `objection` against. It closes itself after `due_on` (`closed_by` null) or when its lead closes it; `outcome`: `adopted`, `rejected` or `no_quorum` once closed, null for the other kinds; its `conclusion` is optional. `answers`: each admin's, changeable while it is open; an `objection` always has its reason in `comment`.
+         * @description A request for the admins' opinion on a project (a piece of news is no request: `POST /projects/{projectId}/inform/`). A `consultation` or a `validation` is closed by the project's lead (any admin without one) with its `conclusion`. A `validation` is counted with the decisions' rules frozen when asked (`majority`, one of the decisions' majorities; `min_votes`, the votes for or against under which it decides nothing; `closes_early`: once every admin answered): `agree` and `suggestion` are for, `objection` against. It closes itself after `due_on` (`closed_by` null) or when its lead closes it; `outcome`: `adopted`, `rejected` or `no_quorum` once closed, null for the other kinds; its `conclusion` is optional. `answers`: each admin's, changeable while it is open; an `objection` always has its reason in `comment`.
          * @example {
          *       "id": 2,
          *       "kind": "validation",
@@ -16595,6 +16769,7 @@ export interface components {
          *       "closed_by": null,
          *       "conclusion": null,
          *       "majority": "two_thirds",
+         *       "min_votes": 3,
          *       "closes_early": true,
          *       "outcome": null,
          *       "answers": [
@@ -16627,6 +16802,7 @@ export interface components {
             conclusion: string | null;
             /** @enum {string|null} */
             majority: "simple" | "two_thirds" | "three_quarters" | "unanimity" | null;
+            min_votes: number | null;
             closes_early: boolean;
             /** @enum {string|null} */
             outcome: "adopted" | "rejected" | "no_quorum" | null;

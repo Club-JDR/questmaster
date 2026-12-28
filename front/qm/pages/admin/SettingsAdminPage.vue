@@ -53,6 +53,7 @@ const operational = ref<Operational>({
   membership_infraction_window_months: 6,
   gm_role_mode: "given",
   decision_majority: "two_thirds",
+  decision_min_votes: 3,
   decision_closes_early: true,
   project_reminder_hour: 10,
 });
@@ -78,6 +79,7 @@ const OPERATIONAL_ERRORS: Record<string, string> = {
   membership_infraction_window_months: "La durée doit être un nombre de mois dans les limites.",
   gm_role_mode: "Cette façon d'obtenir le rôle MJ n'existe pas.",
   decision_majority: "Cette majorité n'existe pas.",
+  decision_min_votes: "Le minimum de votes est hors limites.",
   project_reminder_hour: "L'heure des rappels doit être entre 0 et 23 h.",
 };
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
@@ -412,14 +414,30 @@ async function clearCache(target: string, label: string): Promise<void> {
       <h2 data-tour="settings-votes" class="font-semibold text-base">Votes des admins</h2>
       <p class="text-sm text-base-content/70">
         Les règles des décisions demandées avec <code>/decision</code> sur Discord, et des validations des projets des
-        admins. Un vote en cours garde celles de sa création. NSPP (ou Sans avis) ne compte pas, et il faut au moins 3
-        votes Pour ou Contre.
+        admins. Un vote en cours garde celles de sa création. NSPP (ou Sans avis) ne compte pas.
       </p>
       <div class="flex flex-col gap-1 max-w-xs">
         <label for="decision_majority" :class="LABEL">Majorité pour acter</label>
         <select id="decision_majority" v-model="operational.decision_majority" class="select select-bordered w-full">
           <option v-for="(label, majority) in MAJORITY_LABELS" :key="majority" :value="majority">{{ label }}</option>
         </select>
+      </div>
+      <div class="flex flex-col gap-1 max-w-xs">
+        <label for="decision_min_votes" :class="LABEL">Minimum de votes Pour ou Contre</label>
+        <input
+          id="decision_min_votes"
+          v-model.number="operational.decision_min_votes"
+          type="number"
+          min="1"
+          :max="limits.decision_min_votes_max"
+          class="input input-bordered w-full font-mono"
+          aria-describedby="decision_min_votes_help"
+          required
+        />
+        <span id="decision_min_votes_help" :class="HINT">
+          En dessous, le vote reste sans suite : à 1, une seule personne peut décider (maximum
+          {{ limits.decision_min_votes_max }}).
+        </span>
       </div>
       <label class="label cursor-pointer justify-start gap-3">
         <input

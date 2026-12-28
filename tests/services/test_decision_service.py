@@ -6,8 +6,13 @@ from unittest.mock import Mock, patch
 import pytest
 
 from core.exceptions import DiscordAPIError, NotFoundError, UnauthorizedError, ValidationError
-from core.models import Decision, DecisionVote, DiscordTask
-from core.services.decision import DecisionDraft, DecisionService, decision_outcome
+from core.models import AppSetting, Decision, DecisionVote, DiscordTask
+from core.services.decision import (
+    DecisionChange,
+    DecisionDraft,
+    DecisionService,
+    decision_outcome,
+)
 from core.services.discord_outbox import DiscordOutboxService
 from core.services.setting import SettingsService
 from core.utils.timezone import now_utc
@@ -28,6 +33,7 @@ def discord():
 def service(test_app, db_session, discord, monkeypatch):
     monkeypatch.setitem(test_app.config, "DECISIONS_CHANNEL_ID", CHANNEL)
     monkeypatch.setitem(test_app.config, "DISCORD_ADMIN_ROLE_ID", ADMIN_ROLE)
+    db_session.query(AppSetting).delete()  # the settings page's values, and the votes' rules
     db_session.query(DiscordTask).delete()
     db_session.query(Decision).delete()
     return DecisionService(
@@ -98,6 +104,20 @@ def test_the_other_majorities(majority, adopting, rejecting):
     assert decision_outcome(_votes(*rejecting), majority) == "rejected"
 
 
+@pytest.mark.parametrize(
+    ("min_votes", "votes", "outcome"),
+    [
+        (1, (1, 0), "adopted"),
+        (1, (0, 1), "rejected"),
+        (1, (0, 0, 3), "no_quorum"),  # abstentions never count
+        (5, (4, 0), "no_quorum"),
+        (5, (5, 0), "adopted"),
+    ],
+)
+def test_the_minimum_of_votes_is_the_votes_own(min_votes, votes, outcome):
+    assert decision_outcome(_votes(*votes), "two_thirds", min_votes) == outcome
+
+
 class TestCreate:
     def test_is_posted_once_mentioning_the_admins(self, service, discord, ada):
         link = "https://discord.com/channels/1/2/3"
@@ -137,16 +157,22 @@ class TestCreate:
 
     def test_keeps_the_rules_it_was_asked_with(self, service, discord, ada):
         before = service.create(_draft(), ada)
-        rules = {"decision_majority": "simple", "decision_closes_early": False}
+        rules = {
+            "decision_majority": "simple",
+            "decision_min_votes": 1,
+            "decision_closes_early": False,
+        }
         SettingsService().update(operational=rules)
         after = service.create(_draft(), ada)
 
-        assert (before.majority, before.closes_early) == ("two_thirds", True)
-        assert (after.majority, after.closes_early) == ("simple", False)
+        assert (before.majority, before.min_votes, before.closes_early) == ("two_thirds", 3, True)
+        assert (after.majority, after.min_votes, after.closes_early) == ("simple", 1, False)
         service.outbox.drain()
         first, second = (_embed(c)["description"] for c in discord.create_message.call_args_list)
         assert "au moins 2/3" in first and "dès que tous les admins ont voté" in first
+        assert "avec 3 votes au minimum" in first
         assert "plus de la moitié" in second and "dès que tous" not in second
+        assert "avec 1 vote au minimum" in second
 
     def test_needs_a_channel(self, service, test_app, monkeypatch, ada):
         monkeypatch.setitem(test_app.config, "DECISIONS_CHANNEL_ID", "")
@@ -215,6 +241,29 @@ class TestEnd:
         result = _embed(discord.create_message.call_args)
         assert result["title"] == "Décision sans suite : Convention"
         assert "au moins 3 votes" in result["description"]
+
+    def test_counts_with_the_minimum_it_was_asked_with(self, service, discord, ada, bob):
+        SettingsService().update(operational={"decision_min_votes": 1})
+        lone = service.create(_draft(), ada)
+        SettingsService().update(operational={"decision_min_votes": 3})
+        service.vote(lone.id, bob, "for")
+        service.outbox.drain()
+        service.close(lone.id, ada)
+        service.outbox.drain()
+
+        assert lone.outcome == "adopted"
+        assert _embed(discord.create_message.call_args)["title"] == "Décision actée : Convention"
+
+    def test_one_vote_short_of_a_minimum_of_one_says_so(self, service, discord, ada):
+        SettingsService().update(operational={"decision_min_votes": 1})
+        decision = service.create(_draft(), ada)
+        service.outbox.drain()
+        service.close(decision.id, ada)
+        service.outbox.drain()
+        assert (
+            "au moins 1 vote Pour ou Contre"
+            in _embed(discord.create_message.call_args)["description"]
+        )
 
     def test_its_author_alone_closes_or_cancels(self, service, decision, bob):
         for action in (service.check_author, service.close, service.cancel):
@@ -321,3 +370,181 @@ class TestDeletedMessage:
 
         assert "reply_to" not in discord.create_message.call_args.kwargs
         assert {task.status for task in db_session.query(DiscordTask)} == {"done"}
+
+
+def _fix(votes, reason="Vote mal compté"):
+    """A correction of a closed decision's votes."""
+    return DecisionChange(votes=votes, reason=reason)
+
+
+@pytest.fixture
+def closed(service, db_session, decision, ada, bob):
+    """Adopted by Ada and Bob, Carl abstaining, posted and answered."""
+    carl = UserFactory(db_session, name="Carl").id
+    service.outbox.drain()  # posted
+    for user_id, choice in ((ada, "for"), (bob, "for"), (carl, "abstain")):
+        service.vote(decision.id, user_id, choice)
+    decision.min_votes = 1
+    service.close(decision.id, ada)
+    service.outbox.drain()
+    assert decision.outcome == "adopted"
+    return decision
+
+
+class TestEditOpen:
+    def test_any_admin_fixes_a_typo_no_reason_the_votes_kept(
+        self, service, discord, decision, ada, bob
+    ):
+        service.vote(decision.id, ada, "for")
+        service.outbox.drain()
+
+        change = DecisionChange(subject=" Convention 2027 ", link="https://a.fr/x")
+        service.edit(decision.id, change, bob)
+
+        assert (decision.subject, decision.link, len(decision.votes)) == (
+            "Convention 2027",
+            "https://a.fr/x",
+            1,
+        )
+        (edit,) = decision.edits
+        assert (edit.user_id, edit.reason, edit.reset_votes) == (bob, None, False)
+        assert edit.changes == [
+            {"field": "subject", "before": "Convention", "after": "Convention 2027"},
+            {"field": "link", "before": None, "after": "https://a.fr/x"},
+        ]
+        service.outbox.drain()
+        described = _embed(discord.update_message.call_args)["description"]
+        assert f"**Modifiée par** <@{bob}> <t:" in described
+        assert described.rstrip().endswith(":f>")  # no « : reason »
+        assert discord.create_message.call_count == 1  # the question alone: nobody is called
+
+    def test_reset_votes_clears_them_and_calls_the_admins(
+        self, service, discord, decision, ada, bob
+    ):
+        service.vote(decision.id, ada, "for")
+        service.outbox.drain()
+        ends_at = now_utc() + timedelta(days=5)
+
+        change = DecisionChange(
+            detail="Le club y va deux jours.", ends_at=ends_at, reset_votes=True
+        )
+        service.edit(decision.id, change, bob)
+
+        assert (decision.votes, decision.ends_at, decision.edits[0].reset_votes) == (
+            [],
+            ends_at,
+            True,
+        )
+        assert [c["field"] for c in decision.edits[0].changes] == ["detail", "ends_at"]
+        service.outbox.drain()
+        answer = discord.create_message.call_args
+        assert answer.kwargs["reply_to"] == "msg-1"
+        assert f"<@&{ADMIN_ROLE}>" in answer.kwargs["content"]
+        assert answer.kwargs["allowed_mentions"] == {"parse": [], "roles": [ADMIN_ROLE]}
+        assert _embed(answer)["title"] == "Décision modifiée : Convention"
+        assert "votez à nouveau" in _embed(answer)["description"]
+        assert "ce qui est décidé, la fin du vote" in _embed(answer)["description"]
+
+    @pytest.mark.parametrize(
+        ("change", "field", "code"),
+        [
+            (DecisionChange(subject=""), "subject", None),
+            (DecisionChange(ends_at=now_utc() - timedelta(minutes=1)), "ends_at", None),
+            (DecisionChange(ends_at=now_utc() + timedelta(days=31)), "ends_at", None),
+            (DecisionChange(votes={}), None, "DECISION_OPEN"),
+            (DecisionChange(subject="Autre", reason="Pourquoi"), None, "DECISION_OPEN"),
+            (DecisionChange(subject="Convention"), None, "DECISION_UNCHANGED"),
+            (DecisionChange(reset_votes=True), None, "DECISION_UNCHANGED"),  # no vote to clear
+        ],
+    )
+    def test_refusals(self, service, decision, bob, change, field, code):
+        with pytest.raises(ValidationError) as error:
+            service.edit(decision.id, change, bob)
+        assert (error.value.field, error.value.code) == (field, code or "VALIDATION_ERROR")
+        assert decision.edits == []
+
+    def test_once_its_end_has_come_or_unknown(self, service, decision, bob):
+        decision.ends_at = now_utc() - timedelta(seconds=1)
+        with pytest.raises(ValidationError) as error:
+            service.edit(decision.id, DecisionChange(subject="Autre"), bob)
+        assert error.value.code == "DECISION_CLOSED"
+        with pytest.raises(NotFoundError):
+            service.edit(0, DecisionChange(subject="Autre"), bob)
+
+
+class TestEditClosed:
+    def test_a_corrected_vote_recounts_and_the_new_outcome_is_announced(
+        self, service, db_session, discord, closed, ada, bob
+    ):
+        dan = UserFactory(db_session, name="Dan").id
+        votes = {ada: "for", bob: "against", dan: "against"}  # Carl's abstention removed
+
+        service.edit(closed.id, _fix(votes, " Bob a voté Contre "), ada)
+
+        assert sorted((v.user_id, v.choice) for v in closed.votes) == sorted(votes.items())
+        (edit,) = closed.edits
+        assert edit.reason == "Bob a voté Contre"
+        corrected = {(v.user_id, v.before, v.after) for v in edit.votes}
+        carl = next(v.user_id for v in edit.votes if v.before == "abstain")
+        assert corrected == {
+            (bob, "for", "against"),
+            (carl, "abstain", None),
+            (dan, None, "against"),
+        }
+        assert edit.changes == [{"field": "outcome", "before": "adopted", "after": "rejected"}]
+        service.outbox.drain()
+        answer = discord.create_message.call_args
+        assert answer.kwargs["reply_to"] == "msg-1"
+        assert answer.kwargs["allowed_mentions"] == {"parse": [], "roles": []}
+        assert answer.kwargs["content"] is None
+        assert _embed(answer)["title"] == "Résultat corrigé : Convention"
+        assert "Décision actée → **Décision rejetée**" in _embed(answer)["description"]
+        assert ": Bob a voté Contre" in _embed(answer)["description"]
+
+    def test_a_correction_that_keeps_the_outcome_announces_nothing(
+        self, service, discord, closed, ada, bob
+    ):
+        calls = discord.create_message.call_count
+        service.edit(closed.id, _fix({ada: "for", bob: "abstain"}), bob)
+        service.outbox.drain()
+        assert closed.edits[0].changes == []
+        assert discord.create_message.call_count == calls
+        described = _embed(discord.update_message.call_args)["description"]
+        assert ": Vote mal compté" in described
+
+    def test_a_deleted_account_s_vote_is_never_touched(self, service, db_session, closed, ada):
+        closed.votes[1].user_id = None  # Bob's account deleted
+        db_session.flush()
+        service.edit(closed.id, _fix({ada: "against"}), ada)
+        assert sorted(v.choice for v in closed.votes if v.user_id is None) == ["for"]
+
+    def test_a_cancelled_one_is_not_counted_again(self, service, decision, ada, bob):
+        service.cancel(decision.id, ada)
+        service.edit(decision.id, _fix({bob: "for"}), ada)
+        assert (decision.outcome, len(decision.votes)) == ("cancelled", 1)
+
+    @pytest.mark.parametrize(
+        ("change", "field", "code"),
+        [
+            (DecisionChange(subject="Autre", reason="Pourquoi"), None, "DECISION_CLOSED"),
+            (DecisionChange(link="", votes={}, reason="Pourquoi"), None, "DECISION_CLOSED"),
+            (DecisionChange(ends_at=now_utc() + timedelta(days=2)), None, "DECISION_CLOSED"),
+            (DecisionChange(reset_votes=True), None, "DECISION_CLOSED"),
+            (_fix({}, reason=None), "reason", None),
+            (_fix({}, reason="  "), "reason", None),
+            (_fix({}, reason="x" * 501), "reason", None),
+            (_fix({"1": "maybe"}), "votes", None),
+            (_fix({"999999999999999999": "for"}), "votes", None),
+        ],
+    )
+    def test_refusals(self, service, closed, bob, change, field, code):
+        with pytest.raises(ValidationError) as error:
+            service.edit(closed.id, change, bob)
+        assert (error.value.field, error.value.code) == (field, code or "VALIDATION_ERROR")
+        assert closed.edits == []
+
+    def test_the_same_votes_change_nothing(self, service, closed, ada, bob):
+        carl = next(v.user_id for v in closed.votes if v.choice == "abstain")
+        with pytest.raises(ValidationError) as error:
+            service.edit(closed.id, _fix({ada: "for", bob: "for", carl: "abstain"}), bob)
+        assert error.value.code == "DECISION_UNCHANGED"

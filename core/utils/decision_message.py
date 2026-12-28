@@ -33,7 +33,7 @@ from config.constants import (
     EMBED_COLOR_YELLOW,
     FORMER_MEMBER_NAME,
 )
-from core.models import Decision
+from core.models import Decision, DecisionEdit
 from core.utils.discord_components import action_button, button_row, labelled, text_input
 from core.utils.timezone import to_local
 
@@ -65,6 +65,15 @@ _OUTCOMES = {
     DECISION_CANCELLED: ("Vote annulé", EMBED_COLOR_DEFAULT),
 }
 
+#: A decision's fields, as an edit names them.
+_FIELDS = {
+    "subject": "le sujet",
+    "detail": "ce qui est décidé",
+    "link": "le lien",
+    "ends_at": "la fin du vote",
+    "outcome": "le résultat",
+}
+
 #: What adopts a vote, in words: also a validation of an admins' project.
 MAJORITY_WORDS = {
     DECISION_SIMPLE: "plus de la moitié des votes Pour ou Contre",
@@ -72,6 +81,19 @@ MAJORITY_WORDS = {
     DECISION_THREE_QUARTERS: "au moins 3/4 des votes Pour ou Contre",
     DECISION_UNANIMITY: "tous les votes Pour ou Contre",
 }
+
+
+def votes_words(count: int | None) -> str:
+    """A vote's minimum of votes for or against, in words: also a validation's.
+
+    Args:
+        count: The minimum; the default when a vote kept none.
+
+    Returns:
+        « 3 votes », « 1 vote ».
+    """
+    count = count or DECISION_MIN_VOTES
+    return f"{count} vote{'s' if count > 1 else ''}"
 
 
 def _custom_id(action: str, decision_id: int) -> str:
@@ -104,10 +126,30 @@ def _state(decision: Decision) -> str:
         return (
             f"**Fin du vote :** {_moment(decision.ends_at)}{early}\n"
             f"**Actée si** Pour réunit {MAJORITY_WORDS[decision.majority]}, "
-            f"avec {DECISION_MIN_VOTES} votes au minimum."
+            f"avec {votes_words(decision.min_votes)} au minimum."
         )
     label, _color = _OUTCOMES[decision.outcome]
     return f"**{label}** {_moment(decision.closed_at)}"
+
+
+def _person(user_id: str | None) -> str:
+    return f"<@{user_id}>" if user_id else FORMER_MEMBER_NAME
+
+
+def _edited(edit: DecisionEdit) -> str:
+    """Who edited a decision, when, and why if they said."""
+    why = f" : {edit.reason}" if edit.reason else ""
+    stamp = int(edit.created_at.timestamp())
+    return f"**Modifiée par** {_person(edit.user_id)} <t:{stamp}:f>{why}"
+
+
+def _last_edit(decision: Decision) -> str:
+    """The latest edit of a decision, and how many there were."""
+    if not decision.edits:
+        return ""
+    more = len(decision.edits) - 1
+    others = f"\n({more} autre{'s' if more > 1 else ''} avant, sur QuestMaster)" if more else ""
+    return _edited(decision.edits[-1]) + others
 
 
 def _buttons(decision: Decision) -> list[dict]:
@@ -132,9 +174,15 @@ def decision_message(decision: Decision) -> dict:
     Returns:
         Its ``embeds`` and ``components`` (no button once closed).
     """
-    author = f"<@{decision.created_by_id}>" if decision.created_by_id else FORMER_MEMBER_NAME
     link = f"[Voir le message]({decision.link})" if decision.link else ""
-    blocks = [decision.detail, link, _tally(decision), _state(decision), f"Proposée par {author}"]
+    blocks = [
+        decision.detail,
+        link,
+        _tally(decision),
+        _state(decision),
+        f"Proposée par {_person(decision.created_by_id)}",
+        _last_edit(decision),
+    ]
     embed = {
         "title": decision.subject,
         "description": "\n\n".join(block for block in blocks if block),
@@ -155,13 +203,41 @@ def result_message(decision: Decision) -> dict:
     label, color = _OUTCOMES[decision.outcome]
     lines = [_tally(decision)]
     if decision.outcome == DECISION_NO_QUORUM:
-        lines.append(f"Il faut au moins {DECISION_MIN_VOTES} votes Pour ou Contre.")
+        lines.append(f"Il faut au moins {votes_words(decision.min_votes)} Pour ou Contre.")
     embed = {
         "title": f"{label} : {decision.subject}",
         "description": "\n\n".join(lines),
         "color": color,
     }
     return {"embeds": [embed]}
+
+
+def edit_message(decision: Decision, edit: DecisionEdit) -> dict:
+    """The answer to a decision's message once an edit cleared its votes or changed its outcome.
+
+    Args:
+        decision: The decision.
+        edit: The edit.
+
+    Returns:
+        Its ``embeds``.
+    """
+    fields = [_FIELDS[change["field"]] for change in edit.changes if change["field"] in _FIELDS]
+    changed = f"Modifié : {', '.join(fields)}." if fields else ""
+    outcome = next((c for c in edit.changes if c["field"] == "outcome"), None)
+    if edit.reset_votes:
+        title, color = f"Décision modifiée : {decision.subject}", EMBED_COLOR_BLUE
+        lines = ["**Les votes sont remis à zéro : votez à nouveau.**", changed]
+    else:
+        title, color = f"Résultat corrigé : {decision.subject}", _OUTCOMES[decision.outcome][1]
+        old = _OUTCOMES[outcome["before"]][0] if outcome and outcome["before"] else "Aucun"
+        lines = [f"{old} → **{_OUTCOMES[decision.outcome][0]}**", _tally(decision), changed]
+    lines.append(_edited(edit))
+    return {
+        "embeds": [
+            {"title": title, "description": "\n\n".join(filter(None, lines)), "color": color}
+        ]
+    }
 
 
 def new_modal(ends_at: datetime) -> dict:

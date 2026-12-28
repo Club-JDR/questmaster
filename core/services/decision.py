@@ -3,11 +3,15 @@
 One vote each, theirs to change until the end, shown by name. The end is checked at each vote:
 nothing counts after it, even before the scheduler's job closes the decision. A decision is
 adopted when « Pour » reaches its majority of the votes for and against, rejected otherwise, and
-comes to nothing under ``DECISION_MIN_VOTES`` of them: an abstention (NSPP) never counts.
-The majority, and whether it closes once every admin has voted, are the settings when it was
-asked: changing them leaves the open votes alone.
+comes to nothing under its minimum of them: an abstention (NSPP) never counts.
+The majority, the minimum and whether it closes once every admin has voted are the settings when
+it was asked: changing them leaves the open votes alone.
 
-Only its author may close it early or cancel it. Who is an admin is the callers' check.
+Only its author may close it early or cancel it. Any admin may edit it. An open one: its text and
+end, no reason asked; it keeps its votes unless the edit resets them (the admins are then asked
+to vote again). A closed one: its votes alone, saying why; it is counted again with its own
+rules, and a changed outcome is announced again. Every edit is kept. Who is an admin is the
+callers' check.
 """
 
 import logging
@@ -21,6 +25,7 @@ from config.constants import (
     DECISION_CANCELLED,
     DECISION_CHOICES,
     DECISION_DETAIL_MAX_LENGTH,
+    DECISION_EDIT_REASON_MAX_LENGTH,
     DECISION_FOR,
     DECISION_LINK_MAX_LENGTH,
     DECISION_MAX_DAYS,
@@ -36,12 +41,14 @@ from config.constants import (
 )
 from core.exceptions import DiscordAPIError, NotFoundError, UnauthorizedError, ValidationError
 from core.extensions import db
-from core.models import Decision, DecisionVote
+from core.models import Decision, DecisionEdit, DecisionEditVote, DecisionVote
 from core.models.user import get_user_roles
 from core.repositories.base import Pagination
 from core.repositories.decision import DecisionRepository
+from core.repositories.user import UserRepository
 from core.services.discord import DiscordService
 from core.services.discord_outbox import (
+    ANNOUNCE_DECISION_EDIT_TASK,
     ANNOUNCE_DECISION_TASK,
     SYNC_DECISION_TASK,
     DiscordOutboxService,
@@ -79,21 +86,53 @@ class DecisionDraft:
     link: str | None = None
 
 
-def decision_outcome(votes: list[DecisionVote], majority: str) -> str:
+@dataclass(frozen=True)
+class DecisionChange:
+    """What an admin changes in a decision; None leaves a field as it is.
+
+    An open decision: its text and end, and whether its votes are reset. A closed one: its votes
+    alone, and why.
+
+    Attributes:
+        subject: The new subject (open).
+        detail: What is decided if it is adopted, rewritten (open).
+        link: The new link; empty removes it (open).
+        ends_at: The new end, aware (open).
+        reset_votes: Whether its votes are cleared, to be cast again (open).
+        votes: Every known voter's choice, by user id (closed): a voter left out loses their
+            vote. A deleted account's vote is never touched.
+        reason: Why the votes are corrected (closed, required).
+    """
+
+    subject: str | None = None
+    detail: str | None = None
+    link: str | None = None
+    ends_at: datetime | None = None
+    reset_votes: bool = False
+    votes: dict[str, str] | None = None
+    reason: str | None = None
+
+
+def decision_outcome(
+    votes: list[DecisionVote], majority: str, min_votes: int = DECISION_MIN_VOTES
+) -> str:
     """What votes lead to.
 
     Args:
         votes: The votes.
         majority: What adopts the decision, one of ``DECISION_MAJORITIES``.
+        min_votes: Votes for or against under which nothing is decided.
 
     Returns:
         ``DECISION_ADOPTED``, ``DECISION_REJECTED`` or ``DECISION_NO_QUORUM``.
     """
     counts = Counter(vote.choice for vote in votes)
-    return count_outcome(counts[DECISION_FOR], counts[DECISION_AGAINST], majority)
+    return count_outcome(counts[DECISION_FOR], counts[DECISION_AGAINST], majority, min_votes)
 
 
-def count_outcome(pour: int, against: int, majority: str) -> str:
+def count_outcome(
+    pour: int, against: int, majority: str, min_votes: int = DECISION_MIN_VOTES
+) -> str:
     """What votes for and against lead to; abstentions never count.
 
     Shared by the decisions and the validations of the admins' projects.
@@ -102,13 +141,14 @@ def count_outcome(pour: int, against: int, majority: str) -> str:
         pour: Votes for.
         against: Votes against.
         majority: What adopts it, one of ``DECISION_MAJORITIES``.
+        min_votes: Votes for or against under which nothing is decided.
 
     Returns:
         ``DECISION_ADOPTED``, ``DECISION_REJECTED``, or ``DECISION_NO_QUORUM`` under
-        ``DECISION_MIN_VOTES`` votes for and against.
+        ``min_votes`` votes for and against.
     """
     cast = pour + against
-    if cast < DECISION_MIN_VOTES:
+    if cast < min_votes:
         return DECISION_NO_QUORUM
     return DECISION_ADOPTED if _ADOPTS[majority](pour, cast) else DECISION_REJECTED
 
@@ -129,6 +169,32 @@ def _clean_link(value: str | None) -> str | None:
     if len(link) > DECISION_LINK_MAX_LENGTH or not is_https(link) or ")" in link:
         raise ValidationError("The link must be an https address.", field="link")
     return link
+
+
+def _check_end(ends_at: datetime) -> datetime:
+    """A new end of an open vote: to come, at most ``DECISION_MAX_DAYS`` from now."""
+    if not now_utc() < ends_at <= now_utc() + timedelta(days=DECISION_MAX_DAYS):
+        raise ValidationError("The vote is too short or too long.", field="ends_at")
+    return ends_at
+
+
+def _wanted(change: DecisionChange) -> dict:
+    """The fields a change sets, checked."""
+    wanted = {}
+    if change.subject is not None:
+        wanted["subject"] = _clean(change.subject, "subject", DECISION_SUBJECT_MAX_LENGTH)
+    if change.detail is not None:
+        wanted["detail"] = _clean(change.detail, "detail", DECISION_DETAIL_MAX_LENGTH)
+    if change.link is not None:
+        wanted["link"] = _clean_link(change.link)
+    if change.ends_at is not None:
+        wanted["ends_at"] = change.ends_at
+    return wanted
+
+
+def _stored(value):
+    """A field's value as an edit keeps it (JSON)."""
+    return value.isoformat() if isinstance(value, datetime) else value
 
 
 def _is_still_admin(user_id: str, role_id: str) -> bool:
@@ -184,6 +250,7 @@ class DecisionService:
             link=_clean_link(draft.link),
             ends_at=draft.ends_at,
             majority=settings.get_decision_majority(),
+            min_votes=settings.get_decision_min_votes(),
             closes_early=settings.is_decision_closed_early(),
             created_by_id=author_id,
         )
@@ -284,6 +351,50 @@ class DecisionService:
         logger.info(f"Decision {decision.id} cancelled by its author")
         return decision
 
+    def edit(self, decision_id: int, change: DecisionChange, editor_id: str) -> Decision:
+        """Edit a decision: an open one's text and end, a closed one's votes (saying why).
+
+        The edit is kept and shown on Discord.
+
+        Args:
+            decision_id: The decision.
+            change: What changes.
+            editor_id: The admin editing it.
+
+        Returns:
+            The decision as edited.
+
+        Raises:
+            NotFoundError: If the decision does not exist.
+            ValidationError: A wrong ``field`` (``subject``, ``detail``, ``link``, ``ends_at``,
+                ``votes``, ``reason`` for a closed one), or code ``DECISION_OPEN`` (votes or a
+                reason for an open decision), ``DECISION_CLOSED`` (anything but its votes for a
+                closed one, or one whose end has come), ``DECISION_UNCHANGED``.
+        """
+        decision = self._get_locked(decision_id)
+        self._check_editable(decision, change)
+        before = decision.outcome
+        edit = DecisionEdit(user_id=editor_id)
+        if decision.closed_at is None:
+            edit.changes = self._apply(decision, _wanted(change))
+            if change.reset_votes and decision.votes:
+                decision.votes.clear()
+                edit.reset_votes = True
+        else:
+            edit.reason = _clean(change.reason, "reason", DECISION_EDIT_REASON_MAX_LENGTH)
+            edit.votes = self._correct_votes(decision, change.votes)
+            edit.changes = self._recount(decision) if edit.votes else []
+        if not (edit.changes or edit.votes or edit.reset_votes):
+            raise ValidationError("Nothing changed.", code="DECISION_UNCHANGED")
+        decision.edits.append(edit)
+        self._sync(decision)
+        db.session.flush()
+        if edit.reset_votes or decision.outcome != before:
+            self.outbox.enqueue(ANNOUNCE_DECISION_EDIT_TASK, {"edit_id": edit.id})
+        db.session.commit()
+        logger.info(f"Decision {decision.id} edited by user {sanitize_log_value(editor_id)}")
+        return decision
+
     def close_due(self) -> int:
         """Close the decisions whose end has come.
 
@@ -340,7 +451,7 @@ class DecisionService:
             per_page: Items per page.
 
         Returns:
-            Pagination of decisions, their author and votes loaded.
+            Pagination of decisions, their author, votes and edits loaded.
         """
         return self.repo.list_latest(page, per_page)
 
@@ -354,13 +465,84 @@ class DecisionService:
             return False
         return sum(_is_still_admin(voter, role_id) for voter in voters) >= admins
 
-    def _open(self, decision_id: int) -> Decision:
-        """A decision one may still act on, locked."""
+    def _get_locked(self, decision_id: int) -> Decision:
+        """A decision, locked."""
         decision = self.repo.get_locked(decision_id)
         if decision is None:
             raise NotFoundError(
                 "Decision not found", resource_type="Decision", resource_id=decision_id
             )
+        return decision
+
+    @staticmethod
+    def _check_editable(decision: Decision, change: DecisionChange) -> None:
+        """Refuse what an edit may not change in a decision as it is now."""
+        if decision.closed_at is None:
+            if decision.ends_at <= now_utc():
+                raise ValidationError("The vote is over.", code="DECISION_CLOSED")
+            if change.votes is not None or change.reason is not None:
+                raise ValidationError("The vote is still open.", code="DECISION_OPEN")
+            if change.ends_at is not None and change.ends_at != decision.ends_at:
+                _check_end(change.ends_at)
+            return
+        fields = (change.subject, change.detail, change.link, change.ends_at)
+        if change.reset_votes or any(value is not None for value in fields):
+            raise ValidationError(
+                "Only the votes of a closed vote change.", code="DECISION_CLOSED"
+            )
+
+    @staticmethod
+    def _apply(decision: Decision, wanted: dict) -> list[dict]:
+        """Set the fields that change; what each was and became."""
+        changes = []
+        for field, value in wanted.items():
+            before = getattr(decision, field)
+            if before != value:
+                changes.append(
+                    {"field": field, "before": _stored(before), "after": _stored(value)}
+                )
+                setattr(decision, field, value)
+        return changes
+
+    @staticmethod
+    def _recount(decision: Decision) -> list[dict]:
+        """Count a closed decision again after its votes were corrected (not a cancelled one)."""
+        if decision.outcome == DECISION_CANCELLED:
+            return []
+        outcome = decision_outcome(decision.votes, decision.majority, decision.min_votes)
+        return DecisionService._apply(decision, {"outcome": outcome})
+
+    def _correct_votes(
+        self, decision: Decision, wanted: dict[str, str] | None
+    ) -> list[DecisionEditVote]:
+        """Make a closed decision's known votes the wanted ones; the votes corrected."""
+        if wanted is None:
+            return []
+        if any(choice not in DECISION_CHOICES for choice in wanted.values()):
+            raise ValidationError("Unknown choice.", field="votes")
+        current = {vote.user_id: vote for vote in decision.votes if vote.user_id}
+        added = wanted.keys() - current.keys()
+        if len(UserRepository().existing_ids(list(added))) < len(added):
+            raise ValidationError("Unknown voter.", field="votes")
+        corrected = []
+        for user_id, vote in current.items():
+            after = wanted.get(user_id)
+            if after != vote.choice:
+                corrected.append(
+                    DecisionEditVote(user_id=user_id, before=vote.choice, after=after)
+                )
+                if after is None:
+                    decision.votes.remove(vote)
+                else:
+                    vote.choice = after
+        for user_id in sorted(added):
+            decision.votes.append(DecisionVote(user_id=user_id, choice=wanted[user_id]))
+            corrected.append(DecisionEditVote(user_id=user_id, before=None, after=wanted[user_id]))
+        return corrected
+
+    def _open(self, decision_id: int) -> Decision:
+        """A decision one may still act on, locked."""
+        decision = self._get_locked(decision_id)
         if decision.closed_at is not None or decision.ends_at <= now_utc():
             raise ValidationError("The vote is over.", code="DECISION_CLOSED")
         return decision
@@ -368,7 +550,7 @@ class DecisionService:
     def _count(self, decision: Decision) -> None:
         """Close a decision on its votes, the result to be posted."""
         decision.outcome, decision.closed_at = (
-            decision_outcome(decision.votes, decision.majority),
+            decision_outcome(decision.votes, decision.majority, decision.min_votes),
             now_utc(),
         )
         self._sync(decision)
