@@ -655,32 +655,17 @@ test.describe("as an admin", () => {
     }
   });
 
-  test("adds a post channel, offers it to the composer, and removes it", async ({ page }) => {
-    const label = uniqueName("Salon");
-    const channelId = `1000000000${Date.now().toString().slice(-8)}`;
+  test("offers the server's text channels to the composer, as the scheduler read them", async ({ page }) => {
+    const { posts } = seed().discordChannels;
     await runJob("refresh_discord_directory"); // the server's channels, read by the scheduler
-    await page.goto("/admin/discord/channels/new");
-    await page.getByLabel("Nom").fill(label);
-    // A channel the server's list lacks: its id typed by hand.
-    await page.getByLabel("Salon Discord").selectOption({ label: "Autre (saisir un ID)…" });
-    await page.getByLabel("ID Discord").fill(channelId);
-    await page.getByRole("button", { name: "Enregistrer" }).click();
-    await expect(page.getByText("Salon ajouté.")).toBeVisible();
-    await expect(page.getByRole("cell", { name: channelId, exact: true })).toBeVisible();
-
+    await page.goto("/admin/discord/");
     await page.getByRole("link", { name: "Composer un message" }).click();
     await loaded(page);
-    await expect(page.getByLabel("Salon").locator("option", { hasText: label })).toHaveCount(1);
+    await expect(page.getByLabel("Salon").locator(`option[value="${posts}"]`)).toHaveCount(1);
+    await expect(page.getByText(/lus sur Discord le/)).toBeVisible();
     await page.getByLabel("Contenu").fill("Aperçu E2E");
     await expect(page.getByText("Aperçu E2E", { exact: true })).toBeVisible();
     await expectAccessible(page);
-
-    await page.getByRole("link", { name: "Annuler" }).click();
-    await page.getByRole("button", { name: "Quitter sans enregistrer" }).click();
-    await page.getByRole("button", { name: `Supprimer le salon ${label}` }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
-    await expect(page.getByText("Salon retiré.")).toBeVisible();
-    await expect(page.getByRole("cell", { name: channelId, exact: true })).toHaveCount(0);
   });
 
   test("names the server's channels and roles in the settings and the permissions, as the scheduler read them", async ({ page }) => {
@@ -762,7 +747,7 @@ test.describe("as an admin", () => {
       "/admin/channels/",
       "/admin/channels/new",
       "/admin/discord/",
-      "/admin/discord/channels/new",
+      "/admin/discord/compose",
     ],
   };
   for (const [group, paths] of Object.entries(PAGE_GROUPS)) {

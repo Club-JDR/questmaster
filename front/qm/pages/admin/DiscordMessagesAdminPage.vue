@@ -1,14 +1,13 @@
 <script setup lang="ts">
 /**
- * Messages sent to Discord from the admin (`/admin/discord/`, `discord.send`):
- * the channels they may go to, and the sent messages grouped by channel
- * (searched by text, what they hold and channel, paginated by the API). Deleting a message deletes it on
- * Discord too. Its guided tour: its button, `?visite=1` and the help centre.
+ * Messages sent to Discord from the admin (`/admin/discord/`, `discord.send`), grouped by
+ * channel (searched by text, what they hold and channel, paginated by the API). A message
+ * may go to any text channel of the server but the games' own. Deleting a message deletes
+ * it on Discord too. Its guided tour: its button, `?visite=1` and the help centre.
  */
 import { computed, ref, watch } from "vue";
 
-import { apiGet, apiSend, type Schemas } from "@shared/api/client";
-import EmptyState from "@shared/components/EmptyState.vue";
+import { apiGet, apiSend } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import PageTour from "@shared/components/PageTour.vue";
 import SkeletonTable from "@shared/components/SkeletonTable.vue";
@@ -25,8 +24,6 @@ import AdminPager from "../../components/admin/AdminPager.vue";
 import AdminSearchBar from "../../components/admin/AdminSearchBar.vue";
 import DeleteButton from "../../components/admin/DeleteButton.vue";
 import { DISCORD_MESSAGES_TOUR } from "../../tours";
-
-type PostChannel = Schemas["PostChannel"];
 
 const channels = useResource(() => apiGet("/discord/channels/"));
 
@@ -105,71 +102,24 @@ function preview(message: DiscordMessage): string {
 }
 
 const outcome = ref<ActionStatus | null>(null);
-const channelRemoval = useDeletion(
-  (channel: PostChannel) => apiSend("delete", "/discord/channels/{channelId}/", { channelId: channel.channel_id }),
-  channels.refresh,
-  { done: "Salon retiré." },
-);
 const messageDeletion = useDeletion(
   (message: DiscordMessage) => apiSend("delete", "/discord/messages/{messageId}/", { messageId: message.id }),
   messages.refresh,
   { done: "Message supprimé.", failed: "La suppression a échoué (Discord a refusé ?)." },
 );
-// One message above the page: the last action's.
-for (const deletion of [channelRemoval, messageDeletion]) {
-  watch(deletion.status, (status) => {
-    if (status) outcome.value = status;
-  });
-}
+watch(messageDeletion.status, (status) => {
+  if (status) outcome.value = status;
+});
 </script>
 
 <template>
   <PageTour :steps="DISCORD_MESSAGES_TOUR" :ready="!!channels.data.value && !!messages.data.value" />
   <AdminPageHeader title="Messages Discord" icon="ph-paper-plane-tilt">
-    <RouterLink to="/admin/discord/channels/new" class="btn btn-primary btn-sm gap-1">
-      <i class="ph ph-plus" aria-hidden="true"></i> Ajouter un salon
-    </RouterLink>
     <RouterLink to="/admin/discord/compose" data-tour="discord-compose" class="btn btn-primary btn-sm gap-1">
       <i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> Composer un message
     </RouterLink>
   </AdminPageHeader>
   <AdminActionStatus :status="outcome" />
-
-  <h2 data-tour="discord-channels" class="font-semibold text-base mb-2">Salons de publication</h2>
-  <LoadStatus :state="channels.state.value" :retry="channels.load" loading="Chargement des salons…" failed="Impossible de charger les salons.">
-    <!-- A few channels, compact rows (table-sm). -->
-    <template v-if="!channels.data.value" #skeleton>
-      <SkeletonTable small :rows="2" :columns="3" class="mb-6" />
-    </template>
-  </LoadStatus>
-  <div v-if="channels.data.value" class="card bg-base-100 overflow-x-auto mb-6">
-    <table class="table table-sm">
-      <thead>
-        <tr>
-          <th scope="col">Nom</th>
-          <th scope="col">ID du salon</th>
-          <th scope="col" class="text-right">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="channel in channels.data.value" :key="channel.channel_id">
-          <td>{{ channel.label }}</td>
-          <td class="font-mono text-xs">{{ channel.channel_id }}</td>
-          <td class="text-right">
-            <DeleteButton
-              :name="`le salon ${channel.label}`"
-              question="Retirer ce salon ? Les messages déjà envoyés restent."
-              :busy="channelRemoval.busy.value"
-              @confirm="channelRemoval.run(channel)"
-            />
-          </td>
-        </tr>
-        <tr v-if="!channels.data.value.length">
-          <td colspan="3"><EmptyState text="Aucun salon de publication. Ajoutez-en un pour pouvoir composer un message." /></td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
 
   <h2 data-tour="discord-sent" class="font-semibold text-base mb-2">Messages envoyés</h2>
   <AdminSearchBar placeholder="Titre, contenu… ou type:embed salon:…" :schema="schema" :quick="QUICK" />

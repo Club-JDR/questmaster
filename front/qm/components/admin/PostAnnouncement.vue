@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * An article's announcement on Discord: whether, and in which channel. Once it is announced,
- * only its date: an article is announced once.
+ * An article's announcement on Discord: whether, and in which channel (any text channel of
+ * the server but the games' own, by category). Once it is announced, only its date: an
+ * article is announced once.
  */
 import { computed } from "vue";
 
@@ -10,6 +11,8 @@ import { useResource } from "@shared/composables/useResource";
 import { formatSessionDay, formatTime, fromNaiveUtc } from "@shared/format";
 import { LABEL } from "@shared/forms";
 
+import { byCategory } from "../../admin/discordDirectory";
+
 defineProps<{ announcedAt: string | null }>();
 const announce = defineModel<boolean>("announce", { required: true });
 /** The channel's id, blank for the default one. */
@@ -17,6 +20,7 @@ const channelId = defineModel<string>("channelId", { required: true });
 
 const channels = useResource(() => apiGet("/site/announce-channels/"));
 const choices = computed(() => channels.data.value?.channels ?? []);
+const groups = computed(() => byCategory(choices.value));
 const hasDefault = computed(() => channels.data.value?.has_default ?? true);
 /** The saved channel is no longer one of the list: it stays until another is chosen. */
 const unlisted = computed(
@@ -43,7 +47,14 @@ const unlisted = computed(
       <select id="announce_channel_id" v-model="channelId" class="select select-bordered w-full" :required="!hasDefault">
         <option value="">{{ hasDefault ? "Salon par défaut" : "Choisir un salon" }}</option>
         <option v-if="unlisted" :value="channelId">Salon déjà choisi</option>
-        <option v-for="channel in choices" :key="channel.channel_id" :value="channel.channel_id">{{ channel.label }}</option>
+        <template v-for="[category, items] in groups" :key="category">
+          <optgroup v-if="category" :label="category">
+            <option v-for="channel in items" :key="channel.channel_id" :value="channel.channel_id">#{{ channel.label }}</option>
+          </optgroup>
+          <template v-else>
+            <option v-for="channel in items" :key="channel.channel_id" :value="channel.channel_id">#{{ channel.label }}</option>
+          </template>
+        </template>
       </select>
       <p v-if="channels.state.value === 'failed'" role="alert" class="text-sm text-error-accent">
         Impossible de charger les autres salons.

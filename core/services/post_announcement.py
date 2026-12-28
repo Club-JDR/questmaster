@@ -10,6 +10,7 @@ from core.exceptions import ValidationError
 from core.extensions import db
 from core.models import Post
 from core.repositories.post import PostRepository
+from core.services.discord_directory import DiscordDirectoryService
 from core.services.discord_outbox import ANNOUNCE_POST_TASK, DiscordOutboxService
 from core.services.setting import SettingsService
 from core.utils.timezone import now_utc
@@ -20,10 +21,11 @@ logger = logging.getLogger(__name__)
 class PostAnnouncementService:
     """Check where an article goes, and announce those whose time has come."""
 
-    def __init__(self, repository=None, outbox=None, settings_service=None):
+    def __init__(self, repository=None, outbox=None, settings_service=None, directory=None):
         self.posts = repository or PostRepository()
         self.outbox = outbox or DiscordOutboxService()
         self.settings = settings_service or SettingsService()
+        self.directory = directory or DiscordDirectoryService()
 
     def _default_channel(self) -> str | None:
         return self.settings.get("NEWS_CHANNEL_ID") or None
@@ -33,11 +35,12 @@ class PostAnnouncementService:
 
         Returns:
             ``has_default`` (whether the setting gives a channel) and ``channels``, the
-            postable ones (``label``, ``channel_id``).
+            postable ones (``channel_id``, ``label``, ``category``): the server's, but the
+            games' own.
         """
         return {
             "has_default": self._default_channel() is not None,
-            "channels": self.settings.get_post_channels(),
+            "channels": self.directory.postable_channels(),
         }
 
     def clean(self, data: dict, post: Post | None, *, online: bool) -> dict:
@@ -58,7 +61,7 @@ class PostAnnouncementService:
         announce = bool(data.get("announce"))
         channel_id = (data.get("announce_channel_id") or "").strip() or None
         kept = post is not None and channel_id == post.announce_channel_id
-        if channel_id and not kept and not self.settings.is_post_channel(channel_id):
+        if channel_id and not kept and self.directory.postable_channel(channel_id) is None:
             raise ValidationError("Not a postable channel.", field="announce_channel_id")
         announced = post is not None and post.announced_at is not None
         waits = announce and online and not announced

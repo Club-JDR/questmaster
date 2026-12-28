@@ -987,18 +987,6 @@ class DiscordMessageSchema(Schema):
     buttons = fields.List(fields.Nested(LinkButtonSchema), load_default=list)
 
 
-class PostChannelSchema(Schema):
-    """A channel admin messages may be sent to (``POST /discord/channels/``)."""
-
-    class Meta:
-        """Ignore unknown keys."""
-
-        unknown = EXCLUDE
-
-    channel_id = fields.String(required=True, validate=_DISCORD_ID)
-    label = TrimmedString(allow_none=True, validate=validate.Length(max=128))
-
-
 class OperationalSettingsSchema(Schema):
     """Operational settings (bounds are checked by ``SettingsService``)."""
 
@@ -1354,7 +1342,6 @@ trophy_schema = TrophySchema()
 user_trophy_schema = UserTrophySchema()
 infraction_schema = InfractionSchema()
 discord_message_schema = DiscordMessageSchema()
-post_channel_schema = PostChannelSchema()
 settings_schema = SettingsSchema()
 cache_clear_schema = CacheClearSchema()
 permission_grant_schema = PermissionGrantSchema()

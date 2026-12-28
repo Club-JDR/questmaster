@@ -4707,7 +4707,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Channels admin messages may be sent to (`discord.send`) */
+        /**
+         * Channels admin messages may be sent to (`discord.send`)
+         * @description The server's text and announcement channels as the scheduler last read them (`/discord/directory/`), in Discord's order, but those of the game categories. Empty until its first reading.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -4730,75 +4733,8 @@ export interface paths {
             };
         };
         put?: never;
-        /** Add a channel (`discord.send`) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["PostChannelWrite"];
-                };
-            };
-            responses: {
-                /** @description The channel list, with the new one */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["PostChannel"][];
-                    };
-                };
-                400: components["responses"]["BadRequest"];
-                403: components["responses"]["Forbidden"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/discord/channels/{channelId}/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
         post?: never;
-        /**
-         * Remove a channel from the list (`discord.send`)
-         * @description Messages already sent there are kept. Idempotent.
-         */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Discord channel id */
-                    channelId: components["parameters"]["ChannelId"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Removed */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                403: components["responses"]["Forbidden"];
-            };
-        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -12872,7 +12808,7 @@ export interface components {
             sent_at: string | null;
         };
         /**
-         * @description Body of `POST /discord/messages/` and `PUT /discord/messages/{messageId}/` (a full replacement: empty parts are cleared). Needs `content` or at least one embed (`VALIDATION_ERROR`, `details.field = content`); the channel must be one of `/discord/channels/` (`details.field = channel`).
+         * @description Body of `POST /discord/messages/` and `PUT /discord/messages/{messageId}/` (a full replacement: empty parts are cleared). Needs `content` or at least one embed (`VALIDATION_ERROR`, `details.field = content`); the channel must be one of `/discord/channels/` (`details.field = channel`), unless an edit keeps the message's own.
          * @example {
          *       "channel_id": "1200000000000000000",
          *       "content": "Bonne semaine à toutes et à tous !",
@@ -12891,25 +12827,19 @@ export interface components {
             buttons?: components["schemas"]["LinkButton"][];
         };
         /**
+         * @description A channel an admin message or an article's announcement may go to: a text or announcement channel of the server as the scheduler last read it, but those of the game categories
          * @example {
          *       "label": "annonces",
-         *       "channel_id": "1200000000000000000"
+         *       "channel_id": "1200000000000000000",
+         *       "category": "Le club"
          *     }
          */
         PostChannel: {
+            /** @description Its name on Discord, without the `#` */
             label: string;
             channel_id: string;
-        };
-        /**
-         * @example {
-         *       "channel_id": "1200000000000000000",
-         *       "label": "annonces"
-         *     }
-         */
-        PostChannelWrite: {
-            channel_id: string;
-            /** @description Defaults to the channel id */
-            label?: string | null;
+            /** @description The name of the category it is in */
+            category: string | null;
         };
         /**
          * @example {
@@ -13180,6 +13110,8 @@ export interface components {
                 kind: "text" | "forum" | "category";
                 /** @description The name of the category it is in */
                 category: string | null;
+                /** @description The id of the category it is in (absent from a copy read before 2.1.0) */
+                category_id?: string | null;
             }[];
             /** @description The roles a member may be given, highest first (no @everyone, no bot role) */
             roles: {
@@ -13664,7 +13596,8 @@ export interface components {
          *       "channels": [
          *         {
          *           "channel_id": "1200000000000000000",
-         *           "label": "annonces"
+         *           "label": "annonces",
+         *           "category": "Le club"
          *         }
          *       ]
          *     }
@@ -18253,8 +18186,6 @@ export interface components {
         TrophyId: number;
         InfractionId: number;
         MessageId: number;
-        /** @description Discord channel id */
-        ChannelId: string;
         GrantId: number;
         /** @description Discord category id */
         CategoryId: string;
