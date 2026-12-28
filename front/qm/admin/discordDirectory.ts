@@ -53,6 +53,21 @@ export function nameOf(directory: DiscordDirectory | null, id: string | null | u
   return role ? `@${role.name}` : null;
 }
 
+/**
+ * Channels by category, the categories in the order of their first channel.
+ *
+ * @param channels - Channels in Discord's order, each with its category's name.
+ * @returns `[category, channels]` pairs, `""` for those outside any category.
+ */
+export function byCategory<T extends { category: string | null }>(channels: T[]): [string, T[]][] {
+  const groups = new Map<string, T[]>();
+  for (const channel of channels) {
+    const category = channel.category ?? "";
+    groups.set(category, [...(groups.get(category) ?? []), channel]);
+  }
+  return [...groups];
+}
+
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** The copy for a page, and « Relire », which waits for the scheduler's new reading. */

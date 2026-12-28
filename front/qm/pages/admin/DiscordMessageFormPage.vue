@@ -2,13 +2,15 @@
 /**
  * Compose a Discord message, or edit a sent one (`/admin/discord/compose`,
  * `/admin/discord/<id>/edit`, `discord.send`): channel, content, up to ten
- * embeds and five link buttons, with a live preview. Editing may move the
- * message to another channel. Sending calls Discord at once.
+ * embeds and five link buttons, with a live preview. The channel is any text channel
+ * of the server but the games' own, by category, as the scheduler last read them
+ * (« Relire » for one created since). Editing may move the message to another channel,
+ * or keep its own even when no longer listed. Sending calls Discord at once.
  */
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import { ApiError, apiGet, apiSend } from "@shared/api/client";
+import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
 import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import SkeletonField from "@shared/components/SkeletonField.vue";
@@ -24,9 +26,11 @@ import {
   messageBody,
   toMessageForm,
 } from "../../admin/discordMessages";
+import { byCategory, useDiscordDirectory } from "../../admin/discordDirectory";
 import { adminError } from "../../admin/lists";
 import AdminFormFooter from "../../components/admin/AdminFormFooter.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
+import DiscordDirectoryStatus from "../../components/admin/DiscordDirectoryStatus.vue";
 import { flashOnNextPage } from "../../flash";
 import { useUnsavedGuard } from "../../unsaved";
 import { LABEL } from "@shared/forms";
@@ -47,11 +51,31 @@ const page = useResource(async () => {
 });
 const form = ref(toMessageForm(null));
 const { saved: markSaved } = useUnsavedGuard(() => form.value);
+const channels = ref<Schemas["PostChannel"][]>([]);
 watch(page.data, (loaded) => {
   if (!loaded) return;
+  channels.value = loaded.channels;
   form.value = toMessageForm(loaded.message);
   markSaved();
 });
+
+const channelGroups = computed(() => byCategory(channels.value));
+/** An edited message's own channel, no longer listed (a game's, or gone): it may stay there. */
+const ownChannel = computed(() => {
+  const message = page.data.value?.message;
+  if (!message || channels.value.some((channel) => channel.channel_id === message.channel_id)) return null;
+  return { id: message.channel_id, label: `#${message.channel_label || "salon inconnu"} (salon actuel)` };
+});
+
+const { directory, asking, failed, reread } = useDiscordDirectory();
+async function rereadChannels(): Promise<void> {
+  await reread();
+  try {
+    channels.value = await apiGet("/discord/channels/");
+  } catch {
+    // The list stays as it was; the status line says when it was read.
+  }
+}
 
 function addEmbed(): void {
   if (form.value.embeds.length < MAX_EMBEDS) form.value.embeds.push(blankEmbed());
@@ -120,13 +144,6 @@ async function submit(): Promise<void> {
     </template>
   </LoadStatus>
   <template v-if="page.data.value">
-    <div v-if="!page.data.value.channels.length" role="alert" class="alert alert-warning mb-4 text-sm">
-      <i class="ph ph-warning" aria-hidden="true"></i>
-      <span>
-        Aucun salon n'est configuré.
-        <RouterLink to="/admin/discord/channels/new" class="link">Ajoutez un salon de publication</RouterLink>.
-      </span>
-    </div>
     <div class="grid gap-4 lg:grid-cols-2 items-start">
       <div class="card bg-base-100">
         <form id="compose-form" class="card-body space-y-3" @submit.prevent="submit">
@@ -140,10 +157,17 @@ async function submit(): Promise<void> {
               :aria-describedby="messageId !== null ? 'channel_help' : undefined"
             >
               <option value=""></option>
-              <option v-for="channel in page.data.value.channels" :key="channel.channel_id" :value="channel.channel_id">
-                {{ channel.label }}
-              </option>
+              <option v-if="ownChannel" :value="ownChannel.id">{{ ownChannel.label }}</option>
+              <template v-for="[category, items] in channelGroups" :key="category">
+                <optgroup v-if="category" :label="category">
+                  <option v-for="channel in items" :key="channel.channel_id" :value="channel.channel_id">#{{ channel.label }}</option>
+                </optgroup>
+                <template v-else>
+                  <option v-for="channel in items" :key="channel.channel_id" :value="channel.channel_id">#{{ channel.label }}</option>
+                </template>
+              </template>
             </select>
+            <DiscordDirectoryStatus :directory="directory.data.value" :asking="asking" :failed="failed" :typed="false" @reread="rereadChannels" />
             <span v-if="messageId !== null" id="channel_help" class="text-xs text-base-content/70">
               Changer de salon renvoie le message dans le nouveau salon et supprime l'ancien.
             </span>

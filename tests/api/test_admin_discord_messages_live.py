@@ -3,13 +3,15 @@
 Sending, editing, moving and deleting a message call Discord at once (a
 person-composed message, not state sync). The browser suite covers the pages on a
 fake Discord; this scenario drives the same API with the real bot, in two scratch
-channels deleted at the end of the session (``tests/discord_live.py``). The
-database side rolls back with ``db_session``.
+channels deleted at the end of the session (``tests/discord_live.py``), offered once
+the server is read again as the scheduler does. The database side rolls back with
+``db_session``.
 """
 
 import pytest
 
 from core.exceptions import DiscordAPIError
+from core.services.discord_directory import DiscordDirectoryService
 from tests.constants import TEST_ADMIN_USER_ID
 from tests.discord_live import PREFIX, SLUG_PREFIX
 
@@ -20,7 +22,7 @@ API = "/api/v1/discord"
 
 @pytest.fixture
 def scratch_channels(discord_session):
-    """Two text channels in a scratch category."""
+    """Two text channels in a scratch category, in the server's copy the scheduler keeps."""
     category = discord_session.create_category(PREFIX + "messages")
     channels = [
         discord_session.create_channel(
@@ -28,6 +30,7 @@ def scratch_channels(discord_session):
         )
         for name in ("annonces", "general")
     ]
+    assert DiscordDirectoryService().refresh()
     return discord_session, [channel["id"] for channel in channels]
 
 
@@ -45,11 +48,6 @@ def _on_discord(discord, channel_id: str, message_id: str) -> dict | None:
 def test_send_edit_move_and_delete_a_message(admin_api, scratch_channels):
     client, headers = admin_api
     discord, (first, second) = scratch_channels
-    for channel_id, label in ((first, "E2E annonces"), (second, "E2E général")):
-        response = client.post(
-            f"{API}/channels/", json={"channel_id": channel_id, "label": label}, headers=headers
-        )
-        assert response.status_code == 201, response.get_json()
 
     body = {
         "channel_id": first,

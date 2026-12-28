@@ -5,6 +5,8 @@ A request never waits on Discord: the scheduler reads the server's channels and 
 cache; the pages read that copy. An admin's « Relire » only raises a flag the next run sees.
 The same run reads the posts of the moderation forum (``MODERATION_FORUM_ID``), those opened
 by hand too, for the infractions' « Post de modération ».
+The same copy says where an admin message or an article's announcement may go: any text or
+announcement channel but the games' own (``postable_channels``).
 """
 
 import logging
@@ -21,6 +23,7 @@ from config.constants import (
 )
 from core.exceptions import DiscordAPIError
 from core.extensions import cache
+from core.repositories.channel import ChannelRepository
 from core.services.discord import DiscordService
 from core.utils.timezone import now_utc
 
@@ -55,6 +58,7 @@ def _channels(raw: list[dict]) -> list[dict]:
             "name": c.get("name") or str(c["id"]),
             "kind": _KINDS[c["type"]],
             "category": (categories.get(c.get("parent_id") or "") or {}).get("name"),
+            "category_id": str(c["parent_id"]) if c.get("parent_id") else None,
         }
         for c in sorted(picked, key=order)
     ]
@@ -107,6 +111,36 @@ class DiscordDirectoryService:
             ``{"id", "name", "archived"}`` each; empty until the scheduler first read them.
         """
         return (cache.get(DIRECTORY_CACHE_KEY) or {}).get("moderation_posts", [])
+
+    def postable_channels(self) -> list[dict]:
+        """Where an admin message or an article's announcement may go, never asking Discord.
+
+        Every text or announcement channel of the copy, but those filed under a game category
+        (one per game, too many to list).
+
+        Returns:
+            ``{"channel_id", "label", "category"}`` each, in Discord's order; empty until the
+            scheduler first read the server.
+        """
+        games = {category.id for category in ChannelRepository().get_all()}
+        return [
+            {"channel_id": c["id"], "label": c["name"], "category": c["category"]}
+            for c in self.get()["channels"]
+            if c["kind"] == "text" and c.get("category_id") not in games
+        ]
+
+    def postable_channel(self, channel_id: str | None) -> dict | None:
+        """One of :meth:`postable_channels`.
+
+        Args:
+            channel_id: A Discord channel id, or nothing.
+
+        Returns:
+            The channel (``channel_id``, ``label``, ``category``), or None when it is not one.
+        """
+        if not channel_id:
+            return None
+        return next((c for c in self.postable_channels() if c["channel_id"] == channel_id), None)
 
     def ask_refresh(self) -> None:
         """Ask the scheduler to read the server again at its next run (within a minute)."""

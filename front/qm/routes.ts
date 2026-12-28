@@ -469,12 +469,6 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Message Discord – Admin", requiresAuth: true, admin: { permission: "discord.send" } },
   },
   {
-    path: "/admin/discord/channels/new",
-    name: "admin-new-post-channel",
-    component: () => import("./pages/admin/PostChannelFormPage.vue"),
-    meta: { title: "Nouveau salon de publication – Admin", requiresAuth: true, admin: { permission: "discord.send" } },
-  },
-  {
     path: "/admin/games/",
     name: "admin-games",
     component: () => import("./pages/admin/GamesAdminPage.vue"),

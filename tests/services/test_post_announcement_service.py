@@ -6,11 +6,12 @@ from unittest.mock import Mock
 import pytest
 
 from core.exceptions import ValidationError
+from core.extensions import cache
 from core.models import DiscordTask, Post
 from core.services.content import ContentService
+from core.services.discord_directory import DIRECTORY_CACHE_KEY
 from core.services.discord_outbox import DiscordOutboxService
 from core.services.post_announcement import PostAnnouncementService
-from core.services.setting import SettingsService
 from core.utils.timezone import now_utc
 from tests.factories import MediaFactory, PostFactory
 
@@ -28,6 +29,21 @@ def service(test_app, db_session, discord, monkeypatch):
     db_session.query(DiscordTask).delete()
     db_session.query(Post).update({"announce": False})
     return PostAnnouncementService(outbox=DiscordOutboxService(discord_service=discord))
+
+
+@pytest.fixture(autouse=True)
+def _no_channels_read(test_app):
+    yield
+    with test_app.app_context():
+        cache.delete(DIRECTORY_CACHE_KEY)
+
+
+def _read_channels(ids):
+    """The server's text channels as the scheduler would have read them."""
+    channels = [
+        {"id": i, "name": "communication", "kind": "text", "category": "Club"} for i in ids
+    ]
+    cache.set(DIRECTORY_CACHE_KEY, {"channels": channels, "read_at": "2026-12-28T10:00:00"})
 
 
 def _online(db_session, **fields):
@@ -114,17 +130,18 @@ class TestOnTheForm:
             content.create_post(data, None)
         assert error.value.field == "announce_channel_id"
 
-        settings = SettingsService()
-        settings.add_post_channel("Communication", OTHER)
+        _read_channels([OTHER])
         online = {**data, "status": "published"}
         post = content.create_post(online, None)
         # No longer postable: the article already saved keeps it.
-        settings.remove_post_channel(OTHER)
+        _read_channels([])
         content.update_post(post.id, online, None)
         assert post.announce_channel_id == OTHER
 
-    def test_lists_the_channels(self, service):
-        SettingsService().add_post_channel("Communication", OTHER)
+    def test_lists_the_server_text_channels(self, service):
+        _read_channels([OTHER])
         found = service.channels()
         assert found["has_default"] is False
-        assert {"label": "Communication", "channel_id": OTHER} in found["channels"]
+        assert found["channels"] == [
+            {"channel_id": OTHER, "label": "communication", "category": "Club"}
+        ]

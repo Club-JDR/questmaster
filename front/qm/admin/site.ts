@@ -223,7 +223,7 @@ export const CONTENT_FIELD_ERRORS: Record<string, string> = {
   target_url: "La destination doit être un chemin (/…) ou une URL http(s).",
   status_code: "Code de redirection non pris en charge.",
   parent_id: "La page parente choisie n'existe pas.",
-  announce_channel_id: "Ce salon n'est plus dans la liste des salons où publier : choisissez-en un autre.",
+  announce_channel_id: "Ce salon n'est pas un salon du serveur où publier : choisissez-en un autre.",
 };
 
 /** Wordings by refusal code (`_CODE_MESSAGES`), before the field's. */

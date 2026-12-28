@@ -2,8 +2,8 @@
 
 Wraps :class:`DiscordService` for the actual Discord API calls and persists a
 :class:`DiscordMessage` record for each sent message so it can be edited later.
-Target channels are resolved from the settings allowlist (see
-:class:`SettingsService`), never from raw user input.
+Target channels are checked against the server's channels as the scheduler last read them
+(:meth:`DiscordDirectoryService.postable_channels`), never taken from raw user input.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from core.repositories.base import Pagination
 from core.repositories.discord_message import DiscordMessageRepository
 from core.repositories.list_filters import DiscordMessageFilters
 from core.services.discord import DiscordService
-from core.services.setting import SettingsService
+from core.services.discord_directory import DiscordDirectoryService
 from core.utils.discord_components import build_link_button_rows, clean_link_buttons
 
 logger = logging.getLogger(__name__)
@@ -35,11 +35,11 @@ class DiscordMessageService:
         self,
         repository: DiscordMessageRepository | None = None,
         discord_service: DiscordService | None = None,
-        settings_service: SettingsService | None = None,
+        directory: DiscordDirectoryService | None = None,
     ):
         self.repo = repository or DiscordMessageRepository()
         self.discord = discord_service or DiscordService()
-        self.settings = settings_service or SettingsService()
+        self.directory = directory or DiscordDirectoryService(self.discord)
 
     def list_paginated(
         self,
@@ -60,12 +60,12 @@ class DiscordMessageService:
         return self.repo.paginate_filtered(page=page, per_page=per_page, filters=filters)
 
     def get_post_channels(self) -> list[dict]:
-        """Return the configured channels an admin may post into.
+        """Return the channels an admin may post into: the server's, but the games' own.
 
         Returns:
-            List of dicts with ``key``, ``label`` and ``channel_id``.
+            List of dicts with ``channel_id``, ``label`` and ``category``.
         """
-        return self.settings.get_post_channels()
+        return self.directory.postable_channels()
 
     def get_by_id(self, message_id: int) -> DiscordMessage:
         """Get a stored message by ID.
@@ -88,21 +88,22 @@ class DiscordMessageService:
             )
         return message
 
-    def _resolve_channel(self, channel_id: str) -> str:
-        """Validate that a Discord channel ID is a configured postable channel.
+    def _resolve_channel(self, channel_id: str) -> dict:
+        """Validate that a Discord channel ID is a postable channel of the server.
 
         Args:
             channel_id: Discord channel ID submitted by the form.
 
         Returns:
-            The validated Discord channel ID.
+            The channel (``channel_id``, ``label``, ``category``).
 
         Raises:
-            ValidationError: If the ID is not a configured postable channel.
+            ValidationError: If the ID is not a postable channel.
         """
-        if not channel_id or not self.settings.is_post_channel(channel_id):
-            raise ValidationError("Unknown or unconfigured channel.", field="channel")
-        return channel_id
+        channel = self.directory.postable_channel(channel_id)
+        if channel is None:
+            raise ValidationError("Unknown or unpostable channel.", field="channel")
+        return channel
 
     @staticmethod
     def _build_embed(data: dict) -> dict:
@@ -213,7 +214,7 @@ class DiscordMessageService:
 
         Args:
             channel_id: Discord channel ID identifying the target channel; must
-                be one of the configured postable channels.
+                be one of the postable channels.
             data: Field values — ``content``, an ``embeds`` list and a ``buttons``
                 list, all optional (but at least content or one embed is required).
 
@@ -225,12 +226,11 @@ class DiscordMessageService:
                 content/embed, or a button is malformed.
             DiscordAPIError: If the Discord API request fails (nothing persisted).
         """
-        channel_id = self._resolve_channel(channel_id)
-        channel_label = self.settings.get_post_channel_label(channel_id)
+        channel = self._resolve_channel(channel_id)
         prepared = self._prepare(data)
 
         response = self.discord.create_message(
-            channel_id,
+            channel["channel_id"],
             content=prepared["content"],
             embeds=self._build_embeds(prepared["embeds"]) or None,
             components=prepared["components"],
@@ -238,15 +238,15 @@ class DiscordMessageService:
 
         message = DiscordMessage(
             discord_msg_id=response["id"],
-            channel_id=channel_id,
-            channel_label=channel_label,
+            channel_id=channel["channel_id"],
+            channel_label=channel["label"],
             content=prepared["content"],
             embeds=prepared["embeds"] or None,
             buttons=prepared["buttons"] or None,
         )
         self.repo.add(message)
         db.session.commit()
-        logger.info(f"Admin Discord message {message.discord_msg_id} sent to {channel_id}")
+        logger.info(f"Admin Discord message {message.discord_msg_id} sent to {message.channel_id}")
         return message
 
     def edit(self, message_id: int, channel_id: str, data: dict) -> DiscordMessage:
@@ -255,12 +255,13 @@ class DiscordMessageService:
         The Discord edit happens first; the stored row is only updated once
         Discord confirms success. Empty content/embeds/buttons clear those parts.
         Changing the channel re-sends the message to the new channel and deletes
-        the old one (Discord cannot move a message between channels).
+        the old one (Discord cannot move a message between channels). Its own channel
+        is kept even when no longer postable (a game's, or not read yet).
 
         Args:
             message_id: DiscordMessage primary key.
-            channel_id: Target channel ID (may differ from the original); must be
-                a configured postable channel.
+            channel_id: Target channel ID (may differ from the original); another
+                one must be a postable channel.
             data: New field values (same shape as :meth:`send`).
 
         Returns:
@@ -273,13 +274,14 @@ class DiscordMessageService:
             DiscordAPIError: If the Discord API request fails (nothing updated).
         """
         message = self.get_by_id(message_id)
-        new_channel = self._resolve_channel(channel_id)
+        moved = channel_id != message.channel_id
+        new_channel = self._resolve_channel(channel_id) if moved else None
         prepared = self._prepare(data)
         embeds = self._build_embeds(prepared["embeds"])
 
-        if new_channel != message.channel_id:
+        if new_channel is not None:
             response = self.discord.create_message(
-                new_channel,
+                new_channel["channel_id"],
                 content=prepared["content"],
                 embeds=embeds or None,
                 components=prepared["components"],
@@ -291,8 +293,8 @@ class DiscordMessageService:
                     f"Failed to delete old message {message.discord_msg_id} after move: {e}"
                 )
             message.discord_msg_id = response["id"]
-            message.channel_id = new_channel
-            message.channel_label = self.settings.get_post_channel_label(new_channel)
+            message.channel_id = new_channel["channel_id"]
+            message.channel_label = new_channel["label"]
         else:
             self.discord.update_message(
                 message.discord_msg_id,

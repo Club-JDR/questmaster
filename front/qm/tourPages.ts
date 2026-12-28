@@ -100,7 +100,7 @@ export const TOUR_GROUPS: readonly TourGroup[] = [
       { label: "Accueil du site", summary: "Les textes de la page d'accueil du site.", path: "/admin/site/home/" },
       { label: "Aide", summary: "La FAQ et les guides, et ce que cherchent les membres.", path: "/admin/aide/" },
       { label: "Règlement", summary: "Le brouillon, les articles et la publication.", path: "/admin/reglement/" },
-      { label: "Messages Discord", summary: "Les salons de publication et un message soigné.", path: "/admin/discord/" },
+      { label: "Messages Discord", summary: "Un message soigné dans un salon du serveur.", path: "/admin/discord/" },
       { label: "Catégories de salons", summary: "Les catégories des salons de partie.", path: "/admin/channels/" },
       { label: "Paramètres", summary: "Ce que règle chaque partie des paramètres.", path: "/admin/settings/" },
     ],

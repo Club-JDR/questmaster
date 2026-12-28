@@ -106,8 +106,8 @@ export function messagePreview(message: DiscordMessage): string {
 
 /** Wordings of the fields the API may refuse. */
 export const MESSAGE_ERRORS: Record<string, string> = {
-  channel: "Choisissez un salon de publication configuré.",
-  channel_id: "Choisissez un salon de publication configuré.",
+  channel: "Choisissez un salon du serveur parmi ceux proposés.",
+  channel_id: "Choisissez un salon du serveur parmi ceux proposés.",
   content: "Un message doit avoir un contenu ou au moins un embed.",
   embed_title: `Un message a au plus ${MAX_EMBEDS} embeds.`,
   embeds: "Un embed est invalide (longueur, couleur ou adresse de l'image).",

@@ -5,9 +5,10 @@ from unittest.mock import patch
 import pytest
 
 from core.exceptions import DiscordAPIError
+from core.extensions import cache
 from core.models import DiscordMessage, PermissionGrant
+from core.services.discord_directory import DIRECTORY_CACHE_KEY
 from core.services.permission import PermissionService
-from core.services.setting import SettingsService
 from tests.constants import TEST_ADMIN_USER_ID, TEST_REGULAR_USER_ID
 
 CHANNEL_ID = "1200000000000000000"
@@ -23,42 +24,40 @@ def discord():
 
 
 @pytest.fixture
-def post_channels(db_session):
-    """Two configured channels admin messages may be sent to."""
-    settings = SettingsService()
-    settings.add_post_channel("annonces", CHANNEL_ID)
-    settings.add_post_channel("général", OTHER_CHANNEL_ID)
+def post_channels(test_app, db_session):
+    """The server's channels as the scheduler read them: two text channels and a forum."""
+    channels = [
+        {"id": "1200000000000000009", "name": "Le club", "kind": "category", "category": None},
+        {"id": CHANNEL_ID, "name": "annonces", "kind": "text", "category": "Le club"},
+        {"id": OTHER_CHANNEL_ID, "name": "général", "kind": "text", "category": None},
+        {"id": "1200000000000000002", "name": "projets", "kind": "forum", "category": None},
+    ]
+    with test_app.app_context():
+        cache.set(DIRECTORY_CACHE_KEY, {"channels": channels, "read_at": "2026-12-28T10:00:00"})
+        yield
+        cache.delete(DIRECTORY_CACHE_KEY)
 
 
 class TestDiscordChannels:
-    """``/discord/channels/``."""
+    """``/discord/channels/``: the server's text channels, as the scheduler read them."""
 
-    def test_add_list_remove(self, admin_api):
+    def test_lists_the_text_channels(self, admin_api, post_channels):
+        client, headers = admin_api
+        listed = client.get("/api/v1/discord/channels/", headers=headers)
+        assert listed.status_code == 200
+        assert listed.get_json() == [
+            {"channel_id": CHANNEL_ID, "label": "annonces", "category": "Le club"},
+            {"channel_id": OTHER_CHANNEL_ID, "label": "général", "category": None},
+        ]
+
+    def test_the_list_is_no_longer_edited(self, admin_api):
         client, headers = admin_api
         added = client.post(
-            "/api/v1/discord/channels/",
-            json={"channel_id": CHANNEL_ID, "label": " annonces "},
-            headers=headers,
-        )
-        assert added.status_code == 201
-        assert {"label": "annonces", "channel_id": CHANNEL_ID} in added.get_json()
-
-        again = client.post(
             "/api/v1/discord/channels/", json={"channel_id": CHANNEL_ID}, headers=headers
         )
-        assert again.status_code == 400
-
+        assert added.status_code == 405
         removed = client.delete(f"/api/v1/discord/channels/{CHANNEL_ID}/", headers=headers)
-        assert removed.status_code == 204
-        listed = client.get("/api/v1/discord/channels/", headers=headers).get_json()
-        assert all(c["channel_id"] != CHANNEL_ID for c in listed)
-
-    def test_channel_id_must_be_a_snowflake(self, admin_api):
-        client, headers = admin_api
-        response = client.post(
-            "/api/v1/discord/channels/", json={"channel_id": "annonces"}, headers=headers
-        )
-        assert response.status_code == 400
+        assert removed.status_code == 404
 
     def test_requires_permission(self, api_client, player_headers):
         response = api_client.get("/api/v1/discord/channels/", headers=player_headers)
@@ -89,11 +88,12 @@ class TestDiscordMessages:
         discord.create_message.assert_called_once()
         assert db_session.get(DiscordMessage, body["id"]).discord_msg_id == "1300000000000000000"
 
-    def test_send_to_unconfigured_channel(self, admin_api, post_channels, discord):
+    @pytest.mark.parametrize("channel_id", ["999", "1200000000000000002"])
+    def test_send_to_an_unpostable_channel(self, admin_api, post_channels, discord, channel_id):
         client, headers = admin_api
         response = client.post(
             "/api/v1/discord/messages/",
-            json={"channel_id": "999", "content": "x"},
+            json={"channel_id": channel_id, "content": "x"},
             headers=headers,
         )
         assert response.status_code == 400
@@ -153,6 +153,30 @@ class TestDiscordMessages:
         assert deleted.status_code == 204
         missing = client.get(f"/api/v1/discord/messages/{sent['id']}/", headers=headers)
         assert missing.status_code == 404
+
+    def test_edit_keeps_a_channel_no_longer_listed(self, admin_api, post_channels, discord):
+        client, headers = admin_api
+        sent = client.post(
+            "/api/v1/discord/messages/",
+            json={"channel_id": CHANNEL_ID, "content": "Avant"},
+            headers=headers,
+        ).get_json()
+        cache.delete(DIRECTORY_CACHE_KEY)  # say, the channel became a game's
+
+        edited = client.put(
+            f"/api/v1/discord/messages/{sent['id']}/",
+            json={"channel_id": CHANNEL_ID, "content": "Après"},
+            headers=headers,
+        )
+        assert edited.status_code == 200
+        assert edited.get_json()["channel_label"] == "annonces"
+        discord.update_message.assert_called_once()
+        moved = client.put(
+            f"/api/v1/discord/messages/{sent['id']}/",
+            json={"channel_id": OTHER_CHANNEL_ID, "content": "Ailleurs"},
+            headers=headers,
+        )
+        assert moved.status_code == 400
 
     def test_rejects_bad_image_url(self, admin_api, post_channels, discord):
         client, headers = admin_api

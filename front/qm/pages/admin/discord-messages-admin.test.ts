@@ -8,7 +8,6 @@ import { ApiError } from "@shared/api/client";
 import { takePendingFlashes } from "../../flash";
 import DiscordMessageFormPage from "./DiscordMessageFormPage.vue";
 import DiscordMessagesAdminPage from "./DiscordMessagesAdminPage.vue";
-import PostChannelFormPage from "./PostChannelFormPage.vue";
 import { confirmDelete, mountAdmin } from "./testing";
 
 const apiGet = vi.fn();
@@ -32,19 +31,19 @@ const ROUTES: RouteRecordRaw[] = [
   { path: "/admin/discord/", component: DiscordMessagesAdminPage, meta: { admin: SEND } },
   { path: "/admin/discord/compose", component: DiscordMessageFormPage, meta: { admin: SEND } },
   { path: "/admin/discord/:id(\\d+)/edit", component: DiscordMessageFormPage, meta: { admin: SEND } },
-  { path: "/admin/discord/channels/new", component: PostChannelFormPage, meta: { admin: SEND } },
 ];
 
 // Discord ids beyond Number's safe integers: must reach the API unchanged.
 const CHANNELS = [
-  { label: "Annonces", channel_id: "1200000000000000001" },
-  { label: "Général", channel_id: "1200000000000000002" },
+  { label: "accueil", channel_id: "1200000000000000003", category: null },
+  { label: "annonces", channel_id: "1200000000000000001", category: "Le club" },
+  { label: "général", channel_id: "1200000000000000002", category: "Le club" },
 ];
 const TEXT = {
   id: 7,
   discord_msg_id: "1300000000000000007",
-  channel_id: CHANNELS[0]!.channel_id,
-  channel_label: "Annonces",
+  channel_id: CHANNELS[1]!.channel_id,
+  channel_label: "annonces",
   content: "Bonne semaine !",
   embeds: [],
   buttons: [],
@@ -54,13 +53,12 @@ const TEXT = {
 const EMBED = {
   ...TEXT,
   id: 8,
-  channel_label: "Général",
+  channel_label: "général",
   content: null,
   embeds: [{ title: "Soirée jeux", description: "Vendredi", color: 0xff8000, footer: null, image_url: null }],
   buttons: [{ label: "S'inscrire", url: "https://questmaster.club-jdr.fr/" }],
 };
 
-// Not read yet: the channel's id is typed by hand.
 let DIRECTORY: Record<string, unknown> = { channels: [], roles: [], read_at: null, refreshing: false };
 
 beforeEach(() => {
@@ -80,11 +78,11 @@ afterEach(() => {
 });
 
 describe("the Discord messages", () => {
-  it("lists the channels and the sent messages grouped by channel", async () => {
+  it("lists the sent messages grouped by channel", async () => {
     const { wrapper } = await mountAdmin(ROUTES, "/admin/discord/?q=soirée");
     expect(apiGet).toHaveBeenCalledWith("/discord/messages/", {}, { page: 1, per_page: 25, search: "soirée" });
     const captions = wrapper.findAll("caption").map((caption) => caption.text());
-    expect(captions).toEqual(["Annonces", "Général"]);
+    expect(captions).toEqual(["annonces", "général"]);
     expect(wrapper.text()).toContain("2026-11-20 21:30");
     expect(wrapper.text()).toContain("Soirée jeux");
   });
@@ -96,18 +94,16 @@ describe("the Discord messages", () => {
       [
         "/discord/messages/",
         {},
-        { page: 1, per_page: 25, channel_id: CHANNELS[1]!.channel_id, with: ["embeds"], without: ["buttons"] },
+        { page: 1, per_page: 25, channel_id: CHANNELS[2]!.channel_id, with: ["embeds"], without: ["buttons"] },
       ],
     ]);
   });
 
-  it("removes a channel and deletes a message after confirmation", async () => {
+  it("deletes a message after confirmation, and says when Discord refused", async () => {
     const { wrapper } = await mountAdmin(ROUTES, "/admin/discord/");
-    await confirmDelete(wrapper, "le salon Annonces");
-    expect(apiSend).toHaveBeenCalledWith("delete", "/discord/channels/{channelId}/", {
-      channelId: CHANNELS[0]!.channel_id,
-    });
-    expect(wrapper.text()).toContain("Salon retiré.");
+    await confirmDelete(wrapper, "le message du 2026-11-20 21:30");
+    expect(apiSend).toHaveBeenCalledWith("delete", "/discord/messages/{messageId}/", { messageId: 7 });
+    expect(wrapper.text()).toContain("Message supprimé.");
 
     apiSend.mockRejectedValueOnce(new ApiError(502, "DISCORD_API_ERROR", "x"));
     await confirmDelete(wrapper, "le message du 2026-11-20 21:30");
@@ -120,7 +116,15 @@ describe("the message form", () => {
     const { wrapper, router } = await mountAdmin(ROUTES, "/admin/discord/compose");
     expect(wrapper.findAll("fieldset")).toHaveLength(1);
 
-    await wrapper.get("#channel").setValue(CHANNELS[1]!.channel_id);
+    const select = wrapper.get("#channel");
+    expect(select.findAll("optgroup").map((group) => group.attributes("label"))).toEqual(["Le club"]);
+    expect(select.findAll("option").map((option) => option.text())).toEqual([
+      "",
+      "#accueil",
+      "#annonces",
+      "#général",
+    ]);
+    await select.setValue(CHANNELS[2]!.channel_id);
     await wrapper.get("#content").setValue(" Salut ");
     const add = wrapper.findAll("button").find((button) => button.text() === "Ajouter un bouton")!;
     await add.trigger("click");
@@ -133,7 +137,7 @@ describe("the message form", () => {
     await flushPromises();
 
     expect(apiSend).toHaveBeenCalledWith("post", "/discord/messages/", {}, {
-      channel_id: CHANNELS[1]!.channel_id,
+      channel_id: CHANNELS[2]!.channel_id,
       content: "Salut",
       embeds: [],
       buttons: [{ label: "Voir", url: "https://club-jdr.fr/" }],
@@ -144,12 +148,12 @@ describe("the message form", () => {
 
   it("edits a sent message, keeping its embed colour", async () => {
     const { wrapper } = await mountAdmin(ROUTES, "/admin/discord/8/edit");
-    expect((wrapper.get("#channel").element as HTMLSelectElement).value).toBe(CHANNELS[0]!.channel_id);
+    expect((wrapper.get("#channel").element as HTMLSelectElement).value).toBe(CHANNELS[1]!.channel_id);
     expect((wrapper.get('input[type="color"]').element as HTMLInputElement).value).toBe("#ff8000");
     await wrapper.get("#compose-form").trigger("submit");
     await flushPromises();
     expect(apiSend).toHaveBeenCalledWith("put", "/discord/messages/{messageId}/", { messageId: 8 }, {
-      channel_id: CHANNELS[0]!.channel_id,
+      channel_id: CHANNELS[1]!.channel_id,
       content: null,
       embeds: [{ title: "Soirée jeux", description: "Vendredi", color: 0xff8000, footer: null, image_url: null }],
       buttons: [{ label: "S'inscrire", url: "https://questmaster.club-jdr.fr/" }],
@@ -160,7 +164,7 @@ describe("the message form", () => {
     apiSend.mockRejectedValueOnce(new ApiError(400, "VALIDATION_ERROR", "x", { field: "content" }));
     apiSend.mockRejectedValueOnce(new ApiError(502, "DISCORD_API_ERROR", "x"));
     const { wrapper } = await mountAdmin(ROUTES, "/admin/discord/compose");
-    await wrapper.get("#channel").setValue(CHANNELS[0]!.channel_id);
+    await wrapper.get("#channel").setValue(CHANNELS[1]!.channel_id);
 
     await wrapper.get("#compose-form").trigger("submit");
     await flushPromises();
@@ -172,41 +176,31 @@ describe("the message form", () => {
   });
 });
 
-describe("the channel form", () => {
-  it("adds a channel, and says when it is already listed", async () => {
-    apiSend.mockRejectedValueOnce(new ApiError(400, "VALIDATION_ERROR", "x", { field: "channel_id" }));
-    const { wrapper, router } = await mountAdmin(ROUTES, "/admin/discord/channels/new");
-    await wrapper.get("#label").setValue("Annonces");
-    await wrapper.get("#channel_id").setValue(CHANNELS[0]!.channel_id);
-
-    await wrapper.get("form").trigger("submit");
-    await flushPromises();
-    expect(wrapper.text()).toContain("Ce salon est déjà dans la liste.");
-
-    await wrapper.get("form").trigger("submit");
-    await flushPromises();
-    expect(apiSend).toHaveBeenLastCalledWith("post", "/discord/channels/", {}, {
-      label: "Annonces",
-      channel_id: CHANNELS[0]!.channel_id,
+describe("the message form's channels", () => {
+  it("keeps an edited message in its own channel, no longer listed", async () => {
+    apiGet.mockImplementation(async (path: string) => {
+      if (path === "/discord/channels/") return CHANNELS;
+      if (path === "/discord/directory/") return DIRECTORY;
+      return { ...EMBED, channel_id: "1500000000000000009", channel_label: "partie-du-jeudi" };
     });
-    expect(router.currentRoute.value.path).toBe("/admin/discord/");
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/discord/8/edit");
+    const select = wrapper.get("#channel");
+    expect((select.element as HTMLSelectElement).value).toBe("1500000000000000009");
+    expect(select.findAll("option")[1]!.text()).toBe("#partie-du-jeudi (salon actuel)");
   });
 
-  it("adds a channel picked by name, its name filling an empty « Nom »", async () => {
-    DIRECTORY = {
-      channels: [{ id: "1400000000000000001", name: "evenements", kind: "text", category: "Club" }],
-      roles: [],
-      read_at: "2026-12-26T10:00:00+00:00",
-      refreshing: false,
-    };
-    const { wrapper } = await mountAdmin(ROUTES, "/admin/discord/channels/new");
-    await wrapper.get("#channel_id").setValue("1400000000000000001");
-    expect((wrapper.get("#label").element as HTMLInputElement).value).toBe("evenements");
-    await wrapper.get("form").trigger("submit");
-    await flushPromises();
-    expect(apiSend).toHaveBeenLastCalledWith("post", "/discord/channels/", {}, {
-      label: "evenements",
-      channel_id: "1400000000000000001",
+  it("reads the server's channels again, offering one created since", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/discord/compose");
+    expect(wrapper.text()).toContain("n'ont pas encore été lus sur Discord : relisez-les.");
+    const added = { label: "nouveau", channel_id: "1200000000000000004", category: null };
+    apiGet.mockImplementation(async (path: string) => {
+      if (path === "/discord/channels/") return [...CHANNELS, added];
+      return { channels: [], roles: [], read_at: "2026-12-28T10:00:00+00:00", refreshing: false };
     });
+    const reread = wrapper.findAll("button").find((button) => button.text() === "Relire")!;
+    await reread.trigger("click");
+    await flushPromises();
+    expect(apiSend).toHaveBeenCalledWith("post", "/discord/directory/refresh/", {});
+    expect(wrapper.get("#channel").findAll("option").map((option) => option.text())).toContain("#nouveau");
   });
 });

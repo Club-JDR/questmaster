@@ -374,26 +374,24 @@ The category creation/auto-provision logic lives in
 
 ## Discord Messages
 
-The **Messages Discord** section lets admins send, edit and delete Discord messages to a
-configured channel, without leaving the app. A message combines, in any mix, plain
-**content**, one or more **embeds** and a row of link **buttons**. It also manages the list
-of channels that can be posted into.
+The **Messages Discord** section lets admins send, edit and delete Discord messages in any
+text channel of the server, without leaving the app. A message combines, in any mix, plain
+**content**, one or more **embeds** and a row of link **buttons**.
 
-The list page (`/admin/discord/`) has two actions in its header — **Ajouter un salon** and
-**Composer un message** — and shows the **postable channels** first, then the **sent
+The list page (`/admin/discord/`) has **Composer un message** in its header and shows the **sent
 messages grouped by channel**.
 
 ### Postable channels
 
-The channels you can post into are an **admin-managed list** (no code change needed to add
-one), stored as a single JSON value under the `discord_post_channels` setting key and owned
-by [`SettingsService`](architecture/services.md#core.services.SettingsService)
-(`get_post_channels`, `add_post_channel`, `remove_post_channel`, `is_post_channel`).
-
-- **Add** (`/admin/discord/channels/new`) — a form page (like Systems/VTTs): the channel picked by
-  name among the server's text channels (see [Discord names](#discord-names)), its name filling an
-  empty label.
-- **Remove** (`DELETE /api/v1/discord/channels/<channel_id>/`) — from the channels list.
+A message, or an article's announcement on Discord, may go to any **text or announcement channel**
+of the server as the scheduler last read it (see [Discord names](#discord-names)), offered by
+category, but those filed under a game category (one per game, too many to list):
+`DiscordDirectoryService.postable_channels()`, served by `GET /api/v1/discord/channels/` and
+`/api/v1/site/announce-channels/`. The service checks the channel against that list, and stores its
+Discord name with the message (`channel_label`, a snapshot). An edit may keep a message in its own
+channel even when no longer listed; moving it needs a listed one. The composer's **Relire** reads
+the server again for a channel created since. (The admin-managed list of 2.0, the
+`discord_post_channels` setting, is gone.)
 
 ### Messages
 
@@ -699,7 +697,7 @@ forum also says what is off while it is empty (`when_empty`), shown as « Vide :
 
 ### Discord names
 
-The pickers of a Discord id (Paramètres, Permissions' roles, a postable channel) read the server's
+The pickers of a Discord id (Paramètres, Permissions' roles, the channel of a message) read the server's
 text channels, forums, categories and roles from `GET /api/v1/discord/directory/`
 (`DiscordDirectoryService`, `discord.send`, so every admin): a copy in the cache that the scheduler's
 `refresh_discord_directory` makes. It runs every minute and reads Discord only when the copy is over

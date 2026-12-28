@@ -1,27 +1,25 @@
-"""Admin-composed Discord messages and their target channels (``discord.send``).
+"""Admin-composed Discord messages and the channels they may go to (``discord.send``).
 
 Thin controllers over ``DiscordMessageService`` (send/edit/delete call Discord
-inline: person-composed messages, not state sync, so no outbox) and the
-postable-channel list kept by ``SettingsService``.
+inline: person-composed messages, not state sync, so no outbox). The channels are
+the server's, as the scheduler last read them, but the games' own.
 """
 
-from flask import Blueprint, g, jsonify
+from flask import Blueprint, jsonify
 
 from core.models import DiscordMessage
 from core.permissions import DISCORD_SEND
 from core.repositories.discord_message import MESSAGE_PARTS
 from core.repositories.list_filters import DiscordMessageFilters
 from core.services.discord_message import DiscordMessageService
-from core.services.setting import SettingsService
 from qm.api.auth import api_permission_required
 from qm.api.pagination import paginated_response, parse_pagination_args
 from qm.api.query_args import choices_arg, search_arg, text_arg
-from qm.api.schemas import discord_message_schema, load_json_body, post_channel_schema
+from qm.api.schemas import discord_message_schema, load_json_body
 
 discord_messages_bp = Blueprint("api_discord_messages", __name__, url_prefix="/discord")
 
 discord_message_service = DiscordMessageService()
-settings_service = SettingsService()
 
 
 def _message_dict(message: DiscordMessage) -> dict:
@@ -85,13 +83,13 @@ def list_messages():
 @discord_messages_bp.route("/messages/", methods=["POST"])
 @api_permission_required(DISCORD_SEND)
 def send_message():
-    """Send a message to a configured channel, then record it.
+    """Send a message to a postable channel, then record it.
 
     Returns:
         Tuple of (JSON message, 201).
 
     Raises:
-        ValidationError: If the body is invalid, the channel is not configured or
+        ValidationError: If the body is invalid, the channel is not postable or
             the message has neither content nor an embed.
         DiscordAPIError: If Discord refuses the message (502, nothing recorded).
     """
@@ -159,42 +157,9 @@ def delete_message(message_id):
 @discord_messages_bp.route("/channels/", methods=["GET"])
 @api_permission_required(DISCORD_SEND)
 def list_channels():
-    """List the channels messages may be sent to.
+    """List the channels messages may be sent to: the server's text channels, games' left out.
 
     Returns:
-        JSON array of ``{"label", "channel_id"}``.
+        JSON array of ``{"channel_id", "label", "category"}``, in Discord's order.
     """
-    return jsonify(settings_service.get_post_channels())
-
-
-@discord_messages_bp.route("/channels/", methods=["POST"])
-@api_permission_required(DISCORD_SEND)
-def add_channel():
-    """Add a channel messages may be sent to.
-
-    Returns:
-        Tuple of (JSON channel list, 201).
-
-    Raises:
-        ValidationError: If the body is invalid or the channel is already listed.
-    """
-    body = load_json_body(post_channel_schema)
-    settings_service.add_post_channel(
-        label=body.get("label") or "", channel_id=body["channel_id"], updated_by_id=g.api_user.id
-    )
-    return jsonify(settings_service.get_post_channels()), 201
-
-
-@discord_messages_bp.route("/channels/<channel_id>/", methods=["DELETE"])
-@api_permission_required(DISCORD_SEND)
-def remove_channel(channel_id):
-    """Remove a channel from the list (messages already sent there are kept).
-
-    Args:
-        channel_id: Discord channel ID.
-
-    Returns:
-        Empty 204 response.
-    """
-    settings_service.remove_post_channel(channel_id, updated_by_id=g.api_user.id)
-    return "", 204
+    return jsonify(discord_message_service.get_post_channels())

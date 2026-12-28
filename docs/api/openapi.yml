@@ -84,14 +84,6 @@ components:
       required: true
       schema:
         type: integer
-    ChannelId:
-      in: path
-      name: channelId
-      required: true
-      description: Discord channel id
-      schema:
-        type: string
-        pattern: "^[0-9]+$"
     GrantId:
       in: path
       name: grantId
@@ -1394,7 +1386,8 @@ components:
         Body of `POST /discord/messages/` and `PUT /discord/messages/{messageId}/`
         (a full replacement: empty parts are cleared). Needs `content` or at least
         one embed (`VALIDATION_ERROR`, `details.field = content`); the channel
-        must be one of `/discord/channels/` (`details.field = channel`).
+        must be one of `/discord/channels/` (`details.field = channel`), unless an
+        edit keeps the message's own.
       required: [channel_id]
       properties:
         channel_id:
@@ -1419,30 +1412,24 @@ components:
 
     PostChannel:
       type: object
-      required: [label, channel_id]
+      description: >-
+        A channel an admin message or an article's announcement may go to: a text or
+        announcement channel of the server as the scheduler last read it, but those of
+        the game categories
+      required: [label, channel_id, category]
       properties:
         label:
           type: string
+          description: Its name on Discord, without the `#`
         channel_id:
           type: string
-      example:
-        label: annonces
-        channel_id: "1200000000000000000"
-
-    PostChannelWrite:
-      type: object
-      required: [channel_id]
-      properties:
-        channel_id:
-          type: string
-          pattern: "^[0-9]+$"
-        label:
+        category:
           type: [string, "null"]
-          maxLength: 128
-          description: Defaults to the channel id
+          description: The name of the category it is in
       example:
-        channel_id: "1200000000000000000"
         label: annonces
+        channel_id: "1200000000000000000"
+        category: Le club
 
     SettingOverride:
       type: object
@@ -1723,6 +1710,9 @@ components:
               category:
                 type: [string, "null"]
                 description: The name of the category it is in
+              category_id:
+                type: [string, "null"]
+                description: The id of the category it is in (absent from a copy read before 2.1.0)
         roles:
           type: array
           description: The roles a member may be given, highest first (no @everyone, no bot role)
@@ -2217,6 +2207,7 @@ components:
         channels:
           - channel_id: "1200000000000000000"
             label: annonces
+            category: Le club
 
     SitePostTemplateInput:
       type: object
@@ -10127,6 +10118,10 @@ paths:
   /discord/channels/:
     get:
       summary: Channels admin messages may be sent to (`discord.send`)
+      description: >-
+        The server's text and announcement channels as the scheduler last read them
+        (`/discord/directory/`), in Discord's order, but those of the game categories.
+        Empty until its first reading.
       tags: [Discord Messages]
       responses:
         "200":
@@ -10137,41 +10132,6 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/PostChannel"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-    post:
-      summary: Add a channel (`discord.send`)
-      tags: [Discord Messages]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/PostChannelWrite"
-      responses:
-        "201":
-          description: The channel list, with the new one
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/PostChannel"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-
-  /discord/channels/{channelId}/:
-    delete:
-      summary: Remove a channel from the list (`discord.send`)
-      description: Messages already sent there are kept. Idempotent.
-      tags: [Discord Messages]
-      parameters:
-        - $ref: "#/components/parameters/ChannelId"
-      responses:
-        "204":
-          description: Removed
         "403":
           $ref: "#/components/responses/Forbidden"
 

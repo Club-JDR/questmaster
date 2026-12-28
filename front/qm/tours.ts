@@ -434,15 +434,10 @@ export const DISCORD_MESSAGES_TOUR: TourStep[] = [
     text: "Le bot poste pour vous un message soigné (texte, embeds, boutons de lien) dans un salon choisi, puis vous le corrigez ou le supprimez d'ici, même des mois plus tard.",
   },
   {
-    target: "discord-channels",
-    title: "Les salons de publication",
-    text: "Les salons où l'on peut poster depuis QuestMaster. « Ajouter un salon » en ajoute un, choisi par son nom parmi ceux du serveur.",
-    note: "Le bot doit pouvoir voir le salon et y écrire.",
-  },
-  {
     target: "discord-compose",
     title: "Composer un message",
-    text: "Le salon, le texte, des embeds (titre, description, couleur, image) et jusqu'à cinq boutons de lien, avec l'aperçu tel que Discord l'affichera.",
+    text: "Le salon, choisi parmi ceux du serveur, le texte, des embeds (titre, description, couleur, image) et jusqu'à cinq boutons de lien, avec l'aperçu tel que Discord l'affichera.",
+    note: "Les salons des parties n'y sont pas, et le bot doit pouvoir voir le salon et y écrire.",
   },
   {
     target: "discord-sent",

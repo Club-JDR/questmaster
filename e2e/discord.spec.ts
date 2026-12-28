@@ -518,17 +518,10 @@ test.describe("an admin", () => {
 
   test("sends a message, edits it and deletes it", async ({ page }) => {
     const { posts } = seed().discordChannels;
-    const label = "E2E Admin Salon Discord";
     await runJob("refresh_discord_directory"); // the server's channels, offered by name
-    await page.goto("/admin/discord/channels/new");
-    await page.getByLabel("Nom").fill(label);
-    await page.getByLabel("Salon Discord").selectOption(posts);
-    await page.getByRole("button", { name: "Enregistrer" }).click();
-    await expect(page.getByText("Salon ajouté.")).toBeVisible();
-
-    await page.getByRole("link", { name: "Composer un message" }).click();
+    await page.goto("/admin/discord/compose");
     await loaded(page);
-    await page.getByRole("combobox", { name: "Salon" }).selectOption({ label });
+    await page.getByRole("combobox", { name: "Salon" }).selectOption(posts);
     await page.getByLabel("Contenu").fill("E2E Soirée vendredi");
     await page.getByRole("button", { name: "Envoyer" }).click();
     await expect(page.getByText("Message envoyé.")).toBeVisible();
@@ -550,11 +543,6 @@ test.describe("an admin", () => {
     await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
     await expect(edited).toHaveCount(0);
     expect(await sent()).toEqual([]);
-
-    await page.goto("/admin/discord/");
-    await page.getByRole("button", { name: `Supprimer le salon ${label}` }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Supprimer" }).click();
-    await expect(page.getByText("Salon retiré.")).toBeVisible();
   });
 });
 

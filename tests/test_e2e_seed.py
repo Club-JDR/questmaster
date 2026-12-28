@@ -161,7 +161,6 @@ def test_seed_opens_admin_sessions_and_forgets_admin_rows(test_app, db_session):
         PermissionGrant(permission_key="vtt.manage", subject_type="user", subject_id=GRANTEE_ID)
     )
     db_session.flush()
-    SettingsService().add_post_channel(f"{ADMIN_ROW_PREFIX}salon", "100000000000000030")
     db_session.add_all(
         [
             Page(title=f"{ADMIN_ROW_PREFIX}page", slug="e2e-admin-page"),
@@ -190,7 +189,6 @@ def test_seed_opens_admin_sessions_and_forgets_admin_rows(test_app, db_session):
         assert db_session.query(model).filter(model.name.startswith(ADMIN_ROW_PREFIX)).count() == 0
     assert db_session.query(PermissionGrant).filter_by(subject_id=GRANTEE_ID).count() == 0
     assert seeded["grantee"] == {"id": GRANTEE_ID}
-    assert not SettingsService().is_post_channel("100000000000000030")
     for model in (Page, Post):
         assert (
             db_session.query(model).filter(model.title.startswith(ADMIN_ROW_PREFIX)).count() == 0
