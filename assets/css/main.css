@@ -855,6 +855,28 @@ html:has(.edit-bar) {
   --btn-noise: none;
 }
 
+/* A player's tier on the game's system (roster badges and their legend,
+   ExperienceTierIcon.vue): each its own colour and icon, as the mockup, the
+   icons Ivoire on deep discs (green, Violet, deep Or) in both themes so they
+   read at badge size. Pairs checked by tokens.json (contrast.required). */
+.xp-tier-new,
+.xp-tier-some,
+.xp-tier-regular {
+  color: var(--cj-ivoire);
+}
+
+.xp-tier-new {
+  background-color: var(--cj-newcomer);
+}
+
+.xp-tier-some {
+  background-color: var(--cj-violet);
+}
+
+.xp-tier-regular {
+  background-color: var(--cj-regular);
+}
+
 [data-theme="dark"] {
   --stat-icon-mix: 100%;
   /* Page backdrop (dark): Violet vanishes on Nuit, so Ivoire / Or dice; softer haze. */

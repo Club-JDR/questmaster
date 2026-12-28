@@ -2,7 +2,8 @@
 
 ``GET /games/<slug>/page/`` is what the game details page shows, readable by
 anyone: users as public users, the Markdown rendered
-server-side, each person's experience with the game's system, and the Discord
+server-side, each person's experience with the game's system (and the RPG
+experience players show on their profile, for members only), and the Discord
 channel link for the people who may open it. Drafts stay their GM's and the
 admins'. ``GameDetail`` (``GET /games/<slug>/``) stays the full, members-only
 representation the write endpoints answer with.
@@ -12,6 +13,7 @@ from flask import Blueprint, g, jsonify
 
 from core.models import Game, User
 from core.services.game import AlertDetails, GameService
+from core.services.profile_facts import ProfileFactsService
 from core.services.setting import SettingsService
 from core.services.system import SystemService
 from core.web.markdown import render_markdown
@@ -35,6 +37,7 @@ game_page_bp = Blueprint("api_game_page", __name__)
 
 game_service = GameService()
 system_service = SystemService()
+facts_service = ProfileFactsService()
 settings_service = SettingsService()
 
 
@@ -78,8 +81,9 @@ def game_page(game: Game, user: User | None) -> dict:
     Returns:
         The game's fields, its relationships with public users, the rendered
         Markdown, ``discord_sync``, ``discord_retry`` (GM and admins only, else
-        null), ``channel_url`` (GM, admins and players only, else null) and
-        ``system_stats``.
+        null), ``channel_url`` (GM, admins and players only, else null),
+        ``system_stats`` and ``declared_experience`` (the level players show
+        on their profile, by id; empty for an anonymous caller, as profiles are).
     """
     viewers = game_service.list_viewers(game.id)
     game_fields = game.to_dict()
@@ -98,6 +102,7 @@ def game_page(game: Game, user: User | None) -> dict:
         "discord_retry": _discord_retry(game, user),
         "channel_url": _channel_url(game) if is_game_participant(game, user) else None,
         "system_stats": _system_stats(game),
+        "declared_experience": facts_service.shown_experiences(game.players) if user else {},
     }
 
 

@@ -84,6 +84,7 @@ function gamePage(overrides: Record<string, unknown> = {}) {
     discord_retry: null as { remaining: number; available_at: string } | null,
     channel_url: null,
     system_stats: { gm: TALLY, players: { [PLAYER.id]: TALLY } },
+    declared_experience: {} as Record<string, number>,
     ...overrides,
   };
 }

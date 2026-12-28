@@ -7,10 +7,12 @@ import {
   archiveWarning,
   calendarLinks,
   emptySlots,
+  experienceTier,
   nextSessionDefaults,
   firstReturnDay,
   seemsFinished,
   sessionBadge,
+  playerStatsLines,
   sessionNudge,
   systemStatsLines,
 } from "./gameDetails";
@@ -25,6 +27,31 @@ describe("systemStatsLines", () => {
       "12 sessions jouées",
     ]);
     expect(systemStatsLines(undefined)).toEqual(["0 OS", "0 campagne", "0 session jouée"]);
+  });
+});
+
+describe("experienceTier", () => {
+  it("counts the sessions played on QM", () => {
+    expect([0, 1, 9, 10, 42].map(experienceTier)).toEqual(["new", "some", "some", "regular", "regular"]);
+  });
+});
+
+describe("playerStatsLines", () => {
+  it("names the tier, the sessions on QM and the games, the zero counts left out", () => {
+    expect(playerStatsLines({ oneshots: 2, campaigns: 1, sessions: 4 }, "D&D")).toEqual([
+      "A déjà joué sur QM",
+      "4 sessions de D&D",
+      "1 campagne · 2 one-shots",
+    ]);
+    expect(playerStatsLines({ oneshots: 1, campaigns: 0, sessions: 1 }, "D&D")).toEqual([
+      "A déjà joué sur QM",
+      "1 session de D&D",
+      "1 one-shot",
+    ]);
+    expect(playerStatsLines(undefined, "D&D")).toEqual([
+      "Nouveau·elle sur ce système",
+      "Pas encore de session de D&D sur QM",
+    ]);
   });
 });
 

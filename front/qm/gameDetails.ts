@@ -112,7 +112,7 @@ export const EVENT_ACTIONS: Record<string, { label: string; icon: string; classe
 };
 
 /**
- * Tooltip lines for someone's experience with the system (`_system_stats_lines`).
+ * The GM's tooltip lines for their experience with the system (players: `playerStatsLines`).
  *
  * @param tally - Their one-shots, campaigns and sessions on the system.
  * @returns E.g. ["3 OS", "1 campagne", "12 sessions jouées"].
@@ -125,6 +125,64 @@ export function systemStatsLines(tally: SystemTally | undefined): string[] {
     `${campaigns} campagne${campaigns > 1 ? "s" : ""}`,
     `${sessions} session${plural} jouée${plural}`,
   ];
+}
+
+/** A player's tier on the game's system, from the sessions they played on QM. */
+export type ExperienceTier = "new" | "some" | "regular";
+
+/** Sessions on QM from which a player is « Régulier·ère » on a system (a constant, not a setting). */
+export const REGULAR_SESSIONS = 10;
+
+/**
+ * Each tier's name, icon (Phosphor class with its weight, chosen to read at badge size),
+ * legend and badge class (`.xp-tier-*` in main.css): never the declared levels' words
+ * (`EXPERIENCE_LEVELS`), never a judgement, QM only knows its own games.
+ */
+export const EXPERIENCE_TIERS: Record<
+  ExperienceTier,
+  { name: string; icon: string; legend: string; badge: string }
+> = {
+  new: { name: "Nouveau·elle sur ce système", icon: "ph-fill ph-plant", legend: "0", badge: "xp-tier-new" },
+  some: {
+    name: "A déjà joué sur QM",
+    icon: "ph-fill ph-sparkle",
+    legend: `1 à ${REGULAR_SESSIONS - 1}`,
+    badge: "xp-tier-some",
+  },
+  regular: {
+    name: "Régulier·ère sur QM",
+    icon: "ph-fill ph-star",
+    legend: `${REGULAR_SESSIONS}+`,
+    badge: "xp-tier-regular",
+  },
+};
+
+/** The tier of someone who played `sessions` sessions of the system on QM. */
+export function experienceTier(sessions: number): ExperienceTier {
+  if (sessions >= REGULAR_SESSIONS) return "regular";
+  return sessions > 0 ? "some" : "new";
+}
+
+/**
+ * A player's tooltip under their name: the tier, their sessions, their games without the zero
+ * counts.
+ *
+ * @param tally - Their one-shots, campaigns and sessions on the system.
+ * @param systemName - The game's system.
+ * @returns E.g. ["A déjà joué sur QM", "4 sessions de D&D", "1 campagne · 2 one-shots"].
+ */
+export function playerStatsLines(tally: SystemTally | undefined, systemName: string): string[] {
+  const { oneshots = 0, campaigns = 0, sessions = 0 } = tally ?? {};
+  const played = sessions
+    ? `${sessions} session${sessions > 1 ? "s" : ""} de ${systemName}` // the tier says « sur QM »
+    : `Pas encore de session de ${systemName} sur QM`;
+  const games = [
+    campaigns && `${campaigns} campagne${campaigns > 1 ? "s" : ""}`,
+    oneshots && `${oneshots} one-shot${oneshots > 1 ? "s" : ""}`,
+  ].filter(Boolean);
+  const lines = [EXPERIENCE_TIERS[experienceTier(sessions)].name, played];
+  if (games.length) lines.push(games.join(" · "));
+  return lines;
 }
 
 // ── Sessions and roster ─────────────────────────────────────────────────────

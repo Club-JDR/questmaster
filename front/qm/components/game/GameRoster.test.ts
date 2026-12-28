@@ -17,7 +17,11 @@ function game(players = PLAYERS, status = "open"): GamePage {
     xp: "all",
     characters: "with_gm",
     system: { id: 3, name: "Cthulhu", icon: null },
-    system_stats: { gm: null, players: {} },
+    system_stats: {
+      gm: null,
+      players: { "2": { oneshots: 2, campaigns: 1, sessions: 4 }, "3": { oneshots: 0, campaigns: 2, sessions: 23 } },
+    },
+    declared_experience: { "1": 5 },
   } as unknown as GamePage;
 }
 
@@ -46,6 +50,36 @@ afterEach(() => {
 });
 
 describe("GameRoster", () => {
+  it("badges each player with their tier on the system, named for screen readers", () => {
+    const wrapper = mountRoster({ canManage: false });
+    expect(wrapper.findAll("[data-tier]").map((badge) => badge.attributes("data-tier"))).toEqual([
+      "new",
+      "some",
+      "regular",
+    ]);
+    expect(wrapper.get('a[aria-label^="Profil de Bob"]').attributes("aria-label")).toBe(
+      "Profil de Bob, A déjà joué sur QM",
+    );
+  });
+
+  it("tells sessions on QM and the declared experience in the tooltip", () => {
+    const tips = mountRoster({ canManage: false }).findAll(".tooltip-content").map((tip) => tip.text());
+    expect(tips[0]).toContain("Pas encore de session de Cthulhu sur QM");
+    expect(tips[0]).toContain("Expérience JDR déclarée : Vétéran·e");
+    expect(tips[1]).toContain("4 sessions de Cthulhu");
+    expect(tips[1]).toContain("1 campagne · 2 one-shots");
+    expect(tips[1]).not.toContain("Expérience JDR déclarée");
+    expect(tips[2]).toContain("2 campagnes");
+    expect(tips[2]).not.toContain("one-shot");
+  });
+
+  it("gives the tiers' legend in its footer, for touch screens", () => {
+    const legend = mountRoster().get("[data-testid=tier-legend]").text();
+    expect(legend).toContain("Sessions sur QM :");
+    expect(legend).toContain("Régulier·ère sur QM : 10+");
+    expect(mountRoster({ game: game([]) }).find("[data-testid=tier-legend]").exists()).toBe(false);
+  });
+
   it.each([
     ["a player", { canManage: false }],
     ["a draft's GM", { game: game(PLAYERS, "draft") }],

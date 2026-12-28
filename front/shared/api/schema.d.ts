@@ -12359,6 +12359,9 @@ export interface components {
          *             "sessions": 0
          *           }
          *         }
+         *       },
+         *       "declared_experience": {
+         *         "234567890123456789": 3
          *       }
          *     }
          */
@@ -12395,6 +12398,10 @@ export interface components {
                 players: {
                     [key: string]: components["schemas"]["SystemTally"];
                 };
+            };
+            /** @description The RPG experience players show on their profile (a level of the profile facts, 1 to 5), keyed by player id; the ones not shown are left out, and it is empty for an anonymous caller */
+            declared_experience: {
+                [key: string]: number;
             };
         };
         /**

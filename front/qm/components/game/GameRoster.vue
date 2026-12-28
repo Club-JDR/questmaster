@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * The players card: count, avatars (four per row, each with its experience on
- * the system), free seats, the game's audience, then its spectators. Its GM and
+ * The players card: count, avatars (four per row, each with a badge of its tier
+ * on the game's system and a tooltip of its sessions there on QM), free seats,
+ * the game's audience, the tiers' legend, then its spectators. Its GM and
  * the admins mark players with "×" then confirm their removal, and add members
  * (`RosterTools.vue`): only the marked players are ever removed. They open and
  * close the registrations with a switch. The `edit` slot replaces the audience
@@ -13,13 +14,17 @@ import { RouterLink } from "vue-router";
 import {
   charactersLabel,
   emptySlots,
-  systemStatsLines,
+  EXPERIENCE_TIERS,
+  experienceTier,
+  playerStatsLines,
   xpLabel,
+  type ExperienceTier,
   type GamePage,
 } from "../../gameDetails";
 import { memberPath } from "../../members";
 import RosterTools from "./RosterTools.vue";
-import SystemStatsTip from "./SystemStatsTip.vue";
+import ExperienceTierIcon from "./ExperienceTierIcon.vue";
+import PlayerStatsTip from "./PlayerStatsTip.vue";
 import UserAvatar from "@shared/components/UserAvatar.vue";
 
 const props = defineProps<{
@@ -47,6 +52,12 @@ function switchRegistrations(event: Event): void {
 }
 
 const free = computed(() => emptySlots(props.game));
+
+const TIERS = Object.keys(EXPERIENCE_TIERS) as ExperienceTier[];
+
+function tierOf(id: string): ExperienceTier {
+  return experienceTier(props.game.system_stats.players[id]?.sessions ?? 0);
+}
 const extra = computed(() => props.game.players.length - props.game.party_size);
 
 function align(index: number): "start" | "end" | undefined {
@@ -157,18 +168,28 @@ async function confirm(): Promise<void> {
           >
             <div class="relative">
               <div class="tooltip flex">
-                <RouterLink :to="memberPath(player.id)" class="inline-flex rounded-full" :aria-label="`Profil de ${player.name}`">
+                <RouterLink
+                  :to="memberPath(player.id)"
+                  class="relative inline-flex rounded-full"
+                  :aria-label="`Profil de ${player.name}, ${EXPERIENCE_TIERS[tierOf(player.id)].name}`"
+                >
                   <UserAvatar
                     :user="player"
                     size="lg"
                     ring="primary"
                     :class="{ 'opacity-40 grayscale': marks.includes(player.id) }"
                   />
+                  <ExperienceTierIcon
+                    :tier="tierOf(player.id)"
+                    badge
+                    class="absolute -left-2 -bottom-1.5"
+                    :data-tier="tierOf(player.id)"
+                  />
                 </RouterLink>
-                <SystemStatsTip
-                  :system-name="game.system.name"
-                  :lines="systemStatsLines(game.system_stats.players[player.id])"
-                  :title="player.name"
+                <PlayerStatsTip
+                  :name="player.name"
+                  :lines="playerStatsLines(game.system_stats.players[player.id], game.system.name)"
+                  :declared="game.declared_experience[player.id]"
                   :align="align(index)"
                 />
               </div>
@@ -250,6 +271,18 @@ async function confirm(): Promise<void> {
             <i class="ph ph-eye" aria-hidden="true"></i> Ouverte aux spectateur·ices
           </div>
         </slot>
+
+        <p
+          v-if="game.players.length"
+          class="border-t border-base-300 mt-2 pt-2 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5 text-[0.65rem]"
+          data-testid="tier-legend"
+        >
+          <span>Sessions sur QM :</span>
+          <span v-for="tier in TIERS" :key="tier" class="inline-flex items-center gap-1">
+            <ExperienceTierIcon :tier="tier" />
+            <span><span class="sr-only">{{ EXPERIENCE_TIERS[tier].name }} : </span>{{ EXPERIENCE_TIERS[tier].legend }}</span>
+          </span>
+        </p>
 
         <div v-if="game.viewers.length" class="border-t border-base-300 mt-2 pt-2">
           <h3 class="font-semibold uppercase tracking-wider flex items-center justify-center gap-1">

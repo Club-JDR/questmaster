@@ -738,6 +738,7 @@ components:
             - discord_retry
             - channel_url
             - system_stats
+            - declared_experience
           properties:
             gm:
               $ref: "#/components/schemas/PublicUser"
@@ -801,6 +802,14 @@ components:
                   description: Keyed by player id
                   additionalProperties:
                     $ref: "#/components/schemas/SystemTally"
+            declared_experience:
+              type: object
+              description: >-
+                The RPG experience players show on their profile (a level of the
+                profile facts, 1 to 5), keyed by player id; the ones not shown are
+                left out, and it is empty for an anonymous caller
+              additionalProperties:
+                type: integer
       example:
         id: 412
         slug: les-masques-de-nyarlathotep-notsag
@@ -856,6 +865,7 @@ components:
           gm: {oneshots: 3, campaigns: 1, sessions: 12}
           players:
             "234567890123456789": {oneshots: 0, campaigns: 0, sessions: 0}
+        declared_experience: {"234567890123456789": 3}
 
     GameMessage:
       type: object
