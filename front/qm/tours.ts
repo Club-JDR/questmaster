@@ -734,7 +734,7 @@ export const SETTINGS_TOUR: TourStep[] = [
   {
     target: "settings-votes",
     title: "Les votes des admins",
-    text: "La majorité qui adopte une décision ou la validation d'un projet, et si un vote se clôt dès que tous les admins ont voté.",
+    text: "La majorité qui adopte une décision ou la validation d'un projet, le minimum de votes Pour ou Contre, et si un vote se clôt dès que tous les admins ont voté.",
   },
   {
     target: "settings-projects",

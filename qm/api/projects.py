@@ -80,6 +80,7 @@ def _validation_json(validation: ProjectValidation) -> dict:
         "closed_by": person_json(validation.closed_by),
         "conclusion": validation.conclusion,
         "majority": validation.majority,
+        "min_votes": validation.min_votes,
         "closes_early": validation.closes_early,
         "outcome": validation.outcome,
         "answers": [

@@ -13,6 +13,7 @@ from flask import Blueprint, g, jsonify
 from config.constants import (
     CACHE_TARGET_LABELS,
     DASHBOARD_LIMIT_MAX,
+    DECISION_MIN_VOTES_MAX,
     DISCORD_ROLE_LIMIT,
     GAMES_PER_PAGE_MAX,
     MEMBERSHIP_INFRACTION_WINDOW_MONTHS_MAX,
@@ -65,6 +66,7 @@ def _settings_payload() -> dict:
             ),
             "gm_role_mode": settings_service.get_gm_role_mode(),
             "decision_majority": settings_service.get_decision_majority(),
+            "decision_min_votes": settings_service.get_decision_min_votes(),
             "decision_closes_early": settings_service.is_decision_closed_early(),
             "project_reminder_hour": settings_service.get_project_reminder_hour(),
         },
@@ -74,6 +76,7 @@ def _settings_payload() -> dict:
             "games_per_page_max": GAMES_PER_PAGE_MAX,
             "profile_refresh_batch_size_max": PROFILE_REFRESH_BATCH_SIZE_MAX,
             "membership_infraction_window_months_max": MEMBERSHIP_INFRACTION_WINDOW_MONTHS_MAX,
+            "decision_min_votes_max": DECISION_MIN_VOTES_MAX,
         },
         "cache_targets": [
             {"target": target, "label": label} for target, label in CACHE_TARGET_LABELS.items()

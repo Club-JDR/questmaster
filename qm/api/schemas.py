@@ -815,6 +815,65 @@ class ProjectEndSchema(Schema):
     note = fields.String(allow_none=True, load_default=None)
 
 
+class DecisionSchema(Schema):
+    """Body of ``POST /decisions/`` (the values are the service's check).
+
+    An offset-less end is Europe/Paris wall clock.
+    """
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    subject = fields.String(required=True, allow_none=True)
+    detail = fields.String(required=True, allow_none=True)
+    link = fields.String(allow_none=True, load_default=None)
+    ends_at = fields.DateTime(required=True)
+
+    @post_load
+    def _utc_end(self, data, **kwargs):
+        data["ends_at"] = to_utc(data["ends_at"])
+        return data
+
+
+class DecisionVoteFixSchema(Schema):
+    """A voter's choice in ``PUT /decisions/<id>/``."""
+
+    user_id = fields.String(required=True, validate=validate.Length(min=1, max=32))
+    choice = fields.String(required=True)
+
+
+class DecisionChangeSchema(Schema):
+    """Body of ``PUT /decisions/<id>/``: what changes (absent or null: as it is).
+
+    Open: the text, the end, ``reset_votes``. Closed: ``votes`` (every known voter, made a
+    ``{user_id: choice}`` map) and ``reason`` alone; the service checks which. An offset-less
+    end is Europe/Paris wall clock.
+    """
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    reason = fields.String(allow_none=True, load_default=None)
+    subject = fields.String(allow_none=True, load_default=None)
+    detail = fields.String(allow_none=True, load_default=None)
+    link = fields.String(allow_none=True, load_default=None)
+    ends_at = fields.DateTime(allow_none=True, load_default=None)
+    votes = fields.List(fields.Nested(DecisionVoteFixSchema), allow_none=True, load_default=None)
+    reset_votes = fields.Boolean(load_default=False)
+
+    @post_load
+    def _shape(self, data, **kwargs):
+        if data["ends_at"] is not None:
+            data["ends_at"] = to_utc(data["ends_at"])
+        if data["votes"] is not None:
+            data["votes"] = {vote["user_id"]: vote["choice"] for vote in data["votes"]}
+        return data
+
+
 class ProjectInterestSchema(Schema):
     """Body of ``PUT /projects/<id>/interest/``."""
 
@@ -962,6 +1021,7 @@ class OperationalSettingsSchema(Schema):
     membership_infraction_window_months = fields.Integer()
     gm_role_mode = fields.String()
     decision_majority = fields.String()
+    decision_min_votes = fields.Integer()
     decision_closes_early = fields.Boolean()
     project_reminder_hour = fields.Integer()
 
@@ -1337,6 +1397,8 @@ letter_schema = LetterSchema()
 letter_update_schema = LetterUpdateSchema()
 todo_schema = TodoSchema()
 project_schema = ProjectSchema()
+decision_schema = DecisionSchema()
+decision_change_schema = DecisionChangeSchema()
 project_update_schema = ProjectUpdateSchema()
 project_end_schema = ProjectEndSchema()
 project_milestone_schema = ProjectMilestoneSchema()

@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy import func
 from sqlalchemy.orm import joinedload, selectinload
 
-from core.models import Decision, DecisionVote
+from core.models import Decision, DecisionEdit, DecisionEditVote, DecisionVote
 from core.repositories.base import BaseRepository, Pagination, paginate_query
 
 
@@ -35,13 +35,17 @@ class DecisionRepository(BaseRepository[Decision]):
             per_page: Items per page.
 
         Returns:
-            Pagination of decisions, their author and votes loaded.
+            Pagination of decisions, their author, votes and edits loaded.
         """
         query = (
             self.session.query(Decision)
             .options(
                 joinedload(Decision.created_by),
                 selectinload(Decision.votes).joinedload(DecisionVote.user),
+                selectinload(Decision.edits).options(
+                    joinedload(DecisionEdit.user),
+                    selectinload(DecisionEdit.votes).joinedload(DecisionEditVote.user),
+                ),
             )
             .order_by(Decision.id.desc())
         )

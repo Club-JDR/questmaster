@@ -24,6 +24,8 @@ from config.constants import (
     DASHBOARD_LIMIT_MAX,
     DASHBOARD_OPEN_LIMIT_DEFAULT,
     DECISION_MAJORITIES,
+    DECISION_MIN_VOTES,
+    DECISION_MIN_VOTES_MAX,
     DECISION_TWO_THIRDS,
     DISCORD_CATEGORY_AUTO_THRESHOLD_DEFAULT,
     DISCORD_CATEGORY_CHANNEL_LIMIT,
@@ -87,8 +89,10 @@ MEMBERSHIP_INFRACTION_WINDOW_KEY = "membership_infraction_window_months"
 GM_ROLE_MODE_KEY = "gm_role_mode"
 
 # Fully DB-managed rules of the admins' votes: what adopts a decision, one of
-# ``DECISION_MAJORITIES``, and whether a vote closes once every admin has voted.
+# ``DECISION_MAJORITIES``, the votes for or against under which nothing is decided, and
+# whether a vote closes once every admin has voted.
 DECISION_MAJORITY_KEY = "decision_majority"
+DECISION_MIN_VOTES_KEY = "decision_min_votes"
 DECISION_CLOSES_EARLY_KEY = "decision_closes_early"
 
 # Fully DB-managed: the hour, in Paris, the admins' projects are recalled in their posts.
@@ -114,6 +118,7 @@ _BOUNDED_SETTINGS: dict[str, tuple[str, int]] = {
         MEMBERSHIP_INFRACTION_WINDOW_KEY,
         MEMBERSHIP_INFRACTION_WINDOW_MONTHS_MAX,
     ),
+    "decision_min_votes": (DECISION_MIN_VOTES_KEY, DECISION_MIN_VOTES_MAX),
 }
 
 # Setting groups, used only to organise the admin settings page.
@@ -779,6 +784,15 @@ class SettingsService:
         setting = self.repo.get_by_key(DECISION_MAJORITY_KEY)
         value = setting.value if setting else None
         return value if value in DECISION_MAJORITIES else DECISION_TWO_THIRDS
+
+    def get_decision_min_votes(self) -> int:
+        """Return the votes for or against under which an admins' vote decides nothing.
+
+        Returns:
+            1 to :data:`DECISION_MIN_VOTES_MAX`; :data:`DECISION_MIN_VOTES` when unset or invalid.
+        """
+        value = self._get_positive_int(DECISION_MIN_VOTES_KEY, DECISION_MIN_VOTES)
+        return value if 0 < value <= DECISION_MIN_VOTES_MAX else DECISION_MIN_VOTES
 
     def is_decision_closed_early(self) -> bool:
         """Return whether an admins' vote closes once every admin has voted.

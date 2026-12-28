@@ -39,6 +39,7 @@ const OPERATIONAL = {
   membership_infraction_window_months: 6,
   gm_role_mode: "given",
   decision_majority: "two_thirds",
+  decision_min_votes: 3,
   decision_closes_early: true,
   project_reminder_hour: 10,
 };
@@ -148,6 +149,7 @@ describe("the settings", () => {
 
     await wrapper.get("#gm_role_mode").setValue("request");
     await wrapper.get("#decision_majority").setValue("simple");
+    await wrapper.get("#decision_min_votes").setValue("1");
     await wrapper.get("#decision_closes_early").setValue(false);
     await wrapper.get("#project_reminder_hour").setValue("7");
     await wrapper.get("#operational-form").trigger("submit");
@@ -158,6 +160,7 @@ describe("the settings", () => {
         ...OPERATIONAL,
         gm_role_mode: "request",
         decision_majority: "simple",
+        decision_min_votes: 1,
         decision_closes_early: false,
         project_reminder_hour: 7,
       },

@@ -81,6 +81,7 @@ const VALIDATION: ProjectValidation = {
   closed_by: null,
   conclusion: null,
   majority: "two_thirds",
+  min_votes: 3,
   closes_early: true,
   outcome: null,
   answers: [{ user: BOB, choice: "objection", comment: "Trop tôt.", answered_at: "2026-12-21T10:00:00+00:00" }],

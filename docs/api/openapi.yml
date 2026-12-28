@@ -1457,6 +1457,12 @@ components:
           description: >-
             What adopts an admins' decision (`/decision`), among the votes for and against: more than
             half, two thirds (default), three quarters or all of them. Decisions keep the one they were asked with
+        decision_min_votes:
+          type: integer
+          minimum: 1
+          description: >-
+            Votes for or against under which an admins' vote decides nothing (3 by default, at most
+            `limits.decision_min_votes_max`). Votes keep the one they were asked with
         decision_closes_early:
           type: boolean
           description: Whether an admins' vote closes once every admin has voted (true by default)
@@ -1478,6 +1484,7 @@ components:
         membership_infraction_window_months: 6
         gm_role_mode: given
         decision_majority: two_thirds
+        decision_min_votes: 3
         decision_closes_early: true
         project_reminder_hour: 10
 
@@ -4187,8 +4194,9 @@ components:
       type: object
       description: >-
         A vote of the admins on Discord. `outcome` is null while it is open. `adopted`: the votes for reach
-        `majority` of the votes for and against, 3 at least; `no_quorum`: fewer than 3 of them.
-      required: [id, subject, detail, link, message_url, created_by, created_at, ends_at, closed_at, majority, closes_early, outcome, votes]
+        `majority` of the votes for and against, `min_votes` at least; `no_quorum`: fewer than `min_votes` of them.
+        `edits`: every edit by an admin, the oldest first.
+      required: [id, subject, detail, link, message_url, created_by, created_at, ends_at, closed_at, majority, min_votes, closes_early, outcome, votes, edits]
       properties:
         id:
           type: integer
@@ -4220,6 +4228,10 @@ components:
           type: string
           enum: [simple, two_thirds, three_quarters, unanimity]
           description: What adopts it, the setting when it was asked
+        min_votes:
+          type: integer
+          minimum: 1
+          description: Votes for or against under which it decides nothing, the setting when it was asked
         closes_early:
           type: boolean
           description: Whether it closes once every admin has voted, the setting when it was asked
@@ -4241,6 +4253,10 @@ components:
               choice:
                 type: string
                 enum: [for, against, abstain]
+        edits:
+          type: array
+          items:
+            $ref: "#/components/schemas/DecisionEdit"
       example:
         id: 4
         subject: Ouvrir une table le mardi
@@ -4252,9 +4268,136 @@ components:
         ends_at: "2026-12-23T18:00:00"
         closed_at: null
         majority: two_thirds
+        min_votes: 3
         closes_early: true
         outcome: null
         votes: []
+        edits: []
+
+    DecisionEdit:
+      type: object
+      description: >-
+        An admin's edit of a decision. Open: `changes`, the fields changed (`subject`, `detail`, `link`,
+        `ends_at` as ISO 8601), what each was and became, `reason` null. Closed: `votes` and `reason`, why, and
+        in `changes` the `outcome` if counting again changed it. `reset_votes`: the votes cast on an open
+        decision were cleared. `votes`: the votes corrected on a closed one (`before` null: added; `after`
+        null: removed).
+      required: [id, user, created_at, reason, reset_votes, changes, votes]
+      properties:
+        id:
+          type: integer
+        user:
+          oneOf:
+            - $ref: "#/components/schemas/PublicUser"
+            - type: "null"
+        created_at:
+          type: string
+          format: date-time
+        reason:
+          type: [string, "null"]
+        reset_votes:
+          type: boolean
+        changes:
+          type: array
+          items:
+            type: object
+            required: [field, before, after]
+            properties:
+              field:
+                type: string
+                enum: [subject, detail, link, ends_at, outcome]
+              before:
+                type: [string, "null"]
+              after:
+                type: [string, "null"]
+        votes:
+          type: array
+          items:
+            type: object
+            required: [user, before, after]
+            properties:
+              user:
+                oneOf:
+                  - $ref: "#/components/schemas/PublicUser"
+                  - type: "null"
+              before:
+                type: [string, "null"]
+                enum: [for, against, abstain, null]
+              after:
+                type: [string, "null"]
+                enum: [for, against, abstain, null]
+      example:
+        id: 7
+        user: null
+        created_at: "2026-12-22T10:00:00"
+        reason: Bob avait voté Contre
+        reset_votes: false
+        changes: [{field: outcome, before: adopted, after: rejected}]
+        votes: [{user: null, before: for, after: against}]
+
+    DecisionInput:
+      type: object
+      description: >-
+        A decision asked from QuestMaster, posted in the decisions' channel. `ends_at`: 24 hours to 30 days from
+        now; offset-less, Europe/Paris time.
+      required: [subject, detail, ends_at]
+      properties:
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 120
+        detail:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        link:
+          type: [string, "null"]
+          maxLength: 300
+          description: An https address
+        ends_at:
+          type: string
+          format: date-time
+      example: {subject: Ouvrir une table le mardi, detail: Une table de plus le mardi soir, ends_at: "2027-01-05T20:00"}
+
+    DecisionChange:
+      type: object
+      description: >-
+        An edit of a decision; a field left out or null stays as it is. Open: `subject`, `detail`, `link`
+        (empty removes it), `ends_at` (to come, 30 days from now at most; offset-less, Europe/Paris time) and
+        `reset_votes` (the votes are cleared and the admins asked to vote again); no `reason`. Closed: `votes`
+        alone, every known voter's choice (one left out loses their vote; a deleted account's vote is kept),
+        and `reason`, required; it is counted again with its own rules, a changed outcome announced on
+        Discord.
+      properties:
+        reason:
+          type: [string, "null"]
+          maxLength: 500
+        subject:
+          type: [string, "null"]
+          maxLength: 120
+        detail:
+          type: [string, "null"]
+          maxLength: 1000
+        link:
+          type: [string, "null"]
+          maxLength: 300
+        ends_at:
+          type: [string, "null"]
+          format: date-time
+        votes:
+          type: [array, "null"]
+          items:
+            type: object
+            required: [user_id, choice]
+            properties:
+              user_id:
+                type: string
+              choice:
+                type: string
+                enum: [for, against, abstain]
+        reset_votes:
+          type: boolean
+      example: {reason: Bob avait voté Contre, votes: [{user_id: "234567890123456789", choice: against}]}
 
     TodoStep:
       type: object
@@ -5526,12 +5669,13 @@ components:
         A request for the admins' opinion on a project (a piece of news is no request:
         `POST /projects/{projectId}/inform/`). A `consultation` or a `validation` is closed by the project's lead (any admin without one) with its `conclusion`. A
         `validation` is counted with the decisions' rules frozen when asked (`majority`, one of
-        the decisions' majorities; `closes_early`: once every admin answered): `agree` and
+        the decisions' majorities; `min_votes`, the votes for or against under which it decides
+        nothing; `closes_early`: once every admin answered): `agree` and
         `suggestion` are for, `objection` against. It closes itself after `due_on` (`closed_by`
         null) or when its lead closes it; `outcome`: `adopted`, `rejected` or `no_quorum` once
         closed, null for the other kinds; its `conclusion` is optional. `answers`: each admin's,
         changeable while it is open; an `objection` always has its reason in `comment`.
-      required: [id, kind, recap, due_on, asked_by, created_at, closed_at, closed_by, conclusion, majority, closes_early, outcome, answers]
+      required: [id, kind, recap, due_on, asked_by, created_at, closed_at, closed_by, conclusion, majority, min_votes, closes_early, outcome, answers]
       properties:
         id:
           type: integer
@@ -5562,6 +5706,9 @@ components:
         majority:
           type: [string, "null"]
           enum: [simple, two_thirds, three_quarters, unanimity, null]
+        min_votes:
+          type: [integer, "null"]
+          minimum: 1
         closes_early:
           type: boolean
         outcome:
@@ -5596,6 +5743,7 @@ components:
         closed_by: null
         conclusion: null
         majority: two_thirds
+        min_votes: 3
         closes_early: true
         outcome: null
         answers:
@@ -11880,7 +12028,7 @@ paths:
   /decisions/:
     get:
       summary: The admins' decisions, the latest first (admins only)
-      description: Read-only. They are asked and voted on Discord, with `/decision`.
+      description: Asked here or on Discord with `/decision`, voted on Discord.
       tags: [Todo]
       parameters:
         - in: query
@@ -11907,6 +12055,63 @@ paths:
                           $ref: "#/components/schemas/Decision"
         "403":
           $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Ask the admins for a decision (admins only)
+      description: >-
+        The bot posts it in the decisions' channel, with the votes' rules of the day. `DECISIONS_NO_CHANNEL`:
+        no channel is set.
+      tags: [Todo]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecisionInput"
+      responses:
+        "201":
+          description: The decision
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Decision"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /decisions/{decisionId}/:
+    parameters:
+      - in: path
+        name: decisionId
+        required: true
+        schema:
+          type: integer
+    put:
+      summary: Edit a decision (admins only)
+      description: >-
+        Any admin. An open one's text and end, no reason; a closed one's votes alone, saying why. The edit is
+        kept and shown on its message. `DECISION_OPEN`: votes or a reason for an open decision;
+        `DECISION_CLOSED`: anything but the votes for a closed one, or an open one whose end has come; `DECISION_UNCHANGED`: nothing changes.
+      tags: [Todo]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecisionChange"
+      responses:
+        "200":
+          description: The decision as edited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Decision"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /todos/:
     get:

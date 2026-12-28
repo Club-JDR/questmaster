@@ -24,7 +24,7 @@ related:
 **Chaque semaine**
 
 - [À faire](/admin/todo/?visite=1) : prenez une tâche à prendre, terminez les vôtres. Elles sont aussi dans le salon des admins, avec leurs boutons.
-- [Décisions](/admin/decisions/) : votez sur Discord avant la fin du vote ; `/decision` en demande une.
+- [Décisions](/admin/decisions/) : votez sur Discord avant la fin du vote ; la page ou `/decision` en demande une, la page les modifie et corrige leurs votes.
 - [Projets](/admin/projets/?visite=1) : répondez à ce qui attend votre avis (**À valider**) et tenez à jour « Où on en est » des vôtres.
 - [Modération](/admin/infractions/?visite=1) : enregistrez ce qui doit l'être, sur la page ou avec `/avertir`.
 - Sur Discord : accueillez les nouveaux venus (clic droit sur leur présentation › **Applications** › **Accueillir**).

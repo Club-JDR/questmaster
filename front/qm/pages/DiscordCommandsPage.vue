@@ -359,9 +359,10 @@ watch(gmRoleMode, () => nextTick(() => reveal(route.hash)));
       >
         Un formulaire demande le sujet, ce qui est décidé, le lien d'un message et la fin du vote (3 jours par
         défaut, entre 24 heures et 30 jours). Le vote est posté dans le salon des décisions : Pour, Contre ou NSPP, à
-        changer jusqu'à la fin ; les noms sont visibles. La majorité demandée (2/3 par défaut) et la clôture dès que
-        tous les admins ont voté se règlent dans l'administration ; il faut au moins 3 votes Pour ou Contre. Vous
-        seul·e pouvez clore votre vote plus tôt ou l'annuler.
+        changer jusqu'à la fin ; les noms sont visibles. La majorité demandée (2/3 par défaut), le minimum de votes
+        Pour ou Contre (3 par défaut) et la clôture dès que tous les admins ont voté se règlent dans
+        l'administration. Vous seul·e pouvez clore votre vote plus tôt ou l'annuler. Une décision se demande aussi
+        depuis Administration › Décisions, où tout admin peut la modifier pendant le vote, puis en corriger les votes une fois clos, en disant pourquoi.
       </DiscordCommand>
 
       <DiscordCommand

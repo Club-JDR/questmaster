@@ -259,9 +259,11 @@ channel (setting `DECISIONS_CHANNEL_ID`; while it is empty the command is refuse
 - **Votes:** Pour, Contre or NSPP, one each, changeable until the end, shown by name. After the end a click changes
   nothing, even before the job (every minute) closes the vote.
 - **Result**, posted as an answer to the message: « actée » when Pour reaches the majority of Pour + Contre, else
-  « rejetée ». Under 3 votes Pour or Contre (`DECISION_MIN_VOTES`) it is « sans suite »: NSPP never counts.
+  « rejetée ». Under its minimum of votes Pour or Contre (a setting, 3 by default) it is « sans suite »: NSPP never
+  counts.
 - **Rules, in Paramètres › Votes des admins:** the majority (more than half, two thirds by default, three quarters,
-  unanimity), and whether a vote closes once every admin has voted (yes by default). Each decision keeps the rules it
+  unanimity), the minimum of votes Pour or Contre (3 by default, 1 to 20; at 1 a single admin may decide), and whether
+  a vote closes once every admin has voted (yes by default). Each decision keeps the rules it
   was asked with, shown in its message.
 - **Every admin has voted:** the job compares the votes with the number of members holding the admin role. A bot holding
   it counts as an admin who never votes: the vote then lasts until its end.
@@ -713,7 +715,7 @@ default when unset:
 | Profiles per refresh | Number of active members whose Discord profile the scheduler refreshes per run |
 | GM role | How `/role-mj` answers a member: [given by the admins, on request, or at once](#giving-the-gm-role) |
 | Admins' projects: reminder hour | The hour, in Paris, the bot writes the [projects' reminders](#projects) in their posts (default: 10) |
-| Admins' votes: majority, early close | What adopts a [decision](#decisions) (default: two thirds), and whether its vote closes once every admin has voted (default: yes) |
+| Admins' votes: majority, minimum, early close | What adopts a [decision](#decisions) (default: two thirds), the votes Pour or Contre under which it decides nothing (default: 3), and whether its vote closes once every admin has voted (default: yes) |
 | Membership: blocking severity, period | Joining is refused to a member who received an infraction at least this severe (default: warning) within this many months (default 6) |
 
 The Discord **category** auto-provisioning settings (auto-create threshold and per-type name

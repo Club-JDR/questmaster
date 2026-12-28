@@ -29,6 +29,7 @@ import {
   type ProjectAnswerChoice,
   type ProjectValidation,
 } from "../../admin/projects";
+import { votesWords } from "../../admin/decisions";
 
 const props = defineProps<{ project: Project; me: string; busy: boolean; headingId: string }>();
 const emit = defineEmits<{
@@ -77,7 +78,8 @@ function submit(): void {
       <p v-if="open.kind === 'validation'" class="text-base-content/70">
         Se clôt d'elle-même après cette date{{ open.closes_early ? " ou dès que tous les admins ont répondu" : "" }}.
         Validée si D'accord et Suggestion réunissent {{ MAJORITIES[open.majority ?? "two_thirds"] }} des votes (Objection
-        compte contre, Sans avis ne compte pas) · {{ voteCount(open) }}.
+        compte contre, Sans avis ne compte pas), avec {{ votesWords(open.min_votes) }} pour ou contre au minimum ·
+        {{ voteCount(open) }}.
       </p>
       <ul v-if="others.length" class="space-y-1" aria-label="Réponses des autres admins">
         <li v-for="answer in others" :key="answer.user?.id ?? answer.answered_at">

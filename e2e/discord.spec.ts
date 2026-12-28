@@ -1041,6 +1041,62 @@ test.describe("the admins' todo", () => {
     await expect(card).toContainText("Actée");
     await expect(card).toContainText(volunteer.name);
     await accessibleInBothThemes(page);
+
+    // A vote miscounted: any admin corrects it, saying why; the outcome is counted again and announced.
+    await card.getByRole("button", { name: /Corriger les votes/ }).click();
+    const edition = page.getByRole("dialog", { name: "Corriger les votes" });
+    await edition.getByLabel(gm.name, { exact: true }).selectOption("against");
+    await edition.getByLabel("Pourquoi vous corrigez les votes").fill(`${gm.name} avait voté Contre`);
+    await accessibleInBothThemes(page);
+    await edition.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText(`Les votes de « ${subject} » sont corrigés et recomptés.`)).toBeVisible();
+    await expect(card).toContainText("Rejetée");
+    await expect(card.locator("summary")).toHaveText("Modifications (1)");
+    const [edited, , corrected] = inChannel(await drain());
+    expect(edited.embeds![0].description).toContain(`${gm.name} avait voté Contre`);
+    expect(corrected.message_reference?.message_id).toBe(question.id);
+    expect(corrected.embeds![0].title).toBe(`Résultat corrigé : ${subject}`);
+  });
+
+  test("an admin asks for a decision from QuestMaster, then changes it: the votes are cast again", async ({ page }) => {
+    const { admin, discordChannels } = seed();
+    const subject = "E2E Admin Ouvrir le mardi";
+    const inChannel = (state: DiscordState) =>
+      state.messages.filter((message) => message.channel_id === discordChannels.decisions && message.embeds?.[0]?.title?.includes(subject));
+
+    await page.goto("/admin/decisions/");
+    await loaded(page);
+    await page.getByRole("button", { name: /Demander une décision/ }).click();
+    const asking = page.getByRole("dialog", { name: "Demander une décision" });
+    await asking.getByLabel("Sujet").fill(subject);
+    await asking.getByLabel("Ce qui est décidé si c'est acté").fill("Une table de plus le mardi.");
+    await asking.getByRole("button", { name: "Demander" }).click();
+    await expect(page.getByText(`« ${subject} » est demandée`)).toBeVisible();
+    const [question] = inChannel(await drain());
+    const pour = question.components!.flatMap((row) => row.components).find((each) => each.label === "Pour")!;
+    await interact(component(pour.custom_id!, admin, ADMIN));
+
+    await page.reload();
+    await loaded(page);
+    const card = page.getByRole("article", { name: subject });
+    await expect(card).toContainText("Pour (1)");
+    await card.getByRole("button", { name: /Modifier/ }).click();
+    const edition = page.getByRole("dialog", { name: "Modifier la décision" });
+    await edition.getByLabel("Ce qui est décidé si c'est acté").fill("Deux tables de plus le mardi.");
+    await expect(edition.getByText("Pourquoi")).toHaveCount(0);
+    await edition.getByLabel("Réinitialiser les votes").check();
+    await expect(edition.getByRole("status")).toHaveText("Le vote sera remis à zéro à l'enregistrement.");
+    await accessibleInBothThemes(page);
+    await edition.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("le bot demande aux admins de revoter")).toBeVisible();
+    await expect(card).toContainText("Pour (0)");
+
+    const [updated, revote] = inChannel(await drain());
+    expect(updated.embeds![0].description).toContain("Deux tables de plus le mardi.");
+    expect(updated.embeds![0].description).toContain(`**Modifiée par** <@${admin.id}>`);
+    expect(revote.content).toContain(`<@&${ADMIN.roles[0]}>`);
+    expect(revote.message_reference?.message_id).toBe(question.id);
+    expect(revote.embeds![0].title).toBe(`Décision modifiée : ${subject}`);
   });
 
   test("an article made from a template is announced once it is online, and only once", async ({ page }) => {
