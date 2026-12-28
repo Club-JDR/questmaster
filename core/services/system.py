@@ -1,9 +1,11 @@
 """System service for game system business logic."""
 
 import logging
+from datetime import datetime
 from urllib.parse import urlparse
 
 from config.constants import (
+    SYSTEM_ACTIVITY_PERIODS,
     SYSTEM_INTEREST_ROLE_GM,
     SYSTEM_INTEREST_ROLE_PLAYER,
     SYSTEM_INTEREST_ROLES,
@@ -16,6 +18,8 @@ from core.repositories.system import SystemRepository
 from core.repositories.user_system_interest import UserSystemInterestRepository
 from core.services.media import MediaService
 from core.utils.logger import sanitize_log_value
+from core.utils.stats_period import resolve_period
+from core.utils.timezone import now_utc
 
 logger = logging.getLogger(__name__)
 
@@ -249,6 +253,25 @@ class SystemService:
         """
         return self.repo.get_players_stats(player_ids, system_id, exclude_game_id)
 
+    def get_activity(self, system_id: int, now: datetime | None = None) -> dict:
+        """Return how much the club plays a system, per window of ``SYSTEM_ACTIVITY_PERIODS``.
+
+        Counted like the club statistics: non-draft games with a played session
+        in the window (the statistics periods' windows, ending now).
+
+        Args:
+            system_id: System ID.
+            now: Reference time (defaults to now).
+
+        Returns:
+            Dict with ``windows`` (per period, in column order: ``period``,
+            ``oneshots``, ``campaigns``, ``sessions``, ``players``) and
+            ``last_session`` (the latest played session's start, or None).
+        """
+        now = now or now_utc()
+        starts = {key: resolve_period(key, now).start for key in SYSTEM_ACTIVITY_PERIODS}
+        return self.repo.get_activity(system_id, now, starts)
+
     def get_interested(self, system_id: int, role: str) -> list[UserSystemInterest]:
         """Get users who declared interest in a system for a given role.
 
@@ -296,7 +319,8 @@ class SystemService:
 
         Returns:
             Dict with ``system``, ``gm_history``, ``gms_interested``,
-            ``players_interested``, and ``my_interests`` keys.
+            ``players_interested``, ``my_interests`` and ``activity`` (see
+            :meth:`get_activity`) keys.
 
         Raises:
             NotFoundError: If the system does not exist.
@@ -312,6 +336,7 @@ class SystemService:
                 system_id, SYSTEM_INTEREST_ROLE_PLAYER
             ),
             "my_interests": self.get_user_interests(system_id, user_id) if user_id else {},
+            "activity": self.get_activity(system_id),
         }
 
     def toggle_interest(

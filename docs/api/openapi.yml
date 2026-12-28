@@ -2453,7 +2453,7 @@ components:
 
     SystemMatchmaking:
       type: object
-      required: [gm_history, gms_interested, players_interested, my_interests]
+      required: [gm_history, gms_interested, players_interested, my_interests, activity]
       properties:
         gm_history:
           type: array
@@ -2476,11 +2476,60 @@ components:
               type: boolean
             gm:
               type: boolean
+        activity:
+          $ref: "#/components/schemas/SystemActivity"
       example:
         gm_history: [{id: "123456789012345678", name: Notsag, avatar: /static/img/avatar.webp}]
         gms_interested: []
         players_interested: [{id: "223456789012345678", name: Jadow, avatar: /static/img/avatar.webp}]
         my_interests: {player: true, gm: false}
+        activity:
+          windows:
+            - {period: quarter, oneshots: 2, campaigns: 1, sessions: 4, players: 7}
+            - {period: year, oneshots: 9, campaigns: 2, sessions: 18, players: 19}
+            - {period: all, oneshots: 31, campaigns: 5, sessions: 72, players: 40}
+          last_session: "2026-12-05T20:00:00+01:00"
+
+    SystemActivity:
+      type: object
+      description: >-
+        How much the club plays the system, counted like the club statistics:
+        non-draft games with a played session (started by now) in the window; a
+        campaign counts in every window it played in. Counts only, no names.
+      required: [windows, last_session]
+      properties:
+        windows:
+          type: array
+          description: One per window, in column order (3 months, 12 months, all time)
+          items:
+            type: object
+            required: [period, oneshots, campaigns, sessions, players]
+            properties:
+              period:
+                type: string
+                enum: [quarter, year, all]
+                description: The statistics period whose window this is
+              oneshots:
+                type: integer
+              campaigns:
+                type: integer
+              sessions:
+                type: integer
+                description: Played sessions in the window
+              players:
+                type: integer
+                description: Distinct registered players of those games
+        last_session:
+          type: string
+          format: date-time
+          nullable: true
+          description: Start of the latest played session, null when none
+      example:
+        windows:
+          - {period: quarter, oneshots: 0, campaigns: 0, sessions: 0, players: 0}
+          - {period: year, oneshots: 0, campaigns: 0, sessions: 0, players: 0}
+          - {period: all, oneshots: 1, campaigns: 0, sessions: 1, players: 3}
+        last_session: "2024-05-18T18:00:00+02:00"
 
     SystemWrite:
       type: object
@@ -3035,7 +3084,7 @@ components:
       properties:
         key:
           type: string
-          enum: [month, year, all]
+          enum: [month, quarter, year, all]
         description:
           type: string
           description: French phrase, e.g. "en novembre 2026"
@@ -8512,7 +8561,7 @@ paths:
           name: period
           schema:
             type: string
-            enum: [month, year, all]
+            enum: [month, quarter, year, all]
       responses:
         "200":
           description: The profile
@@ -8895,11 +8944,12 @@ paths:
           name: period
           schema:
             type: string
-            enum: [month, year, all]
+            enum: [month, quarter, year, all]
             default: all
           description: >-
-            `month`: current calendar month; `year`: current month and the 11
-            before it; `all`: everything.
+            `month`: current calendar month; `quarter`: current month and the 2
+            before it; `year`: current month and the 11 before it; `all`:
+            everything.
         - in: query
           name: year
           schema:
@@ -8979,7 +9029,7 @@ paths:
           name: period
           schema:
             type: string
-            enum: [month, year, all]
+            enum: [month, quarter, year, all]
             default: all
       responses:
         "200":
@@ -9170,8 +9220,8 @@ paths:
       summary: A system's matchmaking lists
       description: >-
         What the system's public page lists: GMs who ran it, GMs and players who
-        declared an interest, and the caller's own interests (all false when
-        anonymous). Users carry their public fields only. Public; a Bearer token
+        declared an interest, the caller's own interests (all false when
+        anonymous) and the club's activity on the system (counts only). Users carry their public fields only. Public; a Bearer token
         is optional (an invalid one is still refused).
       tags: [Reference Data]
       security: [{}, {bearerAuth: []}]

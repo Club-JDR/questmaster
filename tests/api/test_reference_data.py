@@ -1,5 +1,6 @@
 """Tests for the reference data API endpoints (systems, VTTs, special events)."""
 
+from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
 from core.exceptions import NotFoundError
@@ -94,6 +95,7 @@ class TestGetSystemMatchmaking:
             "gms_interested": [],
             "players_interested": [MagicMock(user=self._user("Jadow"))],
             "my_interests": {},
+            "activity": {"windows": [], "last_session": None},
         }
 
         response = api_client.get("/api/v1/systems/3/matchmaking/")
@@ -104,6 +106,7 @@ class TestGetSystemMatchmaking:
             "gms_interested": [],
             "players_interested": [{"id": "Jadow", "name": "Jadow", "avatar": "/a.webp"}],
             "my_interests": {"player": False, "gm": False},
+            "activity": {"windows": [], "last_session": None},
         }
         mock_service.get_public_page.assert_called_once_with(3, None)
 
@@ -116,6 +119,7 @@ class TestGetSystemMatchmaking:
             "gms_interested": [],
             "players_interested": [],
             "my_interests": {"player": True, "gm": False},
+            "activity": {"windows": [], "last_session": None},
         }
 
         data = api_client.get(
@@ -124,6 +128,29 @@ class TestGetSystemMatchmaking:
 
         assert data["my_interests"] == {"player": True, "gm": False}
         assert mock_service.get_public_page.call_args.args[1] is not None
+
+    @patch("qm.api.reference_data.system_service")
+    def test_activity(self, mock_service, api_client):
+        """The activity's counts pass through; the last session is an ISO date."""
+        window = {"period": "quarter", "oneshots": 2, "campaigns": 1, "sessions": 4, "players": 7}
+        mock_service.get_public_page.return_value = {
+            "system": MagicMock(),
+            "gm_history": [],
+            "gms_interested": [],
+            "players_interested": [],
+            "my_interests": {},
+            "activity": {
+                "windows": [window],
+                "last_session": datetime(2026, 12, 5, 19, tzinfo=timezone.utc),
+            },
+        }
+
+        data = api_client.get("/api/v1/systems/3/matchmaking/").get_json()
+
+        assert data["activity"] == {
+            "windows": [window],
+            "last_session": "2026-12-05T19:00:00+00:00",
+        }
 
     @patch("qm.api.reference_data.system_service")
     def test_not_found(self, mock_service, api_client):

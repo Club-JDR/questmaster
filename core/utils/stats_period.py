@@ -1,9 +1,9 @@
 """Statistics periods: validate a period key and resolve it to a time window.
 
-A period is one of ``STATS_PERIODS`` (``month``, ``year``, ``all``). Windows are
-Europe/Paris calendar aligned, matching the "Rythme" chart buckets: ``month`` is
-the current calendar month, ``year`` the current month and the 11 before it,
-``all`` has no bounds. A session belongs to a period when its start falls in
+A period is one of ``STATS_PERIODS`` (``month``, ``quarter``, ``year``, ``all``).
+Windows are Europe/Paris calendar aligned, matching the "Rythme" chart buckets:
+``month`` is the current calendar month, ``quarter`` the current month and the 2
+before it, ``year`` the current month and the 11 before it, ``all`` has no bounds. A session belongs to a period when its start falls in
 the window.
 """
 
@@ -19,8 +19,10 @@ from config.constants import (
     STATS_PERIOD_ALL,
     STATS_PERIOD_DEFAULT,
     STATS_PERIOD_MONTH,
+    STATS_PERIOD_QUARTER,
     STATS_PERIOD_YEAR,
     STATS_PERIODS,
+    STATS_QUARTER_MONTHS,
     STATS_YEAR_MAX,
     STATS_YEAR_MIN,
 )
@@ -136,6 +138,9 @@ def resolve_period(
     end = month_start + relativedelta(months=1)
     if key == STATS_PERIOD_MONTH:
         return StatsPeriod(key, month_start, end, "day", "en " + strftime_fr(month_start, "%B %Y"))
+    if key == STATS_PERIOD_QUARTER:
+        start = month_start - relativedelta(months=STATS_QUARTER_MONTHS - 1)
+        return StatsPeriod(key, start, end, "month", "sur les 3 derniers mois")
     if key == STATS_PERIOD_YEAR:
         start = month_start - relativedelta(months=DASHBOARD_RYTHME_MONTHS - 1)
         return StatsPeriod(key, start, end, "month", "sur les 12 derniers mois")

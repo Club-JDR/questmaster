@@ -3,7 +3,8 @@
  * A system's public page (`/systemes/<id>/`): its description, then who ran it
  * and who wants to play or run it (purely informational matchmaking: no
  * contact feature). Members declare their own interest from here. Its open
- * games come first, a few of them, with a link to the full search.
+ * games come first, a few of them, with a link to the full search, then how much
+ * the club plays it.
  */
 import { computed, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
@@ -17,6 +18,7 @@ import { isLoadError, useResource } from "@shared/composables/useResource";
 
 import StaleToast from "../components/StaleToast.vue";
 import GameCardGrid from "../components/games/GameCardGrid.vue";
+import SystemActivity from "../components/system/SystemActivity.vue";
 import { memberPath } from "../members";
 
 type Role = "player" | "gm";
@@ -209,6 +211,8 @@ const searchLabel = computed(() => {
           </p>
         </div>
       </section>
+
+      <SystemActivity :activity="page.data.value.matchmaking.activity" />
 
       <section
         v-if="session.status === 'authenticated'"

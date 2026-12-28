@@ -54,6 +54,16 @@ function card(slug: string) {
 
 let games: { items: ReturnType<typeof card>[]; total: number } | "fail" = { items: [], total: 0 };
 
+const window_ = (period: string, oneshots: number) => ({
+  period,
+  oneshots,
+  campaigns: 1,
+  sessions: oneshots + 2,
+  players: oneshots * 2,
+});
+const NO_ACTIVITY = { windows: ["quarter", "year", "all"].map((p) => window_(p, 0)), last_session: null };
+let activity: { windows: ReturnType<typeof window_>[]; last_session: string | null } = NO_ACTIVITY;
+
 function respond({ systemStatus = 200 } = {}) {
   apiGet.mockImplementation(async (path: string) => {
     if (path === "/systems/{id}/") {
@@ -77,6 +87,7 @@ function respond({ systemStatus = 200 } = {}) {
         gms_interested: [],
         players_interested: mine.player ? [user("Alice")] : [],
         my_interests: { ...mine },
+        activity,
       };
     }
     throw new Error(`unexpected ${path}`);
@@ -99,6 +110,7 @@ beforeEach(() => {
   apiPost.mockReset();
   mine = { player: false, gm: false };
   games = { items: [], total: 0 };
+  activity = NO_ACTIVITY;
   // The game cards' grid picks grid or carousel after the screen width.
   window.matchMedia = vi.fn().mockReturnValue({
     matches: true,
@@ -145,6 +157,39 @@ describe("SystemPage", () => {
     const wrapper = await mountAt("/systemes/3/");
     expect(wrapper.get("h1").text()).toBe("L'Appel de Cthulhu");
     expect(wrapper.text()).toContain("Impossible de charger les annonces de ce système.");
+  });
+
+  it("shows how much the club plays the system, and when it last did", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-02-15T12:00:00Z") });
+    activity = {
+      windows: [window_("quarter", 2), window_("year", 9), window_("all", 31)],
+      last_session: "2027-01-25T19:00:00+00:00",
+    };
+    const wrapper = await mountAt("/systemes/3/");
+    vi.useRealTimers();
+
+    const table = wrapper.get('table[aria-labelledby="activity-heading"]');
+    expect(table.findAll("thead th").map((th) => th.text())).toEqual([
+      "Chiffre",
+      "3 derniers mois",
+      "12 derniers mois",
+      "Depuis le début",
+    ]);
+    const rows = table.findAll("tbody tr").map((tr) => tr.findAll("th, td").map((c) => c.text()));
+    expect(rows).toEqual([
+      ["One-shots", "2", "9", "31"],
+      ["Campagnes", "1", "1", "1"],
+      ["Séances jouées", "4", "11", "33"],
+      ["Joueur·euses différent·es", "4", "18", "62"],
+    ]);
+    expect(wrapper.get("time").attributes("datetime")).toBe("2027-01-25T19:00:00+00:00");
+    expect(wrapper.text()).toContain("Dernière séance : il y a 2 semaines, le 25 janvier 2027.");
+  });
+
+  it("says when the club never played the system, without a table of zeros", async () => {
+    const wrapper = await mountAt("/systemes/3/");
+    expect(wrapper.find('table[aria-labelledby="activity-heading"]').exists()).toBe(false);
+    expect(wrapper.text()).toContain("Aucune séance de ce système jouée au club pour l'instant.");
   });
 
   it("invites anonymous visitors to log in instead of the toggles", async () => {

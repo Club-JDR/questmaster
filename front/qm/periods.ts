@@ -5,10 +5,11 @@
 
 import type { LocationQuery } from "vue-router";
 
-export type Period = "month" | "year" | "all";
+export type Period = "month" | "quarter" | "year" | "all";
 
 export const PERIODS: { key: Period; label: string }[] = [
   { key: "month", label: "Mois" },
+  { key: "quarter", label: "3 mois" },
   { key: "year", label: "Année" },
   { key: "all", label: "Depuis le début" },
 ];
