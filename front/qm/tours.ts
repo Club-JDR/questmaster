@@ -560,7 +560,7 @@ export const PROJECTS_TOUR: TourStep[] = [
     target: "project-actions",
     optional: true,
     title: "Suivre, mettre en attente, terminer",
-    text: "L'étoile « Ça m'intéresse » pour le suivre, le crayon pour le modifier, la bulle pour son post sur Discord. Le menu « ⋯ » le met en attente (en disant ce qu'il attend, une réponse, un budget…) ou le reprend, le termine avec son bilan ou l'abandonne avec sa raison : le bot l'écrit dans le post, et archive le post à la fin.",
+    text: "L'étoile « Suivre » pour le suivre, le crayon pour le modifier, la bulle pour son post sur Discord. Le menu « ⋯ » le met en attente (en disant ce qu'il attend, une réponse, un budget…) ou le reprend, le termine avec son bilan ou l'abandonne avec sa raison : le bot l'écrit dans le post, et archive le post à la fin.",
     note: "En attente, un projet n'a aucun rappel ; état:en-attente les liste.",
   },
   {
@@ -603,7 +603,7 @@ export const TODO_TOUR: TourStep[] = [
     target: "todo-actions",
     optional: true,
     title: "Agir",
-    text: "« Je prends », puis « Terminé ». Le crayon la modifie ; « ⋯ » la rend (« Rendre ») ou la prend à qui l'avait (« Reprendre »). « Détails » montre son journal et permet d'ajouter une sous-tâche.",
+    text: "« Prendre », puis « Terminer ». Le crayon la modifie ; « ⋯ » la rend (« Rendre ») ou la prend à qui l'avait (« Reprendre »). « Détails et journal » montre son journal et permet d'ajouter une sous-tâche.",
     note: "Le bot met 👀 sur le message du membre quand quelqu'un prend sa demande ; en la terminant, vous pouvez lui répondre.",
   },
   {
@@ -775,7 +775,7 @@ export const SITE_HOME_TOUR: TourStep[] = [
     target: "site-home-actions",
     optional: true,
     title: "Aperçu et enregistrement",
-    text: "« Aperçu » ouvre le site avec ce qui est tapé, sans rien enregistrer (le lien vaut une heure). « Enregistrer » le met en ligne aussitôt.",
+    text: "« Voir l'aperçu » ouvre le site avec ce qui est tapé, sans rien enregistrer (le lien vaut une heure). « Enregistrer » le met en ligne aussitôt.",
     note: "Modifier l'accueil demande le droit « Publier le contenu du site ».",
   },
 ];
@@ -869,7 +869,7 @@ export const SITE_CONTENT_TOUR: TourStep[] = [
   {
     target: "site-content-links",
     title: "Voir le résultat",
-    text: "« Aperçu sur le site » ouvre le brouillon tel qu'il sera (le lien vaut une heure), « Voir en ligne » la version publiée. Un article s'enregistre aussi comme modèle.",
+    text: "« Voir l'aperçu sur le site » ouvre le brouillon tel qu'il sera (le lien vaut une heure), « Voir en ligne » la version publiée. Un article s'enregistre aussi comme modèle.",
   },
   {
     target: "site-content-seo",

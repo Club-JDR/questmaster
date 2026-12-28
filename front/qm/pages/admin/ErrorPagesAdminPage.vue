@@ -49,7 +49,7 @@ function noop(): void {}
   <div class="card glass-nav bg-base-100 p-3 flex flex-col items-start gap-3">
     <p class="text-sm text-base-content/70">
       Aperçu des pages d'erreur, sans erreur réelle.
-      <RouterLink to="/admin/charte/" class="link">Retour à la charte</RouterLink>
+      <RouterLink to="/admin/charte/" class="link">Revenir à la charte</RouterLink>
     </p>
     <ViewSwitch :model-value="sample.id" label="Aperçu des pages d'erreur" :items="sampleLinks" />
     <ViewSwitch :model-value="level" label="Affichage de l'erreur" :items="levelLinks" />

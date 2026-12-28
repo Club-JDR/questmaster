@@ -92,7 +92,7 @@ async function remove(day: number, index: number): Promise<void> {
           :aria-label="`Ajouter un créneau le ${label.toLowerCase()}`"
           @click="add(day)"
         >
-          <i class="ph ph-plus" aria-hidden="true"></i> Créneau
+          <i class="ph ph-plus" aria-hidden="true"></i> Ajouter un créneau
         </button>
         <p
           v-if="overlapping(model[day] ?? [])"

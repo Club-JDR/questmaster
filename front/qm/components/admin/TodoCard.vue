@@ -20,8 +20,8 @@ import {
   SOURCES,
   STEP_MAX,
   STEPS_MAX,
+  TODO_DONE,
   type Todo,
-  todoState,
 } from "../../admin/todos";
 import UserAvatar from "@shared/components/UserAvatar.vue";
 import DetailsToggle from "@shared/components/DetailsToggle.vue";
@@ -53,7 +53,6 @@ const links = computed(() => props.todo.links.filter((link) => link.url !== prop
 const comments = computed(() => commentsOf(props.todo));
 const lastComment = computed(() => comments.value.at(-1));
 const ticked = computed(() => props.todo.steps.filter((step) => step.done).length);
-const state = computed(() => todoState(props.todo));
 const when = (iso: string) => formatDate(iso, "dayAndTime");
 const nameOf = (person: Todo["assignee"]) => {
   if (!person) return "Ancien membre";
@@ -106,7 +105,7 @@ function tick(stepId: number, event: Event): void {
         <div class="flex-1 min-w-0 space-y-1">
           <div class="flex items-center gap-2 flex-wrap">
             <h3 :id="`${id}-title`" class="font-bold text-lg leading-snug break-words" tabindex="-1" data-todo-title>{{ todo.title }}</h3>
-            <span class="badge badge-sm" :class="state.badge">{{ state.label }}</span>
+            <span v-if="done" class="badge badge-sm" :class="TODO_DONE.badge">{{ TODO_DONE.label }}</span>
           </div>
           <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-base-content/70">
             <span v-if="!done" class="flex items-center gap-1.5 text-base-content" data-todo-assignee>
@@ -222,11 +221,11 @@ function tick(stepId: number, event: Event): void {
               Commenter<template v-if="comments.length"> ({{ comments.length }})</template>
             </button>
             <template v-if="todo.assignee">
-              <button type="button" class="btn btn-sm btn-primary" :disabled="busy" @click="emit('finish')">Terminé</button>
+              <button type="button" class="btn btn-sm btn-primary" :disabled="busy" @click="emit('finish')">Terminer</button>
             </template>
             <template v-else>
-              <button type="button" class="btn btn-sm btn-ghost" :disabled="busy" @click="emit('finish')">Terminé</button>
-              <button type="button" class="btn btn-sm btn-primary" :disabled="busy" @click="emit('take')">Je prends</button>
+              <button type="button" class="btn btn-sm btn-ghost" :disabled="busy" @click="emit('finish')">Terminer</button>
+              <button type="button" class="btn btn-sm btn-primary" :disabled="busy" @click="emit('take')">Prendre</button>
             </template>
           </template>
           <button v-else type="button" class="btn btn-sm btn-primary" :disabled="busy" @click="emit('reopen')">Rouvrir</button>

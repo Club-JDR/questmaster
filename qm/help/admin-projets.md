@@ -29,9 +29,9 @@ related:
 ---
 **Créer un projet :** `/projet` sur Discord, ou **Nouveau projet** sur la page. Le bot ouvre un post dans le forum des projets, avec le premier message et un lien vers la page. Un post déjà ouvert se fait suivre : `/projet` dans ce post, ou son lien dans « Post existant du forum ».
 
-**Les étiquettes** du post disent son type et son statut (Idée, En cours, En attente, Terminé, Abandonné) ; le bot les change quand le projet change. **Types** les gère : chacun est une étiquette du forum ; un type utilisé ne se supprime pas.
+**Les étiquettes** du post disent son type et son statut (En cours dès sa création, En attente, Terminé, Abandonné) ; le bot les change quand le projet change. **Types** les gère : chacun est une étiquette du forum ; un type utilisé ne se supprime pas.
 
-**Qui le porte :** un·e admin que QuestMaster a vu·e avec le rôle admin. **Ça m'intéresse** (l'étoile de la carte) vous ajoute à ses intéressé·es ; **Les miens** liste les projets que vous portez ou suivez.
+**Qui le porte :** un·e admin que QuestMaster a vu·e avec le rôle admin. **Suivre** (l'étoile de la carte) vous ajoute à ses intéressé·es ; **Les miens** liste les projets que vous portez ou suivez.
 
 **Informer** : une avancée, une nouvelle ? **Informer** la poste dans le post, à votre nom, sans mentionner personne, et l'ajoute au **journal** du projet (**Détails et journal**, en bas de la carte). Le journal garde, daté et signé, les infos et tout ce qui a été fait (statut, tâches, demandes d'avis…).
 

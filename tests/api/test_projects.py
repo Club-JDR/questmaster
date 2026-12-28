@@ -90,7 +90,7 @@ def test_no_write_while_viewing_as_someone(
 
 
 def test_created_then_listed(api, project, kind):
-    assert (project["status"], project["kind"], project["idle_days"]) == ("idea", kind, 21)
+    assert (project["status"], project["kind"], project["idle_days"]) == ("active", kind, 21)
     assert project["lead"]["id"] == TEST_ADMIN_USER_ID
     assert set(project["lead"]) == {"id", "name", "avatar"}
     assert (project["post_url"], project["interested"], project["tasks"]) == (None, [], [])
@@ -121,8 +121,12 @@ def test_an_unknown_view(api):
 def test_changed_followed_ended_reopened(api, project):
     path = f"projects/{project['id']}/"
 
-    changed = api("PATCH", path, json={"status": "active"})
-    assert (changed["status"], changed["due_on"]) == ("active", None)
+    changed = api("PATCH", path, json={"title": "Convention 27", "status": "done"})
+    assert (changed["title"], changed["status"], changed["due_on"]) == (
+        "Convention 27",
+        "active",
+        None,
+    )
     dated = api("PATCH", path, json={"due_on": "2027-04-12"})
     assert dated["due_on"] == "2027-04-12"
 

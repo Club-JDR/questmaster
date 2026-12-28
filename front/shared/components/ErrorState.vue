@@ -175,13 +175,13 @@ onBeforeUnmount(() => {
             </template>
             <template v-else>
               <RouterLink v-if="router" to="/" class="btn btn-primary" :class="size">
-                <i class="ph-bold ph-house" aria-hidden="true"></i> Retour à l'accueil
+                <i class="ph-bold ph-house" aria-hidden="true"></i> Revenir à l'accueil
               </RouterLink>
               <a v-else href="/" class="btn btn-primary" :class="size">
-                <i class="ph-bold ph-house" aria-hidden="true"></i> Retour à l'accueil
+                <i class="ph-bold ph-house" aria-hidden="true"></i> Revenir à l'accueil
               </a>
               <button v-if="goesBack" type="button" class="btn btn-ghost" :class="size" @click="router?.back()">
-                <i class="ph-bold ph-arrow-left" aria-hidden="true"></i> Page précédente
+                <i class="ph-bold ph-arrow-left" aria-hidden="true"></i> Revenir à la page précédente
               </button>
             </template>
           </slot>

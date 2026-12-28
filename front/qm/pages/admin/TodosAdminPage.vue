@@ -316,7 +316,7 @@ const cardEvents = (todo: Todo) => ({
       <i class="ph ph-stack" aria-hidden="true"></i> Modèles
     </RouterLink>
     <button type="button" data-tour="todo-reply" class="btn btn-sm gap-1" aria-haspopup="dialog" @click="openReply">
-      <i class="ph ph-gif" aria-hidden="true"></i> Ma réponse
+      <i class="ph ph-gif" aria-hidden="true"></i> Régler ma réponse
     </button>
     <button type="button" data-tour="todo-new" class="btn btn-primary btn-sm gap-1" aria-haspopup="dialog" @click="openForm(null)">
       <i class="ph ph-plus" aria-hidden="true"></i> Nouvelle tâche

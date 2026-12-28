@@ -1,8 +1,7 @@
 <script setup lang="ts">
 /**
  * Write an admin project: a new one (the bot opens its post, or keeps a post of
- * the forum given by its link), or an open one's title, type, status (idea or
- * under way: on hold, it is resumed from its card), person in charge, deadline
+ * the forum given by its link), or an open one's title, type, person in charge, deadline
  * (recalled in its post, never before the day of one of its open tasks) and
  * idle period. Its short labels keep their details
  * in hints, so that two columns never overflow. The page saves; the dialog
@@ -17,12 +16,9 @@ import { formatDate } from "@shared/format";
 import {
   IDLE_DAYS_DEFAULT,
   IDLE_DAYS_MAX,
-  OPEN_STATUSES,
   OPENING_MAX,
   type Project,
   type ProjectKind,
-  isClosed,
-  STATUSES,
   TITLE_MAX,
 } from "../../admin/projects";
 import { LABEL } from "@shared/forms";
@@ -35,20 +31,17 @@ const props = defineProps<{
   busy: boolean;
   error: string;
 }>();
-type OpenStatus = NonNullable<Schemas["ProjectUpdate"]["status"]>;
 const emit = defineEmits<{ create: [project: Schemas["ProjectInput"]]; change: [changes: Schemas["ProjectUpdate"]] }>();
 const open = defineModel<boolean>("open", { required: true });
 
 const id = useId();
 const title = ref("");
 const kindId = ref<number | null>(null);
-const status = ref<OpenStatus>("idea");
 const leadId = ref("");
 const due = ref("");
 const idleDays = ref(IDLE_DAYS_DEFAULT);
 const opening = ref("");
 const post = ref("");
-const onHold = computed(() => props.project?.status === "paused");
 // The open task due the latest after the deadline written: the deadline cannot be before it.
 const heldBy = computed(() => {
   const later = (props.project?.tasks ?? []).filter((task) => !task.done_at && task.due_on && due.value && task.due_on > due.value);
@@ -60,7 +53,6 @@ watch(open, (shown) => {
   const project = props.project;
   title.value = project?.title ?? "";
   kindId.value = project?.kind.id ?? props.kinds[0]?.id ?? null;
-  status.value = project && !isClosed(project) ? (project.status as OpenStatus) : "idea";
   const meAdmin = props.admins.some((admin) => admin.id === props.me);
   const newLead = meAdmin ? props.me : "";
   leadId.value = project ? (project.lead?.id ?? "") : newLead;
@@ -79,7 +71,7 @@ function submit(): void {
     due_on: due.value || null,
     idle_days: idleDays.value,
   };
-  if (props.project) emit("change", onHold.value ? written : { ...written, status: status.value });
+  if (props.project) emit("change", written);
   else {
     const fresh = { opening: opening.value.trim() || null, post: post.value.trim() || null };
     emit("create", { ...written, ...fresh });
@@ -104,13 +96,6 @@ function submit(): void {
           <select :id="`${id}-kind`" v-model="kindId" class="select w-full" required>
             <option v-for="kind in kinds" :key="kind.id" :value="kind.id">{{ kind.name }}</option>
           </select>
-        </div>
-        <div v-if="project && !onHold">
-          <label :for="`${id}-status`" :class="LABEL">Statut</label>
-          <select :id="`${id}-status`" v-model="status" class="select w-full" :aria-describedby="`${id}-status-hint`">
-            <option v-for="key in OPEN_STATUSES" :key="key" :value="key">{{ STATUSES[key] }}</option>
-          </select>
-          <p :id="`${id}-status-hint`" class="text-sm text-base-content/70 mt-1">Repris en étiquette du post.</p>
         </div>
         <div>
           <label :for="`${id}-lead`" :class="LABEL">Porté par</label>

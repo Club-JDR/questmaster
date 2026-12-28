@@ -3,7 +3,7 @@ its log. Its steps are tasks of the todo (``Todo.project_id``)."""
 
 from datetime import datetime, timezone
 
-from config.constants import PROJECT_IDEA, PROJECT_IDLE_DAYS_DEFAULT, PROJECT_REQUEST_VALIDATION
+from config.constants import PROJECT_ACTIVE, PROJECT_IDLE_DAYS_DEFAULT, PROJECT_REQUEST_VALIDATION
 from core.extensions import db
 from core.models.base import SerializableMixin
 
@@ -78,7 +78,7 @@ class Project(db.Model, SerializableMixin):
         db.Integer, db.ForeignKey("project_kind.id", ondelete="RESTRICT"), nullable=False
     )
     status = db.Column(
-        db.String(16), nullable=False, default=PROJECT_IDEA, server_default=PROJECT_IDEA
+        db.String(16), nullable=False, default=PROJECT_ACTIVE, server_default=PROJECT_ACTIVE
     )
     lead_id = db.Column(db.String(), db.ForeignKey(_USER_ID, ondelete=_SET_NULL), nullable=True)
     idle_days = db.Column(

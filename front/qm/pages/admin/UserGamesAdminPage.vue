@@ -50,7 +50,7 @@ const title = computed(() => (page.data.value ? `Annonces de ${page.data.value.u
 <template>
   <AdminPageHeader :title="title" icon="ph-scroll" />
   <RouterLink to="/admin/users/" class="btn btn-ghost btn-sm gap-1 mb-4">
-    <i class="ph ph-arrow-left" aria-hidden="true"></i> Retour aux utilisateurs
+    <i class="ph ph-arrow-left" aria-hidden="true"></i> Revenir aux utilisateurs
   </RouterLink>
   <LoadStatus :state="page.state.value" :retry="page.load" loading="Chargement des annonces…" not-found="Utilisateur introuvable." failed="Impossible de charger les annonces de l'utilisateur.">
     <!-- The three sections (as GM, player, spectator): a heading, a table. -->

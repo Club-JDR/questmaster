@@ -103,7 +103,7 @@ function removeTrophy(row: UserTrophy): Promise<void> {
     icon="ph-medal"
   />
   <AdminSectionLink href="/admin/users/" class="btn btn-ghost btn-sm gap-1 mb-4">
-    <i class="ph ph-arrow-left" aria-hidden="true"></i> Retour aux utilisateurs
+    <i class="ph ph-arrow-left" aria-hidden="true"></i> Revenir aux utilisateurs
   </AdminSectionLink>
   <AdminActionStatus :status="status" />
   <LoadStatus :state="page.state.value" :retry="page.load" loading="Chargement des badges…" not-found="Utilisateur introuvable." failed="Impossible de charger les badges.">

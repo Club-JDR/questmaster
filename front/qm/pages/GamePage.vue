@@ -731,7 +731,7 @@ async function carryOver(ids: string[]): Promise<void> {
             <i class="ph-bold ph-scroll" aria-hidden="true"></i> Voir les annonces
           </RouterLink>
           <RouterLink to="/" class="btn btn-ghost">
-            <i class="ph-bold ph-house" aria-hidden="true"></i> Retour à l'accueil
+            <i class="ph-bold ph-house" aria-hidden="true"></i> Revenir à l'accueil
           </RouterLink>
         </template>
       </LoadStatus>

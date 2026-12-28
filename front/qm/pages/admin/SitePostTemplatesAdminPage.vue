@@ -29,7 +29,7 @@ const deletion = useDeletion(
 <template>
   <AdminPageHeader title="Modèles d'actualités" icon="ph-stack">
     <RouterLink to="/admin/site/posts/" class="btn btn-sm gap-1">
-      <i class="ph ph-arrow-left" aria-hidden="true"></i> Actualités
+      <i class="ph ph-arrow-left" aria-hidden="true"></i> Revenir aux actualités
     </RouterLink>
     <RouterLink :to="`${TEMPLATES_PATH}new`" class="btn btn-primary btn-sm gap-1">
       <i class="ph ph-plus" aria-hidden="true"></i> Nouveau modèle

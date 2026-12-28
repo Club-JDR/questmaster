@@ -521,7 +521,7 @@ test.describe("as an admin", () => {
     await page.getByRole("button", { name: "Enregistrer" }).click();
     await expect(page.getByText("Page créée.")).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
-    await expect(page.getByRole("link", { name: /Aperçu sur le site/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /aperçu sur le site/ })).toBeVisible();
     await expectAccessible(page);
 
     await page.getByLabel("Statut").selectOption({ label: "Publié" });
@@ -529,7 +529,7 @@ test.describe("as an admin", () => {
     await expect(page.getByText("Page enregistrée.")).toBeVisible();
     await expect(page.getByRole("link", { name: /Voir en ligne/ })).toBeVisible();
 
-    await page.getByRole("link", { name: "Toutes les pages" }).click();
+    await page.getByRole("link", { name: "Revenir aux pages" }).click();
     await page.getByRole("combobox", { name: "Rechercher dans la liste" }).fill(title);
     await page.getByRole("button", { name: "Rechercher" }).click();
     await page.getByRole("button", { name: `Supprimer ${title}` }).click();
@@ -553,7 +553,7 @@ test.describe("as an admin", () => {
     // A draft: not on the site, but its preview link reads it.
     const publicPost = `/api/v1/public/posts/${slug}/`;
     expect((await page.request.get(publicPost)).status()).toBe(404);
-    const preview = await page.getByRole("link", { name: /Aperçu sur le site/ }).getAttribute("href");
+    const preview = await page.getByRole("link", { name: /aperçu sur le site/ }).getAttribute("href");
     const token = /\/apercu\/([^/]+)\/$/.exec(preview!)![1];
     const previewed = await page.request.get(`/api/v1/public/preview/${token}/`);
     expect(previewed.status()).toBe(200);
@@ -567,7 +567,7 @@ test.describe("as an admin", () => {
     expect(published.status()).toBe(200);
     expect(await published.json()).toMatchObject({ title });
 
-    await page.getByRole("link", { name: "Toutes les actualités" }).click();
+    await page.getByRole("link", { name: "Revenir aux actualités" }).click();
     await page.getByRole("combobox", { name: "Rechercher dans la liste" }).fill(title);
     await page.getByRole("button", { name: "Rechercher" }).click();
     await page.getByRole("button", { name: `Supprimer ${title}` }).click();

@@ -71,7 +71,7 @@ const unhelpful = computed(() =>
 <template>
   <AdminPageHeader title="Recherche de l'aide" icon="ph-magnifying-glass">
     <RouterLink to="/admin/aide/" class="btn btn-sm gap-1">
-      <i class="ph ph-arrow-left" aria-hidden="true"></i> Articles
+      <i class="ph ph-arrow-left" aria-hidden="true"></i> Revenir aux articles
     </RouterLink>
   </AdminPageHeader>
   <p class="mb-4">
@@ -168,7 +168,7 @@ const unhelpful = computed(() =>
                 :aria-label="`Retirer « ${row.example} » de la liste`"
                 @click="forget.run(row)"
               >
-                <i class="ph ph-check" aria-hidden="true"></i> Traitée
+                <i class="ph ph-check" aria-hidden="true"></i> Marquer traitée
               </button>
             </td>
           </tr>

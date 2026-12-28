@@ -219,7 +219,7 @@ async function preview(): Promise<void> {
     <div data-tour="site-home-actions" v-if="canPublish" class="flex flex-wrap items-center justify-end gap-2">
       <span id="preview_help" :class="HINT">L'aperçu n'enregistre rien ; son lien est valable une heure.</span>
       <button type="button" class="btn gap-1" :disabled="busy" aria-describedby="preview_help" @click="preview">
-        <i class="ph ph-eye" aria-hidden="true"></i> Aperçu <span class="sr-only">(nouvel onglet)</span>
+        <i class="ph ph-eye" aria-hidden="true"></i> Voir l'aperçu <span class="sr-only">(nouvel onglet)</span>
       </button>
       <button type="submit" class="btn btn-primary" :disabled="busy">Enregistrer</button>
     </div>

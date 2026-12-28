@@ -112,7 +112,7 @@ test.describe("the volunteer", () => {
     await expect(page.getByText("Page créée.")).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
     await expect(page.getByLabel("Statut")).toHaveValue("draft");
-    await expect(page.getByRole("link", { name: /Aperçu sur le site/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /aperçu sur le site/ })).toBeVisible();
     await expect(page.getByRole("link", { name: /Voir en ligne/ })).toHaveCount(0);
     await expectAccessible(page);
   });

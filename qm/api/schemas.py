@@ -736,7 +736,6 @@ class ProjectUpdateSchema(Schema):
     idle_days = fields.Integer(allow_none=True)
     lead_id = fields.String(allow_none=True)
     due_on = fields.Date(allow_none=True)
-    status = fields.String(allow_none=True)
 
 
 class ProjectSchema(Schema):

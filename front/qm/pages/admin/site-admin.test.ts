@@ -462,7 +462,7 @@ describe("the home page's texts", () => {
     const tab = { opener: window, location: { replace: vi.fn() }, close: vi.fn() };
     const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
     const { wrapper } = await mountAdmin(ROUTES, "/admin/site/home/");
-    const button = wrapper.findAll("#home-form button").find((each) => each.text().startsWith("Aperçu"))!;
+    const button = wrapper.findAll("#home-form button").find((each) => each.text().startsWith("Voir l'aperçu"))!;
     await wrapper.get("#hero_title").setValue("Jouez");
 
     apiSend.mockResolvedValueOnce({ preview_url: "https://club-jdr.fr/apercu/accueil/t/" });

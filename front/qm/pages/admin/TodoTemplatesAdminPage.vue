@@ -29,7 +29,7 @@ const deletion = useDeletion(
 <template>
   <AdminPageHeader title="Modèles de tâches" icon="ph-stack">
     <RouterLink to="/admin/todo/" class="btn btn-sm gap-1">
-      <i class="ph ph-arrow-left" aria-hidden="true"></i> À faire
+      <i class="ph ph-arrow-left" aria-hidden="true"></i> Revenir aux tâches
     </RouterLink>
     <RouterLink to="/admin/todo/modeles/new" class="btn btn-primary btn-sm gap-1">
       <i class="ph ph-plus" aria-hidden="true"></i> Nouveau modèle

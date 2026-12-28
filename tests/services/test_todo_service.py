@@ -274,9 +274,9 @@ class TestMessage:
         for text in ("☐ a", "À prendre · Créée à la main", f"<@{ada}>"):
             assert text in embed["description"]
         assert [b["label"] for b in sent.kwargs["components"][0]["components"]] == [
-            "Je prends",
-            "Terminé",
-            "Sous-tâches",
+            "Prendre",
+            "Terminer",
+            "Cocher les sous-tâches",
             "Commenter",
             "Ouvrir dans QM",
         ]
@@ -292,7 +292,7 @@ class TestMessage:
         assert f"Prise par <@{ada}>" in description
         assert f"💬 <@{ada}> : Presque fini" in description
         labels = [b["label"] for b in edited.kwargs["components"][0]["components"]]
-        assert "Je prends" not in labels
+        assert "Prendre" not in labels
 
         service.finish(todo.id, ada, TodoEnding(force=True))
         service.outbox.drain()

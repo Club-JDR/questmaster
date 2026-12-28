@@ -68,7 +68,7 @@ onBeforeUnmount(() => controller?.abort());
         Lancer l'audit
       </button>
       <a :href="reportUrl(url, strategy)" target="_blank" rel="noopener" class="btn btn-ghost btn-sm gap-1">
-        <i class="ph ph-arrow-square-out" aria-hidden="true"></i> Rapport complet
+        <i class="ph ph-arrow-square-out" aria-hidden="true"></i> Voir le rapport complet
         <span class="sr-only">(PageSpeed Insights, nouvel onglet)</span>
       </a>
     </div>

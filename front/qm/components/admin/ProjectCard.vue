@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * An admin project, what makes one act first: its type, status and person in
- * charge, with its post's link, « Modifier », « Ça m'intéresse » and a « ⋯ »
+ * charge, with its post's link, « Modifier », « Suivre » and a « ⋯ »
  * menu for its rarer changes (« Mettre en attente » or « Reprendre »,
  * « Terminer », « Abandonner ») as icons; what it waits for while
  * « En attente », whether its post is idle, its validated frame; its tasks to do
@@ -106,13 +106,13 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", closeMenuOutsi
             <button
               type="button"
               class="btn btn-sm btn-ghost btn-square aria-pressed:bg-transparent aria-pressed:border-transparent aria-pressed:shadow-none"
-              :title="following ? 'Vous suivez ce projet' : 'Ça m\'intéresse'"
+              :title="following ? 'Vous suivez ce projet' : 'Suivre'"
               :aria-pressed="following"
               :disabled="busy"
               @click="emit('interest', !following)"
             >
               <i class="ph-star" :class="following ? 'ph-fill text-primary' : 'ph'" aria-hidden="true"></i>
-              <span class="sr-only">Ça m'intéresse</span>
+              <span class="sr-only">Suivre</span>
             </button>
             <button
               type="button"

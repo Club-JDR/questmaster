@@ -130,8 +130,8 @@ async function remove(id: string, label: string): Promise<void> {
     <span v-for="item in saved.items" :key="item.id" class="inline-flex items-center gap-0.5">
       <RouterLink
         :to="searchHref(item.query)"
-        class="btn btn-xs btn-soft btn-secondary"
-        :class="{ 'btn-active': current?.id === item.id }"
+        class="btn btn-xs btn-primary"
+        :class="{ 'btn-soft': current?.id !== item.id }"
         :aria-current="current?.id === item.id ? 'true' : undefined"
       >
         <i class="ph-fill ph-bookmark-simple" aria-hidden="true"></i>{{ item.name }}

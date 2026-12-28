@@ -150,7 +150,7 @@ describe("the answer to a member", () => {
     serve([REQUEST]);
     const wrapper = await mountPage();
     expect(wrapper.get('[data-todo="7"]').text()).toContain("Message Discord de Loup");
-    await click(wrapper.get('[data-todo="7"]'), "Terminé");
+    await click(wrapper.get('[data-todo="7"]'), "Terminer");
     const form = replyForm(wrapper);
     expect(form.get<HTMLTextAreaElement>("textarea").element.value).toBe("Et voilà !");
 
@@ -165,7 +165,7 @@ describe("the answer to a member", () => {
   it("may be left out, or just the club's GIF", async () => {
     serve([REQUEST], undefined, { text: null, gif_url: null, gif: CLUB_GIF });
     const wrapper = await mountPage();
-    await click(wrapper.get('[data-todo="7"]'), "Terminé");
+    await click(wrapper.get('[data-todo="7"]'), "Terminer");
     const form = replyForm(wrapper);
     expect(form.text()).toContain("le GIF du club");
     expect(form.get("details img").attributes("src")).toBe(CLUB_GIF);
@@ -177,7 +177,7 @@ describe("the answer to a member", () => {
     await flushPromises();
     expect(apiSend.mock.calls.at(-1)![3]).toEqual({ force: true, reply: { text: null, gif: true } });
 
-    await click(wrapper.get('[data-todo="7"]'), "Terminé");
+    await click(wrapper.get('[data-todo="7"]'), "Terminer");
     await form.get('input[type="checkbox"]').setValue(false);
     await form.get("form.space-y-3").trigger("submit");
     await flushPromises();
@@ -186,7 +186,7 @@ describe("the answer to a member", () => {
 
   it("is set once for all, and said in French when refused", async () => {
     const wrapper = await mountPage();
-    await click(wrapper, "Ma réponse");
+    await click(wrapper, "Régler ma réponse");
     const form = dialog(wrapper, "Chaque admin règle la sienne");
     await form.get('input[type="url"]').setValue("https://tenor.com/view/x");
     expect(form.get('a[target="_blank"]').attributes("href")).toBe("https://tenor.com/view/x");
@@ -207,7 +207,7 @@ describe("the answer to a member", () => {
       path === "/todos/counts/" ? Promise.resolve(COUNTS) : Promise.reject(new ApiError(500, "X", "x")),
     );
     const wrapper = await mountPage();
-    await click(wrapper, "Ma réponse");
+    await click(wrapper, "Régler ma réponse");
     expect(wrapper.text()).toContain("Impossible de charger votre réponse.");
   });
 });
@@ -254,7 +254,7 @@ describe("the admins' todo", () => {
     serve([TASK, { ...TASK, id: 8, status: "taken", assignee: BOB }]);
     const wrapper = await mountPage();
 
-    await click(wrapper.get('[data-todo="7"]'), "Je prends");
+    await click(wrapper.get('[data-todo="7"]'), "Prendre");
     expect(apiSend).toHaveBeenLastCalledWith("post", "/todos/{todoId}/take/", { todoId: 7 }, { take_over: false });
     expect(wrapper.text()).toContain("Vous prenez « Archiver les salons ».");
     await click(wrapper.get('[data-todo="8"]'), "Reprendre");
@@ -266,7 +266,7 @@ describe("the admins' todo", () => {
     const wrapper = await mountPage();
     serve([{ ...TASK, status: "taken", assignee: BOB }]);
 
-    await click(wrapper.get('[data-todo="7"]'), "Je prends");
+    await click(wrapper.get('[data-todo="7"]'), "Prendre");
 
     expect(wrapper.text()).toContain("Quelqu'un d'autre vient de prendre cette tâche.");
     expect(wrapper.text()).not.toContain("Already taken");
@@ -275,7 +275,7 @@ describe("the admins' todo", () => {
 
   it("recalls the subtasks left before finishing", async () => {
     const wrapper = await mountPage();
-    await click(wrapper.get('[data-todo="7"]'), "Terminé");
+    await click(wrapper.get('[data-todo="7"]'), "Terminer");
     expect(apiSend).not.toHaveBeenCalled();
     const recall = dialog(wrapper, "Il reste des sous-tâches");
     expect(recall.findAll("li").map((step) => step.text())).toEqual(["Archiver"]);

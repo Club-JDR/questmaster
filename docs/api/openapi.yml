@@ -5517,7 +5517,8 @@ components:
       description: >-
         A line of a project's log. `user`: null for a deleted account. `detail`: the new title
         (`edited`), type (`kind_set`), idle period in days (`idle_set`),
-        person in charge's Discord id (`lead_set`) or status (`status_set`); the summary
+        person in charge's Discord id (`lead_set`), status (`status_set`, from before a project
+        started under way); the summary
         (`finished`) or the
         reason (`dropped`); what it waits for (`on_hold`), the message on resuming it (`resumed`,
         null without one), the news shared (`informed`); the new deadline (`due_set`; `due_removed`: null), the deadline
@@ -5610,7 +5611,7 @@ components:
           $ref: "#/components/schemas/ProjectKind"
         status:
           type: string
-          enum: [idea, active, paused, done, dropped]
+          enum: [active, paused, done, dropped]
         lead:
           oneOf:
             - $ref: "#/components/schemas/PublicUser"
@@ -5942,8 +5943,8 @@ components:
       type: object
       description: >-
         What to change of an open project; a field left out stays as it is. A new `due_on` is
-        recalled again (null removes it). `status`: an idea or under way, refused while it is on hold (409
-        `PROJECT_ON_HOLD`: `resume` it); `hold` puts it on hold, `finish` or `drop` end it.
+        recalled again (null removes it). Its status changes by its own actions: `hold` and `resume`,
+        `finish` or `drop`.
       properties:
         title:
           type: string
@@ -5960,11 +5961,7 @@ components:
         due_on:
           type: [string, "null"]
           format: date
-        status:
-          type: string
-          enum: [idea, active, paused]
-          description: "`paused` only as it already is"
-      example: {status: active}
+      example: {title: Convention 2027}
 
     ProjectEnd:
       type: object
