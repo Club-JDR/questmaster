@@ -11,6 +11,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
+import CloseButton from "./CloseButton.vue";
 import type { TourStep } from "../tour";
 
 const props = withDefaults(defineProps<{ steps: TourStep[]; autoplay?: boolean }>(), {
@@ -210,14 +211,7 @@ onBeforeUnmount(() => {
           <i class="ph ph-compass" aria-hidden="true"></i>
           Étape {{ index + 1 }} sur {{ active.length }}
         </p>
-        <button
-          type="button"
-          class="btn btn-ghost btn-sm btn-square"
-          aria-label="Fermer la visite"
-          @click="close"
-        >
-          <i class="ph ph-x" aria-hidden="true"></i>
-        </button>
+        <CloseButton label="Fermer la visite" @click="close" />
       </div>
       <div
         v-if="active.length > 1"

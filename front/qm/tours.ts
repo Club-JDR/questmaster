@@ -603,7 +603,7 @@ export const TODO_TOUR: TourStep[] = [
     target: "todo-actions",
     optional: true,
     title: "Agir",
-    text: "« Je prends », puis « Terminé ». « Rendre » la laisse à quelqu'un d'autre, « Reprendre » la prend à qui l'avait. « Détails » montre son journal et permet de la modifier ou d'ajouter une sous-tâche.",
+    text: "« Je prends », puis « Terminé ». Le crayon la modifie ; « ⋯ » la rend (« Rendre ») ou la prend à qui l'avait (« Reprendre »). « Détails » montre son journal et permet d'ajouter une sous-tâche.",
     note: "Le bot met 👀 sur le message du membre quand quelqu'un prend sa demande ; en la terminant, vous pouvez lui répondre.",
   },
   {

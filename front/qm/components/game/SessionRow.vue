@@ -74,7 +74,8 @@ defineExpose({ focusEdit: () => editButton.value?.focus() });
           <button
             ref="editButton"
             type="button"
-            class="btn btn-xs btn-square"
+            class="btn btn-xs btn-ghost btn-square"
+            :title="`Éditer la session ${number}`"
             :aria-label="`Éditer la session ${number}`"
             :disabled="locked"
             @click="emit('edit')"
@@ -84,7 +85,8 @@ defineExpose({ focusEdit: () => editButton.value?.focus() });
           <button
             ref="removeButton"
             type="button"
-            class="btn btn-xs btn-square text-error-accent"
+            class="btn btn-xs btn-ghost btn-square text-error-accent"
+            :title="`Supprimer la session ${number}`"
             :aria-label="`Supprimer la session ${number}`"
             :aria-expanded="asking"
             :disabled="locked"
@@ -106,12 +108,12 @@ defineExpose({ focusEdit: () => editButton.value?.focus() });
         Annuler cette session ?
         <template v-if="announced">Les joueur·euses seront prévenu·es sur Discord.</template>
       </p>
-      <p v-if="error" role="alert" class="text-error-accent">{{ error }}</p>
+      <p v-if="error" role="alert" class="text-sm text-error-accent">{{ error }}</p>
       <div class="flex gap-2">
         <button type="button" class="btn btn-error btn-sm flex-1" :disabled="busy" @click="emit('remove')">
           Supprimer
         </button>
-        <button ref="keepButton" type="button" class="btn btn-sm flex-1" :disabled="busy" @click="keep">
+        <button ref="keepButton" type="button" class="btn btn-sm btn-ghost flex-1" :disabled="busy" @click="keep">
           Garder
         </button>
       </div>

@@ -4,6 +4,7 @@ import { ref } from "vue";
 
 import type { GameFormValues } from "../../gameForm";
 import MarkdownEditor from "./MarkdownEditor.vue";
+import { LABEL } from "@shared/forms";
 
 defineProps<{
   /** Show the empty-description error. */
@@ -11,7 +12,6 @@ defineProps<{
 }>();
 const values = defineModel<GameFormValues>({ required: true });
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 
 const description = ref<InstanceType<typeof MarkdownEditor> | null>(null);
 const complement = ref<InstanceType<typeof MarkdownEditor> | null>(null);

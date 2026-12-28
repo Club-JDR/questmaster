@@ -126,7 +126,7 @@ function fold(): void {
             {{ signup === "idle" ? "S'inscrire" : signup === "sending" ? "Inscription…" : "Inscrit·e" }}
           <span v-if="countdown > 0" aria-hidden="true">({{ countdown }})</span>
         </button>
-        <p id="signup-hint" class="text-xs text-base-content/70 text-center">
+        <p id="signup-hint" class="text-sm text-base-content/70 text-center">
           Une inscription vaut engagement : lisez l'annonce et vérifiez vos disponibilités.
         </p>
       </template>
@@ -242,7 +242,7 @@ function fold(): void {
           <RouterLink id="branchButton" :to="`${base}/brancher/`" :class="ITEM" aria-describedby="branch-hint">
             <i class="ph ph-flow-arrow" aria-hidden="true"></i> Proposer un one-shot ponctuel
           </RouterLink>
-          <p id="branch-hint" class="text-xs text-base-content/70 px-3">
+          <p id="branch-hint" class="text-sm text-base-content/70 px-3">
             Pour remplacer une session annulée, en reprenant tout ou partie du groupe actuel.
           </p>
         </li>

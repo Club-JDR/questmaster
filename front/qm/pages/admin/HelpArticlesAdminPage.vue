@@ -10,6 +10,7 @@ import { computed, ref } from "vue";
 import { useRoute } from "vue-router";
 
 import { apiGet, apiSend } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import PageTour from "@shared/components/PageTour.vue";
 import ViewSwitch from "@shared/components/ViewSwitch.vue";
@@ -254,7 +255,7 @@ const feedback = (article: HelpArticleAdmin) => `${article.helpful} oui, ${artic
               </td>
             </tr>
             <tr v-if="!faq.length">
-              <td colspan="7" class="text-center text-base-content/70 py-6">Aucune question.</td>
+              <td colspan="7"><EmptyState text="Aucune question." /></td>
             </tr>
           </tbody>
         </table>
@@ -293,7 +294,7 @@ const feedback = (article: HelpArticleAdmin) => `${article.helpful} oui, ${artic
               </td>
             </tr>
             <tr v-if="!shown.articles.length">
-              <td colspan="4" class="text-center text-base-content/70 py-6">{{ shown.empty }}</td>
+              <td colspan="4"><EmptyState :text="shown.empty" /></td>
             </tr>
           </tbody>
         </table>

@@ -7,6 +7,8 @@
 import { onBeforeUnmount, ref } from "vue";
 import { START_LOCATION, useRouter } from "vue-router";
 
+import CloseButton from "@shared/components/CloseButton.vue";
+
 import { onFlashNow, takePendingFlashes, type Flash } from "../flash";
 
 const STYLES: Record<string, { alert: string; icon: string }> = {
@@ -56,20 +58,13 @@ function dismiss(id: number): void {
     class="container mx-auto px-4 pt-4 space-y-2"
     :class="{ 'flash-pinned sticky top-16 sm:top-20 z-40': pinned }"
   >
-    <div v-for="flash in shown" :key="flash.id" role="alert" class="alert" :class="flash.alert">
+    <div v-for="flash in shown" :key="flash.id" role="alert" class="alert text-sm" :class="flash.alert">
       <i class="ph text-lg" :class="flash.icon" aria-hidden="true"></i>
       <span>
         {{ flash.message }}
         <a v-if="flash.link" class="link font-semibold" :href="flash.link.href">{{ flash.link.label }}</a>
       </span>
-      <button
-        type="button"
-        class="btn btn-sm btn-ghost btn-circle"
-        aria-label="Fermer"
-        @click="dismiss(flash.id)"
-      >
-        <i class="ph ph-x" aria-hidden="true"></i>
-      </button>
+      <CloseButton @click="dismiss(flash.id)" />
     </div>
   </div>
 </template>

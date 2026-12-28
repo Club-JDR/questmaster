@@ -16,8 +16,8 @@ import { useResource } from "@shared/composables/useResource";
 
 import { AGE_LABELS, ageError, ownChoices, type AgeBracket } from "../../ageBracket";
 import { EXPERIENCE_LEVELS, GENDER_LABELS, type Gender, type ProfileFacts } from "../../profileFacts";
+import { LABEL } from "@shared/forms";
 
-const LEGEND = "text-sm font-semibold mb-1";
 
 const open = defineModel<boolean>("open", { required: true });
 const emit = defineEmits<{ saved: [message: string] }>();
@@ -134,8 +134,8 @@ async function save(): Promise<void> {
 
       <form v-if="age" class="space-y-5" @submit.prevent="save">
         <div class="space-y-2">
-          <p v-if="age.pending" :class="LEGEND">Tranche d'âge</p>
-          <label v-else for="age_bracket" :class="LEGEND">Tranche d'âge</label>
+          <p v-if="age.pending" :class="LABEL">Tranche d'âge</p>
+          <label v-else for="age_bracket" :class="LABEL">Tranche d'âge</label>
           <p v-if="age.pending" class="text-sm">
             Vous avez indiqué être dans la tranche <strong>{{ AGE_LABELS[minor ? "18+" : "15-17"] }}</strong>. Un·e
             admin doit le vérifier avant que ce soit enregistré, et vous contactera si besoin.
@@ -162,7 +162,7 @@ async function save(): Promise<void> {
               Afficher ma tranche d'âge sur mon profil
             </label>
           </template>
-          <p v-if="!age.pending" id="age_bracket_hint" class="text-xs text-base-content/70">
+          <p v-if="!age.pending" id="age_bracket_hint" class="text-sm text-base-content/70 mt-1">
             <template v-if="asks">Un·e admin vérifiera avant d'enregistrer ce changement. </template>
             <template v-if="values.bracket === '15-17'">Cette tranche n'apparaît jamais sur votre profil. </template>
             Elle sert aussi à protéger les mineur·es : les admins la voient, et les personnes qui accueillent les
@@ -171,7 +171,7 @@ async function save(): Promise<void> {
         </div>
 
         <div class="space-y-2">
-          <label for="profile_gender" :class="LEGEND">Genre</label>
+          <label for="profile_gender" :class="LABEL">Genre</label>
           <select id="profile_gender" v-model="values.gender" class="select select-bordered w-full">
             <option value="">Non renseigné</option>
             <option v-for="(label, key) in GENDER_LABELS" :key="key" :value="key">{{ label }}</option>
@@ -189,7 +189,7 @@ async function save(): Promise<void> {
 
         <div class="space-y-2">
           <div class="flex justify-between gap-3">
-            <label for="profile_experience" :class="LEGEND">Expérience en JDR</label>
+            <label for="profile_experience" :class="LABEL">Expérience en JDR</label>
             <span class="text-sm" aria-hidden="true">{{ EXPERIENCE_LEVELS[values.experience] }}</span>
           </div>
           <input
@@ -215,12 +215,12 @@ async function save(): Promise<void> {
 
         <p v-if="failure" role="alert" class="text-sm text-error-accent">{{ failure }}</p>
         <div class="modal-action">
-          <button type="button" class="btn" @click="open = false">Annuler</button>
+          <button type="button" class="btn btn-ghost" @click="open = false">Annuler</button>
           <button type="submit" class="btn btn-primary" :disabled="busy">Enregistrer</button>
         </div>
       </form>
       <div v-else class="modal-action">
-        <button type="button" class="btn" @click="open = false">Fermer</button>
+        <button type="button" class="btn btn-ghost" @click="open = false">Fermer</button>
       </div>
     </div>
   </ModalDialog>

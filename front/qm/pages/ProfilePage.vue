@@ -197,7 +197,7 @@ async function withdraw(kudos: Schemas["Kudos"]): Promise<void> {
                   :aria-current="section === tab.id ? 'page' : undefined"
                 >
                   <i class="ph" :class="tab.icon" aria-hidden="true"></i> {{ tab.label }}
-                  <span v-if="counts[tab.id]" class="badge badge-sm badge-ghost ml-auto">{{ counts[tab.id] }}</span>
+                  <span v-if="counts[tab.id]" class="badge badge-sm badge-secondary ml-auto">{{ counts[tab.id] }}</span>
                 </RouterLink>
               </li>
               <li data-tour="profile-private" v-if="settings.length" class="menu-title max-md:hidden">

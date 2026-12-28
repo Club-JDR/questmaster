@@ -35,7 +35,7 @@ watch(
     </p>
     <p v-if="error" role="alert" class="text-sm text-error-accent">{{ error }}</p>
     <div class="modal-action">
-      <button type="button" class="btn" @click="open = false">
+      <button type="button" class="btn btn-ghost" @click="open = false">
         {{ players.length ? "Passer" : "Fermer" }}
       </button>
       <button

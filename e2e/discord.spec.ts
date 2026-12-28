@@ -1051,7 +1051,7 @@ test.describe("the admins' todo", () => {
     await edition.getByRole("button", { name: "Enregistrer" }).click();
     await expect(page.getByText(`Les votes de « ${subject} » sont corrigés et recomptés.`)).toBeVisible();
     await expect(card).toContainText("Rejetée");
-    await expect(card.locator("summary")).toHaveText("Modifications (1)");
+    await expect(card.locator("[data-details-toggle]")).toHaveText("Modifications (1)");
     const [edited, , corrected] = inChannel(await drain());
     expect(edited.embeds![0].description).toContain(`${gm.name} avait voté Contre`);
     expect(corrected.message_reference?.message_id).toBe(question.id);

@@ -8,6 +8,7 @@
 import { computed, ref, watch } from "vue";
 
 import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import PageTour from "@shared/components/PageTour.vue";
 import SkeletonField from "@shared/components/SkeletonField.vue";
@@ -25,11 +26,10 @@ import AdminPager from "../../components/admin/AdminPager.vue";
 import AdminSearchBar from "../../components/admin/AdminSearchBar.vue";
 import DeleteButton from "../../components/admin/DeleteButton.vue";
 import { CHANNELS_TOUR } from "../../tours";
+import { HINT, LABEL } from "@shared/forms";
 
 type Category = Schemas["Category"];
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
-const HINT = "text-xs text-base-content/70";
 
 const SCHEMA: SearchSchema = {
   text: "l'id de la catégorie",
@@ -201,7 +201,7 @@ async function saveSettings(): Promise<void> {
             </td>
           </tr>
           <tr v-if="!shown.items.length">
-            <td colspan="4" class="text-center text-base-content/70 py-6">Aucune catégorie.</td>
+            <td colspan="4"><EmptyState text="Aucune catégorie." /></td>
           </tr>
         </tbody>
       </table>

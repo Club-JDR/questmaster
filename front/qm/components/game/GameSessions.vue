@@ -8,6 +8,7 @@
 import { computed, nextTick, ref } from "vue";
 
 import type { Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 
 import { nextSessionDefaults, sessionNudge, type GamePage } from "../../gameDetails";
 import {
@@ -158,7 +159,8 @@ async function confirmRemove(id: number): Promise<void> {
           ref="addButton"
           data-tour="manage-add-session"
           type="button"
-          class="btn btn-sm btn-circle btn-primary"
+          class="btn btn-sm btn-ghost btn-square"
+          title="Ajouter une session"
           aria-label="Ajouter une session"
           :aria-expanded="adding"
           :disabled="locked"
@@ -230,10 +232,7 @@ async function confirmRemove(id: number): Promise<void> {
           />
         </li>
       </ol>
-      <div v-else class="text-center py-10">
-        <i class="ph ph-calendar-x text-2xl stat-icon" aria-hidden="true"></i>
-        <p class="mt-2 text-base-content/70">Aucune session planifiée</p>
-      </div>
+      <EmptyState v-else icon="ph-calendar-x" text="Aucune session planifiée." />
 
       <button
         v-if="coming.length && past.length"

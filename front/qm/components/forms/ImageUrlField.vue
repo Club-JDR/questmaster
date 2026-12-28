@@ -7,6 +7,7 @@
 import { onBeforeUnmount, ref, useId, watch } from "vue";
 
 import { normalizeImgur, PLACEHOLDER_IMG } from "../../gameForm";
+import { LABEL } from "@shared/forms";
 
 const LOAD_TIMEOUT_MS = 4_000;
 
@@ -61,7 +62,7 @@ function onBlur(): void {
 
 <template>
   <div class="space-y-2">
-    <label :for="inputId" class="text-sm font-semibold text-base-content/70 mb-0.5 block">Image</label>
+    <label :for="inputId" :class="LABEL">Image</label>
     <img :src="preview" alt="Aperçu de l'annonce" class="w-full h-36 object-cover rounded-lg" />
     <input
       :id="inputId"
@@ -74,7 +75,7 @@ function onBlur(): void {
       :aria-describedby="broken ? errorId : undefined"
       @blur="onBlur"
     />
-    <p v-if="broken" :id="errorId" class="text-xs text-error-accent flex items-center gap-1" role="alert">
+    <p v-if="broken" :id="errorId" class="text-sm text-error-accent flex items-center gap-1 mt-1" role="alert">
       <i class="ph ph-warning" aria-hidden="true"></i>
       Ce lien ne pointe pas vers une image valide. L'image doit s'afficher dans le cadre ci-dessus.
     </p>

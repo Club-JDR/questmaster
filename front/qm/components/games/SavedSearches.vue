@@ -10,6 +10,8 @@ import { computed, nextTick, ref } from "vue";
 import { RouterLink } from "vue-router";
 
 import { ApiError } from "@shared/api/client";
+import CloseButton from "@shared/components/CloseButton.vue";
+import EmptyState from "@shared/components/EmptyState.vue";
 import { useAction } from "@shared/composables/useAction";
 
 import { sameQueryString } from "../../games";
@@ -134,17 +136,14 @@ async function remove(id: string, label: string): Promise<void> {
       >
         <i class="ph-fill ph-bookmark-simple" aria-hidden="true"></i>{{ item.name }}
       </RouterLink>
-      <button
-        type="button"
-        class="btn btn-xs btn-square btn-ghost"
+      <CloseButton
+        compact
+        :label="`Supprimer la recherche ${item.name}`"
         :disabled="action.busy.value"
-        :aria-label="`Supprimer la recherche ${item.name}`"
         @click="remove(item.id, item.name)"
-      >
-        <i class="ph ph-x" aria-hidden="true"></i>
-      </button>
+      />
     </span>
-    <span v-if="!saved.items.length && !naming" class="text-xs text-base-content/70">Aucune pour l'instant.</span>
+    <EmptyState v-if="!saved.items.length && !naming" section text="Aucune pour l'instant." />
     <button
       v-if="!current && !naming"
       ref="saveButton"

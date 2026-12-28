@@ -8,6 +8,7 @@ import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { apiGet, type Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import SkeletonTable from "@shared/components/SkeletonTable.vue";
 import ViewSwitch from "@shared/components/ViewSwitch.vue";
@@ -15,6 +16,7 @@ import { isLoadError, useResource } from "@shared/composables/useResource";
 
 import LeaderboardTable from "../components/LeaderboardTable.vue";
 import StaleToast from "../components/StaleToast.vue";
+import { LABEL } from "@shared/forms";
 
 type Mode = "global" | "events";
 const MODES: { key: Mode; label: string }[] = [
@@ -118,7 +120,7 @@ const swatch = (color: number | null) =>
   <section v-else-if="mode === 'events'" aria-label="Classement par événement">
     <form class="flex flex-wrap items-end justify-center gap-3 mb-6" @submit.prevent="showEvent">
       <label class="form-control">
-        <span class="label-text" id="event-select-label">Évènement</span>
+        <span id="event-select-label" :class="LABEL">Évènement</span>
         <select
           v-model="pickedEvent"
           class="select select-bordered"
@@ -184,11 +186,8 @@ const swatch = (color: number | null) =>
       failed="Impossible de charger cet événement."
       :retry="board.load"
     />
-    <div v-else-if="events.length === 0" role="alert" class="alert alert-info">
-      <i class="ph ph-info" aria-hidden="true"></i>
-      <span>Aucun évènement spécial n'a encore été créé.</span>
-    </div>
-    <div v-else role="alert" class="alert alert-info">
+    <EmptyState v-else-if="events.length === 0" icon="ph-trophy" text="Aucun évènement spécial n'a encore été créé." />
+    <div v-else role="alert" class="alert alert-info text-sm">
       <i class="ph ph-info" aria-hidden="true"></i>
       <span>Sélectionnez un évènement pour afficher son classement.</span>
     </div>

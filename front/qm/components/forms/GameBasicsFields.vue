@@ -7,6 +7,7 @@ import SearchableSelect from "@shared/components/SearchableSelect.vue";
 import { hexColor, textColorOn } from "@shared/format";
 
 import type { GameFormValues } from "../../gameForm";
+import { LABEL } from "@shared/forms";
 
 const props = defineProps<{
   systems: Schemas["System"][];
@@ -18,7 +19,6 @@ const props = defineProps<{
 }>();
 const values = defineModel<GameFormValues>({ required: true });
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 
 const systemOptions = computed(() => props.systems.map((system) => ({ value: String(system.id), label: system.name })));
 const isEventGame = computed(() => values.value.kind.startsWith("event-"));

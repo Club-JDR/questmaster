@@ -24,6 +24,7 @@ import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import { SITE_HOME_TOUR } from "../../tours";
 import { useUnsavedGuard } from "../../unsaved";
+import { HINT, LABEL } from "@shared/forms";
 
 type Home = Schemas["SiteHome"];
 type Field = keyof Home;
@@ -35,8 +36,6 @@ interface FieldSpec {
   hint?: string;
 }
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
-const HINT = "text-xs text-base-content/70";
 const TITLE_MAX = 80;
 const TEXT_MAX = 5000;
 

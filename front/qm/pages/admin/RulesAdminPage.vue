@@ -8,6 +8,7 @@ import { computed, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
 import { apiGet, apiSend, ApiError } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import PageTour from "@shared/components/PageTour.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
@@ -230,7 +231,7 @@ async function publish(): Promise<void> {
             </td>
           </tr>
           <tr v-if="!articles.length">
-            <td colspan="4" class="text-center text-base-content/70 py-6">Aucun article.</td>
+            <td colspan="4"><EmptyState text="Aucun article." /></td>
           </tr>
         </tbody>
       </table>

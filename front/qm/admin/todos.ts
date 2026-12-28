@@ -95,6 +95,19 @@ export function dueTiming(due: string, now = new Date().toISOString()): Timing {
   return { text: `pour le ${formatDate(due, "short")}`, tone };
 }
 
+/** A task's states, each with its badge. */
+export const TODO_STATES = {
+  free: { label: "À prendre", badge: "badge-ghost" },
+  taken: { label: "Prise", badge: "badge-info" },
+  done: { label: "Terminée", badge: "badge-success" },
+} as const;
+
+/** A task's state, said by its badge: taken by nobody, taken, done. */
+export function todoState(todo: Todo): { label: string; badge: string } {
+  if (todo.status === "done") return TODO_STATES.done;
+  return todo.assignee ? TODO_STATES.taken : TODO_STATES.free;
+}
+
 /**
  * Since when an undated open task has not changed, once it is long.
  *

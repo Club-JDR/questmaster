@@ -23,6 +23,9 @@ export const MAJORITY_LABELS: Record<Decision["majority"], string> = {
   unanimity: "Unanimité",
 };
 
+/** The badge of a decision still voted on. */
+export const OPEN = { label: "En cours", badge: "badge-info" };
+
 export const OUTCOMES: Record<Outcome, { label: string; badge: string }> = {
   adopted: { label: "Actée", badge: "badge-success" },
   rejected: { label: "Rejetée", badge: "badge-error" },

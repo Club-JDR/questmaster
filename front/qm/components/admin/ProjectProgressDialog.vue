@@ -10,6 +10,7 @@ import { computed, ref, useId, watch } from "vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 
 import { INFO_MAX, NOTE_MAX, type Project } from "../../admin/projects";
+import { LABEL } from "@shared/forms";
 
 /** `inform` shares news, `hold` puts it on hold, `resume` puts it back under way. */
 export type ProgressMode = "inform" | "hold" | "resume";
@@ -58,7 +59,7 @@ const required = computed(() => props.mode !== "resume");
         « {{ project.title }} » attendait : {{ project.waiting_for }}
       </p>
       <div>
-        <label :for="`${id}-note`" class="label text-base-content font-bold">{{ words.label }}</label>
+        <label :for="`${id}-note`" :class="LABEL">{{ words.label }}</label>
         <textarea
           :id="`${id}-note`"
           v-model="note"

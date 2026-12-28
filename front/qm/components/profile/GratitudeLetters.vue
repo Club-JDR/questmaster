@@ -15,6 +15,11 @@ import { useAction } from "@shared/composables/useAction";
 import { eventColors } from "../../eventColors";
 import { type Letter, letterError } from "../../gratitude";
 import { memberPath } from "../../members";
+import UserAvatar from "@shared/components/UserAvatar.vue";
+import { LABEL, LABEL_NOTE } from "@shared/forms";
+
+/** A sender who did not sign: the silhouette, never a photo. */
+const ANONYMOUS = { name: "Anonyme", avatar: null };
 
 const props = defineProps<{
   memberId: string;
@@ -145,14 +150,12 @@ async function confirmDelete(): Promise<void> {
             <RouterLink
               v-if="letter.giver"
               :to="memberPath(letter.giver.id)"
-              class="avatar shrink-0"
+              class="shrink-0 rounded-full"
               :aria-label="`Profil de ${letter.giver.name}`"
             >
-              <div class="w-10 rounded-full"><img :src="letter.giver.avatar" alt="" /></div>
+              <UserAvatar :user="letter.giver" size="lg" />
             </RouterLink>
-            <div v-else class="avatar avatar-placeholder shrink-0" aria-hidden="true">
-              <div class="w-10 rounded-full bg-base-300"><i class="ph ph-envelope-simple text-xl"></i></div>
-            </div>
+            <UserAvatar v-else :user="ANONYMOUS" size="lg" />
             <div class="flex-1 min-w-0 space-y-1">
               <p class="text-sm flex flex-wrap items-center gap-x-2 gap-y-1">
                 <RouterLink v-if="letter.giver" :to="memberPath(letter.giver.id)" class="link link-hover font-bold">{{
@@ -204,11 +207,11 @@ async function confirmDelete(): Promise<void> {
           La lettre est envoyée aux admins, avec le nom de son auteur·ice, et ne vous est plus affichée.
         </p>
         <label class="form-control w-full">
-          <span class="label-text mb-1">Pourquoi ? <span class="text-base-content/70">(facultatif)</span></span>
+          <span :class="LABEL">Pourquoi ? <span :class="LABEL_NOTE">(facultatif)</span></span>
           <textarea v-model="reason" class="textarea textarea-bordered w-full" rows="3" maxlength="1000"></textarea>
         </label>
         <div class="modal-action">
-          <button type="button" class="btn" @click="reportOpen = false">Annuler</button>
+          <button type="button" class="btn btn-ghost" @click="reportOpen = false">Annuler</button>
           <button type="submit" class="btn btn-error" :disabled="busy">Signaler</button>
         </div>
       </form>
@@ -219,7 +222,7 @@ async function confirmDelete(): Promise<void> {
         La lettre de {{ deleting && writer(deleting) }} sera supprimée. Cette action est définitive.
       </p>
       <div class="modal-action">
-        <button type="button" class="btn" @click="deleteOpen = false">Annuler</button>
+        <button type="button" class="btn btn-ghost" @click="deleteOpen = false">Annuler</button>
         <button type="button" class="btn btn-error" :disabled="busy" @click="confirmDelete">Supprimer</button>
       </div>
     </ModalDialog>

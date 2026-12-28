@@ -20,8 +20,8 @@ import AdminFormFooter from "../../components/admin/AdminFormFooter.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminSectionLink from "../../components/admin/AdminSectionLink.vue";
 import ViewAsButton from "../../components/admin/ViewAsButton.vue";
+import { LABEL } from "@shared/forms";
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const LIST = "/admin/users/";
 
 const { session } = useSession();

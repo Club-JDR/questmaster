@@ -237,7 +237,7 @@ describe("SystemFormPage", () => {
 
     expect(apiSend).toHaveBeenCalledWith("post", "/systems/", {}, expect.objectContaining({ name: "Cthulhu" }));
     expect(router.currentRoute.value.path).toBe("/admin/systems/new");
-    expect(wrapper.get("[aria-live=polite]").text()).toContain("Ce nom de système existe déjà.");
+    expect(wrapper.get("[role=alert]").text()).toContain("Ce nom de système existe déjà.");
   });
 
   it("fills a system from the task asking for it, then tells that task", async () => {
@@ -369,7 +369,7 @@ describe("badges", () => {
 
     expect(apiSend).toHaveBeenCalledWith("post", "/trophies/", {}, { name: "Conteur·euse", icon: null, unique: false });
     expect(router.currentRoute.value.path).toBe("/admin/trophies/new");
-    expect(wrapper.get("[aria-live=polite]").text()).toContain("Ce nom de badge existe déjà.");
+    expect(wrapper.get("[role=alert]").text()).toContain("Ce nom de badge existe déjà.");
   });
 });
 

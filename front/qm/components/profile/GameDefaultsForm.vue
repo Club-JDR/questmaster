@@ -15,6 +15,7 @@ import { CHARACTER_OPTIONS, XP_OPTIONS } from "../../gameForm";
 import { useUnsavedGuard } from "../../unsaved";
 import AmbienceToggles from "../forms/AmbienceToggles.vue";
 import MarkdownEditor from "../forms/MarkdownEditor.vue";
+import { LABEL } from "@shared/forms";
 
 type GameDefaults = Schemas["Preferences"]["game_defaults"];
 
@@ -33,7 +34,6 @@ interface PreferenceValues {
   complement: string;
 }
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const NONE = "(Aucune préférence)";
 const SAVED = "Annonces par défaut mises à jour.";
 const SAVE_FAILED = "Une erreur est survenue pendant l'enregistrement de vos annonces par défaut.";
@@ -247,12 +247,9 @@ async function save(): Promise<void> {
       </div>
     </div>
 
-    <div aria-live="polite">
-      <div v-if="status" class="alert text-sm" :class="status.ok ? 'alert-success' : 'alert-error'">
-        <i class="ph" :class="status.ok ? 'ph-check-circle' : 'ph-x-circle'" aria-hidden="true"></i>
-        <span>{{ status.message }}</span>
-      </div>
-    </div>
+    <p aria-live="polite" class="text-sm empty:hidden" :class="status?.ok ? 'text-success-accent' : 'text-error-accent'">
+      {{ status?.message }}
+    </p>
 
     <button type="submit" class="btn btn-primary btn-block gap-2" :disabled="busy">
       <i class="ph ph-floppy-disk" aria-hidden="true"></i> Enregistrer mes annonces par défaut

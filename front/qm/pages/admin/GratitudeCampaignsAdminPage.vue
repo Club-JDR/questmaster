@@ -7,6 +7,7 @@
 import { computed } from "vue";
 
 import { apiGet, apiSend } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import PageTour from "@shared/components/PageTour.vue";
 import { useResource } from "@shared/composables/useResource";
@@ -118,7 +119,7 @@ const STATUS_BADGES: Record<Campaign["status"], string> = {
             </td>
           </tr>
           <tr v-if="!shown.items.length">
-            <td colspan="6" class="text-center text-base-content/70 py-6">Aucune campagne.</td>
+            <td colspan="6"><EmptyState text="Aucune campagne." /></td>
           </tr>
         </tbody>
       </table>

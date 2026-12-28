@@ -12,10 +12,10 @@ import { useResource } from "@shared/composables/useResource";
 import type { ActionStatus } from "../../admin/lists";
 import { monthChoices, type SitePostFilled, TEMPLATES_PATH } from "../../admin/postTemplates";
 import AdminActionStatus from "./AdminActionStatus.vue";
+import { LABEL } from "@shared/forms";
 
 const emit = defineEmits<{ filled: [values: SitePostFilled] }>();
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const headingId = useId();
 const hintId = useId();
 
@@ -74,7 +74,7 @@ async function fill(): Promise<void> {
         </div>
         <button type="submit" class="btn" :disabled="busy || !chosen" :aria-describedby="hintId">Remplir l'article</button>
       </div>
-      <p :id="hintId" class="text-sm text-base-content/70">
+      <p :id="hintId" class="text-sm text-base-content/70 mt-1">
         Le texte, les images et le référencement du modèle remplacent ce qui est déjà saisi.
         <RouterLink :to="TEMPLATES_PATH" class="link">Gérer les modèles</RouterLink>
       </p>

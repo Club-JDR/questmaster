@@ -29,9 +29,8 @@ import AdminFormFooter from "../../components/admin/AdminFormFooter.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import MediaPicker from "../../components/admin/MediaPicker.vue";
 import MarkdownEditor from "../../components/forms/MarkdownEditor.vue";
+import { LABEL, LABEL_NOTE } from "@shared/forms";
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
-const HINT = "font-normal text-xs text-base-content/70";
 
 const route = useRoute();
 const articleId = computed(() => Number(route.query.article) || null);
@@ -91,7 +90,7 @@ const { id, row, form, busy, error, submit } = useAdminForm({
         <textarea id="excerpt" v-model="form.excerpt" rows="2" class="textarea w-full"></textarea>
       </div>
       <div class="flex flex-col gap-1">
-        <span id="body_md_label" :class="LABEL">Contenu <span :class="HINT">(Markdown ; commencez les sous-titres à ##)</span></span>
+        <span id="body_md_label" :class="LABEL">Contenu <span :class="LABEL_NOTE">(Markdown ; commencez les sous-titres à ##)</span></span>
         <MarkdownEditor v-model="form.bodyMd" label-id="body_md_label" min-height="300px" />
       </div>
       <div class="max-w-xl">
@@ -104,11 +103,11 @@ const { id, row, form, busy, error, submit } = useAdminForm({
           <input id="focus_keyphrase" v-model="form.focusKeyphrase" type="text" class="input w-full" autocomplete="off" />
         </div>
         <div class="flex flex-col gap-1">
-          <label for="seo_title" :class="LABEL">Titre SEO <span :class="HINT">(par défaut : le titre)</span></label>
+          <label for="seo_title" :class="LABEL">Titre SEO <span :class="LABEL_NOTE">(par défaut : le titre)</span></label>
           <input id="seo_title" v-model="form.seoTitle" type="text" class="input w-full" autocomplete="off" />
         </div>
         <div class="flex flex-col gap-1">
-          <label for="meta_description" :class="LABEL">Méta-description <span :class="HINT">(par défaut : le chapeau)</span></label>
+          <label for="meta_description" :class="LABEL">Méta-description <span :class="LABEL_NOTE">(par défaut : le chapeau)</span></label>
           <textarea id="meta_description" v-model="form.metaDescription" rows="3" class="textarea w-full"></textarea>
         </div>
         <div class="max-w-xl">
@@ -129,7 +128,7 @@ const { id, row, form, busy, error, submit } = useAdminForm({
           <input id="monthly" v-model="form.monthly" type="checkbox" class="checkbox checkbox-sm" aria-describedby="monthly-help" />
           Modèle des actualités du mois
         </label>
-        <p id="monthly-help" class="text-sm text-base-content/70">
+        <p id="monthly-help" class="text-sm text-base-content/70 mt-1">
           Le 1er de chaque mois, il donne un brouillon sur le mois précédent et une tâche de relecture aux admins. Un
           seul modèle à la fois : celui-ci prend la place de l'ancien.
         </p>

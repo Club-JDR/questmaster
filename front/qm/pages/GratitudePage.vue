@@ -30,6 +30,8 @@ import {
   letterFate,
 } from "../gratitude";
 import { memberPath } from "../members";
+import UserAvatar from "@shared/components/UserAvatar.vue";
+import { LABEL } from "@shared/forms";
 
 const MarkdownEditor = defineAsyncComponent(() => import("../components/forms/MarkdownEditor.vue"));
 
@@ -233,11 +235,11 @@ const STATUS_BADGES: Record<Letter["status"], string> = {
             Encore {{ plural(campaign.remaining, "lettre") }} possible{{ campaign.remaining > 1 ? "s" : "" }}.
           </p>
           <div>
-            <span class="label-text font-bold mb-1 block" aria-hidden="true">Pour qui ?</span>
+            <span :class="LABEL" aria-hidden="true">Pour qui ?</span>
             <UserTypeahead ref="typeahead" input-id="letter-receiver" label="Pour qui ?" placeholder="Nom du membre" />
           </div>
           <div class="form-control w-full">
-            <span id="letter-label" class="label-text font-bold mb-1">Votre lettre</span>
+            <span id="letter-label" :class="LABEL">Votre lettre</span>
             <MarkdownEditor
               v-model="message"
               label-id="letter-label"
@@ -275,7 +277,7 @@ const STATUS_BADGES: Record<Letter["status"], string> = {
       <div class="card-body p-5 sm:p-8">
         <h2 id="mine-title" class="card-title text-xl font-black">
           <i class="ph ph-envelope-simple text-primary" aria-hidden="true"></i> Mes lettres
-          <span class="badge badge-ghost">{{ campaign.my_letters.length }}</span>
+          <span class="badge badge-sm badge-secondary">{{ campaign.my_letters.length }}</span>
         </h2>
         <p v-if="!campaign.my_letters.length" class="text-base-content/70">Vous n'avez pas encore écrit de lettre.</p>
         <p v-if="listFailure" role="alert" class="text-sm text-error-accent">{{ listFailure }}</p>
@@ -285,8 +287,8 @@ const STATUS_BADGES: Record<Letter["status"], string> = {
             :key="letter.id"
             class="rounded-box bg-base-200 p-3 sm:p-4 flex gap-3 items-start"
           >
-            <RouterLink :to="memberPath(letter.receiver.id)" class="avatar shrink-0" :aria-label="`Profil de ${letter.receiver.name}`">
-              <div class="w-10 rounded-full"><img :src="letter.receiver.avatar" alt="" /></div>
+            <RouterLink :to="memberPath(letter.receiver.id)" class="shrink-0 rounded-full" :aria-label="`Profil de ${letter.receiver.name}`">
+              <UserAvatar :user="letter.receiver" size="lg" />
             </RouterLink>
             <div class="flex-1 min-w-0 space-y-1">
               <p class="text-sm flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -331,7 +333,7 @@ const STATUS_BADGES: Record<Letter["status"], string> = {
     <ModalDialog v-model:open="editOpen" :title="`Lettre pour ${editing?.receiver.name ?? ''}`" icon="ph-pencil-simple">
       <form class="py-3 space-y-4" @submit.prevent="saveEdit">
         <div class="form-control w-full">
-          <span id="edit-letter-label" class="label-text font-bold mb-1">Votre lettre</span>
+          <span id="edit-letter-label" :class="LABEL">Votre lettre</span>
           <MarkdownEditor
             v-if="editOpen"
             v-model="editMessage"
@@ -351,7 +353,7 @@ const STATUS_BADGES: Record<Letter["status"], string> = {
         </label>
         <p v-if="editFailure" role="alert" class="text-sm text-error-accent">{{ editFailure }}</p>
         <div class="modal-action">
-          <button type="button" class="btn" @click="editOpen = false">Annuler</button>
+          <button type="button" class="btn btn-ghost" @click="editOpen = false">Annuler</button>
           <button type="submit" class="btn btn-primary" :disabled="busy">Enregistrer</button>
         </div>
       </form>
@@ -362,7 +364,7 @@ const STATUS_BADGES: Record<Letter["status"], string> = {
         La lettre pour {{ withdrawing?.receiver.name }} sera retirée : elle ne sera pas distribuée.
       </p>
       <div class="modal-action">
-        <button type="button" class="btn" @click="withdrawOpen = false">Annuler</button>
+        <button type="button" class="btn btn-ghost" @click="withdrawOpen = false">Annuler</button>
         <button type="button" class="btn btn-error" :disabled="busy" @click="confirmWithdraw">Retirer</button>
       </div>
     </ModalDialog>

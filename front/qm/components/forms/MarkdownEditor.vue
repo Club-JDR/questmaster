@@ -149,7 +149,7 @@ defineExpose({ focus });
 <template>
   <div>
     <textarea ref="textarea" class="textarea textarea-bordered w-full" :aria-labelledby="labelId"></textarea>
-    <p v-if="invalid" :id="errorId" class="text-xs text-error-accent flex items-center gap-1 mt-1" role="alert">
+    <p v-if="invalid" :id="errorId" class="text-sm text-error-accent flex items-center gap-1 mt-1" role="alert">
       <i class="ph ph-warning" aria-hidden="true"></i> Ce champ est requis.
     </p>
   </div>

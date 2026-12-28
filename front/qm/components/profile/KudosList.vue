@@ -9,12 +9,15 @@ import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 import { useAction } from "@shared/composables/useAction";
 import { formatDate } from "@shared/format";
 
 import { type KudosSort, kudosError, memberPath } from "../../members";
 import KudosDialog from "./KudosDialog.vue";
+import UserAvatar from "@shared/components/UserAvatar.vue";
+import { LABEL, LABEL_NOTE } from "@shared/forms";
 
 /** These lists hold kudos only (the letters are listed apart): their giver is always known. */
 type Kudos = Schemas["Kudos"] & { giver: Schemas["PublicUser"] };
@@ -166,7 +169,7 @@ const empty = computed(() => {
     <p v-if="loadFailed" role="alert" class="text-sm text-error-accent mt-2">
       Impossible de charger les remerciements. Réessayez.
     </p>
-    <p v-else-if="!items.length && !loading" class="text-center text-base-content/70 py-6">{{ empty }}</p>
+    <EmptyState v-else-if="!items.length && !loading" icon="ph-hand-heart" :text="empty" />
 
     <div v-for="group in groups" :key="group.key" class="mt-3">
       <h3 v-if="group.title" class="font-bold mb-2">
@@ -179,8 +182,8 @@ const empty = computed(() => {
           :key="kudos.id"
           class="rounded-box bg-base-200 p-3 sm:p-4 flex gap-3 items-start"
         >
-          <RouterLink :to="memberPath(other(kudos).id)" class="avatar shrink-0" :aria-label="`Profil de ${other(kudos).name}`">
-            <div class="w-10 rounded-full"><img :src="other(kudos).avatar" alt="" /></div>
+          <RouterLink :to="memberPath(other(kudos).id)" class="shrink-0 rounded-full" :aria-label="`Profil de ${other(kudos).name}`">
+            <UserAvatar :user="other(kudos)" size="lg" />
           </RouterLink>
           <div class="flex-1 min-w-0 space-y-1">
             <p class="text-sm">
@@ -275,11 +278,11 @@ const empty = computed(() => {
           Le message de {{ reporting?.giver.name }} est envoyé aux admins et ne vous est plus affiché.
         </p>
         <label class="form-control w-full">
-          <span class="label-text mb-1">Pourquoi ? <span class="text-base-content/70">(facultatif)</span></span>
+          <span :class="LABEL">Pourquoi ? <span :class="LABEL_NOTE">(facultatif)</span></span>
           <textarea v-model="reason" class="textarea textarea-bordered w-full" rows="3" maxlength="1000"></textarea>
         </label>
         <div class="modal-action">
-          <button type="button" class="btn" @click="reportOpen = false">Annuler</button>
+          <button type="button" class="btn btn-ghost" @click="reportOpen = false">Annuler</button>
           <button type="submit" class="btn btn-error" :disabled="busy">Signaler</button>
         </div>
       </form>
@@ -300,7 +303,7 @@ const empty = computed(() => {
         </template>
       </p>
       <div class="modal-action">
-        <button type="button" class="btn" @click="deleteOpen = false">Annuler</button>
+        <button type="button" class="btn btn-ghost" @click="deleteOpen = false">Annuler</button>
         <button type="button" class="btn btn-error" :disabled="busy" @click="confirmDelete">
           {{ mode === "sent" ? "Retirer" : "Supprimer" }}
         </button>

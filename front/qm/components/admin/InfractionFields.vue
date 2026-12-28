@@ -19,6 +19,7 @@ import {
   type RuleChoices,
   type SanctionPlan,
 } from "../../admin/infractions";
+import { LABEL } from "@shared/forms";
 
 const props = withDefaults(
   defineProps<{
@@ -83,7 +84,6 @@ watch(
   { immediate: true },
 );
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const OPTIONAL = "font-normal text-xs text-base-content/70";
 </script>
 
@@ -102,10 +102,10 @@ const OPTIONAL = "font-normal text-xs text-base-content/70";
         <option v-for="article in group.articles" :key="article.id" :value="article.id">{{ article.name }}</option>
       </optgroup>
     </select>
-    <p v-if="failed" id="rule_article_hint" class="text-xs text-base-content/70">
+    <p v-if="failed" id="rule_article_hint" class="text-sm text-base-content/70 mt-1">
       Le règlement n'a pas pu être chargé : rechargez la page pour choisir un article.
     </p>
-    <p v-else-if="legacy" id="rule_article_hint" class="text-xs text-base-content/70">
+    <p v-else-if="legacy" id="rule_article_hint" class="text-sm text-base-content/70 mt-1">
       Saisi à l'époque : « {{ legacy }} ». Choisir un article remplace ce texte.
     </p>
   </div>

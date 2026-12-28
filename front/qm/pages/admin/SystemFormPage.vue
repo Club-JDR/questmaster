@@ -15,9 +15,8 @@ import { useAdminForm } from "../../admin/forms";
 import AdminFormFooter from "../../components/admin/AdminFormFooter.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import MediaPicker from "../../components/admin/MediaPicker.vue";
+import { LABEL, LABEL_NOTE } from "@shared/forms";
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
-const HINT = "font-normal text-xs text-base-content/70";
 const todoId = Number(useRoute().query.tache) || null;
 const LIST = todoId ? `/admin/todo/?tache=${todoId}` : "/admin/systems/";
 
@@ -127,7 +126,7 @@ const { id, row, form, busy, error, submit } = useAdminForm({
         </label>
       </fieldset>
       <div v-if="form.picture === null" class="flex flex-col gap-1">
-        <label for="icon" :class="LABEL">Icône <span :class="HINT">(chemin ou URL, optionnel)</span></label>
+        <label for="icon" :class="LABEL">Icône <span :class="LABEL_NOTE">(chemin ou URL, optionnel)</span></label>
         <input id="icon" v-model="form.icon" type="text" class="input input-bordered w-full" />
       </div>
       <MediaPicker
@@ -140,7 +139,7 @@ const { id, row, form, busy, error, submit } = useAdminForm({
       <div class="flex flex-col gap-1">
         <label for="description" :class="LABEL"
           >Description
-          <span :class="HINT">(Markdown, optionnel — affichée sur la page publique du système)</span></label
+          <span :class="LABEL_NOTE">(Markdown, optionnel — affichée sur la page publique du système)</span></label
         >
         <textarea
           id="description"
@@ -151,7 +150,7 @@ const { id, row, form, busy, error, submit } = useAdminForm({
       </div>
       <div class="flex flex-col gap-1">
         <label for="reference_url" :class="LABEL"
-          >Lien de référence <span :class="HINT">(legrog.org, site officiel…, optionnel)</span></label
+          >Lien de référence <span :class="LABEL_NOTE">(legrog.org, site officiel…, optionnel)</span></label
         >
         <input
           id="reference_url"

@@ -11,6 +11,7 @@
  */
 import { computed, ref, useId, watch } from "vue";
 
+import EmptyState from "@shared/components/EmptyState.vue";
 import { formatDate } from "@shared/format";
 
 import {
@@ -30,6 +31,7 @@ import {
   type ProjectValidation,
 } from "../../admin/projects";
 import { votesWords } from "../../admin/decisions";
+import { LABEL } from "@shared/forms";
 
 const props = defineProps<{ project: Project; me: string; busy: boolean; headingId: string }>();
 const emit = defineEmits<{
@@ -104,7 +106,7 @@ function submit(): void {
       </ul>
       <form v-if="!closed" class="space-y-2" @submit.prevent="submit">
         <fieldset>
-          <legend class="font-bold mb-1">{{ mine ? "Votre réponse (modifiable)" : "Votre réponse" }}</legend>
+          <legend :class="LABEL">{{ mine ? "Votre réponse (modifiable)" : "Votre réponse" }}</legend>
           <div class="flex gap-4 flex-wrap">
             <label v-for="(label, value) in ANSWERS" :key="value" class="flex items-center gap-2 cursor-pointer">
               <input v-model="choice" type="radio" class="radio radio-sm" :name="`${id}-choice`" :value="value" required />
@@ -113,7 +115,7 @@ function submit(): void {
           </div>
         </fieldset>
         <div>
-          <label :for="`${id}-comment`" class="label text-base-content">
+          <label :for="`${id}-comment`" :class="LABEL">
             {{ objecting ? "Raison de l'objection (obligatoire)" : "Commentaire (facultatif)" }}
           </label>
           <textarea
@@ -147,7 +149,7 @@ function submit(): void {
         </div>
       </form>
     </div>
-    <p v-else-if="!closed" class="text-sm text-base-content/70">Aucune demande en cours.</p>
+    <EmptyState v-else-if="!closed" section text="Aucune demande en cours." />
     <details v-if="past.length" class="text-sm">
       <summary class="cursor-pointer">Demandes passées ({{ past.length }})</summary>
       <ol class="mt-2 space-y-2">

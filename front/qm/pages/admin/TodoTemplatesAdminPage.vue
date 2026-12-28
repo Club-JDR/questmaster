@@ -6,6 +6,7 @@
 import { computed } from "vue";
 
 import { apiGet, apiSend } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useResource } from "@shared/composables/useResource";
 
@@ -89,7 +90,7 @@ const deletion = useDeletion(
           </td>
         </tr>
         <tr v-if="!items.length">
-          <td colspan="5" class="text-center text-base-content/70 py-6">Aucun modèle.</td>
+          <td colspan="5"><EmptyState text="Aucun modèle." /></td>
         </tr>
       </tbody>
     </table>

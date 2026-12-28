@@ -8,6 +8,7 @@
  */
 import { computed } from "vue";
 
+import EmptyState from "@shared/components/EmptyState.vue";
 import PageTour from "@shared/components/PageTour.vue";
 
 import { refreshWaiting, visibleWaiting, WAITING_ITEMS, waiting } from "../../admin/waiting";
@@ -31,7 +32,8 @@ const nothingToDo = computed(() => items.value.every((item) => item.info || item
       <span class="sr-only">Chargement…</span>
       <div v-for="index in 3" :key="index" class="skeleton h-24"></div>
     </div>
-    <div v-else-if="waiting.status === 'failed'" role="alert" class="alert">
+    <div v-else-if="waiting.status === 'failed'" role="alert" class="alert alert-warning text-sm">
+      <i class="ph ph-wifi-slash" aria-hidden="true"></i>
       <span>Impossible de savoir ce qui vous attend pour l'instant.</span>
       <button type="button" class="btn btn-sm" @click="refreshWaiting()">Réessayer</button>
     </div>
@@ -39,7 +41,7 @@ const nothingToDo = computed(() => items.value.every((item) => item.info || item
       Rien à suivre ici pour votre compte : vos sections sont dans le menu.
     </p>
     <template v-else>
-      <p v-if="nothingToDo" class="text-base-content/70 mb-3">Rien ne vous attend pour l'instant.</p>
+      <EmptyState v-if="nothingToDo" section class="mb-3" text="Rien ne vous attend pour l'instant." />
       <ul class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
         <li v-for="item in items" :key="item.key">
           <RouterLink

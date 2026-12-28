@@ -20,6 +20,7 @@ import {
 import { memberPath } from "../../members";
 import RosterTools from "./RosterTools.vue";
 import SystemStatsTip from "./SystemStatsTip.vue";
+import UserAvatar from "@shared/components/UserAvatar.vue";
 
 const props = defineProps<{
   game: GamePage;
@@ -155,14 +156,14 @@ async function confirm(): Promise<void> {
             class="player-avatar-wrapper flex flex-col items-center"
           >
             <div class="relative">
-              <div class="tooltip">
-                <RouterLink :to="memberPath(player.id)" class="avatar" :aria-label="`Profil de ${player.name}`">
-                  <div
-                    class="w-10 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2"
+              <div class="tooltip flex">
+                <RouterLink :to="memberPath(player.id)" class="inline-flex rounded-full" :aria-label="`Profil de ${player.name}`">
+                  <UserAvatar
+                    :user="player"
+                    size="lg"
+                    ring="primary"
                     :class="{ 'opacity-40 grayscale': marks.includes(player.id) }"
-                  >
-                    <img :src="player.avatar" alt="" />
-                  </div>
+                  />
                 </RouterLink>
                 <SystemStatsTip
                   :system-name="game.system.name"
@@ -194,21 +195,21 @@ async function confirm(): Promise<void> {
               </button>
             </div>
             <div
-              class="text-[0.6rem] mt-0.5 truncate w-full text-center leading-tight"
+              class="text-[0.6rem] mt-2 truncate w-full text-center leading-tight"
               :class="{ 'line-through': marks.includes(player.id) }"
             >
               {{ player.name }}
             </div>
           </li>
           <li v-for="slot in free" :key="`free-${slot}`" class="flex flex-col items-center">
-            <i class="ph ph-user stat-icon text-[1.3rem]" aria-hidden="true"></i>
-            <div class="text-[0.6rem] mt-0.5 leading-tight text-base-content/70">Libre</div>
+            <UserAvatar :user="null" size="lg" ring="primary" />
+            <div class="text-[0.6rem] mt-2 leading-tight text-base-content/70">Libre</div>
           </li>
           <li v-if="canEdit" class="flex flex-col items-center">
             <button
               ref="addButton"
               type="button"
-              class="btn btn-sm btn-circle btn-primary"
+              class="btn btn-circle btn-primary size-10 min-h-0 ring-2 ring-primary ring-offset-2 ring-offset-base-100"
               aria-label="Ajouter un·e joueur·euse"
               aria-controls="roster-add"
               :aria-expanded="adding"
@@ -217,7 +218,7 @@ async function confirm(): Promise<void> {
             >
               <i class="ph ph-plus" aria-hidden="true"></i>
             </button>
-            <div class="text-[0.6rem] mt-0.5 leading-tight" aria-hidden="true">Ajouter</div>
+            <div class="text-[0.6rem] mt-2 leading-tight" aria-hidden="true">Ajouter</div>
           </li>
         </ul>
 
@@ -233,7 +234,7 @@ async function confirm(): Promise<void> {
           @cancel="cancel"
         />
 
-        <div v-if="extra > 0 && canManage" role="alert" class="alert alert-warning mt-3 py-2 text-sm">
+        <div v-if="extra > 0 && canManage" role="alert" class="alert alert-warning mt-3 text-sm">
           <i class="ph ph-warning" aria-hidden="true"></i>
           <span>{{ extra }} joueur·euse{{ extra > 1 ? "s" : "" }} en trop</span>
         </div>
@@ -265,15 +266,13 @@ async function confirm(): Promise<void> {
             >
               <RouterLink
                 :to="memberPath(viewer.id)"
-                class="avatar indicator"
+                class="indicator rounded-full"
                 :aria-label="`Profil de ${viewer.name}`"
               >
                 <span class="indicator-item indicator-bottom badge badge-secondary badge-xs p-1">
                   <i class="ph ph-eye text-[0.6rem]" aria-hidden="true"></i>
                 </span>
-                <div class="w-8 rounded-full ring ring-secondary ring-offset-base-100 ring-offset-2">
-                  <img :src="viewer.avatar" alt="" />
-                </div>
+                <UserAvatar :user="viewer" ring="secondary" />
               </RouterLink>
             </li>
           </ul>

@@ -10,6 +10,7 @@ import { computed, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 
 import { apiGet, apiSend } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import PageTour from "@shared/components/PageTour.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
@@ -216,7 +217,7 @@ const STATUS_BADGES: Record<LetterStatus, string> = {
           </div>
         </div>
       </li>
-      <li v-if="!letters.data.value.items.length" class="text-center text-base-content/70 py-6">Aucune lettre.</li>
+      <li v-if="!letters.data.value.items.length"><EmptyState icon="ph-envelope-simple" text="Aucune lettre." /></li>
     </ul>
     <AdminPager :page="page" :pages="pages" :total="letters.data.value?.total ?? 0" label="Pages des lettres" />
   </template>
@@ -229,7 +230,7 @@ const STATUS_BADGES: Record<LetterStatus, string> = {
       </template>
     </p>
     <div class="modal-action">
-      <button type="button" class="btn" @click="deliverOpen = false">Annuler</button>
+      <button type="button" class="btn btn-ghost" @click="deliverOpen = false">Annuler</button>
       <button type="button" class="btn btn-primary" :disabled="busy" @click="deliver">Distribuer</button>
     </div>
   </ModalDialog>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** The game's activity log, newest first (its GM and the admins only). */
 import type { GetResponse } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import type { LoadState } from "@shared/composables/useResource";
 import { formatShortDateTime } from "@shared/format";
@@ -67,10 +68,7 @@ function action(event: GameEvent) {
           </li>
         </ul>
       </div>
-      <div v-else class="text-center py-10">
-        <i class="ph ph-notebook text-2xl stat-icon" aria-hidden="true"></i>
-        <p class="mt-2 text-base-content/70">Aucune activité enregistrée</p>
-      </div>
+      <EmptyState v-else icon="ph-notebook" text="Aucune activité enregistrée." />
     </div>
   </section>
 </template>

@@ -25,6 +25,7 @@ import {
   STATUSES,
   TITLE_MAX,
 } from "../../admin/projects";
+import { LABEL } from "@shared/forms";
 
 const props = defineProps<{
   project: Project | null;
@@ -94,32 +95,32 @@ function submit(): void {
   >
     <form class="space-y-3 pt-3" @submit.prevent="submit">
       <div>
-        <label :for="`${id}-title`" class="label text-base-content font-bold">Titre</label>
+        <label :for="`${id}-title`" :class="LABEL">Titre</label>
         <input :id="`${id}-title`" v-model="title" class="input w-full" required pattern=".*\S.*" :maxlength="TITLE_MAX" />
       </div>
       <div class="grid gap-3 sm:grid-cols-2">
         <div>
-          <label :for="`${id}-kind`" class="label text-base-content font-bold">Type</label>
+          <label :for="`${id}-kind`" :class="LABEL">Type</label>
           <select :id="`${id}-kind`" v-model="kindId" class="select w-full" required>
             <option v-for="kind in kinds" :key="kind.id" :value="kind.id">{{ kind.name }}</option>
           </select>
         </div>
         <div v-if="project && !onHold">
-          <label :for="`${id}-status`" class="label text-base-content font-bold">Statut</label>
+          <label :for="`${id}-status`" :class="LABEL">Statut</label>
           <select :id="`${id}-status`" v-model="status" class="select w-full" :aria-describedby="`${id}-status-hint`">
             <option v-for="key in OPEN_STATUSES" :key="key" :value="key">{{ STATUSES[key] }}</option>
           </select>
           <p :id="`${id}-status-hint`" class="text-sm text-base-content/70 mt-1">Repris en étiquette du post.</p>
         </div>
         <div>
-          <label :for="`${id}-lead`" class="label text-base-content font-bold">Porté par</label>
+          <label :for="`${id}-lead`" :class="LABEL">Porté par</label>
           <select :id="`${id}-lead`" v-model="leadId" class="select w-full">
             <option value="">Personne pour l'instant</option>
             <option v-for="admin in admins" :key="admin.id" :value="admin.id">{{ admin.name }}</option>
           </select>
         </div>
         <div>
-          <label :for="`${id}-due`" class="label text-base-content font-bold">Échéance (facultatif)</label>
+          <label :for="`${id}-due`" :class="LABEL">Échéance (facultatif)</label>
           <input
             :id="`${id}-due`"
             v-model="due"
@@ -137,7 +138,7 @@ function submit(): void {
           </p>
         </div>
         <div>
-          <label :for="`${id}-idle`" class="label text-base-content font-bold">En sommeil après</label>
+          <label :for="`${id}-idle`" :class="LABEL">En sommeil après</label>
           <input
             :id="`${id}-idle`"
             v-model.number="idleDays"
@@ -155,11 +156,11 @@ function submit(): void {
       </div>
       <template v-if="!project">
         <div>
-          <label :for="`${id}-opening`" class="label text-base-content font-bold">Premier message du post (facultatif)</label>
+          <label :for="`${id}-opening`" :class="LABEL">Premier message du post (facultatif)</label>
           <textarea :id="`${id}-opening`" v-model="opening" class="textarea w-full" rows="4" :maxlength="OPENING_MAX"></textarea>
         </div>
         <div>
-          <label :for="`${id}-post`" class="label text-base-content font-bold">Post existant du forum (facultatif)</label>
+          <label :for="`${id}-post`" :class="LABEL">Post existant du forum (facultatif)</label>
           <input
             :id="`${id}-post`"
             v-model="post"

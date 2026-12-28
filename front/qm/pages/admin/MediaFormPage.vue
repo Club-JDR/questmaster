@@ -21,8 +21,8 @@ import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import { flashOnNextPage } from "../../flash";
 import { useUnsavedGuard } from "../../unsaved";
+import { LABEL } from "@shared/forms";
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const LIST = "/admin/media/";
 
 const route = useRoute();

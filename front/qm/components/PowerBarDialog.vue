@@ -12,6 +12,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { apiGet, type Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 import { loginUrl, logout, useSession } from "@shared/composables/useSession";
 import { frontConfig } from "@shared/config";
@@ -228,7 +229,7 @@ function onKeydown(event: KeyboardEvent): void {
           </ul>
         </li>
       </ul>
-      <p v-if="!items.length" class="p-4 text-center text-base-content/70">Rien trouvé.</p>
+      <EmptyState v-if="!items.length" icon="ph-magnifying-glass" text="Rien trouvé." />
       <p role="status" class="sr-only">{{ items.length }} résultat{{ items.length > 1 ? "s" : "" }}</p>
       <p class="text-xs text-base-content/70 mt-2 pt-2 border-t border-base-300 max-sm:hidden" aria-hidden="true">
         ↑ ↓ choisir · Entrée ouvrir · Tab compléter un filtre · Échap fermer

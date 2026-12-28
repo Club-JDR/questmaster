@@ -20,6 +20,7 @@ import { BASES, C_BLUE, C_GREEN, RYTHME_CAPTIONS, type Basis } from "../stats/ch
 import RankedList from "../stats/RankedList.vue";
 import StatsDonut from "../stats/StatsDonut.vue";
 import StatsRythme from "../stats/StatsRythme.vue";
+import UserAvatar from "@shared/components/UserAvatar.vue";
 
 const props = withDefaults(
   defineProps<{
@@ -207,9 +208,7 @@ function showPeople(which: "gms" | "players"): void {
     >
       <ul class="py-3 space-y-2 max-h-80 overflow-y-auto">
         <li v-for="person in dialog.rows" :key="person.id" class="flex items-center gap-3">
-          <div class="avatar">
-            <div class="w-8 rounded-full"><img :src="person.avatar" alt="" /></div>
-          </div>
+          <UserAvatar :user="person" />
           <RouterLink :to="memberPath(person.id)" class="flex-1 truncate link link-hover">{{
             person.name
           }}</RouterLink>
@@ -219,7 +218,7 @@ function showPeople(which: "gms" | "players"): void {
         </li>
       </ul>
       <div class="modal-action">
-        <button type="button" class="btn" @click="dialogOpen = false">Fermer</button>
+        <button type="button" class="btn btn-ghost" @click="dialogOpen = false">Fermer</button>
       </div>
     </ModalDialog>
   </section>

@@ -442,13 +442,19 @@ body {
   }
 }
 
-/* ── Buttons' icons ───────────────────────────────────────────────────────────
+/* ── Buttons' and banners' icons ───────────────────────────────────────────────────────────
    One size for every icon in a button, a size above its text (Phosphor draws
    small): 17.5 px in a `btn-sm`, as the icon-only actions of the cards always
    were. No icon in a button sets a size of its own (front/shared/buttonIcons.test.ts);
    rules and samples in the charte (/admin/charte/#composants). */
 @layer components {
   .btn :is(.ph, .ph-fill, .ph-bold, .ph-duotone) {
+    font-size: 1.25em;
+    line-height: 1;
+  }
+
+  /* A banner's leading icon: the same step above its 14 px text. */
+  .alert > :is(.ph, .ph-fill, .ph-bold, .ph-duotone) {
     font-size: 1.25em;
     line-height: 1;
   }
@@ -592,6 +598,28 @@ body {
 @layer utilities {
   .menu-title {
     color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+  }
+}
+
+/* ── A menu's chosen item: Lavande ───────────────────────────────────────────
+   DaisyUI fills `.menu-active` with the dark neutral, a black block where the
+   primary counter (AdminBadge) is lost. Light theme: Lavande with Nuit text
+   (≈7:1). Dark themes: the surface tinted with a quarter of Lavande, the
+   theme's text on it (≈7:1), where full Lavande glared and the Or counter
+   (dark primary) stands out. The admin sidebar, the profile's sections, a
+   dropdown's highlighted option. Charte, « Éléments partagés ». In the
+   utilities layer, as the menu titles above, to win over daisyUI's rule. */
+@layer utilities {
+  .menu .menu-active,
+  .menu .menu-active:hover {
+    background-color: color-mix(in oklab, var(--cj-lavande) 24%, var(--color-base-100));
+    color: var(--color-base-content);
+  }
+
+  [data-theme="light"] .menu .menu-active,
+  [data-theme="light"] .menu .menu-active:hover {
+    background-color: var(--cj-lavande);
+    color: var(--cj-nuit);
   }
 }
 

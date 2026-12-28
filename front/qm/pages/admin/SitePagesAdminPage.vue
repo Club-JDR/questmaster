@@ -8,6 +8,7 @@
 import { computed, ref, watch } from "vue";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import PageTour from "@shared/components/PageTour.vue";
 import { useResource } from "@shared/composables/useResource";
@@ -136,7 +137,7 @@ function updated(row: SitePage): string {
             </td>
           </tr>
           <tr v-if="!pages.data.value.items.length">
-            <td colspan="7" class="text-center text-base-content/70 py-6">Aucune page.</td>
+            <td colspan="7"><EmptyState text="Aucune page." /></td>
           </tr>
         </tbody>
       </table>

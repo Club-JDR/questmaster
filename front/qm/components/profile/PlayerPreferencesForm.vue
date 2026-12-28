@@ -23,6 +23,7 @@ import {
 import { useUnsavedGuard } from "../../unsaved";
 import AmbienceToggles from "../forms/AmbienceToggles.vue";
 import AvailabilityWindows from "./AvailabilityWindows.vue";
+import { LABEL } from "@shared/forms";
 
 const props = defineProps<{
   saved: PlayerPreferences;
@@ -31,7 +32,6 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ saved: [message: string]; cancel: [] }>();
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const SAVED = "Envies de jeu mises à jour.";
 const SAVE_FAILED = "Une erreur est survenue pendant l'enregistrement de vos envies de jeu.";
 
@@ -127,7 +127,7 @@ async function save(): Promise<void> {
         </li>
       </ul>
       <div class="flex flex-col gap-1 max-w-sm">
-        <label for="player_pref_system" class="text-sm text-base-content/70">Ajouter un système</label>
+        <label for="player_pref_system" :class="LABEL">Ajouter un système</label>
         <SearchableSelect
           v-model="systemToAdd"
           input-id="player_pref_system"
@@ -162,15 +162,10 @@ async function save(): Promise<void> {
       <AvailabilityWindows v-model="values.windows" />
     </fieldset>
 
-    <div aria-live="polite">
-      <div v-if="failure" class="alert alert-error text-sm">
-        <i class="ph ph-x-circle" aria-hidden="true"></i>
-        <span>{{ failure }}</span>
-      </div>
-    </div>
+    <p v-if="failure" role="alert" class="text-sm text-error-accent">{{ failure }}</p>
 
     <div class="flex flex-wrap justify-end gap-2">
-      <button type="button" class="btn" @click="emit('cancel')">Annuler</button>
+      <button type="button" class="btn btn-ghost" @click="emit('cancel')">Annuler</button>
       <button type="submit" class="btn btn-primary gap-2" :disabled="busy">
         <i class="ph ph-floppy-disk" aria-hidden="true"></i> Enregistrer mes envies de jeu
       </button>

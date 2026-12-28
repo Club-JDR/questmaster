@@ -19,9 +19,8 @@ import AdminFormFooter from "../../components/admin/AdminFormFooter.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import { HELP_ARTICLE_TOUR } from "../../tours";
 import { AUDIENCE_LABELS } from "../../help";
+import { HINT, LABEL } from "@shared/forms";
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
-const HINT = "text-sm text-base-content/70";
 const LIST = "/admin/aide/";
 
 function toForm(article: HelpArticleAdmin | null) {
@@ -121,7 +120,7 @@ const categories = computed(() => [
   <div v-if="row.state.value === 'ready'" class="card bg-base-100 max-w-2xl">
     <form class="card-body space-y-3" @submit.prevent="submit">
       <template v-if="guide">
-        <div data-tour="help-article-source" class="alert" role="note">
+        <div data-tour="help-article-source" class="alert text-sm" role="note">
           <i class="ph ph-info" aria-hidden="true"></i>
           <span v-if="form.source === 'rules'">
             Son texte vient de la dernière version publiée du règlement : il se change dans

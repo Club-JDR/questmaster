@@ -7,12 +7,14 @@
 import { computed, ref, useId, watch } from "vue";
 
 import { apiGet, apiSend, ApiError, type Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
 
 import { actionError } from "../../gameDetails";
+import { LABEL } from "@shared/forms";
 
 type Row = Schemas["AdminGameRow"];
 
@@ -111,7 +113,7 @@ function wording(failure: unknown): string {
   <ModalDialog v-model:open="open" title="Écrire dans les salons" icon="ph-megaphone" wide>
     <form class="mt-4 space-y-4" @submit.prevent="send">
       <div>
-        <label class="label" :for="`${id}-message`"><span class="label-text">Message</span></label>
+        <label :for="`${id}-message`" :class="LABEL">Message</label>
         <textarea
           :id="`${id}-message`"
           v-model="message"
@@ -121,7 +123,7 @@ function wording(failure: unknown): string {
           :maxlength="MAX_LENGTH"
           :aria-describedby="`${id}-hint`"
         ></textarea>
-        <p :id="`${id}-hint`" class="text-xs text-base-content/70 mt-1">
+        <p :id="`${id}-hint`" class="text-sm text-base-content/70 mt-1">
           Posté par le bot, avec le nom de la partie et son lien. Le·a MJ est mentionné·e.
         </p>
       </div>
@@ -137,7 +139,7 @@ function wording(failure: unknown): string {
       />
       <template v-if="found.data.value">
         <fieldset v-if="found.data.value.games.length">
-          <legend class="text-sm font-semibold">Parties ({{ picked.length }} sur {{ found.data.value.games.length }})</legend>
+          <legend :class="LABEL">Parties ({{ picked.length }} sur {{ found.data.value.games.length }})</legend>
           <div class="flex gap-2 my-1">
             <button type="button" class="btn btn-ghost btn-xs" @click="pickAll">Tout cocher</button>
             <button type="button" class="btn btn-ghost btn-xs" @click="picked = []">Tout décocher</button>
@@ -154,7 +156,7 @@ function wording(failure: unknown): string {
             </li>
           </ul>
         </fieldset>
-        <p v-else class="text-sm">Aucune partie ouverte ou complète avec un salon dans cette recherche.</p>
+        <EmptyState v-else section text="Aucune partie ouverte ou complète avec un salon dans cette recherche." />
         <p v-if="unreachable" class="text-xs text-base-content/70">
           Non listées, car brouillons, archivées ou sans salon : {{ unreachable }}.
         </p>
@@ -164,7 +166,7 @@ function wording(failure: unknown): string {
       </template>
       <p v-if="error" role="alert" class="text-sm text-error-accent">{{ error }}</p>
       <div class="modal-action">
-        <button type="button" class="btn" @click="open = false">Annuler</button>
+        <button type="button" class="btn btn-ghost" @click="open = false">Annuler</button>
         <button type="submit" class="btn btn-primary" :disabled="busy || !picked.length">
           {{ picked.length ? `Envoyer dans ${channels(picked.length)}` : "Envoyer" }}
         </button>

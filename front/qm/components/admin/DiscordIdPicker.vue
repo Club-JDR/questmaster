@@ -8,6 +8,7 @@
 import { computed, ref, watch } from "vue";
 
 import type { PickOption } from "../../admin/discordDirectory";
+import { LABEL } from "@shared/forms";
 
 const props = withDefaults(
   defineProps<{
@@ -78,7 +79,7 @@ const choice = computed({
       <option :value="OTHER">Autre (saisir un ID)…</option>
     </select>
     <div v-if="other" class="flex flex-col gap-1 mt-2">
-      <label :for="`${inputId}_raw`" class="text-xs text-base-content/70">ID Discord</label>
+      <label :for="`${inputId}_raw`" :class="LABEL">ID Discord</label>
       <input
         :id="`${inputId}_raw`"
         v-model="model"

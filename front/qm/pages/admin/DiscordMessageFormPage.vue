@@ -9,6 +9,7 @@ import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { ApiError, apiGet, apiSend } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import SkeletonField from "@shared/components/SkeletonField.vue";
 import { useAction } from "@shared/composables/useAction";
@@ -28,8 +29,8 @@ import AdminFormFooter from "../../components/admin/AdminFormFooter.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import { flashOnNextPage } from "../../flash";
 import { useUnsavedGuard } from "../../unsaved";
+import { LABEL } from "@shared/forms";
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const OPTIONAL = "font-normal text-xs text-base-content/70";
 const LIST = "/admin/discord/";
 
@@ -119,7 +120,7 @@ async function submit(): Promise<void> {
     </template>
   </LoadStatus>
   <template v-if="page.data.value">
-    <div v-if="!page.data.value.channels.length" role="alert" class="alert alert-warning mb-4">
+    <div v-if="!page.data.value.channels.length" role="alert" class="alert alert-warning mb-4 text-sm">
       <i class="ph ph-warning" aria-hidden="true"></i>
       <span>
         Aucun salon n'est configuré.
@@ -268,7 +269,7 @@ async function submit(): Promise<void> {
                 button.label
               }}</span>
             </div>
-            <div v-if="previewEmpty" class="text-base-content/70 italic">Rien à prévisualiser pour le moment.</div>
+            <EmptyState v-if="previewEmpty" section text="Rien à prévisualiser pour le moment." />
           </div>
         </div>
       </div>

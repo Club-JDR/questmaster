@@ -8,9 +8,8 @@ import { useAdminForm } from "../../admin/forms";
 import { ORIGINS, type TodoTemplate } from "../../admin/todos";
 import AdminFormFooter from "../../components/admin/AdminFormFooter.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
+import { HINT, LABEL } from "@shared/forms";
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
-const HINT = "text-sm text-base-content/70";
 const LIST = "/admin/todo/modeles/";
 /** The service's limits (`TODO_TEMPLATE_*` in config/constants.py). */
 const NAME_MAX = 80;

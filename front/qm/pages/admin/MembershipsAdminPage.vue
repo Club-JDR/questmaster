@@ -10,6 +10,7 @@ import { computed, nextTick, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { apiDownload, apiGet, apiSend, type Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 import PageTour from "@shared/components/PageTour.vue";
@@ -34,10 +35,10 @@ import {
   type OwnMembership,
 } from "../../membership";
 import { MEMBERSHIPS_TOUR } from "../../tours";
+import { LABEL } from "@shared/forms";
 
 type Status = OwnMembership["status"];
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const TIER_ERRORS: Record<string, string> = {
   season: "L'année de la saison est invalide.",
   price_cents: "Le prix doit être positif.",
@@ -320,7 +321,7 @@ function shortDate(iso: string | null): string {
               </td>
             </tr>
             <tr v-if="!tiers.data.value.length">
-              <td colspan="6" class="text-center text-base-content/70 py-6">Aucune formule.</td>
+              <td colspan="6"><EmptyState text="Aucune formule." /></td>
             </tr>
           </tbody>
         </table>
@@ -335,7 +336,7 @@ function shortDate(iso: string | null): string {
           class="textarea textarea-bordered w-full font-mono text-sm"
           aria-describedby="tier_description_help"
         ></textarea>
-        <p id="tier_description_help" class="text-xs text-base-content/70">
+        <p id="tier_description_help" class="text-sm text-base-content/70 mt-1">
           Markdown (listes, gras, liens) : la première étape de la page « Adhérer » le montre, avant le prix et
           la date de fin. Par exemple le vote à l'assemblée générale, les offres des partenaires.
         </p>
@@ -348,7 +349,7 @@ function shortDate(iso: string | null): string {
           class="textarea textarea-bordered w-full font-mono text-sm"
           aria-describedby="tier_site_text_help"
         ></textarea>
-        <p id="tier_site_text_help" class="text-xs text-base-content/70">
+        <p id="tier_site_text_help" class="text-sm text-base-content/70 mt-1">
           Markdown, affiché sous le titre tant que la saison est ouverte. <code>{saison}</code> et <code>{prix}</code>
           y sont remplacés par l'année et le prix. Vide : le texte par défaut revient.
         </p>
@@ -363,7 +364,7 @@ function shortDate(iso: string | null): string {
           placeholder="https://discord.com/channels/…"
           aria-describedby="tier_rules_url_help"
         />
-        <p id="tier_rules_url_help" class="text-xs text-base-content/70">
+        <p id="tier_rules_url_help" class="text-sm text-base-content/70 mt-1">
           Le membre coche qu'il l'accepte avant de payer. Vide : la case reste, sans lien.
         </p>
         <div class="flex justify-end gap-2">
@@ -479,7 +480,7 @@ function shortDate(iso: string | null): string {
               </td>
             </tr>
             <tr v-if="!memberships.data.value.items.length">
-              <td :colspan="manager ? 8 : 7" class="text-center text-base-content/70 py-6">Aucune adhésion.</td>
+              <td :colspan="manager ? 8 : 7"><EmptyState text="Aucune adhésion." /></td>
             </tr>
           </tbody>
         </table>

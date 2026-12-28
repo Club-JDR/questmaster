@@ -13,6 +13,8 @@ import LoadStatus from "@shared/components/LoadStatus.vue";
 import { FROST_SURFACES, loadDesignTokens, percent, ratio, type DesignTokens, type ThemeTokens } from "../../admin/brand";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import CharteComponents from "../../components/admin/CharteComponents.vue";
+import CharteElements from "../../components/admin/CharteElements.vue";
+import UserAvatar from "@shared/components/UserAvatar.vue";
 
 const state = ref<"loading" | "ready">("loading");
 const tokens = ref<DesignTokens | null>(null);
@@ -28,6 +30,7 @@ const SECTIONS = [
   ["themes", "Thèmes"],
   ["surfaces", "Surfaces givrées"],
   ["composants", "Composants"],
+  ["elements", "Éléments partagés"],
   ["contrastes", "Contrastes"],
   ["logos", "Logos"],
 ] as const;
@@ -55,14 +58,14 @@ function frostPair(theme: ThemeTokens, fg: string, surface: string) {
     </RouterLink>
   </AdminPageHeader>
   <LoadStatus :state="state" loading="Chargement de la charte…" failed="" />
-  <div v-if="state === 'ready' && !tokens" role="alert" class="alert alert-warning">
+  <div v-if="state === 'ready' && !tokens" role="alert" class="alert alert-warning text-sm">
     <i class="ph ph-warning" aria-hidden="true"></i>
     <span
       >Les jetons de la charte sont introuvables : les assets n'ont pas été construits (<code>npm run build</code>).</span
     >
   </div>
   <template v-if="tokens">
-    <div class="alert alert-info mb-6">
+    <div class="alert alert-info mb-6 text-sm">
       <i class="ph ph-info" aria-hidden="true"></i>
       <div class="text-sm space-y-1">
         <p>
@@ -245,7 +248,7 @@ function frostPair(theme: ThemeTokens, fg: string, surface: string) {
                 </div>
                 <div class="p-4 flex justify-center gap-4">
                   <div v-for="seat in 2" :key="seat" class="flex flex-col items-center">
-                    <i class="ph ph-user stat-icon text-[1.3rem]" aria-hidden="true"></i>
+                    <UserAvatar :user="null" size="lg" ring="primary" />
                     <div class="text-[0.6rem] mt-0.5 leading-tight text-base-content/70">Libre</div>
                   </div>
                 </div>
@@ -349,6 +352,8 @@ function frostPair(theme: ThemeTokens, fg: string, surface: string) {
     </section>
 
     <CharteComponents />
+
+    <CharteElements />
 
     <section id="contrastes" class="mb-10" aria-labelledby="contrastes-title">
       <h2 id="contrastes-title" class="text-xl font-bold mb-1">Contrastes</h2>

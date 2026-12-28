@@ -9,6 +9,7 @@ import { computed, ref, watch } from "vue";
 import { useRoute, useRouter, type LocationQueryRaw } from "vue-router";
 
 import { apiGet, type Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import SkeletonTable from "@shared/components/SkeletonTable.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
@@ -215,7 +216,7 @@ function showDetails(log: AppLog): void {
             <td class="font-mono text-xs">{{ log.trace_id || "—" }}</td>
           </tr>
           <tr v-if="!logs.data.value.items.length">
-            <td colspan="6" class="text-center text-base-content/70 py-6">Aucun journal.</td>
+            <td colspan="6"><EmptyState text="Aucun journal." /></td>
           </tr>
         </tbody>
       </table>

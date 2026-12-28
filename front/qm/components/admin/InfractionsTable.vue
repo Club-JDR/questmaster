@@ -4,6 +4,7 @@
  * Paris time, severity, rule, reason, moderator, and the row's actions. It
  * scrolls sideways on a phone: a focusable region, even with no link in it.
  */
+import EmptyState from "@shared/components/EmptyState.vue";
 import { toParisInput } from "@shared/format";
 
 import { citedName, SEVERITY_LABELS, severityBadge, type Infraction } from "../../admin/infractions";
@@ -80,7 +81,7 @@ function when(infraction: Infraction): string {
           </td>
         </tr>
         <tr v-if="!infractions.length">
-          <td :colspan="showUser ? 7 : 6" class="text-center text-base-content/70 py-6">Aucune infraction.</td>
+          <td :colspan="showUser ? 7 : 6"><EmptyState text="Aucune infraction." /></td>
         </tr>
       </tbody>
     </table>

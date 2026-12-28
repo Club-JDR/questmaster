@@ -62,7 +62,7 @@ defineExpose({
       >
         Retirer
       </button>
-      <button type="button" class="btn btn-sm flex-1" :disabled="busy" @click="emit('cancel')">Annuler</button>
+      <button type="button" class="btn btn-sm btn-ghost flex-1" :disabled="busy" @click="emit('cancel')">Annuler</button>
     </div>
   </div>
 
@@ -83,7 +83,7 @@ defineExpose({
       <button type="submit" class="btn btn-primary btn-sm flex-1 gap-1" :disabled="busy">
         <i class="ph ph-user-plus" aria-hidden="true"></i> Ajouter
       </button>
-      <button type="button" class="btn btn-sm flex-1" @click="adding = false">Fermer</button>
+      <button type="button" class="btn btn-sm btn-ghost flex-1" @click="adding = false">Fermer</button>
     </div>
     <p class="text-xs text-base-content/70">
       <a

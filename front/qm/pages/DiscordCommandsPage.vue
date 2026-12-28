@@ -70,7 +70,7 @@ watch(gmRoleMode, () => nextTick(() => reveal(route.hash)));
       comme depuis le site.
     </p>
 
-    <div class="alert" role="note">
+    <div class="alert text-sm" role="note">
       <i class="ph ph-info" aria-hidden="true"></i>
       <span
         >Les commandes doivent être lancées <strong>dans le salon de la partie</strong> concernée

@@ -10,6 +10,7 @@ import ModalDialog from "@shared/components/ModalDialog.vue";
 
 import { GIF_URL_MAX, REPLY_MAX, type TodoReplySetting } from "../../admin/todos";
 import TodoGif from "./TodoGif.vue";
+import { LABEL } from "@shared/forms";
 
 const props = defineProps<{ usual: TodoReplySetting | null; busy: boolean; error: string }>();
 const emit = defineEmits<{ save: [reply: Schemas["TodoReplySettingInput"]] }>();
@@ -31,7 +32,7 @@ const submit = () => emit("save", { text: text.value.trim() || null, gif_url: gi
     <form class="space-y-3 pt-3" @submit.prevent="submit">
       <p>Proposée quand vous terminez une tâche demandée par un membre sur Discord. Chaque admin règle la sienne.</p>
       <div>
-        <label :for="`${id}-gif`" class="label text-base-content font-bold">Lien de mon GIF (facultatif)</label>
+        <label :for="`${id}-gif`" :class="LABEL">Lien de mon GIF (facultatif)</label>
         <input
           :id="`${id}-gif`"
           v-model="gifUrl"
@@ -48,7 +49,7 @@ const submit = () => emit("save", { text: text.value.trim() || null, gif_url: gi
         <TodoGif v-if="gifUrl.startsWith('https://')" :url="gifUrl" />
       </div>
       <div>
-        <label :for="`${id}-text`" class="label text-base-content font-bold">Mon message (facultatif)</label>
+        <label :for="`${id}-text`" :class="LABEL">Mon message (facultatif)</label>
         <textarea :id="`${id}-text`" v-model="text" class="textarea w-full" rows="2" :maxlength="REPLY_MAX"></textarea>
       </div>
       <p v-if="!text.trim() && !gifUrl.trim()" class="text-sm text-base-content/70">Les deux vides : le bot envoie le GIF du club.</p>

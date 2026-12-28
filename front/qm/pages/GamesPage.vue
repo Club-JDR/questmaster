@@ -9,6 +9,7 @@ import { computed, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 
 import { apiGet } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import PageTour from "@shared/components/PageTour.vue";
 import { useLiveUpdates } from "@shared/composables/useLiveUpdates";
@@ -128,14 +129,14 @@ const {
       failed="Impossible de charger les annonces."
       :retry="games.load"
     />
-    <div
+    <EmptyState
       v-else-if="games.data.value && games.data.value.items.length === 0"
-      role="alert"
-      class="alert alert-warning mt-4"
-    >
-      <i class="ph ph-warning" aria-hidden="true"></i>
-      <span>Aucune annonce correspondant aux filtres sélectionnés !</span>
-    </div>
+      role="status"
+      class="mt-4"
+      icon="ph-magnifying-glass"
+      text="Aucune annonce ne correspond à cette recherche."
+      hint="Retirez un filtre pour en voir plus."
+    />
     <!-- As many shapes as a page holds by default (the "Cartes par page" setting). -->
     <GameCardGrid
       v-else

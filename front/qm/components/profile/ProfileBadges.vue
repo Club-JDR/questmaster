@@ -4,6 +4,7 @@ import { computed } from "vue";
 import { RouterLink } from "vue-router";
 
 import type { Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 
 const props = defineProps<{ badges: Schemas["UserBadge"][]; own: boolean }>();
 const total = computed(() => props.badges.reduce((sum, badge) => sum + badge.quantity, 0));
@@ -27,7 +28,7 @@ const total = computed(() => props.badges.reduce((sum, badge) => sum + badge.qua
           >
         </li>
       </ul>
-      <p v-else class="text-center text-base-content/70 py-6">Aucun badge pour l'instant.</p>
+      <EmptyState v-else icon="ph-trophy" text="Aucun badge pour l'instant." />
       <p class="text-right mt-2">
         <RouterLink to="/badges/classement/" class="link link-primary text-sm">
           Classement des badges <i class="ph ph-arrow-right" aria-hidden="true"></i>

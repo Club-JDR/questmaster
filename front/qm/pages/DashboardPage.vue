@@ -9,6 +9,7 @@ import { computed, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
 import { apiGet } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import { useAutoRefresh } from "@shared/composables/useAutoRefresh";
 import { useLiveUpdates } from "@shared/composables/useLiveUpdates";
 import { isLoadError, useResource } from "@shared/composables/useResource";
@@ -138,14 +139,12 @@ useAutoRefresh(mine.refresh, {
       failed="Impossible de charger les annonces ouvertes."
       :retry="openGames.load"
     />
-    <div
+    <EmptyState
       v-else-if="openGames.data.value && openGames.data.value.items.length === 0"
-      role="note"
-      class="alert alert-info mt-4"
-    >
-      <i class="ph ph-info" aria-hidden="true"></i>
-      <span>Aucune annonce ouverte pour le moment.</span>
-    </div>
+      class="mt-4"
+      icon="ph-dice-five"
+      text="Aucune annonce ouverte pour le moment."
+    />
     <section v-else aria-labelledby="open-heading" data-tour="dashboard-open-games">
       <h2
         id="open-heading"

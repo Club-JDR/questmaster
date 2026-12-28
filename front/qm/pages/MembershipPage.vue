@@ -41,7 +41,8 @@ const failedReturn = computed(() => route.query.erreur === "1");
     <div v-if="overview.data.value" class="card bg-base-100">
       <div class="card-body space-y-3">
         <div v-if="failedReturn && !active" role="alert" class="alert alert-warning text-sm">
-          Le paiement n'a pas abouti. Vous pouvez réessayer.
+          <i class="ph ph-warning" aria-hidden="true"></i>
+          <span>Le paiement n'a pas abouti. Vous pouvez réessayer.</span>
         </div>
 
         <template v-if="active">
@@ -53,7 +54,8 @@ const failedReturn = computed(() => route.query.erreur === "1");
 
         <template v-else-if="overview.data.value.reasons.length">
           <p v-for="reason in overview.data.value.reasons" :key="reason" class="alert alert-info text-sm">
-            {{ REASON_TEXT[reason] }}
+            <i class="ph ph-info" aria-hidden="true"></i>
+            <span>{{ REASON_TEXT[reason] }}</span>
           </p>
         </template>
 

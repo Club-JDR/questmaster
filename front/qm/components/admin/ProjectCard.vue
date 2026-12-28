@@ -32,6 +32,8 @@ import {
 import ProjectTasksSection from "./ProjectTasksSection.vue";
 import ProjectTimeline from "./ProjectTimeline.vue";
 import ProjectValidationSection from "./ProjectValidationSection.vue";
+import DetailsToggle from "@shared/components/DetailsToggle.vue";
+import UserAvatar from "@shared/components/UserAvatar.vue";
 
 const props = defineProps<{ project: Project; me: string; busy: boolean }>();
 const emit = defineEmits<{
@@ -65,6 +67,7 @@ const idle = computed(() => idleText(props.project));
 const today = parisToday();
 const frame = computed(() => frameOf(props.project));
 
+const unfolded = ref(false);
 const menu = ref<HTMLDetailsElement | null>(null);
 /** Closes the « ⋯ » menu, then does what its entry asks. */
 function pick(action: () => void): void {
@@ -93,8 +96,9 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", closeMenuOutsi
             <span class="badge badge-sm badge-outline">{{ project.kind.name }}</span>
             <span class="badge badge-sm" :class="STATUS_BADGES[project.status]">{{ STATUSES[project.status] }}</span>
           </div>
-          <p class="text-sm text-base-content/70">
-            Porté par <span class="text-base-content">{{ project.lead?.name ?? "personne pour l'instant" }}</span>
+          <p class="flex items-center gap-1.5 text-sm text-base-content/70" data-project-lead>
+            <UserAvatar :user="project.lead ?? null" size="sm" />
+            <span>Porté par <span class="text-base-content">{{ project.lead?.name ?? "personne pour l'instant" }}</span></span>
           </p>
         </div>
         <div data-tour="project-actions" class="flex items-center gap-1">
@@ -223,10 +227,25 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", closeMenuOutsi
         />
       </div>
       <ProjectTimeline data-tour="project-timeline" :project="project" :today="today" :heading-id="`${titleId}-timeline`" />
-      <div class="flex items-start gap-2 flex-wrap">
-        <details class="text-sm grow basis-60">
-          <summary class="cursor-pointer">Détails et journal ({{ project.log.length }})</summary>
-          <dl class="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-[auto_1fr]">
+      <div class="flex items-center gap-2 flex-wrap border-t border-base-300 pt-3">
+        <DetailsToggle v-model="unfolded" :controls="`${titleId}-details`" :count="project.log.length" />
+        <button
+          v-if="!closed"
+          data-tour="project-progress"
+          type="button"
+          class="btn btn-sm btn-primary gap-1 ms-auto"
+          aria-haspopup="dialog"
+          :disabled="busy"
+          @click="emit('inform')"
+        >
+          <i class="ph ph-megaphone" aria-hidden="true"></i> Informer
+        </button>
+        <button v-else type="button" class="btn btn-sm btn-primary gap-1 ms-auto" :disabled="busy" @click="emit('reopen')">
+          <i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i> Rouvrir
+        </button>
+      </div>
+      <div v-if="unfolded" :id="`${titleId}-details`" class="border-t border-base-300 pt-3 text-sm" data-project-details>
+          <dl class="grid gap-x-4 gap-y-1 sm:grid-cols-[auto_1fr]">
             <template v-if="project.interested.length">
               <dt class="text-base-content/70">Intéressé·es</dt>
               <dd>{{ project.interested.map((person) => person.name).join(", ") }}</dd>
@@ -246,21 +265,6 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", closeMenuOutsi
               {{ logAuthor(entry) }} {{ logText(entry, people) }}
             </li>
           </ol>
-        </details>
-        <button
-          v-if="!closed"
-          data-tour="project-progress"
-          type="button"
-          class="btn btn-sm btn-primary gap-1 ms-auto"
-          aria-haspopup="dialog"
-          :disabled="busy"
-          @click="emit('inform')"
-        >
-          <i class="ph ph-megaphone" aria-hidden="true"></i> Informer
-        </button>
-        <button v-else type="button" class="btn btn-sm btn-primary gap-1 ms-auto" :disabled="busy" @click="emit('reopen')">
-          <i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i> Rouvrir
-        </button>
       </div>
     </div>
   </article>

@@ -13,6 +13,7 @@ import ModalDialog from "@shared/components/ModalDialog.vue";
 import { toParisInput } from "@shared/format";
 
 import { CONCLUSION_MAX, RECAP_MAX, REQUEST_KINDS, type ProjectRequestKind } from "../../admin/projects";
+import { LABEL } from "@shared/forms";
 
 /** `ask` a new request, `close` the open one (of `closingKind`), `conclude` a closed validation. */
 export type ValidationDialogMode = "ask" | "close" | "conclude";
@@ -65,7 +66,7 @@ function submit(): void {
   <ModalDialog v-model:open="open" :title="title" :icon="asking ? 'ph-check-square-offset' : 'ph-seal-check'">
     <form class="space-y-3 pt-3" @submit.prevent="submit">
       <fieldset v-if="asking">
-        <legend class="label text-base-content font-bold">Type de demande</legend>
+        <legend :class="LABEL">Type de demande</legend>
         <div class="space-y-2">
           <label v-for="(about, value) in REQUEST_KINDS" :key="value" class="flex items-start gap-2 cursor-pointer">
             <input
@@ -84,7 +85,7 @@ function submit(): void {
         </div>
       </fieldset>
       <div>
-        <label :for="`${id}-text`" class="label text-base-content font-bold">
+        <label :for="`${id}-text`" :class="LABEL">
           {{ !asking ? (optional ? "Conclusion (facultative)" : "Conclusion") : "Ce sur quoi vous demandez un avis" }}
         </label>
         <textarea
@@ -99,7 +100,7 @@ function submit(): void {
         <p :id="`${id}-text-hint`" class="text-sm text-base-content/70 mt-1">{{ hint }}</p>
       </div>
       <div v-if="asking">
-        <label :for="`${id}-due`" class="label text-base-content font-bold">Réponses attendues pour le</label>
+        <label :for="`${id}-due`" :class="LABEL">Réponses attendues pour le</label>
         <input
           :id="`${id}-due`"
           v-model="due"
