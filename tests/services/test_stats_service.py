@@ -162,6 +162,19 @@ class TestStatsService:
         assert everything["rythme"]["labels"] == ["2026", "2027", "2028", "2029", "2030"]
         assert everything["rythme"]["sessions"] == [2, 0, 0, 0, 3]
 
+    def test_quarter_rythme_is_its_3_months(self, db_session, default_system):
+        """The 3-month period draws one bar per month, the current one last."""
+        user, *_ = _build_scenario(db_session, default_system)
+        with patch(
+            "core.services.stats.now_utc",
+            return_value=datetime(2026, 2, 15, tzinfo=timezone.utc),
+        ):
+            stats = StatsService().get_dashboard_stats(user.id, 10, "quarter")["stats"]
+
+        assert stats["period"]["key"] == "quarter"
+        assert stats["rythme"]["labels"] == ["12/25", "01/26", "02/26"]
+        assert stats["rythme"]["sessions"] == [0, 2, 0]  # both PAST sessions, 10 January
+
     def test_rythme_split_by_type(self, db_session, default_system):
         """Each month's total is the sum of its one-shot and campaign parts."""
         user, *_ = _build_scenario(db_session, default_system)

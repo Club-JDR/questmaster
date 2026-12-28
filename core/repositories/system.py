@@ -1,6 +1,8 @@
 """System repository for game system data access."""
 
-from sqlalchemy import ColumnElement, func
+from datetime import datetime
+
+from sqlalchemy import ColumnElement, and_, distinct, func
 
 from config.constants import (
     FORMER_MEMBER_ID,
@@ -157,3 +159,84 @@ class SystemRepository(BaseRepository[System]):
         for user_id, count in sessions:
             stats[user_id]["sessions"] = count
         return stats
+
+    def get_activity(
+        self, system_id: int, now: datetime, starts: dict[str, datetime | None]
+    ) -> dict:
+        """Return how much the club played a system in each window, from its played sessions.
+
+        Only non-draft games and sessions that started by ``now`` count. A game
+        counts in a window when one of its sessions started in it, so a campaign
+        counts in every window it played in. Players are the registered players
+        of those games (the former-member account left out).
+
+        Args:
+            system_id: System ID.
+            now: Current time: later sessions are not played yet.
+            starts: Window key to its inclusive start, None for no bound; the
+                windows end at ``now``.
+
+        Returns:
+            Dict with ``windows`` (one dict per key of ``starts``, in order:
+            ``period``, ``oneshots``, ``campaigns``, ``sessions``, ``players``)
+            and ``last_session`` (the latest played session's start, or None).
+        """
+        played = [
+            Game.system_id == system_id,
+            Game.status != GAME_STATUS_DRAFT,
+            GameSession.start <= now,
+        ]
+        counts, last_session = self._activity_counts(played, starts)
+        players = self._activity_players(played, starts)
+        windows = [{"period": key, **counts[key], "players": players[key]} for key in starts]
+        return {"windows": windows, "last_session": last_session}
+
+    def _activity_counts(
+        self, played: list, starts: dict[str, datetime | None]
+    ) -> tuple[dict[str, dict], datetime | None]:
+        """Games per type and sessions per window, and the last session, in one query."""
+        columns = []
+        for start in starts.values():
+            window = _since(start)
+            for game_type in _TYPE_KEYS:
+                columns.append(
+                    func.count(distinct(Game.id)).filter(and_(Game.type == game_type, *window))
+                )
+            sessions = func.count(GameSession.id)
+            columns.append(sessions.filter(and_(*window)) if window else sessions)
+        columns.append(func.max(GameSession.start))
+        row = list(
+            self.session.query(*columns)
+            .select_from(Game)
+            .join(GameSession, GameSession.game_id == Game.id)
+            .filter(*played)
+            .one()
+        )
+        counts = {}
+        for key in starts:
+            counts[key] = {name: row.pop(0) for name in (*_TYPE_KEYS.values(), "sessions")}
+        return counts, row[0]
+
+    def _activity_players(
+        self, played: list, starts: dict[str, datetime | None]
+    ) -> dict[str, int]:
+        """Distinct registered players per window, in one query."""
+        columns = []
+        for start in starts.values():
+            window = _since(start)
+            players = func.count(distinct(players_table.c.player_id))
+            columns.append(players.filter(and_(*window)) if window else players)
+        row = (
+            self.session.query(*columns)
+            .select_from(Game)
+            .join(GameSession, GameSession.game_id == Game.id)
+            .join(players_table, players_table.c.game_id == Game.id)
+            .filter(*played, players_table.c.player_id != FORMER_MEMBER_ID)
+            .one()
+        )
+        return dict(zip(starts, row, strict=True))
+
+
+def _since(start: datetime | None) -> list:
+    """The conditions keeping the sessions started from ``start`` (none when unbounded)."""
+    return [] if start is None else [GameSession.start >= start]

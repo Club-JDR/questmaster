@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  formatAgo,
   formatCardDate,
   formatDate,
   formatLogTime,
@@ -67,5 +68,22 @@ describe("formatDate", () => {
 
   it("keeps a calendar date's own day", () => {
     expect(formatDate("2027-01-31")).toBe("31 janvier 2027");
+  });
+});
+
+describe("formatAgo", () => {
+  const now = new Date("2027-02-15T12:00:00Z");
+
+  it("says how long ago in the largest whole unit", () => {
+    expect(formatAgo("2027-02-15T08:00:00Z", now)).toBe("aujourd’hui");
+    expect(formatAgo("2027-02-14T08:00:00Z", now)).toBe("hier");
+    expect(formatAgo("2027-02-11T12:00:00Z", now)).toBe("il y a 4 jours");
+    expect(formatAgo("2027-01-25T12:00:00Z", now)).toBe("il y a 3 semaines");
+    expect(formatAgo("2026-12-01T12:00:00Z", now)).toBe("il y a 2 mois");
+    expect(formatAgo("2024-12-01T12:00:00Z", now)).toBe("il y a 2 ans");
+  });
+
+  it("never reads a future instant as later", () => {
+    expect(formatAgo("2027-02-16T12:00:00Z", now)).toBe("aujourd’hui");
   });
 });

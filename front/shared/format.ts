@@ -77,6 +77,24 @@ export function formatDate(value: string, style: keyof typeof dateFormats = "lon
   return dateFormats[style].format(toDate(value));
 }
 
+const relativeTime = new Intl.RelativeTimeFormat("fr-FR", { numeric: "auto" });
+const DAY_MS = 86_400_000;
+
+/**
+ * How long ago an instant was, in the largest whole unit (days, weeks, months, years).
+ *
+ * @param iso - An ISO 8601 instant in the past.
+ * @param now - The reference time (defaults to now).
+ * @returns E.g. « hier », « il y a 3 semaines », « le mois dernier ».
+ */
+export function formatAgo(iso: string, now: Date = new Date()): string {
+  const days = Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / DAY_MS));
+  if (days < 7) return relativeTime.format(-days, "day");
+  if (days < 30) return relativeTime.format(-Math.floor(days / 7), "week");
+  if (days < 365) return relativeTime.format(-Math.floor(days / 30), "month");
+  return relativeTime.format(-Math.floor(days / 365), "year");
+}
+
 /**
  * A Discord colour as CSS.
  *

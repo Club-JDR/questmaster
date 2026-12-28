@@ -460,7 +460,7 @@ class StatsService:
         """Sessions and distinct games per time bucket of the period.
 
         Buckets follow the period's granularity: each day of the month for
-        ``month``, each of the 12 months for ``year``, each year (from the
+        ``month``, each of the 3 or 12 months for ``quarter`` and ``year``, each year (from the
         first session's to the current or last one's) for ``all``. Bucketed by
         Europe/Paris calendar date, not the UTC date a session's (aware) start
         happens to fall on — a session just after midnight Paris time can be the
@@ -507,7 +507,9 @@ class StatsService:
             keys = [(d.year, d.month, d.day) for d in dates]
             return keys, [str(d.day) for d in dates], lambda t: (t.year, t.month, t.day)
         if period.bucket == "month":
-            months = [period.start + relativedelta(months=i) for i in range(12)]
+            span = relativedelta(period.end, period.start)
+            count = span.years * 12 + span.months
+            months = [period.start + relativedelta(months=i) for i in range(count)]
             keys = [(d.year, d.month) for d in months]
             labels = [f"{m:02d}/{y % 100:02d}" for y, m in keys]
             return keys, labels, lambda t: (t.year, t.month)

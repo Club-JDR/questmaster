@@ -2340,7 +2340,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    period?: "month" | "year" | "all";
+                    period?: "month" | "quarter" | "year" | "all";
                 };
                 header?: never;
                 path: {
@@ -2905,8 +2905,8 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description `month`: current calendar month; `year`: current month and the 11 before it; `all`: everything. */
-                    period?: "month" | "year" | "all";
+                    /** @description `month`: current calendar month; `quarter`: current month and the 2 before it; `year`: current month and the 11 before it; `all`: everything. */
+                    period?: "month" | "quarter" | "year" | "all";
                     /** @description Legacy, with `month`; selects that calendar month (implies `period=month`). */
                     year?: number;
                     /** @description Legacy, with `year`. */
@@ -3047,7 +3047,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    period?: "month" | "year" | "all";
+                    period?: "month" | "quarter" | "year" | "all";
                 };
                 header?: never;
                 path?: never;
@@ -3374,7 +3374,7 @@ export interface paths {
         };
         /**
          * A system's matchmaking lists
-         * @description What the system's public page lists: GMs who ran it, GMs and players who declared an interest, and the caller's own interests (all false when anonymous). Users carry their public fields only. Public; a Bearer token is optional (an invalid one is still refused).
+         * @description What the system's public page lists: GMs who ran it, GMs and players who declared an interest, the caller's own interests (all false when anonymous) and the club's activity on the system (counts only). Users carry their public fields only. Public; a Bearer token is optional (an invalid one is still refused).
          */
         get: {
             parameters: {
@@ -14033,6 +14033,32 @@ export interface components {
          *       "my_interests": {
          *         "player": true,
          *         "gm": false
+         *       },
+         *       "activity": {
+         *         "windows": [
+         *           {
+         *             "period": "quarter",
+         *             "oneshots": 2,
+         *             "campaigns": 1,
+         *             "sessions": 4,
+         *             "players": 7
+         *           },
+         *           {
+         *             "period": "year",
+         *             "oneshots": 9,
+         *             "campaigns": 2,
+         *             "sessions": 18,
+         *             "players": 19
+         *           },
+         *           {
+         *             "period": "all",
+         *             "oneshots": 31,
+         *             "campaigns": 5,
+         *             "sessions": 72,
+         *             "players": 40
+         *           }
+         *         ],
+         *         "last_session": "2026-12-05T20:00:00+01:00"
          *       }
          *     }
          */
@@ -14045,6 +14071,57 @@ export interface components {
                 player: boolean;
                 gm: boolean;
             };
+            activity: components["schemas"]["SystemActivity"];
+        };
+        /**
+         * @description How much the club plays the system, counted like the club statistics: non-draft games with a played session (started by now) in the window; a campaign counts in every window it played in. Counts only, no names.
+         * @example {
+         *       "windows": [
+         *         {
+         *           "period": "quarter",
+         *           "oneshots": 0,
+         *           "campaigns": 0,
+         *           "sessions": 0,
+         *           "players": 0
+         *         },
+         *         {
+         *           "period": "year",
+         *           "oneshots": 0,
+         *           "campaigns": 0,
+         *           "sessions": 0,
+         *           "players": 0
+         *         },
+         *         {
+         *           "period": "all",
+         *           "oneshots": 1,
+         *           "campaigns": 0,
+         *           "sessions": 1,
+         *           "players": 3
+         *         }
+         *       ],
+         *       "last_session": "2024-05-18T18:00:00+02:00"
+         *     }
+         */
+        SystemActivity: {
+            /** @description One per window, in column order (3 months, 12 months, all time) */
+            windows: {
+                /**
+                 * @description The statistics period whose window this is
+                 * @enum {string}
+                 */
+                period: "quarter" | "year" | "all";
+                oneshots: number;
+                campaigns: number;
+                /** @description Played sessions in the window */
+                sessions: number;
+                /** @description Distinct registered players of those games */
+                players: number;
+            }[];
+            /**
+             * Format: date-time
+             * @description Start of the latest played session, null when none
+             */
+            last_session: string | null;
         };
         /**
          * @description Body of `POST /systems/` (`name` required) and `PATCH /systems/{id}/` (any subset). Strings are trimmed; a blank optional string clears the field. `icon_media_id` (an image of the media library) overrides `icon` with its URL.
@@ -14640,7 +14717,7 @@ export interface components {
          */
         StatsPeriod: {
             /** @enum {string} */
-            key: "month" | "year" | "all";
+            key: "month" | "quarter" | "year" | "all";
             /** @description French phrase, e.g. "en novembre 2026" */
             description: string;
             /**

@@ -11,6 +11,7 @@ wordings:
   - liste des parties
   - jouer
   - trouver une table
+  - activité d'un système
 related:
   - filtres-des-annonces
   - s-inscrire
@@ -23,6 +24,8 @@ Pour affiner :
 - tapez un nom, ou des filtres (`type:campagne`, `système:…`) dans le champ de recherche ;
 - utilisez les **requêtes rapides** : elles s'ajoutent les unes aux autres (« Je joue », « Je mène », un événement en cours, « Sauf complètes »…) ;
 - connecté·e, « Mes envies » et « Dans mes dispos » retiennent les parties qui vous correspondent.
+
+La page d'un système (depuis **Systèmes**) montre ses annonces ouvertes et son **activité au club** : one-shots, campagnes, séances jouées et joueur·euses différent·es sur les 3 derniers mois, les 12 derniers mois et depuis le début, puis la date de la dernière séance. Une partie compte dans une période si elle y a eu une séance ; une campagne compte donc dans chaque période où elle a joué.
 
 Le tableau de bord montre aussi les annonces ouvertes.
 

@@ -800,15 +800,20 @@ STATS_CLUB_CACHE_TIMEOUT = 900  # Seconds to cache the club stats of one period.
 # Statistics periods (/stats/, dashboard "Mes statistiques", GET /api/v1/stats/?period=).
 # A session counts toward a period when its start falls in the window.
 STATS_PERIOD_MONTH = "month"  # Current calendar month (Europe/Paris).
+STATS_PERIOD_QUARTER = "quarter"  # Current month and the 2 before it.
 STATS_PERIOD_YEAR = "year"  # Current month and the 11 before it.
 STATS_PERIOD_ALL = "all"  # Everything, no window.
-STATS_PERIODS = (STATS_PERIOD_MONTH, STATS_PERIOD_YEAR, STATS_PERIOD_ALL)
+STATS_PERIODS = (STATS_PERIOD_MONTH, STATS_PERIOD_QUARTER, STATS_PERIOD_YEAR, STATS_PERIOD_ALL)
+STATS_QUARTER_MONTHS = 3  # Calendar months in the quarter period, the current one included.
 STATS_PERIOD_DEFAULT = STATS_PERIOD_ALL
 # Years a calendar month may be asked for.
 STATS_YEAR_MIN = 1970
 STATS_YEAR_MAX = 2999
+# The windows of a system page's « Activité au club » table, in column order.
+SYSTEM_ACTIVITY_PERIODS = (STATS_PERIOD_QUARTER, STATS_PERIOD_YEAR, STATS_PERIOD_ALL)
 STATS_PERIOD_LABELS = {
     STATS_PERIOD_MONTH: "Mois",
+    STATS_PERIOD_QUARTER: "3 mois",
     STATS_PERIOD_YEAR: "Année",
     STATS_PERIOD_ALL: "Depuis le début",
 }

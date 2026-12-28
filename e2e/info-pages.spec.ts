@@ -38,9 +38,10 @@ test.describe("anonymous visitor", () => {
       "page",
     );
 
-    await periods.getByRole("link", { name: "Mois" }).click();
+    // Exact: « 3 mois » is a period too.
+    await periods.getByRole("link", { name: "Mois", exact: true }).click();
     await expect(page).toHaveURL("/stats/?period=month");
-    await expect(periods.getByRole("link", { name: "Mois" })).toHaveAttribute(
+    await expect(periods.getByRole("link", { name: "Mois", exact: true })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -179,6 +180,7 @@ test.describe("logged-in player", () => {
         "/calendrier/",
         "/stats/",
         "/stats/?period=month",
+        "/stats/?period=quarter",
         "/stats/reseau/",
         `/stats/reseau/?membre=${gm.id}`,
         "/systemes/",

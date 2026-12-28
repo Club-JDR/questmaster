@@ -18,7 +18,7 @@ class TestValidatePeriod:
     def test_absent_value_gives_the_default(self, value):
         assert validate_period(value) == STATS_PERIOD_DEFAULT
 
-    @pytest.mark.parametrize("value", ["month", "year", "all"])
+    @pytest.mark.parametrize("value", ["month", "quarter", "year", "all"])
     def test_known_periods_pass(self, value):
         assert validate_period(value) == value
 
@@ -36,6 +36,20 @@ class TestResolvePeriod:
         assert period.end == datetime(2027, 1, 1, tzinfo=APP_TIMEZONE)
         assert period.bucket == "day"
         assert period.description == "en décembre 2026"
+
+    def test_quarter_is_the_current_month_and_the_2_before(self):
+        period = resolve_period("quarter", LATE_NOVEMBER_UTC)
+
+        assert period.start == datetime(2026, 10, 1, tzinfo=APP_TIMEZONE)
+        assert period.end == datetime(2027, 1, 1, tzinfo=APP_TIMEZONE)
+        assert period.bucket == "month"
+        assert period.description == "sur les 3 derniers mois"
+
+    def test_quarter_crosses_the_new_year(self):
+        period = resolve_period("quarter", datetime(2027, 2, 10, tzinfo=timezone.utc))
+
+        assert period.start == datetime(2026, 12, 1, tzinfo=APP_TIMEZONE)
+        assert period.end == datetime(2027, 3, 1, tzinfo=APP_TIMEZONE)
 
     def test_year_is_the_current_month_and_the_11_before(self):
         period = resolve_period("year", LATE_NOVEMBER_UTC)
@@ -59,7 +73,13 @@ class TestResolvePeriod:
 
     @pytest.mark.parametrize(
         ("key", "year", "month"),
-        [("year", 2025, 2), ("month", 2025, None), ("month", None, 2), ("month", 2025, 13)],
+        [
+            ("year", 2025, 2),
+            ("quarter", 2025, 2),
+            ("month", 2025, None),
+            ("month", None, 2),
+            ("month", 2025, 13),
+        ],
     )
     def test_explicit_month_needs_period_month_and_both_values(self, key, year, month):
         with pytest.raises(ValidationError):

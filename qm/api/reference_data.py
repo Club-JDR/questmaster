@@ -85,8 +85,9 @@ def get_system_matchmaking(id):
 
     Returns:
         JSON object: ``gm_history``, ``gms_interested``, ``players_interested``
-        (arrays of public users) and ``my_interests`` (the caller's declared
-        interests per role, all false when anonymous).
+        (arrays of public users), ``my_interests`` (the caller's declared
+        interests per role, all false when anonymous) and ``activity`` (how
+        much the club plays the system: counts only, no names).
 
     Raises:
         NotFoundError: If system does not exist.
@@ -94,12 +95,18 @@ def get_system_matchmaking(id):
     user_id = g.current_user["sub"] if g.current_user else None
     page = system_service.get_public_page(id, user_id)
     mine = page["my_interests"]
+    activity = page["activity"]
+    last_session = activity["last_session"]
     return jsonify(
         {
             "gm_history": [u.to_public_dict() for u in page["gm_history"]],
             "gms_interested": [i.user.to_public_dict() for i in page["gms_interested"]],
             "players_interested": [i.user.to_public_dict() for i in page["players_interested"]],
             "my_interests": {"player": mine.get("player", False), "gm": mine.get("gm", False)},
+            "activity": {
+                "windows": activity["windows"],
+                "last_session": last_session.isoformat() if last_session else None,
+            },
         }
     )
 
