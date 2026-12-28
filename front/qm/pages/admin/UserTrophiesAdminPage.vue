@@ -7,6 +7,7 @@ import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import SkeletonTable from "@shared/components/SkeletonTable.vue";
 import { useAction } from "@shared/composables/useAction";
@@ -17,10 +18,10 @@ import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminSectionLink from "../../components/admin/AdminSectionLink.vue";
 import DeleteButton from "../../components/admin/DeleteButton.vue";
+import { LABEL } from "@shared/forms";
 
 type UserTrophy = Schemas["UserTrophy"];
 
-const LABEL = "text-sm font-semibold text-base-content/70";
 
 const route = useRoute();
 // A Discord id: kept as a string (beyond Number's safe integers).
@@ -204,7 +205,7 @@ function removeTrophy(row: UserTrophy): Promise<void> {
             </td>
           </tr>
           <tr v-if="!page.data.value.owned.length">
-            <td colspan="3" class="text-center text-base-content/70 py-6">Aucun badge.</td>
+            <td colspan="3"><EmptyState text="Aucun badge." /></td>
           </tr>
         </tbody>
       </table>

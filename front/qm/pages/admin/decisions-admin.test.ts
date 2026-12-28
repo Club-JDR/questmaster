@@ -269,9 +269,11 @@ describe("the admins' decisions", () => {
       ],
     };
     const { cards } = await mountPage([edited]);
-    const history = cards[0]!.get("details");
-    expect(history.get("summary").text()).toBe("Modifications (2)");
-    const entries = history.findAll("ol > li").map((entry) => entry.text());
+    const toggle = cards[0]!.get("[data-details-toggle]");
+    expect(toggle.text()).toBe("Modifications (2)");
+    await toggle.trigger("click");
+    const history = cards[0]!.get('ol[aria-label="Modifications"]');
+    const entries = history.findAll(":scope > li").map((entry) => entry.text());
     expect(entries[0]).toContain("Par Ancien membre");
     expect(entries[0]).toContain("« Ada avait voté Contre »");
     expect(entries[0]).toContain("Résultat : Actée → Rejetée");

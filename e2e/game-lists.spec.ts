@@ -134,7 +134,7 @@ test.describe("anonymous visitor", () => {
     await loaded(page);
     await expect(searchBox(page)).toHaveValue(/^statut:ouverte type:one-shot,campagne public:tout-public,16\+,18\+ événement:/);
     // Its only game is archived: shown once the archived games are picked.
-    await expect(page.getByRole("alert")).toContainText("Aucune annonce");
+    await expect(page.getByRole("status").filter({ hasText: "Aucune annonce" })).toBeVisible();
     const filters = page.getByRole("group", { name: /^Filtres rapides/ });
     await filters.getByRole("button", { name: /^Statut/ }).click();
     await filters.getByRole("button", { name: "Archivées" }).click();

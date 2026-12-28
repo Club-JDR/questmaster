@@ -86,5 +86,5 @@ it("fills the form of a template, and words a refusal", async () => {
   await wrapper.get("#keywords").setValue("");
   await wrapper.get("form.card-body").trigger("submit");
   await flushPromises();
-  expect(wrapper.get('[aria-live="polite"] .alert').text()).toContain("Il faut des mots-clés");
+  expect(wrapper.get('[role="alert"]').text()).toContain("Il faut des mots-clés");
 });

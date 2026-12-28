@@ -9,6 +9,7 @@ import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import SkeletonTable from "@shared/components/SkeletonTable.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
@@ -368,7 +369,7 @@ watch(
             </td>
           </tr>
           <tr v-if="!tasks.data.value.items.length">
-            <td colspan="9" class="text-center text-base-content/70 py-6">Aucune tâche.</td>
+            <td colspan="9"><EmptyState text="Aucune tâche." /></td>
           </tr>
         </tbody>
       </table>

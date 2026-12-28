@@ -2,6 +2,8 @@
 /** The game's description, extra information, then restriction · ambience · classification. */
 import { computed } from "vue";
 
+import EmptyState from "@shared/components/EmptyState.vue";
+
 import {
   AMBIENCES,
   CLASSIFICATION_COLUMNS,
@@ -48,7 +50,7 @@ const hasClassification = computed(() => Object.keys(classification.value).lengt
         v-html="game.description_html"
       ></div>
       <!-- eslint-enable vue/no-v-html -->
-      <p v-else class="leading-relaxed text-base-content/90">Aucune description.</p>
+      <EmptyState v-else section text="Aucune description." />
       <details v-if="game.complement_html" class="mt-3" open>
         <summary class="text-sm font-semibold text-base-content/70 cursor-pointer">
           <i class="ph ph-info" aria-hidden="true"></i> Informations complémentaires

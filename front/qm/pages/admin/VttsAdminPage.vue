@@ -3,6 +3,7 @@
 import { computed } from "vue";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useResource } from "@shared/composables/useResource";
 
@@ -67,7 +68,7 @@ const deletion = useDeletion(
             </td>
           </tr>
           <tr v-if="!shown.items.length">
-            <td colspan="4" class="text-center text-base-content/70 py-6">Aucun VTT.</td>
+            <td colspan="4"><EmptyState text="Aucun VTT." /></td>
           </tr>
         </tbody>
       </table>

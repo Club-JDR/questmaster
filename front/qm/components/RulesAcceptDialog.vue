@@ -58,7 +58,7 @@ async function accept(): Promise<void> {
     </p>
     <p v-if="error" role="alert" class="text-sm text-error-accent mt-2">{{ error }}</p>
     <div class="modal-action">
-      <button type="button" class="btn" @click="open = false">Annuler</button>
+      <button type="button" class="btn btn-ghost" @click="open = false">Annuler</button>
       <button type="button" class="btn btn-primary" :disabled="busy" @click="accept">J'accepte le règlement</button>
     </div>
   </ModalDialog>

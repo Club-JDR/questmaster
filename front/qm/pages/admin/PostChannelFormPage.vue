@@ -17,8 +17,8 @@ import DiscordDirectoryStatus from "../../components/admin/DiscordDirectoryStatu
 import DiscordIdPicker from "../../components/admin/DiscordIdPicker.vue";
 import { flashOnNextPage } from "../../flash";
 import { useUnsavedGuard } from "../../unsaved";
+import { LABEL } from "@shared/forms";
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const LIST = "/admin/discord/";
 
 const router = useRouter();

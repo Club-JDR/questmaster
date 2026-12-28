@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * A decision's edits, folded: who, when, why (if they said), the fields before and after,
+ * A decision's edits (the panel its card's « Modifications » unfolds): who, when, why (if they said), the fields before and after,
  * the votes cleared or corrected.
  */
 import { formatDate, formatTime } from "@shared/format";
@@ -29,9 +29,7 @@ function voteLine(vote: DecisionEdit["votes"][number]): string {
 </script>
 
 <template>
-  <details class="text-sm">
-    <summary class="cursor-pointer py-1 font-bold">Modifications ({{ edits.length }})</summary>
-    <ol class="mt-2 space-y-3">
+  <ol class="space-y-3 text-sm" aria-label="Modifications">
       <li v-for="edit in [...edits].reverse()" :key="edit.id" class="border-l-2 border-base-300 pl-3 space-y-1">
         <p class="text-base-content/70">Par {{ edit.user?.name ?? FORMER }}, le {{ when(edit.created_at) }}</p>
         <p v-if="edit.reason" class="break-words">« {{ edit.reason }} »</p>
@@ -44,6 +42,5 @@ function voteLine(vote: DecisionEdit["votes"][number]): string {
           <li v-for="(vote, index) in edit.votes" :key="index">{{ voteLine(vote) }}</li>
         </ul>
       </li>
-    </ol>
-  </details>
+  </ol>
 </template>

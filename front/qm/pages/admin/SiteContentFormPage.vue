@@ -51,9 +51,8 @@ import MarkdownEditor from "../../components/forms/MarkdownEditor.vue";
 import { flashOnNextPage } from "../../flash";
 import { SITE_CONTENT_TOUR } from "../../tours";
 import { useUnsavedGuard } from "../../unsaved";
+import { LABEL, LABEL_NOTE } from "@shared/forms";
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
-const HINT = "font-normal text-xs text-base-content/70";
 
 const route = useRoute();
 const router = useRouter();
@@ -340,12 +339,12 @@ async function submit(): Promise<void> {
         <div class="card-body space-y-3">
           <div class="flex flex-col gap-1">
             <label for="title" :class="LABEL"
-              >Titre <span :class="HINT">(titre affiché en haut de la {{ isPost ? "actualité" : "page" }})</span></label
+              >Titre <span :class="LABEL_NOTE">(titre affiché en haut de la {{ isPost ? "actualité" : "page" }})</span></label
             >
             <input id="title" v-model="form.title" type="text" class="input input-bordered w-full" required autocomplete="off" />
           </div>
           <div class="flex flex-col gap-1">
-            <label for="slug" :class="LABEL">Slug <span :class="HINT">(fin de l'adresse ; généré depuis le titre si vide)</span></label>
+            <label for="slug" :class="LABEL">Slug <span :class="LABEL_NOTE">(fin de l'adresse ; généré depuis le titre si vide)</span></label>
             <div class="input input-bordered w-full flex items-center gap-1">
               <span class="text-base-content/70 text-sm whitespace-nowrap" aria-hidden="true">{{ siteHost }}{{ pathPrefix }}</span>
               <input
@@ -358,20 +357,20 @@ async function submit(): Promise<void> {
                 aria-describedby="slug-help"
               />
             </div>
-            <p id="slug-help" class="text-xs text-base-content/70">
+            <p id="slug-help" class="text-sm text-base-content/70 mt-1">
               Minuscules, chiffres et tirets. Renommer un contenu publié crée une redirection depuis l'ancienne adresse.
             </p>
           </div>
           <div v-if="isPost" class="flex flex-col gap-1">
             <label for="excerpt" :class="LABEL"
-              >Chapeau <span :class="HINT">(résumé affiché dans les listes, et description par défaut)</span></label
+              >Chapeau <span :class="LABEL_NOTE">(résumé affiché dans les listes, et description par défaut)</span></label
             >
             <textarea id="excerpt" v-model="form.excerpt" rows="2" class="textarea textarea-bordered w-full"></textarea>
           </div>
           <div class="flex flex-col gap-1">
             <span id="body_md_label" :class="LABEL"
               >Contenu
-              <span :class="HINT"
+              <span :class="LABEL_NOTE"
                 >(Markdown, HTML simple accepté ; le titre ci-dessus est déjà le titre principal, commencez les sous-titres
                 à ##)</span
               ></span
@@ -396,14 +395,14 @@ async function submit(): Promise<void> {
               >
                 <option v-for="status in STATUSES" :key="status" :value="status">{{ STATUS_LABELS[status] }}</option>
               </select>
-              <p v-if="!canPublish" id="status-help" class="text-xs text-base-content/70">
+              <p v-if="!canPublish" id="status-help" class="text-sm text-base-content/70 mt-1">
                 La publication est réservée aux personnes ayant le droit « Publier le contenu du site ».
               </p>
             </div>
             <template v-if="isPost">
               <div class="flex flex-col gap-1">
                 <label for="published_at" :class="LABEL"
-                  >Date de publication <span :class="HINT">(heure de Paris ; une date future programme la publication)</span></label
+                  >Date de publication <span :class="LABEL_NOTE">(heure de Paris ; une date future programme la publication)</span></label
                 >
                 <input id="published_at" v-model="form.publishedAt" type="datetime-local" class="input input-bordered w-full" />
               </div>
@@ -417,7 +416,7 @@ async function submit(): Promise<void> {
             <template v-else>
               <div class="flex flex-col gap-1">
                 <label for="parent_id" :class="LABEL"
-                  >Page parente <span :class="HINT">(son slug précède celui de la page dans l'adresse)</span></label
+                  >Page parente <span :class="LABEL_NOTE">(son slug précède celui de la page dans l'adresse)</span></label
                 >
                 <p v-if="asPage?.has_children" id="parent_id" class="text-sm">
                   Aucune : cette page a des sous-pages, elle reste au premier niveau.
@@ -434,7 +433,7 @@ async function submit(): Promise<void> {
                     {{ parent.title }} (/{{ parent.slug }}/)
                   </option>
                 </select>
-                <p v-if="!asPage?.has_children" id="parent-help" class="text-xs text-base-content/70">
+                <p v-if="!asPage?.has_children" id="parent-help" class="text-sm text-base-content/70 mt-1">
                   Un seul niveau : par exemple « Jeux » regroupe /jeux/dnd/, /jeux/cthulhu/… et les affiche en sous-menu.
                 </p>
               </div>
@@ -447,7 +446,7 @@ async function submit(): Promise<void> {
               </label>
               <div class="grid grid-cols-3 gap-2">
                 <div class="flex flex-col gap-1 col-span-2">
-                  <label for="menu_label" :class="LABEL">Libellé du menu <span :class="HINT">(optionnel)</span></label>
+                  <label for="menu_label" :class="LABEL">Libellé du menu <span :class="LABEL_NOTE">(optionnel)</span></label>
                   <input id="menu_label" v-model="form.menuLabel" type="text" class="input input-bordered w-full" autocomplete="off" />
                 </div>
                 <div class="flex flex-col gap-1">
@@ -478,7 +477,7 @@ async function submit(): Promise<void> {
               />
             </div>
             <div class="flex flex-col gap-1">
-              <label for="seo_title" :class="LABEL">Titre SEO <span :class="HINT">(par défaut : le titre)</span></label>
+              <label for="seo_title" :class="LABEL">Titre SEO <span :class="LABEL_NOTE">(par défaut : le titre)</span></label>
               <input
                 id="seo_title"
                 v-model="form.seoTitle"
@@ -487,13 +486,13 @@ async function submit(): Promise<void> {
                 autocomplete="off"
                 aria-describedby="seo_title_count"
               />
-              <p id="seo_title_count" class="text-xs" :class="seoTitleCount.over ? 'text-error-accent' : 'text-base-content/70'">
+              <p id="seo_title_count" class="text-sm mt-1" :class="seoTitleCount.over ? 'text-error-accent' : 'text-base-content/70'">
                 {{ seoTitleCount.text }}
               </p>
             </div>
             <div class="flex flex-col gap-1">
               <label for="meta_description" :class="LABEL"
-                >Méta-description <span :class="HINT">(par défaut : {{ isPost ? "le chapeau" : "aucune" }})</span></label
+                >Méta-description <span :class="LABEL_NOTE">(par défaut : {{ isPost ? "le chapeau" : "aucune" }})</span></label
               >
               <textarea
                 id="meta_description"
@@ -502,7 +501,7 @@ async function submit(): Promise<void> {
                 class="textarea textarea-bordered w-full"
                 aria-describedby="meta_description_count"
               ></textarea>
-              <p id="meta_description_count" class="text-xs" :class="metaCount.over ? 'text-error-accent' : 'text-base-content/70'">
+              <p id="meta_description_count" class="text-sm mt-1" :class="metaCount.over ? 'text-error-accent' : 'text-base-content/70'">
                 {{ metaCount.text }}
               </p>
             </div>

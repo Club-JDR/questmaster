@@ -4,8 +4,9 @@
  * it; unfolded, its log, comments and the subtasks' edition. It only says what
  * the admin asks for: the page writes.
  */
-import { computed, nextTick, ref, useId } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from "vue";
 
+import CloseButton from "@shared/components/CloseButton.vue";
 import { formatDate } from "@shared/format";
 
 import {
@@ -20,7 +21,10 @@ import {
   STEP_MAX,
   STEPS_MAX,
   type Todo,
+  todoState,
 } from "../../admin/todos";
+import UserAvatar from "@shared/components/UserAvatar.vue";
+import DetailsToggle from "@shared/components/DetailsToggle.vue";
 
 const props = defineProps<{ todo: Todo; me: string; busy: boolean }>();
 const emit = defineEmits<{
@@ -49,11 +53,29 @@ const links = computed(() => props.todo.links.filter((link) => link.url !== prop
 const comments = computed(() => commentsOf(props.todo));
 const lastComment = computed(() => comments.value.at(-1));
 const ticked = computed(() => props.todo.steps.filter((step) => step.done).length);
+const state = computed(() => todoState(props.todo));
 const when = (iso: string) => formatDate(iso, "dayAndTime");
 const nameOf = (person: Todo["assignee"]) => {
   if (!person) return "Ancien membre";
   return person.id === props.me ? "Vous" : person.name;
 };
+
+const menu = ref<HTMLDetailsElement | null>(null);
+/** Closes the « ⋯ » menu, then does what its entry asks. */
+function pick(action: () => void): void {
+  if (menu.value) menu.value.open = false;
+  action();
+}
+function closeMenuOutside(event: PointerEvent): void {
+  if (menu.value?.open && !menu.value.contains(event.target as Node)) menu.value.open = false;
+}
+function closeMenu(): void {
+  if (!menu.value?.open) return;
+  menu.value.open = false;
+  menu.value.querySelector("summary")?.focus();
+}
+onMounted(() => document.addEventListener("pointerdown", closeMenuOutside));
+onBeforeUnmount(() => document.removeEventListener("pointerdown", closeMenuOutside));
 
 const commentField = ref<HTMLInputElement | null>(null);
 async function writeComment(): Promise<void> {
@@ -78,25 +100,67 @@ function tick(stepId: number, event: Event): void {
 </script>
 
 <template>
-  <article data-tour="todo-card" class="card bg-base-100" :aria-labelledby="`${id}-title`">
-    <div class="card-body p-4 gap-2">
-      <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-base-content/70">
-        <span>
-          <i class="ph" :class="SOURCES[todo.source].icon" aria-hidden="true"></i>
-          {{ SOURCES[todo.source].label }}<template v-if="todo.origin_author"> de {{ todo.origin_author }}</template
-          ><template v-if="todo.created_by"> · {{ todo.created_by.name }}</template>
-        </span>
-        <span v-if="done && todo.done_at">Terminée par {{ nameOf(todo.done_by) }}, le {{ when(todo.done_at) }}</span>
-        <span v-else>{{ when(todo.created_at) }}</span>
-        <span
-          v-if="timing"
-          :class="{ 'font-bold text-error-accent': timing.tone === 'late', 'font-bold text-base-content': timing.tone === 'soon' }"
-        >
-          <i class="ph ph-calendar-blank" aria-hidden="true"></i> {{ timing.text }}
-        </span>
-        <span v-if="idle" class="font-bold text-error-accent">{{ idle }}</span>
-      </p>
-      <h3 :id="`${id}-title`" class="font-bold text-lg leading-snug break-words" tabindex="-1" data-todo-title>{{ todo.title }}</h3>
+  <article data-tour="todo-card" class="card bg-base-100 border border-base-300" :aria-labelledby="`${id}-title`">
+    <div class="card-body p-4 gap-3">
+      <div class="flex items-start gap-2">
+        <div class="flex-1 min-w-0 space-y-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h3 :id="`${id}-title`" class="font-bold text-lg leading-snug break-words" tabindex="-1" data-todo-title>{{ todo.title }}</h3>
+            <span class="badge badge-sm" :class="state.badge">{{ state.label }}</span>
+          </div>
+          <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-base-content/70">
+            <span v-if="!done" class="flex items-center gap-1.5 text-base-content" data-todo-assignee>
+              <span class="sr-only">Prise par</span>
+              <UserAvatar :user="todo.assignee ?? null" size="sm" />
+              {{ todo.assignee ? nameOf(todo.assignee) : "Personne" }}
+            </span>
+            <span>
+              <i class="ph" :class="SOURCES[todo.source].icon" aria-hidden="true"></i>
+              {{ SOURCES[todo.source].label }}<template v-if="todo.origin_author"> de {{ todo.origin_author }}</template
+              ><template v-if="todo.created_by"> · {{ todo.created_by.name }}</template>
+            </span>
+            <span v-if="done && todo.done_at">Terminée par {{ nameOf(todo.done_by) }}, le {{ when(todo.done_at) }}</span>
+            <span v-else>{{ when(todo.created_at) }}</span>
+            <span
+              v-if="timing"
+              :class="{ 'font-bold text-error-accent': timing.tone === 'late', 'font-bold text-base-content': timing.tone === 'soon' }"
+            >
+              <i class="ph ph-calendar-blank" aria-hidden="true"></i> {{ timing.text }}
+            </span>
+            <span v-if="idle" class="font-bold text-error-accent">{{ idle }}</span>
+          </p>
+        </div>
+        <div v-if="!done" class="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            class="btn btn-sm btn-ghost btn-square"
+            title="Modifier"
+            aria-haspopup="dialog"
+            :disabled="busy"
+            @click="emit('edit')"
+          >
+            <i class="ph ph-pencil-simple" aria-hidden="true"></i>
+            <span class="sr-only">Modifier</span>
+          </button>
+          <details v-if="todo.assignee" ref="menu" class="dropdown dropdown-end" @keydown.esc="closeMenu">
+            <summary class="btn btn-sm btn-ghost btn-square" title="Autres actions" aria-label="Autres actions">
+              <i class="ph ph-dots-three-outline" aria-hidden="true"></i>
+            </summary>
+            <ul class="dropdown-content menu menu-sm bg-base-100 rounded-box shadow-lg border border-base-300 z-20 w-52 p-2">
+              <li v-if="mine">
+                <button type="button" :disabled="busy" @click="pick(() => emit('release'))">
+                  <i class="ph ph-arrow-u-up-left" aria-hidden="true"></i> Rendre
+                </button>
+              </li>
+              <li v-else>
+                <button type="button" :disabled="busy" @click="pick(() => emit('take'))">
+                  <i class="ph ph-hand-grabbing" aria-hidden="true"></i> Reprendre
+                </button>
+              </li>
+            </ul>
+          </details>
+        </div>
+      </div>
       <template v-if="todo.body && todo.body !== todo.title && (!done || unfolded)">
         <blockquote v-if="todo.source === 'message'" class="whitespace-pre-line break-words border-l-4 border-base-content/30 pl-3">{{ todo.body }}</blockquote>
         <p v-else class="whitespace-pre-line break-words">{{ todo.body }}</p>
@@ -121,9 +185,9 @@ function tick(stepId: number, event: Event): void {
         <strong> {{ logAuthor(lastComment) }}</strong> : {{ lastComment.detail }}
       </p>
 
-      <div v-if="todo.steps.length && (!done || unfolded)">
-        <p class="text-sm font-bold text-base-content/70">Sous-tâches : {{ ticked }} sur {{ todo.steps.length }}</p>
-        <ul>
+      <section v-if="(todo.steps.length || (unfolded && !done)) && (!done || unfolded)" :aria-labelledby="`${id}-steps`">
+        <h4 :id="`${id}-steps`" class="text-sm font-bold">Sous-tâches<template v-if="todo.steps.length"> : {{ ticked }} sur {{ todo.steps.length }}</template></h4>
+        <ul v-if="todo.steps.length">
           <li v-for="step in todo.steps" :key="step.id" class="flex items-center gap-2">
             <label class="flex flex-1 items-center gap-2 py-1.5 min-w-0" :class="{ 'cursor-pointer': !done }">
               <input
@@ -135,56 +199,41 @@ function tick(stepId: number, event: Event): void {
               />
               <span class="break-words min-w-0" :class="{ 'line-through text-base-content/70': step.done }">{{ step.label }}</span>
             </label>
-            <button
+            <CloseButton
               v-if="unfolded && !done"
-              type="button"
-              class="btn btn-ghost btn-sm btn-square"
-              :aria-label="`Retirer la sous-tâche ${step.label}`"
-              title="Retirer"
+              compact
+              :label="`Retirer la sous-tâche ${step.label}`"
               :disabled="busy"
               @click="emit('removeStep', step.id)"
-            >
-              <i class="ph ph-x" aria-hidden="true"></i>
-            </button>
+            />
           </li>
         </ul>
-      </div>
-      <form v-if="unfolded && !done && todo.steps.length < STEPS_MAX" class="flex gap-2" @submit.prevent="sendStep">
-        <input v-model="newStep" class="input input-sm flex-1" :maxlength="STEP_MAX" aria-label="Nouvelle sous-tâche" placeholder="Nouvelle sous-tâche" />
-        <button type="submit" class="btn btn-sm" :disabled="busy">Ajouter</button>
-      </form>
+        <form v-if="unfolded && !done && todo.steps.length < STEPS_MAX" class="flex gap-2 mt-1" @submit.prevent="sendStep">
+          <input v-model="newStep" class="input input-sm flex-1" :maxlength="STEP_MAX" aria-label="Nouvelle sous-tâche" placeholder="Nouvelle sous-tâche" />
+          <button type="submit" class="btn btn-sm" :disabled="busy">Ajouter</button>
+        </form>
+      </section>
 
-      <div data-tour="todo-actions" class="flex flex-wrap items-center gap-2">
-        <span v-if="!done" class="flex items-center gap-2 mr-auto text-sm">
-          <img v-if="todo.assignee" :src="todo.assignee.avatar" alt="" class="w-7 h-7 rounded-full" />
-          <i v-else class="ph ph-user-circle-dashed text-2xl" aria-hidden="true"></i>
-          {{ todo.assignee ? nameOf(todo.assignee) : "Personne" }}
+      <div data-tour="todo-actions" class="flex flex-wrap items-center gap-2 border-t border-base-300 pt-3">
+        <DetailsToggle v-model="unfolded" :controls="`${id}-details`" :count="todo.log.length" />
+        <span class="flex flex-wrap items-center gap-2 ml-auto">
+          <template v-if="!done">
+            <button v-if="!unfolded" type="button" class="btn btn-sm btn-ghost" @click="writeComment">
+              Commenter<template v-if="comments.length"> ({{ comments.length }})</template>
+            </button>
+            <template v-if="todo.assignee">
+              <button type="button" class="btn btn-sm btn-primary" :disabled="busy" @click="emit('finish')">Terminé</button>
+            </template>
+            <template v-else>
+              <button type="button" class="btn btn-sm btn-ghost" :disabled="busy" @click="emit('finish')">Terminé</button>
+              <button type="button" class="btn btn-sm btn-primary" :disabled="busy" @click="emit('take')">Je prends</button>
+            </template>
+          </template>
+          <button v-else type="button" class="btn btn-sm btn-primary" :disabled="busy" @click="emit('reopen')">Rouvrir</button>
         </span>
-        <button
-          type="button"
-          class="btn btn-sm btn-ghost"
-          :class="{ 'ml-auto': done }"
-          :aria-expanded="unfolded"
-          :aria-label="`Détails de ${todo.title}`"
-          @click="unfolded = !unfolded"
-        >
-          Détails <i class="ph" :class="unfolded ? 'ph-caret-up' : 'ph-caret-down'" aria-hidden="true"></i>
-        </button>
-        <button v-if="!unfolded && !done" type="button" class="btn btn-sm btn-ghost" @click="writeComment">
-          Commenter<template v-if="comments.length"> ({{ comments.length }})</template>
-        </button>
-        <button v-if="unfolded && !done" type="button" class="btn btn-sm btn-ghost" @click="emit('edit')">Modifier</button>
-        <template v-if="!done">
-          <button v-if="mine" type="button" class="btn btn-sm" :disabled="busy" @click="emit('release')">Rendre</button>
-          <button v-else type="button" class="btn btn-sm" :class="{ 'btn-primary': !todo.assignee }" :disabled="busy" @click="emit('take')">
-            {{ todo.assignee ? "Reprendre" : "Je prends" }}
-          </button>
-          <button type="button" class="btn btn-sm" :class="{ 'btn-primary': mine }" :disabled="busy" @click="emit('finish')">Terminé</button>
-        </template>
-        <button v-else type="button" class="btn btn-sm" :disabled="busy" @click="emit('reopen')">Rouvrir</button>
       </div>
 
-      <div v-if="unfolded" class="border-t border-base-content/20 pt-3 space-y-3">
+      <div v-if="unfolded" :id="`${id}-details`" class="border-t border-base-300 pt-3 space-y-3">
         <ol class="space-y-1 text-sm" :aria-label="`Journal de ${todo.title}`">
           <li v-for="entry in todo.log" :key="entry.id" class="break-words">
             <strong>{{ logAuthor(entry) }}</strong> {{ logText(entry) }}

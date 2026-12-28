@@ -29,9 +29,8 @@ import {
   type RuleBreach,
   type SanctionLevel,
 } from "../../rules";
+import { HINT, LABEL } from "@shared/forms";
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
-const HINT = "text-sm text-base-content/70";
 
 const route = useRoute();
 const document = rulesDocumentOf(route);

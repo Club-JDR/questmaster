@@ -10,6 +10,7 @@ import ModalDialog from "@shared/components/ModalDialog.vue";
 
 import { REPLY_MAX, type Todo, type TodoReplySetting } from "../../admin/todos";
 import TodoGif from "./TodoGif.vue";
+import { LABEL } from "@shared/forms";
 
 const props = defineProps<{
   todo: Todo | null;
@@ -60,7 +61,7 @@ function submit(): void {
         </label>
         <template v-if="answering">
           <div>
-            <label :for="`${id}-text`" class="label text-base-content font-bold">Message (facultatif)</label>
+            <label :for="`${id}-text`" :class="LABEL">Message (facultatif)</label>
             <textarea :id="`${id}-text`" v-model="text" class="textarea w-full" rows="2" :maxlength="REPLY_MAX"></textarea>
           </div>
           <div v-if="usual?.gif">

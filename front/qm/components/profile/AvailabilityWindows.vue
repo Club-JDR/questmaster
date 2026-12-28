@@ -7,6 +7,8 @@
  */
 import { nextTick } from "vue";
 
+import CloseButton from "@shared/components/CloseButton.vue";
+
 import {
   MIDNIGHT,
   WEEKDAYS,
@@ -76,15 +78,11 @@ async function remove(day: number, index: number): Promise<void> {
             @blur="window.end ||= MIDNIGHT"
           />
           <span v-if="pastMidnight(window)" class="badge badge-sm bg-base-200 border-base-300">lendemain</span>
-          <button
-            type="button"
-            class="btn btn-sm btn-ghost btn-square"
-            :aria-label="`Retirer le créneau ${index + 1} du ${label.toLowerCase()}`"
-            title="Retirer ce créneau"
+          <CloseButton
+            compact
+            :label="`Retirer le créneau ${index + 1} du ${label.toLowerCase()}`"
             @click="remove(day, index)"
-          >
-            <i class="ph ph-x" aria-hidden="true"></i>
-          </button>
+          />
         </div>
         <button
           v-if="(model[day] ?? []).length < WINDOWS_PER_DAY"

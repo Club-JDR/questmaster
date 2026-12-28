@@ -8,6 +8,7 @@
 import { computed, ref, watch } from "vue";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import PageTour from "@shared/components/PageTour.vue";
 import SkeletonTable from "@shared/components/SkeletonTable.vue";
@@ -164,9 +165,7 @@ for (const deletion of [channelRemoval, messageDeletion]) {
           </td>
         </tr>
         <tr v-if="!channels.data.value.length">
-          <td colspan="3" class="text-center text-base-content/70 py-6">
-            Aucun salon de publication. Ajoutez-en un pour pouvoir composer un message.
-          </td>
+          <td colspan="3"><EmptyState text="Aucun salon de publication. Ajoutez-en un pour pouvoir composer un message." /></td>
         </tr>
       </tbody>
     </table>

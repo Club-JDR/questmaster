@@ -41,6 +41,6 @@ const page = useResource(async () => {
       @saved="emit('saved', $event)"
       @cancel="emit('cancel')"
     />
-    <button v-else type="button" class="btn mt-4" @click="emit('cancel')">Annuler</button>
+    <button v-else type="button" class="btn btn-ghost mt-4" @click="emit('cancel')">Annuler</button>
   </div>
 </template>

@@ -13,6 +13,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
+import CloseButton from "./CloseButton.vue";
 import {
   fieldOf,
   labelOf,
@@ -541,16 +542,14 @@ const valuesOf = (key: string) => {
         <button
           v-if="invertible(chip)"
           type="button"
-          class="btn btn-ghost btn-xs btn-circle"
+          class="btn btn-ghost btn-xs btn-square"
           :aria-label="`${chip.negated ? 'Garder plutôt' : 'Exclure plutôt'} : ${chip.label}`"
           :title="chip.negated ? 'Garder plutôt' : 'Exclure plutôt'"
           @click="invertChip(chip)"
         >
           <i class="ph ph-arrows-left-right" aria-hidden="true"></i>
         </button>
-        <button type="button" class="btn btn-ghost btn-xs btn-circle" :aria-label="`Retirer le filtre ${chip.label}`" @click="removeChip(chip)">
-          <i class="ph ph-x" aria-hidden="true"></i>
-        </button>
+        <CloseButton compact :label="`Retirer le filtre ${chip.label}`" @click="removeChip(chip)" />
       </span>
     </div>
 

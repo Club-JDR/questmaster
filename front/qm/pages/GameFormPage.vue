@@ -383,8 +383,8 @@ async function changeDate(): Promise<void> {
       </template>
     </LoadStatus>
 
-    <div v-if="refusal" role="alert" class="alert alert-warning max-w-2xl mx-auto">
-      <i class="ph ph-warning text-lg" aria-hidden="true"></i>
+    <div v-if="refusal" role="alert" class="alert alert-warning max-w-2xl mx-auto text-sm">
+      <i class="ph ph-warning" aria-hidden="true"></i>
       <span>{{ refusal.message }}</span>
       <RouterLink v-if="refusal.back" :to="refusal.back" class="btn btn-sm">Retour à l'annonce</RouterLink>
     </div>
@@ -393,9 +393,9 @@ async function changeDate(): Promise<void> {
       v-if="loaded && found"
       role="region"
       aria-label="Saisie non enregistrée"
-      class="alert alert-info mb-4"
+      class="alert alert-info mb-4 text-sm"
     >
-      <i class="ph ph-clock-counter-clockwise text-lg" aria-hidden="true"></i>
+      <i class="ph ph-clock-counter-clockwise" aria-hidden="true"></i>
       <div>
         <p>
           Une saisie non enregistrée du
@@ -435,10 +435,7 @@ async function changeDate(): Promise<void> {
           </div>
 
           <div class="space-y-2 sticky top-24" :aria-busy="busy" data-tour="post-actions">
-            <div v-if="error" role="alert" class="alert alert-error text-sm">
-              <i class="ph ph-x-circle" aria-hidden="true"></i>
-              <span>{{ error }}</span>
-            </div>
+            <p v-if="error" role="alert" class="text-sm text-error-accent">{{ error }}</p>
 
             <button
               v-if="mode === 'branch'"
@@ -487,7 +484,7 @@ async function changeDate(): Promise<void> {
         Vous pouvez modifier la date, ou publier quand même si c'est volontaire.
       </p>
       <div class="modal-action">
-        <button type="button" class="btn" @click="changeDate">
+        <button type="button" class="btn btn-ghost" @click="changeDate">
           <i class="ph ph-pencil-simple" aria-hidden="true"></i> Modifier la date
         </button>
         <button type="button" class="btn btn-warning" @click="confirmPastDate">

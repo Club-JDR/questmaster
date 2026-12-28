@@ -8,6 +8,7 @@
 import { computed, ref, watch } from "vue";
 
 import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
@@ -22,10 +23,10 @@ import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminPager from "../../components/admin/AdminPager.vue";
 import AdminSearchBar from "../../components/admin/AdminSearchBar.vue";
 import DeleteButton from "../../components/admin/DeleteButton.vue";
+import { LABEL } from "@shared/forms";
 
 type Redirect = Schemas["SiteRedirect"];
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const dateTime = (naiveUtc: string) => toParisInput(fromNaiveUtc(naiveUtc)).replace("T", " ");
 const STATUS_CODES = [301, 302] as const;
 
@@ -163,7 +164,7 @@ watch(deletion.status, (status) => {
             </td>
           </tr>
           <tr v-if="!redirects.data.value.items.length">
-            <td colspan="6" class="text-center text-base-content/70 py-6">Aucune redirection.</td>
+            <td colspan="6"><EmptyState text="Aucune redirection." /></td>
           </tr>
         </tbody>
       </table>

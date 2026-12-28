@@ -23,11 +23,11 @@ import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import DeleteButton from "../../components/admin/DeleteButton.vue";
 import DiscordDirectoryStatus from "../../components/admin/DiscordDirectoryStatus.vue";
 import DiscordIdPicker from "../../components/admin/DiscordIdPicker.vue";
+import { LABEL } from "@shared/forms";
 
 type Grant = Schemas["PermissionGrant"];
 type SubjectType = Grant["subject_type"];
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 
 const permissions = useResource(() => apiGet("/permissions/"));
 const grantsByKey = computed(() => {

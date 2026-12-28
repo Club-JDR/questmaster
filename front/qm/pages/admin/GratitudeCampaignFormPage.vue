@@ -17,9 +17,8 @@ import AdminFormFooter from "../../components/admin/AdminFormFooter.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import { INTRO_MAX } from "../../gratitude";
 import { GRATITUDE_FORM_TOUR } from "../../tours";
+import { HINT, LABEL } from "@shared/forms";
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
-const HINT = "text-xs text-base-content/70";
 const LIST = "/admin/gratitude/";
 
 type Form = ReturnType<typeof toForm>;

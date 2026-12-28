@@ -15,7 +15,7 @@ import { answerLeave, leaveQuestion } from "../unsaved";
   >
     <p class="py-4">Si vous quittez cette page, ce que vous avez saisi sera perdu.</p>
     <div class="modal-action">
-      <button type="button" class="btn" @click="answerLeave(false)">Rester sur la page</button>
+      <button type="button" class="btn btn-ghost" @click="answerLeave(false)">Rester sur la page</button>
       <button type="button" class="btn btn-error" @click="answerLeave(true)">Quitter sans enregistrer</button>
     </div>
   </ModalDialog>

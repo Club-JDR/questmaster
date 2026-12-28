@@ -8,8 +8,8 @@ import { hexColor, parseHexColor } from "@shared/format";
 import { useAdminForm } from "../../admin/forms";
 import AdminFormFooter from "../../components/admin/AdminFormFooter.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
+import { LABEL } from "@shared/forms";
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const LIST = "/admin/special-events/";
 
 function toForm(event: Schemas["SpecialEvent"] | null) {

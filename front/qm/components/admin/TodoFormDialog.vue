@@ -12,6 +12,7 @@ import ModalDialog from "@shared/components/ModalDialog.vue";
 import { formatDate } from "@shared/format";
 
 import { STEP_MAX, STEPS_MAX, TITLE_MAX, type Todo } from "../../admin/todos";
+import { LABEL } from "@shared/forms";
 
 const props = defineProps<{ todo: Todo | null; busy: boolean; error: string; deadline?: string | null }>();
 const emit = defineEmits<{ create: [task: Schemas["TodoInput"]]; change: [task: Schemas["TodoUpdate"]] }>();
@@ -57,16 +58,16 @@ function submit(moveDeadline = false): void {
   <ModalDialog v-model:open="open" :title="todo ? 'Modifier la tâche' : 'Nouvelle tâche'" :icon="todo ? 'ph-pencil-simple' : 'ph-plus-circle'">
     <form class="space-y-3 pt-3" @submit.prevent="submit()">
       <div>
-        <label :for="`${id}-title`" class="label text-base-content font-bold">Titre</label>
+        <label :for="`${id}-title`" :class="LABEL">Titre</label>
         <input :id="`${id}-title`" v-model="title" class="input w-full" required pattern=".*\S.*" :maxlength="TITLE_MAX" />
       </div>
       <div>
-        <label :for="`${id}-due`" class="label text-base-content font-bold">Date limite (facultatif)</label>
+        <label :for="`${id}-due`" :class="LABEL">Date limite (facultatif)</label>
         <input :id="`${id}-due`" v-model="due" type="date" class="input w-full" />
       </div>
       <template v-if="!todo">
         <div>
-          <label :for="`${id}-steps`" class="label text-base-content font-bold">Sous-tâches, une par ligne (facultatif)</label>
+          <label :for="`${id}-steps`" :class="LABEL">Sous-tâches, une par ligne (facultatif)</label>
           <textarea
             :id="`${id}-steps`"
             v-model="steps"

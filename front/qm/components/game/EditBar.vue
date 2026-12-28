@@ -32,13 +32,13 @@ watch(
         <template v-else-if="dirty">Modifications non enregistrées</template>
         <template v-else>Vous modifiez l'annonce</template>
       </p>
-      <button v-if="leaving" type="button" class="btn btn-sm" @click="emit('stay')">
+      <button v-if="leaving" type="button" class="btn btn-sm btn-ghost" @click="emit('stay')">
         Continuer l'édition
       </button>
       <button
         type="button"
         class="btn btn-sm"
-        :class="{ 'btn-error': leaving }"
+        :class="leaving ? 'btn-error' : 'btn-ghost'"
         :disabled="busy"
         @click="emit('discard')"
       >
@@ -54,6 +54,6 @@ watch(
         Enregistrer
       </button>
     </div>
-    <p v-if="error" role="alert" class="text-error-accent text-sm mt-2">{{ error }}</p>
+    <p v-if="error" role="alert" class="text-sm text-error-accent mt-2">{{ error }}</p>
   </section>
 </template>

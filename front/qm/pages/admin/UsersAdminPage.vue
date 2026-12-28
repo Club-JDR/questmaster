@@ -7,6 +7,7 @@
 import { computed, watch } from "vue";
 
 import { apiGet, type Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useResource } from "@shared/composables/useResource";
 import { useSession } from "@shared/composables/useSession";
@@ -95,7 +96,7 @@ const ACTION = "btn btn-ghost btn-xs";
             </td>
           </tr>
           <tr v-if="!users.data.value.items.length">
-            <td colspan="4" class="text-center text-base-content/70 py-6">Aucun utilisateur.</td>
+            <td colspan="4"><EmptyState text="Aucun utilisateur." /></td>
           </tr>
         </tbody>
       </table>

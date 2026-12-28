@@ -24,12 +24,11 @@ import DiscordDirectoryStatus from "../../components/admin/DiscordDirectoryStatu
 import DiscordIdPicker from "../../components/admin/DiscordIdPicker.vue";
 import { SETTINGS_TOUR } from "../../tours";
 import { useUnsavedGuard } from "../../unsaved";
+import { HINT, LABEL } from "@shared/forms";
 
 type Settings = Schemas["Settings"];
 type Operational = Required<Schemas["OperationalSettings"]>;
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
-const HINT = "text-xs text-base-content/70";
 const UNSET = "(non défini)";
 
 const settings = useResource(() => apiGet("/settings/"));
@@ -503,8 +502,8 @@ async function clearCache(target: string, label: string): Promise<void> {
     </section>
 
     <form data-tour="settings-overrides" id="overrides-form" class="rounded-box border-2 border-error p-4 space-y-4" @submit.prevent="saveOverrides">
-      <div role="note" class="alert alert-error">
-        <i class="ph ph-warning-octagon text-xl" aria-hidden="true"></i>
+      <div role="note" class="alert alert-error text-sm">
+        <i class="ph ph-warning-octagon" aria-hidden="true"></i>
         <span>
           <strong>Attention :</strong> modifier ces paramètres peut empêcher le bon fonctionnement de l'application. Ces
           valeurs remplacent la configuration issue des variables d'environnement. La valeur actuellement utilisée est

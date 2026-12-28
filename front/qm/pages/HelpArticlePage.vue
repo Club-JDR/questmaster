@@ -199,9 +199,7 @@ async function answer(helpful: boolean): Promise<void> {
                 <code>/aide</code> sur Discord, ou demandez à la communauté.
               </template>
             </output>
-            <div v-if="failure" role="alert" class="alert alert-error text-sm">
-              {{ failure }}
-            </div>
+            <p v-if="failure" role="alert" class="text-sm text-error-accent">{{ failure }}</p>
           </div>
         </section>
 

@@ -9,6 +9,8 @@ import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
+import CloseButton from "@shared/components/CloseButton.vue";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import SkeletonField from "@shared/components/SkeletonField.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
@@ -40,8 +42,8 @@ import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import { flashOnNextPage } from "../../flash";
 import { actionError } from "../../gameDetails";
 import { useUnsavedGuard } from "../../unsaved";
+import { LABEL } from "@shared/forms";
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const OPTIONAL = "font-normal text-xs text-base-content/70";
 const CARD = "card bg-base-100 shadow-md";
 const LIST = "/admin/games/";
@@ -374,18 +376,16 @@ const removalQuestion = computed(() => {
                   <span class="truncate"
                     >{{ player.name }} <span class="text-base-content/70 font-mono text-xs">({{ player.id }})</span></span
                   >
-                  <button
-                    type="button"
-                    class="btn btn-ghost btn-xs text-error-accent"
-                    :aria-label="`Retirer ${player.name} de la partie`"
+                  <CloseButton
+                    compact
+                    class="text-error-accent"
+                    :label="`Retirer ${player.name} de la partie`"
                     :disabled="rosterBusy"
                     @click="askRemoval({ kind: 'player', user: player })"
-                  >
-                    <i class="ph ph-x" aria-hidden="true"></i>
-                  </button>
+                  />
                 </li>
               </ul>
-              <p v-else class="text-sm text-base-content/70">Aucun·e joueur·euse inscrit·e.</p>
+              <EmptyState v-else section text="Aucun·e joueur·euse inscrit·e." />
               <div class="flex items-start gap-2 mt-3">
                 <UserTypeahead
                   ref="playerPicker"
@@ -409,18 +409,16 @@ const removalQuestion = computed(() => {
                   <span class="truncate"
                     >{{ viewer.name }} <span class="text-base-content/70 font-mono text-xs">({{ viewer.id }})</span></span
                   >
-                  <button
-                    type="button"
-                    class="btn btn-ghost btn-xs text-error-accent"
-                    :aria-label="`Retirer ${viewer.name} des spectateur·ices`"
+                  <CloseButton
+                    compact
+                    class="text-error-accent"
+                    :label="`Retirer ${viewer.name} des spectateur·ices`"
                     :disabled="rosterBusy"
                     @click="askRemoval({ kind: 'viewer', user: viewer })"
-                  >
-                    <i class="ph ph-x" aria-hidden="true"></i>
-                  </button>
+                  />
                 </li>
               </ul>
-              <p v-else class="text-sm text-base-content/70">Aucun·e spectateur·ice.</p>
+              <EmptyState v-else section text="Aucun·e spectateur·ice." />
             </div>
           </div>
         </section>
@@ -470,7 +468,7 @@ const removalQuestion = computed(() => {
             <legend :class="LABEL">Classification (0–2)</legend>
             <div class="space-y-2 mt-1">
               <div v-for="axis in CLASSIFICATION" :key="axis.key">
-                <label :for="`class-${axis.key}`" class="text-xs text-base-content/70 block mb-0.5">{{ axis.label }}</label>
+                <label :for="`class-${axis.key}`" :class="LABEL">{{ axis.label }}</label>
                 <input
                   :id="`class-${axis.key}`"
                   v-model.number="form.classification[axis.key]"

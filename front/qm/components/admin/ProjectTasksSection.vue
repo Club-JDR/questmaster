@@ -12,10 +12,13 @@
 import { computed, nextTick, ref, useId } from "vue";
 import { RouterLink } from "vue-router";
 
+import EmptyState from "@shared/components/EmptyState.vue";
 import { formatDate } from "@shared/format";
 
 import { afterDeadline, isClosed, isLate, openTasks, type Project, taskStatus } from "../../admin/projects";
 import { TITLE_MAX } from "../../admin/todos";
+import UserAvatar from "@shared/components/UserAvatar.vue";
+import { LABEL } from "@shared/forms";
 
 const SHOWN = 5;
 
@@ -92,7 +95,7 @@ function submit(): void {
         />
       </div>
       <div>
-        <label :for="`${id}-due`" class="text-xs text-base-content/70 block">Date limite (facultatif)</label>
+        <label :for="`${id}-due`" :class="LABEL">Date limite (facultatif)</label>
         <input
           :id="`${id}-due`"
           v-model="dueOn"
@@ -112,14 +115,7 @@ function submit(): void {
     </form>
     <ul v-if="tasks.length" class="space-y-1.5 text-sm" :id="`${id}-list`">
       <li v-for="task in shown" :key="task.id" class="flex items-center gap-2" data-project-task>
-        <img
-          v-if="task.assignee"
-          :src="task.assignee.avatar"
-          alt=""
-          class="w-6 h-6 rounded-full shrink-0"
-          :title="taskStatus(task)"
-        />
-        <i v-else class="ph ph-user-circle-dashed text-2xl leading-none shrink-0" :title="taskStatus(task)" aria-hidden="true"></i>
+        <UserAvatar :user="task.assignee" size="sm" :title="taskStatus(task)" />
         <RouterLink :to="{ path: '/admin/todo/', query: { tache: String(task.id) } }" class="link grow min-w-0 truncate">
           {{ task.title }}
         </RouterLink>
@@ -133,7 +129,7 @@ function submit(): void {
         </span>
       </li>
     </ul>
-    <p v-else class="text-sm text-base-content/70">Aucune tâche à faire.</p>
+    <EmptyState v-else section text="Aucune tâche à faire." />
     <button
       v-if="hidden > 0"
       type="button"

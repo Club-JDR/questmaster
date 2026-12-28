@@ -10,6 +10,7 @@ import { computed, ref, useId, watch } from "vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 
 import { NOTE_MAX, type Project } from "../../admin/projects";
+import { LABEL } from "@shared/forms";
 
 const props = defineProps<{ project: Project | null; drop: boolean; busy: boolean; error: string }>();
 const emit = defineEmits<{ end: [note: string | null, finishTasks: boolean] }>();
@@ -37,7 +38,7 @@ const title = computed(() => (props.drop ? "Abandonner le projet" : "Terminer le
         pas le projet.
       </p>
       <div>
-        <label :for="`${id}-note`" class="label text-base-content font-bold">
+        <label :for="`${id}-note`" :class="LABEL">
           {{ drop ? "Pourquoi l'abandonner" : "Ce qui a été fait (facultatif)" }}
         </label>
         <textarea

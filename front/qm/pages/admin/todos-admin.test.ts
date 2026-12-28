@@ -299,6 +299,20 @@ describe("the admins' todo", () => {
     expect(boxes[1]!.element.checked).toBe(false);
   });
 
+  it("unfolds a task's details and log from its foot, and folds them again", async () => {
+    const wrapper = await mountPage();
+    const card = wrapper.get('[data-todo="7"]');
+    const toggle = card.get("[data-details-toggle]");
+    expect(toggle.attributes("aria-expanded")).toBe("false");
+    await toggle.trigger("click");
+    await flushPromises();
+    expect(toggle.attributes("aria-expanded")).toBe("true");
+    expect(card.find('ol[aria-label^="Journal de"]').exists()).toBe(true);
+    await toggle.trigger("click");
+    await flushPromises();
+    expect(card.find('ol[aria-label^="Journal de"]').exists()).toBe(false);
+  });
+
   it("comments without taking, and empties the field once sent", async () => {
     const wrapper = await mountPage();
     const card = wrapper.get('[data-todo="7"]');

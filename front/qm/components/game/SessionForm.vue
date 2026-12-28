@@ -115,7 +115,7 @@ function submit(): void {
         />
       </label>
     </div>
-    <p v-if="!values.byEnd" :id="`${id}-hint`" class="text-xs text-base-content/70">
+    <p v-if="!values.byEnd" :id="`${id}-hint`" class="text-sm text-base-content/70 mt-1">
       Durée : ex. 3h ou 2h30 ; vide, {{ formatDuration(defaultMinutes) }} ({{ defaultLabel }}).
     </p>
     <button type="button" class="link text-xs min-h-6" @click="swap">
@@ -124,11 +124,11 @@ function submit(): void {
     <p :id="`${id}-summary`" aria-live="polite" :class="preview.ok ? 'font-semibold' : 'text-error-accent'">
       {{ preview.ok ? preview.summary : preview.message }}
     </p>
-    <p v-if="error" role="alert" class="text-error-accent">{{ error }}</p>
+    <p v-if="error" role="alert" class="text-sm text-error-accent">{{ error }}</p>
     <p v-if="announced" class="text-xs text-base-content/70">Un message sera posté dans le salon de la partie.</p>
     <div class="flex gap-2">
       <button type="submit" class="btn btn-primary btn-sm flex-1" :disabled="busy">{{ submitLabel }}</button>
-      <button type="button" class="btn btn-sm flex-1" @click="emit('close')">{{ closeLabel }}</button>
+      <button type="button" class="btn btn-sm btn-ghost flex-1" @click="emit('close')">{{ closeLabel }}</button>
     </div>
   </form>
 </template>

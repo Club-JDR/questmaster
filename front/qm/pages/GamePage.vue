@@ -18,6 +18,7 @@ import { onBeforeRouteUpdate, RouterLink, useRoute, useRouter } from "vue-router
 
 import { apiGet, apiSend, ApiError, type Schemas } from "@shared/api/client";
 import { pageTitle } from "@shared/a11y";
+import CloseButton from "@shared/components/CloseButton.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import PageTour from "@shared/components/PageTour.vue";
 import { useAction } from "@shared/composables/useAction";
@@ -826,20 +827,18 @@ async function carryOver(ids: string[]): Promise<void> {
         @focusin="holdPin"
         @focusout="pinForAWhile"
       >
-        <div v-if="success" class="alert alert-success">
-          <i class="ph ph-check-circle text-lg" aria-hidden="true"></i>
+        <div v-if="success" class="alert alert-success text-sm">
+          <i class="ph ph-check-circle" aria-hidden="true"></i>
           <span>{{ success }}</span>
-          <button type="button" class="btn btn-sm btn-ghost btn-circle" aria-label="Fermer" @click="success = ''">
-            <i class="ph ph-x" aria-hidden="true"></i>
-          </button>
+          <CloseButton @click="success = ''" />
         </div>
       </div>
       <div
         v-if="canManage && !editing && canPublish(game)"
-        class="alert alert-info mb-4"
+        class="alert alert-info mb-4 text-sm"
         data-tour="manage-publish"
       >
-        <i class="ph ph-megaphone-simple text-lg" aria-hidden="true"></i>
+        <i class="ph ph-megaphone-simple" aria-hidden="true"></i>
         <span>Pas encore annoncée sur Discord.</span>
         <button
           id="publishButton"
@@ -851,8 +850,8 @@ async function carryOver(ids: string[]): Promise<void> {
           <i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> Publier sur Discord
         </button>
       </div>
-      <div v-if="game.paused_at" id="pauseBanner" class="alert alert-info mb-4">
-        <i class="ph ph-pause-circle text-lg" aria-hidden="true"></i>
+      <div v-if="game.paused_at" id="pauseBanner" class="alert alert-info mb-4 text-sm">
+        <i class="ph ph-pause-circle" aria-hidden="true"></i>
         <!-- The buttons go under the text when there is no room beside it. -->
         <div class="flex flex-wrap items-center justify-between gap-2">
           <span>
@@ -870,8 +869,8 @@ async function carryOver(ids: string[]): Promise<void> {
           </div>
         </div>
       </div>
-      <div v-if="canManage && !editing && seemsFinished(game)" class="alert alert-warning mb-4">
-        <i class="ph ph-flag-checkered text-lg" aria-hidden="true"></i>
+      <div v-if="canManage && !editing && seemsFinished(game)" class="alert alert-warning mb-4 text-sm">
+        <i class="ph ph-flag-checkered" aria-hidden="true"></i>
         <span>Toutes les sessions sont passées : partie terminée ?</span>
         <button
           id="finishedButton"
@@ -886,13 +885,11 @@ async function carryOver(ids: string[]): Promise<void> {
       <div
         v-if="failure"
         role="alert"
-        class="alert alert-error mb-4 flash-pinned sticky top-16 sm:top-20 z-40"
+        class="alert alert-error mb-4 flash-pinned sticky top-16 sm:top-20 z-40 text-sm"
       >
-        <i class="ph ph-x-circle text-lg" aria-hidden="true"></i>
+        <i class="ph ph-x-circle" aria-hidden="true"></i>
         <span>{{ failure }}</span>
-        <button type="button" class="btn btn-sm btn-ghost btn-circle" aria-label="Fermer" @click="failure = ''">
-          <i class="ph ph-x" aria-hidden="true"></i>
-        </button>
+        <CloseButton @click="failure = ''" />
       </div>
 
       <!-- A draft changes only by its GM's hand. -->

@@ -22,6 +22,7 @@ import {
   type AlertTemplate,
   type ReporterRole,
 } from "../../alertReport";
+import { LABEL } from "@shared/forms";
 
 const props = defineProps<{
   table: AlertTable;
@@ -111,7 +112,7 @@ async function edit(): Promise<void> {
   <ModalDialog v-model:open="open" title="Signalement" icon="ph-bell" icon-class="text-warning-accent" wide>
     <form v-if="!previewing" class="mt-4 space-y-4" @submit.prevent="review">
       <fieldset>
-        <legend class="text-sm font-semibold mb-2">De quoi s'agit-il ?</legend>
+        <legend :class="LABEL">De quoi s'agit-il ?</legend>
         <div class="flex flex-wrap gap-2">
           <button
             v-for="item in templates"
@@ -133,7 +134,7 @@ async function edit(): Promise<void> {
 
       <div v-if="template && (targets.length || asksSession)" class="grid gap-4 sm:grid-cols-2">
         <label v-if="targets.length" class="form-control w-full" :for="`${id}-target`">
-          <span class="label"><span class="label-text">Personne concernée</span></span>
+          <span :class="LABEL">Personne concernée</span>
           <select
             :id="`${id}-target`"
             v-model="targetId"
@@ -149,7 +150,7 @@ async function edit(): Promise<void> {
           </select>
         </label>
         <label v-if="asksSession" class="form-control w-full" :for="`${id}-session`">
-          <span class="label"><span class="label-text">Session concernée</span></span>
+          <span :class="LABEL">Session concernée</span>
           <select :id="`${id}-session`" v-model="sessionId" class="select select-bordered w-full">
             <option :value="null">Aucune en particulier</option>
             <option v-for="item in sessions" :key="item.id" :value="item.id">{{ sessionLabel(item) }}</option>
@@ -159,7 +160,7 @@ async function edit(): Promise<void> {
 
       <div>
         <label class="form-control" :for="`${id}-message`">
-          <span class="label"><span class="label-text">Décrivez les faits</span></span>
+          <span :class="LABEL">Décrivez les faits</span>
         </label>
         <textarea
           :id="`${id}-message`"
@@ -187,7 +188,7 @@ async function edit(): Promise<void> {
         <template v-if="role !== 'gm'">Le·a MJ saura uniquement qu'un signalement a été fait.</template>
       </p>
       <div class="modal-action">
-        <button type="button" class="btn" @click="open = false">Annuler</button>
+        <button type="button" class="btn btn-ghost" @click="open = false">Annuler</button>
         <button type="submit" class="btn btn-warning">
           <i class="ph ph-eye" aria-hidden="true"></i>
           Prévisualiser
@@ -229,7 +230,7 @@ async function edit(): Promise<void> {
       </section>
       <p v-if="error" role="alert" class="text-sm text-error-accent">{{ error }}</p>
       <div class="modal-action">
-        <button type="button" class="btn" :disabled="busy" @click="edit">
+        <button type="button" class="btn btn-ghost" :disabled="busy" @click="edit">
           <i class="ph ph-pencil-simple" aria-hidden="true"></i>
           Modifier
         </button>

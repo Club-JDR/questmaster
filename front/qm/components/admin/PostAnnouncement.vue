@@ -8,6 +8,7 @@ import { computed } from "vue";
 import { apiGet } from "@shared/api/client";
 import { useResource } from "@shared/composables/useResource";
 import { formatSessionDay, formatTime, fromNaiveUtc } from "@shared/format";
+import { LABEL } from "@shared/forms";
 
 defineProps<{ announcedAt: string | null }>();
 const announce = defineModel<boolean>("announce", { required: true });
@@ -34,11 +35,11 @@ const unlisted = computed(
       <input id="announce" v-model="announce" type="checkbox" class="checkbox checkbox-sm" aria-describedby="announce-help" />
       <span class="text-sm">Annoncer sur Discord</span>
     </label>
-    <p id="announce-help" class="text-xs text-base-content/70">
+    <p id="announce-help" class="text-sm text-base-content/70 mt-1">
       Une seule fois, dans la minute où l'article est en ligne : le titre, le chapeau, la couverture et le lien.
     </p>
     <div v-if="announce" class="flex flex-col gap-1">
-      <label for="announce_channel_id" class="text-sm font-semibold text-base-content/70 mb-0.5 block">Salon de l'annonce</label>
+      <label for="announce_channel_id" :class="LABEL">Salon de l'annonce</label>
       <select id="announce_channel_id" v-model="channelId" class="select select-bordered w-full" :required="!hasDefault">
         <option value="">{{ hasDefault ? "Salon par défaut" : "Choisir un salon" }}</option>
         <option v-if="unlisted" :value="channelId">Salon déjà choisi</option>

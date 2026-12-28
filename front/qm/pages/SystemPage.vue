@@ -11,6 +11,7 @@ import { RouterLink, useRoute } from "vue-router";
 
 import { apiGet, apiPost } from "@shared/api/client";
 import { pageTitle } from "@shared/a11y";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useAction } from "@shared/composables/useAction";
 import { loginUrl, useSession } from "@shared/composables/useSession";
@@ -20,6 +21,7 @@ import StaleToast from "../components/StaleToast.vue";
 import GameCardGrid from "../components/games/GameCardGrid.vue";
 import SystemActivity from "../components/system/SystemActivity.vue";
 import { memberPath } from "../members";
+import UserAvatar from "@shared/components/UserAvatar.vue";
 
 type Role = "player" | "gm";
 
@@ -278,13 +280,11 @@ const searchLabel = computed(() => {
             </h2>
             <ul v-if="list.users.length" class="space-y-2 mt-2">
               <li v-for="user in list.users" :key="user.id" class="flex items-center gap-2 text-sm">
-                <div class="avatar">
-                  <div class="w-6 rounded-full"><img :src="user.avatar" alt="" /></div>
-                </div>
+                <UserAvatar :user="user" size="sm" />
                 <RouterLink :to="memberPath(user.id)" class="truncate link link-hover">{{ user.name }}</RouterLink>
               </li>
             </ul>
-            <p v-else class="text-sm text-base-content/70 mt-2">Personne pour l'instant.</p>
+            <EmptyState v-else section text="Personne pour l'instant." />
           </div>
         </section>
       </div>

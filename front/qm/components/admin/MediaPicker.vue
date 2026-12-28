@@ -8,6 +8,7 @@ import { computed } from "vue";
 
 import { apiGet } from "@shared/api/client";
 import { useResource } from "@shared/composables/useResource";
+import { LABEL } from "@shared/forms";
 
 const props = defineProps<{ id: string; label: string; help?: string }>();
 const selected = defineModel<number | null>({ required: true });
@@ -25,7 +26,7 @@ const helpId = computed(() => `${props.id}_help`);
 
 <template>
   <div class="flex flex-col gap-1">
-    <label :for="id" class="text-sm font-semibold text-base-content/70 mb-0.5 block"
+    <label :for="id" :class="LABEL"
       >{{ label }}
       <span v-if="help" :id="helpId" class="font-normal text-xs text-base-content/70">({{ help }})</span></label
     >
@@ -57,7 +58,7 @@ const helpId = computed(() => `${props.id}_help`);
         </option>
       </select>
     </div>
-    <p v-if="images.state.value === 'failed'" class="text-xs text-error-accent">
+    <p v-if="images.state.value === 'failed'" role="alert" class="text-sm text-error-accent">
       Impossible de charger la médiathèque.
     </p>
     <a href="/admin/media/" target="_blank" rel="noopener" class="link text-xs w-fit"

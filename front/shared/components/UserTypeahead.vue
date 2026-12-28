@@ -10,6 +10,7 @@
 import { onBeforeUnmount, ref } from "vue";
 
 import { apiGet, type GetResponse } from "../api/client";
+import UserAvatar from "@shared/components/UserAvatar.vue";
 
 type Suggestion = GetResponse<"/users/search/">[number];
 
@@ -177,12 +178,12 @@ defineExpose({ resolve, clear, isEmpty, focus: () => input.value?.focus() });
           :class="{ 'menu-active': index === active }"
           @mousedown.prevent="select(index)"
         >
-          <img :src="user.avatar" alt="" class="w-6 h-6 rounded-full" />
+          <UserAvatar :user="user" size="sm" />
           <span class="truncate">{{ display(user) }}</span>
         </a>
       </li>
     </ul>
-    <p v-if="error" :id="`${inputId}-error`" class="text-error-accent text-xs mt-2" role="alert">
+    <p v-if="error" :id="`${inputId}-error`" class="text-sm text-error-accent mt-1" role="alert">
       {{ error }}
     </p>
   </div>

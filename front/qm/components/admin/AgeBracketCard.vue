@@ -13,6 +13,7 @@ import { useResource } from "@shared/composables/useResource";
 import { formatDate } from "@shared/format";
 
 import { AGE_LABELS, STAFF_CHOICES, ageError, staffBracket, type StaffBracket } from "../../ageBracket";
+import { LABEL } from "@shared/forms";
 
 const props = defineProps<{ userId: string }>();
 
@@ -58,7 +59,7 @@ async function save(): Promise<void> {
       </LoadStatus>
       <form v-if="page.data.value" class="flex flex-wrap items-end gap-2" @submit.prevent="save">
         <div class="flex-1 min-w-48">
-          <label for="member_age" class="text-sm font-semibold text-base-content/70 mb-0.5 block">Tranche</label>
+          <label for="member_age" :class="LABEL">Tranche</label>
           <select id="member_age" v-model="choice" class="select select-bordered w-full" required>
             <option value="" disabled>Non renseignée</option>
             <option v-for="key in STAFF_CHOICES" :key="key" :value="key">{{ AGE_LABELS[key] }}</option>

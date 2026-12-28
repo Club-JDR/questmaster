@@ -12,6 +12,8 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vu
 import { RouterLink, useRoute, useRouter } from "vue-router";
 
 import { apiGet } from "@shared/api/client";
+import CloseButton from "@shared/components/CloseButton.vue";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useResource } from "@shared/composables/useResource";
 import { fold } from "@shared/search/query";
@@ -34,6 +36,7 @@ import NetworkLegend from "../components/graph/NetworkLegend.vue";
 import { tieLines } from "../components/graph/ties";
 import StaleToast from "../components/StaleToast.vue";
 import { memberPath } from "../members";
+import { LABEL } from "@shared/forms";
 
 /** A member found through the search, a click or a tie is shown at least this close. */
 const FOCUS_ZOOM = 3;
@@ -282,7 +285,7 @@ const sizeOf = (games: number) => `${Math.round(radius(games) * 2)}px`;
   <template v-if="data && view">
     <div class="flex flex-wrap items-end gap-x-6 gap-y-3 mb-3">
       <div class="relative w-full sm:w-80">
-        <label for="network-search" class="label text-sm mb-1">Chercher un membre</label>
+        <label for="network-search" :class="LABEL">Chercher un membre</label>
         <input
           id="network-search"
           v-model="search"
@@ -394,9 +397,7 @@ const sizeOf = (games: number) => `${Math.round(radius(games) * 2)}px`;
           <template v-if="selectedMember">
             <div class="flex items-start justify-between gap-2">
               <h2 id="network-selected" class="card-title text-lg font-black">{{ selectedMember.name }}</h2>
-              <button type="button" class="btn btn-ghost btn-xs btn-circle" aria-label="Désélectionner" @click="select(null)">
-                <i class="ph ph-x" aria-hidden="true"></i>
-              </button>
+              <CloseButton :label="`Désélectionner ${selectedMember.name}`" @click="select(null)" />
             </div>
             <p class="text-sm text-base-content/70">
               {{ plural(selectedMember.games, "annonce") }} · {{ plural(selectedTies.length, "personne") }} croisée{{
@@ -448,7 +449,7 @@ const sizeOf = (games: number) => `${Math.round(radius(games) * 2)}px`;
           Le même réseau en texte : chaque membre, combien de personnes croisées (tous les liens) et avec qui le plus ;
           les plus connecté·es d'abord, un clic sur un en-tête change l'ordre.
         </p>
-        <label for="network-table-filter" class="label text-sm mt-2">Filtrer par nom</label>
+        <label for="network-table-filter" class="mt-2" :class="LABEL">Filtrer par nom</label>
         <input id="network-table-filter" v-model="tableFilter" type="search" class="input w-full sm:w-80" />
         <div class="overflow-x-auto mt-2">
           <table class="table table-sm">
@@ -496,7 +497,7 @@ const sizeOf = (games: number) => `${Math.round(radius(games) * 2)}px`;
             </tbody>
           </table>
         </div>
-        <p v-if="!filteredRows.length" class="text-sm text-base-content/70 text-center py-3">Aucun membre trouvé.</p>
+        <EmptyState v-if="!filteredRows.length" section text="Aucun membre trouvé." />
         <div class="flex items-center justify-between gap-2 mt-2 text-sm">
           <span class="text-base-content/70" aria-live="polite">
             {{ shownRows.length }} sur {{ plural(filteredRows.length, "membre") }}

@@ -21,6 +21,7 @@ import {
   type MembershipOverview,
   type OwnMembership,
 } from "../../membership";
+import { LABEL } from "@shared/forms";
 
 const props = defineProps<{
   season: number;
@@ -32,7 +33,6 @@ const props = defineProps<{
   preview?: boolean;
 }>();
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const LAST = JOIN_STEPS.length - 1;
 
 const step = ref(0);
@@ -115,10 +115,13 @@ const endsOn = computed(() => `31 décembre ${props.season}`);
       </li>
     </ol>
 
-    <p v-if="error" role="alert" class="alert alert-error text-sm">{{ error }}</p>
-    <p v-if="previewDone" role="status" class="alert alert-info text-sm">
-      Aperçu : ici, le membre part payer sur HelloAsso. Rien n'a été envoyé.
-    </p>
+    <div v-if="error" role="alert" class="alert alert-error text-sm">
+      <i class="ph ph-x-circle" aria-hidden="true"></i><span>{{ error }}</span>
+    </div>
+    <div v-if="previewDone" role="status" class="alert alert-info text-sm">
+      <i class="ph ph-info" aria-hidden="true"></i>
+      <span>Aperçu : ici, le membre part payer sur HelloAsso. Rien n'a été envoyé.</span>
+    </div>
 
     <form
       class="space-y-3"

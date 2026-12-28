@@ -73,7 +73,7 @@ const s = computed(() => (count.value > 1 ? "s" : ""));
           />
           <span class="text-sm">Distribuer les badges</span>
         </label>
-        <div v-if="noBadges" id="no-badges" class="alert alert-warning py-1.5 px-2 text-xs">
+        <div v-if="noBadges" id="no-badges" class="alert alert-warning text-sm">
           <i class="ph ph-warning" aria-hidden="true"></i>
           <span>
             Aucune session renseignée : aucun badge ne sera distribué. Ajoutez les sessions jouées
@@ -84,7 +84,7 @@ const s = computed(() => (count.value > 1 ? "s" : ""));
           <p class="text-xs text-base-content/70 px-1">
             {{ count }} session{{ s }} renseignée{{ s }}.
           </p>
-          <div v-if="warning" class="alert alert-warning py-1.5 px-2 text-xs">
+          <div v-if="warning" class="alert alert-warning text-sm">
             <i class="ph ph-warning" aria-hidden="true"></i>
             <span>{{ warning }}</span>
           </div>
@@ -97,7 +97,7 @@ const s = computed(() => (count.value > 1 ? "s" : ""));
       <p v-if="error" role="alert" class="text-sm text-error-accent">{{ error }}</p>
     </div>
     <div class="modal-action">
-      <button type="button" class="btn" @click="open = false">Annuler</button>
+      <button type="button" class="btn btn-ghost" @click="open = false">Annuler</button>
       <button
         v-if="draft"
         type="button"

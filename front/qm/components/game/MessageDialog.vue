@@ -6,6 +6,7 @@
 import { computed, ref, useId, watch } from "vue";
 
 import ModalDialog from "@shared/components/ModalDialog.vue";
+import { LABEL } from "@shared/forms";
 
 const props = defineProps<{
   title: string;
@@ -45,7 +46,7 @@ const counter = computed(() => {
   <ModalDialog v-model:open="open" :title="title" :icon="icon" :icon-class="iconClass">
     <form class="mt-4" @submit.prevent="emit('submit', message)">
       <label class="form-control" :for="id">
-        <span class="label"><span class="label-text">{{ label }}</span></span>
+        <span :class="LABEL">{{ label }}</span>
       </label>
       <textarea
         :id="id"
@@ -69,7 +70,7 @@ const counter = computed(() => {
       <p v-if="hint" class="text-xs text-base-content/70 mt-2">{{ hint }}</p>
       <p v-if="error" role="alert" class="text-sm text-error-accent mt-3">{{ error }}</p>
       <div class="modal-action">
-        <button type="button" class="btn" @click="open = false">Annuler</button>
+        <button type="button" class="btn btn-ghost" @click="open = false">Annuler</button>
         <button type="submit" class="btn" :class="submitClass" :disabled="busy">
           {{ submitLabel }}
         </button>

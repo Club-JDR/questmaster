@@ -4,6 +4,7 @@ import { computed, ref } from "vue";
 import { RouterLink } from "vue-router";
 
 import type { Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import ViewSwitch from "@shared/components/ViewSwitch.vue";
 
 import { EVERY_STATUS } from "../../games";
@@ -36,7 +37,7 @@ const allLink = computed(() => {
     <div class="card-body p-4 sm:p-6">
       <h2 id="profile-games" class="card-title text-xl font-black">Parties en cours</h2>
       <ViewSwitch v-model="role" class="mt-2 mb-2" label="Rôle" :items="roles" />
-      <p v-if="!shown.length" class="text-center text-base-content/70 py-6">Aucune partie en cours.</p>
+      <EmptyState v-if="!shown.length" icon="ph-dice-five" text="Aucune partie en cours." />
       <GameCardGrid v-else :games="shown" />
       <p v-if="allLink" class="text-right mt-2">
         <RouterLink :to="allLink.to" class="link link-primary text-sm">

@@ -8,6 +8,7 @@
 import { ref, watch } from "vue";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
@@ -21,6 +22,7 @@ import {
   decisionError,
   FORMER,
   MAJORITY_LABELS,
+  OPEN,
   OUTCOMES,
   votesWords,
 } from "../../admin/decisions";
@@ -31,8 +33,8 @@ import AdminPager from "../../components/admin/AdminPager.vue";
 import DecisionAskDialog from "../../components/admin/DecisionAskDialog.vue";
 import DecisionEditDialog from "../../components/admin/DecisionEditDialog.vue";
 import DecisionHistory from "../../components/admin/DecisionHistory.vue";
+import DetailsToggle from "@shared/components/DetailsToggle.vue";
 
-const OPEN = { label: "En cours", badge: "badge-info" };
 
 const { page } = useListQuery();
 const decisions = useResource(() => apiGet("/decisions/", {}, { page: page.value, per_page: ADMIN_PAGE_SIZE }));
@@ -40,6 +42,14 @@ watch(page, () => void decisions.load());
 // Whose vote may be added to a closed decision: the admins QuestMaster saw last.
 const admins = ref<Schemas["PublicUser"][]>([]);
 
+/** The decisions whose edits are unfolded. */
+const unfolded = ref(new Set<number>());
+function unfold(id: number, open: boolean): void {
+  const next = new Set(unfolded.value);
+  if (open) next.add(id);
+  else next.delete(id);
+  unfolded.value = next;
+}
 const stateOf = (decision: Decision) => (decision.outcome ? OUTCOMES[decision.outcome] : OPEN);
 const voters = (decision: Decision, choice: Choice) =>
   decision.votes.filter((vote) => vote.choice === choice).map((vote) => vote.user?.name ?? FORMER);
@@ -117,46 +127,73 @@ async function save(change: DecisionChange): Promise<void> {
       <article
         v-for="decision in decisions.data.value.items"
         :key="decision.id"
-        class="card bg-base-100"
+        class="card bg-base-100 border border-base-300"
         :aria-labelledby="`decision-${decision.id}`"
       >
-        <div class="card-body p-4 gap-2">
-          <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-base-content/70">
-            <span class="badge badge-sm" :class="stateOf(decision).badge">{{ stateOf(decision).label }}</span>
-            <span>Demandée par {{ decision.created_by?.name ?? FORMER }}, le {{ when(decision.created_at) }}</span>
-            <span v-if="decision.closed_at">Vote clos le {{ when(decision.closed_at) }}</span>
-            <span v-else>
-              Fin du vote : {{ when(decision.ends_at) }}<template v-if="decision.closes_early">, ou dès que tous les admins ont voté</template>
-            </span>
-            <span>{{ MAJORITY_LABELS[decision.majority] }}, {{ votesWords(decision.min_votes) }} au minimum</span>
-          </p>
-          <h2 :id="`decision-${decision.id}`" class="font-bold text-lg leading-snug break-words">{{ decision.subject }}</h2>
-          <p class="whitespace-pre-line break-words">{{ decision.detail }}</p>
-          <dl class="grid gap-2 sm:grid-cols-3">
-            <div v-for="choice in CHOICES" :key="choice.value">
-              <dt class="font-bold">{{ choice.label }} ({{ voters(decision, choice.value).length }})</dt>
-              <dd class="break-words">{{ voters(decision, choice.value).join(", ") || "—" }}</dd>
+        <div class="card-body p-4 gap-3">
+          <div class="flex items-start gap-2">
+            <div class="flex-1 min-w-0 space-y-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 :id="`decision-${decision.id}`" class="card-title font-bold text-lg leading-snug break-words">{{ decision.subject }}</h2>
+                <span class="badge badge-sm" :class="stateOf(decision).badge">{{ stateOf(decision).label }}</span>
+              </div>
+              <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-base-content/70">
+                <span>Demandée par {{ decision.created_by?.name ?? FORMER }}, le {{ when(decision.created_at) }}</span>
+                <span v-if="decision.closed_at">Vote clos le {{ when(decision.closed_at) }}</span>
+                <span v-else>
+                  Fin du vote : {{ when(decision.ends_at) }}<template v-if="decision.closes_early">, ou dès que tous les admins ont voté</template>
+                </span>
+                <span>{{ MAJORITY_LABELS[decision.majority] }}, {{ votesWords(decision.min_votes) }} au minimum</span>
+              </p>
             </div>
-          </dl>
+            <button
+              type="button"
+              class="btn btn-sm btn-ghost btn-square shrink-0"
+              :title="decision.closed_at ? 'Corriger les votes' : 'Modifier'"
+              aria-haspopup="dialog"
+              :disabled="busy"
+              @click="openEdit(decision)"
+            >
+              <i class="ph" :class="decision.closed_at ? 'ph-list-checks' : 'ph-pencil-simple'" aria-hidden="true"></i>
+              <span v-if="decision.closed_at" class="sr-only">Corriger les votes de « {{ decision.subject }} »</span>
+              <span v-else class="sr-only">Modifier « {{ decision.subject }} »</span>
+            </button>
+          </div>
+          <p class="whitespace-pre-line break-words">{{ decision.detail }}</p>
+          <section :aria-labelledby="`decision-${decision.id}-votes`">
+            <h3 :id="`decision-${decision.id}-votes`" class="text-sm font-bold">Votes</h3>
+            <dl class="grid gap-2 sm:grid-cols-3 mt-1">
+              <div v-for="choice in CHOICES" :key="choice.value">
+                <dt class="text-sm text-base-content/70">{{ choice.label }} ({{ voters(decision, choice.value).length }})</dt>
+                <dd class="break-words">{{ voters(decision, choice.value).join(", ") || "—" }}</dd>
+              </div>
+            </dl>
+          </section>
           <ul v-if="decision.link || decision.message_url" class="flex flex-wrap gap-x-4 text-sm" :aria-label="`Liens de ${decision.subject}`">
             <li v-if="decision.message_url"><a :href="decision.message_url" class="link inline-block py-1">Vote sur Discord</a></li>
             <li v-if="decision.link"><a :href="decision.link" class="link inline-block py-1">Message d'origine</a></li>
           </ul>
-          <DecisionHistory v-if="decision.edits.length" :edits="decision.edits" />
-          <div>
-            <button type="button" class="btn btn-sm gap-1" aria-haspopup="dialog" :disabled="busy" @click="openEdit(decision)">
-              <template v-if="decision.closed_at">
-                <i class="ph ph-list-checks" aria-hidden="true"></i> Corriger les votes<span class="sr-only"> de « {{ decision.subject }} »</span>…
-              </template>
-              <template v-else>
-                <i class="ph ph-pencil-simple" aria-hidden="true"></i> Modifier<span class="sr-only"> « {{ decision.subject }} »</span>…
-              </template>
-            </button>
-          </div>
+          <template v-if="decision.edits.length">
+            <div class="border-t border-base-300 pt-3">
+              <DetailsToggle
+                :model-value="unfolded.has(decision.id)"
+                :controls="`decision-${decision.id}-edits`"
+                :count="decision.edits.length"
+                label="Modifications"
+                @update:model-value="unfold(decision.id, $event)"
+              />
+            </div>
+            <DecisionHistory
+              v-if="unfolded.has(decision.id)"
+              :id="`decision-${decision.id}-edits`"
+              class="border-t border-base-300 pt-3"
+              :edits="decision.edits"
+            />
+          </template>
         </div>
       </article>
     </div>
-    <p v-if="!decisions.data.value.items.length" class="card bg-base-100 p-6 text-center text-base-content/70">Aucune décision.</p>
+    <EmptyState v-if="!decisions.data.value.items.length" icon="ph-gavel" text="Aucune décision." />
     <AdminPager
       :page="decisions.data.value.page"
       :pages="decisions.data.value.pages"

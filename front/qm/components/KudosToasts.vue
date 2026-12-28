@@ -10,7 +10,12 @@ import { computed, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
+import CloseButton from "@shared/components/CloseButton.vue";
 import { logUnexpected } from "@shared/errors";
+import UserAvatar from "@shared/components/UserAvatar.vue";
+
+/** A sender who did not sign: the silhouette, never a photo. */
+const ANONYMOUS = { name: "Anonyme", avatar: null };
 
 const MAX_SHOWN = 3;
 
@@ -75,12 +80,7 @@ function dismissAll(): void {
       <li v-for="kudos in shown" :key="kudos.id" class="card bg-base-100 shadow-lg border border-base-300">
         <div class="card-body p-3 gap-1.5">
           <div class="flex items-start gap-2.5">
-            <div v-if="kudos.giver" class="avatar shrink-0">
-              <div class="w-9 rounded-full"><img :src="kudos.giver.avatar" alt="" /></div>
-            </div>
-            <div v-else class="avatar avatar-placeholder shrink-0" aria-hidden="true">
-              <div class="w-9 rounded-full bg-base-300"><i class="ph ph-envelope-simple text-lg"></i></div>
-            </div>
+            <UserAvatar :user="kudos.giver ?? ANONYMOUS" />
             <div class="flex-1 min-w-0">
               <p class="text-sm font-bold">
                 <i
@@ -95,14 +95,7 @@ function dismissAll(): void {
               </p>
               <p v-else-if="kudos.game" class="text-xs text-base-content/70 truncate">pour {{ kudos.game.name }}</p>
             </div>
-            <button
-              type="button"
-              class="btn btn-ghost btn-sm btn-square"
-              :aria-label="`Fermer le message de ${writer(kudos)}`"
-              @click="dismiss(kudos)"
-            >
-              <i class="ph ph-x" aria-hidden="true"></i>
-            </button>
+            <CloseButton :label="`Fermer le message de ${writer(kudos)}`" @click="dismiss(kudos)" />
           </div>
           <!-- A preview: a GIF shown small. -->
           <!-- eslint-disable vue/no-v-html -- sanitized by the API -->

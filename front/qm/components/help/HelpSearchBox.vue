@@ -61,7 +61,7 @@ function submit(): void {
           aria-describedby="help-question-hint"
         />
       </div>
-      <p id="help-question-hint" class="text-sm text-base-content/70">
+      <p id="help-question-hint" class="text-sm text-base-content/70 mt-1">
         Quelques mots suffisent, les accents ne comptent pas. Sur Discord, tapez
         <code>/aide</code> suivi de votre question.
       </p>

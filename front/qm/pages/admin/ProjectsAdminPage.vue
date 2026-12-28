@@ -12,6 +12,7 @@ import { computed, nextTick, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import { formatDate } from "@shared/format";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import PageTour from "@shared/components/PageTour.vue";
@@ -331,11 +332,13 @@ const cardEvents = (project: Project) => ({
       <i class="ph ph-plus" aria-hidden="true"></i> Nouveau projet
     </button>
   </AdminPageHeader>
-  <output v-if="forumMissing" id="project-cannot-start" class="alert alert-warning mb-4">
-    Le forum des projets n'est pas réglé : renseignez « ID du forum des projets » dans les paramètres pour créer des projets.
+  <output v-if="forumMissing" id="project-cannot-start" class="alert alert-warning mb-4 text-sm">
+    <i class="ph ph-warning" aria-hidden="true"></i>
+    <span>Le forum des projets n'est pas réglé : renseignez « ID du forum des projets » dans les paramètres pour créer des projets.</span>
   </output>
-  <output v-else-if="kindsMissing" id="project-cannot-start" class="alert alert-warning mb-4">
-    Aucun type de projet : ajoutez-en un avec le bouton « Types » pour créer des projets.
+  <output v-else-if="kindsMissing" id="project-cannot-start" class="alert alert-warning mb-4 text-sm">
+    <i class="ph ph-warning" aria-hidden="true"></i>
+    <span>Aucun type de projet : ajoutez-en un avec le bouton « Types » pour créer des projets.</span>
   </output>
   <p class="mb-3">
     Chaque projet a son post dans le forum des projets, ses étiquettes (type et statut) tenues à jour par le bot. Sur
@@ -375,9 +378,7 @@ const cardEvents = (project: Project) => ({
         <ProjectCard :project="project" :me="me" :busy="busy" v-bind="cardEvents(project)" />
       </li>
     </ul>
-    <p v-if="projects.data.value && !items.length" class="text-center text-base-content/70 py-6">
-      {{ search ? "Aucun projet ne correspond à cette recherche." : "Aucun projet ici." }}
-    </p>
+    <EmptyState v-if="projects.data.value && !items.length" :icon="search ? 'ph-magnifying-glass' : 'ph-kanban'" :text="search ? 'Aucun projet ne correspond à cette recherche.' : 'Aucun projet ici.'" />
   </section>
   <AdminPager
     v-if="projects.data.value"

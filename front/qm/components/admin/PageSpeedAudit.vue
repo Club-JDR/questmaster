@@ -19,6 +19,7 @@ import {
   type Strategy,
 } from "../../admin/pagespeed";
 import { SEO_BADGES, seoLevel } from "../../admin/site";
+import { LABEL } from "@shared/forms";
 
 const props = defineProps<{ url: string }>();
 
@@ -55,7 +56,7 @@ onBeforeUnmount(() => controller?.abort());
     <h3 id="pagespeed-heading" class="font-semibold">Audit Lighthouse de la page en ligne</h3>
     <div class="flex flex-wrap items-end gap-2">
       <div class="flex flex-col gap-1">
-        <label for="pagespeed-strategy" class="text-sm font-semibold text-base-content/70">Appareil</label>
+        <label for="pagespeed-strategy" :class="LABEL">Appareil</label>
         <select id="pagespeed-strategy" v-model="strategy" class="select select-bordered select-sm" :disabled="running">
           <option value="mobile">Téléphone</option>
           <option value="desktop">Ordinateur</option>
@@ -73,7 +74,7 @@ onBeforeUnmount(() => controller?.abort());
     </div>
     <div aria-live="polite" class="text-sm">
       <p v-if="running" class="text-base-content/70">Audit en cours par Google : cela peut prendre une minute.</p>
-      <p v-else-if="failure" class="text-error-accent">{{ failure }}</p>
+      <p v-else-if="failure" role="alert" class="text-sm text-error-accent">{{ failure }}</p>
       <template v-else-if="scores">
         <p class="sr-only">Audit terminé ({{ audited === "mobile" ? "téléphone" : "ordinateur" }}).</p>
         <ul class="flex flex-wrap gap-2" :aria-label="`Scores Lighthouse (${audited === 'mobile' ? 'téléphone' : 'ordinateur'})`">

@@ -11,6 +11,7 @@ import { computed, nextTick, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 
 import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import PageTour from "@shared/components/PageTour.vue";
 import SmartSearch from "@shared/components/SmartSearch.vue";
@@ -367,9 +368,7 @@ const cardEvents = (todo: Todo) => ({
           </li>
         </ul>
       </section>
-      <p v-if="!items.length" class="text-center text-base-content/70 py-6">
-        {{ search ? "Aucune tâche ne correspond à cette recherche." : "Tout est fait." }}
-      </p>
+      <EmptyState v-if="!items.length" :icon="search ? 'ph-magnifying-glass' : 'ph-list-checks'" :text="search ? 'Aucune tâche ne correspond à cette recherche.' : 'Tout est fait.'" />
     </template>
   </div>
   <AdminPager

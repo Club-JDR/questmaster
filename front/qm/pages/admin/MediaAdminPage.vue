@@ -8,6 +8,7 @@ import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 
 import { ApiError, apiGet, apiUpload } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useAction } from "@shared/composables/useAction";
 import { useResource } from "@shared/composables/useResource";
@@ -19,8 +20,8 @@ import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminPager from "../../components/admin/AdminPager.vue";
 import AdminSearchBar from "../../components/admin/AdminSearchBar.vue";
 import { flashOnNextPage } from "../../flash";
+import { LABEL } from "@shared/forms";
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 
 const router = useRouter();
 const { search, page } = useListQuery();
@@ -84,7 +85,7 @@ async function upload(): Promise<void> {
           accept="image/jpeg,image/png,image/webp,image/gif,image/avif,application/pdf"
           aria-describedby="file-help"
         />
-        <p id="file-help" class="text-xs text-base-content/70">
+        <p id="file-help" class="text-sm text-base-content/70 mt-1">
           Images JPEG, PNG, WebP, GIF ou AVIF (converties en WebP, 1920 px de large au plus), ou documents PDF.
           <template v-if="maxMb">{{ maxMb }} Mo maximum.</template> Pas de SVG.
         </p>
@@ -92,7 +93,7 @@ async function upload(): Promise<void> {
       <div class="flex flex-col gap-1">
         <label for="alt_text" :class="LABEL">Texte alternatif</label>
         <input id="alt_text" v-model="altText" type="text" class="input input-bordered w-full" autocomplete="off" aria-describedby="alt-help" />
-        <p id="alt-help" class="text-xs text-base-content/70">
+        <p id="alt-help" class="text-sm text-base-content/70 mt-1">
           Décrivez ce que montre l'image, pour les personnes qui ne la voient pas. Obligatoire pour une image, sauf si
           elle est décorative.
         </p>
@@ -150,7 +151,7 @@ async function upload(): Promise<void> {
         </RouterLink>
       </li>
     </ul>
-    <p v-else class="text-center text-base-content/70 py-6">Aucun média.</p>
+    <EmptyState v-else icon="ph-images" text="Aucun média." />
     <AdminPager
       :page="media.data.value.page"
       :pages="media.data.value.pages"

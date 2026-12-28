@@ -8,6 +8,7 @@ import { computed } from "vue";
 import { useRoute } from "vue-router";
 
 import { apiGet, type Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import SkeletonTable from "@shared/components/SkeletonTable.vue";
 import { useResource } from "@shared/composables/useResource";
@@ -52,7 +53,7 @@ const title = computed(() => {
   <template v-if="page.data.value">
     <h2 class="text-lg font-bold flex items-center gap-2 mb-2">
       <i class="ph ph-scroll" aria-hidden="true"></i> Annonces
-      <span class="badge badge-neutral badge-sm">{{ page.data.value.games.length }}</span>
+      <span class="badge badge-sm badge-secondary">{{ page.data.value.games.length }}</span>
     </h2>
     <div class="card bg-base-100 overflow-x-auto">
       <table class="table table-zebra">
@@ -105,9 +106,7 @@ const title = computed(() => {
             </td>
           </tr>
           <tr v-if="!page.data.value.games.length">
-            <td :colspan="canOpen(user, null) ? 6 : 5" class="text-center text-base-content/70 py-6">
-              Aucune annonce pour cet événement.
-            </td>
+            <td :colspan="canOpen(user, null) ? 6 : 5"><EmptyState text="Aucune annonce pour cet événement." /></td>
           </tr>
         </tbody>
       </table>

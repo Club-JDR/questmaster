@@ -11,6 +11,7 @@ import ModalDialog from "@shared/components/ModalDialog.vue";
 import { toParisInput } from "@shared/format";
 
 import { DEFAULT_DAYS, DETAIL_MAX, LINK_MAX, SUBJECT_MAX } from "../../admin/decisions";
+import { LABEL } from "@shared/forms";
 
 defineProps<{ busy: boolean; error: string }>();
 const emit = defineEmits<{ ask: [decision: Schemas["DecisionInput"]] }>();
@@ -42,19 +43,19 @@ function submit(): void {
     <form class="space-y-3 pt-3" @submit.prevent="submit">
       <p>Le bot la poste dans le salon des décisions ; chaque admin vote sur Discord.</p>
       <div>
-        <label :for="`${id}-subject`" class="label text-base-content font-bold">Sujet</label>
+        <label :for="`${id}-subject`" :class="LABEL">Sujet</label>
         <input :id="`${id}-subject`" v-model="subject" class="input w-full" required :maxlength="SUBJECT_MAX" />
       </div>
       <div>
-        <label :for="`${id}-detail`" class="label text-base-content font-bold">Ce qui est décidé si c'est acté</label>
+        <label :for="`${id}-detail`" :class="LABEL">Ce qui est décidé si c'est acté</label>
         <textarea :id="`${id}-detail`" v-model="detail" class="textarea w-full" rows="4" required :maxlength="DETAIL_MAX"></textarea>
       </div>
       <div>
-        <label :for="`${id}-link`" class="label text-base-content font-bold">Lien du message (facultatif)</label>
+        <label :for="`${id}-link`" :class="LABEL">Lien du message (facultatif)</label>
         <input :id="`${id}-link`" v-model="link" type="url" class="input w-full" :maxlength="LINK_MAX" placeholder="https://" />
       </div>
       <div>
-        <label :for="`${id}-end`" class="label text-base-content font-bold">Fin du vote</label>
+        <label :for="`${id}-end`" :class="LABEL">Fin du vote</label>
         <input
           :id="`${id}-end`"
           v-model="endsAt"

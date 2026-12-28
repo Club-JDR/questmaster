@@ -188,7 +188,7 @@ describe("GamesPage", () => {
   it("says when nothing matches", async () => {
     page = { ...page, items: [], total: 0 };
     const { wrapper } = await mountAt("/annonces/");
-    expect(wrapper.get('[role="alert"]').text()).toContain("Aucune annonce");
+    expect(wrapper.get('[role="status"][data-empty]').text()).toContain("Aucune annonce ne correspond");
   });
 
   it("lists a member's own games", async () => {

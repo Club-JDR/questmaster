@@ -8,6 +8,7 @@ import { ref, useId, watch } from "vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 
 import { firstReturnDay, type GamePage } from "../../gameDetails";
+import { LABEL } from "@shared/forms";
 
 const props = defineProps<{ game: GamePage; busy: boolean; error: string }>();
 const open = defineModel<boolean>("open", { required: true });
@@ -38,7 +39,7 @@ watch(open, (value) => {
         inscriptions et les sessions prévues ne changent pas.
       </p>
       <div>
-        <label class="label" :for="id"><span class="label-text">Reprise le (facultatif)</span></label>
+        <label :for="id" :class="LABEL">Reprise le (facultatif)</label>
         <input
           :id="id"
           v-model="until"
@@ -47,14 +48,14 @@ watch(open, (value) => {
           :min="earliest"
           :aria-describedby="`${id}-hint`"
         />
-        <p :id="`${id}-hint`" class="text-xs text-base-content/70 mt-1">
+        <p :id="`${id}-hint`" class="text-sm text-base-content/70 mt-1">
           La campagne reprendra d'elle-même ce jour-là, à 9 h. Sans date, la pause dure jusqu'à ce
           que vous y mettiez fin.
         </p>
       </div>
       <p v-if="error" role="alert" class="text-sm text-error-accent">{{ error }}</p>
       <div class="modal-action">
-        <button type="button" class="btn" @click="open = false">Annuler</button>
+        <button type="button" class="btn btn-ghost" @click="open = false">Annuler</button>
         <button type="submit" class="btn btn-primary" :disabled="busy">
           {{ paused ? "Enregistrer" : "Mettre en pause" }}
         </button>

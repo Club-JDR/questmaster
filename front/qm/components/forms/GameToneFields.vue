@@ -2,10 +2,10 @@
 /** Restriction and themes, classification, ambience. */
 import { CLASSIFICATION_AXES, CLASSIFICATION_LEVELS, RESTRICTION_OPTIONS, type GameFormValues } from "../../gameForm";
 import AmbienceToggles from "./AmbienceToggles.vue";
+import { LABEL } from "@shared/forms";
 
 const values = defineModel<GameFormValues>({ required: true });
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 </script>
 
 <template>

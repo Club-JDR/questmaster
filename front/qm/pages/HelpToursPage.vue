@@ -41,7 +41,7 @@ const groups = computed(() =>
       Une visite fait le tour d'une page, étape par étape, sur la page elle-même. Elle ne change rien et s'arrête quand
       vous voulez. Chaque page qui en a une la propose aussi avec son bouton <strong>Visite guidée</strong>, en haut à droite.
     </p>
-    <p v-if="!user" class="alert" role="note">
+    <p v-if="!user" class="alert text-sm" role="note">
       <i class="ph ph-info" aria-hidden="true"></i>
       <span>Connectez-vous pour les visites de votre profil, et celles des MJ et des admins.</span>
     </p>

@@ -8,6 +8,7 @@
 import { computed, ref, watch } from "vue";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import PageTour from "@shared/components/PageTour.vue";
 import { useResource } from "@shared/composables/useResource";
@@ -123,7 +124,7 @@ watch(deletion.status, (status) => {
             </td>
           </tr>
           <tr v-if="!posts.data.value.items.length">
-            <td colspan="6" class="text-center text-base-content/70 py-6">Aucune actualité.</td>
+            <td colspan="6"><EmptyState text="Aucune actualité." /></td>
           </tr>
         </tbody>
       </table>

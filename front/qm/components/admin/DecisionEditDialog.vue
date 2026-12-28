@@ -10,6 +10,7 @@
 import { computed, reactive, ref, useId, watch } from "vue";
 
 import type { Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import ModalDialog from "@shared/components/ModalDialog.vue";
 import { toParisInput } from "@shared/format";
 
@@ -28,6 +29,7 @@ import {
   REASON_MAX,
   SUBJECT_MAX,
 } from "../../admin/decisions";
+import { LABEL } from "@shared/forms";
 
 const props = defineProps<{ decision: Decision | null; admins: Schemas["PublicUser"][]; busy: boolean; error: string }>();
 const emit = defineEmits<{ save: [change: DecisionChange] }>();
@@ -104,23 +106,23 @@ function submit(): void {
       <template v-if="!closed">
         <p>Le vote est en cours : la modification est gardée dans l'historique et écrite sous le message Discord, avec votre nom.</p>
         <div>
-          <label :for="`${id}-subject`" class="label text-base-content font-bold">Sujet</label>
+          <label :for="`${id}-subject`" :class="LABEL">Sujet</label>
           <input :id="`${id}-subject`" v-model="form.subject" class="input w-full" required :maxlength="SUBJECT_MAX" />
         </div>
         <div>
-          <label :for="`${id}-detail`" class="label text-base-content font-bold">Ce qui est décidé si c'est acté</label>
+          <label :for="`${id}-detail`" :class="LABEL">Ce qui est décidé si c'est acté</label>
           <textarea :id="`${id}-detail`" v-model="form.detail" class="textarea w-full" rows="4" required :maxlength="DETAIL_MAX"></textarea>
         </div>
         <div>
-          <label :for="`${id}-link`" class="label text-base-content font-bold">Lien du message (facultatif)</label>
+          <label :for="`${id}-link`" :class="LABEL">Lien du message (facultatif)</label>
           <input :id="`${id}-link`" v-model="form.link" type="url" class="input w-full" :maxlength="LINK_MAX" placeholder="https://" />
         </div>
         <div>
-          <label :for="`${id}-end`" class="label text-base-content font-bold">Fin du vote (heure de Paris)</label>
+          <label :for="`${id}-end`" :class="LABEL">Fin du vote (heure de Paris)</label>
           <input :id="`${id}-end`" v-model="form.endsAt" type="datetime-local" class="input w-full" required />
         </div>
         <div v-if="decision.votes.length" class="alert alert-warning text-sm" data-reset-votes>
-          <i class="ph ph-warning text-lg" aria-hidden="true"></i>
+          <i class="ph ph-warning" aria-hidden="true"></i>
           <div class="space-y-1">
             <label class="flex items-center gap-2 cursor-pointer font-bold text-base">
               <input v-model="form.resetVotes" type="checkbox" class="checkbox" />
@@ -137,7 +139,7 @@ function submit(): void {
           l'historique, avec votre nom.
         </p>
         <fieldset class="space-y-2">
-          <legend class="font-bold mb-1">Votes</legend>
+          <legend :class="LABEL">Votes</legend>
           <ul v-if="voters.length || formerVotes.length" class="space-y-2">
             <li v-for="userId in voters" :key="userId" class="flex items-center gap-2 flex-wrap">
               <label :for="`${id}-vote-${userId}`" class="min-w-32">{{ names.get(userId) ?? FORMER }}</label>
@@ -152,17 +154,17 @@ function submit(): void {
               {{ FORMER }} : {{ CHOICE_LABELS[vote.choice] }} (compte supprimé, non modifiable)
             </li>
           </ul>
-          <p v-else class="text-sm text-base-content/70">Aucun vote.</p>
+          <EmptyState v-else section text="Aucun vote." />
           <div v-if="addable.length" class="flex items-end gap-2 flex-wrap">
             <div>
-              <label :for="`${id}-add`" class="label text-base-content text-sm">Ajouter le vote de</label>
+              <label :for="`${id}-add`" :class="LABEL">Ajouter le vote de</label>
               <select :id="`${id}-add`" v-model="adding" class="select select-sm w-auto">
                 <option value="">Choisir un·e admin</option>
                 <option v-for="admin in addable" :key="admin.id" :value="admin.id">{{ admin.name }}</option>
               </select>
             </div>
             <div>
-              <label :for="`${id}-add-choice`" class="label text-base-content text-sm">Vote</label>
+              <label :for="`${id}-add-choice`" :class="LABEL">Vote</label>
               <select :id="`${id}-add-choice`" v-model="addingChoice" class="select select-sm w-auto">
                 <option v-for="choice in CHOICES" :key="choice.value" :value="choice.value">{{ choice.label }}</option>
               </select>
@@ -171,7 +173,7 @@ function submit(): void {
           </div>
         </fieldset>
         <div>
-          <label :for="`${id}-reason`" class="label text-base-content font-bold">Pourquoi vous corrigez les votes</label>
+          <label :for="`${id}-reason`" :class="LABEL">Pourquoi vous corrigez les votes</label>
           <textarea :id="`${id}-reason`" v-model="form.reason" class="textarea w-full" rows="2" required :maxlength="REASON_MAX"></textarea>
         </div>
       </template>

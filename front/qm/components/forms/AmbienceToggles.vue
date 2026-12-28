@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** The ambience switches, shared by the game form and the preferences. */
 import { AMBIENCE_OPTIONS } from "../../gameForm";
+import { LABEL } from "@shared/forms";
 
 withDefaults(defineProps<{ inline?: boolean }>(), { inline: false });
 const model = defineModel<string[]>({ required: true });
@@ -8,7 +9,7 @@ const model = defineModel<string[]>({ required: true });
 
 <template>
   <fieldset>
-    <legend class="text-sm font-semibold text-base-content/70 mb-0.5 block">Ambiance</legend>
+    <legend :class="LABEL">Ambiance</legend>
     <div :class="inline ? 'flex flex-wrap gap-4' : 'space-y-2 mt-1'">
       <label
         v-for="option in AMBIENCE_OPTIONS"

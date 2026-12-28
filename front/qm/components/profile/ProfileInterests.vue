@@ -8,6 +8,7 @@ import { computed, defineAsyncComponent, nextTick, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 
 import type { Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 
 import { AMBIENCES } from "../../gameDetails";
 
@@ -69,7 +70,7 @@ const nothing = computed(
         @saved="emit('saved', $event)"
         @cancel="editing = false"
       />
-      <p v-else-if="nothing && !own" class="text-base-content/70">Pas encore d'envies de jeu déclarées.</p>
+      <EmptyState v-else-if="nothing && !own" section text="Pas encore d'envies de jeu déclarées." />
       <template v-else>
         <h3 class="font-bold mt-2">Systèmes</h3>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -86,7 +87,7 @@ const nothing = computed(
                 <p v-if="system.note" class="text-xs text-base-content/70">« {{ system.note }} »</p>
               </li>
             </ul>
-            <p v-else class="text-sm text-base-content/70">Aucun pour l'instant.</p>
+            <EmptyState v-else section text="Aucun pour l'instant." />
           </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
@@ -117,7 +118,7 @@ const nothing = computed(
                 {{ DAYS[window.weekday] }} · {{ time(window.start) }} – {{ time(window.end) }}
               </li>
             </ul>
-            <p v-else class="text-sm text-base-content/70">Aucune indiquée.</p>
+            <EmptyState v-else section text="Aucune indiquée." />
           </div>
         </div>
       </template>

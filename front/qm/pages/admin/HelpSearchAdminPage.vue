@@ -7,6 +7,7 @@
 import { computed, ref, watch } from "vue";
 
 import { apiGet, apiSend } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import { formatDate } from "@shared/format";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useAction } from "@shared/composables/useAction";
@@ -16,9 +17,8 @@ import { HELP_LIMITS } from "../../admin/help";
 import { type ActionStatus, useDeletion } from "../../admin/lists";
 import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
+import { HINT, LABEL, LABEL_NOTE } from "@shared/forms";
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
-const HINT = "text-sm text-base-content/70";
 
 // -- The club's synonyms -------------------------------------------------------
 const settings = useResource(() => apiGet("/help-settings/"));
@@ -124,10 +124,10 @@ const unhelpful = computed(() =>
         <ol v-if="hits.data.value?.length" class="list-decimal pl-6 space-y-1">
           <li v-for="hit in hits.data.value" :key="hit.slug">
             <RouterLink :to="`/admin/aide/${hit.id}/edit`" class="link">{{ hit.title }}</RouterLink>
-            <span :class="HINT"> · score {{ hit.rank }}{{ hit.published ? "" : " · brouillon" }}</span>
+            <span :class="LABEL_NOTE"> · score {{ hit.rank }}{{ hit.published ? "" : " · brouillon" }}</span>
           </li>
         </ol>
-        <p v-else-if="hits.state.value === 'ready'">Aucun article ne répond à « {{ question }} ».</p>
+        <EmptyState v-else-if="hits.state.value === 'ready'" section :text="`Aucun article ne répond à « ${question} ».`" />
       </div>
     </div>
   </section>
@@ -173,7 +173,7 @@ const unhelpful = computed(() =>
             </td>
           </tr>
           <tr v-if="!unanswered.data.value.length">
-            <td colspan="4" class="text-center text-base-content/70 py-6">Aucune recherche sans réponse.</td>
+            <td colspan="4"><EmptyState text="Aucune recherche sans réponse." /></td>
           </tr>
         </tbody>
       </table>
@@ -202,7 +202,7 @@ const unhelpful = computed(() =>
             <td>{{ article.unhelpful }}</td>
           </tr>
           <tr v-if="!unhelpful.length">
-            <td colspan="3" class="text-center text-base-content/70 py-6">Aucun « non » pour l'instant.</td>
+            <td colspan="3"><EmptyState text="Aucun « non » pour l'instant." /></td>
           </tr>
         </tbody>
       </table>

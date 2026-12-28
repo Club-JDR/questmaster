@@ -6,6 +6,7 @@
 import { computed } from "vue";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import { useResource } from "@shared/composables/useResource";
 import type { SearchSchema } from "@shared/search/query";
@@ -104,7 +105,7 @@ const deletion = useDeletion(
             </td>
           </tr>
           <tr v-if="!shown.items.length">
-            <td colspan="5" class="text-center text-base-content/70 py-6">Aucun badge.</td>
+            <td colspan="5"><EmptyState text="Aucun badge." /></td>
           </tr>
         </tbody>
       </table>

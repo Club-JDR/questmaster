@@ -3,6 +3,7 @@
 import { formatCardDate, fromParisInput } from "@shared/format";
 
 import { FREQUENCY_OPTIONS, LENGTH_OPTIONS, type GameFormValues } from "../../gameForm";
+import { LABEL } from "@shared/forms";
 
 const values = defineModel<GameFormValues>({ required: true });
 /** Move the first session to the new date too. */
@@ -14,7 +15,6 @@ defineProps<{
 
 const readable = (local: string) => formatCardDate(fromParisInput(local) ?? local);
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 </script>
 
 <template>

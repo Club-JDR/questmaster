@@ -13,6 +13,7 @@ import { useAction } from "@shared/composables/useAction";
 
 import { adminError } from "../../admin/lists";
 import { PAYMENT_METHOD_LABELS, STATUS_LABELS, parseAmount } from "../../membership";
+import { LABEL } from "@shared/forms";
 
 type Membership = Schemas["AdminMembership"];
 type Method = Schemas["ManualMembershipWrite"]["method"];
@@ -28,7 +29,6 @@ const props = defineProps<{
 const open = defineModel<boolean>("open", { required: true });
 const emit = defineEmits<{ saved: [message: string] }>();
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const METHODS: Method[] = ["cheque", "cash", "transfer"];
 const ADMIN_STATUSES = ["active", "expired", "cancelled", "refunded"] as const;
 const ERRORS: Record<string, string> = {
@@ -128,7 +128,7 @@ async function send(action: () => Promise<string>): Promise<void> {
       <p v-if="adding" class="text-sm text-base-content/70">
         Une adhésion payée hors HelloAsso (espèces, chèque, virement), active dès l'enregistrement.
       </p>
-      <p v-if="error" role="alert" class="alert alert-error text-sm">{{ error }}</p>
+      
 
       <template v-if="adding">
         <div class="flex flex-wrap gap-3">
@@ -182,11 +182,12 @@ async function send(action: () => Promise<string>): Promise<void> {
         <select id="member_status" v-model="form.status" class="select select-bordered w-48" aria-describedby="member_status_help">
           <option v-for="status in statuses" :key="status" :value="status" :disabled="status === 'pending'">{{ STATUS_LABELS[status] }}</option>
         </select>
-        <p id="member_status_help" class="text-xs text-base-content/70">
+        <p id="member_status_help" class="text-sm text-base-content/70 mt-1">
           Active : le rôle Discord de la saison est donné. Sinon, il est retiré.
         </p>
       </div>
 
+      <p v-if="error" role="alert" class="text-sm text-error-accent">{{ error }}</p>
       <div class="modal-action">
         <button type="button" class="btn btn-ghost" @click="open = false">Annuler</button>
         <button type="submit" class="btn btn-primary" :disabled="busy">Enregistrer</button>

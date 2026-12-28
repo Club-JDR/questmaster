@@ -6,6 +6,7 @@
 import { computed } from "vue";
 
 import type { Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 import { formatAgo, formatDate } from "@shared/format";
 
 type Activity = Schemas["SystemActivity"];
@@ -63,7 +64,7 @@ const last = computed(() => {
           {{ last.day }}.
         </p>
       </template>
-      <p v-else class="text-base-content/70 py-4">Aucune séance de ce système jouée au club pour l'instant.</p>
+      <EmptyState v-else section text="Aucune séance de ce système jouée au club pour l'instant." />
     </div>
   </section>
 </template>

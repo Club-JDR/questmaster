@@ -70,7 +70,7 @@ describe("PlayerPreferencesEditor", () => {
     await form.trigger("submit");
     await flushPromises();
     expect(apiSend).not.toHaveBeenCalled();
-    expect(form.find("[aria-live=polite]").text()).toContain("Créneau à corriger (Mardi)");
+    expect(form.find("[role=alert]").text()).toContain("Créneau à corriger (Mardi)");
 
     await form.find("#avail-2-0-end").setValue("");
     await form.find("#avail-2-0-end").trigger("blur");
@@ -99,7 +99,7 @@ describe("PlayerPreferencesEditor", () => {
     await form.trigger("submit");
     await flushPromises();
     expect(apiSend).not.toHaveBeenCalled();
-    expect(form.find("[aria-live=polite]").text()).toContain("Des créneaux se chevauchent (Mardi)");
+    expect(form.find("[role=alert]").text()).toContain("Des créneaux se chevauchent (Mardi)");
 
     await form.find("#avail-2-1-end").setValue("20:00"); // back to back: fine
     expect(form.find("[role=group][aria-label=Mardi]").text()).not.toContain("chevauchent");

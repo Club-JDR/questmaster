@@ -3,10 +3,10 @@
 import { ref } from "vue";
 
 import { CHARACTER_OPTIONS, XP_OPTIONS, type GameFormValues } from "../../gameForm";
+import { LABEL } from "@shared/forms";
 
 const values = defineModel<GameFormValues>({ required: true });
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 
 /** What a "-"/"+" click changed, for screen readers (the focus stays on the button). */
 const announced = ref("");
@@ -88,7 +88,7 @@ function stepLimit(delta: number): void {
           </button>
         </div>
         <label for="candidate_limit" class="text-sm font-semibold text-error-accent">Candidatures max. (facultatif)</label>
-        <p id="candidate_limit_hint" class="text-xs text-base-content/70 text-center">
+        <p id="candidate_limit_hint" class="text-sm text-base-content/70 mt-1 text-center">
           Les inscriptions se ferment une fois ce nombre atteint.
         </p>
       </div>

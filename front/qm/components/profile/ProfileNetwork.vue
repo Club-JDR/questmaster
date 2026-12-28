@@ -12,6 +12,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, triggerRef, watch } from "v
 import { RouterLink } from "vue-router";
 
 import type { Schemas } from "@shared/api/client";
+import EmptyState from "@shared/components/EmptyState.vue";
 
 import { memberPath } from "../../members";
 import {
@@ -26,6 +27,7 @@ import {
 import { useGraphPointer, reducedMotion } from "../graph/graphPointer";
 import { MAX_ZOOM, useGraphZoom, type Point } from "../graph/graphZoom";
 import NetworkLegend from "../graph/NetworkLegend.vue";
+import UserAvatar from "@shared/components/UserAvatar.vue";
 
 const props = defineProps<{
   network: Schemas["DashboardStats"]["network"];
@@ -132,9 +134,7 @@ const plural = (n: number) => `${n} annonce${n > 1 ? "s" : ""}`;
         depuis le début.
       </p>
 
-      <p v-if="!network.links.length" class="text-center text-base-content/70 py-6">
-        Pas encore de partie jouée avec d'autres membres.
-      </p>
+      <EmptyState v-if="!network.links.length" icon="ph-users-three" text="Pas encore de partie jouée avec d'autres membres." />
       <!-- DaisyUI lays a card's figure out in a row: here the caption goes under the graph. -->
       <figure v-else class="mt-2 flex-col items-stretch">
 
@@ -298,16 +298,14 @@ const plural = (n: number) => `${n} annonce${n > 1 ? "s" : ""}`;
               :key="person.id"
               class="grid grid-cols-subgrid col-span-3 items-center text-sm"
             >
-              <div class="avatar">
-                <div class="w-7 rounded-full"><img :src="person.avatar" alt="" /></div>
-              </div>
+              <UserAvatar :user="person" size="sm" />
               <RouterLink :to="memberPath(person.id)" class="link link-hover truncate min-w-0">{{
                 person.name
               }}</RouterLink>
               <span class="badge badge-sm bg-base-100">{{ plural(person.n) }}</span>
             </li>
           </ul>
-          <p v-else class="text-sm text-base-content/70 text-center">Personne pour l'instant.</p>
+          <EmptyState v-else section text="Personne pour l'instant." />
         </div>
       </div>
     </div>

@@ -15,8 +15,8 @@ import { CATEGORY_TYPE_LABELS, CATEGORY_TYPES, type CategoryType } from "../../a
 import { useAdminForm } from "../../admin/forms";
 import AdminFormFooter from "../../components/admin/AdminFormFooter.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
+import { LABEL } from "@shared/forms";
 
-const LABEL = "text-sm font-semibold text-base-content/70 mb-0.5 block";
 const LIST = "/admin/channels/";
 
 function toForm(category: Schemas["Category"] | null) {

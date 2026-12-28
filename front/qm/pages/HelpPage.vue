@@ -111,7 +111,7 @@ const count = computed(() => {
             <HelpArticleItem :article="article" with-source />
           </li>
         </ul>
-        <div v-else class="alert" role="note">
+        <div v-else class="alert text-sm" role="note">
           <i class="ph ph-info" aria-hidden="true"></i>
           <span>
             Aucune réponse à « {{ question }} ». Essayez d'autres mots ; la
