@@ -502,7 +502,7 @@ export const MEMBERSHIPS_TOUR: TourStep[] = [
 export const PROJECTS_TOUR: TourStep[] = [
   {
     title: "Les projets des admins",
-    text: "Chaque projet est suivi dans un post du forum des projets, dont le bot tient les étiquettes (type et statut). On en discute dans le post ; la page suit qui le porte, ses jalons, les avis demandés aux admins et ses tâches.",
+    text: "Chaque projet est suivi dans un post du forum des projets, dont le bot tient les étiquettes (type et statut). On en discute dans le post ; la page suit qui le porte, ses tâches, les avis demandés aux admins et ses échéances.",
     note: "Sur Discord, /projet crée un projet, ou fait suivre le post où on le lance.",
   },
   {
@@ -525,8 +525,15 @@ export const PROJECTS_TOUR: TourStep[] = [
     target: "project-card",
     optional: true,
     title: "Un projet",
-    text: "Son type, son statut, qui le porte et son échéance (la date de son dernier jalon). En attente, il dit ce qu'il attend. Personne n'a écrit dans le post depuis sa période de sommeil ? La carte le signale, et le bot le rappelle une fois dans le post.",
+    text: "Son type, son statut et qui le porte. En attente, il dit ce qu'il attend. Chaque section ajoute avec son « + » : une tâche, une demande d'avis. Personne n'a écrit dans le post depuis sa période de sommeil ? La carte le signale, et le bot le rappelle une fois dans le post.",
     note: "Les intéressé·es, la période de sommeil et le journal sont repliés en bas de la carte.",
+  },
+  {
+    target: "project-tasks",
+    optional: true,
+    title: "Les tâches",
+    text: "Les étapes du projet sont des tâches de la todo : créées ici, avec une date limite si besoin, elles sont postées dans #admin-todo avec un lien vers le projet. La carte montre qui les a prises (son avatar, un cercle pointillé tant que personne) et signale en rouge celles en retard.",
+    note: "Le bot les rappelle dans #admin-todo, comme toute tâche ; rien tant que le projet est en attente.",
   },
   {
     target: "project-validation",
@@ -536,36 +543,30 @@ export const PROJECTS_TOUR: TourStep[] = [
     note: "La veille de sa date, le bot relance celles et ceux qui n'ont pas répondu. Une validation se clôt d'elle-même après sa date ; une consultation, quand la personne qui porte le projet écrit sa conclusion.",
   },
   {
-    target: "project-milestones",
+    target: "project-timeline",
     optional: true,
-    title: "Les jalons",
-    text: "Les étapes du projet, chacune avec sa date et, si besoin, sa propre personne en charge. Cochez-les ici quand elles sont faites ; un jalon dépassé est signalé.",
-    note: "L'échéance donnée à la création devient le jalon « Échéance ». Le bot rappelle un jalon dans le post deux jours avant, puis une fois le lendemain s'il est dépassé ; rien tant que le projet est en attente. Terminer le projet coche les jalons restants.",
-  },
-  {
-    target: "project-tasks",
-    optional: true,
-    title: "Les tâches liées",
-    text: "Une tâche créée ici rejoint la todo des admins et est postée dans #admin-todo avec un lien vers le projet ; la carte montre où elle en est.",
+    title: "La frise des échéances",
+    text: "Les tâches datées à leur date, celles sans date au jour où elles ont été faites, aujourd'hui, et l'échéance du projet au bout.",
+    note: "Le bot rappelle l'échéance dans le post deux jours avant, puis une fois le lendemain si elle passe. Terminer le projet peut terminer aussi ses tâches encore ouvertes.",
   },
   {
     target: "project-progress",
     optional: true,
-    title: "Informer, mettre en attente",
-    text: "« Informer » poste une info dans le post du projet, à votre nom, et la garde dans son journal : on suit le projet sans relire toute la discussion. « Mettre en attente » dit ce qu'il attend (une réponse, un budget…), le bot l'écrit dans le post ; « Reprendre » le remet en cours.",
-    note: "En attente, un projet n'a aucun rappel ; état:en-attente les liste.",
+    title: "Informer",
+    text: "« Informer » poste une info dans le post du projet, à votre nom, et la garde dans son journal : on suit le projet sans relire toute la discussion.",
+    note: "Le journal, replié à côté, garde toutes les opérations sur le projet et les infos partagées.",
   },
   {
     target: "project-actions",
     optional: true,
-    title: "Suivre et terminer",
-    text: "Le post sur Discord, la modification, « Ça m'intéresse » pour le suivre, puis Terminer avec son bilan ou Abandonner avec sa raison : le bot l'écrit dans le post et l'archive.",
-    note: "Le journal, replié sous les boutons, garde toutes les opérations sur le projet et les infos partagées.",
+    title: "Suivre, mettre en attente, terminer",
+    text: "L'étoile « Ça m'intéresse » pour le suivre, le crayon pour le modifier, la bulle pour son post sur Discord. Le menu « ⋯ » le met en attente (en disant ce qu'il attend, une réponse, un budget…) ou le reprend, le termine avec son bilan ou l'abandonne avec sa raison : le bot l'écrit dans le post, et archive le post à la fin.",
+    note: "En attente, un projet n'a aucun rappel ; état:en-attente les liste.",
   },
   {
     target: "projects-stats",
     title: "Les statistiques",
-    text: "Par année et par type : les projets ouverts, terminés et abandonnés, la durée médiane des terminés et les jalons tenus à leur date. Aucun classement des admins.",
+    text: "Par année et par type : les projets ouverts, terminés et abandonnés, la durée médiane des terminés et les tâches datées faites à temps. Aucun classement des admins.",
   },
 ];
 

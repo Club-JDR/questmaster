@@ -472,6 +472,8 @@ class TodoUpdateSchema(Schema):
 
     title = fields.String(required=True, allow_none=True)
     due_on = fields.Date(allow_none=True, load_default=None)
+    # A project's task due after its deadline: move the deadline rather than refuse the day.
+    move_deadline = fields.Boolean(load_default=False)
 
 
 class TodoSchema(TodoUpdateSchema):
@@ -733,6 +735,7 @@ class ProjectUpdateSchema(Schema):
     kind_id = fields.Integer(allow_none=True)
     idle_days = fields.Integer(allow_none=True)
     lead_id = fields.String(allow_none=True)
+    due_on = fields.Date(allow_none=True)
     status = fields.String(allow_none=True)
 
 
@@ -751,20 +754,6 @@ class ProjectSchema(Schema):
     idle_days = fields.Integer(allow_none=True, load_default=None)
     lead_id = fields.String(allow_none=True, load_default=None)
     post = fields.String(allow_none=True, load_default=None)
-
-
-class ProjectMilestoneSchema(Schema):
-    """Body of ``POST /projects/<id>/milestones/`` and ``PATCH …/milestones/<id>/``."""
-
-    class Meta:
-        """Ignore unknown keys."""
-
-        unknown = EXCLUDE
-
-    title = fields.String(allow_none=True)
-    due_on = fields.Date(allow_none=True)
-    lead_id = fields.String(allow_none=True, load_default=None)
-    done = fields.Boolean()
 
 
 class ProjectValidationSchema(Schema):
@@ -813,6 +802,12 @@ class ProjectEndSchema(Schema):
         unknown = EXCLUDE
 
     note = fields.String(allow_none=True, load_default=None)
+
+
+class ProjectFinishSchema(ProjectEndSchema):
+    """Body of ``POST /projects/<id>/finish/``: a summary, and whether its open tasks end too."""
+
+    finish_tasks = fields.Boolean(load_default=False)
 
 
 class DecisionSchema(Schema):
@@ -1401,7 +1396,7 @@ decision_schema = DecisionSchema()
 decision_change_schema = DecisionChangeSchema()
 project_update_schema = ProjectUpdateSchema()
 project_end_schema = ProjectEndSchema()
-project_milestone_schema = ProjectMilestoneSchema()
+project_finish_schema = ProjectFinishSchema()
 project_validation_schema = ProjectValidationSchema()
 project_answer_schema = ProjectAnswerSchema()
 project_conclusion_schema = ProjectConclusionSchema()

@@ -1,4 +1,4 @@
-"""Tests for ProjectReminderService and its outbox task: milestones near or past their day,
+"""Tests for ProjectReminderService and its outbox task: a deadline near or past, requests,
 idle posts, written in each project's post at the hour the admins set."""
 
 from datetime import date, datetime, timedelta, timezone
@@ -12,7 +12,6 @@ from core.models import (
     Project,
     ProjectInterest,
     ProjectKind,
-    ProjectMilestone,
     ProjectValidation,
     ProjectValidationAnswer,
 )
@@ -74,49 +73,47 @@ def project(db_session, service):
     return made
 
 
-def add(project, db_session, due_on, **fields):
-    milestone = ProjectMilestone(title="Salle", due_on=due_on, **fields)
-    project.milestones.append(milestone)
+def due(project, db_session, due_on):
+    project.due_on = due_on
     db_session.flush()
-    return milestone
 
 
 def sent(mock_discord):
     return [call.kwargs for call in mock_discord.create_message.call_args_list]
 
 
-def test_a_milestone_is_recalled_two_days_before_calling_its_own_lead(
+def test_a_deadline_is_recalled_two_days_before_calling_its_lead(
     service, project, db_session, mock_discord, ada
 ):
-    project.lead_id = UserFactory(db_session, name="Bob").id
-    add(project, db_session, TODAY + timedelta(days=2), lead_id=ada.id)
+    project.lead_id = ada.id
+    due(project, db_session, TODAY + timedelta(days=2))
 
     assert service.remind(NOW) == 1
     assert service.remind(NOW) == 0  # once
     service.outbox.drain()
 
     (message,) = sent(mock_discord)
-    assert message["content"].startswith(f"<@{ada.id}> ⏰ Jalon « Salle » pour le <t:")
+    assert message["content"].startswith(f"<@{ada.id}> ⏰ Échéance du projet le <t:")
     assert message["allowed_mentions"] == {"users": [ada.id]}
-    assert project.logs[-1].action == "reminded_soon"
+    assert (project.logs[-1].action, project.logs[-1].detail) == ("reminded_soon", "2027-01-12")
 
 
-def test_a_passed_milestone_is_recalled_once_then_left(service, project, db_session, mock_discord):
+def test_a_passed_deadline_is_recalled_once_then_left(service, project, db_session, mock_discord):
     bob = UserFactory(db_session, name="Bob").id
     project.interests.append(ProjectInterest(user_id=bob))
-    add(project, db_session, TODAY - timedelta(days=1))
+    due(project, db_session, TODAY - timedelta(days=1))
 
     assert service.remind(NOW) == 1
     assert service.remind(NOW + timedelta(days=1)) == 0
     service.outbox.drain()
 
-    assert "dépassé" in sent(mock_discord)[0]["content"]
+    assert "Échéance du projet dépassée" in sent(mock_discord)[0]["content"]
     assert sent(mock_discord)[0]["allowed_mentions"] == {"users": [bob]}
 
 
-def test_far_or_checked_milestones_are_left(service, project, db_session):
-    add(project, db_session, TODAY + timedelta(days=3))
-    add(project, db_session, TODAY, done_at=NOW)
+def test_a_far_deadline_or_none_is_left(service, project, db_session):
+    assert service.remind(NOW) == 0
+    due(project, db_session, TODAY + timedelta(days=3))
 
     assert service.remind(NOW) == 0
 
@@ -158,16 +155,16 @@ def test_a_paused_project_gets_none_but_its_post_is_read(
     service, project, db_session, mock_discord
 ):
     project.status = "paused"
-    add(project, db_session, TODAY)
+    due(project, db_session, TODAY)
 
     assert service.remind(NOW) == 0
     assert project.last_message_at == NOW - timedelta(days=1)
 
 
 def test_a_reminder_no_longer_due_is_not_written(service, project, db_session, mock_discord):
-    milestone = add(project, db_session, TODAY)
+    due(project, db_session, TODAY)
     service.remind(NOW)
-    milestone.done_at = NOW
+    project.due_on = None
 
     service.outbox.drain()
 
@@ -176,7 +173,7 @@ def test_a_reminder_no_longer_due_is_not_written(service, project, db_session, m
 
 @pytest.mark.parametrize(("hour", "queued"), [(10, 1), (9, 0)])
 def test_only_at_the_hour_the_admins_set(service, project, db_session, hour, queued):
-    add(project, db_session, TODAY)
+    due(project, db_session, TODAY)
     with patch.object(SettingsService, "get_project_reminder_hour", return_value=hour):
         assert service.remind_if_due(NOW) == queued
 

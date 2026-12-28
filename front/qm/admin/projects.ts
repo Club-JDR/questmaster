@@ -4,8 +4,8 @@
  * projects' forum; the bot keeps its tags (type and status) in step.
  */
 
-import type { Schemas } from "@shared/api/client";
-import { formatDate } from "@shared/format";
+import { ApiError, type Schemas } from "@shared/api/client";
+import { formatDate, toParisInput } from "@shared/format";
 import type { SearchSchema } from "@shared/search/query";
 
 import { actionError } from "../gameDetails";
@@ -14,7 +14,6 @@ export type Project = Schemas["Project"];
 export type ProjectKind = Schemas["ProjectKind"];
 export type ProjectCounts = Schemas["ProjectCounts"];
 export type ProjectLogEntry = Schemas["ProjectLogEntry"];
-export type ProjectMilestone = Schemas["ProjectMilestone"];
 export type ProjectValidation = Schemas["ProjectValidation"];
 export type ProjectTask = Schemas["ProjectTask"];
 export type ProjectStats = Schemas["ProjectStats"];
@@ -31,8 +30,6 @@ export const NOTE_MAX = 500;
 export const KIND_MAX = 20;
 export const IDLE_DAYS_DEFAULT = 21;
 export const IDLE_DAYS_MAX = 365;
-export const MILESTONE_TITLE_MAX = 100;
-export const MILESTONES_MAX = 30;
 export const RECAP_MAX = 1500;
 export const COMMENT_MAX = 500;
 export const CONCLUSION_MAX = 500;
@@ -107,6 +104,9 @@ export const STATUS_BADGES: Record<ProjectStatus, string> = {
   dropped: "badge-neutral",
 };
 
+/** Whether a log line's detail is a day (`YYYY-MM-DD`): a deadline recalled, not a milestone's title. */
+const isDay = (detail: string | null): detail is string => /^\d{4}-\d{2}-\d{2}$/.test(detail ?? "");
+
 /**
  * The log line of a request: its kind and its day.
  *
@@ -158,6 +158,7 @@ export function logText({ action, detail }: ProjectLogEntry, people: Map<string,
       return `a informé : « ${detail} »`;
     case "interested":
       return "s'y intéresse";
+    // The milestones' lines, from before a project's steps became tasks of the todo.
     case "milestone_added":
       return `a ajouté le jalon « ${detail} »`;
     case "milestone_changed":
@@ -169,9 +170,13 @@ export function logText({ action, detail }: ProjectLogEntry, people: Map<string,
     case "milestone_undone":
       return `a décoché le jalon « ${detail} »`;
     case "reminded_soon":
-      return `a rappelé le jalon « ${detail} » dans le post`;
+      return isDay(detail)
+        ? `a rappelé dans le post l'échéance du ${formatDate(detail, "long")}`
+        : `a rappelé le jalon « ${detail} » dans le post`;
     case "reminded_late":
-      return `a signalé dans le post que le jalon « ${detail} » est dépassé`;
+      return isDay(detail)
+        ? `a signalé dans le post que l'échéance du ${formatDate(detail, "long")} est dépassée`
+        : `a signalé dans le post que le jalon « ${detail} » est dépassé`;
     case "reminded_idle":
       return "a demandé dans le post si le projet continue";
     case "reminded_validation":
@@ -188,6 +193,14 @@ export function logText({ action, detail }: ProjectLogEntry, people: Map<string,
       return `a conclu la validation : « ${detail} »`;
     case "task_added":
       return `a créé la tâche liée « ${detail} »`;
+    case "task_done":
+      return `a terminé la tâche liée « ${detail} »`;
+    case "task_late":
+      return `a signalé que la tâche liée « ${detail} » a dépassé sa date limite`;
+    case "due_set":
+      return `a fixé l'échéance au ${formatDate(detail ?? "", "long")}`;
+    case "due_removed":
+      return "a retiré l'échéance";
     default:
       return "ne s'y intéresse plus";
   }
@@ -195,6 +208,8 @@ export function logText({ action, detail }: ProjectLogEntry, people: Map<string,
 
 /** A refused write, in French. */
 export function projectError(error: unknown): string {
+  const words = deadlineError(error);
+  if (words) return words;
   return actionError(error, "Impossible d'enregistrer ce changement. Réessayez.", {
     PROJECT_CLOSED: "Ce projet vient d'être terminé ou abandonné.",
     PROJECT_NOT_CLOSED: "Ce projet est déjà rouvert.",
@@ -207,7 +222,6 @@ export function projectError(error: unknown): string {
     PROJECT_KIND_TAKEN: "Un autre type porte déjà ce nom.",
     PROJECT_KIND_USED: "Des projets ont ce type : changez-les de type d'abord.",
     PROJECT_TOO_MANY_KINDS: "Le forum n'a plus de place pour une étiquette de type.",
-    PROJECT_TOO_MANY_MILESTONES: `Un projet a ${MILESTONES_MAX} jalons au maximum.`,
     PROJECT_VALIDATION_OPEN: "Une demande d'avis est déjà ouverte sur ce projet : closez-la d'abord.",
     PROJECT_VALIDATION_CLOSED: "Cette demande d'avis vient d'être close.",
     PROJECT_NOT_LEAD: "Seule la personne qui porte le projet peut clore sa demande d'avis.",
@@ -216,8 +230,24 @@ export function projectError(error: unknown): string {
     VALIDATION_ERROR: `Vérifiez la saisie : un titre de ${TITLE_MAX} caractères au maximum, une raison pour un abandon ou une mise en attente, une info écrite, une mise en sommeil entre 1 et ${IDLE_DAYS_MAX} jours.`,
     ADMIN_REQUIRED: "Seul·es les admins suivent les projets.",
     VIEWING_AS: "Quittez l'incarnation pour agir sur les projets.",
-    NOT_FOUND: "Ce projet, ce jalon, cette demande d'avis ou ce type n'existe plus.",
+    NOT_FOUND: "Ce projet, cette demande d'avis ou ce type n'existe plus.",
   });
+}
+
+/**
+ * A task's day and its project's deadline at odds, in French: the days come with the refusal.
+ *
+ * @param error - The refusal.
+ * @returns Its words, or "" for another refusal.
+ */
+export function deadlineError(error: unknown): string {
+  if (!(error instanceof ApiError)) return "";
+  const day = typeof error.details.due_on === "string" ? formatDate(error.details.due_on, "long") : "";
+  if (error.code === "TASK_AFTER_DEADLINE")
+    return `Cette date est après l'échéance du projet, le ${day} : choisissez une date avant, ou décalez l'échéance.`;
+  if (error.code === "PROJECT_DEADLINE_BEFORE_TASK")
+    return `La tâche « ${String(error.details.title)} » est prévue le ${day} : choisissez une échéance après, ou avancez d'abord la tâche dans la todo.`;
+  return "";
 }
 
 /**
@@ -263,7 +293,7 @@ const DAY_MS = 86_400_000;
 /** Who wrote a log line: QuestMaster writes the reminders and closes the validations due. */
 export function logAuthor(entry: ProjectLogEntry): string {
   if (entry.user) return entry.user.name;
-  const ours = entry.action.startsWith("reminded_") || entry.action === "validation_counted";
+  const ours = entry.action.startsWith("reminded_") || ["validation_counted", "task_late"].includes(entry.action);
   return ours ? "QuestMaster" : "Ancien membre";
 }
 
@@ -280,8 +310,68 @@ export function idleText(project: Project, now = new Date().toISOString()): stri
   return days >= project.idle_days ? `En sommeil : aucun message dans le post depuis ${days} jours` : null;
 }
 
-/** A milestone still to do whose day passed (Paris days, as `YYYY-MM-DD`). */
-export const isLate = (milestone: ProjectMilestone, today: string) => !milestone.done_at && milestone.due_on < today;
+/** The current day in Paris, as `YYYY-MM-DD`. */
+export const parisToday = (now = new Date().toISOString()) => toParisInput(now).slice(0, 10);
+
+/** A task still to do whose deadline passed (Paris days, as `YYYY-MM-DD`). */
+export const isLate = (task: ProjectTask, today: string) => !task.done_at && task.due_on !== null && task.due_on < today;
+
+/**
+ * A project's tasks still to do, the late ones first, then by deadline (those
+ * without one last), then the oldest.
+ *
+ * @param project - The project.
+ * @param today - The current day in Paris.
+ * @returns The tasks.
+ */
+export function openTasks(project: Project, today: string): ProjectTask[] {
+  const rank = (task: ProjectTask) => [isLate(task, today) ? 0 : 1, task.due_on ?? "9999-12-31", task.id] as const;
+  return project.tasks
+    .filter((task) => !task.done_at)
+    .sort((a, b) => {
+      const [x, y] = [rank(a), rank(b)];
+      return x[0] - y[0] || x[1].localeCompare(y[1]) || x[2] - y[2];
+    });
+}
+
+/** A point of a project's timeline: a task, today, or its deadline. */
+export interface TimelinePoint {
+  key: string;
+  /** Its day, `YYYY-MM-DD`. */
+  day: string;
+  kind: "done" | "late" | "todo" | "today" | "deadline";
+  title: string;
+  /** Who has the task (who did it, once done). */
+  who: ProjectTask["assignee"];
+}
+
+const POINT_ORDER: Record<TimelinePoint["kind"], number> = { done: 0, late: 0, today: 1, todo: 2, deadline: 3 };
+
+/**
+ * A project's timeline: its dated tasks on their day, those without one on the
+ * day they were finished (once they are), today while it is open, and its
+ * deadline last on its day.
+ *
+ * @param project - The project.
+ * @param today - The current day in Paris.
+ * @returns The points, by day.
+ */
+export function timeline(project: Project, today: string): TimelinePoint[] {
+  const points: TimelinePoint[] = [];
+  for (const task of project.tasks) {
+    const day = task.due_on ?? (task.done_at ? toParisInput(task.done_at).slice(0, 10) : null);
+    if (!day) continue;
+    const kind = task.done_at ? "done" : isLate(task, today) ? "late" : "todo";
+    points.push({ key: `task-${task.id}`, day, kind, title: task.title, who: task.done_by ?? task.assignee });
+  }
+  if (project.due_on) {
+    points.push({ key: "deadline", day: project.due_on, kind: "deadline", title: "Échéance du projet", who: null });
+  }
+  if (points.length && !isClosed(project)) {
+    points.push({ key: "today", day: today, kind: "today", title: "Aujourd'hui", who: null });
+  }
+  return points.sort((a, b) => a.day.localeCompare(b.day) || POINT_ORDER[a.kind] - POINT_ORDER[b.kind]);
+}
 
 /** The validation still open on a project, if any. */
 export const openValidation = (project: Project) => project.validations.find((v) => !v.closed_at) ?? null;
@@ -330,21 +420,33 @@ export function taskStatus(task: ProjectTask): string {
   return "À prendre";
 }
 
-/** The badge of a linked task's status. */
-export const TASK_BADGES: Record<ProjectTask["status"], string> = {
-  unassigned: "badge-ghost",
-  taken: "badge-info",
-  done: "badge-success",
-};
-
 /**
- * A share of milestones met, in words.
+ * A share of dated tasks finished by their deadline, in words.
  *
  * @param figures - The year's figures.
  * @returns « 9 sur 12 », or « — » with none due.
  */
-export const milestonesMet = (figures: ProjectFigures) =>
-  figures.milestones_due ? `${figures.milestones_met} sur ${figures.milestones_due}` : "—";
+export const tasksMet = (figures: ProjectFigures) =>
+  figures.tasks_due ? `${figures.tasks_met} sur ${figures.tasks_due}` : "—";
+
+/**
+ * A share of the projects' own deadlines met, in words.
+ *
+ * @param figures - The year's figures.
+ * @returns « 3 sur 4 », or « — » with none due.
+ */
+export const deadlinesMet = (figures: ProjectFigures) =>
+  figures.deadlines_due ? `${figures.deadlines_met} sur ${figures.deadlines_due}` : "—";
+
+/**
+ * Whether a task's day falls after its project's deadline.
+ *
+ * @param project - The project.
+ * @param dueOn - The task's day (`YYYY-MM-DD`), if any.
+ * @returns True when both are set and the day is later.
+ */
+export const afterDeadline = (project: Project, dueOn: string | null) =>
+  Boolean(dueOn && project.due_on && dueOn > project.due_on);
 
 /** A median duration, in days. */
 export const medianText = (figures: ProjectFigures) => (figures.median_days === null ? "—" : `${figures.median_days} j`);

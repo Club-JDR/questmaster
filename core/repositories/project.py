@@ -9,6 +9,7 @@ from sqlalchemy.orm import joinedload, selectinload
 from config.constants import (
     PROJECT_ACTIVE,
     PROJECT_CLOSED_STATUSES,
+    PROJECT_DROPPED,
     PROJECT_IDEA,
     PROJECT_OPEN_STATUSES,
     PROJECT_PAUSED,
@@ -24,7 +25,6 @@ from core.models import (
     ProjectInterest,
     ProjectKind,
     ProjectLog,
-    ProjectMilestone,
     ProjectValidation,
     ProjectValidationAnswer,
     Todo,
@@ -64,7 +64,6 @@ class ProjectRepository(BaseRepository[Project]):
             joinedload(Project.kind),
             joinedload(Project.lead),
             joinedload(Project.created_by),
-            selectinload(Project.milestones).joinedload(ProjectMilestone.lead),
             selectinload(Project.validations)
             .selectinload(ProjectValidation.answers)
             .joinedload(ProjectValidationAnswer.user),
@@ -100,12 +99,11 @@ class ProjectRepository(BaseRepository[Project]):
         """The open projects whose post is opened, for the morning's reminders.
 
         Returns:
-            Them, their milestones and interests loaded, the oldest first.
+            Them, their requests and interests loaded, the oldest first.
         """
         return (
             self.session.query(Project)
             .options(
-                selectinload(Project.milestones),
                 selectinload(Project.validations),
                 selectinload(Project.interests),
             )
@@ -160,8 +158,8 @@ class ProjectRepository(BaseRepository[Project]):
     def list_filtered(self, filters: ProjectFilters, page: int, per_page: int) -> Pagination:
         """A page of projects.
 
-        Open ones: under way, then ideas, then on hold; by deadline (their last milestone's
-        day), those without one last, the oldest first. Closed ones: the latest ended first.
+        Open ones: under way, then ideas, then on hold; by deadline, those without one last,
+        the oldest first. Closed ones: the latest ended first.
 
         Args:
             filters: Which projects.
@@ -178,14 +176,8 @@ class ProjectRepository(BaseRepository[Project]):
             )
         else:
             rank = case(_STATUS_ORDER, value=Project.status)
-            deadline = (
-                self.session.query(func.max(ProjectMilestone.due_on))
-                .filter(ProjectMilestone.project_id == Project.id)
-                .correlate(Project)
-                .scalar_subquery()
-            )
             query = query.filter(Project.status.in_(PROJECT_OPEN_STATUSES)).order_by(
-                rank, deadline.asc().nulls_last(), Project.created_at
+                rank, Project.due_on.asc().nulls_last(), Project.created_at
             )
         if filters.view == PROJECT_VIEW_MINE:
             query = query.filter(self._followed_by(filters.user_id))
@@ -269,7 +261,7 @@ class ProjectRepository(BaseRepository[Project]):
             end: The instant after its last.
 
         Returns:
-            The projects, their milestones loaded.
+            The projects.
         """
         return (
             self.session.query(Project)
@@ -279,28 +271,44 @@ class ProjectRepository(BaseRepository[Project]):
                     and_(Project.ended_at >= start, Project.ended_at < end),
                 )
             )
-            .options(selectinload(Project.milestones))
             .order_by(Project.id)
             .all()
         )
 
-    def milestones_due(self, first: date, last: date) -> list[tuple[ProjectMilestone, int]]:
-        """The milestones whose day falls within some days, with their project's type.
+    def tasks_due(self, first: date, last: date) -> list[tuple[Todo, int]]:
+        """The projects' tasks whose deadline falls within some days, with their project's type.
 
         Args:
             first: The first day.
             last: The last day.
 
         Returns:
-            Each milestone and its project's type id.
+            Each task and its project's type id.
         """
         rows = (
-            self.session.query(ProjectMilestone, Project.kind_id)
-            .join(Project, Project.id == ProjectMilestone.project_id)
-            .filter(ProjectMilestone.due_on.between(first, last))
+            self.session.query(Todo, Project.kind_id)
+            .join(Project, Project.id == Todo.project_id)
+            .filter(Todo.due_on.between(first, last))
             .all()
         )
-        return [(milestone, kind_id) for milestone, kind_id in rows]
+        return [(todo, kind_id) for todo, kind_id in rows]
+
+    def deadlines_due(self, first: date, last: date) -> list[Project]:
+        """The projects not abandoned whose deadline falls within some days, for the statistics.
+
+        Args:
+            first: The first day.
+            last: The last day.
+
+        Returns:
+            The projects.
+        """
+        return (
+            self.session.query(Project)
+            .filter(Project.due_on.between(first, last), Project.status != PROJECT_DROPPED)
+            .order_by(Project.id)
+            .all()
+        )
 
     def first_opened(self) -> datetime | None:
         """When the first project was opened.

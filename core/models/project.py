@@ -1,5 +1,5 @@
-"""Admin project models: a project of the admins, its type, milestones, validations, who is
-interested, its log."""
+"""Admin project models: a project of the admins, its type, validations, who is interested,
+its log. Its steps are tasks of the todo (``Todo.project_id``)."""
 
 from datetime import datetime, timezone
 
@@ -61,13 +61,16 @@ class Project(db.Model, SerializableMixin):
         idle_reminded_at: When the bot last asked, in its post, whether it goes on.
         waiting_for: What a project « En attente » waits for, the reason it was put on hold
             (None otherwise).
-        tasks: The tasks of the todo made for it.
+        due_on: Its deadline, a day in Paris (None: none).
+        due_soon_reminded: Whether the bot recalled its deadline before it (reset when it moves).
+        due_late_reminded: Whether the bot said its deadline passed (reset when it moves).
+        tasks: The tasks of the todo made for it, its steps: dated or not.
     """
 
     __tablename__ = "project"
 
     _exclude_fields = []
-    _relationship_fields = ["kind", "lead", "milestones", "validations", "interests", "logs"]
+    _relationship_fields = ["kind", "lead", "validations", "interests", "logs"]
 
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(), nullable=False)
@@ -95,16 +98,17 @@ class Project(db.Model, SerializableMixin):
     last_message_at = db.Column(db.DateTime(timezone=True), nullable=True)
     idle_reminded_at = db.Column(db.DateTime(timezone=True), nullable=True)
     waiting_for = db.Column(db.String(), nullable=True)
+    due_on = db.Column(db.Date, nullable=True)
+    due_soon_reminded = db.Column(
+        db.Boolean, nullable=False, default=False, server_default="false"
+    )
+    due_late_reminded = db.Column(
+        db.Boolean, nullable=False, default=False, server_default="false"
+    )
 
     kind = db.relationship("ProjectKind")
     lead = db.relationship("User", foreign_keys=[lead_id])
     created_by = db.relationship("User", foreign_keys=[created_by_id])
-    milestones = db.relationship(
-        "ProjectMilestone",
-        order_by="(ProjectMilestone.due_on, ProjectMilestone.id)",
-        cascade=_OWNED,
-        passive_deletes=True,
-    )
     validations = db.relationship(
         "ProjectValidation",
         back_populates="project",
@@ -132,47 +136,6 @@ class Project(db.Model, SerializableMixin):
 
     def __repr__(self):
         return f"<Project id={self.id} title={self.title!r}>"
-
-
-class ProjectMilestone(db.Model, SerializableMixin):
-    """A step of a project, with its day, and its own person in charge if any.
-
-    Attributes:
-        id: Primary key.
-        project_id: The project.
-        title: What is to be done.
-        due_on: Its day, in Paris.
-        lead_id: The admin in charge of it (None: the project's).
-        done_at: When it was checked (None: still to do).
-        done_by_id: Who checked it.
-        created_at: When it was added.
-        soon_reminded: Whether the bot recalled it before its day (reset when the day moves).
-        late_reminded: Whether the bot said it passed (reset when the day moves).
-    """
-
-    __tablename__ = "project_milestone"
-
-    _exclude_fields = []
-    _relationship_fields = ["lead", "done_by"]
-
-    id = db.Column(db.Integer, primary_key=True)
-    project_id = db.Column(
-        db.Integer, db.ForeignKey(_PROJECT_ID, ondelete="CASCADE"), nullable=False, index=True
-    )
-    title = db.Column(db.String(), nullable=False)
-    due_on = db.Column(db.Date, nullable=False)
-    lead_id = db.Column(db.String(), db.ForeignKey(_USER_ID, ondelete=_SET_NULL), nullable=True)
-    done_at = db.Column(db.DateTime(timezone=True), nullable=True)
-    done_by_id = db.Column(db.String(), db.ForeignKey(_USER_ID, ondelete=_SET_NULL), nullable=True)
-    created_at = db.Column(db.DateTime(timezone=True), default=_utcnow, nullable=False)
-    soon_reminded = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
-    late_reminded = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
-
-    lead = db.relationship("User", foreign_keys=[lead_id])
-    done_by = db.relationship("User", foreign_keys=[done_by_id])
-
-    def __repr__(self):
-        return f"<ProjectMilestone id={self.id} project_id={self.project_id} title={self.title!r}>"
 
 
 class ProjectValidation(db.Model, SerializableMixin):

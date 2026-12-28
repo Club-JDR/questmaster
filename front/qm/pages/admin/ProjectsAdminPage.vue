@@ -12,6 +12,7 @@ import { computed, nextTick, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
 import { apiGet, apiSend, type Schemas } from "@shared/api/client";
+import { formatDate } from "@shared/format";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import PageTour from "@shared/components/PageTour.vue";
 import SmartSearch from "@shared/components/SmartSearch.vue";
@@ -27,7 +28,6 @@ import {
   projectSearchSchema,
   type ProjectAnswerChoice,
   type ProjectKind,
-  type ProjectMilestone,
   type ProjectRequestKind,
   type ProjectValidation,
   REQUEST_KINDS,
@@ -41,7 +41,6 @@ import ProjectCard from "../../components/admin/ProjectCard.vue";
 import ProjectEndDialog from "../../components/admin/ProjectEndDialog.vue";
 import ProjectFormDialog from "../../components/admin/ProjectFormDialog.vue";
 import ProjectKindsDialog from "../../components/admin/ProjectKindsDialog.vue";
-import ProjectMilestoneDialog from "../../components/admin/ProjectMilestoneDialog.vue";
 import ProjectProgressDialog, { type ProgressMode } from "../../components/admin/ProjectProgressDialog.vue";
 import ProjectValidationDialog, { type ValidationDialogMode } from "../../components/admin/ProjectValidationDialog.vue";
 import { PROJECTS_TOUR } from "../../tours";
@@ -186,11 +185,13 @@ function openEnd(project: Project, drop: boolean): void {
   dialogError.value = "";
   endOpen.value = true;
 }
-async function end(note: string | null): Promise<void> {
+async function end(note: string | null, finishTasks: boolean): Promise<void> {
   const project = ending.value!;
-  const path = dropping.value ? "/projects/{projectId}/drop/" : "/projects/{projectId}/finish/";
+  const write = dropping.value
+    ? () => apiSend("post", "/projects/{projectId}/drop/", params(project), { note })
+    : () => apiSend("post", "/projects/{projectId}/finish/", params(project), { note, finish_tasks: finishTasks });
   const done = `« ${project.title} » est ${dropping.value ? "abandonné" : "terminé"} : le bot archive son post.`;
-  if (await act(() => apiSend("post", path, params(project), { note }), done, true)) endOpen.value = false;
+  if (await act(write, done, true)) endOpen.value = false;
 }
 
 // The types.
@@ -235,43 +236,6 @@ async function saveProgress(note: string | null): Promise<void> {
   }[mode];
   if (await act(write, done, true)) progressOpen.value = false;
 }
-
-// The milestones: added or changed in a dialog, checked and removed in place.
-const milestoneOf = ref<{ project: Project; milestone: ProjectMilestone | null } | null>(null);
-const milestoneOpen = ref(false);
-function openMilestone(project: Project, milestone: ProjectMilestone | null): void {
-  milestoneOf.value = { project, milestone };
-  dialogError.value = "";
-  milestoneOpen.value = true;
-}
-async function saveMilestone(body: Schemas["ProjectMilestoneInput"]): Promise<void> {
-  const { project, milestone } = milestoneOf.value!;
-  const write = milestone
-    ? () =>
-        apiSend(
-          "patch",
-          "/projects/{projectId}/milestones/{milestoneId}/",
-          { projectId: project.id, milestoneId: milestone.id },
-          body,
-        )
-    : () => apiSend("post", "/projects/{projectId}/milestones/", params(project), body);
-  const done = milestone ? "Jalon modifié." : `Jalon « ${body.title} » ajouté.`;
-  if (await act(write, done, true)) milestoneOpen.value = false;
-}
-const milestoneParams = (project: Project, milestone: ProjectMilestone) => ({
-  projectId: project.id,
-  milestoneId: milestone.id,
-});
-const checkMilestone = (project: Project, milestone: ProjectMilestone, done: boolean) =>
-  act(
-    () => apiSend("patch", "/projects/{projectId}/milestones/{milestoneId}/", milestoneParams(project, milestone), { done }),
-    done ? `Jalon « ${milestone.title} » coché.` : `Jalon « ${milestone.title} » décoché.`,
-  );
-const removeMilestone = (project: Project, milestone: ProjectMilestone) =>
-  act(
-    () => apiSend("delete", "/projects/{projectId}/milestones/{milestoneId}/", milestoneParams(project, milestone)),
-    `Jalon « ${milestone.title} » retiré.`,
-  );
 
 // The requests for the admins' opinion: asked, closed and concluded in a dialog, answered in place.
 const validationOf = ref<{
@@ -320,9 +284,11 @@ const answerValidation = (
   );
 
 // A task of the todo made for the project, posted in #admin-todo.
-async function addTask(project: Project, title: string, sent: () => void): Promise<void> {
-  const write = () => apiSend("post", "/todos/", {}, { title, take: false, project_id: project.id });
-  if (await act(write, `Tâche « ${title} » créée dans la todo, avec un lien vers ce projet.`)) sent();
+async function addTask(project: Project, title: string, dueOn: string | null, move: boolean, sent: () => void): Promise<void> {
+  const body = { title, due_on: dueOn, take: false, project_id: project.id, move_deadline: move };
+  const write = () => apiSend("post", "/todos/", {}, body);
+  const moved = move ? ` L'échéance du projet passe au ${formatDate(dueOn!, "long")}.` : "";
+  if (await act(write, `Tâche « ${title} » créée dans la todo, avec un lien vers ce projet.${moved}`)) sent();
 }
 
 const cardEvents = (project: Project) => ({
@@ -334,16 +300,13 @@ const cardEvents = (project: Project) => ({
   onInform: () => openProgress(project, "inform"),
   onHold: () => openProgress(project, "hold"),
   onResume: () => openProgress(project, "resume"),
-  onAddMilestone: () => openMilestone(project, null),
-  onEditMilestone: (milestone: ProjectMilestone) => openMilestone(project, milestone),
-  onCheckMilestone: (milestone: ProjectMilestone, done: boolean) => checkMilestone(project, milestone, done),
-  onRemoveMilestone: (milestone: ProjectMilestone) => removeMilestone(project, milestone),
   onAskValidation: () => openValidation(project, null, "ask"),
   onAnswerValidation: (validation: ProjectValidation, choice: ProjectAnswerChoice, comment: string | null) =>
     answerValidation(project, validation, { choice, comment }),
   onCloseValidation: (validation: ProjectValidation) => openValidation(project, validation, "close"),
   onConcludeValidation: (validation: ProjectValidation) => openValidation(project, validation, "conclude"),
-  onAddTask: (title: string, sent: () => void) => addTask(project, title, sent),
+  onAddTask: (title: string, dueOn: string | null, move: boolean, sent: () => void) =>
+    addTask(project, title, dueOn, move, sent),
 });
 </script>
 
@@ -442,14 +405,6 @@ const cardEvents = (project: Project) => ({
     :busy="busy"
     :error="dialogError"
     @save="saveProgress"
-  />
-  <ProjectMilestoneDialog
-    v-model:open="milestoneOpen"
-    :milestone="milestoneOf?.milestone ?? null"
-    :admins="admins.data.value ?? []"
-    :busy="busy"
-    :error="dialogError"
-    @save="saveMilestone"
   />
   <ProjectValidationDialog
     v-model:open="validationOpen"

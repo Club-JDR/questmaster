@@ -60,9 +60,6 @@ def project(api, kind):
         ("POST", "projects/1/drop/"),
         ("POST", "projects/1/reopen/"),
         ("PUT", "projects/1/interest/"),
-        ("POST", "projects/1/milestones/"),
-        ("PATCH", "projects/1/milestones/1/"),
-        ("DELETE", "projects/1/milestones/1/"),
         ("POST", "projects/1/validations/"),
         ("PUT", "projects/1/validations/1/answer/"),
         ("POST", "projects/1/validations/1/close/"),
@@ -96,7 +93,7 @@ def test_created_then_listed(api, project, kind):
     assert (project["status"], project["kind"], project["idle_days"]) == ("idea", kind, 21)
     assert project["lead"]["id"] == TEST_ADMIN_USER_ID
     assert set(project["lead"]) == {"id", "name", "avatar"}
-    assert (project["post_url"], project["interested"], project["milestones"]) == (None, [], [])
+    assert (project["post_url"], project["interested"], project["tasks"]) == (None, [], [])
     assert (project["last_message_at"], project["validations"]) == (None, [])
     assert [entry["action"] for entry in project["log"]] == ["created"]
 
@@ -126,9 +123,8 @@ def test_changed_followed_ended_reopened(api, project):
 
     changed = api("PATCH", path, json={"status": "active"})
     assert (changed["status"], changed["due_on"]) == ("active", None)
-    body = {"title": "Fin", "due_on": "2027-04-12"}
-    dated = api("POST", path + "milestones/", expected=201, json=body)
-    assert dated["due_on"] == "2027-04-12"  # its last milestone's day
+    dated = api("PATCH", path, json={"due_on": "2027-04-12"})
+    assert dated["due_on"] == "2027-04-12"
 
     followed = api("PUT", path + "interest/", json={"interested": True})
     assert [person["id"] for person in followed["interested"]] == [TEST_ADMIN_USER_ID]
@@ -174,25 +170,45 @@ def test_kinds_listed_renamed_deleted(api, kind, project):
     assert taken["code"] == "PROJECT_KIND_TAKEN"
 
 
-def test_milestones_added_checked_removed(api, project):
-    path = f"projects/{project['id']}/milestones/"
-    body = {"title": "Salle", "due_on": "2027-03-01", "lead_id": TEST_ADMIN_USER_ID}
+def test_its_tasks_with_their_day_and_finished_with_it(api, project):
+    body = {"title": "Salle", "due_on": "2027-03-01", "project_id": project["id"]}
+    api("POST", "todos/", expected=201, json=body)
+    path = f"projects/{project['id']}/"
 
-    (milestone,) = api("POST", path, expected=201, json=body)["milestones"]
-    assert (milestone["title"], milestone["due_on"], milestone["done_at"]) == (
+    (task,) = api("GET", path)["tasks"]
+    assert (task["title"], task["due_on"], task["status"], task["done_at"]) == (
         "Salle",
         "2027-03-01",
+        "unassigned",
         None,
     )
-    assert milestone["lead"]["id"] == TEST_ADMIN_USER_ID
 
-    checked = api("PATCH", f"{path}{milestone['id']}/", json={"done": True})["milestones"][0]
-    assert checked["done_at"] is not None
-    assert checked["lead"]["id"] == TEST_ADMIN_USER_ID  # left out: not changed
+    ended = api("POST", path + "finish/", json={"finish_tasks": True})
+    (task,) = ended["tasks"]
+    assert (task["status"], task["done_by"]["id"]) == ("done", TEST_ADMIN_USER_ID)
+    assert task["done_at"] is not None
 
-    assert api("POST", path, expected=400, json={"title": "Devis"})["details"]["field"] == "due_on"
-    assert api("DELETE", f"{path}{milestone['id']}/")["milestones"] == []
-    assert api("DELETE", f"{path}{milestone['id']}/", expected=404)["code"] == "NOT_FOUND"
+
+def test_a_task_due_after_its_deadline_moves_it_if_asked(api, project):
+    path = f"projects/{project['id']}/"
+    api("PATCH", path, json={"due_on": "2027-03-01"})
+    body = {"title": "Salle", "due_on": "2027-03-05", "project_id": project["id"]}
+
+    refused = api("POST", "todos/", expected=409, json=body)
+    assert (refused["code"], refused["details"]["due_on"]) == ("TASK_AFTER_DEADLINE", "2027-03-01")
+    todo = api("POST", "todos/", expected=201, json={**body, "move_deadline": True})
+    assert api("GET", path)["due_on"] == "2027-03-05"
+
+    later = {"due_on": "2027-03-09"}
+    assert api("PATCH", f"todos/{todo['id']}/", expected=409, json=later)["code"] == (
+        "TASK_AFTER_DEADLINE"
+    )
+    api("PATCH", f"todos/{todo['id']}/", json={**later, "move_deadline": True})
+    refused = api("PATCH", path, expected=409, json={"due_on": "2027-03-01"})
+    assert (refused["code"], refused["details"]) == (
+        "PROJECT_DEADLINE_BEFORE_TASK",
+        {"due_on": "2027-03-09", "title": "Salle"},
+    )
 
 
 def test_a_validation_asked_answered_closed(api, project, monkeypatch):
@@ -306,8 +322,10 @@ def test_a_task_made_for_a_project(api, project):
             "id": todo["id"],
             "title": "Demander le devis",
             "status": "unassigned",
+            "due_on": None,
             "assignee": None,
             "done_by": None,
+            "done_at": None,
         }
     ]
     assert shown["log"][-1]["action"] == "task_added"

@@ -25,7 +25,6 @@ from .project import (
     ProjectInterest,
     ProjectKind,
     ProjectLog,
-    ProjectMilestone,
     ProjectValidation,
     ProjectValidationAnswer,
 )
@@ -69,7 +68,6 @@ __all__ = [
     "ProjectInterest",
     "ProjectKind",
     "ProjectLog",
-    "ProjectMilestone",
     "ProjectValidation",
     "ProjectValidationAnswer",
     "Redirect",

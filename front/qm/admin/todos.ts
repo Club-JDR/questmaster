@@ -189,6 +189,7 @@ export function todoError(error: unknown): string {
     TODO_TOO_MANY_STEPS: `Une tâche a ${STEPS_MAX} sous-tâches au maximum.`,
     TODO_NO_GM_ROLE: "Cette personne n'a plus de compte : le rôle n'a pas été donné.",
     TODO_NO_SYSTEM: "Le système de cette demande a déjà été renseigné.",
+    TASK_AFTER_DEADLINE: "Cette date est après l'échéance de son projet : choisissez une date avant, ou décalez l'échéance.",
     VALIDATION_ERROR: `Vérifiez la saisie : un titre de ${TITLE_MAX} caractères au maximum, des sous-tâches de ${STEP_MAX}.`,
     ADMIN_REQUIRED: "Seul·es les admins peuvent agir sur ces tâches.",
     VIEWING_AS: "Quittez l'incarnation pour agir sur la todo.",

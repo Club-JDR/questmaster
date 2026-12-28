@@ -179,7 +179,8 @@ class TodoRepository(BaseRepository[Todo]):
         return query.first() is not None
 
     def finished_before(self, limit: datetime) -> list[Todo]:
-        """The tasks finished before an instant, their rows locked until the commit.
+        """The tasks finished before an instant, but a project's (kept with it, which its
+        statistics count), their rows locked until the commit.
 
         Args:
             limit: The instant.
@@ -189,7 +190,7 @@ class TodoRepository(BaseRepository[Todo]):
         """
         return (
             self.session.query(Todo)
-            .filter(Todo.done_at < limit)
+            .filter(Todo.done_at < limit, Todo.project_id.is_(None))
             .order_by(Todo.id)
             .with_for_update()
             .all()

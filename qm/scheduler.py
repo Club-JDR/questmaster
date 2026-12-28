@@ -568,7 +568,7 @@ def remind_todos(app):
 
 
 def remind_projects(app):
-    """Hourly: at the hour the admins set, recall the projects' milestones and idle posts.
+    """Hourly: at the hour the admins set, recall the projects' deadlines, requests and idle posts.
 
     Args:
         app: Flask application instance for context.

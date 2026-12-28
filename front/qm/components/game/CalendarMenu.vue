@@ -15,7 +15,7 @@ const links = computed(() => calendarLinks(props.entry));
 <template>
   <details class="dropdown dropdown-end">
     <summary class="btn btn-xs btn-square" :aria-label="label">
-      <i class="ph ph-calendar-plus text-sm" aria-hidden="true"></i>
+      <i class="ph ph-calendar-plus" aria-hidden="true"></i>
     </summary>
     <ul class="dropdown-content menu menu-sm bg-base-100 rounded-box shadow-lg border border-base-300 z-20 w-52 p-2">
       <li>

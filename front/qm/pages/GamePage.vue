@@ -830,7 +830,7 @@ async function carryOver(ids: string[]): Promise<void> {
           <i class="ph ph-check-circle text-lg" aria-hidden="true"></i>
           <span>{{ success }}</span>
           <button type="button" class="btn btn-sm btn-ghost btn-circle" aria-label="Fermer" @click="success = ''">
-            <i class="ph ph-x text-lg" aria-hidden="true"></i>
+            <i class="ph ph-x" aria-hidden="true"></i>
           </button>
         </div>
       </div>
@@ -891,7 +891,7 @@ async function carryOver(ids: string[]): Promise<void> {
         <i class="ph ph-x-circle text-lg" aria-hidden="true"></i>
         <span>{{ failure }}</span>
         <button type="button" class="btn btn-sm btn-ghost btn-circle" aria-label="Fermer" @click="failure = ''">
-          <i class="ph ph-x text-lg" aria-hidden="true"></i>
+          <i class="ph ph-x" aria-hidden="true"></i>
         </button>
       </div>
 

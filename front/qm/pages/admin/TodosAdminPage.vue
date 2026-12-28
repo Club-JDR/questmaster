@@ -10,7 +10,7 @@
 import { computed, nextTick, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 
-import { apiGet, apiSend, type Schemas } from "@shared/api/client";
+import { ApiError, apiGet, apiSend, type Schemas } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import PageTour from "@shared/components/PageTour.vue";
 import SmartSearch from "@shared/components/SmartSearch.vue";
@@ -252,13 +252,17 @@ const sendFinish = (todo: Todo, body: { force: boolean; reply?: Schemas["TodoRep
 const editing = ref<Todo | null>(null);
 const formOpen = ref(false);
 const formError = ref("");
+// Its project's deadline, when the day written falls after it: the dialog offers to move it.
+const formDeadline = ref<string | null>(null);
 function openForm(todo: Todo | null): void {
   editing.value = todo;
   formError.value = "";
+  formDeadline.value = null;
   formOpen.value = true;
 }
 async function save(write: () => Promise<unknown>, done: string): Promise<void> {
   formError.value = "";
+  formDeadline.value = null;
   outcome.value = null;
   await run(
     async () => {
@@ -269,6 +273,8 @@ async function save(write: () => Promise<unknown>, done: string): Promise<void> 
     },
     (error) => {
       formError.value = todoError(error);
+      const late = error instanceof ApiError && error.code === "TASK_AFTER_DEADLINE";
+      formDeadline.value = late ? String(error.details.due_on) : null;
     },
   );
 }
@@ -276,7 +282,10 @@ async function save(write: () => Promise<unknown>, done: string): Promise<void> 
 const create = (task: Schemas["TodoInput"]) =>
   save(() => apiSend("post", "/todos/", {}, task), "Tâche créée : elle arrive dans le salon des admins.");
 const change = (task: Schemas["TodoUpdate"]) =>
-  save(() => apiSend("patch", "/todos/{todoId}/", params(editing.value!), task), "Tâche modifiée.");
+  save(
+    () => apiSend("patch", "/todos/{todoId}/", params(editing.value!), task),
+    task.move_deadline ? "Tâche modifiée, et l'échéance de son projet décalée." : "Tâche modifiée.",
+  );
 
 const { enabled, state: refreshState } = useAutoRefresh(refreshAll, {
   everyMs: REFRESH_MS,
@@ -371,7 +380,15 @@ const cardEvents = (todo: Todo) => ({
     label="Pages des tâches"
   />
 
-  <TodoFormDialog v-model:open="formOpen" :todo="editing" :busy="busy" :error="formError" @create="create" @change="change" />
+  <TodoFormDialog
+    v-model:open="formOpen"
+    :todo="editing"
+    :busy="busy"
+    :error="formError"
+    :deadline="formDeadline"
+    @create="create"
+    @change="change"
+  />
   <TodoFinishDialog v-model:open="finishOpen" :todo="finishing" :busy="busy" :usual="usual.data.value" @finish="confirmFinish" />
   <TodoReplyDialog v-model:open="replyOpen" :usual="usual.data.value" :busy="busy" :error="replyError" @save="saveReply" />
 </template>

@@ -8,11 +8,15 @@ import { ApiError } from "@shared/api/client";
 import {
   answerTally,
   idleText,
-  milestonesMet,
+  openTasks,
+  tasksMet,
   taskStatus,
+  timeline,
   logAuthor,
   logText,
+  projectError,
   type Project,
+  type ProjectTask,
   type ProjectLogEntry,
   type ProjectValidation,
 } from "../../admin/projects";
@@ -64,7 +68,6 @@ const PROJECT: Project = {
   post_url: "https://discord.com/channels/1/2",
   last_message_at: null,
   waiting_for: null,
-  milestones: [{ id: 9, title: "Salle", due_on: "2099-03-01", lead: ADA, done_at: null }],
   validations: [],
   frame_id: null,
   tasks: [],
@@ -86,14 +89,43 @@ const VALIDATION: ProjectValidation = {
   outcome: null,
   answers: [{ user: BOB, choice: "objection", comment: "Trop tôt.", answered_at: "2026-12-21T10:00:00+00:00" }],
 };
-const FIGURES = { opened: 3, finished: 2, dropped: 1, median_days: 40, milestones_due: 4, milestones_met: 3 };
+const FIGURES = {
+  opened: 3,
+  finished: 2,
+  dropped: 1,
+  median_days: 40,
+  tasks_due: 4,
+  tasks_met: 3,
+  deadlines_due: 2,
+  deadlines_met: 1,
+};
+const task = (id: number, values: Partial<ProjectTask> = {}): ProjectTask => ({
+  id,
+  title: `Tâche ${id}`,
+  status: "unassigned",
+  due_on: null,
+  assignee: null,
+  done_by: null,
+  done_at: null,
+  ...values,
+});
 const STATS = {
   year: 2026,
   years: [2026, 2025],
   total: FIGURES,
   kinds: [
     { kind: EVENT, ...FIGURES },
-    { kind: TOOL, opened: 0, finished: 0, dropped: 0, median_days: null, milestones_due: 0, milestones_met: 0 },
+    {
+      kind: TOOL,
+      opened: 0,
+      finished: 0,
+      dropped: 0,
+      median_days: null,
+      tasks_due: 0,
+      tasks_met: 0,
+      deadlines_due: 0,
+      deadlines_met: 0,
+    },
   ],
 };
 const ENDED: Project = { ...PROJECT, id: 5, title: "Logo", status: "dropped", end_note: "Plus de budget.", ended_at: "2026-12-22T09:30:00+00:00" };
@@ -141,18 +173,24 @@ describe("the words of a project's log", () => {
     expect(logText(entry("reminded_late", "Salle"), people)).toBe(
       "a signalé dans le post que le jalon « Salle » est dépassé",
     );
+    expect(logText(entry("reminded_soon", "2027-04-12"), people)).toBe("a rappelé dans le post l'échéance du 12 avril 2027");
+    expect(logText(entry("due_set", "2027-04-12"), people)).toBe("a fixé l'échéance au 12 avril 2027");
+    expect(logText(entry("due_removed"), people)).toBe("a retiré l'échéance");
     expect(logAuthor({ ...entry("reminded_idle", "21"), user: null })).toBe("QuestMaster");
     expect(logAuthor({ ...entry("dropped"), user: null })).toBe("Ancien membre");
   });
 
-  it("words a linked task and the milestones met", () => {
-    const task = { id: 1, title: "Devis", status: "taken", assignee: ADA, done_by: null } as const;
-    expect(taskStatus(task)).toBe("Prise par Ada");
-    expect(taskStatus({ ...task, status: "done", done_by: BOB })).toBe("Faite par Bob");
-    expect(taskStatus({ ...task, status: "unassigned", assignee: null })).toBe("À prendre");
+  it("words a linked task and the tasks done in time", () => {
+    const taken = task(1, { status: "taken", assignee: ADA });
+    expect(taskStatus(taken)).toBe("Prise par Ada");
+    expect(taskStatus({ ...taken, status: "done", done_by: BOB })).toBe("Faite par Bob");
+    expect(taskStatus(task(1))).toBe("À prendre");
     expect(logText(entry("task_added", "Devis"), people)).toBe("a créé la tâche liée « Devis »");
-    expect(milestonesMet(FIGURES)).toBe("3 sur 4");
-    expect(milestonesMet({ ...FIGURES, milestones_due: 0 })).toBe("—");
+    expect(logText(entry("task_done", "Devis"), people)).toBe("a terminé la tâche liée « Devis »");
+    expect(logText(entry("task_late", "Devis"), people)).toBe("a signalé que la tâche liée « Devis » a dépassé sa date limite");
+    expect(logAuthor({ ...entry("task_late", "Devis"), user: null })).toBe("QuestMaster");
+    expect(tasksMet(FIGURES)).toBe("3 sur 4");
+    expect(tasksMet({ ...FIGURES, tasks_due: 0 })).toBe("—");
   });
 
   it("words a validation's lines and tally", () => {
@@ -185,7 +223,7 @@ describe("the admins' projects", () => {
     expect(card.text()).toContain("Événement");
     expect(card.text()).toContain("En cours");
     expect(card.text()).toContain("Bob");
-    expect(card.text()).toContain("12 avril 2027");
+    expect(card.get('[data-timeline="deadline"]').text()).toContain("Échéance du projet"); // on its timeline
     expect(card.get("a").attributes("href")).toBe(PROJECT.post_url);
   });
 
@@ -252,7 +290,7 @@ describe("the admins' projects", () => {
     const wrapper = await mountPage();
     await click(wrapper.get('[data-project="4"]'), "Modifier");
     const edition = dialog(wrapper, "Modifier le projet");
-    expect(edition.find('input[type="date"]').exists()).toBe(false); // the deadline is a milestone
+    expect(edition.get<HTMLInputElement>('input[type="date"]').element.value).toBe("2027-04-12");
     expect(edition.findAll("select")[1]!.findAll("option").map((o) => o.text())).toEqual(["Idée", "En cours"]);
     await edition.findAll("select")[1]!.setValue("idea");
     await edition.get("form").trigger("submit");
@@ -262,6 +300,7 @@ describe("the admins' projects", () => {
       title: "Convention",
       kind_id: EVENT.id,
       lead_id: BOB.id,
+      due_on: "2027-04-12",
       idle_days: 21,
       status: "idea",
     });
@@ -327,47 +366,67 @@ describe("the admins' projects", () => {
     expect(kinds.get('[role="alert"]').text()).toContain("Des projets ont ce type");
   });
 
-  it("adds a milestone with its own person in charge", async () => {
-    const wrapper = await mountPage();
-    await click(wrapper.get('[data-project="4"]'), "Nouveau jalon");
-    const form = dialog(wrapper, "Nouveau jalon");
-    await form.get("input.input").setValue("Devis");
-    await form.get('input[type="date"]').setValue("2027-02-01");
-    await form.get("select").setValue(BOB.id);
-    await form.get("form").trigger("submit");
-    await flushPromises();
-
-    expect(apiSend).toHaveBeenCalledWith("post", "/projects/{projectId}/milestones/", { projectId: 4 }, {
-      title: "Devis",
-      due_on: "2027-02-01",
-      lead_id: BOB.id,
-    });
-    expect(wrapper.text()).toContain("Jalon « Devis » ajouté.");
-  });
-
-  it("checks a milestone in place, and removes one", async () => {
+  it("lists the tasks to do, the late ones first, and folds those past five", async () => {
+    const tasks = [
+      task(1, { title: "Affiche", due_on: "2099-02-05", assignee: ADA, status: "taken" }),
+      task(2, { title: "Devis", due_on: "2020-01-10" }),
+      task(3, { title: "Recruter" }),
+      task(4, { title: "Salle", due_on: "2099-01-15" }),
+      task(5, { title: "Badges" }),
+      task(6, { title: "Goodies" }),
+      task(7, { title: "Fait", status: "done", done_by: BOB, done_at: "2026-12-02T10:00:00+00:00" }),
+    ];
+    serve([{ ...PROJECT, tasks }]);
     const card = (await mountPage()).get('[data-project="4"]');
-    expect(card.text()).toMatch(/Jalons\s*\(0 sur 1\)/);
-    await card.get('input[type="checkbox"]').setValue(true);
-    await flushPromises();
-    expect(apiSend).toHaveBeenCalledWith(
-      "patch",
-      "/projects/{projectId}/milestones/{milestoneId}/",
-      { projectId: 4, milestoneId: 9 },
-      { done: true },
-    );
 
-    await card.get('button[aria-label="Retirer le jalon Salle"]').trigger("click");
-    await flushPromises();
-    expect(apiSend).toHaveBeenLastCalledWith("delete", "/projects/{projectId}/milestones/{milestoneId}/", {
-      projectId: 4,
-      milestoneId: 9,
-    });
+    const shown = card.findAll("[data-project-task] a").map((link) => link.text());
+    expect(shown).toEqual(["Devis", "Salle", "Affiche", "Recruter", "Badges"]);
+    expect(card.findAll("[data-project-task]")[0]!.text()).toContain(", dépassée");
+    expect(card.text()).toContain("(6 à faire)");
+    expect(card.text()).toContain("1 tâche faite, sur la frise des échéances.");
+    await click(card, "Voir les 1 autres");
+    expect(card.findAll("[data-project-task]")).toHaveLength(6);
   });
 
-  it("marks a passed milestone", async () => {
-    serve([{ ...PROJECT, milestones: [{ ...PROJECT.milestones[0]!, due_on: "2020-01-01" }] }]);
-    expect((await mountPage()).get('[data-project="4"]').text()).toContain(", dépassé");
+  it("puts the tasks on the timeline, by their day or the day they were done", () => {
+    const tasks = [
+      task(1, { title: "Daté fait", due_on: "2026-12-20", status: "done", done_at: "2026-12-22T10:00:00+00:00" }),
+      task(2, { title: "Sans date fait", status: "done", done_at: "2026-12-01T22:30:00+00:00" }),
+      task(3, { title: "Sans date" }),
+      task(4, { title: "En retard", due_on: "2026-12-27" }),
+      task(5, { title: "Plus tard", due_on: "2027-01-10" }),
+    ];
+    const points = timeline({ ...PROJECT, tasks }, "2026-12-28");
+    expect(points.map((point) => [point.day, point.kind, point.title])).toEqual([
+      ["2026-12-01", "done", "Sans date fait"],
+      ["2026-12-20", "done", "Daté fait"],
+      ["2026-12-27", "late", "En retard"],
+      ["2026-12-28", "today", "Aujourd'hui"],
+      ["2027-01-10", "todo", "Plus tard"],
+      ["2027-04-12", "deadline", "Échéance du projet"],
+    ]);
+    expect(timeline({ ...ENDED, tasks: [], due_on: null }, "2026-12-28")).toEqual([]);
+    expect(openTasks({ ...PROJECT, tasks }, "2026-12-28").map((each) => each.title)).toEqual([
+      "En retard",
+      "Plus tard",
+      "Sans date",
+    ]);
+  });
+
+  it("finishes a project with its tasks still open, unless unticked", async () => {
+    serve([{ ...PROJECT, tasks: [task(1), task(2)] }]);
+    const wrapper = await mountPage();
+    await click(wrapper.get('[data-project="4"]'), "Terminer");
+    const end = dialog(wrapper, "Terminer le projet");
+    expect(end.text()).toContain("Terminer aussi ses 2 tâches encore ouvertes dans la todo");
+    await end.get('input[type="checkbox"]').setValue(false);
+    await end.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenCalledWith("post", "/projects/{projectId}/finish/", { projectId: 4 }, {
+      note: null,
+      finish_tasks: false,
+    });
   });
 
   it("asks for a validation with its kind, recap and day", async () => {
@@ -601,19 +660,67 @@ describe("the admins' projects", () => {
   });
 
   it("creates a task linked to the project, and lists those there are", async () => {
-    serve([{ ...PROJECT, tasks: [{ id: 3, title: "Salon", status: "done", assignee: ADA, done_by: ADA }] }]);
+    serve([{ ...PROJECT, tasks: [task(3, { title: "Salon", status: "taken", assignee: ADA })] }]);
     const wrapper = await mountPage();
     const card = wrapper.get('[data-project="4"]');
-    expect(card.text()).toContain("Faite par Ada");
+    expect(card.text()).toContain("Prise par Ada");
     expect(card.get('a[href="/admin/todo/?tache=3"]').text()).toBe("Salon");
 
+    expect(card.find('input[placeholder^="Nouvelle tâche"]').exists()).toBe(false); // folded behind its « + »
+    await click(card, "Nouvelle tâche liée");
     const field = card.get('input[placeholder^="Nouvelle tâche"]');
     await field.setValue("Demander le devis");
+    await card.get('input[type="date"]').setValue("2027-01-20");
     (field.element as HTMLInputElement).form!.dispatchEvent(new Event("submit"));
     await flushPromises();
-    expect(apiSend).toHaveBeenCalledWith("post", "/todos/", {}, { title: "Demander le devis", take: false, project_id: 4 });
+    expect(apiSend).toHaveBeenCalledWith("post", "/todos/", {}, {
+      title: "Demander le devis",
+      due_on: "2027-01-20",
+      take: false,
+      project_id: 4,
+      move_deadline: false,
+    });
     expect(wrapper.text()).toContain("Tâche « Demander le devis » créée dans la todo");
     expect((field.element as HTMLInputElement).value).toBe("");
+  });
+
+  it("says a task due after the deadline moves it, and asks so", async () => {
+    const card = (await mountPage()).get('[data-project="4"]');
+    await click(card, "Nouvelle tâche liée");
+    const field = card.get('input[placeholder^="Nouvelle tâche"]');
+    await field.setValue("Bilan");
+    await card.get('input[type="date"]').setValue("2027-04-20");
+    expect(card.get("[data-past-deadline]").text()).toContain("décale l'échéance au 20 avril 2027");
+    expect(card.get('button[type="submit"]').text()).toBe("Créer et décaler l'échéance");
+    (field.element as HTMLInputElement).form!.dispatchEvent(new Event("submit"));
+    await flushPromises();
+
+    expect(apiSend.mock.calls.at(-1)![3]).toMatchObject({ due_on: "2027-04-20", move_deadline: true });
+    expect(card.find("[data-past-deadline]").exists()).toBe(false); // the form emptied
+  });
+
+  it("keeps the deadline after the day of its open tasks", async () => {
+    serve([{ ...PROJECT, tasks: [task(3, { title: "Salle", due_on: "2027-03-01" })] }]);
+    const wrapper = await mountPage();
+    await click(wrapper.get('[data-project="4"]'), "Modifier");
+    const edition = dialog(wrapper, "Modifier le projet");
+    await edition.get('input[type="date"]').setValue("2027-02-15");
+    expect(edition.get("[data-deadline-held]").text()).toContain("« Salle » est prévue le 1 mars 2027");
+    apiSend.mockClear();
+    await edition.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(apiSend).not.toHaveBeenCalledWith("patch", expect.anything(), expect.anything(), expect.anything());
+  });
+
+  it("words a deadline refused for a task, with its day", () => {
+    const refused = new ApiError(409, "PROJECT_DEADLINE_BEFORE_TASK", "x", { due_on: "2027-03-01", title: "Salle" });
+    expect(projectError(refused)).toBe(
+      "La tâche « Salle » est prévue le 1 mars 2027 : choisissez une échéance après, ou avancez d'abord la tâche dans la todo.",
+    );
+    expect(projectError(new ApiError(409, "TASK_AFTER_DEADLINE", "x", { due_on: "2027-04-12" }))).toContain(
+      "après l'échéance du projet, le 12 avril 2027",
+    );
   });
 });
 
@@ -624,8 +731,8 @@ describe("the projects' statistics", () => {
     expect(wrapper.text()).toContain("40 j");
     const rows = wrapper.findAll("tbody tr").map((row) => row.findAll("th, td").map((cell) => cell.text()));
     expect(rows).toEqual([
-      ["Événement", "3", "2", "1", "40 j", "3 sur 4"],
-      ["Vie du club", "0", "0", "0", "—", "—"],
+      ["Événement", "3", "2", "1", "40 j", "3 sur 4", "1 sur 2"],
+      ["Vie du club", "0", "0", "0", "—", "—", "—"],
     ]);
   });
 

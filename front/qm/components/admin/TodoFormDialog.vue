@@ -2,16 +2,18 @@
 /**
  * Write an admin task: a new one (with its subtasks, taken at once or not), or
  * an open one's title and deadline. The page saves; the dialog stays
- * open with `error` when it is refused.
+ * open with `error` when it is refused. A project's task due after its
+ * project's deadline (`deadline`, from the refusal) may move that deadline.
  */
 import { computed, ref, useId, watch } from "vue";
 
 import type { Schemas } from "@shared/api/client";
 import ModalDialog from "@shared/components/ModalDialog.vue";
+import { formatDate } from "@shared/format";
 
 import { STEP_MAX, STEPS_MAX, TITLE_MAX, type Todo } from "../../admin/todos";
 
-const props = defineProps<{ todo: Todo | null; busy: boolean; error: string }>();
+const props = defineProps<{ todo: Todo | null; busy: boolean; error: string; deadline?: string | null }>();
 const emit = defineEmits<{ create: [task: Schemas["TodoInput"]]; change: [task: Schemas["TodoUpdate"]] }>();
 const open = defineModel<boolean>("open", { required: true });
 
@@ -40,17 +42,20 @@ const stepsProblem = computed(() => {
   return labels.value.some((label) => label.length > STEP_MAX) ? `${STEP_MAX} caractères au maximum par sous-tâche.` : "";
 });
 
-function submit(): void {
+// The refusal still stands for the day written: offer to move the project's deadline to it.
+const canMove = computed(() => Boolean(props.todo && props.deadline && due.value && due.value > props.deadline));
+
+function submit(moveDeadline = false): void {
   if (stepsProblem.value) return;
   const written = { title: title.value.trim(), due_on: due.value || null };
-  if (props.todo) emit("change", written);
-  else emit("create", { ...written, steps: labels.value, take: take.value });
+  if (props.todo) emit("change", { ...written, move_deadline: moveDeadline });
+  else emit("create", { ...written, steps: labels.value, take: take.value, move_deadline: false });
 }
 </script>
 
 <template>
   <ModalDialog v-model:open="open" :title="todo ? 'Modifier la tâche' : 'Nouvelle tâche'" :icon="todo ? 'ph-pencil-simple' : 'ph-plus-circle'">
-    <form class="space-y-3 pt-3" @submit.prevent="submit">
+    <form class="space-y-3 pt-3" @submit.prevent="submit()">
       <div>
         <label :for="`${id}-title`" class="label text-base-content font-bold">Titre</label>
         <input :id="`${id}-title`" v-model="title" class="input w-full" required pattern=".*\S.*" :maxlength="TITLE_MAX" />
@@ -77,6 +82,10 @@ function submit(): void {
         </label>
       </template>
       <p v-if="error" role="alert" class="text-sm text-error-accent">{{ error }}</p>
+      <button v-if="canMove" type="button" class="btn btn-sm gap-1" :disabled="busy" @click="submit(true)">
+        <i class="ph ph-calendar-check" aria-hidden="true"></i> Décaler l'échéance du projet au
+        {{ formatDate(due, "long") }}
+      </button>
       <div class="modal-action">
         <button type="button" class="btn btn-ghost" @click="open = false">Annuler</button>
         <button type="submit" class="btn btn-primary" :disabled="busy">{{ todo ? "Enregistrer" : "Créer la tâche" }}</button>
