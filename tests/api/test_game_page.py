@@ -79,6 +79,21 @@ class TestGamePage:
         assert set(data["system_stats"]["players"]) == {TEST_REGULAR_USER_ID}
         assert set(data["system_stats"]["gm"]) == {"oneshots", "campaigns", "sessions"}
 
+    def test_declared_experience_only_shown_and_to_members(
+        self, api_client, auth_headers_gm, db_session, with_player, regular_user
+    ):
+        regular_user.experience, regular_user.experience_shown = 5, True
+        db_session.commit()
+        url = PAGE.format(with_player.slug)
+
+        assert api_client.get(url).get_json()["declared_experience"] == {}
+        member = api_client.get(url, headers=auth_headers_gm).get_json()
+        assert member["declared_experience"] == {TEST_REGULAR_USER_ID: 5}
+
+        regular_user.experience_shown = False
+        db_session.commit()
+        assert api_client.get(url, headers=auth_headers_gm).get_json()["declared_experience"] == {}
+
     def test_sessions_sorted_by_start(self, api_client, db_session, game):
         late = GameSessionFactory(
             db_session,

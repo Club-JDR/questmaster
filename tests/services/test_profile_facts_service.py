@@ -74,3 +74,12 @@ def test_club_counts_leave_the_rare_answers_out(db_session, service):
         "genders": [{"key": "woman", "label": "Femme", "n": 5}],
         "experiences": [{"key": "3", "label": "Habitué·e", "n": 5}],
     }
+
+
+def test_a_roster_gets_only_the_experience_shown(service, db_session, ada):
+    bob = UserFactory(db_session, name="Bob")
+    eve = UserFactory(db_session, name="Eve")
+    service.update(ada.id, ProfileFacts(experience=5, experience_shown=True))
+    service.update(bob.id, ProfileFacts(experience=2, experience_shown=False))
+
+    assert service.shown_experiences([ada, bob, eve]) == {ada.id: 5}

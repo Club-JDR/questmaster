@@ -74,6 +74,22 @@ class ProfileFactsService:
             experience_shown=facts.experience_shown,
         )
 
+    @staticmethod
+    def shown_experiences(users: list[User]) -> dict[str, int]:
+        """The experience some members show on their profile (a game's roster).
+
+        Args:
+            users: The members.
+
+        Returns:
+            Level of ``EXPERIENCE_LABELS`` by member id, the ones not shown left out.
+        """
+        return {
+            user.id: user.experience
+            for user in users
+            if user.experience_shown and user.experience is not None
+        }
+
     def update(self, user_id: str, facts: ProfileFacts) -> ProfileFacts:
         """Replace one's own facts (None removes one).
 
