@@ -33,7 +33,7 @@ Models define:
 | `PermissionGrant` | An RBAC grant: one capability granted to a Discord role or an individual user |
 | `ApiRefreshToken` | One refresh token of an API browser session: only its SHA-256 hash is stored, rotated on each use within its login `family_id` (reuse revokes the family), `impersonator_id` while an admin views as a member |
 | `AppLog` | A persisted application log record written by the database log handler |
-| `Infraction` | A moderation entry against a user (note, reminder or warning, by integer severity) |
+| `Infraction` | A moderation entry against a user (note, reminder or warning, by integer severity): the article breached, its moderation post and the bot's message reporting it there, and the task it came from |
 | `Todo` | A task of the admins: title, quote, origin (with its links, or the member's Discord message and the reply to it), deadline, who created, has and finished it, last change and reminder, its message on Discord, and the admins' project it serves |
 | `TodoStep` | A subtask, ticked or not |
 | `TodoPicture` | A picture of the message a system request was made from, copied until the system exists |
@@ -41,11 +41,13 @@ Models define:
 | `TodoReplySetting` | What an admin usually answers a member whose request is done: a text, a GIF's address |
 | `TodoTemplate` | What a common request brings to its task: where it comes from, its keywords, subtasks, and the task's own button |
 | `TodoRecap` | How many tasks an admin finished in a month, by origin: what stays of the tasks deleted after 12 months |
-| `Decision` | A vote of the admins on Discord: subject, what is decided, end, outcome, and its message |
+| `Decision` | A vote of the admins on Discord: subject, what is decided, end, its rules frozen when asked (majority, minimum of votes, early close), outcome, and its message |
 | `DecisionVote` | An admin's vote (for, against, abstain), one each per decision |
+| `DecisionEdit` | An admin's edit of a decision, never deleted: who, when, why (a closed one's votes corrected), the fields changed and whether the votes were cleared |
+| `DecisionEditVote` | A vote an edit corrected on a closed decision: whose, before and after |
 | `Project` | A project of the admins: title, type, status (and what it waits for while « En attente »), person in charge, idle period, deadline (and whether it was recalled), its forum post and when someone last wrote there; its steps are tasks of the todo (`Todo.project_id`) |
 | `ProjectKind` | A type of project and the forum tag it is |
-| `ProjectValidation` | A request for the admins' opinion on a project (consultation, validation): its recap, its day, who asked, its conclusion once closed, its message in the post; a validation's rules frozen from the decisions' (majority, early close) and its outcome |
+| `ProjectValidation` | A request for the admins' opinion on a project (consultation, validation): its recap, its day, who asked, its conclusion once closed, its message in the post; a validation's rules frozen from the decisions' (majority, minimum of votes, early close) and its outcome |
 | `ProjectValidationAnswer` | An admin's answer to a request (agree, suggestion, objection, no opinion) and comment (an objection's reason), one each per request |
 | `ProjectInterest` | An admin following a project, one each per project |
 | `ProjectLog` | A line of a project's log: who changed what |

@@ -87,7 +87,7 @@ class SystemRepository(BaseRepository[System]):
         )
 
     def get_gm_stats(self, gm_id: str, system_id: int, exclude_game_id: int | None = None) -> dict:
-        """Return a GM's tally of non-draft games and played sessions on a system.
+        """Return a GM's tally of non-draft games played and played sessions on a system.
 
         Args:
             gm_id: GM user ID.
@@ -102,7 +102,7 @@ class SystemRepository(BaseRepository[System]):
     def get_players_stats(
         self, player_ids: list[str], system_id: int, exclude_game_id: int | None = None
     ) -> dict[str, dict]:
-        """Return each player's tally of non-draft games and played sessions on a system.
+        """Return each player's tally of non-draft games played and played sessions on a system.
 
         Args:
             player_ids: Player user IDs.
@@ -123,8 +123,10 @@ class SystemRepository(BaseRepository[System]):
     ) -> dict[str, dict]:
         """Aggregate games by type and played sessions per user, in two grouped queries.
 
-        ``user_col`` is either ``Game.gm_id`` or the ``game_players.player_id``
-        column; the latter pulls the association table into the join.
+        A game counts once one of its sessions started, as the system's activity counts them
+        (``get_activity``): a game still to come is no experience. ``user_col`` is either
+        ``Game.gm_id`` or the ``game_players.player_id`` column; the latter pulls the
+        association table into the join.
         """
         stats = {uid: {"oneshots": 0, "campaigns": 0, "sessions": 0} for uid in user_ids}
         if not user_ids:
@@ -144,7 +146,16 @@ class SystemRepository(BaseRepository[System]):
                 query = query.join(players_table, players_table.c.game_id == Game.id)
             return query.filter(*filters)
 
-        by_type = base(user_col, Game.type, func.count(Game.id)).group_by(user_col, Game.type)
+        played = (
+            self.session.query(GameSession.id)
+            .filter(GameSession.game_id == Game.id, GameSession.start <= func.now())
+            .exists()
+        )
+        by_type = (
+            base(user_col, Game.type, func.count(Game.id))
+            .filter(played)
+            .group_by(user_col, Game.type)
+        )
         for user_id, game_type, count in by_type:
             key = _TYPE_KEYS.get(game_type)
             if key:

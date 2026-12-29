@@ -109,6 +109,38 @@ describe("the Discord messages", () => {
     await confirmDelete(wrapper, "le message du 2026-11-20 21:30");
     expect(wrapper.text()).toContain("La suppression a échoué");
   });
+
+  it("offers the delegates' channels to the admins alone", async () => {
+    const { wrapper } = await mountAdmin(ROUTES, "/admin/discord/");
+    expect(wrapper.findAll("button").some((each) => each.text().includes("Salons des personnes déléguées"))).toBe(false);
+  });
+
+  it("lets an admin tick the delegates' channels, by category", async () => {
+    session.user = { id: "1", is_admin: true, permissions: [] };
+    try {
+      const listed = CHANNELS.map((channel, index) => ({ ...channel, delegates: index === 0 }));
+      apiGet.mockImplementation(async (path: string) =>
+        path === "/discord/channels/" ? listed : { items: [], page: 1, pages: 1, total: 0, per_page: 25 },
+      );
+      apiSend.mockResolvedValue(listed.map((channel) => ({ ...channel, delegates: true })));
+      const { wrapper } = await mountAdmin(ROUTES, "/admin/discord/");
+      await wrapper.findAll("button").find((each) => each.text().includes("Salons des personnes déléguées"))!.trigger("click");
+      const dialog = wrapper.findAll("dialog").find((each) => each.text().includes("Salons des personnes déléguées"))!;
+      expect(dialog.findAll("legend").map((legend) => legend.text())).toEqual(["Sans catégorie", "Le club"]);
+      const boxes = dialog.findAll('input[type="checkbox"]');
+      expect(boxes.map((box) => (box.element as HTMLInputElement).checked)).toEqual([true, false, false]);
+      await boxes[2]!.setValue(true);
+      await dialog.get("form").trigger("submit");
+      await flushPromises();
+
+      expect(apiSend).toHaveBeenCalledWith("put", "/discord/channels/delegates/", {}, {
+        channel_ids: [CHANNELS[0]!.channel_id, CHANNELS[2]!.channel_id],
+      });
+      expect(wrapper.text()).toContain("Salons des personnes déléguées enregistrés.");
+    } finally {
+      session.user = { id: "1", is_admin: false, permissions: ["discord.send"] };
+    }
+  });
 });
 
 describe("the message form", () => {

@@ -2,20 +2,21 @@
 
 Thin controllers over ``DiscordMessageService`` (send/edit/delete call Discord
 inline: person-composed messages, not state sync, so no outbox). The channels are
-the server's, as the scheduler last read them, but the games' own.
+the server's, as the scheduler last read them, but the games' own, for an admin; those of
+the delegates' list, which the admins choose here, for a delegate of ``discord.send``.
 """
 
-from flask import Blueprint, jsonify
+from flask import Blueprint, g, jsonify
 
 from core.models import DiscordMessage
 from core.permissions import DISCORD_SEND
 from core.repositories.discord_message import MESSAGE_PARTS
 from core.repositories.list_filters import DiscordMessageFilters
 from core.services.discord_message import DiscordMessageService
-from qm.api.auth import api_permission_required
+from qm.api.auth import api_admin_required, api_permission_required, not_while_viewing_as
 from qm.api.pagination import paginated_response, parse_pagination_args
 from qm.api.query_args import choices_arg, search_arg, text_arg
-from qm.api.schemas import discord_message_schema, load_json_body
+from qm.api.schemas import delegate_channels_schema, discord_message_schema, load_json_body
 
 discord_messages_bp = Blueprint("api_discord_messages", __name__, url_prefix="/discord")
 
@@ -94,7 +95,9 @@ def send_message():
         DiscordAPIError: If Discord refuses the message (502, nothing recorded).
     """
     body = load_json_body(discord_message_schema)
-    message = discord_message_service.send(body["channel_id"], _message_fields(body))
+    message = discord_message_service.send(
+        body["channel_id"], _message_fields(body), sender_id=g.api_user.id
+    )
     return jsonify(_message_dict(message)), 201
 
 
@@ -132,7 +135,9 @@ def edit_message(message_id):
         DiscordAPIError: If Discord refuses the edit (502, nothing updated).
     """
     body = load_json_body(discord_message_schema)
-    message = discord_message_service.edit(message_id, body["channel_id"], _message_fields(body))
+    message = discord_message_service.edit(
+        message_id, body["channel_id"], _message_fields(body), sender_id=g.api_user.id
+    )
     return jsonify(_message_dict(message))
 
 
@@ -157,9 +162,28 @@ def delete_message(message_id):
 @discord_messages_bp.route("/channels/", methods=["GET"])
 @api_permission_required(DISCORD_SEND)
 def list_channels():
-    """List the channels messages may be sent to: the server's text channels, games' left out.
+    """List the channels the caller may send messages to: for an admin, the server's text
+    channels, games' left out; for a delegate, those of the delegates' list.
 
     Returns:
-        JSON array of ``{"channel_id", "label", "category"}``, in Discord's order.
+        JSON array of ``{"channel_id", "label", "category", "delegates"}``, in Discord's order.
     """
-    return jsonify(discord_message_service.get_post_channels())
+    return jsonify(discord_message_service.get_post_channels(g.api_user.id))
+
+
+@discord_messages_bp.route("/channels/delegates/", methods=["PUT"])
+@api_admin_required
+@not_while_viewing_as
+def set_delegate_channels():
+    """Choose the channels where the delegates of ``discord.send`` may post (admins only).
+
+    Returns:
+        JSON array of the channels as the admin sees them, ``delegates`` set.
+
+    Raises:
+        ValidationError: One is not a postable channel (``channel_ids``).
+    """
+    body = load_json_body(delegate_channels_schema)
+    return jsonify(
+        discord_message_service.set_delegate_channels(body["channel_ids"], g.api_user.id)
+    )

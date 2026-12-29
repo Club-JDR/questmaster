@@ -987,6 +987,19 @@ class DiscordMessageSchema(Schema):
     buttons = fields.List(fields.Nested(LinkButtonSchema), load_default=list)
 
 
+class DelegateChannelsSchema(Schema):
+    """Body of ``PUT /discord/channels/delegates/``: the delegates' channels, all of them."""
+
+    class Meta:
+        """Ignore unknown keys."""
+
+        unknown = EXCLUDE
+
+    channel_ids = fields.List(
+        fields.String(validate=_DISCORD_ID), required=True, validate=validate.Length(max=100)
+    )
+
+
 class OperationalSettingsSchema(Schema):
     """Operational settings (bounds are checked by ``SettingsService``)."""
 
@@ -1342,6 +1355,7 @@ trophy_schema = TrophySchema()
 user_trophy_schema = UserTrophySchema()
 infraction_schema = InfractionSchema()
 discord_message_schema = DiscordMessageSchema()
+delegate_channels_schema = DelegateChannelsSchema()
 settings_schema = SettingsSchema()
 cache_clear_schema = CacheClearSchema()
 permission_grant_schema = PermissionGrantSchema()

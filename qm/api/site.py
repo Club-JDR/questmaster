@@ -453,7 +453,7 @@ def list_announce_channels():
     Returns:
         JSON ``{"has_default": bool, "channels": [...]}``.
     """
-    return jsonify(post_announcement_service.channels())
+    return jsonify(post_announcement_service.channels(g.api_user.id))
 
 
 # ---------------------------------------------------------------------------

@@ -123,8 +123,8 @@ def edit_decision(decision_id):
     Raises:
         NotFoundError: If the decision does not exist (404).
         ValidationError: A wrong ``field``, or code ``DECISION_OPEN`` (votes or a reason for an
-            open one), ``DECISION_CLOSED`` (anything but the votes for a closed one) or
-            ``DECISION_UNCHANGED`` (400).
+            open one), ``DECISION_CLOSED`` (anything but the votes for a closed one),
+            ``DECISION_CANCELLED`` or ``DECISION_UNCHANGED`` (400).
     """
     change = DecisionChange(**load_json_body(decision_change_schema))
     return jsonify(decision_json(decision_service.edit(decision_id, change, g.api_user.id)))

@@ -167,11 +167,19 @@ class TestSystemRunHistory:
         service = SystemService()
         system = SystemFactory(db_session)
         gm = UserFactory(db_session)
-        GameFactory(db_session, system_id=system.id, gm_id=gm.id, type="oneshot", status="open")
+        game = GameFactory(
+            db_session, system_id=system.id, gm_id=gm.id, type="oneshot", status="open"
+        )
+        GameSessionFactory(
+            db_session,
+            game_id=game.id,
+            start=datetime(2025, 9, 1, 20, 0),
+            end=datetime(2025, 9, 1, 23, 0),
+        )
 
         stats = service.get_gm_stats(system.id, gm.id)
 
-        assert stats == {"oneshots": 1, "campaigns": 0, "sessions": 0}
+        assert stats == {"oneshots": 1, "campaigns": 0, "sessions": 1}
 
     def test_get_gm_stats_no_history_returns_zeros(self, db_session):
         service = SystemService()
@@ -203,11 +211,17 @@ class TestSystemRunHistory:
             db_session, system_id=system.id, gm_id=gm.id, type="campaign", status="open"
         )
         game.players.append(player)
+        GameSessionFactory(
+            db_session,
+            game_id=game.id,
+            start=datetime(2025, 9, 1, 20, 0),
+            end=datetime(2025, 9, 1, 23, 0),
+        )
         db_session.flush()
 
         stats = service.get_players_stats(system.id, [player.id])
 
-        assert stats == {player.id: {"oneshots": 0, "campaigns": 1, "sessions": 0}}
+        assert stats == {player.id: {"oneshots": 0, "campaigns": 1, "sessions": 1}}
 
 
 class TestSystemActivity:

@@ -130,6 +130,27 @@ class TestSystemRepository:
             "sessions": 0,
         }
 
+    def test_a_game_counts_once_a_session_was_played(self, db_session):
+        repo = SystemRepository()
+        system = SystemFactory(db_session)
+        gm = UserFactory(db_session)
+        GameFactory(db_session, system_id=system.id, gm_id=gm.id, type="oneshot", status="open")
+        later = GameFactory(
+            db_session, system_id=system.id, gm_id=gm.id, type="campaign", status="open"
+        )
+        GameSessionFactory(
+            db_session,
+            game_id=later.id,
+            start=datetime(2099, 9, 1, 20, 0),
+            end=datetime(2099, 9, 1, 23, 0),
+        )
+
+        assert repo.get_gm_stats(gm.id, system.id) == {
+            "oneshots": 0,
+            "campaigns": 0,
+            "sessions": 0,
+        }
+
     def test_get_gm_stats_counts_played_sessions_only(self, db_session):
         repo = SystemRepository()
         system = SystemFactory(db_session)
@@ -194,8 +215,9 @@ class TestSystemRepository:
 
         stats = repo.get_players_stats([veteran.id, newcomer.id], system.id)
 
+        # The one-shot has no session played yet: no experience.
         assert stats == {
-            veteran.id: {"oneshots": 1, "campaigns": 1, "sessions": 1},
+            veteran.id: {"oneshots": 0, "campaigns": 1, "sessions": 1},
             newcomer.id: {"oneshots": 0, "campaigns": 0, "sessions": 0},
         }
 

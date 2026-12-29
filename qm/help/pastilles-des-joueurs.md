@@ -24,4 +24,4 @@ Chaque pastille a sa couleur et son icône. Elle compte les sessions jouées **s
 
 QuestMaster ne connaît que les parties jouées chez lui : une pastille ne dit rien de l'expérience de la personne ailleurs. Le pied de la liste rappelle ces trois paliers, pour les écrans tactiles.
 
-En survolant un avatar (ou en y venant au clavier), vous voyez le nombre de sessions, puis les campagnes et one-shots. Si la personne affiche son expérience du jeu de rôle sur son profil, elle s'y ajoute (« Expérience JDR déclarée »), pour les membres connectés seulement. Vous choisissez d'afficher la vôtre ou non dans les informations de votre profil.
+En survolant un avatar (ou en y venant au clavier), vous voyez le nombre de sessions, puis les campagnes et one-shots où elle a déjà joué une session (une partie à venir ne compte pas encore). Si la personne affiche son expérience du jeu de rôle sur son profil, elle s'y ajoute (« Expérience JDR déclarée »), pour les membres connectés seulement. Vous choisissez d'afficher la vôtre ou non dans les informations de votre profil.

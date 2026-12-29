@@ -12,8 +12,9 @@ from core.services.content import ContentService
 from core.services.discord_directory import DIRECTORY_CACHE_KEY
 from core.services.discord_outbox import DiscordOutboxService
 from core.services.post_announcement import PostAnnouncementService
+from core.services.setting import SettingsService
 from core.utils.timezone import now_utc
-from tests.factories import MediaFactory, PostFactory
+from tests.factories import MediaFactory, PostFactory, UserFactory
 
 NEWS, OTHER = "920000000000000001", "920000000000000002"
 
@@ -36,6 +37,14 @@ def _no_channels_read(test_app):
     yield
     with test_app.app_context():
         cache.delete(DIRECTORY_CACHE_KEY)
+
+
+@pytest.fixture
+def admin(db_session):
+    """An admin, as QuestMaster last saw them: every channel is theirs."""
+    user = UserFactory(db_session)
+    user.admin_seen = True
+    return user
 
 
 def _read_channels(ids):
@@ -123,25 +132,36 @@ class TestOnTheForm:
             content.create_post({**data, "title": "Autre annonce", "status": "published"}, None)
         assert error.value.code == "ANNOUNCE_NO_CHANNEL"
 
-    def test_the_channel_is_one_of_the_postable_ones(self):
+    def test_the_channel_is_one_of_the_postable_ones(self, admin):
         content = ContentService()
         data = {"title": "Avec salon", "announce": True, "announce_channel_id": OTHER}
         with pytest.raises(ValidationError) as error:
-            content.create_post(data, None)
+            content.create_post(data, admin.id)
         assert error.value.field == "announce_channel_id"
 
         _read_channels([OTHER])
         online = {**data, "status": "published"}
-        post = content.create_post(online, None)
+        post = content.create_post(online, admin.id)
         # No longer postable: the article already saved keeps it.
         _read_channels([])
-        content.update_post(post.id, online, None)
+        content.update_post(post.id, online, admin.id)
         assert post.announce_channel_id == OTHER
 
-    def test_lists_the_server_text_channels(self, service):
+    def test_a_writer_who_is_no_admin_has_the_delegates_list(self, db_session, service):
+        writer = UserFactory(db_session)
+        _read_channels([NEWS, OTHER])
+        SettingsService().set_delegate_channels([{"id": NEWS, "label": "communication"}], None)
+
+        assert [c["channel_id"] for c in service.channels(writer.id)["channels"]] == [NEWS]
+        data = {"title": "Délégué", "announce": True, "announce_channel_id": OTHER}
+        with pytest.raises(ValidationError) as error:
+            ContentService().create_post(data, writer.id)
+        assert error.value.field == "announce_channel_id"
+
+    def test_lists_the_server_text_channels(self, service, admin):
         _read_channels([OTHER])
-        found = service.channels()
+        found = service.channels(admin.id)
         assert found["has_default"] is False
         assert found["channels"] == [
-            {"channel_id": OTHER, "label": "communication", "category": "Club"}
+            {"channel_id": OTHER, "label": "communication", "category": "Club", "delegates": False}
         ]

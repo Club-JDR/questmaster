@@ -816,7 +816,7 @@ class ContentService:
             )
         return post
 
-    def _clean_post(self, data: dict, post: Post | None) -> dict:
+    def _clean_post(self, data: dict, post: Post | None, writer_id: str | None) -> dict:
         """Validate post fields (common fields, slug, excerpt, date, cover, announcement)."""
         values = self._clean_common(data)
         slug = self._make_slug(_text(data, "slug"), values["title"])
@@ -834,7 +834,10 @@ class ContentService:
             published_at=published_at,
             cover_media_id=self._check_media(data.get("cover_media_id"), "cover_media_id"),
             **self.announcements.clean(
-                data, post, online=values["status"] == CONTENT_STATUS_PUBLISHED
+                data,
+                post,
+                online=values["status"] == CONTENT_STATUS_PUBLISHED,
+                writer_id=writer_id,
             ),
         )
         return values
@@ -856,7 +859,9 @@ class ContentService:
         while self.posts.get_by_slug(slug) is not None:
             number += 1
             slug = f"{base}-{number}"
-        values = self._clean_post({**data, "slug": slug, "status": CONTENT_STATUS_DRAFT}, None)
+        # A template names no channel: nobody's rights to check.
+        draft = {**data, "slug": slug, "status": CONTENT_STATUS_DRAFT}
+        values = self._clean_post(draft, None, None)
         return self.posts.add(Post(**values))
 
     def create_post(self, data: dict, author_id: str | None, can_publish: bool = True) -> Post:
@@ -878,7 +883,7 @@ class ContentService:
             ValidationError: If a field is invalid or the slug is taken.
         """
         data = self._keep_status_unless_publisher(data, None, can_publish)
-        values = self._clean_post(data, None)
+        values = self._clean_post(data, None, author_id)
         post = Post(**values, author_id=author_id, updated_by_id=author_id)
         self.posts.add(post)
         self._commit()
@@ -907,7 +912,7 @@ class ContentService:
         post = self.get_post(post_id)
         self._ensure_may_edit(post, can_publish)
         data = self._keep_status_unless_publisher(data, post.status, can_publish)
-        values = self._clean_post(data, post)
+        values = self._clean_post(data, post, editor_id)
         if post.status == CONTENT_STATUS_PUBLISHED:
             self._redirect_moved_content(post_path(post.slug), post_path(values["slug"]))
         for key, value in values.items():

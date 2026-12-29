@@ -3,7 +3,8 @@
  * The admins' decisions (`/admin/decisions/`, admins only), the latest first:
  * what was asked, who voted what, the outcome, the edits. A decision is asked
  * here or on Discord (`/decision`) and voted on Discord; any admin edits an
- * open one's text and end, or corrects a closed one's votes, saying why.
+ * open one's text and end, or corrects a closed one's votes, saying why (never
+ * a cancelled one's).
  */
 import { ref, watch } from "vue";
 
@@ -147,6 +148,7 @@ async function save(change: DecisionChange): Promise<void> {
               </p>
             </div>
             <button
+              v-if="decision.outcome !== 'cancelled'"
               type="button"
               class="btn btn-sm btn-ghost btn-square shrink-0"
               :title="decision.closed_at ? 'Corriger les votes' : 'Modifier'"

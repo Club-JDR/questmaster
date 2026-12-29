@@ -39,18 +39,73 @@ def post_channels(test_app, db_session):
 
 
 class TestDiscordChannels:
-    """``/discord/channels/``: the server's text channels, as the scheduler read them."""
+    """``/discord/channels/``: the server's text channels, as the scheduler read them, for an
+    admin; those of the delegates' list for a delegate of ``discord.send``."""
 
-    def test_lists_the_text_channels(self, admin_api, post_channels):
+    def test_an_admin_gets_every_text_channel(self, admin_api, post_channels):
         client, headers = admin_api
         listed = client.get("/api/v1/discord/channels/", headers=headers)
         assert listed.status_code == 200
         assert listed.get_json() == [
-            {"channel_id": CHANNEL_ID, "label": "annonces", "category": "Le club"},
-            {"channel_id": OTHER_CHANNEL_ID, "label": "général", "category": None},
+            {
+                "channel_id": CHANNEL_ID,
+                "label": "annonces",
+                "category": "Le club",
+                "delegates": False,
+            },
+            {
+                "channel_id": OTHER_CHANNEL_ID,
+                "label": "général",
+                "category": None,
+                "delegates": False,
+            },
         ]
 
-    def test_the_list_is_no_longer_edited(self, admin_api):
+    def test_an_admin_chooses_the_delegates_channels(self, admin_api, post_channels):
+        client, headers = admin_api
+        chosen = client.put(
+            "/api/v1/discord/channels/delegates/",
+            json={"channel_ids": [OTHER_CHANNEL_ID]},
+            headers=headers,
+        )
+        assert chosen.status_code == 200
+        assert [c["delegates"] for c in chosen.get_json()] == [False, True]
+        refused = client.put(
+            "/api/v1/discord/channels/delegates/",
+            json={"channel_ids": ["1200000000000000002"]},  # the forum
+            headers=headers,
+        )
+        assert refused.status_code == 400
+        assert refused.get_json()["details"]["field"] == "channel_ids"
+
+    def test_a_delegate_gets_and_posts_in_the_list_only(
+        self, admin_api, api_client, player_headers, post_channels, discord
+    ):
+        client, headers = admin_api
+        client.put(
+            "/api/v1/discord/channels/delegates/",
+            json={"channel_ids": [OTHER_CHANNEL_ID]},
+            headers=headers,
+        )
+        PermissionService().grant("discord.send", "user", TEST_REGULAR_USER_ID)
+
+        listed = api_client.get("/api/v1/discord/channels/", headers=player_headers)
+        assert [c["channel_id"] for c in listed.get_json()] == [OTHER_CHANNEL_ID]
+        sent = api_client.post(
+            "/api/v1/discord/messages/",
+            json={"channel_id": CHANNEL_ID, "content": "Coucou"},
+            headers=player_headers,
+        )
+        assert sent.status_code == 400
+        assert sent.get_json()["details"]["field"] == "channel"
+        refused = api_client.put(
+            "/api/v1/discord/channels/delegates/",
+            json={"channel_ids": [CHANNEL_ID]},
+            headers=player_headers,
+        )
+        assert refused.status_code == 403
+
+    def test_the_list_is_no_longer_edited_one_by_one(self, admin_api):
         client, headers = admin_api
         added = client.post(
             "/api/v1/discord/channels/", json={"channel_id": CHANNEL_ID}, headers=headers

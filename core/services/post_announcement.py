@@ -30,26 +30,31 @@ class PostAnnouncementService:
     def _default_channel(self) -> str | None:
         return self.settings.get("NEWS_CHANNEL_ID") or None
 
-    def channels(self) -> dict:
-        """Where an article may be announced.
+    def channels(self, user_id: str) -> dict:
+        """Where someone may announce an article.
+
+        Args:
+            user_id: Who writes it.
 
         Returns:
             ``has_default`` (whether the setting gives a channel) and ``channels``, the
-            postable ones (``channel_id``, ``label``, ``category``): the server's, but the
-            games' own.
+            postable ones (``channel_id``, ``label``, ``category``, ``delegates``): the
+            server's but the games' own for an admin, the delegates' list for anyone else.
         """
         return {
             "has_default": self._default_channel() is not None,
-            "channels": self.directory.postable_channels(),
+            "channels": self.directory.postable_channels(user_id),
         }
 
-    def clean(self, data: dict, post: Post | None, *, online: bool) -> dict:
+    def clean(self, data: dict, post: Post | None, *, online: bool, writer_id: str | None) -> dict:
         """Check an article's announcement.
 
         Args:
             data: ``announce`` and ``announce_channel_id``, both optional.
             post: The article as saved, None when creating.
             online: Whether it is being published: an announcement then needs a channel.
+            writer_id: Who saves it: a channel they may not post in is refused, unless the
+                article already had it.
 
         Returns:
             Both fields, ready to set on the model.
@@ -61,7 +66,11 @@ class PostAnnouncementService:
         announce = bool(data.get("announce"))
         channel_id = (data.get("announce_channel_id") or "").strip() or None
         kept = post is not None and channel_id == post.announce_channel_id
-        if channel_id and not kept and self.directory.postable_channel(channel_id) is None:
+        if (
+            channel_id
+            and not kept
+            and self.directory.postable_channel(channel_id, writer_id) is None
+        ):
             raise ValidationError("Not a postable channel.", field="announce_channel_id")
         announced = post is not None and post.announced_at is not None
         waits = announce and online and not announced
