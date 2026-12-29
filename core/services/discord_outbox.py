@@ -482,7 +482,8 @@ def _give_gm_role(discord: DiscordService, payload: dict) -> None:
     """Give a member the GM role, unless they left the server or lost the player role meanwhile.
 
     The roles are read live, not from the cache: a request may wait days for an admin's
-    « Donner le rôle », and the GM role always needs the player role.
+    « Donner le rôle », and the GM role always needs the player role (not checked while no player
+    role is configured).
     """
     from core.services.setting import SettingsService
 
@@ -491,9 +492,9 @@ def _give_gm_role(discord: DiscordService, payload: dict) -> None:
     role_id = settings.get("DISCORD_GM_ROLE_ID")
     if not role_id:
         raise LookupError("No GM role is configured")
+    player_role_id = settings.get("DISCORD_PLAYER_ROLE_ID")
     try:
-        roles = discord.get_user(user_id).get("roles") or []
-        if settings.get("DISCORD_PLAYER_ROLE_ID") not in roles:
+        if player_role_id and player_role_id not in (discord.get_user(user_id).get("roles") or []):
             logger.warning(f"User {user_id} no longer has the player role; no GM role given")
             return
         discord.add_role_to_user(user_id, role_id)

@@ -369,7 +369,9 @@ class DecisionService:
             ValidationError: A wrong ``field`` (``subject``, ``detail``, ``link``, ``ends_at``,
                 ``votes``, ``reason`` for a closed one), or code ``DECISION_OPEN`` (votes or a
                 reason for an open decision), ``DECISION_CLOSED`` (anything but its votes for a
-                closed one, or one whose end has come), ``DECISION_UNCHANGED``.
+                closed one, or one whose end has come), ``DECISION_CANCELLED`` (a cancelled
+                one), ``DECISION_UNCHANGED``; a vote added for someone who is no admin
+                (``votes``).
         """
         decision = self._get_locked(decision_id)
         self._check_editable(decision, change)
@@ -485,6 +487,8 @@ class DecisionService:
             if change.ends_at is not None and change.ends_at != decision.ends_at:
                 _check_end(change.ends_at)
             return
+        if decision.outcome == DECISION_CANCELLED:
+            raise ValidationError("A cancelled vote is not corrected.", code="DECISION_CANCELLED")
         fields = (change.subject, change.detail, change.link, change.ends_at)
         if change.reset_votes or any(value is not None for value in fields):
             raise ValidationError(
@@ -506,9 +510,7 @@ class DecisionService:
 
     @staticmethod
     def _recount(decision: Decision) -> list[dict]:
-        """Count a closed decision again after its votes were corrected (not a cancelled one)."""
-        if decision.outcome == DECISION_CANCELLED:
-            return []
+        """Count a closed decision again after its votes were corrected."""
         outcome = decision_outcome(decision.votes, decision.majority, decision.min_votes)
         return DecisionService._apply(decision, {"outcome": outcome})
 
@@ -522,8 +524,9 @@ class DecisionService:
             raise ValidationError("Unknown choice.", field="votes")
         current = {vote.user_id: vote for vote in decision.votes if vote.user_id}
         added = wanted.keys() - current.keys()
-        if len(UserRepository().existing_ids(list(added))) < len(added):
-            raise ValidationError("Unknown voter.", field="votes")
+        # A vote added is an admin's: those QuestMaster last saw with the role, as the page lists.
+        if len(UserRepository().admin_ids(list(added))) < len(added):
+            raise ValidationError("Only an admin's vote can be added.", field="votes")
         corrected = []
         for user_id, vote in current.items():
             after = wanted.get(user_id)

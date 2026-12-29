@@ -1425,8 +1425,8 @@ components:
       description: >-
         A channel an admin message or an article's announcement may go to: a text or
         announcement channel of the server as the scheduler last read it, but those of
-        the game categories
-      required: [label, channel_id, category]
+        the game categories (an admin's), or one of the delegates' list (anyone else's)
+      required: [label, channel_id, category, delegates]
       properties:
         label:
           type: string
@@ -1436,10 +1436,28 @@ components:
         category:
           type: [string, "null"]
           description: The name of the category it is in
+        delegates:
+          type: boolean
+          description: Whether it is in the delegates' list, where someone who is no admin may post
       example:
         label: annonces
         channel_id: "1200000000000000000"
         category: Le club
+        delegates: true
+
+    DelegateChannels:
+      type: object
+      description: The delegates' channels, all of them (replacing the list)
+      required: [channel_ids]
+      properties:
+        channel_ids:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            pattern: "^[0-9]{1,32}$"
+      example:
+        channel_ids: ["1200000000000000000"]
 
     SettingOverride:
       type: object
@@ -10127,11 +10145,12 @@ paths:
 
   /discord/channels/:
     get:
-      summary: Channels admin messages may be sent to (`discord.send`)
+      summary: Channels the caller may send admin messages to (`discord.send`)
       description: >-
-        The server's text and announcement channels as the scheduler last read them
-        (`/discord/directory/`), in Discord's order, but those of the game categories.
-        Empty until its first reading.
+        For an admin (as last seen), the server's text and announcement channels as the
+        scheduler last read them (`/discord/directory/`), in Discord's order, but those of
+        the game categories; for anyone else, those of them in the delegates' list. Empty
+        until its first reading.
       tags: [Discord Messages]
       responses:
         "200":
@@ -10142,6 +10161,34 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/PostChannel"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /discord/channels/delegates/:
+    put:
+      summary: Choose the delegates' channels (admins only)
+      description: >-
+        The channels where a delegate of `discord.send`, or an article's writer who is no
+        admin, may post as the bot. Each one a channel an admin may post in, else 400 with
+        `field` `channel_ids`. Refused while viewing as someone.
+      tags: [Discord Messages]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DelegateChannels"
+      responses:
+        "200":
+          description: The channels as the admin sees them, `delegates` set
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PostChannel"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
 
@@ -11187,6 +11234,8 @@ paths:
   /site/announce-channels/:
     get:
       summary: Where an article may be announced on Discord (`site.edit`)
+      description: >-
+        Every postable channel for an admin, the delegates' list for anyone else (`PostChannel`).
       tags: [Site]
       responses:
         "200":
@@ -12222,7 +12271,9 @@ paths:
       description: >-
         Any admin. An open one's text and end, no reason; a closed one's votes alone, saying why. The edit is
         kept and shown on its message. `DECISION_OPEN`: votes or a reason for an open decision;
-        `DECISION_CLOSED`: anything but the votes for a closed one, or an open one whose end has come; `DECISION_UNCHANGED`: nothing changes.
+        `DECISION_CLOSED`: anything but the votes for a closed one, or an open one whose end has come;
+        `DECISION_CANCELLED`: a cancelled one; `DECISION_UNCHANGED`: nothing changes. A vote added must be an
+        admin's (as last seen), else `votes`.
       tags: [Todo]
       requestBody:
         required: true

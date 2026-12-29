@@ -215,6 +215,9 @@ def result_message(decision: Decision) -> dict:
 def edit_message(decision: Decision, edit: DecisionEdit) -> dict:
     """The answer to a decision's message once an edit cleared its votes or changed its outcome.
 
+    The result is the one the edit left, not the decision's as it is when the outbox sends it: a
+    later correction has its own answer. The tally is shown only while it is still that result's.
+
     Args:
         decision: The decision.
         edit: The edit.
@@ -229,9 +232,12 @@ def edit_message(decision: Decision, edit: DecisionEdit) -> dict:
         title, color = f"Décision modifiée : {decision.subject}", EMBED_COLOR_BLUE
         lines = ["**Les votes sont remis à zéro : votez à nouveau.**", changed]
     else:
-        title, color = f"Résultat corrigé : {decision.subject}", _OUTCOMES[decision.outcome][1]
+        after = outcome["after"] if outcome else decision.outcome
+        label, color = _OUTCOMES[after]
+        title = f"Résultat corrigé : {decision.subject}"
         old = _OUTCOMES[outcome["before"]][0] if outcome and outcome["before"] else "Aucun"
-        lines = [f"{old} → **{_OUTCOMES[decision.outcome][0]}**", _tally(decision), changed]
+        tally = _tally(decision) if decision.outcome == after else ""
+        lines = [f"{old} → **{label}**", tally, changed]
     lines.append(_edited(edit))
     return {
         "embeds": [

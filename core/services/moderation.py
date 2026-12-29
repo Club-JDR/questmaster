@@ -185,9 +185,12 @@ class ModerationService:
                 infraction.moderation_post_id = moderation_post_id(todo)
         if "moderation_post_id" in data:
             post_id = data["moderation_post_id"] or None
-            if post_id and post_id not in {
-                p.id for p in self.moderation_posts(infraction.user_id)
-            }:
+            # Its own post is kept as it is, even once out of the scheduler's copy of the forum.
+            if (
+                post_id
+                and post_id != infraction.moderation_post_id
+                and post_id not in {p.id for p in self.moderation_posts(infraction.user_id)}
+            ):
                 raise ValidationError(
                     "Not a post of the moderation forum.", field="moderation_post_id"
                 )

@@ -4708,8 +4708,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Channels admin messages may be sent to (`discord.send`)
-         * @description The server's text and announcement channels as the scheduler last read them (`/discord/directory/`), in Discord's order, but those of the game categories. Empty until its first reading.
+         * Channels the caller may send admin messages to (`discord.send`)
+         * @description For an admin (as last seen), the server's text and announcement channels as the scheduler last read them (`/discord/directory/`), in Discord's order, but those of the game categories; for anyone else, those of them in the delegates' list. Empty until its first reading.
          */
         get: {
             parameters: {
@@ -4733,6 +4733,51 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/discord/channels/delegates/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose the delegates' channels (admins only)
+         * @description The channels where a delegate of `discord.send`, or an article's writer who is no admin, may post as the bot. Each one a channel an admin may post in, else 400 with `field` `channel_ids`. Refused while viewing as someone.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DelegateChannels"];
+                };
+            };
+            responses: {
+                /** @description The channels as the admin sees them, `delegates` set */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PostChannel"][];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -6397,7 +6442,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Where an article may be announced on Discord (`site.edit`) */
+        /**
+         * Where an article may be announced on Discord (`site.edit`)
+         * @description Every postable channel for an admin, the delegates' list for anyone else (`PostChannel`).
+         */
         get: {
             parameters: {
                 query?: never;
@@ -8193,7 +8241,7 @@ export interface paths {
         get?: never;
         /**
          * Edit a decision (admins only)
-         * @description Any admin. An open one's text and end, no reason; a closed one's votes alone, saying why. The edit is kept and shown on its message. `DECISION_OPEN`: votes or a reason for an open decision; `DECISION_CLOSED`: anything but the votes for a closed one, or an open one whose end has come; `DECISION_UNCHANGED`: nothing changes.
+         * @description Any admin. An open one's text and end, no reason; a closed one's votes alone, saying why. The edit is kept and shown on its message. `DECISION_OPEN`: votes or a reason for an open decision; `DECISION_CLOSED`: anything but the votes for a closed one, or an open one whose end has come; `DECISION_CANCELLED`: a cancelled one; `DECISION_UNCHANGED`: nothing changes. A vote added must be an admin's (as last seen), else `votes`.
          */
         put: {
             parameters: {
@@ -12834,11 +12882,12 @@ export interface components {
             buttons?: components["schemas"]["LinkButton"][];
         };
         /**
-         * @description A channel an admin message or an article's announcement may go to: a text or announcement channel of the server as the scheduler last read it, but those of the game categories
+         * @description A channel an admin message or an article's announcement may go to: a text or announcement channel of the server as the scheduler last read it, but those of the game categories (an admin's), or one of the delegates' list (anyone else's)
          * @example {
          *       "label": "annonces",
          *       "channel_id": "1200000000000000000",
-         *       "category": "Le club"
+         *       "category": "Le club",
+         *       "delegates": true
          *     }
          */
         PostChannel: {
@@ -12847,6 +12896,19 @@ export interface components {
             channel_id: string;
             /** @description The name of the category it is in */
             category: string | null;
+            /** @description Whether it is in the delegates' list, where someone who is no admin may post */
+            delegates: boolean;
+        };
+        /**
+         * @description The delegates' channels, all of them (replacing the list)
+         * @example {
+         *       "channel_ids": [
+         *         "1200000000000000000"
+         *       ]
+         *     }
+         */
+        DelegateChannels: {
+            channel_ids: string[];
         };
         /**
          * @example {

@@ -157,7 +157,7 @@ class ProjectRepository(BaseRepository[Project]):
     def list_filtered(self, filters: ProjectFilters, page: int, per_page: int) -> Pagination:
         """A page of projects.
 
-        Open ones: under way, then ideas, then on hold; by deadline, those without one last,
+        Open ones: under way, then on hold; by deadline, those without one last,
         the oldest first. Closed ones: the latest ended first.
 
         Args:

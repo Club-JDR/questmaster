@@ -111,7 +111,7 @@ const BY_FIELD: Record<string, string> = {
   link: "Le lien doit être une adresse https://.",
   ends_at: "La fin du vote doit tomber entre 24 heures et 30 jours après maintenant (une fois ouvert : à venir, 30 jours au plus).",
   reason: `Dites pourquoi vous corrigez les votes, en ${REASON_MAX} caractères au maximum.`,
-  votes: "Un des votes est inconnu : rechargez la page.",
+  votes: "Un des votes est inconnu, ou n'est pas celui d'un·e admin : rechargez la page.",
 };
 
 /** A refused write on a decision, in French. */
@@ -122,6 +122,7 @@ export function decisionError(error: unknown): string {
     DECISIONS_NO_CHANNEL: "Le salon des décisions n'est pas réglé (Paramètres) : rien n'a été posté.",
     DECISION_OPEN: "Ce vote est encore ouvert : rechargez la page.",
     DECISION_CLOSED: "Le vote vient de se terminer : rechargez la page pour en corriger les votes.",
+    DECISION_CANCELLED: "Ce vote a été annulé : ses votes ne se corrigent pas.",
     DECISION_UNCHANGED: "Rien n'a changé.",
     ADMIN_REQUIRED: "Seul·es les admins gèrent les décisions.",
     VIEWING_AS: "Quittez l'incarnation pour agir sur les décisions.",

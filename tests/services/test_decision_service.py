@@ -476,7 +476,9 @@ class TestEditClosed:
     def test_a_corrected_vote_recounts_and_the_new_outcome_is_announced(
         self, service, db_session, discord, closed, ada, bob
     ):
-        dan = UserFactory(db_session, name="Dan").id
+        dan = UserFactory(db_session, name="Dan")
+        dan.admin_seen = True  # an admin, as the page lists them
+        dan = dan.id
         votes = {ada: "for", bob: "against", dan: "against"}  # Carl's abstention removed
 
         service.edit(closed.id, _fix(votes, " Bob a voté Contre "), ada)
@@ -501,6 +503,22 @@ class TestEditClosed:
         assert "Décision actée → **Décision rejetée**" in _embed(answer)["description"]
         assert ": Bob a voté Contre" in _embed(answer)["description"]
 
+    def test_each_announcement_words_its_own_edit_s_result(
+        self, service, discord, closed, ada, bob
+    ):
+        carl = next(v.user_id for v in closed.votes if v.choice == "abstain")
+        service.edit(closed.id, _fix({ada: "against", bob: "against", carl: "abstain"}), ada)
+        service.edit(closed.id, _fix({ada: "for", bob: "for", carl: "abstain"}), bob)
+        service.outbox.drain()  # both sent after the second edit
+
+        first, second = (
+            _embed(call)["description"] for call in discord.create_message.call_args_list[-2:]
+        )
+        assert first.startswith("Décision actée → **Décision rejetée**")
+        assert "Pour (" not in first  # its tally is no longer the decision's
+        assert second.startswith("Décision rejetée → **Décision actée**")
+        assert "Pour (2)" in second
+
     def test_a_correction_that_keeps_the_outcome_announces_nothing(
         self, service, discord, closed, ada, bob
     ):
@@ -518,10 +536,21 @@ class TestEditClosed:
         service.edit(closed.id, _fix({ada: "against"}), ada)
         assert sorted(v.choice for v in closed.votes if v.user_id is None) == ["for"]
 
-    def test_a_cancelled_one_is_not_counted_again(self, service, decision, ada, bob):
+    def test_a_cancelled_one_is_never_corrected(self, service, decision, ada, bob):
+        service.vote(decision.id, ada, "for")
         service.cancel(decision.id, ada)
-        service.edit(decision.id, _fix({bob: "for"}), ada)
-        assert (decision.outcome, len(decision.votes)) == ("cancelled", 1)
+        with pytest.raises(ValidationError) as error:
+            service.edit(decision.id, _fix({ada: "against"}), bob)
+        assert error.value.code == "DECISION_CANCELLED"
+        assert (decision.edits, [v.choice for v in decision.votes]) == ([], ["for"])
+
+    def test_only_an_admin_s_vote_is_added(self, service, db_session, closed, ada, bob):
+        member = UserFactory(db_session, name="Membre").id
+        votes = {vote.user_id: vote.choice for vote in closed.votes}
+        with pytest.raises(ValidationError) as error:
+            service.edit(closed.id, _fix({**votes, member: "against"}), ada)
+        assert error.value.field == "votes"
+        assert member not in {vote.user_id for vote in closed.votes}
 
     @pytest.mark.parametrize(
         ("change", "field", "code"),

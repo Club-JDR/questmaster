@@ -281,8 +281,8 @@ A project of the admins (`ProjectService`, admins only) lives in a post of the p
 projet** on `/admin/projets/` creates one: the bot opens its post, the opening message and a link to the page in it.
 A post already open is brought in instead: `/projet` run inside it, or its link in the form.
 
-- **Tags:** the post carries two tags of the forum, its type and its status (Idée, En cours, En attente, Terminé,
-  Abandonné). The bot makes the missing ones and keeps the others the forum has. The types are the admins' to edit
+- **Tags:** the post carries two tags of the forum, its type and its status (En cours, En attente, Terminé, Abandonné;
+  « Idée » is no status any more, a project starts under way). The bot makes the missing ones and keeps the others the forum has. The types are the admins' to edit
   (**Types**): renaming one renames its tag, a type a project has cannot be deleted, and 15 at most leave room for the
   statuses within Discord's 20 tags.
 - **People:** the person in charge is one of the admins QuestMaster saw with the admin role when it last read their
@@ -383,15 +383,18 @@ messages grouped by channel**.
 
 ### Postable channels
 
-A message, or an article's announcement on Discord, may go to any **text or announcement channel**
-of the server as the scheduler last read it (see [Discord names](#discord-names)), offered by
-category, but those filed under a game category (one per game, too many to list):
-`DiscordDirectoryService.postable_channels()`, served by `GET /api/v1/discord/channels/` and
+An admin's message, or an article's announcement on Discord, may go to any **text or announcement
+channel** of the server as the scheduler last read it (see [Discord names](#discord-names)), offered
+by category, but those filed under a game category (one per game, too many to list). Anyone else (a
+delegate of `discord.send`, an article's writer without the admin role, as QuestMaster last saw
+them) only to the **delegates' channels**, which the admins tick with **Salons des personnes
+déléguées** on `/admin/discord/` (`PUT /api/v1/discord/channels/delegates/`, admins only; stored
+under the `discord_post_channels` setting, the 2.0 list of postable channels, kept as it was).
+`DiscordDirectoryService.postable_channels(user_id)` serves `GET /api/v1/discord/channels/` and
 `/api/v1/site/announce-channels/`. The service checks the channel against that list, and stores its
 Discord name with the message (`channel_label`, a snapshot). An edit may keep a message in its own
 channel even when no longer listed; moving it needs a listed one. The composer's **Relire** reads
-the server again for a channel created since. (The admin-managed list of 2.0, the
-`discord_post_channels` setting, is gone.)
+the server again for a channel created since.
 
 ### Messages
 

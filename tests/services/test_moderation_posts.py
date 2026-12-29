@@ -114,6 +114,15 @@ class TestLinks:
             _create(service, loup, admin, moderation_post_id="123")
         assert error.value.field == "moderation_post_id"
 
+    def test_its_own_post_is_kept_once_out_of_the_copy(self, service, loup, admin, forum_copy):
+        infraction = _create(service, loup, admin, moderation_post_id=HAND_POST)
+        cache.delete(DIRECTORY_CACHE_KEY)  # Redis lost, or the post past the archived pages read
+        service.update(infraction.id, {"reason": "Autre", "moderation_post_id": HAND_POST})
+        assert (infraction.reason, infraction.moderation_post_id) == ("Autre", HAND_POST)
+        with pytest.raises(ValidationError) as error:
+            service.update(infraction.id, {"moderation_post_id": OTHER_POST})
+        assert error.value.field == "moderation_post_id"
+
     def test_a_task_about_someone_else_is_refused(self, service, admin, task, db_session):
         other = UserFactory(db_session)
         with pytest.raises(ValidationError) as error:

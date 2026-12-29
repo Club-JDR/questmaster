@@ -27,6 +27,6 @@ related:
 **Modifier une décision** : n'importe quel admin, depuis **Décisions**. Votre nom et la date s'écrivent sous le message Discord, et chaque modification reste dans l'historique de la décision (« Modifications »).
 
 - **Vote en cours**, bouton « Modifier… » : le sujet, ce qui est décidé, le lien et la fin du vote, sans avoir à vous justifier. Les votes restent, sauf si vous cochez **Réinitialiser les votes** (dans l'encadré jaune, dès que quelqu'un a voté) : ils sont alors tous effacés et le bot demande aux admins de voter à nouveau.
-- **Vote clos**, bouton « Corriger les votes… » : seuls les votes se corrigent (en changer un, en retirer un, ajouter celui d'un·e admin), et **la raison est obligatoire**, écrite sous le message. Le résultat est recompté avec les règles de la décision ; s'il change, il est annoncé à nouveau en réponse au message. Le vote d'un compte supprimé ne se modifie pas.
+- **Vote clos**, bouton « Corriger les votes… » : seuls les votes se corrigent (en changer un, en retirer un, ajouter celui d'un·e admin), et **la raison est obligatoire**, écrite sous le message. Le résultat est recompté avec les règles de la décision ; s'il change, il est annoncé à nouveau en réponse au message. Le vote d'un compte supprimé ne se modifie pas, et un vote annulé ne se corrige pas.
 
 **Décisions** (`/admin/decisions/`) les liste toutes, avec les votes et leurs modifications. Elles ne sont jamais supprimées.

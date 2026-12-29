@@ -445,9 +445,7 @@ watch(gmRoleMode, () => nextTick(() => reveal(route.hash)));
 
     <p>
       Si une commande est lancée dans un salon qui n'est pas associé à une partie, le bot répond «
-      Ce salon n'est pas associé à une partie. ». Cette page ne montre que les commandes de votre rôle ; les
-      commandes réservées aux MJ ou aux admins sont refusées poliment aux autres membres — aucune action
-      n'est effectuée.
+      Ce salon n'est pas associé à une partie. ».
     </p>
   </div>
 </template>

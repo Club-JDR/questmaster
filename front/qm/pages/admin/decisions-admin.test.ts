@@ -229,6 +229,11 @@ describe("the admins' decisions", () => {
     expect(wrapper.text()).toContain("Les votes de « Logo » sont corrigés et recomptés.");
   });
 
+  it("offers no correction of a cancelled vote", async () => {
+    const { cards } = await mountPage([{ ...CLOSED, outcome: "cancelled" }]);
+    expect(cards[0]!.findAll("button").some((each) => each.text().includes("Corriger"))).toBe(false);
+  });
+
   it("words a vote that ended meanwhile in French", async () => {
     apiSend.mockRejectedValue(new ApiError(400, "DECISION_CLOSED", "Over."));
     const { wrapper } = await mountPage([OPEN]);

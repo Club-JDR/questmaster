@@ -333,7 +333,7 @@ class ProjectService:
         return self._save(project)
 
     def update(self, project_id: int, actor_id: str, changes: dict) -> Project:
-        """Change an open project: title, type, idle period, lead, deadline or status.
+        """Change an open project: title, type, idle period, lead or deadline.
 
         A new deadline is recalled again. Putting it on hold and resuming it, with their words,
         are ``ProjectProgressService``'s.

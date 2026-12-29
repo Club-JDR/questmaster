@@ -1,17 +1,19 @@
 <script setup lang="ts">
 /**
  * Messages sent to Discord from the admin (`/admin/discord/`, `discord.send`), grouped by
- * channel (searched by text, what they hold and channel, paginated by the API). A message
- * may go to any text channel of the server but the games' own. Deleting a message deletes
- * it on Discord too. Its guided tour: its button, `?visite=1` and the help centre.
+ * channel (searched by text, what they hold and channel, paginated by the API). An admin's
+ * message may go to any text channel of the server but the games' own, a delegate's only to
+ * those the admins tick in « Salons des personnes déléguées » (admins only). Deleting a message
+ * deletes it on Discord too. Its guided tour: its button, `?visite=1` and the help centre.
  */
 import { computed, ref, watch } from "vue";
 
-import { apiGet, apiSend } from "@shared/api/client";
+import { ApiError, apiGet, apiSend } from "@shared/api/client";
 import LoadStatus from "@shared/components/LoadStatus.vue";
 import PageTour from "@shared/components/PageTour.vue";
 import SkeletonTable from "@shared/components/SkeletonTable.vue";
 import { useResource } from "@shared/composables/useResource";
+import { useSession } from "@shared/composables/useSession";
 import { fromNaiveUtc, toParisInput } from "@shared/format";
 import { clausesOf, type SearchSchema } from "@shared/search/query";
 
@@ -22,10 +24,33 @@ import AdminActionStatus from "../../components/admin/AdminActionStatus.vue";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.vue";
 import AdminPager from "../../components/admin/AdminPager.vue";
 import AdminSearchBar from "../../components/admin/AdminSearchBar.vue";
+import DelegateChannelsDialog from "../../components/admin/DelegateChannelsDialog.vue";
 import DeleteButton from "../../components/admin/DeleteButton.vue";
 import { DISCORD_MESSAGES_TOUR } from "../../tours";
 
 const channels = useResource(() => apiGet("/discord/channels/"));
+
+// ── The delegates' channels: the admins tick them among all of theirs ──
+const { session } = useSession();
+const delegatesOpen = ref(false);
+const delegatesBusy = ref(false);
+const delegatesError = ref("");
+async function saveDelegates(channelIds: string[]): Promise<void> {
+  delegatesBusy.value = true;
+  delegatesError.value = "";
+  try {
+    channels.data.value = await apiSend("put", "/discord/channels/delegates/", {}, { channel_ids: channelIds });
+    delegatesOpen.value = false;
+    outcome.value = { ok: true, message: "Salons des personnes déléguées enregistrés." };
+  } catch (error) {
+    delegatesError.value =
+      error instanceof ApiError && error.code === "VALIDATION_ERROR"
+        ? "Un des salons n'existe plus ou est celui d'une partie : relisez les salons Discord dans les paramètres."
+        : "Impossible d'enregistrer. Réessayez.";
+  } finally {
+    delegatesBusy.value = false;
+  }
+}
 
 // ── Search: the text, `type:` (what the message holds, `-type:` what it lacks) and `salon:` ──
 const schema = computed<SearchSchema>(() => ({
@@ -115,11 +140,31 @@ watch(messageDeletion.status, (status) => {
 <template>
   <PageTour :steps="DISCORD_MESSAGES_TOUR" :ready="!!channels.data.value && !!messages.data.value" />
   <AdminPageHeader title="Messages Discord" icon="ph-paper-plane-tilt">
+    <button
+      v-if="session.user?.is_admin && channels.data.value"
+      type="button"
+      class="btn btn-ghost btn-sm gap-1"
+      aria-haspopup="dialog"
+      @click="
+        delegatesError = '';
+        delegatesOpen = true;
+      "
+    >
+      <i class="ph ph-users-three" aria-hidden="true"></i> Salons des personnes déléguées
+    </button>
     <RouterLink to="/admin/discord/compose" data-tour="discord-compose" class="btn btn-primary btn-sm gap-1">
       <i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> Composer un message
     </RouterLink>
   </AdminPageHeader>
   <AdminActionStatus :status="outcome" />
+  <DelegateChannelsDialog
+    v-if="session.user?.is_admin && channels.data.value"
+    v-model:open="delegatesOpen"
+    :channels="channels.data.value"
+    :busy="delegatesBusy"
+    :error="delegatesError"
+    @save="saveDelegates"
+  />
 
   <h2 data-tour="discord-sent" class="font-semibold text-base mb-2">Messages envoyés</h2>
   <AdminSearchBar placeholder="Titre, contenu… ou type:embed salon:…" :schema="schema" :quick="QUICK" />

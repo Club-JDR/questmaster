@@ -12,7 +12,8 @@ from core.services.discord_directory import (
     REFRESH_FLAG_KEY,
     DiscordDirectoryService,
 )
-from tests.factories import ChannelFactory
+from core.services.setting import SettingsService
+from tests.factories import ChannelFactory, UserFactory
 
 GUILD = "100"
 NOW = datetime(2026, 12, 26, 10, 0, tzinfo=timezone.utc)
@@ -129,19 +130,34 @@ def test_it_reads_again_only_when_asked_or_stale(discord):
     assert discord.list_guild_channels.call_count == 3
 
 
-def test_a_message_may_go_to_any_text_channel_but_the_games_own(discord, db_session):
+def test_an_admin_may_post_in_any_text_channel_but_the_games_own(discord, db_session):
+    admin = UserFactory(db_session)
+    admin.admin_seen = True
     service = DiscordDirectoryService(discord)
-    assert service.postable_channels() == []  # nothing read yet
+    assert service.postable_channels(admin.id) == []  # nothing read yet
     service.refresh(NOW)
     ChannelFactory(db_session, id="10")  # « Admins » is a game category here
-    assert service.postable_channels() == [
-        {"channel_id": "30", "label": "sans-categorie", "category": None},
-        {"channel_id": "21", "label": "annonces", "category": "Accueil"},
+    assert service.postable_channels(admin.id) == [
+        {"channel_id": "30", "label": "sans-categorie", "category": None, "delegates": False},
+        {"channel_id": "21", "label": "annonces", "category": "Accueil", "delegates": False},
     ]
-    assert service.postable_channel("21") == {
+    assert service.postable_channel("21", admin.id) == {
         "channel_id": "21",
         "label": "annonces",
         "category": "Accueil",
+        "delegates": False,
     }
     for not_postable in ("11", "12", "20", "999", None):
-        assert service.postable_channel(not_postable) is None
+        assert service.postable_channel(not_postable, admin.id) is None
+
+
+def test_anyone_else_posts_in_the_delegates_list_only(discord, db_session):
+    delegate = UserFactory(db_session)
+    service = DiscordDirectoryService(discord)
+    service.refresh(NOW)
+    SettingsService().set_delegate_channels([{"id": "21", "label": "annonces"}], None)
+
+    assert [c["channel_id"] for c in service.postable_channels(delegate.id)] == ["21"]
+    assert [c["channel_id"] for c in service.postable_channels(None)] == ["21"]
+    assert service.postable_channel("30", delegate.id) is None
+    assert SettingsService().get_delegate_channel_ids() == ["21"]

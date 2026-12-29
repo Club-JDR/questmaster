@@ -59,6 +59,12 @@ logger = logging.getLogger(__name__)
 DIRECT_PERMISSIONS_KEY = "discord_use_direct_permissions"
 ROLE_AUTO_THRESHOLD_KEY = "discord_role_auto_threshold"
 
+# Fully DB-managed: the channels where someone who is no admin may post as the bot (a delegate of
+# ``discord.send``, an article's writer), chosen by the admins, who may post anywhere. A JSON list
+# of ``{"id", "label"}``, the label as Discord named the channel then. The key is the 2.0 list of
+# postable channels', kept as the delegates' list.
+DELEGATE_CHANNELS_KEY = "discord_post_channels"
+
 # Fully DB-managed dashboard sizes.
 DASHBOARD_AGENDA_LIMIT_KEY = "dashboard_agenda_limit"
 DASHBOARD_OPEN_LIMIT_KEY = "dashboard_open_limit"
@@ -421,6 +427,36 @@ class SettingsService:
             f"Setting override '{key}' {'set to ' + sanitize_log_value(cleaned) if cleaned else 'cleared'} "
             f"by user {updated_by_id}"
         )
+
+    def get_delegate_channel_ids(self) -> list[str]:
+        """The channels where someone who is no admin may post as the bot, as the admins chose.
+
+        Returns:
+            Their Discord ids, in the order saved; empty when none (or unreadable data).
+        """
+        setting = self.repo.get_by_key(DELEGATE_CHANNELS_KEY)
+        if setting is None or not setting.value:
+            return []
+        try:
+            items = json.loads(setting.value)
+        except ValueError, TypeError:
+            logger.warning("Stored delegates' channels are not valid JSON; ignoring.")
+            return []
+        if not isinstance(items, list):
+            return []
+        return [str(item["id"]) for item in items if isinstance(item, dict) and item.get("id")]
+
+    def set_delegate_channels(self, channels: list[dict], updated_by_id: str | None) -> None:
+        """Replace the delegates' channels and commit (the caller checked them).
+
+        Args:
+            channels: ``{"id", "label"}`` each.
+            updated_by_id: Discord ID of the admin.
+        """
+        self.repo.upsert(DELEGATE_CHANNELS_KEY, json.dumps(channels), updated_by_id)
+        db.session.commit()
+        self._invalidate()
+        logger.info(f"Delegates' channels set to {len(channels)} by user {updated_by_id}")
 
     def set_many(self, values: dict[str, str | None], updated_by_id: str | None = None) -> None:
         """Apply several overrides in one transaction.

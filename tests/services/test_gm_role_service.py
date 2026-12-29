@@ -7,7 +7,7 @@ import pytest
 from core.exceptions import DiscordAPIError, NotFoundError, TodoStateError, UnauthorizedError
 from core.models import DiscordTask, Todo
 from core.permissions import GM_ROLE_GRANT
-from core.services.discord_outbox import DiscordOutboxService
+from core.services.discord_outbox import DiscordOutboxService, _give_gm_role
 from core.services.gm_role import GmRoleService
 from core.services.setting import SettingsService
 from core.services.todo import TodoDraft, TodoService
@@ -209,6 +209,15 @@ class TestOnDiscord:
         task = db_session.query(DiscordTask).filter_by(task_type="give_gm_role").one()
         assert task.status == "done"
         discord.add_role_to_user.assert_not_called()
+
+    def test_without_a_player_role_configured_nothing_is_checked(
+        self, test_app, monkeypatch, service, discord, ada
+    ):
+        """No player role to check: the GM role is given, not silently skipped."""
+        monkeypatch.setitem(test_app.config, "DISCORD_PLAYER_ROLE_ID", "")
+        _give_gm_role(discord, {"user_id": ada.id})
+        discord.get_user.assert_not_called()
+        discord.add_role_to_user.assert_called_once_with(ada.id, GM)
 
     def test_someone_who_left_before_the_check_needs_no_role(
         self, db_session, service, discord, ada, host
