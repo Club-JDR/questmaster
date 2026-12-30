@@ -49,7 +49,7 @@ class ProjectProgressService(ProjectService):
             raise ProjectStateError("This project is on hold.", code="PROJECT_ON_HOLD")
         project.status, project.waiting_for = PROJECT_PAUSED, reason
         log_change(project, actor_id, PROJECT_LOG_ON_HOLD, reason)
-        self._announce(project)
+        self.announce(project)
         return self._save(project)
 
     def resume(self, project_id: int, actor_id: str, message: str | None = None) -> Project:
@@ -74,7 +74,7 @@ class ProjectProgressService(ProjectService):
             raise ProjectStateError("This project is not on hold.", code="PROJECT_NOT_ON_HOLD")
         project.status, project.waiting_for = PROJECT_ACTIVE, None
         log_change(project, actor_id, PROJECT_LOG_RESUMED, message)
-        self._announce(project)
+        self.announce(project)
         return self._save(project)
 
     def inform(self, project_id: int, actor_id: str, news: str | None) -> Project:
@@ -96,5 +96,5 @@ class ProjectProgressService(ProjectService):
         news = required_text(news, "note", PROJECT_INFO_MAX_LENGTH)
         project = self._open(project_id)
         log_change(project, actor_id, PROJECT_LOG_INFORMED, news)
-        self._announce(project)
+        self.announce(project)
         return self._save(project, sync=False)

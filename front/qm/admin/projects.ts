@@ -20,6 +20,13 @@ export type ProjectStats = Schemas["ProjectStats"];
 export type ProjectFigures = Schemas["ProjectFigures"];
 export type ProjectAnswerChoice = ProjectValidation["answers"][number]["choice"];
 export type ProjectRequestKind = ProjectValidation["kind"];
+/** A task written on a project's card: posted in #admin-todo only when `inChannel`. */
+export interface NewProjectTask {
+  title: string;
+  dueOn: string | null;
+  moveDeadline: boolean;
+  inChannel: boolean;
+}
 export type ProjectOutcome = NonNullable<ProjectValidation["outcome"]>;
 export type ProjectStatus = Project["status"];
 

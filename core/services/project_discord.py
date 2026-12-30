@@ -23,7 +23,7 @@ from config.constants import (
 )
 from core.exceptions import DiscordAPIError
 from core.extensions import db
-from core.models import Project, ProjectKind, ProjectLog, ProjectValidation
+from core.models import Project, ProjectKind, ProjectLog, ProjectValidation, Todo
 from core.utils.project_message import (
     called_ids,
     is_closed,
@@ -34,6 +34,7 @@ from core.utils.project_message import (
     reminder_message,
     status_line,
     tag_names,
+    task_reminder_message,
     validation_message,
 )
 
@@ -56,6 +57,8 @@ REMOVE_PROJECT_TAG_TASK = "remove_project_tag"
 #: Writes a reminder in a project's post: its deadline near or past, a validation awaited, or a
 #: post idle.
 REMIND_PROJECT_TASK = "remind_project"
+#: Recalls, in its project's post, a task kept out of the admins' channel.
+REMIND_PROJECT_STEP_TASK = "remind_project_step"
 #: Posts a request for the admins' opinion in its project's post, or brings its message up to
 #: date.
 SYNC_PROJECT_VALIDATION_TASK = "sync_project_validation"
@@ -291,6 +294,34 @@ def remind_project(discord: DiscordService, payload: dict) -> None:
         if e.status_code != 404:
             raise
         logger.warning(f"Post of project {project.id} was deleted; its reminder is not written")
+
+
+def remind_project_step(discord: DiscordService, payload: dict) -> None:
+    """Recall a project's task kept out of the admins' channel in its project's post, calling
+    who took it (else whom the project's reminders call), unless it no longer applies (the
+    task done, posted in the channel meanwhile or undated, its project paused or ended).
+
+    Args:
+        discord: The Discord service.
+        payload: ``todo_id``.
+    """
+    from core.services.setting import SettingsService
+
+    todo = db.session.get(Todo, payload["todo_id"])
+    project = todo.project if todo is not None else None
+    waiting = todo is not None and todo.done_at is None and not todo.in_channel and todo.due_on
+    live = project is not None and project.status in PROJECT_OPEN_STATUSES
+    if not (waiting and live) or project.status == PROJECT_PAUSED or not project.post_id:
+        logger.info(f"Todo {payload['todo_id']}: reminder in its project's post no longer due")
+        return
+    ids = [todo.assignee_id] if todo.assignee_id else called_ids(project)
+    role_id = SettingsService().get("DISCORD_ADMIN_ROLE_ID")
+    try:
+        discord.create_message(project.post_id, **task_reminder_message(todo, (ids, role_id)))
+    except DiscordAPIError as e:
+        if e.status_code != 404:
+            raise
+        logger.warning(f"Post of project {project.id} was deleted; task {todo.id} not recalled")
 
 
 def sync_project_validation(discord: DiscordService, payload: dict) -> None:

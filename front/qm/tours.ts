@@ -527,8 +527,8 @@ export const PROJECTS_TOUR: TourStep[] = [
     target: "project-tasks",
     optional: true,
     title: "Les tâches",
-    text: "Les étapes du projet sont des tâches de la todo : créées ici, avec une date limite si besoin, elles sont postées dans #admin-todo avec un lien vers le projet. La carte montre qui les a prises (son avatar, un cercle pointillé tant que personne) et signale en rouge celles en retard.",
-    note: "Le bot les rappelle dans #admin-todo, comme toute tâche ; rien tant que le projet est en attente.",
+    text: "Les étapes du projet sont des tâches de la todo : créées ici, avec une date limite si besoin et un lien vers le projet, postées dans #admin-todo seulement si vous cochez la case. La carte montre qui les a prises (son avatar, un cercle pointillé tant que personne) et signale en rouge celles en retard.",
+    note: "Le bot écrit dans le post du projet chaque tâche créée ou terminée. Il rappelle une tâche postée dans #admin-todo, les autres dans le post ; rien tant que le projet est en attente.",
   },
   {
     target: "project-validation",

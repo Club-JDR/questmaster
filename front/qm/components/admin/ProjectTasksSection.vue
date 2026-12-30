@@ -5,8 +5,8 @@
  * a dashed circle while nobody has), its link in the todo and its deadline;
  * past five, the others unfold. The finished ones are on the timeline. While
  * the project is open, the « + » of its heading unfolds a form creating one,
- * with a deadline if any, posted in #admin-todo with a link back to the project
- * (Escape folds it again). A deadline after the project's says so, and creating
+ * with a deadline if any, linked back to the project; posted in #admin-todo
+ * only when ticked, else recalled in the project's post (Escape folds it again). A deadline after the project's says so, and creating
  * the task then moves the project's deadline to it.
  */
 import { computed, nextTick, ref, useId } from "vue";
@@ -15,7 +15,15 @@ import { RouterLink } from "vue-router";
 import EmptyState from "@shared/components/EmptyState.vue";
 import { formatDate } from "@shared/format";
 
-import { afterDeadline, isClosed, isLate, openTasks, type Project, taskStatus } from "../../admin/projects";
+import {
+  afterDeadline,
+  isClosed,
+  isLate,
+  type NewProjectTask,
+  openTasks,
+  type Project,
+  taskStatus,
+} from "../../admin/projects";
 import { TITLE_MAX } from "../../admin/todos";
 import UserAvatar from "@shared/components/UserAvatar.vue";
 import { LABEL } from "@shared/forms";
@@ -23,11 +31,12 @@ import { LABEL } from "@shared/forms";
 const SHOWN = 5;
 
 const props = defineProps<{ project: Project; busy: boolean; headingId: string; today: string }>();
-const emit = defineEmits<{ add: [title: string, dueOn: string | null, moveDeadline: boolean, sent: () => void] }>();
+const emit = defineEmits<{ add: [task: NewProjectTask, sent: () => void] }>();
 
 const id = useId();
 const title = ref("");
 const dueOn = ref("");
+const inChannel = ref(false);
 const adding = ref(false);
 const unfolded = ref(false);
 const field = ref<HTMLInputElement | null>(null);
@@ -47,10 +56,13 @@ async function toggle(): Promise<void> {
 function fold(): void {
   adding.value = false;
   title.value = dueOn.value = "";
+  inChannel.value = false;
 }
 function submit(): void {
   const text = title.value.trim();
-  if (text) emit("add", text, dueOn.value || null, pastDeadline.value, () => (title.value = dueOn.value = ""));
+  if (!text) return;
+  const task = { title: text, dueOn: dueOn.value || null, moveDeadline: pastDeadline.value, inChannel: inChannel.value };
+  emit("add", task, () => (title.value = dueOn.value = ""));
 }
 </script>
 
@@ -91,7 +103,7 @@ function submit(): void {
           required
           pattern=".*\S.*"
           :maxlength="TITLE_MAX"
-          placeholder="Nouvelle tâche, postée dans #admin-todo"
+          placeholder="Nouvelle tâche"
         />
       </div>
       <div>
@@ -104,6 +116,9 @@ function submit(): void {
           :aria-describedby="pastDeadline ? `${id}-past` : undefined"
         />
       </div>
+      <label class="flex items-center gap-2 cursor-pointer text-sm py-1.5">
+        <input v-model="inChannel" type="checkbox" class="checkbox checkbox-sm" /> Poster dans #admin-todo
+      </label>
       <button type="submit" class="btn btn-sm gap-1" :disabled="busy || !title.trim()">
         <i class="ph ph-list-plus" aria-hidden="true"></i> {{ pastDeadline ? "Créer et décaler l'échéance" : "Créer la tâche" }}
       </button>

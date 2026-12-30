@@ -437,7 +437,7 @@ class ProjectService:
             raise ProjectStateError("This project is open.", code="PROJECT_NOT_CLOSED")
         project.status, project.ended_at, project.end_note = PROJECT_ACTIVE, None, None
         log_change(project, actor_id, PROJECT_LOG_REOPENED)
-        self._announce(project)
+        self.announce(project)
         return self._save(project)
 
     def set_interest(self, project_id: int, actor_id: str, interested: bool) -> Project:
@@ -638,7 +638,7 @@ class ProjectService:
         action = PROJECT_LOG_FINISHED if status == PROJECT_DONE else PROJECT_LOG_DROPPED
         log_change(project, actor_id, action, note)
         self._close_open_request(project, actor_id)
-        self._announce(project)
+        self.announce(project)
         return self._save(project)
 
     def _finish_tasks(self, project: Project, actor_id: str) -> None:
@@ -665,8 +665,13 @@ class ProjectService:
         request.closed_at, request.closed_by_id = now_utc(), actor_id
         self.outbox.enqueue(SYNC_PROJECT_VALIDATION_TASK, {"validation_id": request.id})
 
-    def _announce(self, project: Project) -> None:
-        """Queue the line of the project's last change in its post (flushed for its id)."""
+    def announce(self, project: Project) -> None:
+        """Queue the line of the project's last change in its post (flushed for its id; no
+        commit).
+
+        Args:
+            project: The project, its change logged last.
+        """
         self.repo.add(project)
         self.outbox.enqueue(
             ANNOUNCE_PROJECT_STATUS_TASK,
@@ -690,7 +695,7 @@ class ProjectService:
     ) -> None:
         """Make a new task serve an open project, in the caller's transaction (no commit).
 
-        The task gets the project's link; the project's log, the task's title.
+        The task gets the project's link; the project's log and post, the task's title.
 
         Args:
             todo: The task, not saved yet.
@@ -706,6 +711,7 @@ class ProjectService:
         project = self._open(project_id)
         self.fit_task(project, actor_id, todo.due_on, move_deadline)
         log_change(project, actor_id, PROJECT_LOG_TASK_ADDED, todo.title)
+        self.announce(project)
         link = {"kind": "project", "url": f"/admin/projets/?projet={project.id}"}
         todo.links = [*(todo.links or []), link]
         todo.project = project

@@ -172,7 +172,7 @@ const reopen = (todo: Todo) =>
   act(
     todo,
     () => apiSend("post", "/todos/{todoId}/reopen/", params(todo)),
-    `« ${todo.title} » est rouverte, de retour dans le salon des admins.`,
+    todo.in_channel ? `« ${todo.title} » est rouverte, de retour dans le salon des admins.` : `« ${todo.title} » est rouverte.`,
   );
 const giveGmRole = (todo: Todo) =>
   act(

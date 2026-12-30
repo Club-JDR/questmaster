@@ -336,6 +336,18 @@ def test_a_task_made_for_a_project(api, project):
     api("POST", "todos/", expected=404, json={"title": "x", "project_id": project["id"] + 1000})
 
 
+def test_a_project_task_kept_out_of_the_channel(api, project):
+    body = {"title": "Devis", "project_id": project["id"], "in_channel": False}
+    todo = api("POST", "todos/", expected=201, json=body)
+    assert todo["in_channel"] is False
+
+    posted = api("PATCH", f"todos/{todo['id']}/", json={"in_channel": True})
+    assert (posted["in_channel"], posted["log"][-1]["action"]) == (True, "posted")
+    assert api("POST", "todos/", expected=201, json={"title": "x", "in_channel": False})[
+        "in_channel"
+    ]
+
+
 def test_the_statistics_of_a_year(api, project):
     figures = api("GET", "projects/stats/")
 

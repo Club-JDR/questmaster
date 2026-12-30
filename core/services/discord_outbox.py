@@ -66,6 +66,7 @@ from core.services.project_discord import (
     ANNOUNCE_PROJECT_OBJECTION_TASK,
     ANNOUNCE_PROJECT_OUTCOME_TASK,
     ANNOUNCE_PROJECT_STATUS_TASK,
+    REMIND_PROJECT_STEP_TASK,
     REMIND_PROJECT_TASK,
     REMOVE_PROJECT_TAG_TASK,
     SYNC_PROJECT_KIND_TASK,
@@ -75,6 +76,7 @@ from core.services.project_discord import (
     announce_project_outcome,
     announce_project_status,
     remind_project,
+    remind_project_step,
     remove_project_tag,
     sync_project_kind,
     sync_project_post,
@@ -734,12 +736,13 @@ def _post_todo(discord: DiscordService, todo: Todo, **reminder) -> None:
 
 
 def _sync_todo_message(discord: DiscordService, payload: dict) -> None:
-    """Bring an admin task's message up to date: posted, edited, or removed once done."""
+    """Bring an admin task's message up to date: posted, edited, or removed once done or
+    taken out of the channel."""
     todo = db.session.get(Todo, payload["todo_id"])
     if todo is None:
         logger.info(f"Todo {payload['todo_id']} no longer exists; nothing to do")
         return
-    if todo.done_at is not None:
+    if todo.done_at is not None or not todo.in_channel:
         if todo.message_id:
             _ignore_missing(discord.delete_message, todo.message_id, todo.channel_id)
             todo.channel_id = todo.message_id = None
@@ -763,8 +766,8 @@ def _remind_todo(discord: DiscordService, payload: dict) -> None:
     from core.services.setting import SettingsService
 
     todo = db.session.get(Todo, payload["todo_id"])
-    if todo is None or todo.done_at is not None:
-        logger.info(f"Todo {payload['todo_id']} is done or gone; no reminder")
+    if todo is None or todo.done_at is not None or not todo.in_channel:
+        logger.info(f"Todo {payload['todo_id']} is done, gone or out of the channel; no reminder")
         return
     role_id = SettingsService().get("DISCORD_ADMIN_ROLE_ID")
     mention, allowed = "", {"parse": []}
@@ -1025,6 +1028,7 @@ TASK_REGISTRY: dict[str, Callable[..., None]] = {
     SYNC_PROJECT_KIND_TASK: sync_project_kind,
     REMOVE_PROJECT_TAG_TASK: remove_project_tag,
     REMIND_PROJECT_TASK: remind_project,
+    REMIND_PROJECT_STEP_TASK: remind_project_step,
     SYNC_PROJECT_VALIDATION_TASK: sync_project_validation,
     ANNOUNCE_PROJECT_OBJECTION_TASK: announce_project_objection,
     ANNOUNCE_PROJECT_OUTCOME_TASK: announce_project_outcome,

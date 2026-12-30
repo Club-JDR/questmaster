@@ -1,6 +1,7 @@
 """What Discord shows of an admin project: its post's opening, its tags, the lines of its end,
-of its putting on hold and resuming, of its news, its requests for the admins' opinion (a message with the answers' buttons), an objection's reason,
-its reminders.
+of its putting on hold and resuming, of its news and of its tasks added or finished, its
+requests for the admins' opinion (a message with the answers' buttons), an objection's reason,
+its reminders, those of its tasks kept out of the admins' channel included.
 
 People are written as mentions from their ids alone. Only a reminder notifies: it allows the
 mentions of the people it calls, every other message none.
@@ -39,6 +40,8 @@ from config.constants import (
     PROJECT_LOG_REMINDED_VALIDATION,
     PROJECT_LOG_REOPENED,
     PROJECT_LOG_RESUMED,
+    PROJECT_LOG_TASK_ADDED,
+    PROJECT_LOG_TASK_DONE,
     PROJECT_LOG_VALIDATION_CLOSED,
     PROJECT_LOG_VALIDATION_CONCLUDED,
     PROJECT_NO_OPINION,
@@ -54,10 +57,12 @@ from core.models import (
     ProjectLog,
     ProjectValidation,
     ProjectValidationAnswer,
+    Todo,
 )
 from core.utils.decision_message import MAJORITY_WORDS, votes_words
 from core.utils.discord_components import action_button, button_row, clip
 from core.utils.timezone import to_utc
+from core.utils.todo_message import today, todo_url
 
 #: A post's id, alone or ending a Discord link (``…/channels/<guild>/<post>``).
 _POST_ID = re.compile(r"(?:^|/)(\d{17,21})/?$")
@@ -163,7 +168,7 @@ def opening_message(project: Project) -> dict:
 
 def status_line(entry: ProjectLog) -> dict | None:
     """The line the bot writes in a project's post when it ends, reopens, is put on hold or
-    resumed, when an admin shares a piece of news, or closes a request.
+    resumed, when an admin shares a piece of news, closes a request, adds or finishes a task.
 
     Args:
         entry: The log line of that change.
@@ -183,6 +188,15 @@ def status_line(entry: ProjectLog) -> dict | None:
         PROJECT_LOG_VALIDATION_CLOSED: f"🗳️ Demande d'avis close par {who}. Conclusion",
         PROJECT_LOG_VALIDATION_CONCLUDED: f"🗳️ Conclusion de la validation, par {who}",
     }
+    tasks = {
+        PROJECT_LOG_TASK_ADDED: f"📝 Tâche « {note} » ajoutée par {who}.",
+        PROJECT_LOG_TASK_DONE: f"✅ Tâche « {note} » terminée par {who}.",
+    }
+    if entry.action in tasks:
+        return {
+            "content": clip(tasks[entry.action], DISCORD_MESSAGE_MAX_LENGTH),
+            "allowed_mentions": _NO_MENTION,
+        }
     if entry.action not in lines:
         return None
     text = lines[entry.action] + (f" : {note}" if note else ".")
@@ -246,6 +260,29 @@ def reminder_message(
     Returns:
         The message (``content``, ``allowed_mentions`` of the people or the role called).
     """
+    link = f"[Ouvrir dans QuestMaster]({project_url(project)})"
+    return _called_message(_reminder_text(project, action, subject), link, called)
+
+
+def task_reminder_message(todo: Todo, called: tuple[list[str], str | None]) -> dict:
+    """A reminder of a project's task kept out of the admins' channel, in its project's post.
+
+    Args:
+        todo: The task, open and dated.
+        called: The Discord ids to call, and the admin role, called when there are none.
+
+    Returns:
+        The message (``content``, ``allowed_mentions`` of the people or the role called).
+    """
+    if todo.due_on < today():
+        text = f"⚠️ Tâche « {todo.title} » : date limite dépassée ({_day(todo.due_on)})."
+    else:
+        text = f"⏰ Tâche « {todo.title} » : date limite {_day(todo.due_on)}."
+    return _called_message(text, f"[Ouvrir dans QuestMaster]({todo_url(todo)})", called)
+
+
+def _called_message(text: str, link: str, called: tuple[list[str], str | None]) -> dict:
+    """A reminder's text after the mentions of whom it calls, its link under it."""
     ids, admin_role_id = called
     if ids:
         mentions, allowed = " ".join(f"<@{user_id}>" for user_id in ids), {"users": ids}
@@ -253,8 +290,7 @@ def reminder_message(
         mentions, allowed = f"<@&{admin_role_id}>", {"roles": [admin_role_id]}
     else:
         mentions, allowed = "", _NO_MENTION
-    link = f"[Ouvrir dans QuestMaster]({project_url(project)})"
-    content = f"{mentions} {_reminder_text(project, action, subject)}".strip() + f"\n{link}"
+    content = f"{mentions} {text}".strip() + f"\n{link}"
     return {"content": clip(content, DISCORD_MESSAGE_MAX_LENGTH), "allowed_mentions": allowed}
 
 

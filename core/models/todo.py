@@ -39,6 +39,8 @@ class Todo(db.Model, SerializableMixin):
         channel_id: Discord channel of its message.
         message_id: Discord id of its message (None: not posted, or removed).
         project_id: The admins' project it serves (None: none).
+        in_channel: Whether its message is in the admins' channel (a project's task may
+            stay out of it, recalled in its project's post).
         infractions: The infractions it led to, the oldest first.
     """
 
@@ -82,6 +84,7 @@ class Todo(db.Model, SerializableMixin):
     project_id = db.Column(
         db.Integer, db.ForeignKey("project.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    in_channel = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
 
     created_by = db.relationship("User", foreign_keys=[created_by_id])
     project = db.relationship("Project", back_populates="tasks")

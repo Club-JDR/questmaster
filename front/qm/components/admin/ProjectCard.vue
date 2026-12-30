@@ -21,6 +21,7 @@ import {
   isClosed,
   logAuthor,
   logText,
+  type NewProjectTask,
   parisToday,
   type Project,
   type ProjectAnswerChoice,
@@ -49,7 +50,7 @@ const emit = defineEmits<{
   resume: [];
   closeValidation: [validation: ProjectValidation];
   concludeValidation: [validation: ProjectValidation];
-  addTask: [title: string, dueOn: string | null, moveDeadline: boolean, sent: () => void];
+  addTask: [task: NewProjectTask, sent: () => void];
 }>();
 
 const closed = computed(() => isClosed(props.project));
@@ -212,7 +213,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", closeMenuOutsi
           :busy="busy"
           :today="today"
           :heading-id="`${titleId}-tasks`"
-          @add="(title, dueOn, move, sent) => emit('addTask', title, dueOn, move, sent)"
+          @add="(task, sent) => emit('addTask', task, sent)"
         />
         <ProjectValidationSection
           data-tour="project-validation"

@@ -474,6 +474,8 @@ class TodoUpdateSchema(Schema):
     due_on = fields.Date(allow_none=True, load_default=None)
     # A project's task due after its deadline: move the deadline rather than refuse the day.
     move_deadline = fields.Boolean(load_default=False)
+    # A project's task posted in the admins' channel, or kept out of it.
+    in_channel = fields.Boolean()
 
 
 class TodoSchema(TodoUpdateSchema):
@@ -482,6 +484,7 @@ class TodoSchema(TodoUpdateSchema):
     steps = fields.List(fields.String(), load_default=list)
     take = fields.Boolean(load_default=False)
     project_id = fields.Integer(allow_none=True, load_default=None)
+    in_channel = fields.Boolean(load_default=True)
 
 
 class TodoTemplateSchema(Schema):

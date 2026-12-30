@@ -13,7 +13,9 @@ after its end a task is deleted, but a project's: only monthly counts stay.
 
 A task made for an admins' project is one of its steps: finishing it, or its going past its
 day, writes it in the project's log, and the project's card places it on its timeline. Its day
-is never after the project's deadline: it is refused, unless the deadline moves to it.
+is never after the project's deadline: it is refused, unless the deadline moves to it. It is
+posted in the admins' channel only when the admin says so (``in_channel``); the others are
+recalled in the project's post, before and after their day only (never for a week idle).
 
 A request recognised by a template (``TodoTemplateService``) gets its subtasks, and maybe
 a button of its own (a link: creating the game system asked for, sanctioning the person…).
@@ -53,6 +55,7 @@ from config.constants import (
     TODO_LOG_FINISHED,
     TODO_LOG_GM_ROLE_GIVEN,
     TODO_LOG_MODERATION_POST,
+    TODO_LOG_POSTED,
     TODO_LOG_RELEASED,
     TODO_LOG_REMINDED,
     TODO_LOG_REOPENED,
@@ -65,6 +68,7 @@ from config.constants import (
     TODO_LOG_STEP_UNCHECKED,
     TODO_LOG_SYSTEM_CREATED,
     TODO_LOG_TAKEN,
+    TODO_LOG_UNPOSTED,
     TODO_MAX_PICTURES,
     TODO_MAX_STEPS,
     TODO_ORIGIN_REPORT_OTHER,
@@ -125,6 +129,7 @@ from core.services.discord_outbox import (
 )
 from core.services.media import MediaService
 from core.services.project import ProjectService, log_change
+from core.services.project_discord import REMIND_PROJECT_STEP_TASK
 from core.services.setting import SettingsService
 from core.services.system import SystemService
 from core.services.todo_template import TodoTemplateService, button_of
@@ -167,7 +172,8 @@ class TodoDraft:
 
     ``template_id`` is the template its subtasks were proposed from, if any; ``project_id``
     the admins' project it serves, whose deadline moves to the task's day when it is later and
-    ``move_deadline`` says so.
+    ``move_deadline`` says so. ``in_channel``: posted in the admins' channel, always for a task
+    of no project.
     """
 
     title: str | None
@@ -178,6 +184,7 @@ class TodoDraft:
     template_id: int | None = None
     project_id: int | None = None
     move_deadline: bool = False
+    in_channel: bool = True
 
 
 @dataclass(frozen=True)
@@ -520,7 +527,7 @@ class TodoService:
     # -- Writes ---------------------------------------------------------------
 
     def create(self, draft: TodoDraft, actor_id: str) -> Todo:
-        """Create a task and post it in the admins' channel.
+        """Create a task and post it in the admins' channel (a project's, if asked).
 
         Args:
             draft: The task as written; its empty subtasks are ignored.
@@ -547,6 +554,7 @@ class TodoService:
             button=self.templates.kept_button(draft.template_id, labels),
             created_by_id=actor_id,
             source=TODO_SOURCE_MESSAGE if draft.origin else TODO_SOURCE_MANUAL,
+            in_channel=draft.in_channel or draft.project_id is None,
             steps=[
                 TodoStep(label=_required(label, "steps", TODO_STEP_MAX_LENGTH)) for label in labels
             ],
@@ -897,15 +905,16 @@ class TodoService:
         return self._save(todo)
 
     def update(self, todo_id: int, actor_id: str, changes: dict) -> Todo:
-        """Change an open task's title or deadline.
+        """Change an open task's title or deadline, or whether a project's is in the channel.
 
         A project's task stays within its project's deadline, unless that deadline moves.
 
         Args:
             todo_id: The task.
             actor_id: The admin.
-            changes: Any of ``title`` and ``due_on`` (None removes the deadline), and
-                ``move_deadline``: move its project's deadline to a later day.
+            changes: Any of ``title`` and ``due_on`` (None removes the deadline),
+                ``move_deadline``: move its project's deadline to a later day, and
+                ``in_channel`` (ignored for a task of no project, always there).
 
         Returns:
             The task.
@@ -931,6 +940,10 @@ class TodoService:
                 _log(todo, actor_id, TODO_LOG_DUE_SET, due_on.isoformat())
             else:
                 _log(todo, actor_id, TODO_LOG_DUE_REMOVED)
+        in_channel = changes.get("in_channel", todo.in_channel) or todo.project_id is None
+        if in_channel != todo.in_channel:
+            todo.in_channel = in_channel
+            _log(todo, actor_id, TODO_LOG_POSTED if in_channel else TODO_LOG_UNPOSTED)
         return self._save(todo)
 
     def take(self, todo_id: int, actor_id: str, *, take_over: bool = False) -> Todo:
@@ -1021,6 +1034,7 @@ class TodoService:
         _log(todo, actor_id, TODO_LOG_FINISHED, str(left) if left else None)
         if todo.project is not None:
             log_change(todo.project, actor_id, PROJECT_LOG_TASK_DONE, todo.title)
+            ProjectService(outbox=self.outbox).announce(todo.project)
         return self._save(todo)
 
     def close_for_project(self, todo: Todo, actor_id: str) -> None:
@@ -1263,7 +1277,8 @@ class TodoService:
     def remind_due(self) -> int:
         """Queue the day's reminders (a second run the same day queues none).
 
-        A project's task past its day is also written in its project's log.
+        A project's task past its day is also written in its project's log; one kept out of
+        the admins' channel is recalled in the project's post, and never for being idle.
 
         Returns:
             Number of tasks recalled.
@@ -1273,14 +1288,15 @@ class TodoService:
             if todo.project is not None and todo.project.status == PROJECT_PAUSED:
                 continue
             reason = due_reminder(todo, day)
-            if reason is None:
+            if reason is None or (reason == TODO_REMINDER_IDLE and not todo.in_channel):
                 continue
             todo.reminded_at = now_utc()
             # Not a change: ``changed_at`` stays, so the next one still says how long it is.
             todo.logs.append(TodoLog(action=TODO_LOG_REMINDED, detail=reason))
             if reason == TODO_REMINDER_LATE and todo.project is not None:
                 log_change(todo.project, None, PROJECT_LOG_TASK_LATE, todo.title)
-            self.outbox.enqueue(REMIND_TODO_TASK, {"todo_id": todo.id})
+            where = REMIND_TODO_TASK if todo.in_channel else REMIND_PROJECT_STEP_TASK
+            self.outbox.enqueue(where, {"todo_id": todo.id})
             reminded += 1
         db.session.commit()
         return reminded
