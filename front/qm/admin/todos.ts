@@ -209,7 +209,7 @@ export function logAuthor(entry: TodoLogEntry): string {
  */
 export function orderError(error: unknown): string {
   if (!(error instanceof ApiError)) return "";
-  const title = String(error.details.title ?? "");
+  const title = typeof error.details.title === "string" ? error.details.title : "";
   const day = typeof error.details.due_on === "string" ? formatDate(error.details.due_on, "long") : "";
   switch (error.code) {
     case "TASK_BEFORE_BLOCKER":
