@@ -62,8 +62,12 @@ function stats(): Profile["stats"] {
     network: {
       gm_count: 1,
       player_count: 1,
-      gms: [{ ...person("2", "Yanis"), n: 2 }],
-      players: [{ ...person("3", "Camille"), n: 1 }],
+      gms: [{ ...person("2", "Yanis"), n: 2, games: ["brumes", "langoliers"] }],
+      players: [{ ...person("4", "Lou"), n: 1, games: ["brumes"] }],
+      games: [
+        { slug: "brumes", name: "Les Brumes d'Ys", type: "campaign", gm: { id: "2", name: "Yanis" }, date: "2026-12-14T19:00:00+00:00" },
+        { slug: "langoliers", name: "La Nuit des Langoliers", type: "oneshot", gm: { id: "2", name: "Yanis" }, date: "2026-06-30T18:00:00+00:00" },
+      ],
       links: [{ ...person("2", "Yanis"), gm: 2, mine: 0, mate: 0 }, { ...person("3", "Camille"), gm: 0, mine: 1, mate: 1 }],
     },
   } as Profile["stats"];
@@ -337,6 +341,23 @@ describe("ProfilePage", () => {
 
     expect(wrapper.find('a[href="/membres/2/"]').exists()).toBe(true);
     expect(wrapper.text()).toContain("MJ → joueur·euse de sa table");
+    wrapper.unmount();
+  });
+
+  it("unfolds the games behind a count, and folds them back", async () => {
+    const { wrapper } = await mountAt("/membres/3/?onglet=entourage");
+    const count = wrapper.get('button[aria-label="2 annonces avec Yanis"]');
+
+    expect(count.attributes("aria-expanded")).toBe("false");
+    await count.trigger("click");
+    const detail = wrapper.get(`#${count.attributes("aria-controls")}`);
+    expect(count.attributes("aria-expanded")).toBe("true");
+    expect(detail.findAll("a").map((a) => a.attributes("href"))).toEqual(["/annonces/brumes/", "/annonces/langoliers/"]);
+    expect(detail.text()).toContain("MJ : Yanis · Camille à sa table");
+    expect(detail.text()).toContain("14/12/2026");
+
+    await count.trigger("click");
+    expect(wrapper.find(`#${count.attributes("aria-controls")}`).exists()).toBe(false);
     wrapper.unmount();
   });
 

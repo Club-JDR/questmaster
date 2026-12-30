@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 from collections import Counter
+from datetime import datetime
 
 from dateutil.relativedelta import relativedelta
 
@@ -44,13 +45,24 @@ from core.utils.timezone import now_utc, to_local
 logger = logging.getLogger(__name__)
 
 #: Bumped when the shape of a member's memoised stats changes (v2: network ids and
-#: links, ``since``), so entries cached by the previous code are never served.
-STATS_CACHE_SHAPE = 2
+#: links, ``since``; v3: the network's shared games), so entries cached by the
+#: previous code are never served.
+STATS_CACHE_SHAPE = 3
 
 
 def _shaped(name: str) -> str:
     """The memoised function's cache name, with the shape of what it returns."""
     return f"{name}.v{STATS_CACHE_SHAPE}"
+
+
+def _last_date(game: Game) -> datetime:
+    """When a game was last played or is next played: its latest session, else its date."""
+    return max((s.start for s in game.sessions), default=game.date)
+
+
+def _last_played(game: Game) -> float:
+    """Sort key for :func:`_last_date` (a timestamp, so naive and aware dates compare)."""
+    return _last_date(game).timestamp()
 
 
 ROLE_GM = "MJ"
@@ -688,28 +700,48 @@ class StatsService:
         }
 
     def _network(self, user_id, gm_games, player_games) -> dict:
-        """Distinct GMs played with and distinct table-mates met."""
-        gm_counter: Counter = Counter()
+        """Distinct GMs played with and distinct table-mates met, with the games shared.
+
+        Each person lists the slugs of the games behind their count, latest first;
+        ``games`` describes each of those games once, for the profile's detail of a count.
+        """
+        gm_shared: dict[str, list] = {}
         gm_meta = {}
         for g in player_games:
             if g.gm and g.gm_id != FORMER_MEMBER_ID:
-                gm_counter[g.gm.id] += 1
+                gm_shared.setdefault(g.gm.id, []).append(g)
                 gm_meta[g.gm.id] = g.gm
 
-        mate_counter: Counter = Counter()
+        mate_shared: dict[str, list] = {}
         mate_meta = {}
         for g, _ in self._iter_with_role(gm_games, player_games):
             for p in g.players:
                 if p.id != user_id:
-                    mate_counter[p.id] += 1
+                    mate_shared.setdefault(p.id, []).append(g)
                     mate_meta[p.id] = p
 
+        shared = {g.id: g for games in (*gm_shared.values(), *mate_shared.values()) for g in games}
         return {
-            "gm_count": len(gm_counter),
-            "player_count": len(mate_counter),
-            "gms": self._people(gm_counter, gm_meta),
-            "players": self._people(mate_counter, mate_meta),
+            "gm_count": len(gm_shared),
+            "player_count": len(mate_shared),
+            "gms": self._people(gm_shared, gm_meta),
+            "players": self._people(mate_shared, mate_meta),
+            "games": [
+                self._shared_game(g)
+                for g in sorted(shared.values(), key=_last_played, reverse=True)
+            ],
             "links": self._links(user_id, gm_games, player_games),
+        }
+
+    @staticmethod
+    def _shared_game(game) -> dict:
+        """A game behind a network count: what the profile's detail of that count shows."""
+        return {
+            "slug": game.slug,
+            "name": game.name,
+            "type": game.type,
+            "gm": {"id": game.gm.id, "name": game.gm.name} if game.gm else None,
+            "date": _last_date(game).isoformat(),
         }
 
     @classmethod
@@ -759,15 +791,18 @@ class StatsService:
         }
 
     @staticmethod
-    def _people(counter, meta) -> list[dict]:
+    def _people(shared, meta) -> list[dict]:
+        """The people met, most games shared first, each with those games' slugs."""
+        ranked = sorted(shared, key=lambda uid: -len(shared[uid]))
         return [
             {
                 "id": uid,
                 "name": meta[uid].name,
                 "avatar": getattr(meta[uid], "avatar", DEFAULT_AVATAR),
-                "n": n,
+                "n": len(shared[uid]),
+                "games": [g.slug for g in sorted(shared[uid], key=_last_played, reverse=True)],
             }
-            for uid, n in counter.most_common()
+            for uid in ranked
         ]
 
     @staticmethod

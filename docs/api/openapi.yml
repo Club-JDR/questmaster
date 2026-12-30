@@ -2785,8 +2785,10 @@ components:
 
     NetworkPerson:
       type: object
-      description: Someone the caller played with, and in how many games
-      required: [id, name, avatar, "n"]
+      description: >-
+        Someone the caller played with, in how many games, and those games' slugs (latest
+        first), each described in the network's `games`
+      required: [id, name, avatar, "n", games]
       properties:
         id:
           type: string
@@ -2796,11 +2798,48 @@ components:
           type: string
         "n":
           type: integer
+        games:
+          type: array
+          items:
+            type: string
       example:
         id: "234567890123456789"
         name: Jadow
         avatar: "https://cdn.discordapp.com/avatars/1/abc.png"
-        "n": 4
+        "n": 2
+        games: [la-nuit-des-masques-notsag, les-brumes-d-ys-jadow]
+
+    NetworkGame:
+      type: object
+      description: >-
+        A game behind a network count, once: `gm` is its GM (null if gone), `date` its
+        latest session's start, else the game's date
+      required: [slug, name, type, gm, date]
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          enum: [oneshot, campaign]
+        gm:
+          type: [object, "null"]
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+        date:
+          type: string
+          format: date-time
+      example:
+        slug: la-nuit-des-masques-notsag
+        name: La Nuit des Masques
+        type: oneshot
+        gm: {id: "123456789012345678", name: notsag}
+        date: "2026-12-14T20:00:00+00:00"
 
     NetworkLink:
       type: object
@@ -2925,7 +2964,7 @@ components:
               $ref: "#/components/schemas/StatsRankedByBasis"
         network:
           type: object
-          required: [gm_count, player_count, gms, players, links]
+          required: [gm_count, player_count, gms, players, games, links]
           properties:
             gm_count:
               type: integer
@@ -2939,6 +2978,10 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/NetworkPerson"
+            games:
+              type: array
+              items:
+                $ref: "#/components/schemas/NetworkGame"
             links:
               type: array
               items:
@@ -3050,7 +3093,7 @@ components:
               sessions: [{name: L'Appel de Cthulhu, "n": 1}]
               parties: [{name: L'Appel de Cthulhu, "n": 1}]
             gm: {sessions: [], parties: []}
-          network: {gm_count: 1, player_count: 0, gms: [], players: [], links: []}
+          network: {gm_count: 1, player_count: 0, gms: [], players: [], games: [], links: []}
           since: "2026-01-04T19:00:00+00:00"
 
     PublicUser:
@@ -6387,7 +6430,7 @@ components:
           top_systems:
             player: {sessions: [], parties: []}
             gm: {sessions: [], parties: []}
-          network: {gm_count: 0, player_count: 0, gms: [], players: [], links: []}
+          network: {gm_count: 0, player_count: 0, gms: [], players: [], games: [], links: []}
         together: {games: 1, sessions: 3, shared_games: [], given: []}
         can_moderate: false
 
