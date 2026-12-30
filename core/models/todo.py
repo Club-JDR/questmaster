@@ -6,6 +6,9 @@ from config.constants import TODO_SOURCE_MANUAL
 from core.extensions import db
 from core.models.base import SerializableMixin
 
+#: The key a task's subtasks, log, dependencies and leftovers point to.
+_TODO_ID = "todo.id"
+
 
 def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
@@ -16,12 +19,12 @@ def _utcnow() -> datetime:
 todo_dependency = db.Table(
     "todo_dependency",
     db.Column(
-        "todo_id", db.Integer, db.ForeignKey("todo.id", ondelete="CASCADE"), primary_key=True
+        "todo_id", db.Integer, db.ForeignKey(_TODO_ID, ondelete="CASCADE"), primary_key=True
     ),
     db.Column(
         "blocker_id",
         db.Integer,
-        db.ForeignKey("todo.id", ondelete="CASCADE"),
+        db.ForeignKey(_TODO_ID, ondelete="CASCADE"),
         primary_key=True,
         index=True,
     ),
@@ -165,7 +168,7 @@ class TodoStep(db.Model, SerializableMixin):
 
     id = db.Column(db.Integer, primary_key=True)
     todo_id = db.Column(
-        db.Integer, db.ForeignKey("todo.id", ondelete="CASCADE"), nullable=False, index=True
+        db.Integer, db.ForeignKey(_TODO_ID, ondelete="CASCADE"), nullable=False, index=True
     )
     label = db.Column(db.String(), nullable=False)
     done = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
@@ -195,7 +198,7 @@ class TodoPicture(db.Model, SerializableMixin):
 
     id = db.Column(db.Integer, primary_key=True)
     todo_id = db.Column(
-        db.Integer, db.ForeignKey("todo.id", ondelete="CASCADE"), nullable=False, index=True
+        db.Integer, db.ForeignKey(_TODO_ID, ondelete="CASCADE"), nullable=False, index=True
     )
     name = db.Column(db.String(), nullable=False)
     url = db.Column(db.String(), nullable=False)
@@ -226,7 +229,7 @@ class TodoLog(db.Model, SerializableMixin):
 
     id = db.Column(db.Integer, primary_key=True)
     todo_id = db.Column(
-        db.Integer, db.ForeignKey("todo.id", ondelete="CASCADE"), nullable=False, index=True
+        db.Integer, db.ForeignKey(_TODO_ID, ondelete="CASCADE"), nullable=False, index=True
     )
     user_id = db.Column(db.String(), db.ForeignKey("user.id", ondelete="SET NULL"), nullable=True)
     action = db.Column(db.String(20), nullable=False)
