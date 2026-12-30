@@ -60,6 +60,26 @@ def test_health_reports_unhealthy_on_cache_failure(api_client):
     assert data["cache"] == "error"
 
 
+def test_liveness_answers_without_auth(api_client):
+    response = api_client.get("/api/v1/health/live/")
+
+    assert response.status_code == 200
+    assert response.get_json() == {"status": "ok"}
+
+
+def test_liveness_stays_ok_when_the_database_and_cache_are_down(api_client):
+    """A restart would not help a down DB or Redis: liveness never probes them."""
+    with (
+        patch.object(db.session, "execute", side_effect=Exception("down")) as execute,
+        patch.object(cache, "get", side_effect=Exception("down")) as get,
+    ):
+        response = api_client.get("/api/v1/health/live/")
+
+    assert response.status_code == 200
+    execute.assert_not_called()
+    get.assert_not_called()
+
+
 def _beat(age):
     """Store a heartbeat ``age`` old."""
     cache.set(HEARTBEAT_KEY, (now_utc() - age).isoformat())

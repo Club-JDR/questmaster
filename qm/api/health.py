@@ -99,6 +99,19 @@ def health():
     )
 
 
+@health_bp.route("/health/live/", methods=["GET"])
+def liveness():
+    """Tell whether this process still answers, touching neither the database nor Redis.
+
+    For the container's own healthcheck: a restart only helps a hung worker, never a
+    database or a cache that is down, so neither is probed here (``/health/`` does).
+
+    Returns:
+        JSON ``{"status": "ok"}``, always HTTP 200 when a worker answers.
+    """
+    return jsonify({"status": "ok"}), 200
+
+
 @health_bp.route("/health/scheduler/", methods=["GET"])
 def scheduler_health():
     """Tell whether the background scheduler still runs, from its last heartbeat.

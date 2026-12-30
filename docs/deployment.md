@@ -67,6 +67,8 @@ The scheduler writes a heartbeat in Redis at each outbox drain (every 5 s).
 `/api/v1/health/scheduler/` answers 503 once it is 2 minutes old: point an external uptime check
 at it. `/api/v1/health/` reports it too (`scheduler`) but stays 200, because `front` waits for that
 check and must not wait for the scheduler.
+`/api/v1/health/live/` touches neither the database nor Redis: it only says a worker answers,
+for a healthcheck that restarts a hung `back` without restarting it for a down dependency.
 
 Only `front` and `site` are published, on the loopback: reached directly, they would bypass
 TLS and accept any `X-Forwarded-For` (the rate limits read it), and Docker's published ports go
