@@ -1,5 +1,29 @@
 # Changelog
 
+## [2.2.0](https://github.com/Club-JDR/questmaster/compare/v2.1.0...v2.2.0) (2026-12-30)
+
+
+### Features
+
+* **health:** GET /api/v1/health/live/ says a worker answers without touching the database or Redis, for a healthcheck that restarts a hung back only ([9d6aed8](https://github.com/Club-JDR/questmaster/commit/9d6aed8188c3b51cb580e0adde2bc1bb44ea8ae2))
+* **profile:** a count of the Entourage's lists unfolds the games shared with that member (network.games and each person's game slugs, stats cache v3), each with its type, date and who held which role, on every profile; its guide ([1edc018](https://github.com/Club-JDR/questmaster/commit/1edc0180d460b7dfafb9b4b747bc707aeef66cc1))
+* **projects:** a project's task may wait on others of its project (« Après… » on the card's form and the task's pencil, several blockers, no cycle; todo_dependency, migration c6e8a0b2d4f1): neither posted in #admin-todo nor recalled while one is open, posted once the last is done (logged), never due before a dated one; finishing it early asks first; the timeline places it dashed right after its last blocker; guides ([4ccbb26](https://github.com/Club-JDR/questmaster/commit/4ccbb2668bb480ffb448f527c44004aa484ba669))
+* **scheduler:** each outbox drain, failed or not, touches /tmp/scheduler-alive, so a healthcheck can tell a hung scheduler from a down database or Redis ([9dc1a8b](https://github.com/Club-JDR/questmaster/commit/9dc1a8b3afca28f400ca1bd379d2f9f693e9da2e))
+* **stats:** the ratios' basis (?basis=sessions) and the leaderboard's scope (?scope=events) live in the URL, their switches links: shared as they are, the back button goes back to the other one ([83a7519](https://github.com/Club-JDR/questmaster/commit/83a751944a1a1eac9c3c136e197931f0ee7b716e))
+
+
+### Bug Fixes
+
+* **ci:** the template-to-article E2E journey gets the slow timeout, the timeline's latest anchor day taken without a bare sort (Sonar S2871) ([3e7ada5](https://github.com/Club-JDR/questmaster/commit/3e7ada5db2911260bb8e21706e3e94e6dbb6a95e))
+* **deps:** update all non-major dependencies ([0ca482f](https://github.com/Club-JDR/questmaster/commit/0ca482f365debece3aeca64e72f8aadd3491f477))
+* **projects:** a project's task is posted in #admin-todo only when « Poster dans #admin-todo » is ticked (Todo.in_channel, migration b3d5f7a9c2e4, the existing tasks kept there), posted or taken out with the task's pencil (logged); out of the channel it says so on its card, is recalled in the project's post for its day only and never for being idle; its creation and its end written in the project's post; guides and tour ([9da993f](https://github.com/Club-JDR/questmaster/commit/9da993f34acd144f4047b9f769f12e19ec92c818))
+* **projects:** the timeline's latest anchor day sorted with localeCompare (Sonar S2871), not a reduce without initial value (S6959) ([33335c4](https://github.com/Club-JDR/questmaster/commit/33335c4b9b2226349be6d128aa94e376306d105a))
+* **security:** an admin's picture is downloaded from the IP its host was checked against, never resolved again (TLS still checks the host's name), so a DNS rebinding can't reach a private address (AUDIT [#52](https://github.com/Club-JDR/questmaster/issues/52)) ([8899866](https://github.com/Club-JDR/questmaster/commit/8899866512f2330c77f6de95fcdeb91f225aac3c))
+* **stats:** the club stats no longer show the members' age brackets, genders and experience (left out of GET /stats/ too); the answers are still collected ([4007565](https://github.com/Club-JDR/questmaster/commit/4007565f42e516c7acd4f9caba1cf8f56edb2db9))
+* **todo:** « Sous-tâche » at a task's foot adds a subtask without unfolding it (Escape closes the field), its tour step and guide ([def49ae](https://github.com/Club-JDR/questmaster/commit/def49ae5b5848162ceb94637cd138d8ee206a8bd))
+* **todo:** a subtask is reworded in place (its pencil, Enter saves, Escape cancels; PATCH /todos/&lt;id&gt;/steps/&lt;step_id&gt;/ takes done or label, the rewording not logged), its pencil and its cross shown without unfolding the task, its guide ([80cb438](https://github.com/Club-JDR/questmaster/commit/80cb438b6eadc3654cf173d6e7bb656707ccdd64))
+* **todo:** the bot puts 🗒️ on a member's message as soon as it becomes a task (👀 still once someone takes it), its guides ([c886ef0](https://github.com/Club-JDR/questmaster/commit/c886ef099e642f9e2bdbf2c4026370f5e9debeb0))
+
 ## [2.1.0](https://github.com/Club-JDR/questmaster/compare/v2.0.2...v2.1.0) (2026-12-29)
 
 
