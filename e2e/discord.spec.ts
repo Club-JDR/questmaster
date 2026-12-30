@@ -1088,6 +1088,7 @@ test.describe("the admins' todo", () => {
   });
 
   test("an article made from a template is announced once it is online, and only once", async ({ page }) => {
+    test.slow(); // three `flask` commands, two accessibility checks
     const { discordChannels } = seed();
     const name = "E2E Admin Convention";
     const announced = (state: DiscordState) =>
