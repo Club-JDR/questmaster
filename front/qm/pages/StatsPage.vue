@@ -48,20 +48,6 @@ const periodLinks = PERIODS.map((p) => ({ ...p, to: { query: { period: p.key } }
 const topType = ref<(typeof TOP_TYPES)[number]["key"]>("all");
 
 const overview = computed(() => stats.data.value?.overview ?? null);
-/** What the members say of themselves, the blocks without an answer left out. */
-const answers = computed(() => {
-  const o = overview.value;
-  if (!o) return [];
-  const ages = o.ages.map(({ bracket, label, n }) => ({
-    label: bracket === "18+" ? `${label} (sans précision)` : label,
-    n,
-  }));
-  return [
-    { id: "ages", title: "Tranches d'âge", icon: "ph-cake", rows: ages },
-    { id: "genders", title: "Genre", icon: "ph-user", rows: o.genders },
-    { id: "experiences", title: "Expérience en JDR", icon: "ph-star", rows: o.experiences },
-  ].filter((block) => block.rows.length);
-});
 const caption = computed(() => {
   const data = stats.data.value;
   return data ? `${RYTHME_CAPTIONS[data.period.bucket]}, ${data.period.description}` : "";
@@ -269,32 +255,6 @@ const gameLists = computed(() => {
         </div>
       </div>
     </section>
-
-    <div v-if="answers.length" class="mb-6">
-      <div class="flex flex-wrap gap-4">
-        <section
-          v-for="block in answers"
-          :key="block.id"
-          class="card bg-base-100 flex-1 basis-72"
-          :aria-labelledby="`${block.id}-title`"
-        >
-          <div class="card-body items-center">
-            <h2 :id="`${block.id}-title`" class="card-title text-base">
-              <i class="ph" :class="block.icon" aria-hidden="true"></i> {{ block.title }}
-            </h2>
-            <ul class="flex flex-wrap justify-center gap-x-6 gap-y-2">
-              <li v-for="row in block.rows" :key="row.label" class="text-center">
-                <p class="text-2xl font-black text-primary">{{ row.n }}</p>
-                <p class="text-xs text-base-content/70">{{ row.label }}</p>
-              </li>
-            </ul>
-          </div>
-        </section>
-      </div>
-      <p class="text-xs text-base-content/70 text-center mt-2">
-        Membres actuels qui l'ont indiqué ; une réponse donnée par moins de 5 membres n'est pas affichée.
-      </p>
-    </div>
 
     <h2 class="font-bold text-lg mb-4 text-center">
       Sessions {{ stats.data.value.period.description }}

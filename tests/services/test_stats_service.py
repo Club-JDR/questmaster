@@ -466,9 +466,6 @@ class TestGlobalStats:
             "rythme",
             "restriction",
             "breakdown",
-            "ages",
-            "genders",
-            "experiences",
         }
         assert data["period"]["key"] == "year"
         assert len(data["rythme"]["labels"]) == 12
