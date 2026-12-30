@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The club statistics (`/stats/`, public) for a period (`?period=month|year|all`):
- * catalogue tiles, repartition donuts, activity, age ratings, top 10s, then
+ * The club statistics (`/stats/`, public) for a period (`?period=month|year|all`),
+ * the ratios per game or per session (`?basis=sessions`): catalogue tiles, repartition donuts, activity, age ratings, top 10s, then
  * the sessions breakdown (per-game lists for a month only).
  */
 import { computed, ref, watch } from "vue";
@@ -43,8 +43,17 @@ const stats = useResource(() => apiGet("/stats/", {}, { period: period.value }),
 });
 watch(period, () => void stats.load(), { immediate: true });
 
-const basis = ref<Basis>("parties");
-const periodLinks = PERIODS.map((p) => ({ ...p, to: { query: { period: p.key } } }));
+const basis = computed<Basis>(() => (route.query.basis === "sessions" ? "sessions" : "parties"));
+// Each switch keeps the other's choice; the default basis stays out of the URL.
+const periodLinks = computed(() =>
+  PERIODS.map((p) => ({ ...p, to: { query: { ...route.query, period: p.key } } })),
+);
+const basisLinks = computed(() =>
+  BASES.map((b) => ({
+    ...b,
+    to: { query: { ...route.query, basis: b.key === "parties" ? undefined : b.key } },
+  })),
+);
 const topType = ref<(typeof TOP_TYPES)[number]["key"]>("all");
 
 const overview = computed(() => stats.data.value?.overview ?? null);
@@ -155,7 +164,7 @@ const gameLists = computed(() => {
     <div v-else class="mb-6"></div>
 
     <div class="flex justify-center mb-4">
-      <ViewSwitch v-model="basis" label="Base de calcul des ratios" :items="BASES" />
+      <ViewSwitch :model-value="basis" label="Base de calcul des ratios" :items="basisLinks" />
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">

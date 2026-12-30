@@ -62,12 +62,24 @@ describe("LeaderboardPage", () => {
     expect(tables).toHaveLength(4);
     expect(tables[0]!.text()).toContain("Alice");
     expect(tables[0]!.findAll("tbody tr")).toHaveLength(10);
-    expect(wrapper.get("fieldset label:has(input:checked)").text()).toBe("Global");
+    expect(wrapper.get('[aria-current="page"]').text()).toBe("Global");
+  });
+
+  it("puts the scope in the URL and follows the back button", async () => {
+    const { wrapper, router } = await mountAt("/badges/classement/");
+    await wrapper.findAll('nav[aria-label="Portée du classement"] a')[1]!.trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({ scope: "events" });
+    expect(wrapper.find("select").exists()).toBe(true);
+
+    router.back();
+    await flushPromises();
+    expect(wrapper.get('[aria-current="page"]').text()).toBe("Global");
   });
 
   it("opens on the event of ?event= and labels finished events", async () => {
     const { wrapper } = await mountAt("/badges/classement/?event=7");
-    expect(wrapper.get("fieldset label:has(input:checked)").text()).toBe("Événements");
+    expect(wrapper.get('[aria-current="page"]').text()).toBe("Événements");
     expect(wrapper.get("h2.text-lg").text()).toContain("Halloween");
     expect(wrapper.get("option[value='7']").text()).toBe("🎃 Halloween (terminé)");
     expect(apiGet).toHaveBeenCalledWith("/special-events/{id}/leaderboard/", { id: 7 });
@@ -75,7 +87,8 @@ describe("LeaderboardPage", () => {
 
   it("puts the picked event in the URL", async () => {
     const { wrapper, router } = await mountAt("/badges/classement/");
-    await wrapper.get("fieldset input[value='events']").setValue();
+    await wrapper.findAll('nav[aria-label="Portée du classement"] a')[1]!.trigger("click");
+    await flushPromises();
     await wrapper.get("select").setValue("7");
     await wrapper.get("form").trigger("submit");
     await flushPromises();

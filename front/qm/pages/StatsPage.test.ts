@@ -89,7 +89,9 @@ describe("StatsPage", () => {
   it("shows all-time stats by default, without per-game lists", async () => {
     const { wrapper } = await mountAt("/stats/");
     expect(apiGet).toHaveBeenCalledWith("/stats/", {}, { period: "all" });
-    expect(wrapper.get('[aria-current="page"]').text()).toBe("Depuis le début");
+    expect(wrapper.get('nav[aria-label="Période des statistiques"] [aria-current="page"]').text()).toBe(
+      "Depuis le début",
+    );
     expect(wrapper.text()).toContain("~42 h");
     expect(wrapper.text()).toContain("Sessions depuis le début");
     expect(wrapper.text()).not.toContain("Liste des campagnes");
@@ -106,7 +108,9 @@ describe("StatsPage", () => {
 
   it("lists a month's games per system, most sessions first", async () => {
     const { wrapper } = await mountAt("/stats/?period=month");
-    expect(wrapper.get('[aria-current="page"]').text()).toBe("Mois");
+    expect(wrapper.get('nav[aria-label="Période des statistiques"] [aria-current="page"]').text()).toBe(
+      "Mois",
+    );
     expect(wrapper.text()).toContain("toutes périodes confondues");
     const campaigns = wrapper.findAll("section").find((s) => s.text().includes("Liste des campagnes"))!;
     const rows = campaigns.findAll("tbody tr").map((row) => row.text());
@@ -114,14 +118,25 @@ describe("StatsPage", () => {
     expect(campaigns.text()).toContain("(2 campagnes)");
   });
 
-  it("switches the ratios between games and sessions", async () => {
-    const { wrapper } = await mountAt("/stats/");
+  it("switches the ratios between games and sessions through the URL", async () => {
+    const { wrapper, router } = await mountAt("/stats/?period=year");
     const donut = () => wrapper.get('[role="img"][aria-label^="OS"]').attributes("aria-label");
+    const ratios = () => wrapper.get('nav[aria-label="Base de calcul des ratios"]');
     expect(donut()).toBe("OS 75%, Campagne 25%");
+    expect(ratios().get('[aria-current="page"]').text()).toBe("Par annonce");
 
-    await wrapper.get("fieldset input[value='sessions']").setValue();
+    await ratios().findAll("a")[1]!.trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({ period: "year", basis: "sessions" });
     expect(donut()).toBe("OS 60%, Campagne 40%");
-    expect(wrapper.get("fieldset label:has(input:checked)").text()).toBe("Par session");
+    expect(ratios().get('[aria-current="page"]').text()).toBe("Par session");
+    expect(apiGet).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the ratios' basis when the period changes", async () => {
+    const { wrapper } = await mountAt("/stats/?basis=sessions");
+    const month = wrapper.get('nav[aria-label="Période des statistiques"] a');
+    expect(month.attributes("href")).toBe("/stats/?basis=sessions&period=month");
   });
 
   it("filters the top 10 by game type", async () => {
