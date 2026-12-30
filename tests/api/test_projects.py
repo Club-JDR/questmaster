@@ -325,6 +325,8 @@ def test_a_task_made_for_a_project(api, project):
         {
             "id": todo["id"],
             "title": "Demander le devis",
+            "after": [],
+            "blocked": False,
             "status": "unassigned",
             "due_on": None,
             "assignee": None,
@@ -346,6 +348,27 @@ def test_a_project_task_kept_out_of_the_channel(api, project):
     assert api("POST", "todos/", expected=201, json={"title": "x", "in_channel": False})[
         "in_channel"
     ]
+
+
+def test_a_project_task_waiting_on_others(api, project):
+    devis = api(
+        "POST", "todos/", expected=201, json={"title": "Devis", "project_id": project["id"]}
+    )
+    body = {"title": "Affiche", "project_id": project["id"], "after": [devis["id"]]}
+    affiche = api("POST", "todos/", expected=201, json=body)
+    assert affiche["after"] == [{"id": devis["id"], "title": "Devis", "done": False}]
+    assert (affiche["blocked"], affiche["project_id"]) == (True, project["id"])
+
+    card = api("GET", f"projects/{project['id']}/")
+    shown = {task["id"]: (task["after"], task["blocked"]) for task in card["tasks"]}
+    assert shown[affiche["id"]] == ([devis["id"]], True)
+    refused = api("POST", f"todos/{affiche['id']}/finish/", expected=409)
+    assert (refused["code"], refused["details"]["titles"]) == ("TODO_BLOCKED", ["Devis"])
+    circle = api("PATCH", f"todos/{devis['id']}/", expected=400, json={"after": [affiche["id"]]})
+    assert circle["code"] == "TODO_DEPENDENCY_CYCLE"
+
+    freed = api("PATCH", f"todos/{affiche['id']}/", json={"after": []})
+    assert (freed["after"], freed["blocked"]) == ([], False)
 
 
 def test_the_statistics_of_a_year(api, project):

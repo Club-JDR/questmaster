@@ -84,6 +84,7 @@ from core.services.project_discord import (
     sync_project_validation,
 )
 from core.services.rules_discord import SYNC_RULES_TASK, sync_rules
+from core.services.todo_dependency import is_blocked
 from core.utils.decision_message import decision_message, edit_message, result_message
 from core.utils.discord_components import build_resume_button_rows
 from core.utils.game_embeds import (
@@ -737,13 +738,13 @@ def _post_todo(discord: DiscordService, todo: Todo, **reminder) -> None:
 
 
 def _sync_todo_message(discord: DiscordService, payload: dict) -> None:
-    """Bring an admin task's message up to date: posted, edited, or removed once done or
-    taken out of the channel."""
+    """Bring an admin task's message up to date: posted, edited, or removed once done, taken
+    out of the channel or waiting on an open task."""
     todo = db.session.get(Todo, payload["todo_id"])
     if todo is None:
         logger.info(f"Todo {payload['todo_id']} no longer exists; nothing to do")
         return
-    if todo.done_at is not None or not todo.in_channel:
+    if todo.done_at is not None or not todo.in_channel or is_blocked(todo):
         if todo.message_id:
             _ignore_missing(discord.delete_message, todo.message_id, todo.channel_id)
             todo.channel_id = todo.message_id = None
@@ -767,8 +768,8 @@ def _remind_todo(discord: DiscordService, payload: dict) -> None:
     from core.services.setting import SettingsService
 
     todo = db.session.get(Todo, payload["todo_id"])
-    if todo is None or todo.done_at is not None or not todo.in_channel:
-        logger.info(f"Todo {payload['todo_id']} is done, gone or out of the channel; no reminder")
+    if todo is None or todo.done_at is not None or not todo.in_channel or is_blocked(todo):
+        logger.info(f"Todo {payload['todo_id']} is done, gone, out of the channel or waiting")
         return
     role_id = SettingsService().get("DISCORD_ADMIN_ROLE_ID")
     mention, allowed = "", {"parse": []}

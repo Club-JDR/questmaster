@@ -102,6 +102,8 @@ const FIGURES = {
 const task = (id: number, values: Partial<ProjectTask> = {}): ProjectTask => ({
   id,
   title: `Tâche ${id}`,
+  after: [],
+  blocked: false,
   status: "unassigned",
   due_on: null,
   assignee: null,
@@ -645,6 +647,44 @@ describe("the admins' projects", () => {
     expect(card.findAll("button").some((each) => each.text() === "Écrire la conclusion…")).toBe(false);
   });
 
+  it("places an undated task waiting on others right after the last of them", () => {
+    const tasks = [
+      task(1, { title: "Devis", due_on: "2027-01-05" }),
+      task(2, { title: "Salle", due_on: "2027-01-08" }),
+      task(3, { title: "Affiche", after: [1, 2], blocked: true }),
+      task(4, { title: "Tirage", after: [3], blocked: true }),
+      task(5, { title: "Libre", after: [6], blocked: true }),
+      task(6, { title: "Sans date" }),
+    ];
+    const points = timeline({ ...PROJECT, tasks }, "2026-12-28").filter((point) => point.key.startsWith("task-"));
+    expect(points.map((point) => [point.day, point.kind, point.title, point.note])).toEqual([
+      ["2027-01-05", "todo", "Devis", undefined],
+      ["2027-01-08", "todo", "Salle", undefined],
+      ["2027-01-08", "after", "Affiche", "après « Devis » et « Salle »"],
+      ["2027-01-08", "after", "Tirage", "après « Affiche »"],
+    ]);
+  });
+
+  it("makes a new task wait on others, and says what each one waits on", async () => {
+    const tasks = [task(1, { title: "Devis" }), task(2, { title: "Affiche", after: [1], blocked: true })];
+    serve([{ ...PROJECT, tasks }]);
+    const wrapper = await mountPage();
+    const card = wrapper.get('[data-project="4"]');
+    expect(card.get("[data-task-waiting]").text()).toBe("après « Devis »");
+
+    await click(card, "Nouvelle tâche liée");
+    const field = card.get('input[placeholder^="Nouvelle tâche"]');
+    await field.setValue("Tirage");
+    const boxes = card.findAll("[data-task-after] input");
+    expect(boxes.map((box) => box.element.parentElement!.textContent!.trim())).toEqual(["Devis", "Affiche"]);
+    await boxes[1]!.setValue(true);
+    await card.get('input[type="checkbox"]').setValue(true);
+    (field.element as HTMLInputElement).form!.dispatchEvent(new Event("submit"));
+    await flushPromises();
+    expect(apiSend.mock.calls.at(-1)![3]).toMatchObject({ after: [2], in_channel: true });
+    expect(wrapper.text()).toContain("postée dans #admin-todo une fois les tâches attendues faites.");
+  });
+
   it("creates a task linked to the project, and lists those there are", async () => {
     serve([{ ...PROJECT, tasks: [task(3, { title: "Salon", status: "taken", assignee: ADA })] }]);
     const wrapper = await mountPage();
@@ -666,6 +706,7 @@ describe("the admins' projects", () => {
       project_id: 4,
       move_deadline: false,
       in_channel: false,
+      after: [],
     });
     expect(wrapper.text()).toContain("Tâche « Demander le devis » créée dans la todo, rappelée dans le post du projet.");
     expect((field.element as HTMLInputElement).value).toBe("");

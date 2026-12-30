@@ -9,6 +9,7 @@ import { formatDate, toParisInput } from "@shared/format";
 import type { SearchSchema } from "@shared/search/query";
 
 import { actionError } from "../gameDetails";
+import { orderError, titlesText } from "./todos";
 
 export type Project = Schemas["Project"];
 export type ProjectKind = Schemas["ProjectKind"];
@@ -20,12 +21,16 @@ export type ProjectStats = Schemas["ProjectStats"];
 export type ProjectFigures = Schemas["ProjectFigures"];
 export type ProjectAnswerChoice = ProjectValidation["answers"][number]["choice"];
 export type ProjectRequestKind = ProjectValidation["kind"];
-/** A task written on a project's card: posted in #admin-todo only when `inChannel`. */
+/**
+ * A task written on a project's card: posted in #admin-todo only when
+ * `inChannel`, once the tasks it waits on (`after`) are done.
+ */
 export interface NewProjectTask {
   title: string;
   dueOn: string | null;
   moveDeadline: boolean;
   inChannel: boolean;
+  after: number[];
 }
 export type ProjectOutcome = NonNullable<ProjectValidation["outcome"]>;
 export type ProjectStatus = Project["status"];
@@ -209,7 +214,7 @@ export function logText({ action, detail }: ProjectLogEntry, people: Map<string,
 
 /** A refused write, in French. */
 export function projectError(error: unknown): string {
-  const words = deadlineError(error);
+  const words = deadlineError(error) || orderError(error);
   if (words) return words;
   return actionError(error, "Impossible d'enregistrer ce changement. Réessayez.", {
     PROJECT_CLOSED: "Ce projet vient d'être terminé ou abandonné.",
@@ -335,23 +340,75 @@ export function openTasks(project: Project, today: string): ProjectTask[] {
     });
 }
 
+/**
+ * The tasks of its project a task still waits on.
+ *
+ * @param project - The project.
+ * @param task - One of its tasks.
+ * @returns Those of its blockers still open, the oldest first.
+ */
+export const waitingOn = (project: Project, task: ProjectTask): ProjectTask[] =>
+  project.tasks.filter((other) => task.after.includes(other.id) && !other.done_at);
+
 /** A point of a project's timeline: a task, today, or its deadline. */
 export interface TimelinePoint {
   key: string;
   /** Its day, `YYYY-MM-DD`. */
   day: string;
-  kind: "done" | "late" | "todo" | "today" | "deadline";
+  /** `after`: an undated task placed right after the last task it waits on. */
+  kind: "done" | "late" | "todo" | "after" | "today" | "deadline";
   title: string;
   /** Who has the task (who did it, once done). */
   who: ProjectTask["assignee"];
+  /** What an `after` point waits on: « après « Devis » ». */
+  note?: string;
+  /** How many tasks it comes after on its day (0 for the others). */
+  depth?: number;
 }
 
-const POINT_ORDER: Record<TimelinePoint["kind"], number> = { done: 0, late: 0, today: 1, todo: 2, deadline: 3 };
+const POINT_ORDER: Record<TimelinePoint["kind"], number> = {
+  done: 0,
+  late: 0,
+  today: 1,
+  todo: 2,
+  after: 2,
+  deadline: 3,
+};
+
+/**
+ * The undated open tasks still waiting, each placed on the day of the last of
+ * its blockers on the timeline (a placed one may place others in turn).
+ *
+ * @param project - The project.
+ * @param days - The days of the tasks already placed, by id.
+ * @returns Their points.
+ */
+function waitingPoints(project: Project, days: Map<number, string>): TimelinePoint[] {
+  const points: TimelinePoint[] = [];
+  const depths = new Map<number, number>();
+  let left = project.tasks.filter((task) => !task.done_at && !task.due_on && task.blocked);
+  for (let placed = true; placed && left.length; ) {
+    placed = false;
+    for (const task of left) {
+      const anchors = task.after.filter((id) => days.has(id));
+      if (!anchors.length || task.after.some((id) => left.some((other) => other.id === id))) continue;
+      const day = anchors.map((id) => days.get(id)!).sort().at(-1)!;
+      const depth = Math.max(...anchors.map((id) => depths.get(id) ?? 0)) + 1;
+      const note = `après ${titlesText(waitingOn(project, task).map((other) => other.title))}`;
+      points.push({ key: `task-${task.id}`, day, kind: "after", title: task.title, who: task.assignee, note, depth });
+      days.set(task.id, day);
+      depths.set(task.id, depth);
+      placed = true;
+    }
+    left = left.filter((task) => !days.has(task.id));
+  }
+  return points;
+}
 
 /**
  * A project's timeline: its dated tasks on their day, those without one on the
- * day they were finished (once they are), today while it is open, and its
- * deadline last on its day.
+ * day they were finished (once they are), or right after the last task they
+ * still wait on, today while it is open, and its deadline last on its day.
  *
  * @param project - The project.
  * @param today - The current day in Paris.
@@ -359,19 +416,25 @@ const POINT_ORDER: Record<TimelinePoint["kind"], number> = { done: 0, late: 0, t
  */
 export function timeline(project: Project, today: string): TimelinePoint[] {
   const points: TimelinePoint[] = [];
+  const days = new Map<number, string>();
   for (const task of project.tasks) {
     const day = task.due_on ?? (task.done_at ? toParisInput(task.done_at).slice(0, 10) : null);
     if (!day) continue;
     const kind = task.done_at ? "done" : isLate(task, today) ? "late" : "todo";
     points.push({ key: `task-${task.id}`, day, kind, title: task.title, who: task.done_by ?? task.assignee });
+    days.set(task.id, day);
   }
+  points.push(...waitingPoints(project, days));
   if (project.due_on) {
     points.push({ key: "deadline", day: project.due_on, kind: "deadline", title: "Échéance du projet", who: null });
   }
   if (points.length && !isClosed(project)) {
     points.push({ key: "today", day: today, kind: "today", title: "Aujourd'hui", who: null });
   }
-  return points.sort((a, b) => a.day.localeCompare(b.day) || POINT_ORDER[a.kind] - POINT_ORDER[b.kind]);
+  return points.sort(
+    (a, b) =>
+      a.day.localeCompare(b.day) || POINT_ORDER[a.kind] - POINT_ORDER[b.kind] || (a.depth ?? 0) - (b.depth ?? 0),
+  );
 }
 
 /** The validation still open on a project, if any. */

@@ -54,6 +54,9 @@ const TASK: Todo = {
   status: "unassigned",
   due_on: "2099-01-15",
   in_channel: true,
+  project_id: null,
+  after: [],
+  blocked: false,
   created_at: "2027-12-05T21:30:00+00:00",
   created_by: BOB,
   changed_at: "2027-12-05T21:30:00+00:00",
@@ -359,6 +362,44 @@ describe("the admins' todo", () => {
     expect(dialog(wrapper, "Modifier la tâche").find('input[type="checkbox"]').exists()).toBe(false);
   });
 
+  it("says what a project's task waits on, changes it, and confirms finishing it before", async () => {
+    const links: Todo["links"] = [{ kind: "project", url: "/admin/projets/?projet=4" }];
+    const after = [
+      { id: 5, title: "Devis", done: false },
+      { id: 6, title: "Salle", done: true },
+    ];
+    const waiting = { ...TASK, steps: [], links, project_id: 4, after, blocked: true };
+    // Its project, for « Après… »: its other open tasks.
+    const project = { tasks: [5, 9, 7].map((id) => ({ id, title: { 5: "Devis", 9: "Tirage", 7: "Moi" }[id], done_at: null })) };
+    serve([waiting], project as unknown as Todo);
+    const wrapper = await mountPage();
+    const card = wrapper.get('[data-todo="7"]');
+    expect(card.get("[data-todo-waiting]").text()).toBe("Après « Devis »");
+
+    await click(card, "Modifier");
+    await flushPromises();
+    const form = dialog(wrapper, "Modifier la tâche").get("form");
+    const boxes = form.findAll<HTMLInputElement>("[data-todo-after] input");
+    expect(boxes.map((box) => [box.element.parentElement!.textContent!.trim(), box.element.checked])).toEqual([
+      ["Devis", true],
+      ["Tirage", false],
+      ["Salle", true],
+    ]);
+    await boxes[0]!.setValue(false);
+    await boxes[1]!.setValue(true);
+    await form.trigger("submit");
+    await flushPromises();
+    expect(apiSend.mock.calls.at(-1)![3]).toMatchObject({ after: [6, 9] });
+
+    await click(wrapper.get('[data-todo="7"]'), "Terminer");
+    const finish = dialog(wrapper, "Elle attend d'autres tâches");
+    expect(finish.get("[data-finish-waiting]").text()).toContain("Devis");
+    expect(finish.get("[data-finish-waiting]").text()).not.toContain("Salle");
+    await finish.get("form").trigger("submit");
+    await flushPromises();
+    expect(apiSend.mock.calls.at(-1)!.slice(1, 4)).toEqual(["/todos/{todoId}/finish/", { todoId: 7 }, { force: true }]);
+  });
+
   it("unfolds a task's details and log from its foot, and folds them again", async () => {
     const wrapper = await mountPage();
     const card = wrapper.get('[data-todo="7"]');
@@ -403,6 +444,7 @@ describe("the admins' todo", () => {
       take: true,
       move_deadline: false,
       in_channel: true,
+      after: [],
     });
   });
 

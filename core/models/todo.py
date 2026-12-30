@@ -11,6 +11,23 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+#: Which tasks of a project a task waits on (``blocker_id``): it is not posted nor recalled
+#: before they are all done.
+todo_dependency = db.Table(
+    "todo_dependency",
+    db.Column(
+        "todo_id", db.Integer, db.ForeignKey("todo.id", ondelete="CASCADE"), primary_key=True
+    ),
+    db.Column(
+        "blocker_id",
+        db.Integer,
+        db.ForeignKey("todo.id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    ),
+)
+
+
 class Todo(db.Model, SerializableMixin):
     """A task of the admins, mirrored by one bot message in their Discord channel.
 
@@ -41,6 +58,8 @@ class Todo(db.Model, SerializableMixin):
         project_id: The admins' project it serves (None: none).
         in_channel: Whether its message is in the admins' channel (a project's task may
             stay out of it, recalled in its project's post).
+        blockers: The tasks of its project it waits on (« Après… »), the oldest first.
+        dependents: The tasks that wait on it.
         infractions: The infractions it led to, the oldest first.
     """
 
@@ -107,6 +126,15 @@ class Todo(db.Model, SerializableMixin):
         "TodoPicture",
         order_by="TodoPicture.id",
         cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    blockers = db.relationship(
+        "Todo",
+        secondary=todo_dependency,
+        primaryjoin=lambda: Todo.id == todo_dependency.c.todo_id,
+        secondaryjoin=lambda: Todo.id == todo_dependency.c.blocker_id,
+        order_by=lambda: Todo.id,
+        backref=db.backref("dependents", order_by=lambda: Todo.id),
         passive_deletes=True,
     )
     # The infractions outlive the task (``ON DELETE SET NULL``).

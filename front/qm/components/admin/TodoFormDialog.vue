@@ -2,7 +2,8 @@
 /**
  * Write an admin task: a new one (with its subtasks, taken at once or not), or
  * an open one's title and deadline, and for a project's whether it is posted in
- * #admin-todo. The page saves; the dialog stays
+ * #admin-todo and which of its project's open tasks it waits on (« Après… »,
+ * `choices`, loaded by the page). The page saves; the dialog stays
  * open with `error` when it is refused. A project's task due after its
  * project's deadline (`deadline`, from the refusal) may move that deadline.
  */
@@ -15,7 +16,14 @@ import { formatDate } from "@shared/format";
 import { STEP_MAX, STEPS_MAX, TITLE_MAX, type Todo } from "../../admin/todos";
 import { LABEL } from "@shared/forms";
 
-const props = defineProps<{ todo: Todo | null; busy: boolean; error: string; deadline?: string | null }>();
+const props = defineProps<{
+  todo: Todo | null;
+  busy: boolean;
+  error: string;
+  deadline?: string | null;
+  /** The other open tasks of its project, once loaded. */
+  choices?: { id: number; title: string }[];
+}>();
 const emit = defineEmits<{ create: [task: Schemas["TodoInput"]]; change: [task: Schemas["TodoUpdate"]] }>();
 const open = defineModel<boolean>("open", { required: true });
 
@@ -25,6 +33,7 @@ const due = ref("");
 const steps = ref("");
 const take = ref(false);
 const inChannel = ref(true);
+const after = ref<number[]>([]);
 const ofProject = computed(() => Boolean(props.todo?.links.some((link) => link.kind === "project")));
 
 watch(open, (shown) => {
@@ -34,6 +43,13 @@ watch(open, (shown) => {
   steps.value = "";
   take.value = false;
   inChannel.value = props.todo?.in_channel ?? true;
+  after.value = props.todo?.after.map((other) => other.id) ?? [];
+});
+// Those it waits on that are done stay; the open ones are offered with the others.
+const offered = computed(() => {
+  const open = props.choices ?? [];
+  const done = (props.todo?.after ?? []).filter((other) => other.done && !open.some((each) => each.id === other.id));
+  return [...open, ...done];
 });
 
 const labels = computed(() =>
@@ -53,9 +69,9 @@ const canMove = computed(() => Boolean(props.todo && props.deadline && due.value
 function submit(moveDeadline = false): void {
   if (stepsProblem.value) return;
   const written = { title: title.value.trim(), due_on: due.value || null };
-  const channel = ofProject.value ? { in_channel: inChannel.value } : {};
+  const channel = ofProject.value ? { in_channel: inChannel.value, ...(props.choices ? { after: after.value } : {}) } : {};
   if (props.todo) emit("change", { ...written, move_deadline: moveDeadline, ...channel });
-  else emit("create", { ...written, steps: labels.value, take: take.value, move_deadline: false, in_channel: true });
+  else emit("create", { ...written, steps: labels.value, take: take.value, move_deadline: false, in_channel: true, after: [] });
 }
 </script>
 
@@ -73,6 +89,22 @@ function submit(moveDeadline = false): void {
       <label v-if="ofProject" class="flex items-center gap-2 cursor-pointer">
         <input v-model="inChannel" type="checkbox" class="checkbox checkbox-sm" /> Postée dans #admin-todo
       </label>
+      <fieldset v-if="ofProject && offered.length" data-todo-after>
+        <legend :class="LABEL">Après… (facultatif)</legend>
+        <p :id="`${id}-after-hint`" class="text-sm text-base-content/70 pb-1">
+          Elle n'est ni postée ni rappelée avant que ces tâches soient faites.
+        </p>
+        <label v-for="other in offered" :key="other.id" class="flex items-center gap-2 cursor-pointer py-0.5">
+          <input
+            v-model="after"
+            :value="other.id"
+            type="checkbox"
+            class="checkbox checkbox-sm"
+            :aria-describedby="`${id}-after-hint`"
+          />
+          <span class="break-words min-w-0">{{ other.title }}</span>
+        </label>
+      </fieldset>
       <template v-if="!todo">
         <div>
           <label :for="`${id}-steps`" :class="LABEL">Sous-tâches, une par ligne (facultatif)</label>

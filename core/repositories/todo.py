@@ -53,6 +53,7 @@ class TodoRepository(BaseRepository[Todo]):
             selectinload(Todo.steps),
             selectinload(Todo.logs).joinedload(TodoLog.user),
             selectinload(Todo.infractions),
+            selectinload(Todo.blockers),
         )
 
     def get_detailed(self, todo_id: int) -> Todo | None:
@@ -210,6 +211,19 @@ class TodoRepository(BaseRepository[Todo]):
             .all()
         )
 
+    def by_ids(self, ids: list[int]) -> list[Todo]:
+        """The tasks of these ids that exist.
+
+        Args:
+            ids: Their ids.
+
+        Returns:
+            The tasks, the oldest first.
+        """
+        if not ids:
+            return []
+        return self.session.query(Todo).filter(Todo.id.in_(ids)).order_by(Todo.id).all()
+
     def all_open(self) -> list[Todo]:
         """Every open task, its row locked until the commit.
 
@@ -219,6 +233,7 @@ class TodoRepository(BaseRepository[Todo]):
         return (
             self.session.query(Todo)
             .filter(Todo.done_at.is_(None))
+            .options(selectinload(Todo.blockers))
             .order_by(Todo.id)
             .with_for_update()
             .all()

@@ -16,6 +16,8 @@ day, writes it in the project's log, and the project's card places it on its tim
 is never after the project's deadline: it is refused, unless the deadline moves to it. It is
 posted in the admins' channel only when the admin says so (``in_channel``); the others are
 recalled in the project's post, before and after their day only (never for a week idle).
+It may wait on other tasks of its project (``todo_dependency``): neither posted nor recalled
+before they are done.
 
 A request recognised by a template (``TodoTemplateService``) gets its subtasks, and maybe
 a button of its own (a link: creating the game system asked for, sanctioning the person…).
@@ -45,6 +47,7 @@ from config.constants import (
     TODO_CLUB_GIF,
     TODO_COMMENT_MAX_LENGTH,
     TODO_DONE,
+    TODO_LOG_AFTER_SET,
     TODO_LOG_ALERTED,
     TODO_LOG_COMMENTED,
     TODO_LOG_CREATED,
@@ -68,6 +71,7 @@ from config.constants import (
     TODO_LOG_STEP_UNCHECKED,
     TODO_LOG_SYSTEM_CREATED,
     TODO_LOG_TAKEN,
+    TODO_LOG_UNBLOCKED,
     TODO_LOG_UNPOSTED,
     TODO_MAX_PICTURES,
     TODO_MAX_STEPS,
@@ -132,6 +136,13 @@ from core.services.project import ProjectService, log_change
 from core.services.project_discord import REMIND_PROJECT_STEP_TASK
 from core.services.setting import SettingsService
 from core.services.system import SystemService
+from core.services.todo_dependency import (
+    check_day,
+    is_blocked,
+    open_blockers,
+    released_by,
+    set_blockers,
+)
 from core.services.todo_template import TodoTemplateService, button_of
 from core.utils.project_message import is_closed
 from core.utils.timezone import now_utc, to_local
@@ -173,7 +184,7 @@ class TodoDraft:
     ``template_id`` is the template its subtasks were proposed from, if any; ``project_id``
     the admins' project it serves, whose deadline moves to the task's day when it is later and
     ``move_deadline`` says so. ``in_channel``: posted in the admins' channel, always for a task
-    of no project.
+    of no project; ``after``: the tasks of its project it waits on.
     """
 
     title: str | None
@@ -185,6 +196,7 @@ class TodoDraft:
     project_id: int | None = None
     move_deadline: bool = False
     in_channel: bool = True
+    after: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -227,7 +239,8 @@ class TodoEnding:
 
     Attributes:
         done_steps: Ids of the ticked subtasks, the others being unticked (None: as they are).
-        force: Finish it with subtasks left: the log then says how many.
+        force: Finish it with subtasks left (the log then says how many), or while it waits
+            on an open task of its project.
         reply: The answer to the message it was made from, if any.
     """
 
@@ -544,6 +557,8 @@ class TodoService:
             NotFoundError: Its project does not exist.
             ProjectStateError: ``PROJECT_CLOSED``: its project has ended;
                 ``TASK_AFTER_DEADLINE``: it is due after its project's deadline.
+            ValidationError: ``TODO_BLOCKER_INVALID``: it waits on a task not of its project.
+            TodoStateError: ``TASK_BEFORE_BLOCKER``: it is due before a task it waits on.
         """
         labels = [label for label in draft.steps if label.strip()]
         if len(labels) > TODO_MAX_STEPS:
@@ -566,6 +581,10 @@ class TodoService:
                 todo, draft.project_id, actor_id, draft.move_deadline
             )
         _log(todo, actor_id, TODO_LOG_CREATED)
+        if draft.after:
+            with db.session.no_autoflush:  # the task is flushed below, its refusals caught
+                self._set_after(todo, actor_id, draft.after)
+                check_day(todo, todo.due_on)
         if draft.take:
             todo.assignee_id = actor_id
             _log(todo, actor_id, TODO_LOG_TAKEN)
@@ -912,8 +931,9 @@ class TodoService:
             todo_id: The task.
             actor_id: The admin.
             changes: Any of ``title`` and ``due_on`` (None removes the deadline),
-                ``move_deadline``: move its project's deadline to a later day, and
-                ``in_channel`` (ignored for a task of no project, always there).
+                ``move_deadline``: move its project's deadline to a later day,
+                ``in_channel`` (ignored for a task of no project, always there) and
+                ``after``: the ids of the tasks of its project it waits on.
 
         Returns:
             The task.
@@ -923,14 +943,20 @@ class TodoService:
             TodoStateError: ``TODO_DONE``.
             ProjectStateError: ``TASK_AFTER_DEADLINE``: due after its open project's deadline
                 (``details.due_on``).
-            ValidationError: A missing title, or one too long (``details.field``).
+            ValidationError: A missing title, or one too long (``details.field``);
+                ``TODO_BLOCKER_INVALID`` or ``TODO_DEPENDENCY_CYCLE`` (``set_blockers``).
+            TodoStateError: ``TASK_BEFORE_BLOCKER`` or ``TASK_AFTER_DEPENDENT``
+                (``check_day``).
         """
         todo = self._open(todo_id)
         title = _required(changes.get("title", todo.title), "title", TODO_TITLE_MAX_LENGTH)
         if title != todo.title:
             todo.title = title
             _log(todo, actor_id, TODO_LOG_EDITED)
+        moved = "after" in changes and self._set_after(todo, actor_id, changes["after"])
         due_on = changes.get("due_on", todo.due_on)
+        if moved or due_on != todo.due_on:
+            check_day(todo, due_on)
         if due_on != todo.due_on:
             self._fit_project(todo, actor_id, due_on, changes.get("move_deadline", False))
             todo.due_on = due_on
@@ -1006,7 +1032,8 @@ class TodoService:
 
         Raises:
             NotFoundError: If it does not exist.
-            TodoStateError: ``TODO_DONE``, or ``TODO_STEPS_LEFT`` (``details.count``).
+            TodoStateError: ``TODO_DONE``, ``TODO_STEPS_LEFT`` (``details.count``), or
+                ``TODO_BLOCKED``: it waits on open tasks (``details.titles``).
             ValidationError: A reply too long.
         """
         ending = ending or TodoEnding()
@@ -1015,11 +1042,7 @@ class TodoService:
         if ending.done_steps is not None:
             _set_steps(todo, actor_id, ending.done_steps)
         left = sum(not step.done for step in todo.steps)
-        if left and not ending.force:
-            db.session.rollback()
-            raise TodoStateError(
-                "Some subtasks are not done.", code="TODO_STEPS_LEFT", details={"count": left}
-            )
+        self._check_finishable(todo, left, ending.force)
         if todo.assignee_id is None:
             todo.assignee_id = actor_id
             self._mark_origin(todo)
@@ -1034,6 +1057,9 @@ class TodoService:
         if todo.project is not None:
             log_change(todo.project, actor_id, PROJECT_LOG_TASK_DONE, todo.title)
             ProjectService(outbox=self.outbox).announce(todo.project)
+        for released in released_by(todo):
+            _log(released, actor_id, TODO_LOG_UNBLOCKED, todo.title)
+            self._add(released)
         return self._save(todo)
 
     def close_for_project(self, todo: Todo, actor_id: str) -> None:
@@ -1069,6 +1095,9 @@ class TodoService:
         todo.reminded_at = None
         todo.assignee_id = actor_id
         _log(todo, actor_id, TODO_LOG_REOPENED)
+        for dependent in todo.dependents:
+            if dependent.done_at is None:  # waiting again: its message leaves the channel
+                self.outbox.enqueue(SYNC_TODO_MESSAGE_TASK, {"todo_id": dependent.id})
         return self._save(todo)
 
     def comment(self, todo_id: int, actor_id: str, message: str | None) -> Todo:
@@ -1277,14 +1306,16 @@ class TodoService:
         """Queue the day's reminders (a second run the same day queues none).
 
         A project's task past its day is also written in its project's log; one kept out of
-        the admins' channel is recalled in the project's post, and never for being idle.
+        the admins' channel is recalled in the project's post, and never for being idle; one
+        waiting on an open task is not recalled.
 
         Returns:
             Number of tasks recalled.
         """
         day, reminded = today(), 0
         for todo in self.repo.all_open():
-            if todo.project is not None and todo.project.status == PROJECT_PAUSED:
+            paused = todo.project is not None and todo.project.status == PROJECT_PAUSED
+            if paused or is_blocked(todo):
                 continue
             reason = due_reminder(todo, day)
             if reason is None or (reason == TODO_REMINDER_IDLE and not todo.in_channel):
@@ -1361,6 +1392,34 @@ class TodoService:
         text = _optional(reply.text, "text", TODO_REPLY_MAX_LENGTH)
         gif = self.proposed_reply(actor_id).gif if reply.gif else None
         return {"text": text, "gif": gif} if text or gif else None
+
+    def _set_after(self, todo: Todo, actor_id: str, ids: Collection[int]) -> bool:
+        """Make a project's task wait on these tasks of its project, logged if it changes."""
+        found = self.repo.by_ids(list(ids))
+        if len(found) != len(set(ids)):
+            raise NotFoundError("Todo not found", resource_type="Todo")
+        if not set_blockers(todo, found):
+            return False
+        titles = "\n".join(blocker.title for blocker in todo.blockers)
+        _log(todo, actor_id, TODO_LOG_AFTER_SET, titles or None)
+        return True
+
+    @staticmethod
+    def _check_finishable(todo: Todo, left: int, force: bool) -> None:
+        """Refuse to finish a task with subtasks left, or still waiting, unless forced."""
+        if force:
+            return
+        if left:
+            db.session.rollback()
+            raise TodoStateError(
+                "Some subtasks are not done.", code="TODO_STEPS_LEFT", details={"count": left}
+            )
+        waiting = [blocker.title for blocker in open_blockers(todo)]
+        if waiting:
+            db.session.rollback()
+            raise TodoStateError(
+                "The task waits on open tasks.", code="TODO_BLOCKED", details={"titles": waiting}
+            )
 
     def _fit_project(
         self, todo: Todo, actor_id: str, due_on: date | None, move_deadline: bool

@@ -22,6 +22,7 @@ from core.services.todo import (
     asked_system,
     todo_status,
 )
+from core.services.todo_dependency import is_blocked
 from core.utils.todo_message import asks_gm_role, can_reply, sanction_url, task_button
 from qm.api.auth import api_admin_required, not_while_viewing_as
 from qm.api.pagination import paginated_response, parse_pagination_args
@@ -63,7 +64,8 @@ def todo_json(todo: Todo) -> dict:
         todo: The task.
 
     Returns:
-        What it is, its people, dates, subtasks and log (the oldest entry first).
+        What it is, its people, dates, what of its project it waits on, subtasks and log (the
+        oldest entry first).
     """
     return {
         "id": todo.id,
@@ -84,6 +86,12 @@ def todo_json(todo: Todo) -> dict:
         "status": todo_status(todo),
         "due_on": todo.due_on.isoformat() if todo.due_on else None,
         "in_channel": todo.in_channel,
+        "project_id": todo.project_id,
+        "after": [
+            {"id": blocker.id, "title": blocker.title, "done": blocker.done_at is not None}
+            for blocker in todo.blockers
+        ],
+        "blocked": is_blocked(todo),
         "created_at": todo.created_at.isoformat(),
         "created_by": person_json(todo.created_by),
         "changed_at": todo.changed_at.isoformat(),
@@ -180,7 +188,7 @@ def create_todo():
         The task, 201.
     """
     data = load_json_body(todo_schema)
-    draft = TodoDraft(**{**data, "steps": tuple(data["steps"])})
+    draft = TodoDraft(**{**data, "steps": tuple(data["steps"]), "after": tuple(data["after"])})
     return jsonify(todo_json(todo_service.create(draft, g.api_user.id))), 201
 
 
@@ -202,7 +210,8 @@ def get_todo(todo_id):
 @api_admin_required
 @not_while_viewing_as
 def update_todo(todo_id):
-    """Change an open task's title or deadline, or whether a project's is in the channel.
+    """Change an open task's title or deadline, or a project's: whether it is in the channel,
+    what it waits on.
 
     Args:
         todo_id: The task.
@@ -250,7 +259,8 @@ def release_todo(todo_id):
 @api_admin_required
 @not_while_viewing_as
 def finish_todo(todo_id):
-    """Finish a task, with subtasks left only with ``force``; may answer its message.
+    """Finish a task, with subtasks left or still waiting only with ``force``; may answer its
+    message.
 
     Args:
         todo_id: The task.

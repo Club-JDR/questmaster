@@ -229,11 +229,11 @@ async function saveReply(reply: Schemas["TodoReplySettingInput"]): Promise<void>
   );
 }
 
-// Finishing asks first about the subtasks left, and the answer to a member's message.
+// Finishing asks first about the subtasks left, the tasks it still waits on, and the answer to a member's message.
 const finishing = ref<Todo | null>(null);
 const finishOpen = ref(false);
 function finish(todo: Todo): Promise<unknown> | void {
-  if (todo.can_reply || todo.steps.some((step) => !step.done)) {
+  if (todo.can_reply || todo.blocked || todo.steps.some((step) => !step.done)) {
     finishing.value = todo;
     finishOpen.value = true;
     return;
@@ -259,11 +259,26 @@ const formOpen = ref(false);
 const formError = ref("");
 // Its project's deadline, when the day written falls after it: the dialog offers to move it.
 const formDeadline = ref<string | null>(null);
+// A project's task may wait on the other open tasks of its project (« Après… »).
+const formChoices = ref<{ id: number; title: string }[] | undefined>(undefined);
 function openForm(todo: Todo | null): void {
   editing.value = todo;
   formError.value = "";
   formDeadline.value = null;
+  formChoices.value = undefined;
   formOpen.value = true;
+  if (todo?.project_id) void loadChoices(todo, todo.project_id);
+}
+async function loadChoices(todo: Todo, projectId: number): Promise<void> {
+  try {
+    const project = await apiGet("/projects/{projectId}/", { projectId });
+    if (editing.value?.id !== todo.id) return;
+    formChoices.value = project.tasks
+      .filter((task) => !task.done_at && task.id !== todo.id)
+      .map((task) => ({ id: task.id, title: task.title }));
+  } catch {
+    // Without them, the form leaves what it waits on as it is.
+  }
 }
 async function save(write: () => Promise<unknown>, done: string): Promise<void> {
   formError.value = "";
@@ -390,6 +405,7 @@ const cardEvents = (todo: Todo) => ({
     :busy="busy"
     :error="formError"
     :deadline="formDeadline"
+    :choices="formChoices"
     @create="create"
     @change="change"
   />
