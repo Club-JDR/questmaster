@@ -25,9 +25,6 @@ _OVERVIEW_KEYS = (
     "top_vtts",
     "rythme",
     "restriction",
-    "ages",
-    "genders",
-    "experiences",
 )
 
 

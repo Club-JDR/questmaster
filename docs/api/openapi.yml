@@ -3284,45 +3284,11 @@ components:
           sessions: {oneshot: [15, 18], campaign: [5, 6]}
           parties: {oneshot: [10, 12], campaign: [2, 3]}
 
-    MemberAnswers:
-      type: array
-      description: Current members per answer; one given by fewer than 5 members is left out
-      items:
-        type: object
-        required: [key, label, n]
-        properties:
-          key:
-            type: string
-            description: The gender, or the level of experience
-          label:
-            type: string
-          n:
-            type: integer
-      example: [{key: "3", label: Habitué·e, n: 41}]
-
     StatsOverview:
       type: object
       description: The `/stats/` page figures besides the session breakdown.
-      required: [catalogue, play, type, role, top_systems, top_vtts, rythme, restriction, ages, genders, experiences]
+      required: [catalogue, play, type, role, top_systems, top_vtts, rythme, restriction]
       properties:
-        ages:
-          type: array
-          description: Current members per age bracket; one with fewer than 5 members is left out
-          items:
-            type: object
-            required: [bracket, label, n]
-            properties:
-              bracket:
-                type: string
-                enum: [15-17, "18+", 18-24, 25-34, 35-44, "45+"]
-              label:
-                type: string
-              n:
-                type: integer
-        genders:
-          $ref: "#/components/schemas/MemberAnswers"
-        experiences:
-          $ref: "#/components/schemas/MemberAnswers"
         catalogue:
           type: object
           description: Games and sessions of the period; members, systems, VTTs and badges are totals
@@ -3420,9 +3386,6 @@ components:
             - {value: 16+, label: 16 ans et +, n: 24, pct: 20}
             - {value: 18+, label: 18 ans et +, n: 6, pct: 5}
           total: 120
-        ages: [{bracket: "18+", label: 18 ans et plus, n: 84}]
-        genders: [{key: woman, label: Femme, n: 32}]
-        experiences: [{key: "3", label: Habitué·e, n: 41}]
 
     StatsResponse:
       type: object
@@ -3484,9 +3447,6 @@ components:
               sessions: {oneshot: [15], campaign: [5]}
               parties: {oneshot: [10], campaign: [2]}
           restriction: {rows: [], total: 0}
-          ages: []
-          genders: []
-          experiences: []
 
     SessionWrite:
       description: >-

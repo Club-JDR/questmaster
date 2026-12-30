@@ -14814,22 +14814,6 @@ export interface components {
             };
         };
         /**
-         * @description Current members per answer; one given by fewer than 5 members is left out
-         * @example [
-         *       {
-         *         "key": "3",
-         *         "label": "Habitué·e",
-         *         "n": 41
-         *       }
-         *     ]
-         */
-        MemberAnswers: {
-            /** @description The gender, or the level of experience */
-            key: string;
-            label: string;
-            n: number;
-        }[];
-        /**
          * @description The `/stats/` page figures besides the session breakdown.
          * @example {
          *       "catalogue": {
@@ -14950,40 +14934,10 @@ export interface components {
          *           }
          *         ],
          *         "total": 120
-         *       },
-         *       "ages": [
-         *         {
-         *           "bracket": "18+",
-         *           "label": "18 ans et plus",
-         *           "n": 84
-         *         }
-         *       ],
-         *       "genders": [
-         *         {
-         *           "key": "woman",
-         *           "label": "Femme",
-         *           "n": 32
-         *         }
-         *       ],
-         *       "experiences": [
-         *         {
-         *           "key": "3",
-         *           "label": "Habitué·e",
-         *           "n": 41
-         *         }
-         *       ]
+         *       }
          *     }
          */
         StatsOverview: {
-            /** @description Current members per age bracket; one with fewer than 5 members is left out */
-            ages: {
-                /** @enum {string} */
-                bracket: "15-17" | "18+" | "18-24" | "25-34" | "35-44" | "45+";
-                label: string;
-                n: number;
-            }[];
-            genders: components["schemas"]["MemberAnswers"];
-            experiences: components["schemas"]["MemberAnswers"];
             /** @description Games and sessions of the period; members, systems, VTTs and badges are totals */
             catalogue: {
                 games: number;
@@ -15115,10 +15069,7 @@ export interface components {
          *         "restriction": {
          *           "rows": [],
          *           "total": 0
-         *         },
-         *         "ages": [],
-         *         "genders": [],
-         *         "experiences": []
+         *         }
          *       }
          *     }
          */

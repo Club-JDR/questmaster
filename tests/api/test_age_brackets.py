@@ -81,5 +81,6 @@ def test_an_admin_sees_a_private_one(admin_api, api_client, auth_headers_admin, 
     assert profile["age"] == {"bracket": "15-17", "shown": False, "set_at": None, "pending": False}
 
 
-def test_the_club_stats_count_them(api_client):
-    assert isinstance(api_client.get("/api/v1/stats/").get_json()["overview"]["ages"], list)
+def test_the_club_stats_leave_them_out(api_client):
+    overview = api_client.get("/api/v1/stats/").get_json()["overview"]
+    assert not {"ages", "genders", "experiences"} & set(overview)

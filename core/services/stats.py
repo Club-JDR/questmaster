@@ -37,8 +37,6 @@ from core.repositories.system import SystemRepository
 from core.repositories.trophy import TrophyRepository
 from core.repositories.user import UserRepository
 from core.repositories.vtt import VttRepository
-from core.services.age_bracket import AgeBracketService
-from core.services.profile_facts import ProfileFactsService
 from core.utils.dates import strftime_fr
 from core.utils.stats_period import StatsPeriod, resolve_period, validate_period
 from core.utils.timezone import now_utc, to_local
@@ -187,9 +185,8 @@ class StatsService:
 
         Returns:
             Dict with ``period``, ``catalogue``, ``play``, ``type``, ``role``,
-            ``top_systems``, ``top_vtts``, ``rythme``, ``restriction``,
-            ``breakdown``, ``ages``, ``genders`` and ``experiences`` entries, all plain
-            serialisable values.
+            ``top_systems``, ``top_vtts``, ``rythme``, ``restriction`` and
+            ``breakdown`` entries, all plain serialisable values.
 
         Raises:
             ValidationError: If the period, year or month is invalid.
@@ -197,12 +194,7 @@ class StatsService:
         period = validate_period(period)
         if year is not None or month is not None:
             resolve_period(period, year=year, month=month)  # validate before caching
-        # Not memoised with the rest: small queries, right as soon as a member changes one.
-        return {
-            **self._compute_club(period, year, month),
-            "ages": AgeBracketService().club_counts(),
-            **ProfileFactsService().club_counts(),
-        }
+        return self._compute_club(period, year, month)
 
     def get_club_network(self) -> dict:
         """Return who played with whom across the club, for the relationship graph.
