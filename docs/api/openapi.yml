@@ -4579,6 +4579,8 @@ components:
             - step_removed
             - step_checked
             - step_unchecked
+            - posted
+            - unposted
             - due_set
             - due_removed
             - reminded
@@ -4608,7 +4610,7 @@ components:
         (once). `links`: where it leads, a QuestMaster path or a full address. `button`: its
         template's button (a link of the same kind), null without one or once it is done.
       required:
-        [id, title, body, source, links, origin_author, button, asked_system, can_reply, asks_gm_role, sanction_url, infractions, status, due_on, created_at, created_by, changed_at, assignee, done_at, done_by, steps, log]
+        [id, title, body, source, links, origin_author, button, asked_system, can_reply, asks_gm_role, sanction_url, infractions, status, due_on, in_channel, created_at, created_by, changed_at, assignee, done_at, done_by, steps, log]
       properties:
         id:
           type: integer
@@ -4679,6 +4681,11 @@ components:
         due_on:
           type: [string, "null"]
           format: date
+        in_channel:
+          type: boolean
+          description: >-
+            Whether its message is in the admins' channel; a project's task may stay out of it,
+            recalled in the project's post (never for being idle)
         created_at:
           type: string
           format: date-time
@@ -4723,6 +4730,7 @@ components:
         infractions: []
         status: unassigned
         due_on: "2026-12-21"
+        in_channel: true
         created_at: "2026-12-19T09:00:00+00:00"
         created_by: {id: "234567890123456789", name: Jadow, avatar: /static/img/avatar.webp}
         changed_at: "2026-12-19T09:00:00+00:00"
@@ -5552,6 +5560,11 @@ components:
           description: >-
             For a task of an open project, due after its deadline (409 `TASK_AFTER_DEADLINE`,
             `details.due_on` the deadline): move the deadline to its day instead
+        in_channel:
+          type: boolean
+          description: >-
+            A project's task: post it in the admins' channel, or take it out (ignored for a task
+            of no project, always there)
       example: {due_on: "2026-12-21"}
 
     TodoInput:
@@ -5588,6 +5601,12 @@ components:
             The open admins' project it serves: the task links to it, its log names the task
             (404 for none, 409 `PROJECT_CLOSED` once ended, 409 `TASK_AFTER_DEADLINE` when due after
             its deadline)
+        in_channel:
+          type: boolean
+          default: true
+          description: >-
+            Post it in the admins' channel; a project's task may stay out of it (always posted
+            without a project)
       example:
         title: Archiver les salons des campagnes finies
         due_on: "2026-12-21"

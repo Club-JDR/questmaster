@@ -24,6 +24,7 @@ import { quote } from "@shared/search/query";
 
 import {
   ANSWERS,
+  type NewProjectTask,
   type Project,
   projectError,
   projectSearchSchema,
@@ -284,12 +285,20 @@ const answerValidation = (
     `Réponse enregistrée : ${ANSWERS[answer.choice]}.`,
   );
 
-// A task of the todo made for the project, posted in #admin-todo.
-async function addTask(project: Project, title: string, dueOn: string | null, move: boolean, sent: () => void): Promise<void> {
-  const body = { title, due_on: dueOn, take: false, project_id: project.id, move_deadline: move };
+// A task of the todo made for the project, posted in #admin-todo only if asked.
+async function addTask(project: Project, task: NewProjectTask, sent: () => void): Promise<void> {
+  const body = {
+    title: task.title,
+    due_on: task.dueOn,
+    take: false,
+    project_id: project.id,
+    move_deadline: task.moveDeadline,
+    in_channel: task.inChannel,
+  };
   const write = () => apiSend("post", "/todos/", {}, body);
-  const moved = move ? ` L'échéance du projet passe au ${formatDate(dueOn!, "long")}.` : "";
-  if (await act(write, `Tâche « ${title} » créée dans la todo, avec un lien vers ce projet.${moved}`)) sent();
+  const where = task.inChannel ? "postée dans #admin-todo" : "rappelée dans le post du projet";
+  const moved = task.moveDeadline ? ` L'échéance du projet passe au ${formatDate(task.dueOn!, "long")}.` : "";
+  if (await act(write, `Tâche « ${task.title} » créée dans la todo, ${where}.${moved}`)) sent();
 }
 
 const cardEvents = (project: Project) => ({
@@ -306,8 +315,7 @@ const cardEvents = (project: Project) => ({
     answerValidation(project, validation, { choice, comment }),
   onCloseValidation: (validation: ProjectValidation) => openValidation(project, validation, "close"),
   onConcludeValidation: (validation: ProjectValidation) => openValidation(project, validation, "conclude"),
-  onAddTask: (title: string, dueOn: string | null, move: boolean, sent: () => void) =>
-    addTask(project, title, dueOn, move, sent),
+  onAddTask: (task: NewProjectTask, sent: () => void) => addTask(project, task, sent),
 });
 </script>
 

@@ -15940,7 +15940,7 @@ export interface components {
             id: number;
             user: components["schemas"]["PublicUser"] | null;
             /** @enum {string} */
-            action: "created" | "reported" | "alerted" | "departed" | "returned" | "edited" | "taken" | "released" | "finished" | "reopened" | "commented" | "step_added" | "step_removed" | "step_checked" | "step_unchecked" | "due_set" | "due_removed" | "reminded" | "replied" | "reply_failed" | "system_created" | "gm_role_given" | "moderation_post";
+            action: "created" | "reported" | "alerted" | "departed" | "returned" | "edited" | "taken" | "released" | "finished" | "reopened" | "commented" | "step_added" | "step_removed" | "step_checked" | "step_unchecked" | "posted" | "unposted" | "due_set" | "due_removed" | "reminded" | "replied" | "reply_failed" | "system_created" | "gm_role_given" | "moderation_post";
             detail: string | null;
             /** Format: date-time */
             created_at: string;
@@ -15962,6 +15962,7 @@ export interface components {
          *       "infractions": [],
          *       "status": "unassigned",
          *       "due_on": "2026-12-21",
+         *       "in_channel": true,
          *       "created_at": "2026-12-19T09:00:00+00:00",
          *       "created_by": {
          *         "id": "234567890123456789",
@@ -16031,6 +16032,8 @@ export interface components {
             status: "unassigned" | "taken" | "done";
             /** Format: date */
             due_on: string | null;
+            /** @description Whether its message is in the admins' channel; a project's task may stay out of it, recalled in the project's post (never for being idle) */
+            in_channel: boolean;
             /** Format: date-time */
             created_at: string;
             created_by: components["schemas"]["PublicUser"] | null;
@@ -16623,6 +16626,8 @@ export interface components {
              * @default false
              */
             move_deadline: boolean;
+            /** @description A project's task: post it in the admins' channel, or take it out (ignored for a task of no project, always there) */
+            in_channel?: boolean;
         };
         /**
          * @example {
@@ -16652,6 +16657,11 @@ export interface components {
             move_deadline: boolean;
             /** @description The open admins' project it serves: the task links to it, its log names the task (404 for none, 409 `PROJECT_CLOSED` once ended, 409 `TASK_AFTER_DEADLINE` when due after its deadline) */
             project_id?: number | null;
+            /**
+             * @description Post it in the admins' channel; a project's task may stay out of it (always posted without a project)
+             * @default true
+             */
+            in_channel: boolean;
         };
         /**
          * @description A type of project, a tag of the projects' forum

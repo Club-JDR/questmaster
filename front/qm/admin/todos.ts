@@ -109,7 +109,8 @@ export const TODO_DONE = { label: "Terminée", badge: "badge-success" } as const
  * @returns « sans changement depuis 8 j », or null.
  */
 export function idleText(todo: Todo, now = new Date().toISOString()): string | null {
-  if (todo.status === "done" || todo.due_on) return null;
+  // Out of #admin-todo, a task is not recalled for being idle.
+  if (todo.status === "done" || todo.due_on || !todo.in_channel) return null;
   const days = daysBetween(parisDay(todo.changed_at), parisDay(now));
   return days >= IDLE_DAYS ? `sans changement depuis ${days} j` : null;
 }
@@ -166,6 +167,10 @@ export function logText({ action, detail }: TodoLogEntry): string {
       return `a coché « ${detail} »`;
     case "step_unchecked":
       return `a décoché « ${detail} »`;
+    case "posted":
+      return "l'a postée dans #admin-todo";
+    case "unposted":
+      return "l'a retirée de #admin-todo";
     case "due_set":
       return `a fixé la date limite au ${formatDate(detail ?? "", "long")}`;
     case "due_removed":

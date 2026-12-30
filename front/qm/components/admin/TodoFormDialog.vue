@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * Write an admin task: a new one (with its subtasks, taken at once or not), or
- * an open one's title and deadline. The page saves; the dialog stays
+ * an open one's title and deadline, and for a project's whether it is posted in
+ * #admin-todo. The page saves; the dialog stays
  * open with `error` when it is refused. A project's task due after its
  * project's deadline (`deadline`, from the refusal) may move that deadline.
  */
@@ -23,6 +24,8 @@ const title = ref("");
 const due = ref("");
 const steps = ref("");
 const take = ref(false);
+const inChannel = ref(true);
+const ofProject = computed(() => Boolean(props.todo?.links.some((link) => link.kind === "project")));
 
 watch(open, (shown) => {
   if (!shown) return;
@@ -30,6 +33,7 @@ watch(open, (shown) => {
   due.value = props.todo?.due_on ?? "";
   steps.value = "";
   take.value = false;
+  inChannel.value = props.todo?.in_channel ?? true;
 });
 
 const labels = computed(() =>
@@ -49,8 +53,9 @@ const canMove = computed(() => Boolean(props.todo && props.deadline && due.value
 function submit(moveDeadline = false): void {
   if (stepsProblem.value) return;
   const written = { title: title.value.trim(), due_on: due.value || null };
-  if (props.todo) emit("change", { ...written, move_deadline: moveDeadline });
-  else emit("create", { ...written, steps: labels.value, take: take.value, move_deadline: false });
+  const channel = ofProject.value ? { in_channel: inChannel.value } : {};
+  if (props.todo) emit("change", { ...written, move_deadline: moveDeadline, ...channel });
+  else emit("create", { ...written, steps: labels.value, take: take.value, move_deadline: false, in_channel: true });
 }
 </script>
 
@@ -65,6 +70,9 @@ function submit(moveDeadline = false): void {
         <label :for="`${id}-due`" :class="LABEL">Date limite (facultatif)</label>
         <input :id="`${id}-due`" v-model="due" type="date" class="input w-full" />
       </div>
+      <label v-if="ofProject" class="flex items-center gap-2 cursor-pointer">
+        <input v-model="inChannel" type="checkbox" class="checkbox checkbox-sm" /> Postée dans #admin-todo
+      </label>
       <template v-if="!todo">
         <div>
           <label :for="`${id}-steps`" :class="LABEL">Sous-tâches, une par ligne (facultatif)</label>

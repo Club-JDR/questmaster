@@ -665,9 +665,17 @@ describe("the admins' projects", () => {
       take: false,
       project_id: 4,
       move_deadline: false,
+      in_channel: false,
     });
-    expect(wrapper.text()).toContain("Tâche « Demander le devis » créée dans la todo");
+    expect(wrapper.text()).toContain("Tâche « Demander le devis » créée dans la todo, rappelée dans le post du projet.");
     expect((field.element as HTMLInputElement).value).toBe("");
+
+    await card.get('input[type="checkbox"]').setValue(true);
+    await field.setValue("Réserver la salle");
+    (field.element as HTMLInputElement).form!.dispatchEvent(new Event("submit"));
+    await flushPromises();
+    expect(apiSend.mock.calls.at(-1)![3]).toMatchObject({ in_channel: true });
+    expect(wrapper.text()).toContain("Tâche « Réserver la salle » créée dans la todo, postée dans #admin-todo.");
   });
 
   it("says a task due after the deadline moves it, and asks so", async () => {

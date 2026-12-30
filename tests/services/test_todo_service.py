@@ -887,6 +887,28 @@ class TestProjectTasks:
             ada,
         )
 
+    def test_added_and_finished_it_is_written_in_its_project_post(
+        self, service, mock_discord, project, ada
+    ):
+        project.post_id = "777"
+        todo = service.create(
+            TodoDraft("Réserver la salle", project_id=project.id, in_channel=False), ada
+        )
+        service.outbox.drain()
+        service.finish(todo.id, ada)
+        service.outbox.drain()
+
+        lines = [
+            call.kwargs["content"]
+            for call in mock_discord.create_message.call_args_list
+            if call.args == ("777",)
+        ]
+        assert lines == [
+            f"📝 Tâche « Réserver la salle » ajoutée par <@{ada}>.",
+            f"✅ Tâche « Réserver la salle » terminée par <@{ada}>.",
+        ]
+        assert mock_discord.create_message.call_count == 2
+
     def test_not_recalled_while_its_project_is_on_hold(self, service, project, ada):
         todo = service.create(TodoDraft("Devis", due_on=today(), project_id=project.id), ada)
         project.status = "paused"
@@ -947,6 +969,56 @@ class TestProjectTasks:
         service.update(todo.id, ada, {"due_on": today() + timedelta(days=40)})
 
         assert project.due_on == today()
+
+    def test_kept_out_of_the_channel_when_asked(self, service, mock_discord, project, ada):
+        draft = TodoDraft("Devis", project_id=project.id, in_channel=False)
+        todo = service.create(draft, ada)
+        service.outbox.drain()
+        assert (todo.in_channel, todo.message_id) == (False, None)
+        mock_discord.create_message.assert_not_called()
+
+        service.update(todo.id, ada, {"in_channel": True})
+        service.outbox.drain()
+        assert todo.message_id == "msg-1"
+        todo.due_on = today()
+        service.remind_due()  # queued, then out of the channel before it is sent
+        service.update(todo.id, ada, {"in_channel": False})
+        service.outbox.drain()
+        mock_discord.delete_message.assert_called_once_with("msg-1", ADMIN_CHANNEL)
+        assert mock_discord.create_message.call_count == 1
+        assert todo.message_id is None
+        assert _actions(todo)[-3:] == ["posted", "reminded", "unposted"]
+
+    def test_a_task_of_no_project_is_always_in_the_channel(self, service, ada):
+        todo = service.create(TodoDraft("x", in_channel=False), ada)
+        service.update(todo.id, ada, {"in_channel": False})
+        assert todo.in_channel is True
+        assert _actions(todo) == ["created"]
+
+    def test_out_of_the_channel_it_is_recalled_in_its_project_post(
+        self, service, mock_discord, project, ada
+    ):
+        project.post_id, project.lead_id = "post-1", ada
+        draft = TodoDraft("Devis", due_on=today(), project_id=project.id, in_channel=False)
+        todo = service.create(draft, ada)
+        service.outbox.drain()
+
+        assert service.remind_due() == 1
+        service.outbox.drain()
+
+        sent = mock_discord.create_message.call_args
+        assert sent.args == ("post-1",)
+        assert sent.kwargs["content"].startswith(f"<@{ada}> ⏰ Tâche « Devis » : date limite <t:")
+        assert f"/admin/todo/?tache={todo.id})" in sent.kwargs["content"]
+        assert sent.kwargs["allowed_mentions"] == {"users": [ada]}
+        assert todo.message_id is None
+
+    def test_out_of_the_channel_it_is_never_recalled_for_being_idle(self, service, project, ada):
+        draft = TodoDraft("Devis", project_id=project.id, in_channel=False)
+        todo = service.create(draft, ada)
+        todo.changed_at = now_utc() - timedelta(days=30)
+
+        assert service.remind_due() == 0
 
     def test_kept_with_its_project_a_year_after_its_end(self, service, db_session, project, ada):
         db_session.query(TodoRecap).delete()

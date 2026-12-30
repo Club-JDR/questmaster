@@ -83,6 +83,7 @@ def todo_json(todo: Todo) -> dict:
         ],
         "status": todo_status(todo),
         "due_on": todo.due_on.isoformat() if todo.due_on else None,
+        "in_channel": todo.in_channel,
         "created_at": todo.created_at.isoformat(),
         "created_by": person_json(todo.created_by),
         "changed_at": todo.changed_at.isoformat(),
@@ -201,7 +202,7 @@ def get_todo(todo_id):
 @api_admin_required
 @not_while_viewing_as
 def update_todo(todo_id):
-    """Change an open task's title or deadline.
+    """Change an open task's title or deadline, or whether a project's is in the channel.
 
     Args:
         todo_id: The task.

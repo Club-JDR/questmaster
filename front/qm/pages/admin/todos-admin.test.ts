@@ -53,6 +53,7 @@ const TASK: Todo = {
   infractions: [],
   status: "unassigned",
   due_on: "2099-01-15",
+  in_channel: true,
   created_at: "2027-12-05T21:30:00+00:00",
   created_by: BOB,
   changed_at: "2027-12-05T21:30:00+00:00",
@@ -338,6 +339,26 @@ describe("the admins' todo", () => {
     expect(card.find('input[aria-label^="Nouveau libellé"]').exists()).toBe(false);
   });
 
+  it("says a project's task is out of #admin-todo, and posts it there if asked", async () => {
+    const links: Todo["links"] = [{ kind: "project", url: "/admin/projets/?projet=4" }];
+    serve([{ ...TASK, links, in_channel: false }, { ...TASK, id: 8 }]);
+    const wrapper = await mountPage();
+    expect(wrapper.get('[data-todo="7"] [data-todo-out]').text()).toBe("Hors de #admin-todo");
+    expect(wrapper.find('[data-todo="8"] [data-todo-out]').exists()).toBe(false);
+
+    await click(wrapper.get('[data-todo="7"]'), "Modifier");
+    const form = dialog(wrapper, "Modifier la tâche").get("form");
+    const box = form.get<HTMLInputElement>('input[type="checkbox"]');
+    expect(box.element.checked).toBe(false);
+    await box.setValue(true);
+    await form.trigger("submit");
+    await flushPromises();
+    expect(apiSend.mock.calls.at(-1)![3]).toMatchObject({ in_channel: true });
+
+    await click(wrapper.get('[data-todo="8"]'), "Modifier");
+    expect(dialog(wrapper, "Modifier la tâche").find('input[type="checkbox"]').exists()).toBe(false);
+  });
+
   it("unfolds a task's details and log from its foot, and folds them again", async () => {
     const wrapper = await mountPage();
     const card = wrapper.get('[data-todo="7"]');
@@ -381,6 +402,7 @@ describe("the admins' todo", () => {
       steps: ["Salle", "Affiches"],
       take: true,
       move_deadline: false,
+      in_channel: true,
     });
   });
 

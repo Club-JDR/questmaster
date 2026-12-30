@@ -164,6 +164,9 @@ function tick(stepId: number, event: Event): void {
               <i class="ph ph-calendar-blank" aria-hidden="true"></i> {{ timing.text }}
             </span>
             <span v-if="idle" class="font-bold text-error-accent">{{ idle }}</span>
+            <span v-if="!done && !todo.in_channel" data-todo-out>
+              <i class="ph ph-eye-slash" aria-hidden="true"></i> Hors de #admin-todo
+            </span>
           </p>
         </div>
         <div v-if="!done" class="flex items-center gap-1 shrink-0">
