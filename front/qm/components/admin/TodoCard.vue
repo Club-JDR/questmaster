@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * An admin task: where it comes from, its deadline, its subtasks and who has
- * it; unfolded, its log, comments and the subtasks' edition. It only says what
- * the admin asks for: the page writes.
+ * it; « Sous-tâche » opens the field adding one, folded or not; unfolded, its
+ * log and comments. It only says what the admin asks for: the page writes.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from "vue";
 
@@ -89,6 +89,20 @@ function sendComment(): void {
   if (comment.value.trim()) emit("comment", comment.value.trim(), () => (comment.value = ""));
 }
 const newStep = ref("");
+/** The field adding a subtask is open on the folded card. */
+const adding = ref(false);
+const stepField = ref<HTMLInputElement | null>(null);
+const canAddStep = computed(() => !done.value && props.todo.steps.length < STEPS_MAX);
+async function writeStep(): Promise<void> {
+  adding.value = true;
+  await nextTick();
+  stepField.value?.focus();
+}
+function stopAdding(): void {
+  if (unfolded.value) return;
+  adding.value = false;
+  newStep.value = "";
+}
 function sendStep(): void {
   if (newStep.value.trim()) emit("addStep", newStep.value.trim(), () => (newStep.value = ""));
 }
@@ -197,7 +211,7 @@ function tick(stepId: number, event: Event): void {
         <strong> {{ logAuthor(lastComment) }}</strong> : {{ lastComment.detail }}
       </p>
 
-      <section v-if="(todo.steps.length || (unfolded && !done)) && (!done || unfolded)" :aria-labelledby="`${id}-steps`">
+      <section v-if="(todo.steps.length || ((unfolded || adding) && !done)) && (!done || unfolded)" :aria-labelledby="`${id}-steps`">
         <h4 :id="`${id}-steps`" class="text-sm font-bold">Sous-tâches<template v-if="todo.steps.length"> : {{ ticked }} sur {{ todo.steps.length }}</template></h4>
         <ul v-if="todo.steps.length">
           <li v-for="step in todo.steps" :key="step.id" class="flex items-center gap-2">
@@ -220,8 +234,16 @@ function tick(stepId: number, event: Event): void {
             />
           </li>
         </ul>
-        <form v-if="unfolded && !done && todo.steps.length < STEPS_MAX" class="flex gap-2 mt-1" @submit.prevent="sendStep">
-          <input v-model="newStep" class="input input-sm flex-1" :maxlength="STEP_MAX" aria-label="Nouvelle sous-tâche" placeholder="Nouvelle sous-tâche" />
+        <form v-if="(unfolded || adding) && canAddStep" class="flex gap-2 mt-1" @submit.prevent="sendStep">
+          <input
+            ref="stepField"
+            v-model="newStep"
+            class="input input-sm flex-1"
+            :maxlength="STEP_MAX"
+            aria-label="Nouvelle sous-tâche"
+            placeholder="Nouvelle sous-tâche"
+            @keydown.esc.stop="stopAdding"
+          />
           <button type="submit" class="btn btn-sm" :disabled="busy">Ajouter</button>
         </form>
       </section>
@@ -230,6 +252,9 @@ function tick(stepId: number, event: Event): void {
         <DetailsToggle v-model="unfolded" :controls="`${id}-details`" :count="todo.log.length" />
         <span class="flex flex-wrap items-center gap-2 ml-auto">
           <template v-if="!done">
+            <button v-if="!unfolded && !adding && canAddStep" type="button" class="btn btn-sm btn-ghost" @click="writeStep">
+              <i class="ph ph-plus" aria-hidden="true"></i> Sous-tâche
+            </button>
             <button v-if="!unfolded" type="button" class="btn btn-sm btn-ghost" @click="writeComment">
               Commenter<template v-if="comments.length"> ({{ comments.length }})</template>
             </button>
