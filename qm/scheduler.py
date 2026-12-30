@@ -1,7 +1,10 @@
 """Background job scheduler for periodic tasks."""
 
+import logging
 import random
+import tempfile
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from apscheduler.executors.pool import ThreadPoolExecutor
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -9,6 +12,8 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from config.constants import MONTHLY_NEWS_HOUR, TODO_REMINDER_HOUR
 from core.services.user import UserService
 from core.utils.timezone import APP_TIMEZONE
+
+logger = logging.getLogger(__name__)
 
 FREQUENCY = 5
 # How often (seconds) the users a request found missing from Redis are
@@ -26,6 +31,10 @@ SESSION_REMINDER_CHECK_FREQUENCY = 15
 # register right after a publish expect channel access promptly; an idle drain
 # is a single indexed query.
 OUTBOX_DRAIN_FREQUENCY_SECONDS = 5
+# Touched by each outbox drain, even a failed one: the container's healthcheck reads its
+# age. A hung scheduler stops touching it; a down database or Redis does not (a restart
+# would not help them).
+ALIVE_FILE = Path(tempfile.gettempdir()) / "scheduler-alive"
 # How often (minutes) the redirection hits counted in Redis are stored.
 REDIRECT_HITS_FLUSH_MINUTES = 10
 # Per-fire random drift (seconds) applied to the long-running jobs so repeated
@@ -288,7 +297,8 @@ def drain_discord_outbox(app):
 
     Runs on its own single-worker executor: a slow daily job never delays it,
     and tasks still execute one at a time, in order. Each completed drain is the
-    scheduler's heartbeat (``/api/v1/health/scheduler/``).
+    scheduler's heartbeat (``/api/v1/health/scheduler/``); each run, failed or
+    not, touches ``ALIVE_FILE`` for the container's healthcheck.
 
     Args:
         app: Flask application instance for context.
@@ -296,6 +306,7 @@ def drain_discord_outbox(app):
     from core.services.discord_outbox import DiscordOutboxService
     from core.services.scheduler_heartbeat import SchedulerHeartbeatService
 
+    _touch_alive_file()
     with app.app_context():
         try:
             processed = DiscordOutboxService().drain()
@@ -305,6 +316,14 @@ def drain_discord_outbox(app):
         SchedulerHeartbeatService().beat()
         if processed:
             app.logger.info(f"[Scheduler] Executed {processed} Discord task(s)")
+
+
+def _touch_alive_file() -> None:
+    """Touch ``ALIVE_FILE``; a failure is logged and never stops the drain."""
+    try:
+        ALIVE_FILE.touch()
+    except OSError:
+        logger.warning("Scheduler alive file could not be touched", exc_info=True)
 
 
 def flush_redirect_hits(app):

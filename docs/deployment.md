@@ -69,6 +69,8 @@ at it. `/api/v1/health/` reports it too (`scheduler`) but stays 200, because `fr
 check and must not wait for the scheduler.
 `/api/v1/health/live/` touches neither the database nor Redis: it only says a worker answers,
 for a healthcheck that restarts a hung `back` without restarting it for a down dependency.
+Likewise each outbox drain, failed or not, touches `/tmp/scheduler-alive` in the `scheduler`
+container: its age tells a hung scheduler from one whose database or Redis is down.
 
 Only `front` and `site` are published, on the loopback: reached directly, they would bypass
 TLS and accept any `X-Forwarded-For` (the rate limits read it), and Docker's published ports go

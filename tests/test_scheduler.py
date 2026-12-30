@@ -376,6 +376,32 @@ class TestDrainDiscordOutbox:
 
         mock_heartbeat_cls.return_value.beat.assert_not_called()
 
+    @pytest.mark.parametrize("failure", [None, Exception("db down")])
+    @patch("core.services.discord_outbox.DiscordOutboxService")
+    def test_every_drain_touches_the_alive_file(
+        self, mock_outbox_cls, failure, test_app, tmp_path
+    ):
+        """Even a failed drain: a down database is no reason to restart the scheduler."""
+        mock_outbox_cls.return_value.drain.side_effect = failure
+        mock_outbox_cls.return_value.drain.return_value = 0
+        alive = tmp_path / "scheduler-alive"
+
+        with patch("qm.scheduler.ALIVE_FILE", alive):
+            drain_discord_outbox(test_app)
+
+        assert alive.exists()
+
+    @patch("core.services.discord_outbox.DiscordOutboxService")
+    def test_an_untouchable_alive_file_does_not_stop_the_drain(
+        self, mock_outbox_cls, test_app, tmp_path
+    ):
+        mock_outbox_cls.return_value.drain.return_value = 0
+
+        with patch("qm.scheduler.ALIVE_FILE", tmp_path / "missing-dir" / "scheduler-alive"):
+            drain_discord_outbox(test_app)
+
+        mock_outbox_cls.return_value.drain.assert_called_once_with()
+
 
 class TestPruneDiscordTasks:
     @patch("core.services.discord_outbox.DiscordOutboxService")
