@@ -22,7 +22,7 @@ Votre profil rassemble :
 - **Remerciements** : les pouces et les lettres reçus ;
 - **Badges** : ceux que vous avez gagnés en jouant et en menant ;
 - **Statistiques** : temps de jeu, systèmes favoris ;
-- **Entourage** : les membres avec qui vous jouez le plus.
+- **Entourage** : les membres avec qui vous jouez le plus. Un clic sur le nombre d'annonces partagées avec un membre déplie ces annonces, avec qui était MJ.
 
 Seuls les membres connectés voient les profils. Sur le vôtre, vous modifiez aussi vos informations (tranche d'âge, genre, expérience du jeu de rôle), chacune facultative sauf l'âge. Le classement des badges est dans le menu Informations.
 

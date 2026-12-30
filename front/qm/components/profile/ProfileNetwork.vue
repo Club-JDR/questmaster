@@ -6,9 +6,11 @@
  * around, the others follow; hovering or focusing one brings their lines
  * forward; a click opens their profile. Under reduced motion it settles at once
  * and only the dragged member moves. The GMs and table-mates listed below, each
- * a link to their profile, are the graph's text equivalent.
+ * a link to their profile, are the graph's text equivalent. A count of games
+ * there is a button: it unfolds the games behind it under the row, each a link
+ * to its announcement with who held which role.
  */
-import { computed, onBeforeUnmount, ref, shallowRef, triggerRef, watch } from "vue";
+import { computed, onBeforeUnmount, reactive, ref, shallowRef, triggerRef, watch } from "vue";
 import { RouterLink } from "vue-router";
 
 import type { Schemas } from "@shared/api/client";
@@ -27,6 +29,7 @@ import {
 import { useGraphPointer, reducedMotion } from "../graph/graphPointer";
 import { MAX_ZOOM, useGraphZoom, type Point } from "../graph/graphZoom";
 import NetworkLegend from "../graph/NetworkLegend.vue";
+import { sharedGames, type NetworkList } from "./sharedGames";
 import UserAvatar from "@shared/components/UserAvatar.vue";
 
 const props = defineProps<{
@@ -104,7 +107,7 @@ const pointer = useGraphPointer<GraphNode>({
   },
 });
 
-const lists = computed(() => [
+const lists = computed<{ key: NetworkList; title: string; icon: string; tone: string; count: number; people: Schemas["NetworkPerson"][] }[]>(() => [
   {
     key: "gms",
     title: props.own ? "MJ avec qui j'ai joué" : `MJ avec qui ${props.user.name} a joué`,
@@ -123,6 +126,19 @@ const lists = computed(() => [
   },
 ]);
 const plural = (n: number) => `${n} annonce${n > 1 ? "s" : ""}`;
+
+// A count unfolds the games behind it; several can be open at once.
+const unfolded = reactive(new Set<string>());
+watch(() => props.network, () => unfolded.clear());
+const gamesBySlug = computed(() => new Map(props.network.games.map((game) => [game.slug, game])));
+const owner = computed(() => ({ id: props.user.id, name: props.user.name, own: props.own }));
+const detailId = (list: NetworkList, person: Schemas["NetworkPerson"]) => `network-${list}-${person.id}`;
+function toggle(list: NetworkList, person: Schemas["NetworkPerson"]): void {
+  const id = detailId(list, person);
+  if (!unfolded.delete(id)) unfolded.add(id);
+}
+const detail = (list: NetworkList, person: Schemas["NetworkPerson"]) =>
+  sharedGames(list, person, gamesBySlug.value, owner.value);
 </script>
 
 <template>
@@ -302,7 +318,41 @@ const plural = (n: number) => `${n} annonce${n > 1 ? "s" : ""}`;
               <RouterLink :to="memberPath(person.id)" class="link link-hover truncate min-w-0">{{
                 person.name
               }}</RouterLink>
-              <span class="badge badge-sm bg-base-100">{{ plural(person.n) }}</span>
+              <button
+                type="button"
+                class="badge gap-1 text-xs cursor-pointer hover:border-primary"
+                :class="unfolded.has(detailId(list.key, person)) ? 'badge-neutral' : 'bg-base-100'"
+                :aria-expanded="unfolded.has(detailId(list.key, person))"
+                :aria-controls="detailId(list.key, person)"
+                :aria-label="`${plural(person.n)} avec ${person.name}`"
+                @click="toggle(list.key, person)"
+              >
+                {{ plural(person.n) }}
+                <i
+                  class="ph ph-caret-down"
+                  :class="{ 'rotate-180': unfolded.has(detailId(list.key, person)) }"
+                  aria-hidden="true"
+                ></i>
+              </button>
+              <!-- w-0 min-w-full: the detail fills the row without widening the list's columns. -->
+              <ul
+                v-if="unfolded.has(detailId(list.key, person))"
+                :id="detailId(list.key, person)"
+                class="col-span-3 w-0 min-w-full mt-1 mb-2 rounded-lg bg-base-100 px-3 divide-y divide-base-300"
+              >
+                <li v-for="game in detail(list.key, person)" :key="game.slug" class="py-2 space-y-0.5">
+                  <div class="flex items-baseline gap-2">
+                    <RouterLink :to="`/annonces/${game.slug}/`" class="link link-hover font-bold flex-1 min-w-0 break-words">{{
+                      game.name
+                    }}</RouterLink>
+                    <span class="text-xs text-base-content/70 whitespace-nowrap">{{ game.date }}</span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                    <span class="badge badge-xs" :class="game.typeClass">{{ game.type }}</span>
+                    <span class="text-base-content/70">{{ game.role }}</span>
+                  </div>
+                </li>
+              </ul>
             </li>
           </ul>
           <EmptyState v-else section text="Personne pour l'instant." />

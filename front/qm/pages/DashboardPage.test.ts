@@ -95,8 +95,9 @@ function mine(period: string) {
       network: {
         gm_count: 1,
         player_count: 0,
-        gms: [{ name: "Jadow", avatar: "/j.webp", n: 3 }],
+        gms: [{ name: "Jadow", avatar: "/j.webp", n: 3, games: [] }],
         players: [],
+        games: [],
       },
     },
   };

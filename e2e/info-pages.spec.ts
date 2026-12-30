@@ -191,6 +191,12 @@ test.describe("logged-in player", () => {
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         await loaded(page);
+        if (path.endsWith("onglet=entourage")) {
+          // The games behind a count, unfolded: checked too.
+          const count = page.getByRole("button", { name: /annonces? avec / }).first();
+          await count.click();
+          await expect(count).toHaveAttribute("aria-expanded", "true");
+        }
         await expectAccessible(page);
       }
     });

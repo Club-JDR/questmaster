@@ -7,7 +7,7 @@ import pytest
 
 from config.constants import BADGE_CAMPAIGN_ID, BADGE_OS_ID, RESTRICTION_LABELS, STATS_PERIODS
 from core.exceptions import ValidationError
-from core.models import GameViewer
+from core.models import Game, GameViewer
 from core.services.stats import ROLE_GM, ROLE_PLAYER, ROLE_VIEWER, StatsService
 from tests.factories import (
     GameFactory,
@@ -131,6 +131,28 @@ class TestStatsService:
         assert network["gm_count"] == 1  # only the other GM (of the game U plays in)
         assert network["player_count"] == 1  # only the table-mate (U excluded)
         assert network["players"][0]["name"] == mate.name
+
+    def test_network_lists_the_games_behind_each_count(self, db_session, default_system):
+        """Each count names its games, latest first, each described once with its GM."""
+        user, other_gm, mate = _build_scenario(db_session, default_system)
+        gm_game = db_session.query(Game).filter_by(gm_id=user.id).one()
+        player_game = db_session.query(Game).filter_by(gm_id=other_gm.id).one()
+        player_game.sessions[0].start = datetime(
+            2031, 1, 1, 20, 0, tzinfo=timezone.utc
+        )  # played after the GM's game
+        db_session.flush()
+
+        network = StatsService().get_dashboard_stats(user.id, 10)["stats"]["network"]
+
+        assert network["gms"][0]["games"] == [player_game.slug]
+        assert network["players"][0]["n"] == 2
+        assert network["players"][0]["games"] == [player_game.slug, gm_game.slug]
+        games = {g["slug"]: g for g in network["games"]}
+        assert [g["slug"] for g in network["games"]] == [player_game.slug, gm_game.slug]
+        assert games[player_game.slug]["gm"] == {"id": other_gm.id, "name": other_gm.name}
+        assert games[gm_game.slug]["gm"]["id"] == user.id
+        assert games[gm_game.slug]["type"] == "campaign"
+        assert games[player_game.slug]["date"].startswith("2031-01-01")
 
     def test_network_links_leave_out_former_members(self, db_session, default_system):
         """As in the club's network: a member who lost the player role is no tie."""

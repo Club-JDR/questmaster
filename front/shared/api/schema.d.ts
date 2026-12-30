@@ -14194,12 +14194,16 @@ export interface components {
             type: "oneshot" | "campaign";
         };
         /**
-         * @description Someone the caller played with, and in how many games
+         * @description Someone the caller played with, in how many games, and those games' slugs (latest first), each described in the network's `games`
          * @example {
          *       "id": "234567890123456789",
          *       "name": "Jadow",
          *       "avatar": "https://cdn.discordapp.com/avatars/1/abc.png",
-         *       "n": 4
+         *       "n": 2,
+         *       "games": [
+         *         "la-nuit-des-masques-notsag",
+         *         "les-brumes-d-ys-jadow"
+         *       ]
          *     }
          */
         NetworkPerson: {
@@ -14207,6 +14211,32 @@ export interface components {
             name: string;
             avatar: string;
             n: number;
+            games: string[];
+        };
+        /**
+         * @description A game behind a network count, once: `gm` is its GM (null if gone), `date` its latest session's start, else the game's date
+         * @example {
+         *       "slug": "la-nuit-des-masques-notsag",
+         *       "name": "La Nuit des Masques",
+         *       "type": "oneshot",
+         *       "gm": {
+         *         "id": "123456789012345678",
+         *         "name": "notsag"
+         *       },
+         *       "date": "2026-12-14T20:00:00+00:00"
+         *     }
+         */
+        NetworkGame: {
+            slug: string;
+            name: string;
+            /** @enum {string} */
+            type: "oneshot" | "campaign";
+            gm: {
+                id: string;
+                name: string;
+            } | null;
+            /** Format: date-time */
+            date: string;
         };
         /**
          * @description One of the member's strongest ties, for the profile's network graph (at most 12): `gm` games this person ran with the member as a player, `mine` games the member ran with them as a player, `mate` games they both played in.
@@ -14411,6 +14441,7 @@ export interface components {
                 player_count: number;
                 gms: components["schemas"]["NetworkPerson"][];
                 players: components["schemas"]["NetworkPerson"][];
+                games: components["schemas"]["NetworkGame"][];
                 links: components["schemas"]["NetworkLink"][];
             };
         };
@@ -14529,6 +14560,7 @@ export interface components {
          *           "player_count": 0,
          *           "gms": [],
          *           "players": [],
+         *           "games": [],
          *           "links": []
          *         },
          *         "since": "2026-01-04T19:00:00+00:00"
@@ -17216,6 +17248,7 @@ export interface components {
          *           "player_count": 0,
          *           "gms": [],
          *           "players": [],
+         *           "games": [],
          *           "links": []
          *         }
          *       },
