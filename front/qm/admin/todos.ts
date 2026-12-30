@@ -3,7 +3,7 @@
  * log line, of a refusal, and the search's fields). Deadlines are Paris days.
  */
 
-import type { Schemas } from "@shared/api/client";
+import { ApiError, type Schemas } from "@shared/api/client";
 import { formatDate, toParisInput } from "@shared/format";
 import type { SearchField, SearchSchema } from "@shared/search/query";
 
@@ -110,7 +110,8 @@ export const TODO_DONE = { label: "Terminée", badge: "badge-success" } as const
  */
 export function idleText(todo: Todo, now = new Date().toISOString()): string | null {
   // Out of #admin-todo, a task is not recalled for being idle.
-  if (todo.status === "done" || todo.due_on || !todo.in_channel) return null;
+  // Nor while it waits on another task.
+  if (todo.status === "done" || todo.due_on || !todo.in_channel || todo.blocked) return null;
   const days = daysBetween(parisDay(todo.changed_at), parisDay(now));
   return days >= IDLE_DAYS ? `sans changement depuis ${days} j` : null;
 }
@@ -171,6 +172,10 @@ export function logText({ action, detail }: TodoLogEntry): string {
       return "l'a postée dans #admin-todo";
     case "unposted":
       return "l'a retirée de #admin-todo";
+    case "after_set":
+      return detail ? `l'a placée après ${titlesText(detail.split("\n"))}` : "l'a libérée : elle n'attend plus aucune tâche";
+    case "unblocked":
+      return `l'a débloquée en terminant « ${detail} »`;
     case "due_set":
       return `a fixé la date limite au ${formatDate(detail ?? "", "long")}`;
     case "due_removed":
@@ -182,6 +187,12 @@ export function logText({ action, detail }: TodoLogEntry): string {
   }
 }
 
+/** Titles in words: « Devis » et « Salle ». */
+export function titlesText(titles: string[]): string {
+  const each = titles.map((title) => `« ${title} »`);
+  return each.length > 1 ? `${each.slice(0, -1).join(", ")} et ${each.at(-1)}` : (each[0] ?? "");
+}
+
 const BY_QUESTMASTER = ["reminded", "alerted", "departed", "returned", "reply_failed"];
 
 /** Who a log line is about: QuestMaster acts by itself too, an account may be deleted. */
@@ -189,8 +200,35 @@ export function logAuthor(entry: TodoLogEntry): string {
   return entry.user?.name ?? (BY_QUESTMASTER.includes(entry.action) ? "QuestMaster" : "Ancien membre");
 }
 
+/**
+ * A refused order between a project's tasks, in French: the task at odds comes
+ * with the refusal.
+ *
+ * @param error - The refusal.
+ * @returns Its words, or "" for another refusal.
+ */
+export function orderError(error: unknown): string {
+  if (!(error instanceof ApiError)) return "";
+  const title = String(error.details.title ?? "");
+  const day = typeof error.details.due_on === "string" ? formatDate(error.details.due_on, "long") : "";
+  switch (error.code) {
+    case "TASK_BEFORE_BLOCKER":
+      return `Elle attend « ${title} », prévue le ${day} : choisissez une date le même jour ou après.`;
+    case "TASK_AFTER_DEPENDENT":
+      return `« ${title} » l'attend et est prévue le ${day} : choisissez une date le même jour ou avant.`;
+    case "TODO_DEPENDENCY_CYCLE":
+      return `« ${title} » attend déjà cette tâche : elle ne peut pas l'attendre à son tour.`;
+    case "TODO_BLOCKED":
+      return "Cette tâche attend encore d'autres tâches : rechargez la page pour les voir.";
+    default:
+      return "";
+  }
+}
+
 /** A refused write, in French. */
 export function todoError(error: unknown): string {
+  const order = orderError(error);
+  if (order) return order;
   return actionError(error, "Impossible d'enregistrer ce changement. Réessayez.", {
     TODO_DONE: "Cette tâche vient d'être terminée par quelqu'un d'autre.",
     TODO_NOT_DONE: "Cette tâche est déjà rouverte.",
@@ -201,10 +239,11 @@ export function todoError(error: unknown): string {
     TODO_NO_GM_ROLE: "Cette personne n'a plus de compte : le rôle n'a pas été donné.",
     TODO_NO_SYSTEM: "Le système de cette demande a déjà été renseigné.",
     TASK_AFTER_DEADLINE: "Cette date est après l'échéance de son projet : choisissez une date avant, ou décalez l'échéance.",
+    TODO_BLOCKER_INVALID: "Une tâche n'attend que d'autres tâches de son projet.",
     VALIDATION_ERROR: `Vérifiez la saisie : un titre de ${TITLE_MAX} caractères au maximum, des sous-tâches de ${STEP_MAX}.`,
     ADMIN_REQUIRED: "Seul·es les admins peuvent agir sur ces tâches.",
     VIEWING_AS: "Quittez l'incarnation pour agir sur la todo.",
-    NOT_FOUND: "Cette tâche ou cette sous-tâche n'existe plus.",
+    NOT_FOUND: "Cette tâche, une tâche qu'elle attend ou cette sous-tâche n'existe plus.",
   });
 }
 

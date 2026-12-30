@@ -7,7 +7,9 @@
  * the project is open, the « + » of its heading unfolds a form creating one,
  * with a deadline if any, linked back to the project; posted in #admin-todo
  * only when ticked, else recalled in the project's post (Escape folds it again). A deadline after the project's says so, and creating
- * the task then moves the project's deadline to it.
+ * the task then moves the project's deadline to it. « Après… » makes it wait on
+ * open tasks of the project: neither posted nor recalled before they are done;
+ * the list says what a task still waits on.
  */
 import { computed, nextTick, ref, useId } from "vue";
 import { RouterLink } from "vue-router";
@@ -22,9 +24,11 @@ import {
   type NewProjectTask,
   openTasks,
   type Project,
+  type ProjectTask,
   taskStatus,
+  waitingOn,
 } from "../../admin/projects";
-import { TITLE_MAX } from "../../admin/todos";
+import { TITLE_MAX, titlesText } from "../../admin/todos";
 import UserAvatar from "@shared/components/UserAvatar.vue";
 import { LABEL } from "@shared/forms";
 
@@ -37,6 +41,7 @@ const id = useId();
 const title = ref("");
 const dueOn = ref("");
 const inChannel = ref(false);
+const after = ref<number[]>([]);
 const adding = ref(false);
 const unfolded = ref(false);
 const field = ref<HTMLInputElement | null>(null);
@@ -57,12 +62,23 @@ function fold(): void {
   adding.value = false;
   title.value = dueOn.value = "";
   inChannel.value = false;
+  after.value = [];
 }
+const waiting = (task: ProjectTask) => titlesText(waitingOn(props.project, task).map((other) => other.title));
 function submit(): void {
   const text = title.value.trim();
   if (!text) return;
-  const task = { title: text, dueOn: dueOn.value || null, moveDeadline: pastDeadline.value, inChannel: inChannel.value };
-  emit("add", task, () => (title.value = dueOn.value = ""));
+  const task = {
+    title: text,
+    dueOn: dueOn.value || null,
+    moveDeadline: pastDeadline.value,
+    inChannel: inChannel.value,
+    after: [...after.value],
+  };
+  emit("add", task, () => {
+    title.value = dueOn.value = "";
+    after.value = [];
+  });
 }
 </script>
 
@@ -119,6 +135,15 @@ function submit(): void {
       <label class="flex items-center gap-2 cursor-pointer text-sm py-1.5">
         <input v-model="inChannel" type="checkbox" class="checkbox checkbox-sm" /> Poster dans #admin-todo
       </label>
+      <fieldset v-if="tasks.length" class="basis-full" data-task-after>
+        <legend :class="LABEL">Après… (facultatif)</legend>
+        <div class="flex flex-wrap gap-x-4 gap-y-1">
+          <label v-for="task in tasks" :key="task.id" class="flex items-center gap-2 cursor-pointer text-sm min-w-0">
+            <input v-model="after" :value="task.id" type="checkbox" class="checkbox checkbox-sm" />
+            <span class="truncate">{{ task.title }}</span>
+          </label>
+        </div>
+      </fieldset>
       <button type="submit" class="btn btn-sm gap-1" :disabled="busy || !title.trim()">
         <i class="ph ph-list-plus" aria-hidden="true"></i> {{ pastDeadline ? "Créer et décaler l'échéance" : "Créer la tâche" }}
       </button>
@@ -131,9 +156,14 @@ function submit(): void {
     <ul v-if="tasks.length" class="space-y-1.5 text-sm" :id="`${id}-list`">
       <li v-for="task in shown" :key="task.id" class="flex items-center gap-2" data-project-task>
         <UserAvatar :user="task.assignee" size="sm" :title="taskStatus(task)" />
-        <RouterLink :to="{ path: '/admin/todo/', query: { tache: String(task.id) } }" class="link grow min-w-0 truncate">
-          {{ task.title }}
-        </RouterLink>
+        <span class="grow min-w-0 flex flex-col">
+          <RouterLink :to="{ path: '/admin/todo/', query: { tache: String(task.id) } }" class="link truncate">
+            {{ task.title }}
+          </RouterLink>
+          <span v-if="task.blocked" class="text-xs text-base-content/70 truncate" data-task-waiting>
+            <i class="ph ph-hourglass-medium" aria-hidden="true"></i> après {{ waiting(task) }}
+          </span>
+        </span>
         <span class="sr-only">{{ taskStatus(task) }}</span>
         <span
           v-if="task.due_on"

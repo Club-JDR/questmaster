@@ -1,9 +1,11 @@
 <script setup lang="ts">
 /**
  * A project's timeline, under its card's columns: its dated tasks on their day,
- * those without one on the day they were finished, today while it is open and
- * its deadline last. The line is drawn up to today; a finished task is filled
- * and ticked, a late one in red. Past its width it scrolls sideways (focusable,
+ * those without one on the day they were finished, or right after the last
+ * task they still wait on (a dashed dot, « après … » in its tooltip and for
+ * screen readers; no arrows between branches), today while it is open and its
+ * deadline last. The line is drawn up to today; a finished task is filled and
+ * ticked, a late one in red. Past its width it scrolls sideways (focusable,
  * so the keyboard scrolls it too).
  */
 import { computed } from "vue";
@@ -20,6 +22,7 @@ const STATES: Record<TimelinePoint["kind"], string> = {
   done: "faite",
   late: "dépassée",
   todo: "à faire",
+  after: "à faire",
   today: "",
   deadline: "",
 };
@@ -27,6 +30,7 @@ const DOTS: Record<TimelinePoint["kind"], string> = {
   done: "w-5 h-5 rounded-full bg-primary border-2 border-primary text-primary-content",
   late: "w-5 h-5 rounded-full bg-base-100 border-2 border-error",
   todo: "w-5 h-5 rounded-full bg-base-100 border-2 border-base-300",
+  after: "w-5 h-5 rounded-full bg-base-100 border-2 border-dashed border-base-content/70",
   today: "w-1 h-6 rounded bg-primary",
   deadline: "w-5 h-5 rounded-full bg-base-content text-base-100",
 };
@@ -95,11 +99,12 @@ const summary = computed(() => {
               'text-primary font-bold': point.kind === 'today',
               'font-bold': point.kind === 'deadline',
             }"
-            :title="point.title"
+            :title="point.note ? `${point.title} (${point.note})` : point.title"
           >
             {{ point.title }}
           </span>
           <span v-if="STATES[point.kind]" class="sr-only">, {{ STATES[point.kind] }}</span>
+          <span v-if="point.note" class="sr-only">, {{ point.note }}</span>
           <img
             v-if="point.who"
             :src="point.who.avatar"

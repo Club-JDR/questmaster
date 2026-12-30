@@ -568,6 +568,10 @@ TODO_LOG_STEP_CHECKED = "step_checked"
 TODO_LOG_STEP_UNCHECKED = "step_unchecked"
 TODO_LOG_POSTED = "posted"
 TODO_LOG_UNPOSTED = "unposted"
+# What a project's task waits on (detail: their titles, one a line; None: nothing any more),
+# and the task it waited on last, once done.
+TODO_LOG_AFTER_SET = "after_set"
+TODO_LOG_UNBLOCKED = "unblocked"
 TODO_LOG_DUE_SET = "due_set"
 TODO_LOG_DUE_REMOVED = "due_removed"
 TODO_LOG_REMINDED = "reminded"
@@ -594,6 +598,8 @@ TODO_ACTIONS = (
     TODO_LOG_STEP_UNCHECKED,
     TODO_LOG_POSTED,
     TODO_LOG_UNPOSTED,
+    TODO_LOG_AFTER_SET,
+    TODO_LOG_UNBLOCKED,
     TODO_LOG_DUE_SET,
     TODO_LOG_DUE_REMOVED,
     TODO_LOG_REMINDED,

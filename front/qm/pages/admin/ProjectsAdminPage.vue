@@ -285,7 +285,7 @@ const answerValidation = (
     `Réponse enregistrée : ${ANSWERS[answer.choice]}.`,
   );
 
-// A task of the todo made for the project, posted in #admin-todo only if asked.
+// A task of the todo made for the project, posted in #admin-todo only if asked (once free).
 async function addTask(project: Project, task: NewProjectTask, sent: () => void): Promise<void> {
   const body = {
     title: task.title,
@@ -294,9 +294,11 @@ async function addTask(project: Project, task: NewProjectTask, sent: () => void)
     project_id: project.id,
     move_deadline: task.moveDeadline,
     in_channel: task.inChannel,
+    after: task.after,
   };
   const write = () => apiSend("post", "/todos/", {}, body);
-  const where = task.inChannel ? "postée dans #admin-todo" : "rappelée dans le post du projet";
+  const posted = task.after.length ? "postée dans #admin-todo une fois les tâches attendues faites" : "postée dans #admin-todo";
+  const where = task.inChannel ? posted : "rappelée dans le post du projet";
   const moved = task.moveDeadline ? ` L'échéance du projet passe au ${formatDate(task.dueOn!, "long")}.` : "";
   if (await act(write, `Tâche « ${task.title} » créée dans la todo, ${where}.${moved}`)) sent();
 }

@@ -70,6 +70,7 @@ class ProjectRepository(BaseRepository[Project]):
             selectinload(Project.logs).joinedload(ProjectLog.user),
             selectinload(Project.tasks).joinedload(Todo.assignee),
             selectinload(Project.tasks).joinedload(Todo.done_by),
+            selectinload(Project.tasks).selectinload(Todo.blockers),
         )
 
     def get_detailed(self, project_id: int) -> Project | None:

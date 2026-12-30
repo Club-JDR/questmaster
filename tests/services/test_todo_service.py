@@ -1035,3 +1035,150 @@ class TestProjectTasks:
 
         assert service.prune() == 0
         assert db_session.get(Todo, todo.id) is todo
+
+
+class TestProjectTaskOrder:
+    """« Après… »: a project's task waiting on others of its project."""
+
+    @pytest.fixture
+    def project(self, db_session, service):
+        made = Project(title="Convention", kind=ProjectKind(name="Essai de l'ordre"))
+        db_session.add(made)
+        db_session.flush()
+        return made
+
+    @pytest.fixture
+    def task(self, service, project, ada):
+        def make(title, **fields):
+            fields.setdefault("in_channel", True)
+            return service.create(TodoDraft(title, project_id=project.id, **fields), ada)
+
+        return make
+
+    def test_posted_once_the_last_task_it_waits_on_is_done(self, service, mock_discord, task, ada):
+        devis, salle = task("Devis"), task("Salle")
+        service.outbox.drain()
+        affiche = task("Affiche", after=(devis.id, salle.id))
+        service.outbox.drain()
+        assert (affiche.blockers, affiche.message_id) == ([devis, salle], None)
+        assert _actions(affiche) == ["created", "after_set"]
+        assert affiche.logs[-1].detail == "Devis\nSalle"
+
+        service.finish(devis.id, ada)
+        service.outbox.drain()
+        assert affiche.message_id is None
+        service.finish(salle.id, ada)
+        service.outbox.drain()
+
+        assert affiche.message_id is not None
+        assert (affiche.logs[-1].action, affiche.logs[-1].detail) == ("unblocked", "Salle")
+
+    def test_out_of_the_channel_it_stays_out_once_free(self, service, task, ada):
+        devis = task("Devis")
+        affiche = task("Affiche", after=(devis.id,), in_channel=False)
+        service.finish(devis.id, ada)
+        service.outbox.drain()
+
+        assert affiche.message_id is None
+
+    def test_waiting_again_its_message_leaves_the_channel(self, service, mock_discord, task, ada):
+        devis = task("Devis")
+        affiche = task("Affiche", after=(devis.id,))
+        service.finish(devis.id, ada)
+        service.outbox.drain()
+        posted = affiche.message_id
+
+        service.reopen(devis.id, ada)
+        service.outbox.drain()
+
+        mock_discord.delete_message.assert_any_call(posted, ADMIN_CHANNEL)
+        assert affiche.message_id is None
+
+    def test_set_from_its_pencil_its_message_leaves_or_comes(self, service, task, ada):
+        devis, affiche = task("Devis"), task("Affiche")
+        service.outbox.drain()
+        assert affiche.message_id is not None
+
+        service.update(affiche.id, ada, {"after": [devis.id]})
+        service.outbox.drain()
+        assert affiche.message_id is None
+        service.update(affiche.id, ada, {"after": []})
+        service.outbox.drain()
+
+        assert affiche.message_id is not None
+        assert _actions(affiche)[-2:] == ["after_set", "after_set"]
+        assert affiche.logs[-1].detail is None
+        service.update(affiche.id, ada, {"after": []})
+        assert _actions(affiche)[-1] == "after_set"  # unchanged: not logged again
+
+    def test_not_recalled_while_it_waits(self, service, task):
+        devis = task("Devis")
+        affiche = task("Affiche", due_on=today(), after=(devis.id,))
+        affiche.changed_at = devis.changed_at = now_utc() - timedelta(days=30)
+
+        assert service.remind_due() == 1  # « Devis », idle
+        assert "reminded" not in _actions(affiche)
+
+    def test_finished_while_it_waits_only_when_forced(self, service, task, ada):
+        devis = task("Devis")
+        affiche = task("Affiche", after=(devis.id,))
+
+        with pytest.raises(TodoStateError) as refused:
+            service.finish(affiche.id, ada)
+        assert (_code(refused), refused.value.details) == ("TODO_BLOCKED", {"titles": ["Devis"]})
+        service.finish(affiche.id, ada, TodoEnding(force=True))
+        assert affiche.done_at is not None
+
+    def test_only_on_tasks_of_its_project(self, service, db_session, task, ada):
+        other = Project(title="Autre", kind=ProjectKind(name="Essai de l'ordre bis"))
+        db_session.add(other)
+        db_session.flush()
+        stranger = service.create(TodoDraft("Ailleurs", project_id=other.id), ada)
+        loose = service.create(TodoDraft("Sans projet"), ada)
+        affiche = task("Affiche")
+
+        for blocker in (stranger, loose, affiche):
+            with pytest.raises(ValidationError) as refused:
+                service.update(affiche.id, ada, {"after": [blocker.id]})
+            assert _code(refused) == "TODO_BLOCKER_INVALID"
+        with pytest.raises(ValidationError) as refused:
+            service.create(TodoDraft("x", after=(affiche.id,)), ada)
+        assert _code(refused) == "TODO_BLOCKER_INVALID"
+        with pytest.raises(NotFoundError):
+            service.update(affiche.id, ada, {"after": [affiche.id + 1000]})
+
+    def test_never_in_a_circle(self, service, task, ada):
+        devis = task("Devis")
+        salle = task("Salle", after=(devis.id,))
+        affiche = task("Affiche", after=(salle.id,))
+
+        with pytest.raises(ValidationError) as refused:
+            service.update(devis.id, ada, {"after": [affiche.id]})
+        assert (_code(refused), refused.value.details["title"]) == (
+            "TODO_DEPENDENCY_CYCLE",
+            "Affiche",
+        )
+
+    def test_never_due_before_a_dated_task_it_waits_on(self, service, task, ada):
+        devis = task("Devis", due_on=today() + timedelta(days=5))
+
+        with pytest.raises(TodoStateError) as refused:
+            task("Affiche", due_on=today() + timedelta(days=2), after=(devis.id,))
+        assert _code(refused) == "TASK_BEFORE_BLOCKER"
+        assert refused.value.details["title"] == "Devis"
+        affiche = task("Affiche", due_on=today() + timedelta(days=5), after=(devis.id,))
+        with pytest.raises(TodoStateError) as refused:
+            service.update(devis.id, ada, {"due_on": today() + timedelta(days=6)})
+        assert _code(refused) == "TASK_AFTER_DEPENDENT"
+        with pytest.raises(TodoStateError) as refused:
+            service.update(affiche.id, ada, {"due_on": today()})
+        assert _code(refused) == "TASK_BEFORE_BLOCKER"
+
+    def test_a_done_task_it_waited_on_sets_no_day(self, service, task, ada):
+        devis = task("Devis", due_on=today() + timedelta(days=5))
+        affiche = task("Affiche", after=(devis.id,))
+        service.finish(devis.id, ada)
+
+        service.update(affiche.id, ada, {"due_on": today()})
+
+        assert affiche.due_on == today()

@@ -8326,7 +8326,7 @@ export interface paths {
         put?: never;
         /**
          * Create a task, posted in the admins' Discord channel
-         * @description 20 subtasks at most (400 `TODO_TOO_MANY_STEPS`). A `project_id` unknown: 404; ended: 409 `PROJECT_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         * @description 20 subtasks at most (400 `TODO_TOO_MANY_STEPS`). A `project_id` unknown: 404; ended: 409 `PROJECT_CLOSED`. Due before an open task it waits on: 409 `TASK_BEFORE_BLOCKER` (`details.due_on`, `details.title`). Refused while viewing the site as a member (403 `VIEWING_AS`).
          */
         post: {
             parameters: {
@@ -8546,7 +8546,7 @@ export interface paths {
         head?: never;
         /**
          * Change an open task's title or deadline
-         * @description 409 `TODO_DONE` once finished; 409 `TASK_AFTER_DEADLINE` for a task of an open project due after its deadline (`details.due_on`), unless `move_deadline`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         * @description 409 `TODO_DONE` once finished; 409 `TASK_AFTER_DEADLINE` for a task of an open project due after its deadline (`details.due_on`), unless `move_deadline`; 409 `TASK_BEFORE_BLOCKER` due before an open task it waits on, `TASK_AFTER_DEPENDENT` after an open one waiting on it (`details.due_on`, `details.title`). Refused while viewing the site as a member (403 `VIEWING_AS`).
          */
         patch: {
             parameters: {
@@ -8697,7 +8697,7 @@ export interface paths {
         put?: never;
         /**
          * Finish a task
-         * @description 409 `TODO_STEPS_LEFT` (`details.count`) with subtasks left, unless `force` (the log then says how many); `TODO_DONE`. `reply`: the bot answers the member's message the task was made from, in the caller's name (ignored unless `can_reply`). Refused while viewing the site as a member (403 `VIEWING_AS`).
+         * @description 409 `TODO_STEPS_LEFT` (`details.count`) with subtasks left, unless `force` (the log then says how many); `TODO_BLOCKED` (`details.titles`) while it waits on open tasks of its project, unless `force`; `TODO_DONE`. The tasks it was the last open one of that others waited on are posted, if they are to be. `reply`: the bot answers the member's message the task was made from, in the caller's name (ignored unless `can_reply`). Refused while viewing the site as a member (403 `VIEWING_AS`).
          */
         post: {
             parameters: {
@@ -15923,7 +15923,7 @@ export interface components {
             id: number;
             user: components["schemas"]["PublicUser"] | null;
             /** @enum {string} */
-            action: "created" | "reported" | "alerted" | "departed" | "returned" | "edited" | "taken" | "released" | "finished" | "reopened" | "commented" | "step_added" | "step_removed" | "step_checked" | "step_unchecked" | "posted" | "unposted" | "due_set" | "due_removed" | "reminded" | "replied" | "reply_failed" | "system_created" | "gm_role_given" | "moderation_post";
+            action: "created" | "reported" | "alerted" | "departed" | "returned" | "edited" | "taken" | "released" | "finished" | "reopened" | "commented" | "step_added" | "step_removed" | "step_checked" | "step_unchecked" | "posted" | "unposted" | "after_set" | "unblocked" | "due_set" | "due_removed" | "reminded" | "replied" | "reply_failed" | "system_created" | "gm_role_given" | "moderation_post";
             detail: string | null;
             /** Format: date-time */
             created_at: string;
@@ -15946,6 +15946,9 @@ export interface components {
          *       "status": "unassigned",
          *       "due_on": "2026-12-21",
          *       "in_channel": true,
+         *       "project_id": null,
+         *       "after": [],
+         *       "blocked": false,
          *       "created_at": "2026-12-19T09:00:00+00:00",
          *       "created_by": {
          *         "id": "234567890123456789",
@@ -16017,6 +16020,16 @@ export interface components {
             due_on: string | null;
             /** @description Whether its message is in the admins' channel; a project's task may stay out of it, recalled in the project's post (never for being idle) */
             in_channel: boolean;
+            /** @description The admins' project it serves */
+            project_id: number | null;
+            /** @description The tasks of its project it waits on (« Après… »), the oldest first */
+            after: {
+                id: number;
+                title: string;
+                done: boolean;
+            }[];
+            /** @description Whether one of the tasks it waits on is open: neither posted in the admins' channel nor recalled until they are all done */
+            blocked: boolean;
             /** Format: date-time */
             created_at: string;
             created_by: components["schemas"]["PublicUser"] | null;
@@ -16611,6 +16624,8 @@ export interface components {
             move_deadline: boolean;
             /** @description A project's task: post it in the admins' channel, or take it out (ignored for a task of no project, always there) */
             in_channel?: boolean;
+            /** @description The ids of the tasks of its project it waits on, replacing those it did (404 for an unknown one; 400 `TODO_BLOCKER_INVALID` for itself, a task of no or another project; 400 `TODO_DEPENDENCY_CYCLE`, `details.title`, for one that waits on it) */
+            after?: number[];
         };
         /**
          * @example {
@@ -16645,6 +16660,11 @@ export interface components {
              * @default true
              */
             in_channel: boolean;
+            /**
+             * @description The ids of the tasks of its project it waits on: not posted nor recalled before they are done (404 for an unknown one, 400 `TODO_BLOCKER_INVALID` for one of no or another project)
+             * @default []
+             */
+            after: number[];
         };
         /**
          * @description A type of project, a tag of the projects' forum
@@ -16818,10 +16838,12 @@ export interface components {
             }[];
         };
         /**
-         * @description A task of the todo made for a project, one of its steps: by when (`due_on`, null: no day), where it stands, who has or did it, and when (`done_at`)
+         * @description A task of the todo made for a project, one of its steps: by when (`due_on`, null: no day), where it stands, the ids of the project's tasks it waits on (`after`) and whether one is open (`blocked`), who has or did it, and when (`done_at`)
          * @example {
          *       "id": 12,
          *       "title": "Demander le devis de la salle",
+         *       "after": [],
+         *       "blocked": false,
          *       "status": "taken",
          *       "due_on": "2027-03-01",
          *       "assignee": {
@@ -16836,6 +16858,8 @@ export interface components {
         ProjectTask: {
             id: number;
             title: string;
+            after: number[];
+            blocked: boolean;
             /** @enum {string} */
             status: "unassigned" | "taken" | "done";
             /** Format: date */

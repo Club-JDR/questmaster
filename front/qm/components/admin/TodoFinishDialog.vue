@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * Before a task is finished: the subtasks left, and the answer to the member
- * whose message it was made from, filled with the admin's usual one.
+ * Before a task is finished: the subtasks left, the tasks of its project it
+ * still waits on, and the answer to the member whose message it was made from,
+ * filled with the admin's usual one.
  */
 import { computed, ref, useId, watch } from "vue";
 
@@ -23,6 +24,7 @@ const open = defineModel<boolean>("open", { required: true });
 
 const id = useId();
 const left = computed(() => props.todo?.steps.filter((step) => !step.done) ?? []);
+const waiting = computed(() => props.todo?.after.filter((other) => !other.done) ?? []);
 const answering = ref(true);
 const text = ref("");
 const gif = ref(true);
@@ -35,7 +37,7 @@ watch(open, (shown) => {
 
 const title = computed(() => {
   if (props.todo?.can_reply) return `Terminer et répondre à ${props.todo.origin_author}`;
-  return "Il reste des sous-tâches";
+  return left.value.length ? "Il reste des sous-tâches" : "Elle attend d'autres tâches";
 });
 const empty = computed(() => !text.value.trim() && !(gif.value && props.usual?.gif));
 
@@ -54,6 +56,13 @@ function submit(): void {
           <li v-for="step in left" :key="step.id" class="break-words">{{ step.label }}</li>
         </ul>
         <p class="text-sm text-base-content/70">Le journal notera qu'elles n'étaient pas cochées.</p>
+      </div>
+      <div v-if="waiting.length" data-finish-waiting>
+        <p>« {{ todo.title }} » attend encore :</p>
+        <ul class="list-disc pl-6 py-2">
+          <li v-for="other in waiting" :key="other.id" class="break-words">{{ other.title }}</li>
+        </ul>
+        <p class="text-sm text-base-content/70">Vous pouvez la terminer avant elles.</p>
       </div>
       <template v-if="todo.can_reply">
         <label class="flex items-center gap-2 cursor-pointer py-1">
@@ -77,7 +86,7 @@ function submit(): void {
       </template>
       <div class="modal-action">
         <button type="button" class="btn btn-ghost" @click="open = false">Annuler</button>
-        <button type="submit" class="btn btn-primary" :disabled="busy">{{ left.length ? "Terminer quand même" : "Terminer" }}</button>
+        <button type="submit" class="btn btn-primary" :disabled="busy">{{ left.length || waiting.length ? "Terminer quand même" : "Terminer" }}</button>
       </div>
     </form>
   </ModalDialog>

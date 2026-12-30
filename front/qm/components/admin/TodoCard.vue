@@ -3,7 +3,8 @@
  * An admin task: where it comes from, its deadline, its subtasks and who has
  * it; « Sous-tâche » opens the field adding one, folded or not, and each
  * subtask of an open task is reworded (the pencil) or removed in place;
- * unfolded, its log and comments. It only says what the admin asks for: the page writes.
+ * unfolded, its log and comments. A project's task says which of its project's
+ * tasks it still waits on (not posted nor recalled meanwhile). It only says what the admin asks for: the page writes.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from "vue";
 
@@ -22,6 +23,7 @@ import {
   STEP_MAX,
   STEPS_MAX,
   TODO_DONE,
+  titlesText,
   type Todo,
 } from "../../admin/todos";
 import { SEVERITY_LABELS } from "../../admin/infractions";
@@ -52,6 +54,8 @@ const done = computed(() => props.todo.status === "done");
 const mine = computed(() => props.todo.assignee?.id === props.me);
 const timing = computed(() => (props.todo.due_on && !done.value ? dueTiming(props.todo.due_on) : null));
 const idle = computed(() => idleText(props.todo));
+// The tasks of its project it still waits on: neither posted nor recalled meanwhile.
+const waiting = computed(() => titlesText(props.todo.after.filter((other) => !other.done).map((other) => other.title)));
 /** The links, but the one its button already is. */
 const links = computed(() => props.todo.links.filter((link) => link.url !== props.todo.button?.url));
 const comments = computed(() => commentsOf(props.todo));
@@ -166,6 +170,9 @@ function tick(stepId: number, event: Event): void {
             <span v-if="idle" class="font-bold text-error-accent">{{ idle }}</span>
             <span v-if="!done && !todo.in_channel" data-todo-out>
               <i class="ph ph-eye-slash" aria-hidden="true"></i> Hors de #admin-todo
+            </span>
+            <span v-if="!done && todo.blocked" class="font-bold text-base-content" data-todo-waiting>
+              <i class="ph ph-hourglass-medium" aria-hidden="true"></i> Après {{ waiting }}
             </span>
           </p>
         </div>

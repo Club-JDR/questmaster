@@ -4584,6 +4584,8 @@ components:
             - step_unchecked
             - posted
             - unposted
+            - after_set
+            - unblocked
             - due_set
             - due_removed
             - reminded
@@ -4613,7 +4615,7 @@ components:
         (once). `links`: where it leads, a QuestMaster path or a full address. `button`: its
         template's button (a link of the same kind), null without one or once it is done.
       required:
-        [id, title, body, source, links, origin_author, button, asked_system, can_reply, asks_gm_role, sanction_url, infractions, status, due_on, in_channel, created_at, created_by, changed_at, assignee, done_at, done_by, steps, log]
+        [id, title, body, source, links, origin_author, button, asked_system, can_reply, asks_gm_role, sanction_url, infractions, status, due_on, in_channel, project_id, after, blocked, created_at, created_by, changed_at, assignee, done_at, done_by, steps, log]
       properties:
         id:
           type: integer
@@ -4689,6 +4691,27 @@ components:
           description: >-
             Whether its message is in the admins' channel; a project's task may stay out of it,
             recalled in the project's post (never for being idle)
+        project_id:
+          type: [integer, "null"]
+          description: The admins' project it serves
+        after:
+          type: array
+          description: The tasks of its project it waits on (« Après… »), the oldest first
+          items:
+            type: object
+            required: [id, title, done]
+            properties:
+              id:
+                type: integer
+              title:
+                type: string
+              done:
+                type: boolean
+        blocked:
+          type: boolean
+          description: >-
+            Whether one of the tasks it waits on is open: neither posted in the admins' channel
+            nor recalled until they are all done
         created_at:
           type: string
           format: date-time
@@ -4734,6 +4757,9 @@ components:
         status: unassigned
         due_on: "2026-12-21"
         in_channel: true
+        project_id: null
+        after: []
+        blocked: false
         created_at: "2026-12-19T09:00:00+00:00"
         created_by: {id: "234567890123456789", name: Jadow, avatar: /static/img/avatar.webp}
         changed_at: "2026-12-19T09:00:00+00:00"
@@ -5568,6 +5594,14 @@ components:
           description: >-
             A project's task: post it in the admins' channel, or take it out (ignored for a task
             of no project, always there)
+        after:
+          type: array
+          description: >-
+            The ids of the tasks of its project it waits on, replacing those it did (404 for an
+            unknown one; 400 `TODO_BLOCKER_INVALID` for itself, a task of no or another project;
+            400 `TODO_DEPENDENCY_CYCLE`, `details.title`, for one that waits on it)
+          items:
+            type: integer
       example: {due_on: "2026-12-21"}
 
     TodoInput:
@@ -5610,6 +5644,15 @@ components:
           description: >-
             Post it in the admins' channel; a project's task may stay out of it (always posted
             without a project)
+        after:
+          type: array
+          default: []
+          description: >-
+            The ids of the tasks of its project it waits on: not posted nor recalled before they
+            are done (404 for an unknown one, 400 `TODO_BLOCKER_INVALID` for one of no or another
+            project)
+          items:
+            type: integer
       example:
         title: Archiver les salons des campagnes finies
         due_on: "2026-12-21"
@@ -5903,13 +5946,20 @@ components:
       type: object
       description: >-
         A task of the todo made for a project, one of its steps: by when (`due_on`, null: no
-        day), where it stands, who has or did it, and when (`done_at`)
-      required: [id, title, status, due_on, assignee, done_by, done_at]
+        day), where it stands, the ids of the project's tasks it waits on (`after`) and whether
+        one is open (`blocked`), who has or did it, and when (`done_at`)
+      required: [id, title, after, blocked, status, due_on, assignee, done_by, done_at]
       properties:
         id:
           type: integer
         title:
           type: string
+        after:
+          type: array
+          items:
+            type: integer
+        blocked:
+          type: boolean
         status:
           type: string
           enum: [unassigned, taken, done]
@@ -5930,6 +5980,8 @@ components:
       example:
         id: 12
         title: Demander le devis de la salle
+        after: []
+        blocked: false
         status: taken
         due_on: "2027-03-01"
         assignee: {id: "234567890123456789", name: Jadow, avatar: /static/img/avatar.webp}
@@ -12376,7 +12428,8 @@ paths:
       summary: Create a task, posted in the admins' Discord channel
       description: >-
         20 subtasks at most (400 `TODO_TOO_MANY_STEPS`). A `project_id` unknown: 404; ended: 409
-        `PROJECT_CLOSED`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+        `PROJECT_CLOSED`. Due before an open task it waits on: 409 `TASK_BEFORE_BLOCKER`
+        (`details.due_on`, `details.title`). Refused while viewing the site as a member (403 `VIEWING_AS`).
       tags: [Todo]
       requestBody:
         required: true
@@ -12494,8 +12547,10 @@ paths:
       summary: Change an open task's title or deadline
       description: >-
         409 `TODO_DONE` once finished; 409 `TASK_AFTER_DEADLINE` for a task of an open project due
-        after its deadline (`details.due_on`), unless `move_deadline`. Refused while viewing the
-        site as a member (403 `VIEWING_AS`).
+        after its deadline (`details.due_on`), unless `move_deadline`; 409 `TASK_BEFORE_BLOCKER`
+        due before an open task it waits on, `TASK_AFTER_DEPENDENT` after an open one waiting on
+        it (`details.due_on`, `details.title`). Refused while viewing the site as a member (403
+        `VIEWING_AS`).
       tags: [Todo]
       requestBody:
         required: true
@@ -12593,7 +12648,9 @@ paths:
       summary: Finish a task
       description: >-
         409 `TODO_STEPS_LEFT` (`details.count`) with subtasks left, unless `force` (the log
-        then says how many); `TODO_DONE`. `reply`: the bot answers the member's message the task
+        then says how many); `TODO_BLOCKED` (`details.titles`) while it waits on open tasks of
+        its project, unless `force`; `TODO_DONE`. The tasks it was the last open one of that
+        others waited on are posted, if they are to be. `reply`: the bot answers the member's message the task
         was made from, in the caller's name (ignored unless `can_reply`). Refused while viewing the site as a member (403 `VIEWING_AS`).
       tags: [Todo]
       requestBody:

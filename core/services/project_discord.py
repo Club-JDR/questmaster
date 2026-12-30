@@ -24,6 +24,7 @@ from config.constants import (
 from core.exceptions import DiscordAPIError
 from core.extensions import db
 from core.models import Project, ProjectKind, ProjectLog, ProjectValidation, Todo
+from core.services.todo_dependency import is_blocked
 from core.utils.project_message import (
     called_ids,
     is_closed,
@@ -299,7 +300,8 @@ def remind_project(discord: DiscordService, payload: dict) -> None:
 def remind_project_step(discord: DiscordService, payload: dict) -> None:
     """Recall a project's task kept out of the admins' channel in its project's post, calling
     who took it (else whom the project's reminders call), unless it no longer applies (the
-    task done, posted in the channel meanwhile or undated, its project paused or ended).
+    task done, posted in the channel meanwhile, undated or waiting on an open task, its
+    project paused or ended).
 
     Args:
         discord: The Discord service.
@@ -309,7 +311,13 @@ def remind_project_step(discord: DiscordService, payload: dict) -> None:
 
     todo = db.session.get(Todo, payload["todo_id"])
     project = todo.project if todo is not None else None
-    waiting = todo is not None and todo.done_at is None and not todo.in_channel and todo.due_on
+    waiting = (
+        todo is not None
+        and todo.done_at is None
+        and not todo.in_channel
+        and todo.due_on
+        and not is_blocked(todo)
+    )
     live = project is not None and project.status in PROJECT_OPEN_STATUSES
     if not (waiting and live) or project.status == PROJECT_PAUSED or not project.post_id:
         logger.info(f"Todo {payload['todo_id']}: reminder in its project's post no longer due")

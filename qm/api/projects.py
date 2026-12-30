@@ -26,6 +26,7 @@ from core.services.project_validation import (
     validated_frame,
 )
 from core.services.todo import todo_status
+from core.services.todo_dependency import is_blocked
 from qm.api.auth import api_admin_required, not_while_viewing_as
 from qm.api.pagination import paginated_response, parse_pagination_args
 from qm.api.people import person_json
@@ -94,10 +95,12 @@ def _log_json(entry: ProjectLog) -> dict:
 
 def _task_json(todo: Todo) -> dict:
     """A task of the todo made for a project, one of its steps: what, by when, where it stands,
-    who has or did it, and when."""
+    which of the project's tasks it waits on, who has or did it, and when."""
     return {
         "id": todo.id,
         "title": todo.title,
+        "after": [blocker.id for blocker in todo.blockers],
+        "blocked": is_blocked(todo),
         "status": todo_status(todo),
         "due_on": todo.due_on.isoformat() if todo.due_on else None,
         "assignee": person_json(todo.assignee),

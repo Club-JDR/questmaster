@@ -476,6 +476,8 @@ class TodoUpdateSchema(Schema):
     move_deadline = fields.Boolean(load_default=False)
     # A project's task posted in the admins' channel, or kept out of it.
     in_channel = fields.Boolean()
+    # The tasks of its project it waits on (« Après… »); absent: unchanged.
+    after = fields.List(fields.Integer())
 
 
 class TodoSchema(TodoUpdateSchema):
@@ -485,6 +487,7 @@ class TodoSchema(TodoUpdateSchema):
     take = fields.Boolean(load_default=False)
     project_id = fields.Integer(allow_none=True, load_default=None)
     in_channel = fields.Boolean(load_default=True)
+    after = fields.List(fields.Integer(), load_default=list)
 
 
 class TodoTemplateSchema(Schema):
