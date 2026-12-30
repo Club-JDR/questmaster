@@ -301,6 +301,22 @@ describe("the admins' todo", () => {
     expect(boxes[1]!.element.checked).toBe(false);
   });
 
+  it("adds a subtask without unfolding the task", async () => {
+    const wrapper = await mountPage();
+    const card = wrapper.get('[data-todo="7"]');
+    expect(card.find('input[aria-label="Nouvelle sous-tâche"]').exists()).toBe(false);
+    await click(card, "Sous-tâche");
+    const field = card.get<HTMLInputElement>('input[aria-label="Nouvelle sous-tâche"]');
+    await field.setValue(" Trier ");
+    await field.element.form!.dispatchEvent(new Event("submit"));
+    await flushPromises();
+
+    expect(apiSend).toHaveBeenCalledExactlyOnceWith("post", "/todos/{todoId}/steps/", { todoId: 7 }, { label: "Trier" });
+    expect(card.find('ol[aria-label^="Journal de"]').exists()).toBe(false);
+    await field.trigger("keydown", { key: "Escape" });
+    expect(card.find('input[aria-label="Nouvelle sous-tâche"]').exists()).toBe(false);
+  });
+
   it("unfolds a task's details and log from its foot, and folds them again", async () => {
     const wrapper = await mountPage();
     const card = wrapper.get('[data-todo="7"]');
