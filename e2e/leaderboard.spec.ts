@@ -55,10 +55,10 @@ test.describe("logged-in player", () => {
     const { player, gm, event } = seed();
     await page.goto(PATH);
 
-    const scope = page.getByRole("group", { name: "Portée du classement" });
-    // The radio is visually hidden: its label is what one clicks.
-    await scope.getByText("Événements").click();
-    await expect(scope.getByRole("radio", { name: "Événements" })).toBeChecked();
+    const scope = page.getByRole("navigation", { name: "Portée du classement" });
+    await scope.getByRole("link", { name: "Événements" }).click();
+    await expect(page).toHaveURL(`${PATH}?scope=events`);
+    await expect(scope.getByRole("link", { name: "Événements" })).toHaveAttribute("aria-current", "page");
     await page.getByLabel("Évènement").selectOption(String(event.id));
     await page.getByRole("button", { name: "Afficher" }).click();
 

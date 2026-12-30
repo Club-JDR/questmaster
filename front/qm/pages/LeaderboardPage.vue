@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * Badge leaderboard (`/badges/classement/`): global top 10s per badge, or a
- * special event's top players/GMs (`?event=<id>`).
+ * Badge leaderboard (`/badges/classement/`): global top 10s per badge, or the
+ * events' boards (`?scope=events`), a special event's top players/GMs once one
+ * is picked (`?event=<id>`).
  * Public: the endpoints serve anonymous callers.
  */
 import { computed, ref, watch } from "vue";
@@ -19,10 +20,6 @@ import StaleToast from "../components/StaleToast.vue";
 import { LABEL } from "@shared/forms";
 
 type Mode = "global" | "events";
-const MODES: { key: Mode; label: string }[] = [
-  { key: "global", label: "Global" },
-  { key: "events", label: "Événements" },
-];
 
 const route = useRoute();
 const router = useRouter();
@@ -33,8 +30,22 @@ function parseEventId(value: unknown): number | null {
 }
 
 const selectedEventId = computed(() => parseEventId(route.query.event));
-const mode = ref<Mode>(selectedEventId.value ? "events" : "global");
-const pickedEvent = ref(selectedEventId.value ? String(selectedEventId.value) : "");
+const mode = computed<Mode>(() =>
+  selectedEventId.value !== null || route.query.scope === "events" ? "events" : "global",
+);
+/** The events' query: the event shown, else only the scope. */
+const eventsQuery = (event: string) => (event ? { event } : { scope: "events" });
+const modeLinks = computed(() => [
+  { key: "global" as const, label: "Global", to: { query: {} } },
+  {
+    key: "events" as const,
+    label: "Événements",
+    to: { query: eventsQuery(selectedEventId.value ? String(selectedEventId.value) : "") },
+  },
+]);
+const pickedEvent = ref("");
+// The select follows the URL, back button included.
+watch(selectedEventId, (id) => (pickedEvent.value = id ? String(id) : ""), { immediate: true });
 
 const global = useResource(
   async () => {
@@ -56,8 +67,7 @@ const eventBoard = computed(() => (eventState.value === "ready" ? board.data.val
 watch(selectedEventId, (id) => id !== null && void board.load(), { immediate: true });
 
 function showEvent(): void {
-  const query = pickedEvent.value ? { event: pickedEvent.value } : {};
-  void router.replace({ query });
+  void router.replace({ query: eventsQuery(pickedEvent.value) });
 }
 
 const eventLabel = (event: Schemas["SpecialEvent"]) =>
@@ -72,7 +82,7 @@ const swatch = (color: number | null) =>
   </h1>
 
   <div class="flex justify-center mb-4">
-    <ViewSwitch v-model="mode" label="Portée du classement" :items="MODES" />
+    <ViewSwitch :model-value="mode" label="Portée du classement" :items="modeLinks" />
   </div>
 
   <LoadStatus
