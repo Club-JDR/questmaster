@@ -35,6 +35,7 @@ from config.constants import (
     MEMBERSHIP_WELCOME_TEMPLATE,
     PLAYER_ROLE_PERMISSION,
     TODO_LOG_REPLY_FAILED,
+    TODO_NOTED_EMOJI,
     TODO_PICTURE_PREVIEW_WIDTH,
     TODO_SOURCE_SYSTEM,
     TODO_TAKEN_EMOJI,
@@ -783,17 +784,14 @@ def _remind_todo(discord: DiscordService, payload: dict) -> None:
 
 
 def _mark_todo_origin(discord: DiscordService, payload: dict) -> None:
-    """Show on a member's message whether an admin has their request, if the bot can."""
+    """Show on a member's message that it is a task and whether an admin has it, if it can."""
     todo = db.session.get(Todo, payload["todo_id"])
     if todo is None or not todo.origin_message_id:
         return
+    message = (todo.origin_message_id, todo.origin_channel_id)
     try:
-        discord.set_own_reaction(
-            todo.origin_message_id,
-            todo.origin_channel_id,
-            TODO_TAKEN_EMOJI,
-            todo.assignee_id is not None,
-        )
+        discord.set_own_reaction(*message, TODO_NOTED_EMOJI, True)
+        discord.set_own_reaction(*message, TODO_TAKEN_EMOJI, todo.assignee_id is not None)
     except DiscordAPIError as e:
         if not _is_permanent(e):
             raise

@@ -3,7 +3,7 @@
 from dataclasses import replace
 from datetime import timedelta
 from io import BytesIO
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 import pytest
 from PIL import Image
@@ -509,17 +509,25 @@ class TestFromAMessage:
         assert f"[Voir le message]({url})" in embed["description"]
         assert "Message Discord de Loup" in embed["description"]
 
+    def test_noted_once_it_is_a_task(self, service, mock_discord, todo):
+        service.outbox.drain()
+
+        assert mock_discord.set_own_reaction.call_args_list == [
+            call(ORIGIN.message_id, ORIGIN.channel_id, "\U0001f5d2\ufe0f", True),
+            call(ORIGIN.message_id, ORIGIN.channel_id, "👀", False),
+        ]
+
     def test_marked_while_someone_has_it(self, service, mock_discord, todo, ada, bob):
         mark = mock_discord.set_own_reaction
         service.outbox.drain()
-        mark.assert_not_called()
+        mark.reset_mock()
 
         service.take(todo.id, ada)
         service.outbox.drain()
-        mark.assert_called_once_with(ORIGIN.message_id, ORIGIN.channel_id, "👀", True)
+        mark.assert_called_with(ORIGIN.message_id, ORIGIN.channel_id, "👀", True)
         service.take(todo.id, bob, take_over=True)
         service.outbox.drain()
-        assert mark.call_count == 1
+        assert mark.call_count == 2
         service.release(todo.id, bob)
         service.outbox.drain()
         assert mark.call_args.args[-1] is False

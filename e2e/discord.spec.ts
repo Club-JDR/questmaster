@@ -1163,7 +1163,7 @@ test.describe("the admins' todo", () => {
     await interact(component(form.data.custom_id, admin, { ...ADMIN, inputs }));
     let state = await drain();
     expect(posted(state, title)[0].embeds![0].description).toContain("Merci !");
-    expect(current(state)?.reactions).toEqual(["👀"]);
+    expect(current(state)?.reactions).toEqual(["🗒️", "👀"]);
     const again = await (await interact(messageCommand(command, admin, asked, ADMIN.roles))).json();
     expect(again.data.content).toContain("déjà");
 
