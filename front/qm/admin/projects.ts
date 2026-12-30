@@ -392,7 +392,7 @@ function waitingPoints(project: Project, days: Map<number, string>): TimelinePoi
     for (const task of left) {
       const anchors = task.after.filter((id) => days.has(id));
       if (!anchors.length || task.after.some((id) => left.some((other) => other.id === id))) continue;
-      const day = anchors.map((id) => days.get(id)!).sort().at(-1)!;
+      const day = anchors.map((id) => days.get(id)!).reduce((latest, other) => (other > latest ? other : latest));
       const depth = Math.max(...anchors.map((id) => depths.get(id) ?? 0)) + 1;
       const note = `après ${titlesText(waitingOn(project, task).map((other) => other.title))}`;
       points.push({ key: `task-${task.id}`, day, kind: "after", title: task.title, who: task.assignee, note, depth });
