@@ -1143,6 +1143,35 @@ class TodoService:
         _set_step(todo, _find_step(todo, step_id), actor_id, done)
         return self._save(todo)
 
+    def rename_step(self, todo_id: int, step_id: int, actor_id: str, label: str | None) -> Todo:
+        """Reword a subtask of an open task.
+
+        A correction, kept out of the log: the task is not made less idle by it.
+
+        Args:
+            todo_id: The task.
+            step_id: The subtask.
+            actor_id: The admin.
+            label: Its new wording.
+
+        Returns:
+            The task.
+
+        Raises:
+            NotFoundError: If the task or the subtask does not exist.
+            TodoStateError: ``TODO_DONE``.
+            ValidationError: An empty or too long label.
+        """
+        cleaned = _required(label, "label", TODO_STEP_MAX_LENGTH)
+        todo = self._open(todo_id)
+        step = _find_step(todo, step_id)
+        if step.label != cleaned:
+            step.label = cleaned
+            self._add(todo)
+        db.session.commit()
+        logger.info(f"Todo {todo.id}: subtask {step.id} reworded by {actor_id}")
+        return todo
+
     def set_steps(self, todo_id: int, actor_id: str, done_steps: Collection[int]) -> Todo:
         """Tick an open task's subtasks at once, the others being unticked.
 

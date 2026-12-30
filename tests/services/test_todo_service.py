@@ -160,6 +160,7 @@ class TestLifeCycle:
             lambda: service.add_step(todo.id, ada, "b"),
             lambda: service.set_step(todo.id, step, ada, True),
             lambda: service.remove_step(todo.id, step, ada),
+            lambda: service.rename_step(todo.id, step, ada, "b"),
         ):
             with pytest.raises(TodoStateError) as error:
                 write()
@@ -214,6 +215,25 @@ class TestChanges:
             "step_checked",
             "step_removed",
         ]
+
+    def test_a_subtask_is_reworded_without_a_log_line(self, service, mock_discord, ada):
+        todo = service.create(TodoDraft("x", steps=("Lister",)), ada)
+        step = todo.steps[0]
+        service.outbox.drain()
+
+        service.rename_step(todo.id, step.id, ada, " Lister les salons ")
+
+        assert step.label == "Lister les salons"
+        assert _actions(todo) == ["created"]
+        service.outbox.drain()
+        assert (
+            "☐ Lister les salons"
+            in mock_discord.update_message.call_args.kwargs["embeds"][0]["description"]
+        )
+        with pytest.raises(ValidationError):
+            service.rename_step(todo.id, step.id, ada, "  ")
+        with pytest.raises(NotFoundError):
+            service.rename_step(todo.id, 0, ada, "y")
 
     def test_twenty_subtasks_at_most(self, service, ada):
         todo = service.create(TodoDraft("x", steps=("a",) * 20), ada)

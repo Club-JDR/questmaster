@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * An admin task: where it comes from, its deadline, its subtasks and who has
- * it; « Sous-tâche » opens the field adding one, folded or not; unfolded, its
- * log and comments. It only says what the admin asks for: the page writes.
+ * it; « Sous-tâche » opens the field adding one, folded or not, and each
+ * subtask of an open task is reworded (the pencil) or removed in place;
+ * unfolded, its log and comments. It only says what the admin asks for: the page writes.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from "vue";
 
@@ -38,6 +39,8 @@ const emit = defineEmits<{
   /** `refused` puts the box back. */
   tick: [stepId: number, done: boolean, refused: () => void];
   removeStep: [stepId: number];
+  /** `sent` closes the field, once saved. */
+  renameStep: [stepId: number, label: string, sent: () => void];
   /** `sent` empties the field, once saved. */
   addStep: [label: string, sent: () => void];
   comment: [message: string, sent: () => void];
@@ -105,6 +108,25 @@ function stopAdding(): void {
 }
 function sendStep(): void {
   if (newStep.value.trim()) emit("addStep", newStep.value.trim(), () => (newStep.value = ""));
+}
+/** The subtask being reworded, and its field's text. */
+const editing = ref<number | null>(null);
+const wording = ref("");
+const wordingField = ref<HTMLInputElement[]>([]);
+async function editStep(step: Todo["steps"][number]): Promise<void> {
+  editing.value = step.id;
+  wording.value = step.label;
+  await nextTick();
+  wordingField.value[0]?.select();
+}
+function stopEditing(): void {
+  editing.value = null;
+}
+function sendWording(stepId: number): void {
+  const label = wording.value.trim();
+  const step = props.todo.steps.find((each) => each.id === stepId);
+  if (!label || label === step?.label) return stopEditing();
+  emit("renameStep", stepId, label, stopEditing);
 }
 function tick(stepId: number, event: Event): void {
   const box = event.target as HTMLInputElement;
@@ -215,7 +237,19 @@ function tick(stepId: number, event: Event): void {
         <h4 :id="`${id}-steps`" class="text-sm font-bold">Sous-tâches<template v-if="todo.steps.length"> : {{ ticked }} sur {{ todo.steps.length }}</template></h4>
         <ul v-if="todo.steps.length">
           <li v-for="step in todo.steps" :key="step.id" class="flex items-center gap-2">
-            <label class="flex flex-1 items-center gap-2 py-1.5 min-w-0" :class="{ 'cursor-pointer': !done }">
+            <form v-if="editing === step.id" class="flex flex-1 items-center gap-2 min-w-0" @submit.prevent="sendWording(step.id)">
+              <input
+                ref="wordingField"
+                v-model="wording"
+                class="input input-sm flex-1 min-w-0"
+                :maxlength="STEP_MAX"
+                :aria-label="`Nouveau libellé de la sous-tâche ${step.label}`"
+                @keydown.esc.stop="stopEditing"
+              />
+              <button type="submit" class="btn btn-sm" :disabled="busy">Enregistrer</button>
+              <button type="button" class="btn btn-sm btn-ghost" @click="stopEditing">Annuler</button>
+            </form>
+            <label v-else class="flex flex-1 items-center gap-2 py-1.5 min-w-0" :class="{ 'cursor-pointer': !done }">
               <input
                 type="checkbox"
                 class="checkbox checkbox-sm"
@@ -225,13 +259,24 @@ function tick(stepId: number, event: Event): void {
               />
               <span class="break-words min-w-0" :class="{ 'line-through text-base-content/70': step.done }">{{ step.label }}</span>
             </label>
-            <CloseButton
-              v-if="unfolded && !done"
-              compact
-              :label="`Retirer la sous-tâche ${step.label}`"
-              :disabled="busy"
-              @click="emit('removeStep', step.id)"
-            />
+            <template v-if="!done && editing !== step.id">
+              <button
+                type="button"
+                class="btn btn-xs btn-ghost btn-square"
+                :aria-label="`Modifier la sous-tâche ${step.label}`"
+                :title="`Modifier la sous-tâche ${step.label}`"
+                :disabled="busy"
+                @click="editStep(step)"
+              >
+                <i class="ph ph-pencil-simple" aria-hidden="true"></i>
+              </button>
+              <CloseButton
+                compact
+                :label="`Retirer la sous-tâche ${step.label}`"
+                :disabled="busy"
+                @click="emit('removeStep', step.id)"
+              />
+            </template>
           </li>
         </ul>
         <form v-if="(unfolded || adding) && canAddStep" class="flex gap-2 mt-1" @submit.prevent="sendStep">

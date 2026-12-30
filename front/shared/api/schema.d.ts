@@ -9153,8 +9153,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Tick or untick a subtask
-         * @description 409 `TODO_DONE`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+         * Tick, untick or reword a subtask
+         * @description Either `done` or `label`, not both (400). Rewording is not logged. 409 `TODO_DONE`. Refused while viewing the site as a member (403 `VIEWING_AS`).
          */
         patch: {
             parameters: {
@@ -9174,7 +9174,8 @@ export interface paths {
                      *     }
                      */
                     "application/json": {
-                        done: boolean;
+                        done?: boolean;
+                        label?: string;
                     };
                 };
             };
