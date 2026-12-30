@@ -4027,6 +4027,16 @@ components:
         uptime: 3d 4h 12m 9s
         timestamp: "2026-11-14T08:15:00+00:00"
 
+    LivenessResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+      example:
+        status: ok
+
     SchedulerHealthResponse:
       type: object
       required: [status, last_beat]
@@ -7244,6 +7254,23 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
+
+  /health/live/:
+    get:
+      summary: Liveness check
+      description: >-
+        Whether an API worker still answers. Touches neither the database nor Redis, so
+        a down dependency never makes the container restart: for the container's own
+        healthcheck (`/health/` is the one that probes them).
+      security: []
+      tags: [Health]
+      responses:
+        "200":
+          description: A worker answered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LivenessResponse"
 
   /health/scheduler/:
     get:

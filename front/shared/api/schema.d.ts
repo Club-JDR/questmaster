@@ -40,6 +40,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/health/live/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liveness check
+         * @description Whether an API worker still answers. Touches neither the database nor Redis, so a down dependency never makes the container restart: for the container's own healthcheck (`/health/` is the one that probes them).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A worker answered */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LivenessResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health/scheduler/": {
         parameters: {
             query?: never;
@@ -15525,6 +15564,15 @@ export interface components {
             uptime?: string;
             /** Format: date-time */
             timestamp?: string;
+        };
+        /**
+         * @example {
+         *       "status": "ok"
+         *     }
+         */
+        LivenessResponse: {
+            /** @enum {string} */
+            status: "ok";
         };
         /**
          * @example {
