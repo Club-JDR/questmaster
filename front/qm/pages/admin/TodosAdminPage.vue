@@ -190,6 +190,10 @@ async function tick(todo: Todo, stepId: number, done: boolean, refused: () => vo
 }
 const removeStep = (todo: Todo, stepId: number) =>
   act(todo, () => apiSend("delete", "/todos/{todoId}/steps/{stepId}/", { ...params(todo), stepId }), "Sous-tâche retirée.");
+async function renameStep(todo: Todo, stepId: number, label: string, sent: () => void): Promise<void> {
+  const path = "/todos/{todoId}/steps/{stepId}/";
+  if (await act(todo, () => apiSend("patch", path, { ...params(todo), stepId }, { label }), "Sous-tâche modifiée.")) sent();
+}
 async function addStep(todo: Todo, label: string, sent: () => void): Promise<void> {
   if (await act(todo, () => apiSend("post", "/todos/{todoId}/steps/", params(todo), { label }), "Sous-tâche ajoutée.")) sent();
 }
@@ -304,6 +308,7 @@ const cardEvents = (todo: Todo) => ({
   onEdit: () => openForm(todo),
   onTick: (stepId: number, done: boolean, refused: () => void) => tick(todo, stepId, done, refused),
   onRemoveStep: (stepId: number) => removeStep(todo, stepId),
+  onRenameStep: (stepId: number, label: string, sent: () => void) => renameStep(todo, stepId, label, sent),
   onAddStep: (label: string, sent: () => void) => addStep(todo, label, sent),
   onComment: (message: string, sent: () => void) => comment(todo, message, sent),
 });

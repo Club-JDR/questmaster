@@ -3,7 +3,7 @@
 from datetime import timezone
 
 from flask import request
-from marshmallow import EXCLUDE, Schema, fields, post_load, validate
+from marshmallow import EXCLUDE, Schema, fields, post_load, validate, validates_schema
 from marshmallow import ValidationError as MarshmallowValidationError
 
 from config.constants import (
@@ -713,14 +713,29 @@ class TodoSystemSchema(Schema):
 
 
 class TodoStepUpdateSchema(Schema):
-    """Body of ``PATCH /todos/<id>/steps/<step_id>/``."""
+    """Body of ``PATCH /todos/<id>/steps/<step_id>/``: ``done`` or ``label``, one of them."""
 
     class Meta:
         """Ignore unknown keys."""
 
         unknown = EXCLUDE
 
-    done = fields.Boolean(required=True)
+    done = fields.Boolean()
+    label = fields.String(allow_none=True)
+
+    @validates_schema
+    def _one_change(self, data: dict, **_kwargs) -> None:
+        """Either tick or reword, never both nor neither.
+
+        Args:
+            data: The loaded body.
+            **_kwargs: Marshmallow's options.
+
+        Raises:
+            MarshmallowValidationError: Without exactly one of them.
+        """
+        if len(data.keys() & {"done", "label"}) != 1:
+            raise MarshmallowValidationError("Give done or label.", "_schema")
 
 
 class ProjectUpdateSchema(Schema):

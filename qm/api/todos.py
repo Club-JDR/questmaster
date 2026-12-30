@@ -386,7 +386,7 @@ def add_todo_step(todo_id):
 @api_admin_required
 @not_while_viewing_as
 def change_todo_step(todo_id, step_id):
-    """Tick or untick (``PATCH``), or remove (``DELETE``) a subtask.
+    """Tick, untick or reword (``PATCH``), or remove (``DELETE``) a subtask.
 
     Args:
         todo_id: The task.
@@ -398,5 +398,9 @@ def change_todo_step(todo_id, step_id):
     actor_id = g.api_user.id
     if request.method == "DELETE":
         return jsonify(todo_json(todo_service.remove_step(todo_id, step_id, actor_id)))
-    done = load_json_body(todo_step_update_schema)["done"]
-    return jsonify(todo_json(todo_service.set_step(todo_id, step_id, actor_id, done)))
+    data = load_json_body(todo_step_update_schema)
+    if "label" in data:
+        return jsonify(
+            todo_json(todo_service.rename_step(todo_id, step_id, actor_id, data["label"]))
+        )
+    return jsonify(todo_json(todo_service.set_step(todo_id, step_id, actor_id, data["done"])))

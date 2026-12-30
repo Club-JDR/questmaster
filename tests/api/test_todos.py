@@ -150,6 +150,11 @@ def test_its_life(api, todo):
     added = api("POST", f"{path}steps/", 201, json={"label": "Trier"})
     step = f"{path}steps/{added['steps'][1]['id']}/"
     assert api("PATCH", step, json={"done": True})["steps"][1]["done"] is True
+    assert api("PATCH", step, json={"label": " Trier tout "})["steps"][1]["label"] == "Trier tout"
+    assert (
+        api("PATCH", step, 400, json={"done": False, "label": "x"})["code"] == "VALIDATION_ERROR"
+    )
+    api("PATCH", step, 400, json={})
     assert len(api("DELETE", step)["steps"]) == 1
 
     refused = api("POST", f"{path}finish/", 409)

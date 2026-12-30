@@ -317,6 +317,27 @@ describe("the admins' todo", () => {
     expect(card.find('input[aria-label="Nouvelle sous-tâche"]').exists()).toBe(false);
   });
 
+  it("rewords a subtask in place; Escape leaves it as it was", async () => {
+    const wrapper = await mountPage();
+    const card = wrapper.get('[data-todo="7"]');
+    await card.get('button[aria-label="Modifier la sous-tâche Archiver"]').trigger("click");
+    const field = card.get<HTMLInputElement>('input[aria-label="Nouveau libellé de la sous-tâche Archiver"]');
+    expect(field.element.value).toBe("Archiver");
+    await field.trigger("keydown", { key: "Escape" });
+    expect(card.find('input[aria-label^="Nouveau libellé"]').exists()).toBe(false);
+
+    await card.get('button[aria-label="Modifier la sous-tâche Archiver"]').trigger("click");
+    const wording = card.get<HTMLInputElement>('input[aria-label^="Nouveau libellé"]');
+    await wording.setValue(" Archiver les salons ");
+    await wording.element.form!.dispatchEvent(new Event("submit"));
+    await flushPromises();
+
+    const path = "/todos/{todoId}/steps/{stepId}/";
+    expect(apiSend).toHaveBeenCalledExactlyOnceWith("patch", path, { todoId: 7, stepId: 32 }, { label: "Archiver les salons" });
+    expect(wrapper.text()).toContain("Sous-tâche modifiée.");
+    expect(card.find('input[aria-label^="Nouveau libellé"]').exists()).toBe(false);
+  });
+
   it("unfolds a task's details and log from its foot, and folds them again", async () => {
     const wrapper = await mountPage();
     const card = wrapper.get('[data-todo="7"]');

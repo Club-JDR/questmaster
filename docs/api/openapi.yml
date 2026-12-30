@@ -12865,9 +12865,10 @@ paths:
         schema:
           type: integer
     patch:
-      summary: Tick or untick a subtask
+      summary: Tick, untick or reword a subtask
       description: >-
-        409 `TODO_DONE`. Refused while viewing the site as a member (403 `VIEWING_AS`).
+        Either `done` or `label`, not both (400). Rewording is not logged. 409 `TODO_DONE`.
+        Refused while viewing the site as a member (403 `VIEWING_AS`).
       tags: [Todo]
       requestBody:
         required: true
@@ -12875,10 +12876,15 @@ paths:
           application/json:
             schema:
               type: object
-              required: [done]
+              minProperties: 1
+              maxProperties: 1
               properties:
                 done:
                   type: boolean
+                label:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
             example: {done: true}
       responses:
         "200":
