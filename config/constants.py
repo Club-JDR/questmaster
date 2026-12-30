@@ -483,6 +483,8 @@ TODO_REPLY_MAX_LENGTH = 500
 TODO_REPLY_GIF_MAX_LENGTH = 500
 # Sent when the admin has set no reply of their own (assets/public/).
 TODO_CLUB_GIF = "/static/img/todo-done.gif"
+# On a member's message once it is a task (:notepad_spiral:), then while someone has it.
+TODO_NOTED_EMOJI = "\U0001f5d2\ufe0f"
 TODO_TAKEN_EMOJI = "👀"
 # First subtask of each report: the reporter is told by hand.
 TODO_REPORT_STEP = "Prévenir la personne que son signalement est pris en compte"

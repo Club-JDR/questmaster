@@ -19,7 +19,7 @@ related:
 Avec le rôle MJ, vous voyez les salons des MJ :
 
 - **mj-discussion** : échangez avec les autres MJ, posez vos questions sur le rôle de MJ.
-- **mj-organisation** : vos demandes aux admins sur vos parties ou autre chose. Les admins le lisent chaque jour : inutile de les mentionner. Quand un·e admin prend votre demande, le bot met 👀 sous votre message.
+- **mj-organisation** : vos demandes aux admins sur vos parties ou autre chose. Les admins le lisent chaque jour : inutile de les mentionner. Quand les admins notent votre demande, le bot met 🗒️ sous votre message, puis 👀 quand l'un·e d'eux la prend.
 - **mj-agora** : un forum de sujets sur les systèmes, les aides de jeu, les conseils. Ouvrez un sujet si aucun ne correspond au vôtre.
 - **mj-commandes** : pour utiliser les commandes du bot sans encombrer les autres salons.
 

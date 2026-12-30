@@ -227,9 +227,9 @@ deleted once the task is finished.
   the task and quotes it. The post's link is added to the task; one post per task. The witnesses cannot
   see the forum: keep it closed to everyone but the admins and the bot.
 - **Finish with subtasks left:** allowed once told which; the log notes how many.
-- **Answer the member:** the bot puts 👀 on their message once someone takes the task. Finishing it
-  proposes a reply to that message, to change or leave out: the bot sends it with the admin's
-  name and avatar. « Ma réponse » sets what each admin usually sends (a message, a GIF's https
+- **Answer the member:** the bot puts 🗒️ on their message once it is a task, then 👀 once
+  someone takes it. Finishing it proposes a reply to that message, to change or leave out: the
+  bot sends it with the admin's name and avatar. « Ma réponse » sets what each admin usually sends (a message, a GIF's https
   address, or both); with neither, the club's GIF (`assets/public/static/img/todo-done.gif`). An
   address ending in `.gif`, `.webp`, `.png` or `.jpg` is shown as a picture (the bot
   downloads it and attaches it, 10 MB at most; else it leaves the link to Discord); a page (Tenor,

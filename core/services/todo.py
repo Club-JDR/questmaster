@@ -576,8 +576,7 @@ class TodoService:
             if draft.origin:
                 self._check_new(draft.origin)
             raise
-        if draft.take:
-            self._mark_origin(todo)
+        self._mark_origin(todo)
         if todo.pictures:
             self.outbox.enqueue(KEEP_TODO_PICTURES_TASK, {"todo_id": todo.id})
         return self._save(todo)
@@ -1351,7 +1350,7 @@ class TodoService:
         todo.links = list(discord_link("message", origin.channel_id, origin.message_id))
 
     def _mark_origin(self, todo: Todo) -> None:
-        """Queue the mark telling a member that someone has their request (or no longer)."""
+        """Queue the marks telling a member their request is noted, and whether someone has it."""
         if todo.origin_message_id:
             self.outbox.enqueue(MARK_TODO_ORIGIN_TASK, {"todo_id": todo.id})
 
